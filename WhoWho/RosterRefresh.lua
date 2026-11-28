@@ -289,7 +289,7 @@ local function validRelog(report, item, rawRecord, context)
 end
 function refresh.apply(item, rawRecord, context)
     local reports = refresh.reports[item.id]
-    if not reports or item.membership ~= "friend" or item.presence then return end
+    if not reports or item.membership ~= "friend" then return end
     local manual = reports.manual
     local found = manual and A.store.find(manual.region, manual.name, manual.guid)
     if manual and found and found.id == item.id and item.region == manual.region and item.fullName == manual.name
@@ -303,7 +303,7 @@ function refresh.apply(item, rawRecord, context)
         item.presenceReport = {kind=manual.kind or "listed", online=manual.online, source=manual.source}
         return
     end
-    if item.presenceReport or (item.attempt and not item.attemptObserved) then return end
+    if item.presence or item.presenceReport or (item.attempt and not item.attemptObserved) then return end
     for _, source in ipairs({"Guild", "Recent Allies"}) do
         local report = reports[source]
         if validRelog(report, item, rawRecord, context) then
