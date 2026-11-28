@@ -2431,6 +2431,51 @@ do
         end
     end
 
+    for _, handler in ipairs({
+        {name="details",packet=handlers[1].packet,stored=function(c) return persisted(c,"Midread Probe") end},
+        {name="removals",packet=handlers[2].packet,stored=function(c) return removed(c,"Midread Probe") end},
+        {name="entries",packet=handlers[3].packet,stored=function(c) return persisted(c,"Midread Probe") end},
+    }) do
+        local b=bus()
+        local a=b:client("Silent "..handler.name)
+        b:advance(5)
+        local disarm=armRead(a,"GetServerTime",2,function(c) c.guild=202 end)
+        event(a,handler.packet)
+        disarm()
+        check(not handler.stored(a),handler.name.." packet is not stored under the old guild after a silent guild change")
+    end
+
+    do
+        local function stalled(packet)
+            local b=bus()
+            local a=b:client("Stalled Holder",{shared=seededCache(2)})
+            a.e.math.random=function(low, high)
+                if low then return math.random(low,high) end
+                return 0.99
+            end
+            b:advance(60)
+            local start=#b.packets
+            event(a,"H|3:101|7.1",nil,nil,"Asker")
+            b:advance(1)
+            event(a,"H|3:101|7.2",nil,nil,"Asker")
+            local disarm=armRead(a,"GetTime",2,unreadable)
+            b:advance(10)
+            disarm()
+            b:advance(10)
+            if packet then event(a,packet) end
+            b:advance(150)
+            return sentBy(b,a,start,"^E|")
+        end
+        check(stalled(nil)==0,"a failed clock read in the send step leaves the pending reply unscheduled")
+        for _, case in ipairs({
+            {"details",detailPackets("3:101","1.1","0|fraud|Other Probe|")[1]},
+            {"removals","X|3:101|12800,1,Other Probe"},
+            {"entries","E|3:101|MAGE,12799,Other Probe"},
+        }) do
+            check(stalled(case[2])==2,"a "..case[1].." packet reschedules a pending followup")
+        end
+    end
+
     do
         local b=bus()
         local c=b:client("Receiver Notifies")
