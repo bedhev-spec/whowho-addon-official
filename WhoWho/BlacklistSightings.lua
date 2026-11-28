@@ -306,10 +306,12 @@ function B.installSightings()
             if not next(names) then cooldowns[scope]=nil end
         end
     end
-    local function onCooldown(region, name)
+    local function onCooldown(region, name, guild)
         local names=cooldowns[region]
-        local deadline=names and names[name]
-        return deadline==true or (deadline~=nil and clock<deadline)
+        if not names then return false end
+        local function cooling(deadline) return deadline==true or (deadline~=nil and clock<deadline) end
+        -- A guild add is saved under its folded name, because the row matches any casing.
+        return cooling(names[name]) or guild==true and cooling(names[P.GuildBlacklistName.Key(name)])
     end
     local function startCooldown(region,name,seconds)
         local names=cooldowns[region]
@@ -762,11 +764,11 @@ function B.installSightings()
                 -- A sighting carried out of an instance or begun during cooldown
                 -- stays quiet until all of its sources clear.
                 local carried=same(sighting,suspendedSightings and suspendedSightings[sighting.id])
-                episode={sighting=sighting,handled=carried or onCooldown(region,sighting.name)}
+                episode={sighting=sighting,handled=carried or onCooldown(region,sighting.name,sighting.guild)}
                 episodes[sighting.id]=episode
             end
             if candidate.roster and episode and same(sighting,episode.sighting) then
-                party.claim(episode,sighting.guid,clock,onCooldown(region,sighting.name))
+                party.claim(episode,sighting.guid,clock,onCooldown(region,sighting.name,sighting.guild))
             end
             if episode and same(sighting,episode.sighting) then
                 local needsCurrent=not (candidate.target or candidate.mouseover)
@@ -826,7 +828,7 @@ function B.installSightings()
                 local age=clock-entry.at
                 if (not staged or staged[entry]) and entry.region==region and age>=limits.pollInterval and age<=limits.pendingLifetime
                     and sighting.id~=display.id and not display.batched[sighting.id] and episodes[sighting.id]==entry.episode
-                    and (entry.episode.join or not onCooldown(region,sighting.name)) and currentlySupported(sighting) then
+                    and (entry.episode.join or not onCooldown(region,sighting.name,sighting.guild)) and currentlySupported(sighting) then
                     local saved=savedSighting(store,region,sighting.name,sighting.guid,guildLookup)
                     if same(saved,sighting) and saved.reasons==sighting.reasons and ownsCurrentSighting(saved) then
                         batch[#batch+1]={index=index,entry=entry}
@@ -886,7 +888,7 @@ function B.installSightings()
             if not stillObserved or not same(entry.sighting,saved) or entry.sighting.reasons~=saved.reasons then
                 discard(1)
                 if expired then pending=true end
-            elseif not entry.episode.join and onCooldown(region,saved.name) then
+            elseif not entry.episode.join and onCooldown(region,saved.name,saved.guild) then
                 discard(1,true)
             elseif not allowsLiveBanner() then
                 clearPlates()

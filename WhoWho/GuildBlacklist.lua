@@ -680,7 +680,7 @@ local function publishShare(current, name, class, reasons, approvedNote, first, 
     if result == "shared" then
         -- A new row stays quiet like a personal add; other players' pending joins must still alert.
         local defer=P.BlacklistBanner.deferNewBlacklist
-        if not old and defer then defer({region=current.region,fullName=name},A.store,nil,true) end
+        if not old and defer then defer({region=current.region,fullName=N.Key(name)},A.store,nil,true) end
         if classUpdate or old and row.name ~= old.name then current.push[identity]=row end
         local reasonsChanged=reasons and (not old or row.reasonIds ~= old.reasonIds)
         if note or reasonsChanged then

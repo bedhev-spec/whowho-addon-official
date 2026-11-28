@@ -1848,7 +1848,11 @@ do
     local live=e.WhowhoBlacklistLiveBanner
     check(not shown(live),"a readable save before a sighting leaves the earlier untimed deadline deferred")
     s:set("target",nil,nil,true)
-    s:tick(300)
+    s:tick(170)
+    s:set("target","New Person","new",true)
+    check(not shown(live),"the deferred deadline lasts the full new-entry window once the native clock is readable")
+    s:set("target",nil,nil,true)
+    s:tick(15)
     s:set("target","New Person","new",true)
     check(shown(live),"the deferred deadline starts when the native clock becomes readable")
 end

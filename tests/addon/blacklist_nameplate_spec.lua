@@ -1358,6 +1358,49 @@ do
 end
 
 do
+    local function folded(typed,other)
+        local rows={}
+        if other then rows[other]={rev=0} end
+        local s=fresh({guildRows=rows,guildLive=true})
+        s:unit("target",ally,allyGuid,"Alliance")
+        s:tick(.25)
+        local G=s.e.WhowhoPreview.GuildBlacklist
+        s:unit("target")
+        s:tick(6)
+        check(G.add(typed,{"griefing"},nil,(G.context()))=="shared","a guild add under another casing is saved")
+        return s
+    end
+    local s=folded("ARI CREEK")
+    s:unit("target",ally,allyGuid,"Alliance")
+    s:tick(.25)
+    check(s.sounds()==0 and not s:live(),"a guild add quiets the player its row matches under another casing")
+    s:unit("target")
+    s:tick(100)
+    s:unit("target",ally,allyGuid,"Alliance")
+    s:tick(.25)
+    check(s.sounds()==0 and not s:live(),"a guild add under another casing stays quiet before three minutes")
+    s:unit("target")
+    s:tick(80)
+    s:unit("target",ally,allyGuid,"Alliance")
+    s:tick(.25)
+    check(s.sounds()==1 and s:live(),"a guild add under another casing alerts after three minutes")
+
+    s=fresh({guildRows={},guildLive=true})
+    s:add(ally,allyGuid)
+    local G=s.e.WhowhoPreview.GuildBlacklist
+    check(G.add("ari creek",{"griefing"},nil,(G.context()))=="shared","a guild add beside a personal entry is saved")
+    s:unit("target",ally,allyGuid,"Alliance")
+    s:tick(.25)
+    check(s.sounds()==1,"a personal entry is not quieted by a guild add under another casing")
+
+    local accented="Ári Creek"
+    s=folded("Ari Creek",accented)
+    s:unit("target",accented,allyGuid,"Alliance")
+    s:tick(.25)
+    check(s.sounds()==1 and s:live(),"a guild add does not quiet a name that differs by an accent")
+end
+
+do
     local function pendingJoin(guildAdd)
         local s=party({guildRows={},guildLive=true})
         assert(s.B.deferNewBlacklist(s:add(hostile,hostileGuid),s.A.store))
