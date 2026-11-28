@@ -6,7 +6,7 @@ local ledger=A.encounterLedger
 local read, readable=A.nativeRead.read, A.nativeRead.readable
 local reader=A.unitReader
 local bannerCooldown=30
-local newEntryCooldown=300
+local newEntryCooldown=180
 local rosterSettleTime=1
 local retryWaits={3,6,12,24,48,84}
 local joinBypassInterval=30
@@ -317,7 +317,7 @@ function B.installSightings()
         local previous=names[name]
         names[name]=seconds and math.max(type(previous)=="number" and previous or 0,clock+seconds) or true
     end
-    function B.deferNewBlacklist(record,store,beforeCommit)
+    function B.deferNewBlacklist(record,store,beforeCommit,keepJoins)
         local stamped=advance()
         -- Whoever is already grouped when listed has not joined, even if no scan has seen them yet.
         if world and roster then party.track(clock,function() return world end) end
@@ -328,7 +328,7 @@ function B.installSightings()
         -- A missing timestamp must not let an idle clock jump expire this entry.
         startCooldown(record.region,record.fullName,stamped and newEntryCooldown)
         -- shortcut: a record without a GUID drops every pending join; narrow it if records gain GUIDs.
-        if record.guid then party.joins[record.guid]=nil else party.joins={} end
+        if record.guid then party.joins[record.guid]=nil elseif not keepJoins then party.joins={} end
         return true
     end
     local function trackingPlate()

@@ -1747,7 +1747,7 @@ do
         local first=next(names)
         check(first==name and next(names,first)==nil,
             "manual save and delete churn keeps only the unexpired deadline")
-        s.advance(300)
+        s.advance(180)
     end
     check(#A.records==0 and not s.observer:GetScript("OnUpdate"),
         "manual cooldown pruning needs no sightings or idle observer updates")
@@ -1784,9 +1784,9 @@ do
     s:set("target",nil,nil,true)
     s:tick(100)
     saved=assert(A.save(saved,"blacklist",saved.fullName,"edited note",nil,{"other"}))
-    s:tick(199.75)
+    s:tick(79.75)
     s:set("target","New Person","new",true)
-    check(not shown(live),"the new entry stays quiet just before five minutes")
+    check(not shown(live),"the new entry stays quiet just before three minutes")
     s:tick(.25)
     check(not shown(live),"deadline expiry does not reopen an active suppressed encounter")
     s:set("target",nil,nil,true)
@@ -1799,7 +1799,7 @@ do
     local p,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
     local friend=s:add("Former Friend","former",nil,"friend")
     assert(A.save(friend,"blacklist",friend.fullName,"",nil,{"other"},true))
-    s.advance(300)
+    s.advance(180)
     s:set("target",friend.fullName,friend.guid,true)
     check(shown(e.WhowhoBlacklistLiveBanner),"a fresh encounter is eligible at the exact new-entry deadline")
 end

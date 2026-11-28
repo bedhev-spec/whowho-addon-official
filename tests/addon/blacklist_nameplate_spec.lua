@@ -29,6 +29,12 @@ local function fresh(options)
         e.C_Club={GetGuildClubId=function() return guild end}
         e.C_ChatInfo={}
         e.C_Timer={}
+        if options.guildLive then
+            e.C_ChatInfo={InChatMessagingLockdown=function() return false end,RegisterAddonMessagePrefix=function() return 0 end,SendAddonMessage=function() return 0 end}
+            e.C_Timer={After=function() end}
+            e.UnitNameUnmodified=function() return "Self","Person" end
+            e.IsLoggedIn=function() return true end
+        end
     end
     e.WhowhoEncounterDB=options.history
     e.GetTime=function() return config.time end
@@ -567,8 +573,8 @@ do
 end
 
 -- Group joins are tracked by GUID, independently of the Blacklist.
-local function party()
-    local s=fresh()
+local function party(options)
+    local s=fresh(options)
     local size=0
     s.e.IsInRaid=function() return false end
     s.e.GetNumSubgroupMembers=function() return size end
@@ -1308,6 +1314,81 @@ do
     walk(s.B.sightingsBookChanged)
     print("largest sighting upvalue count "..worst)
     check(worst<=52,"sighting functions keep headroom under the Lua 5.1 upvalue limit")
+end
+
+do
+    local function quiet(add)
+        local s=fresh({guildRows={[hostile]={rev=0}},guildLive=true})
+        s:unit("target",ally,allyGuid,"Alliance")
+        s:tick(.25)
+        local before=s.sounds()
+        add(s)
+        return s,before
+    end
+    local function reseen(s,gap)
+        s:unit("target")
+        s:tick(gap)
+        s:unit("target",ally,allyGuid,"Alliance")
+        s:tick(.25)
+    end
+    local s,before=quiet(function(s) assert(s.A.save(nil,"blacklist",ally,"",nil,{"other"})) end)
+    reseen(s,100)
+    check(s.sounds()==before and not s:live(),"a personal add stays quiet before three minutes")
+    reseen(s,79)
+    check(s.sounds()==before and not s:live(),"a personal add is still quiet at 179 seconds")
+    reseen(s,6)
+    check(s.sounds()==before+1 and s:live(),"a personal add alerts on a fresh sighting after 180 seconds")
+
+    s=quiet(function(s)
+        local G=s.e.WhowhoPreview.GuildBlacklist
+        check(G.add(ally,{"griefing"},nil,(G.context()))=="shared","a guild add of a visible player is saved")
+    end)
+    check(s.sounds()==0 and not s:live(),"a new Guild Blacklist add of a visible player stays quiet")
+    reseen(s,100)
+    check(s.sounds()==0 and not s:live(),"a Guild Blacklist add stays quiet before three minutes")
+    reseen(s,79)
+    check(s.sounds()==0 and not s:live(),"a Guild Blacklist add is still quiet at 179 seconds")
+    reseen(s,6)
+    check(s.sounds()==1 and s:live(),"a Guild Blacklist add alerts on a fresh sighting after 180 seconds")
+
+    s=quiet(function() end)
+    local G=s.e.WhowhoPreview.GuildBlacklist
+    s:event("CHAT_MSG_ADDON","WhowhoGuildBL1","E|3:101|,0,"..ally,"GUILD","Fake Peer")
+    check(G.list()[1] and s.sounds()==1,"a guildmate's new row still alerts at once")
+end
+
+do
+    local function pendingJoin(guildAdd)
+        local s=party({guildRows={},guildLive=true})
+        assert(s.B.deferNewBlacklist(s:add(hostile,hostileGuid),s.A.store))
+        s:members()
+        s.e.GetNumSubgroupMembers=function() return 1 end
+        s.units.party1={guid=hostileGuid,faction="Horde"}
+        s:event("GROUP_ROSTER_UPDATE")
+        if guildAdd then
+            local G=s.e.WhowhoPreview.GuildBlacklist
+            assert(G.add(ally,{"griefing"},nil,(G.context()))=="shared")
+        end
+        s.units.party1.name=hostile
+        s:wait(10)
+        return s.sounds()
+    end
+    check(pendingJoin(false)==1,"a join read late alerts inside the new-entry cooldown")
+    check(pendingJoin(true)==1,"a guild add does not drop another player's pending join alert")
+end
+
+do
+    local s=fresh({guildRows={[hostile]={rev=0}},guildLive=true})
+    s:plate("nameplate1",hostile,hostileGuid,"Horde")
+    s:tick(.25)
+    check(s.sounds()==1,"an existing guild row alerts")
+    local G=s.e.WhowhoPreview.GuildBlacklist
+    check(G.add(hostile,{"griefing"},"Edited",(G.context()))=="shared","editing a guild row is saved")
+    s:removePlate("nameplate1")
+    s:tick(40)
+    s:plate("nameplate1",hostile,hostileGuid,"Horde")
+    s:tick(.25)
+    check(s.sounds()==2,"editing an existing guild row starts no quiet window")
 end
 
 print(("RESULT simulated Blacklist nameplate %d checks passed"):format(count))
