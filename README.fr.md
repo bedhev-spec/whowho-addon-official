@@ -72,6 +72,10 @@ Vous pouvez ajouter des joueurs des deux factions. WhoWho peut repérer un joueu
 
 La bannière reste visible pendant 8 secondes avant de s’estomper. Après une alerte, WhoWho attend au moins 30 secondes avant de vous alerter à nouveau pour le même joueur. Quand vous ajoutez un joueur à votre liste noire personnelle, le délai est de 5 minutes pour ce joueur. Une fois le délai écoulé, WhoWho peut vous alerter s’il repère à nouveau ce joueur lors d’une nouvelle rencontre. Une exception : si un joueur de votre liste noire rejoint votre groupe ou votre raid pendant un délai, WhoWho vous alerte quand même, au maximum une fois toutes les 30 secondes par joueur.
 
+### Que signifie Total dans Rencontres ?
+
+Total est le nombre de rencontres distinctes avec un joueur. Un joueur qui reste à proximité compte une seule fois, et un retour dans les 10 minutes suivant le début de cette rencontre s’ajoute à la même rencontre au lieu d’en créer une nouvelle.
+
 ### Les alertes fonctionnent-elles en donjon ou en raid ?
 
 Les alertes de liste noire sont désactivées dans les donjons et les raids instanciés, y compris la bannière et le son. Vous pouvez toujours tester la bannière dans les paramètres.

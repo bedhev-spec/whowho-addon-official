@@ -1,3 +1,4 @@
+-- Encounter ledger: stores and groups player sightings and resolves their saved identity.
 local P=WhowhoPreview
 local A=P.manual
 local E={}
@@ -262,9 +263,14 @@ function E.matchesGroup(region,now,id,key)
     return group and group.episodeKeys[id]==key
 end
 
-local function resolvedBlacklist(store,region,name,guid)
+-- anyList=true accepts Friends too; otherwise Blacklist only.
+local function resolvedSaved(store,region,name,guid,anyList)
     local saved=store.find(region,name,guid)
-    if saved and saved.membership=="blacklist" and saved.identityState=="resolved" then return saved end
+    if saved and (anyList or saved.membership=="blacklist") and saved.identityState=="resolved" then return saved end
+end
+
+local function resolvedBlacklist(store,region,name,guid)
+    return resolvedSaved(store,region,name,guid)
 end
 
 local function observedPlayer(row,record)
@@ -319,12 +325,16 @@ function E.matchesChatGuid(store,record,guid,now)
         and not observedOtherPlayer(db and db.regions[record.region],store,record,guid,now)
 end
 
-function E.findBlacklist(store,region,name,guid)
-    local saved=resolvedBlacklist(store,region,name,guid)
+local function findSaved(store,region,name,guid,anyList)
+    local saved=resolvedSaved(store,region,name,guid,anyList)
     if not saved then return end
     local rows=db and db.regions[region]
     local now=not savedGuid(saved) and rows and #rows>0 and E.now() or nil
     if E.matchesBlacklistGuid(saved,guid,now) then return saved end
+end
+
+function E.findBlacklist(store,region,name,guid)
+    return findSaved(store,region,name,guid)
 end
 
 function E.latestBlacklistObservation(record)
@@ -361,4 +371,14 @@ function E.blacklistRecord(row)
         if record.id==saved.id and record.region==region and record.fullName==saved.fullName
             and record.guid==saved.guid and record.membership=="blacklist" then return record,saved.lastKnown end
     end
+end
+
+-- Saved class and faction for a row on any list; same identity checks as blacklistRecord.
+function E.knownFor(row)
+    local store,region=A.store,A.region
+    if not store or not row or row.region~=region then return end
+    local saved=findSaved(store,region,row.name,row.guid,true)
+    if not saved or saved.id~=row.playerId or read(GetCurrentRegion)~=region
+        or A.store~=store or A.region~=region then return end
+    return saved.lastKnown
 end

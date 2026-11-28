@@ -70,6 +70,10 @@ You can add players from either faction. WhoWho can spot an opposing player near
 
 The banner stays visible for 8 seconds before fading. After an alert, WhoWho waits at least 30 seconds before alerting on the same player again. Adding a player to your Personal Blacklist starts a 5-minute cooldown for that player. Once the cooldown ends, WhoWho can alert you the next time it spots them in a new encounter. One exception: if a blacklisted player joins your group or raid during a cooldown, WhoWho alerts you anyway, at most once every 30 seconds per player.
 
+### What does Count mean in Encounters?
+
+Count is the number of separate encounters with a player. A player who stays nearby counts once, and coming back within 10 minutes of that encounter's start adds to the same encounter instead of a new one.
+
 ### Do blacklist alerts work in dungeons or raids?
 
 Live blacklist alerts, including the banner and its sound, are disabled inside dungeons and raid instances. **Test banner** is still available in Settings.

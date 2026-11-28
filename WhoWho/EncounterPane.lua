@@ -1,3 +1,4 @@
+-- Encounters pane: grouped encounter list with a detail view.
 local P=WhowhoPreview
 local L=P.L
 local A=P.manual
@@ -312,7 +313,8 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         local row=group.row
         local store=A.store
         -- Resolve metadata against the selected episode's identity.
-        local record,known=E.blacklistRecord(row)
+        local record=E.blacklistRecord(row)
+        local known=E.knownFor(row)
         if selected~=group or selectedSlot~=slot or not pane:IsVisible() or A.store~=store then return end
         detail:Display(group,record and A.reasonText(record.reasonIds) or "",factionName(known))
         P.SetEnabled(viewEntry,record~=nil)
@@ -408,12 +410,12 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         for _,slot in ipairs(rows) do
             local entry=slot.entry
             if entry and slot:IsVisible() then
-                local record,known=E.blacklistRecord(entry.row)
+                local known=E.knownFor(entry.row)
                 local class=known and known.class and known.class.value
                 local r,g,b,a=P.NameColor(nil,true,class)
                 if colorPass~=pass or slot.entry~=entry or not slot:IsVisible() then return end
-                local checked,checkedKnown
-                if known and A.store==store and A.region==region then checked,checkedKnown=E.blacklistRecord(entry.row) end
+                local checkedKnown
+                if known and A.store==store and A.region==region then checkedKnown=E.knownFor(entry.row) end
                 if colorPass~=pass or slot.entry~=entry or not slot:IsVisible() then return end
                 if A.store~=store or A.region~=region then
                     -- No newer pass has painted this scope yet.
@@ -422,10 +424,10 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
                     return
                 end
                 local checkedClass=checkedKnown and checkedKnown.class and checkedKnown.class.value
-                if not class or checked~=record or checkedClass~=class then r,g,b,a=unpack(C.text) end
+                if not class or checkedClass~=class then r,g,b,a=unpack(C.text) end
                 slot.name:SetTextColor(r,g,b,a)
                 if selectedSlot==slot and selected==entry then detail:SetNameColor(r,g,b,a) end
-                local faction=factionName(checked==record and checkedKnown)
+                local faction=factionName(checkedKnown)
                 slot.faction:SetText(faction)
                 local time=slot.lastSeen
                 if stacked then time=faction.." · "..time end
