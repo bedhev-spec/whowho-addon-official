@@ -8,11 +8,7 @@ local function check(cond,msg)
 end
 
 local function setup()
-    local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
-    e.GetLocale=function() return "enUS" end
-    e.IsInGuild=function() return false end
-    e.C_Timer={After=function() end}
-    e.C_Sound={PlaySoundWithOptions=function() end}
+    local p,s=H.fresh(root,nil,nil,{region=3,time=100})
     s:event("ADDON_LOADED","WhoWho")
     p.Toggle()
     local S=p.Shell
@@ -134,6 +130,85 @@ do
     check(wide.banner[2]==24+math.floor(780*.49)-bannerWidth,"(f) the test banner button aligns to the narrowed right edge at 780")
     check(narrow.banner[2]==24+640-bannerWidth,"(f) the test banner button aligns to the full right edge at 779")
     check(wide.opacity<narrow.opacity,"(f) the opacity slider fits the narrowed width at 780")
+end
+
+do
+    local p,s,S,spy=setup()
+    local value=target(p)
+    S.scaleSlider:SetValue(value)
+    check(#spy.calls==1 and spy.calls[1]==value and p.db.scale==value,"(g) a value change without a mouse button applies once and saves")
+    check(S.scaleLabel:GetText()==percent(value),"(g) the label shows the applied value")
+end
+
+do
+    local p,s,S,spy=setup()
+    local value=target(p)
+    press(S,s,value)
+    s.leftDown=false
+    S.scaleSlider.scripts.OnUpdate(S.scaleSlider,0)
+    check(#spy.calls==1 and spy.calls[1]==value and p.db.scale==value,"(h) a release outside the track finishes through the button poll")
+end
+
+do
+    local p,s,S,spy=setup()
+    local value=target(p)
+    local slider=S.scaleSlider
+    press(S,s,value)
+    slider.scripts.OnMouseUp(slider,"LeftButton")
+    slider.scripts.OnUpdate(slider,0)
+    check(#spy.calls==1 and spy.calls[1]==value and p.db.scale==value,"(i) a recorded release finishes even while the button reads down")
+end
+
+do
+    local p,s,S,spy=setup()
+    local first,saved=target(p),p.db.scale
+    local slider=S.scaleSlider
+    press(S,s,first)
+    slider.scripts.OnMouseUp(slider,"LeftButton")
+    slider.scripts.OnMouseDown(slider,"LeftButton")
+    check(#spy.calls==1 and spy.calls[1]==first and p.db.scale==first,"(j) a new press applies the released gesture first")
+    slider:SetValue(saved)
+    check(#spy.calls==1 and S.scaleLabel:GetText()==percent(saved),"(j) the new gesture only previews")
+    release(S,s)
+    check(#spy.calls==2 and spy.calls[2]==saved and p.db.scale==saved,"(j) the second gesture applies on release")
+end
+
+do
+    local p,s,S,spy=setup()
+    local value=target(p)
+    press(S,s,value)
+    S.settings:Hide()
+    S.scaleSlider:SetValue(value)
+    restored(p,S,spy,"(k) a value change after a cancelled drag while hidden")
+    S.settings:Show()
+    press(S,s,value)
+    check(S.scaleLabel:GetText()==percent(value) and #spy.calls==0,"(k) a new drag after reopening previews")
+    release(S,s)
+    check(#spy.calls==1 and spy.calls[1]==value and p.db.scale==value,"(k) a new drag after reopening applies")
+end
+
+do
+    local p,s,S,spy=setup()
+    local value=target(p)
+    press(S,s,value)
+    S.settings:Hide()
+    S.settings:Show()
+    S.settings:Hide()
+    S.scaleSlider:SetValue(value)
+    check(#spy.calls==1 and spy.calls[1]==value and p.db.scale==value,"(l) reopening clears the cancel so later changes apply")
+end
+
+for _,field in ipairs({"pointerOver","draggingThumb"}) do
+    local p,s,S,spy=setup()
+    local value=target(p)
+    s.leftDown=true
+    S.scaleSlider[field]=true
+    S.scaleSlider:SetValue(value)
+    check(#spy.calls==0 and p.db.scale~=value and S.scaleLabel:GetText()==percent(value),
+        "(m) a track click before the press previews without applying ("..field..")")
+    s.leftDown=false
+    S.scaleSlider.scripts.OnUpdate(S.scaleSlider,0)
+    check(#spy.calls==1 and spy.calls[1]==value and p.db.scale==value,"(m) the track click applies on release ("..field..")")
 end
 
 print(("RESULT settings %d checks passed"):format(count))
