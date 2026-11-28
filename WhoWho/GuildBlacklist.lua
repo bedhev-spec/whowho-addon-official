@@ -47,6 +47,14 @@ local function validRow(row)
         or (type(row.class) == "string" and classes[row.class] and integer(row.rev,MAX_REVISION))
 end
 
+-- Builds up to rc.3 accepted classes Forever lacks; a saved row with one keeps its details and loads classless.
+local function withKnownClass(row)
+    if plain(row) and readable(row.class) and type(row.class) == "string" and not classes[row.class] then
+        return {rev=0,reasonIds=row.reasonIds,note=row.note,noteRev=row.noteRev}
+    end
+    return row
+end
+
 local function validReasons(ids)
     if not plain(ids) then return false end
     for key, id in pairs(ids) do
@@ -207,6 +215,7 @@ local function loadStore(saved)
         local data, size = {rows={},saved={},count=0,removed={}}, 0
         for name, row in pairs(rows) do
             size=size+1
+            row=withKnownClass(row)
             if size > MAX_ROWS or not readable(name) or not validName(name) or not validRow(row) then return end
             local clean=loadDetails(name,row)
             if not clean then return end

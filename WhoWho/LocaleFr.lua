@@ -158,7 +158,6 @@ WhowhoPreview.localeFr = {
     ["Previous"] = "Précédent",
     ["Next"] = "Suivant",
     ["View Blacklist entry"] = "Voir l'entrée",
-    ["Ended "] = "Terminée",
     ["No encounters in the last hour."] = "Aucune rencontre au cours de la dernière heure.",
     ["No recent encounters."] = "Aucune rencontre récente.",
     ["No earlier encounters."] = "Aucune rencontre antérieure.",
