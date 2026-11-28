@@ -26,6 +26,7 @@ assert(e.WhowhoAddressBookDB.regions[3][id].lastKnown.sources.recentAlliesAt==10
 assert(S.rows[1].status:GetText()=="Seen online" and S.detail.current:GetText()=="Seen online" and S.selected.onlineAt==100 and S.detail.observation:GetText()==p.FormatDate(S.selected.onlineAt))
 assert(S.selected.observed==nil and S.selected.class=="MAGE" and S.selected.level==42)
 assert(e.WhowhoAddressBookDB.regions[3][id].guid==nil and e.WhowhoAddressBookDB.regions[3][id].class==nil)
+s:event("PLAYER_LOGOUT")
 local savedDB=e.WhowhoAddressBookDB
 local p2,s2,e2=H.fresh(root,nil,nil,{region=3,time=101,db=savedDB})
 e2.date=e.date

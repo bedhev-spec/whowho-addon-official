@@ -1,4 +1,4 @@
--- Session-local positive roster reports. Online ones also save the Friend's last-online time.
+-- Session-local positive roster reports. Online ones also feed the Friend's session online time.
 local A = WhowhoPreview.manual
 local read, safeTable, member, readable = A.nativeRead.read, A.nativeRead.safeTable, A.nativeRead.member, A.nativeRead.readable
 local guildRead = A.guildRosterRead
@@ -71,14 +71,10 @@ local function firstStatus(sources)
         if report and type(report.online) == "boolean" then return report end
     end
 end
-local function saveOnline(reports, isCurrent)
-    local online = {}
+local function noteOnline(reports)
+    local stamp = read(GetServerTime)
     for _, report in pairs(reports) do
-        if report.online == true then online[#online + 1] = report end
-    end
-    local stamp = #online > 0 and read(GetServerTime)
-    if type(stamp) == "number" and stamp == stamp and stamp >= 0 and stamp < math.huge then
-        A.markOnline(online, stamp, isCurrent)
+        if report.online == true then A.noteOnline(report.id, report.region, report.name, report.guid, stamp) end
     end
 end
 local function attempt(source, isCurrent, started, manual, staged)
@@ -154,7 +150,7 @@ local function attempt(source, isCurrent, started, manual, staged)
         refresh.reports[id] = existing
         changed = true
     end
-    saveOnline(pending, isCurrent)
+    noteOnline(pending)
     return true, changed
 end
 function refresh.attempt(source, isCurrent)
@@ -280,7 +276,7 @@ local function manualSnapshot(isCurrent)
         refresh.reports[id] = existing
         matched = matched + 1
     end
-    saveOnline(selected, isCurrent)
+    noteOnline(selected)
     return matched
 end
 function refresh.manual(isCurrent)

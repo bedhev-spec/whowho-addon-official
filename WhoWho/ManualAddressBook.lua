@@ -30,6 +30,8 @@ local function now()
     local value = nativeNumber(GetServerTime)
     if value and value >= 0 then return value end
 end
+-- Proven online times of this session by Friend id. SavedVariables are only written at logout, so they flush there.
+local onlineSession = {}
 local refreshRevision, nextSightingExpiry = 0, nil
 local function refresh(at, metadataOnly)
     refreshRevision = refreshRevision + 1
@@ -51,13 +53,18 @@ local function refresh(at, metadataOnly)
             if record.membership == "friend" then
                 item.class = class
                 item.level = record.lastKnown.level and record.lastKnown.level.value
-                item.onlineAt = record.lastKnown.onlineAt
                 if class then item.evidenceName = item.fullName end
             elseif record.membership == "blacklist" then
                 item.blacklistSavedClass = class
                 item.blacklistFaction = record.lastKnown.faction and record.lastKnown.faction.value
                 item.blacklistGuid = record.lastKnown.guid
             end
+        end
+        if record.membership == "friend" then
+            local seen = onlineSession[record.id]
+            local saved = record.lastKnown and record.lastKnown.onlineAt
+            if seen and seen.region == record.region and seen.name == record.fullName and (not saved or seen.at > saved) then saved = seen.at end
+            item.onlineAt = saved
         end
         if A.targetCheck then
             local due = A.targetCheck.apply(item,at)
@@ -162,15 +169,26 @@ local function durableEvidence(evidence)
 end
 -- Sources that put the player in view, so a sighting proves the Friend was online.
 local worldSource = {Target=true, Mouseover=true, Party=true, Raid=true, Nameplate=true, ["Player menu"]=true}
+-- Remember that the Friend was online at "at"; the latest time wins and nothing is written until logout.
+function A.noteOnline(id, region, name, guid, at)
+    if type(id) ~= "number" or type(name) ~= "string" or type(at) ~= "number" or at ~= at or at < 0 or at >= math.huge then return end
+    local old = onlineSession[id]
+    if old and old.region == region and old.name == name then
+        if old.at >= at then return end
+        guid = guid or old.guid
+    end
+    onlineSession[id] = {at=at, region=region, name=name, guid=guid}
+end
+function A.forgetOnline(id) onlineSession[id] = nil end
 local function saveMetadata(candidate, record, evidence, missingOnly)
     evidence = durableEvidence(evidence)
     if record.membership == "blacklist" then return candidate.observeBlacklist(record.id, evidence, missingOnly) end
     local known = missingOnly and record.lastKnown or {}
     local class = not known.class and evidence.class or nil
     local level = not known.level and evidence.level or nil
-    local online = worldSource[evidence.source] or nil
-    if not class and not level and not online then return false end
-    return candidate.observe(record.id, evidence.region, evidence.name, evidence.guid, evidence.source, evidence.at, class, level, nil, online)
+    if worldSource[evidence.source] then A.noteOnline(record.id, evidence.region, evidence.name, evidence.guid, evidence.at) end
+    if not class and not level then return false end
+    return candidate.observe(record.id, evidence.region, evidence.name, evidence.guid, evidence.source, evidence.at, class, level)
 end
 local function publishMetadata(store, record, evidence, owns)
     if not owns() then return false end
@@ -199,30 +217,26 @@ end
 local function effectiveGuid(record)
     return record.guid or (record.lastKnown and record.lastKnown.guid)
 end
-function A.observe(record, guid, source, at, class, level, validate, hint, commitSession, online)
+function A.observe(record, guid, source, at, class, level, validate, hint, commitSession)
     return publishObservation(record, validate, function(candidate)
-        return candidate.observe(record.id, record.region, record.fullName, guid, source, at, class, level, hint, online)
+        return candidate.observe(record.id, record.region, record.fullName, guid, source, at, class, level, hint)
     end, commitSession)
 end
-A.onlineDue = book.onlineDue
--- Save the online time that roster reports prove, in one publish for the whole batch.
-function A.markOnline(reports, at, validate)
-    local original = A.store
-    if not original or currentRegion() ~= A.region then return false end
-    local due = {}
-    for _, report in ipairs(reports) do
-        local current = original.get(report.id)
-        if current and book.onlineDue(current.lastKnown, at) then due[#due + 1] = report end
-    end
-    if #due == 0 then return false end
-    local candidate = namespace.AddressBook.open(original.export())
+-- Logout: save the session's online times in one publish. Skipped when the store or region is no longer the one they were seen in.
+function A.flushOnline()
+    local store = A.store
+    if not store or not next(onlineSession) or not A.region or currentRegion() ~= A.region then return false end
+    local candidate = namespace.AddressBook.open(store.export())
     if not candidate then return false end
     local saved = false
-    for _, report in ipairs(due) do
-        if candidate.observe(report.id, report.region, report.name, report.guid, report.source, at, nil, nil, nil, true) then saved = true end
+    for id, seen in pairs(onlineSession) do
+        local current = store.get(id)
+        -- markOnline refuses a record that is gone, moved, renamed or in another region.
+        local guid = current and (seen.guid or current.guid or (current.lastKnown and current.lastKnown.guid))
+        if guid and candidate.markOnline(id, seen.region, seen.name, guid, seen.at) then saved = true end
     end
-    if not saved or currentRegion() ~= A.region or A.store ~= original or not validate() then return false end
-    publish(candidate)
+    if not saved then return false end
+    publish(candidate, true)
     return true
 end
 function A.guildAbsent(record, guid, club, at, validate, commitSession)
@@ -267,6 +281,7 @@ local function commit(candidate,record,transition,beforePublish)
         return nil,"Address book changed; try again."
     end
     if transition=="move" or transition=="blacklistEdit" then A.whoLookup.forget(record.id) end
+    if transition=="move" then A.forgetOnline(record.id) end
     -- A returning Friend must not show check data from before it left.
     if transition=="move" and record.membership=="friend" then
         A.targetCheck.forget(record.id)
@@ -604,6 +619,7 @@ function A.delete(target)
     A.targetCheck.forget(target.id)
     A.relogRefresh.forget(target.id)
     A.whoLookup.forget(target.id)
+    A.forgetOnline(target.id)
     publish(candidate)
     return true
 end

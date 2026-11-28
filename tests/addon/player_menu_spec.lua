@@ -276,7 +276,7 @@ local known = assert(p.manual.store.get(friend.id).lastKnown)
 assert(friend.fullName=="Party Friend" and friend.class=="MAGE" and friend.level==42
     and friend.note=="keep my note" and friend.role=="HEALER")
 assert(known.guid=="party-friend" and known.class.source=="Player menu" and known.level.value==42
-    and known.onlineAt==100, "a Player menu sighting proves the Friend was online")
+    and friend.onlineAt==100, "a Player menu sighting proves the Friend was online")
 assert(shell.detail.name.textColor[1]==.2 and shell.detail.affiliation:GetText()=="Horde")
 assert(not friend.presence and not friend.presenceReport and not friend.localChecksOnly and whoRequests==0)
 shell.searchBox:SetText("Party Friend")

@@ -45,7 +45,11 @@ end
 local unknownPresenceHint="No verified online/offline information is available for this player."
 function R.PresenceHint(record)
     local state,_,when=presence(record)
-    if state=="Seen" then return L("Seen online %s. It may have changed.",P.FormatDate(when) or "") end
+    if state=="Seen" then
+        local date=P.FormatDate(when)
+        if not date or date=="" then return L("Last known status. It may have changed.") end
+        return L("Seen online %s. It may have changed.",date)
+    end
     if state=="Unknown" then return L(unknownPresenceHint) end
     if state=="Listed" or state=="Checked" then return L("Last known status. It may have changed.") end
 end

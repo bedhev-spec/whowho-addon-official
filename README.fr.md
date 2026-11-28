@@ -64,7 +64,7 @@ Pour chaque bannière, WhoWho consulte d’abord votre **liste noire personnelle
 
 Pour un ami déjà ajouté, **Vérifier l’état** peut aussi le retrouver dans votre groupe ou raid actuel.
 
-Un ami que WhoWho a vu en ligne s’affiche **Aperçu en ligne**. WhoWho garde la dernière fois où il l’a vu en ligne : le statut et sa date survivent à un rechargement.
+Un ami s’affiche **Aperçu en ligne** quand WhoWho a la preuve qu’il était en ligne : vous l’avez vu comme cible, survol ou barre de nom connectés, ou un résultat de groupe, de guilde, de Recent Allies, de **Actualiser** ou de **Who** l’indiquait en ligne. WhoWho garde la dernière fois où il l’a vu en ligne et réaffiche cette date après un rechargement. Un résultat Hors ligne n’est pas conservé après un rechargement.
 
 ### WhoWho peut-il trouver des joueurs de la faction adverse ?
 

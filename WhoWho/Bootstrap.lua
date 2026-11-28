@@ -165,6 +165,7 @@ function P.Init()
         P.manual.chatMute.install()
         P.GuildBlacklist.install()
         if P.manual.store then
+            register("PLAYER_LOGOUT")
             local canMonitor=register("PLAYER_LEAVING_WORLD") and register("PLAYER_REGEN_DISABLED")
             local enteringWorld=canMonitor and register("PLAYER_ENTERING_WORLD")
             if canMonitor and P.manual.whoLookup.install(enteringWorld) then
@@ -266,6 +267,10 @@ end
 loader=CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent",function(self,event,addon,extra)
+    if event=="PLAYER_LOGOUT" then
+        pcall(P.manual.flushOnline)
+        return
+    end
     if event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_REGEN_DISABLED" then
         P.manual.whoLookup.cancel(event=="PLAYER_REGEN_DISABLED")
         return

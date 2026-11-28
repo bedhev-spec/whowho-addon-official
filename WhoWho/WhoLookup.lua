@@ -147,6 +147,7 @@ local function finish(work, message, accept, validNoMatch)
     end
     if row and not context(subject.region) then row = nil end
     if not ownsSubject(work) then return end
+    if row then A.noteOnline(subject.id, subject.region, subject.fullName, subject.guid, row.at) end
     reports[subject.id] = row
     work.attempt.message = row and "Exact Who result found." or message
     work.attempt.observed = row ~= nil

@@ -14,6 +14,7 @@ e.UnitIsConnected=function() return connected end
 s:event("ADDON_LOADED","WhoWho"); p.Toggle(); local S=p.Shell
 S.addButton:Click(); local f=S.editor.controls; f.formName:SetText("Ari North"); f.formSave:Click()
 assert(S.selected.presenceReport and S.selected.presenceReport.online==true and S.selected.level==42)
+assert(S.selected.onlineAt==100, "a Party report that says online records the online time")
 assert((S.detail.observation:GetText()==(S.selected.observed and p.FormatDate(S.selected.observed) or p.L("No observation"))))
 local existsWithoutTarget=e.UnitExists
 e.UnitExists=function(unit) return unit=="target" or existsWithoutTarget(unit) end
@@ -169,6 +170,13 @@ for _,case in ipairs({{3,true},{99},{s.secret}}) do
     e.C_Club.GetMemberInfo=function() return {name="Hint North",guid="h9",presence=case[1],classID=8,level=33} end
     S.checkStatus:Click()
     assert(S.selected.presenceReport.source=="Guild" and S.selected.presenceReport.online==case[2] and S.selected.level==33)
+end
+-- A Guild report records the online time only when it says online.
+for _,case in ipairs({{"Gus North","gg",1,true},{"Hal North","gh",4,false}}) do
+    e.C_Club.GetMemberInfo=function() return {name=case[1],guid=case[2],presence=case[3],classID=8,level=33} end
+    S.addButton:Click(); f.formName:SetText(case[1]); f.formSave:Click()
+    assert(S.selected.fullName==case[1] and S.selected.presenceReport.source=="Guild" and S.selected.presenceReport.online==case[4])
+    assert((S.selected.onlineAt~=nil)==case[4], case[1])
 end
 -- An incomplete Guild report keeps its metadata while Recent Allies fills status.
 local q,t,v=H.fresh(root,nil,nil,{region=3,time=100})
