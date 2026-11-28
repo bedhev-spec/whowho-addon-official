@@ -7,8 +7,10 @@ local function check(cond,msg)
     if not cond then print("FAIL "..msg); os.exit(1) end
 end
 
+local instances={}
 local function setup()
     local p,s=H.fresh(root,nil,nil,{region=3,time=100})
+    instances[#instances+1]=s
     s:event("ADDON_LOADED","WhoWho")
     p.Toggle()
     local S=p.Shell
@@ -210,5 +212,56 @@ for _,field in ipairs({"pointerOver","draggingThumb"}) do
     S.scaleSlider.scripts.OnUpdate(S.scaleSlider,0)
     check(#spy.calls==1 and spy.calls[1]==value and p.db.scale==value,"(m) the track click applies on release ("..field..")")
 end
+
+do
+    local p,s,S,spy=setup()
+    local value=target(p)
+    local slider=S.scaleSlider
+    slider.scripts.OnMouseDown(slider,"RightButton")
+    slider:SetValue(value)
+    check(#spy.calls==1 and spy.calls[1]==value and p.db.scale==value,"(x1) a right press starts no gesture")
+end
+
+do
+    local p,s,S,spy=setup()
+    local value=target(p)
+    local slider=S.scaleSlider
+    press(S,s,value)
+    slider.scripts.OnMouseUp(slider,"RightButton")
+    slider.scripts.OnUpdate(slider,0)
+    check(#spy.calls==0 and p.db.scale~=value and S.scaleLabel:GetText()==percent(value),"(x2) a right release does not end the drag")
+end
+
+do
+    local p,s,S,spy=setup()
+    local value=target(p)
+    S.scaleSlider.pointerOver=true
+    s.leftDown=false
+    S.scaleSlider:SetValue(value)
+    check(#spy.calls==1 and spy.calls[1]==value and p.db.scale==value,"(x6) hovering without a button applies a value change at once")
+end
+
+do
+    local p,s,S,spy=setup()
+    local value=target(p)
+    press(S,s,value)
+    S.settingsTabs.friends:Click()
+    S.settingsTabs.general:Click()
+    s.leftDown=false
+    check(S.settings:IsShown() and S.scaleSlider:IsVisible(),"(c2) the scale slider is visible again")
+    S.scaleSlider:SetValue(value)
+    check(#spy.calls==1 and spy.calls[1]==value and p.db.scale==value,"(c2) a visible slider applies after a cancelled drag")
+end
+
+do
+    local _,_,S=setup()
+    S.settings:SyncScale(1.15)
+    check(S.scaleLabel:GetText()=="115%","(x23) the label rounds 1.15 to 115%")
+end
+
+for _,s in ipairs(instances) do
+    check(s.forbiddenCalls==0,"no forbidden native call in a scenario")
+end
+check(H.forbiddenCalls==0,"no forbidden native call in the spec")
 
 print(("RESULT settings %d checks passed"):format(count))
