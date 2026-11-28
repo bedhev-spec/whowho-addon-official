@@ -1434,4 +1434,14 @@ do
     check(s.sounds()==2,"editing an existing guild row starts no quiet window")
 end
 
+do
+    local s=fresh({guildRows={[ally]={rev=0}}})
+    s:unit("target",ally,allyGuid,"Alliance")
+    check(s.sounds()==1,"a guild row alerts on its first sighting")
+    s:unit("target")
+    s:tick(20)
+    s:unit("target",ally,allyGuid,"Alliance")
+    check(s.sounds()==1,"a guild sighting stays quiet inside the 30 second banner cooldown")
+end
+
 print(("RESULT simulated Blacklist nameplate %d checks passed"):format(count))
