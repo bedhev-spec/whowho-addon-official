@@ -350,9 +350,6 @@ function S.Refresh(resetSelectionScroll)
         searchKey=function(text)
             return P.CharacterName.CountScalars(text) and P.GuildBlacklistName.Key(text)
         end
-    else
-        -- Identity assignment belongs to the mutable fixture collection.
-        for i,record in ipairs(records) do if not record.id then record.id="generated-" .. i end end
     end
     local favoriteCount
     S.filtered,favoriteCount=roster.Filter(records,{
