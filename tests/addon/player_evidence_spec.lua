@@ -18,6 +18,7 @@ e.UnitGUID = function(token) return units[token] and units[token].guid end
 e.GetUnitName = function(token) return units[token] and units[token].name end
 e.UnitClass = function(token) return nil, units[token] and units[token].class end
 e.UnitLevel = function(token) return units[token] and units[token].level end
+e.UnitIsConnected = function(token) return not (units[token] and units[token].disconnected) end
 e.UnitFactionGroup = function(token) return units[token] and units[token].faction end
 e.C_Secrets.ShouldUnitIdentityBeSecret = function(token) return units[token] and units[token].secret == true end
 e.RAID_CLASS_COLORS = {MAGE={}, WARRIOR={}, DRUID={}}
@@ -151,6 +152,14 @@ assert(not resolve(name, otherGuid))
 units.target = player(name, otherGuid, "MAGE")
 assert(not resolve(), "an exact live identity cannot replace the saved GUID")
 units.target = nil
+-- Live unit evidence carries the connection state, so a disconnected unit in view proves no online time.
+units.party1 = player(other, otherGuid, "MAGE")
+local live = A.playerEvidence.readUnit("party1", 3, "Party", nil, other)
+assert(live and live.connected == true)
+units.party1.disconnected = true
+live = A.playerEvidence.readUnit("party1", 3, "Party", nil, other)
+assert(live and live.connected == false)
+units.party1 = nil
 
 local published, lookupClass, profileReads = {}, "MAGE", 0
 A.publishPlayerEvidence = function(item)

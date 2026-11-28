@@ -100,6 +100,11 @@ assert(not filter and timers[1].cancelled and S.selectedId == id)
 assert(S.detail.current:GetText() == "Seen online" and S.selected.presenceReport.source == "Who")
 assert(S.detail.attempt:GetText()=="Exact Who result found.")
 assert(S.selected.onlineAt==100, "an exact Who result that lists the Friend online records the online time")
+-- Who names carry no guid; a Friend the book has not identified yet keeps that time only for the session.
+do
+    local before=A.store
+    assert(A.flushOnline()==false and A.store==before and A.store.get(id).lastKnown==nil, "a Who time for an unidentified Friend is not saved")
+end
 attemptColor(p.colors.body)
 assert(S.selected.class == "SHAMAN" and S.selected.level == 41 and A.store.get(id).lastKnown == nil)
 e.IsInRaid=function() return false end

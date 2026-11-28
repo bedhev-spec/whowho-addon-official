@@ -1,4 +1,4 @@
--- Manual candidate only: observations are session-local and never saved.
+-- Checks and sightings of Friends. Reports stay in the session; connected sightings and online reports feed the online time saved at logout.
 local A = WhowhoPreview.manual
 local reader = A.unitReader
 local guildRead = A.guildRosterRead
@@ -66,6 +66,8 @@ function check.apply(record, at)
         record.ruleset = seen.otherRuleset and "Different ruleset" or nil
         if directFresh or plateFresh then
             record.presence = "Seen"
+            -- A disconnected unit can stay in view; it proves nothing about being online.
+            record.seenConnected = (directFresh and direct.connected ~= false) or (plateFresh and plate.connected ~= false) or false
             record.seenAt = math.max(directFresh and direct.at or 0, plateFresh and plate.at or 0)
         end
         record.source, record.observed = seen.source or "Target", seen.observed
@@ -485,7 +487,7 @@ local function sample(record, automaticValid, snapshot, unit)
         check.observations[record.id] = { id=record.id, region=region, name=name, guid=guid,
             class=class or (previous and previous.class), level=level or (previous and previous.level),
             faction=faction or (same(record, previous) and previous.guid == guid and previous.faction or nil),
-            otherRuleset=otherRuleset, observed=observed, source=source, at=stamp }
+            otherRuleset=otherRuleset, observed=observed, source=source, at=stamp, connected=connected }
         check.latest[record.id] = "target"
     end
     local rebuilt
@@ -614,11 +616,12 @@ function check.observeNameplate(unit, expectedFrame, owns)
     if same(record, previous) and previous.guid == guid then
         class, level = class or previous.class, level or previous.level
     end
+    local connected = read(UnitIsConnected, unit) == true
     plates[record.id] = {id=record.id, region=region, name=name, guid=guid,
         class=class, level=level, faction=metadata.faction, otherRuleset=metadata.otherRuleset,
-        source=reader.worldSource(unit), observed=observed, at=stamp,
+        source=reader.worldSource(unit), observed=observed, at=stamp, connected=connected,
         priorReport=check.reportToken(record.id)}
-    if read(UnitIsConnected, unit) == true then A.noteOnline(record.id, region, name, guid, stamp) end
+    if connected then A.noteOnline(record.id, region, name, guid, stamp) end
     A.refresh()
     return true
 end

@@ -260,6 +260,7 @@ e.UnitGUID = function(token) return field(token, "guid") end
 e.UnitClassBase = function(token) return field(token, "class") end
 e.UnitLevel = function(token) return field(token, "level") end
 e.UnitFactionGroup = function(token) return token=="player" and "Alliance" or field(token, "faction") end
+e.UnitIsConnected = function(token) return field(token, "disconnected") ~= true end
 e.date = function() return "2026-11-23 13:00" end
 local whoRequests = 0
 p.manual.whoLookup.request = function() whoRequests = whoRequests+1 end
@@ -290,6 +291,16 @@ for _, item in ipairs(reloaded.manual.records) do
 end
 assert(loadedFriend and loadedFriend.class=="MAGE" and loadedFriend.level==42
     and not loadedFriend.quickAddFaction and not loadedFriend.presence)
+
+-- A disconnected unit can stay in view: its Player menu add records no online time, in memory or at logout.
+units.party1 = {name="Away Friend", guid="away-friend", class="MAGE", level=42, disconnected=true}
+build({unit="party1"}, "MENU_UNIT_PARTY").Friends()
+units.party1 = nil
+form.formSave:Click()
+local away = assert(shell.selected)
+assert(away.fullName=="Away Friend" and away.class=="MAGE" and not away.onlineAt)
+assert(p.manual.flushOnline() and p.manual.store.get(friend.id).lastKnown.onlineAt==100)
+assert(not p.manual.store.get(away.id).lastKnown.onlineAt, "a disconnected Player menu add saves no online time")
 
 units.party1 = {name="Selected Friend", guid="selected-friend", class="MAGE", level=42}
 build({unit="party1"}, "MENU_UNIT_PARTY").Friends()

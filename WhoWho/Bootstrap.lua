@@ -1,3 +1,4 @@
+-- Loads last: restores saved settings, wires client events and the logout flush.
 local addonName = ...
 local P = WhowhoPreview
 local D = P.LayoutMetrics

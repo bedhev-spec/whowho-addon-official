@@ -62,7 +62,7 @@ For each banner, WhoWho checks your **Personal Blacklist** first. If there is no
 
 For a saved Friend, **Check status** can also look for them in your current party or raid.
 
-A Friend shows **Seen online** when WhoWho has proof they were online: you saw them as a connected target, mouseover or nameplate, or a group, guild, Recent Allies, **Refresh rosters** or **Who** result listed them online. WhoWho keeps the last time it saw them online and shows that date again after a reload. An Offline result is not kept after a reload.
+A Friend shows **Seen online** when WhoWho has proof they were online: you saw them as a connected target, mouseover or nameplate, opened their Player menu while they were connected, or they sent you a chat message; or a group, guild, Recent Allies, **Refresh rosters** or **Who** result listed them online. WhoWho keeps the last time it saw them online and shows that date again after a reload. An Offline result is not kept after a reload. A Who result is kept only for Friends WhoWho has already identified, for example by seeing them in the world, group, guild or Recent Allies, or in chat.
 
 ### Can WhoWho find players from the other faction?
 

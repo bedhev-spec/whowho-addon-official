@@ -1,3 +1,4 @@
+-- Exact Who lookups for one Friend or Blacklist entry; an online match feeds the Friend's online time.
 local P = WhowhoPreview
 local A = P.manual
 local read, readable, member = A.nativeRead.read, A.nativeRead.readable, A.nativeRead.member

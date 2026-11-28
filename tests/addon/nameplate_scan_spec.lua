@@ -310,7 +310,7 @@ do
     local export=store.export
     store.export=function(...) exports=exports+1; return export(...) end
     for i=1,40 do s7:event("NAME_PLATE_UNIT_ADDED",tokens[i]) end
-    assert(row(friends[1]).presence=="Seen" and row(friends[40]).onlineAt==500)
+    assert(row(friends[1]).presence=="Seen" and row(friends[40]).onlineAt==500 and p7.RosterModel.Presence(row(friends[1]))=="Seen")
     assert(exports==0 and A7.store==store and e7.WhowhoAddressBookDB==book, "a 40-plate flood clones and writes no book")
     -- A plate re-added every 30 s keeps advancing the online time.
     for t=530,1100,30 do
@@ -341,7 +341,7 @@ do
     units.nameplate201={name="Gone North",guid="Player-1-000000C9",disconnected=true}
     local gone=assert(A7.save(nil,"friend","Gone North","",nil)).id
     s7:event("NAME_PLATE_UNIT_ADDED","nameplate201")
-    for _,r in ipairs(A7.records) do if r.id==gone then assert(r.presence=="Seen" and not r.onlineAt) end end
+    for _,r in ipairs(A7.records) do if r.id==gone then assert(r.presence=="Seen" and not r.onlineAt and p7.RosterModel.Presence(r)=="Unknown") end end
     local book=A7.store
     s7:event("PLAYER_LOGOUT")
     assert(A7.store==book)

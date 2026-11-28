@@ -186,7 +186,7 @@ local function saveMetadata(candidate, record, evidence, missingOnly)
     local known = missingOnly and record.lastKnown or {}
     local class = not known.class and evidence.class or nil
     local level = not known.level and evidence.level or nil
-    if worldSource[evidence.source] then A.noteOnline(record.id, evidence.region, evidence.name, evidence.guid, evidence.at) end
+    if worldSource[evidence.source] and evidence.connected then A.noteOnline(record.id, evidence.region, evidence.name, evidence.guid, evidence.at) end
     if not class and not level then return false end
     return candidate.observe(record.id, evidence.region, evidence.name, evidence.guid, evidence.source, evidence.at, class, level)
 end
@@ -354,6 +354,7 @@ function A.captureFriendMetadata(token, store, region, name, guid)
     if not safe() then return nil, true end
     evidence.class, evidence.level, evidence.at = profile.class, profile.level, at
     evidence.faction = profile.faction
+    evidence.connected = read(UnitIsConnected, token) == true
     return evidence
 end
 

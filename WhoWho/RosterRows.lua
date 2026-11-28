@@ -1,3 +1,4 @@
+-- Roster row and status rendering, shared by the list and the detail pane.
 local P=WhowhoPreview
 local R={}
 P.RosterRows=R

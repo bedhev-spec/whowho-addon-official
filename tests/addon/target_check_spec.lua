@@ -12,6 +12,7 @@ e.GetUnitName=function() return target.name end
 e.UnitGUID=function() return target.guid end
 e.UnitClass=function() return "Mage",target.class end
 e.UnitLevel=function() return target.level end
+e.UnitIsConnected=function() return true end
 e.date=function() return "2026-11-18 12:30" end
 s:event("ADDON_LOADED","WhoWho"); p.Toggle(); local S,A=p.Shell,p.manual
 s:event("PLAYER_TARGET_CHANGED"); assert(reads==0)

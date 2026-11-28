@@ -14,11 +14,14 @@ local function boot(locale,db,time)
     e.GetLocale=function() return locale end
     e.issecrettable=function() return false end
     e.InCombatLockdown=function() return false end
-    e.UnitExists=function() return world.target~=nil end
+    e.UnitExists=function(unit) return unit=="player" or world.target~=nil end
     e.UnitIsPlayer=function() return true end
     e.UnitIsConnected=function() return world.connected end
-    e.GetUnitName=function() return world.target.name end
-    e.UnitGUID=function() return world.target.guid end
+    e.GetUnitName=function(unit) if unit=="player" then return "Current Character" end return world.target.name end
+    e.UnitGUID=function(unit) if unit=="player" then return "Player-1-00000001" end return world.target.guid end
+    e.C_ChatInfo={InChatMessagingLockdown=function() return false end}
+    e.GetPlayerInfoByGUID=function() return nil,nil end
+    e.RAID_CLASS_COLORS={MAGE={}}
     e.UnitClass=function() if world.metadata then return "Mage","MAGE" end end
     e.UnitLevel=function() if world.metadata then return 42 end end
     e.date=function(format,at)
@@ -40,6 +43,10 @@ local function addFriend(A,name)
     local item=assert(A.save(nil,"friend",name,"",nil))
     return item.id
 end
+local function chat(s,event,author,guid)
+    s:event(event,s.secret,author,nil,nil,nil,nil,nil,nil,nil,nil,nil,guid)
+end
+local function rowFor(S,name) for _,row in ipairs(S.rows) do if row.record and row.record.fullName==name then return row end end end
 local function item(A,id) for _,record in ipairs(A.records) do if record.id==id then return record end end end
 
 -- Every online state displays as "Seen online"; Offline and Unknown keep their wording.
@@ -78,11 +85,19 @@ world.target={name="Ari North",guid="guid-a"}
 world.connected=false
 check(A.targetCheck.check(A.store.get(ari))=="Target observed.","a disconnected target is still observed")
 check(item(A,ari).presence=="Seen" and not item(A,ari).onlineAt,"a disconnected target records no online time")
+S.Refresh(); S.Select(item(A,ari))
+check(S.rows[1].status:GetText()=="Unknown" and S.detail.current:GetText()=="Unknown","a disconnected sighting reads Unknown in the row and detail")
+check(not S.rows[1].statusIcon:IsShown(),"a disconnected sighting shows no clock")
+s:fire(S.rows[1].statusHover,"OnEnter")
+check(e.GameTooltip:GetText()=="No verified online/offline information is available for this player.","and the Unknown tooltip")
+s:fire(S.rows[1].statusHover,"OnLeave")
 world.connected=true
 -- The first sighting saved class and level as before; from here on a sighting changes nothing on disk.
 local book=e.WhowhoAddressBookDB
 A.targetCheck.check(A.store.get(ari))
 check(item(A,ari).onlineAt==100 and e.WhowhoAddressBookDB==book,"a Target sighting records the time without writing")
+S.Refresh(); S.Select(item(A,ari))
+check(S.rows[1].status:GetText()=="Seen online" and S.detail.current:GetText()=="Seen online","a connected sighting reads Seen online")
 config.time=130
 A.targetCheck.check(A.store.get(ari))
 check(item(A,ari).onlineAt==130,"a later sighting advances the time")
@@ -116,6 +131,27 @@ check(item(A,bea).onlineAt==210,"a later offline report keeps the time")
 local cy=addFriend(A,"Cy North")
 check(not item(A,cy).onlineAt,"an unseen Friend has nothing to restore")
 
+-- A chat message from a Friend proves it online. Strangers, one-part names and Blacklist authors do not.
+local chatter=addFriend(A,"Chat North")
+local badGuy=assert(A.save(nil,"blacklist","Bad North","",nil,{"spam"})).id
+local exports=0
+local storeBefore,dbBefore=A.store,e.WhowhoAddressBookDB
+local export=storeBefore.export
+storeBefore.export=function(...) exports=exports+1; return export(...) end
+config.time=300
+chat(s,"CHAT_MSG_WHISPER","Chat North","Player-1-000000A1")
+chat(s,"CHAT_MSG_SAY","Stranger North","Player-1-000000A2")
+chat(s,"CHAT_MSG_SAY","Bad North","Player-1-000000A3")
+config.time=310
+chat(s,"CHAT_MSG_YELL","Chat","Player-1-000000A1")
+chat(s,"CHAT_MSG_YELL","Current Character","Player-1-00000001")
+A.refresh()
+check(item(A,chatter).onlineAt==300,"a Friend's whisper records its time, and a one-part name does not advance it")
+check(not item(A,badGuy) or not item(A,badGuy).onlineAt,"a Blacklist author records no time")
+check(exports==0 and A.store==storeBefore and e.WhowhoAddressBookDB==dbBefore,"chat only notes in memory")
+storeBefore.export=export
+config.time=250
+
 -- A deleted Friend leaves no time behind.
 local gone=addFriend(A,"Gone North")
 world.ally={name="Gone North",guid="guid-g"}; world.online=true; config.time=250
@@ -131,6 +167,8 @@ check(A.store~=store and e.WhowhoAddressBookDB~=beforeLogout,"logout publishes o
 check(savedKnown(e,ari).onlineAt==170 and savedKnown(e,dee).onlineAt==180 and savedKnown(e,bea).onlineAt==210,"logout saves the times")
 check(not (savedKnown(e,cy) or {}).onlineAt,"an unseen Friend saves nothing")
 check(savedKnown(e,ari).class.value=="MAGE","class is untouched by the flush")
+check(savedKnown(e,chatter).onlineAt==300 and savedKnown(e,chatter).guid=="Player-1-000000A1","a chat time saves through the author's guid")
+check(not (savedKnown(e,badGuy) or {}).onlineAt,"a Blacklist author saves nothing")
 local flushed=e.WhowhoAddressBookDB
 s:event("PLAYER_LOGOUT")
 check(e.WhowhoAddressBookDB==flushed,"a second logout finds nothing new to save")
@@ -141,7 +179,6 @@ local byName={}
 for _,record in ipairs(A2.records) do byName[record.fullName]=record end
 check(byName["Ari North"].onlineAt==170 and byName["Cy North"].onlineAt==nil,"the saved time reaches the row")
 S2.Refresh()
-local function rowFor(S,name) for _,row in ipairs(S.rows) do if row.record and row.record.fullName==name then return row end end end
 check(rowFor(S2,"Ari North").status:GetText()=="Seen online","a Friend with a saved time reads Seen online after a reload")
 check(rowFor(S2,"Cy North").status:GetText()=="Unknown","a Friend without one reads Unknown")
 S2.Select(byName["Ari North"])
@@ -175,12 +212,18 @@ check(savedKnown(e2,beaId).onlineAt==990,"the book's own guid completes a time n
 check(not (savedKnown(e2,cyId) or {}).onlineAt,"a Friend with no known guid saves no time")
 
 -- The French reload shows the French wording and tooltip.
-local _,s3,e3,_,S3=boot("frFR",e2.WhowhoAddressBookDB,2000)
+local _,s3,e3,A3,S3=boot("frFR",e2.WhowhoAddressBookDB,2000)
 S3.Refresh()
 local frRow=rowFor(S3,"Ari North")
 check(frRow.status:GetText()=="Aperçu en ligne","French row wording after a reload")
 s3:fire(frRow.statusHover,"OnEnter")
 check(e3.GameTooltip:GetText():find("Aperçu en ligne",1,true) and e3.GameTooltip:GetText():find("D950",1,true),"French tooltip with the date")
+
+-- A session time older than the saved one, or noted for another name, never shows.
+A3.noteOnline(ariId,3,"Ari North",nil,500); A3.refresh()
+check(item(A3,ariId).onlineAt==950,"an older session time leaves the saved one")
+A3.noteOnline(ariId,3,"Ari Imposter",nil,3000); A3.refresh()
+check(item(A3,ariId).onlineAt==950,"a session time noted for another name is ignored")
 
 -- A date that cannot be read leaves the tooltip without a broken sentence.
 local _,s5,e5,A5,S5=boot("enUS",e2.WhowhoAddressBookDB,3000)
@@ -203,7 +246,18 @@ check(savedKnown(e2,back.id).class.value=="MAGE","the returning Friend keeps its
 local legacy=e2.WhowhoAddressBookDB
 for _,record in pairs(legacy.regions[3]) do if record.lastKnown then record.lastKnown.onlineAt=nil end end
 local _,_,_,A4=boot("enUS",legacy,4000)
-check(#A4.records==4 and A4.records[1].onlineAt==nil,"an old save without the time loads")
+check(#A4.records==6 and A4.records[1].onlineAt==nil,"an old save without the time loads")
+
+-- A flush that throws cannot break logout or corrupt the book.
+do
+    local _,ps,pe,PA=boot("enUS")
+    local pid=addFriend(PA,"Pcall North")
+    PA.noteOnline(pid,3,"Pcall North","Player-1-000000B1",100)
+    local book,store=pe.WhowhoAddressBookDB,PA.store
+    store.export=function() error("boom") end
+    ps:event("PLAYER_LOGOUT")
+    check(pe.WhowhoAddressBookDB==book and PA.store==store,"a failing flush leaves the book alone and logout completes")
+end
 
 local forbidden=0
 for _,sim in ipairs(sims) do forbidden=forbidden+sim.forbiddenCalls end

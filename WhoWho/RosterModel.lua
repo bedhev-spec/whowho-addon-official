@@ -29,7 +29,7 @@ function M.Presence(record)
         end
         return lastOnline(record)
     end
-    if record.presence=="Seen" and record.source and type(record.observed)=="string" then
+    if record.presence=="Seen" and record.seenConnected~=false and record.source and type(record.observed)=="string" then
         local date,month=record.observed:match("^(%d%d%d%d%-(%d%d)%-%d%d)")
         if date and tonumber(month)>=1 and tonumber(month)<=12 then return "Seen",seenOnline,date end
     end
