@@ -18,8 +18,8 @@ local SAMPLE_WINDOW, SAMPLE_LIFETIME, MAX_ACKS, MAX_RESPONDERS = 12, 60, 8, 1024
 local SUCCESS, DUPLICATE_PREFIX, ADDON_THROTTLE, CHANNEL_THROTTLE, LOCKDOWN = 0, 1, 3, 8, 11
 local CHAT_RESTRICTION, INACTIVE, ACTIVATING, ACTIVE = 5, 0, 1, 2
 local classes = {
-    WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true, DEATHKNIGHT=true, SHAMAN=true,
-    MAGE=true, WARLOCK=true, MONK=true, DRUID=true, DEMONHUNTER=true, EVOKER=true,
+    WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true, SHAMAN=true,
+    MAGE=true, WARLOCK=true, DRUID=true,
 }
 local installed, inWorld, registered, storageReady, chatRestricted
 local state, status, generation, eventVersion = nil, "unavailable", 0, 0

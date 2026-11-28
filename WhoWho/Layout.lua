@@ -275,7 +275,6 @@ function S.ArrangeRecordText()
     local d=S.detail
     local width=S.details:GetWidth()-50
     local shift=S.layoutMode=="compact" and 53 or 0
-    local slim=S.details:GetWidth()<350
     local friends=S.section=="friend"
     local nameWidth=friends and width-38 or width
     local nameInset=friends and 26 or 25

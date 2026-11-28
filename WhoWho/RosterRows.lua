@@ -7,10 +7,9 @@ local roster=P.RosterModel
 local roleNames=P.roleNames
 local rosterRoleIconGap,classMarkerGap=3,6
 
-local classNames={DEATHKNIGHT="Death Knight",DEMONHUNTER="Demon Hunter"}
 function R.ClassName(token)
     if not token then return L("Class unknown") end
-    return L(classNames[token] or token:sub(1,1) .. token:sub(2):lower())
+    return L(token:sub(1,1) .. token:sub(2):lower())
 end
 local function displayText(text) return (text:gsub("|","||")) end
 local presence=roster.Presence
