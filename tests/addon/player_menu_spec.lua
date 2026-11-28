@@ -1050,4 +1050,37 @@ do
     end
     assert(sim.forbiddenCalls==0)
 end
+
+-- Opening a connected Friend's menu records an online time; a disconnected one, a stranger or a Blacklist entry records none.
+do
+    local p2, s2, e2 = H.fresh(root, nil, nil, {region=3, time=100})
+    local u = {name="Menu Friend", guid="g9", connected=true}
+    e2.InCombatLockdown = function() return false end
+    e2.UnitExists = function() return true end
+    e2.UnitIsPlayer = function() return true end
+    e2.GetUnitName = function() return u.name end
+    e2.UnitGUID = function() return u.guid end
+    e2.UnitIsConnected = function() return u.connected end
+    e2.C_Secrets = {ShouldUnitIdentityBeSecret=function() return false end}
+    local menus = {}
+    e2.Menu = {ModifyMenu=function(tag, callback) menus[tag]=callback end}
+    s2:event("ADDON_LOADED", "WhoWho")
+    p2.manual.playerMenu.install()
+    local A2 = p2.manual
+    local friend = assert(A2.save(nil, "friend", "Menu Friend", "", nil)).id
+    local bad = assert(A2.save(nil, "blacklist", "Menu Villain", "", nil, {"other"})).id
+    local function onlineAt(id)
+        A2.refresh()
+        for _, record in ipairs(A2.records) do if record.id == id then return record.onlineAt end end
+    end
+    local function open() menus.MENU_UNIT_PLAYER(nil, {CreateButton=function() return {CreateButton=function() end} end}, {unit="target"}) end
+    u.connected = false; open()
+    assert(onlineAt(friend) == nil, "a disconnected Friend records no time")
+    u.connected = true; e2.GetServerTime = function() return 500 end; open()
+    assert(onlineAt(friend) == 500, "a connected Friend records the time")
+    u.name, u.guid = "Menu Villain", "g8"; e2.GetServerTime = function() return 600 end; open()
+    assert(onlineAt(bad) == nil and onlineAt(friend) == 500, "a Blacklist entry records no time")
+    u.name, u.guid = "Menu Stranger", "g7"; open()
+    assert(onlineAt(friend) == 500, "a stranger records no time")
+end
 print("RESULT player-menu simulated passed; no client capability established")

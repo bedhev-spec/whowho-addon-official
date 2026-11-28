@@ -147,7 +147,7 @@ chat(s,"CHAT_MSG_YELL","Chat","Player-1-000000A1")
 chat(s,"CHAT_MSG_YELL","Current Character","Player-1-00000001")
 A.refresh()
 check(item(A,chatter).onlineAt==300,"a Friend's whisper records its time, and a one-part name does not advance it")
-check(not item(A,badGuy) or not item(A,badGuy).onlineAt,"a Blacklist author records no time")
+check(not item(A,badGuy) or not item(A,badGuy).onlineAt,"a Blacklist author shows no time")
 check(exports==0 and A.store==storeBefore and e.WhowhoAddressBookDB==dbBefore,"chat only notes in memory")
 storeBefore.export=export
 config.time=250

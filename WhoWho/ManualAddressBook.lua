@@ -1,4 +1,4 @@
--- Loaded only by the manual-address-book candidate, after Theme and AddressBook.
+-- Address book store, version and native glue: loads the saved book and publishes changes.
 local _, namespace = ...
 local P = WhowhoPreview
 local A = { records = {} }
@@ -222,7 +222,7 @@ function A.observe(record, guid, source, at, class, level, validate, hint, commi
         return candidate.observe(record.id, record.region, record.fullName, guid, source, at, class, level, hint)
     end, commitSession)
 end
--- Logout: save the session's online times in one publish. Skipped when the store or region is no longer the one they were seen in.
+-- Logout: save the session's online times in one publish. Skipped when the region changed; each record must still match its id, name and guid.
 function A.flushOnline()
     local store = A.store
     if not store or not next(onlineSession) or not A.region or currentRegion() ~= A.region then return false end

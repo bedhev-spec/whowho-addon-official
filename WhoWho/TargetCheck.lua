@@ -1,4 +1,4 @@
--- Checks and sightings of Friends. Reports stay in the session; connected sightings and online reports feed the online time saved at logout.
+-- Friend status checks and sightings; results stay in the session.
 local A = WhowhoPreview.manual
 local reader = A.unitReader
 local guildRead = A.guildRosterRead

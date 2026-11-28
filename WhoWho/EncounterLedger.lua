@@ -369,7 +369,7 @@ function E.blacklistRecord(row)
         or A.store~=store or A.region~=region then return end
     for _,record in ipairs(A.records) do
         if record.id==saved.id and record.region==region and record.fullName==saved.fullName
-            and record.guid==saved.guid and record.membership=="blacklist" then return record,saved.lastKnown end
+            and record.guid==saved.guid and record.membership=="blacklist" then return record end
     end
 end
 

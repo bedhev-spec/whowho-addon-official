@@ -1,3 +1,4 @@
+-- Main window: frame, tabs and list controller. Reads and writes go through the address book.
 local P = WhowhoPreview
 local L=P.L
 local S = {}

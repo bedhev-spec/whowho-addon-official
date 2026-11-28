@@ -1,3 +1,4 @@
+-- Presence wording and the roster row model; pure logic, no client calls.
 local M = {}
 WhowhoPreview.RosterModel = M
 
