@@ -76,7 +76,7 @@ assert(not row(p,ids[4]).presenceReport)
 -- A manual report outranks a recent sighting; an explicit check is never replaced.
 local raw=p.manual.store.get(ids[1])
 do
-    local item={id=ids[1],region=3,fullName="Person1 North",membership="friend",presence="Seen"}
+    local item={id=ids[1],region=3,fullName="Person1 North",membership="friend",presence="Seen",seenAt=1}
     p.manual.relogRefresh.apply(item,raw)
     assert(item.presence=="Seen" and item.presenceReport.source=="Party" and item.presenceReport.online==true)
 end
@@ -85,6 +85,14 @@ do
     local item={id=ids[1],region=3,fullName="Person1 North",membership="friend",presenceReport=existing}
     p.manual.relogRefresh.apply(item,raw)
     assert(item.presenceReport==existing)
+end
+do
+    local tc=p.manual.targetCheck
+    tc.roster[ids[1]]={id=ids[1],region=3,name="Person1 North",online=false,source="Guild"}; tc.latest[ids[1]]="roster"
+    local item={id=ids[1],region=3,fullName="Person1 North",membership="friend",presence="Seen",seenAt=1}
+    p.manual.relogRefresh.apply(item,raw)
+    assert(not item.presenceReport, "a newer panel check is not replaced by an older manual report under a sighting")
+    tc.roster[ids[1]]=nil; tc.latest[ids[1]]=nil
 end
 local busy,remaining,text=status(p)
 assert(not busy and remaining and remaining>=30 and text=="Roster status found for 3 of 4 Friends.")
@@ -489,7 +497,7 @@ local function sighted(opt)
         end
         db=store.export()
     end
-    local app,sim,env,data=setup(db,100,opt.prefs)
+    local app,sim,env,data,config=setup(db,100,opt.prefs)
     local frames={}
     if opt.blacklist then sid=assert(app.manual.save(nil,"blacklist","Person1 North","",nil,{"other"})).id end
     env.GetTime=function() return 100 end
@@ -506,18 +514,18 @@ local function sighted(opt)
         data.units.nameplate1={name="Person1 North",guid=G,online=true}
         sim:event("NAME_PLATE_UNIT_ADDED","nameplate1"); data.units.nameplate1=nil
     end
-    return app,sim,env,data,item,sight,sid
+    return app,sim,env,data,item,sight,sid,config
 end
 do
-    local app,sim,env,data,item,sight=sighted({})
+    local app,sim,env,data,item,sight,_,config=sighted({})
     data.unitCount=1; data.units.party1={name="Person1 North",guid=G,online=true}
-    sight()
     sight(); assert(item().presence=="Seen" and not item().presenceReport)
+    config.time=101
     app.manual.batchRefresh.run()
     local r=item()
     assert(r.presence=="Seen" and r.presenceReport.source=="Party" and r.presenceReport.online==true)
     local state,caption=app.RosterModel.Presence(r)
-    assert(state=="Checked" or state=="Online" or state=="Offline", state)
+    assert(state=="Checked" and caption=="Online", tostring(state)..tostring(caption))
 end
 do
     local prefs={relogRefresh=true}
@@ -529,13 +537,82 @@ do
     assert(item().presence=="Seen" and not item().presenceReport and app.RosterModel.Presence(item())=="Seen")
 end
 do
-    local app,sim,env,data,item,sight,sid=sighted({blacklist=true})
+    local app,sim,env,data,item,sight,sid,config=sighted({blacklist=true})
     assert(app.manual.move(item()).membership=="friend")
     data.unitCount=1; data.units.party1={name="Person1 North",guid=G,online=true}
     sight(); assert(item().presence=="Seen")
+    config.time=101
     app.manual.batchRefresh.run()
     local r=item()
     assert(r.membership=="friend" and r.presence=="Seen" and r.presenceReport.source=="Party" and r.presenceReport.online==true)
+end
+-- The newest evidence wins: an older manual report never covers a newer sighting or panel check.
+do
+    local app,sim,env,data,item,sight,_,config=sighted({})
+    data.unitCount=1; data.units.party1={name="Person1 North",guid=G,online=true}
+    app.manual.batchRefresh.run()
+    assert(item().presenceReport.source=="Party")
+    data.unitCount=0; data.units.party1=nil
+    config.time=3700; sight()
+    local r=item()
+    assert(r.presence=="Seen" and not r.presenceReport and app.RosterModel.Presence(r)=="Seen")
+end
+do
+    local app,sim,env,data,item,sight,_,config=sighted({})
+    data.rows={guild("Person1 North",G,false)}
+    app.manual.batchRefresh.run()
+    assert(item().presenceReport.source=="Guild" and item().presenceReport.online==false)
+    config.time=700; sight()
+    local r=item()
+    assert(r.presence=="Seen" and not r.presenceReport and app.RosterModel.Presence(r)=="Seen")
+end
+do
+    local app,sim,env,data,item,sight,sid,config=sighted({})
+    data.unitCount=1; data.units.party1={name="Person1 North",guid=G,online=true}
+    app.manual.batchRefresh.run()
+    data.unitCount=0; data.units.party1=nil
+    config.time=1000
+    local tc=app.manual.targetCheck
+    tc.roster[sid]={id=sid,region=3,name="Person1 North",guid=G,online=false,source="Guild",at=1000}; tc.latest[sid]="roster"
+    local r=item()
+    assert(r.presenceReport.source=="Guild" and r.presenceReport.online==false)
+    sight(); r=item()
+    assert(r.presence=="Seen" and not (r.presenceReport and r.presenceReport.source=="Party"))
+end
+do
+    local app,sim,env,data,item,sight,_,config=sighted({prefs={relogRefresh=true}})
+    data.rows={guild("Person1 North",G,false)}
+    sight(); config.time=101
+    app.manual.batchRefresh.run()
+    local r=item()
+    assert(r.presence=="Seen" and r.presenceReport.source=="Guild" and r.presenceReport.online==false)
+    data.rows={guild("Person1 North",G,true)}
+    config.time=102
+    sim:event("PLAYER_ENTERING_WORLD",false,true); sim:event("INITIAL_CLUBS_LOADED")
+    r=item()
+    assert(data.guild>=2 and r.presence=="Seen" and r.presenceReport.online==false,
+        "a passive Guild report never upgrades the manual report of a sighted Friend")
+end
+-- An unorderable time never lets a report cover a sighting.
+do
+    local app,sim,env,data,item,sight,_,config=sighted({})
+    data.unitCount=1; data.units.party1={name="Person1 North",guid=G,online=true}
+    sight(); config.time=101
+    app.manual.batchRefresh.run()
+    assert(item().presenceReport)
+    app.manual.relogRefresh.reports[item().id].manual.at=nil
+    assert(item().presence=="Seen" and not item().presenceReport)
+    local id=item().id
+    local stale={id=id,region=3,fullName="Person1 North",membership="friend",presence="Seen"}
+    app.manual.relogRefresh.reports[id].manual.at=101
+    app.manual.relogRefresh.apply(stale,app.manual.store.get(id))
+    assert(not stale.presenceReport)
+end
+do
+    local app,sim,env,data,item,sight=sighted({})
+    data.unitCount=1; data.units.party1={name="Person1 North",guid=G,online=true}
+    sight(); app.manual.batchRefresh.run()
+    assert(item().presence=="Seen" and not item().presenceReport, "the same second cannot be ordered")
 end
 end)()
 print("RESULT manual-refresh simulated passed; no client capability established")

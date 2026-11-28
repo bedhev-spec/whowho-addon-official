@@ -258,9 +258,12 @@ local function manualSnapshot(isCurrent)
         local found = store.find(region, report.name, report.guid)
         if not found or found.id ~= id or found.membership ~= "friend" then return nil end
     end
+    local stamp = read(GetServerTime)
+    if type(stamp) ~= "number" or stamp ~= stamp then stamp = nil end
     for id, report in pairs(selected) do
         report.kind = report.kind or "listed"
         report.reportToken = tokens[id]
+        report.at = stamp
         local existing = refresh.reports[id] or {}
         existing.manual = report
         refresh.reports[id] = existing
@@ -291,14 +294,17 @@ function refresh.apply(item, rawRecord, context)
     local reports = refresh.reports[item.id]
     if not reports or item.membership ~= "friend" then return end
     local manual = reports.manual
+    -- A sighting outranks any report not taken after it; unordered times favor the sighting.
+    if item.presence and not (manual and type(manual.at) == "number" and type(item.seenAt) == "number"
+        and manual.at > item.seenAt) then return end
     local found = manual and A.store.find(manual.region, manual.name, manual.guid)
     if manual and found and found.id == item.id and item.region == manual.region and item.fullName == manual.name
         and (not item.guid or item.guid == manual.guid)
-        and (not item.presenceReport or (manual.reportToken ~= nil
-            and A.targetCheck.reportToken(item.id) == manual.reportToken))
+        and (not item.presenceReport or manual.reportToken ~= nil)
+        and ((not item.presenceReport and not item.presence) or A.targetCheck.reportToken(item.id) == manual.reportToken)
         and (manual.source ~= "Guild" or renderGuild(context) == manual.club) then
         local newer = reports[manual.source]
-        if newer and newer.guid == manual.guid and newer.generation > manual.generation
+        if newer and not item.presence and newer.guid == manual.guid and newer.generation > manual.generation
             and validRelog(newer, item, rawRecord, context) then manual = newer end
         item.presenceReport = {kind=manual.kind or "listed", online=manual.online, source=manual.source}
         return

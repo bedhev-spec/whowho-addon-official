@@ -64,7 +64,10 @@ function check.apply(record, at)
         record.evidenceName = seen.name
         record.faction = seen.faction or (direct and direct.faction) or (plate and plate.faction)
         record.ruleset = seen.otherRuleset and "Different ruleset" or nil
-        if directFresh or plateFresh then record.presence = "Seen" end
+        if directFresh or plateFresh then
+            record.presence = "Seen"
+            record.seenAt = math.max(directFresh and direct.at or 0, plateFresh and plate.at or 0)
+        end
         record.source, record.observed = seen.source or "Target", seen.observed
     end
     if not record.faction then
