@@ -1,4 +1,4 @@
--- Encounters pane: grouped encounter list with a detail view.
+-- Encounters pane: reads the encounter ledger and saved lists; never writes either.
 local P=WhowhoPreview
 local L=P.L
 local A=P.manual

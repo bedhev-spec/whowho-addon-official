@@ -3606,10 +3606,19 @@ do
     check(slot.name.textColor[1]==.2 and slot.faction:GetText()=="Alliance" and view:IsEnabled()
         and visibleField(pane,function(t) return t=="Other" end),
         "a Blacklist entry still shows class color, faction, reasons and View entry")
+    local goodRow=slot.entry.row
+    local realRegion=e.GetCurrentRegion
+    for _,lookup in ipairs({ledger.knownFor,ledger.blacklistRecord}) do
+        local reads=0
+        e.GetCurrentRegion=function() reads=reads+1 return reads==1 and 4 or realRegion() end
+        check(lookup(goodRow)==nil and reads>=1,"a region change during the lookup returns nothing")
+        e.GetCurrentRegion=realRegion
+    end
     assert(A.store.move(saved.id,"friend",now))
     A.refresh()
     pane:Refresh()
     slot=row(good)
+    check(not ledger.findBlacklist(A.store,3,saved.fullName,"g1"),"findBlacklist stays Blacklist-only after the move")
     check(slot.name.textColor[1]==.2 and slot.faction:GetText()=="Alliance"
         and ledger.knownFor(slot.entry.row).class.value=="SHAMAN"
         and visibleField(pane,function(t) return t:find("Faction: Alliance",1,true) end),

@@ -1,4 +1,4 @@
--- Encounter ledger: stores and groups player sightings and resolves their saved identity.
+-- Encounter ledger: persists sightings by region; its lookups match rows to saved players by name, guid and id.
 local P=WhowhoPreview
 local A=P.manual
 local E={}
@@ -373,7 +373,7 @@ function E.blacklistRecord(row)
     end
 end
 
--- Saved class and faction for a row on any list; same identity checks as blacklistRecord.
+-- lastKnown (class, faction) of the saved player behind a row, on any list; reads the store, not A.records.
 function E.knownFor(row)
     local store,region=A.store,A.region
     if not store or not row or row.region~=region then return end
