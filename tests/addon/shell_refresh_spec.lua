@@ -121,6 +121,10 @@ do
     S.Refresh()
     for i=1,rows-1 do check(S.rows[i].record==S.filtered[i],"row "..i.." is bound") end
     check(S.rows[rows].record==nil,"the row a favorite displaces stays unbound")
+    -- Scrolled past the only favorite, row 1 holds a non-favorite and takes no Other Friends heading.
+    S.offset=1; S.Refresh()
+    check(S.offset==1 and not S.filtered[2].favorite and not S.otherFriendsHeading:IsShown(),
+        "no Other Friends heading over the first row")
     -- The scroll limit leaves room for the favorite heading row.
     S.offset=14; S.Refresh()
     check(S.offset==14-(rows-1),"offset clamps to the reduced row count: "..S.offset)
