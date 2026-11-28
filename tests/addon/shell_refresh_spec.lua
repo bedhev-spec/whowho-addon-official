@@ -95,6 +95,21 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(s.forbiddenCalls==0,"compact counts perform no forbidden actions")
 end
 
+-- A favorite takes one row, so the friends range ends one row earlier.
+for _,locale in ipairs({"enUS","frFR"}) do
+    local p,s,S=fresh({500,800},locale)
+    for i=1,14 do addRecord(p,"friend","Friend"..string.char(64+i).." Kin") end
+    S.nav.friend:Click(); S.Refresh()
+    local rows=S.visibleRows
+    check(rows>2 and rows<14,"fixture overflows the rows")
+    check(S.count:GetText()==p.L("%d–%d of %d",1,rows,14),locale.." compact friends range without favorites: "..S.count:GetText())
+    check(p.manual.setFavorite(p.manual.records[1],true),"favorite saved")
+    S.Refresh()
+    check(S.visibleRows==rows,"favorite keeps the raw row count")
+    check(S.count:GetText()==p.L("%d–%d of %d",1,rows-1,14),locale.." compact friends range with a favorite: "..S.count:GetText())
+    check(s.forbiddenCalls==0,"favorite range performs no forbidden actions")
+end
+
 -- Guild count: always a range when it overflows, never a friend wording.
 do
     local p,s,S,state=fresh({1280,800})
