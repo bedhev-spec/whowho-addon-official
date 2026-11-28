@@ -72,7 +72,7 @@ units.target={name="Ari North",guid="ari",faction="Horde",phase=5}
 assert(A.targetCheck.check(A.store.get(ari.id))=="Target observed.")
 S.Refresh(); S.Select(S.rows[1].record)
 assert(S.detail.affiliation:GetText()=="Horde · Local checks only · Different ruleset")
-assert(S.detail.current:GetText()=="Unknown")
+assert(S.detail.current:GetText()=="Seen online")
 local button=S.rows[1].inviteButton
 assert(not button:IsEnabled() and S.rows[1].inviteIssue:find("other faction",1,true))
 units.target.faction="Alliance"
@@ -130,15 +130,17 @@ S.editButton:Click()
 form.formNote:SetText("edited across expiry")
 config.time=399
 s:fire(S.window,"OnUpdate",1)
-assert(S.detail.current:GetText()=="Unknown")
+assert(S.detail.current:GetText()=="Seen online" and p.RosterModel.Presence(S.selected)=="Seen")
 config.time=400
 s:fire(S.window,"OnUpdate",1)
 assert(not S.selected.presence and S.selected.source=="Target" and S.selected.observed)
-assert(S.detail.current:GetText()=="Online" and S.detail.observation:GetText()==p.FormatDate(S.selected.observed),
+assert(S.detail.current:GetText()=="Seen online" and p.RosterModel.Presence(S.selected)~="Seen"
+    and S.detail.observation:GetText()==p.FormatDate(S.selected.observed),
     "an expired successful Target check must yield to a valid relog report")
 A.relogRefresh.forget(ari.id)
 A.refresh(); S.Refresh()
-assert(S.detail.current:GetText()=="Unknown" and S.detail.observationLabel:GetText()=="Last seen")
+-- The expired sighting saved its online time, so the status stays "Seen online" from the saved time.
+assert(S.detail.current:GetText()=="Seen online" and S.selected.onlineAt and S.detail.observationLabel:GetText()=="Last seen")
 assert(S.selected.class=="MAGE" and S.selected.level==22)
 assert(form.form:IsShown())
 form.formSave:Click()

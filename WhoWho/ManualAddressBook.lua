@@ -51,6 +51,7 @@ local function refresh(at, metadataOnly)
             if record.membership == "friend" then
                 item.class = class
                 item.level = record.lastKnown.level and record.lastKnown.level.value
+                item.onlineAt = record.lastKnown.onlineAt
                 if class then item.evidenceName = item.fullName end
             elseif record.membership == "blacklist" then
                 item.blacklistSavedClass = class
@@ -159,14 +160,17 @@ local function durableEvidence(evidence)
     end
     return evidence
 end
+-- Sources that put the player in view, so a sighting proves the Friend was online.
+local worldSource = {Target=true, Mouseover=true, Party=true, Raid=true, Nameplate=true, ["Player menu"]=true}
 local function saveMetadata(candidate, record, evidence, missingOnly)
     evidence = durableEvidence(evidence)
     if record.membership == "blacklist" then return candidate.observeBlacklist(record.id, evidence, missingOnly) end
     local known = missingOnly and record.lastKnown or {}
     local class = not known.class and evidence.class or nil
     local level = not known.level and evidence.level or nil
-    if not class and not level then return false end
-    return candidate.observe(record.id, evidence.region, evidence.name, evidence.guid, evidence.source, evidence.at, class, level)
+    local online = worldSource[evidence.source] or nil
+    if not class and not level and not online then return false end
+    return candidate.observe(record.id, evidence.region, evidence.name, evidence.guid, evidence.source, evidence.at, class, level, nil, online)
 end
 local function publishMetadata(store, record, evidence, owns)
     if not owns() then return false end
@@ -195,10 +199,31 @@ end
 local function effectiveGuid(record)
     return record.guid or (record.lastKnown and record.lastKnown.guid)
 end
-function A.observe(record, guid, source, at, class, level, validate, hint, commitSession)
+function A.observe(record, guid, source, at, class, level, validate, hint, commitSession, online)
     return publishObservation(record, validate, function(candidate)
-        return candidate.observe(record.id, record.region, record.fullName, guid, source, at, class, level, hint)
+        return candidate.observe(record.id, record.region, record.fullName, guid, source, at, class, level, hint, online)
     end, commitSession)
+end
+A.onlineDue = book.onlineDue
+-- Save the online time that roster reports prove, in one publish for the whole batch.
+function A.markOnline(reports, at, validate)
+    local original = A.store
+    if not original or currentRegion() ~= A.region then return false end
+    local due = {}
+    for _, report in ipairs(reports) do
+        local current = original.get(report.id)
+        if current and book.onlineDue(current.lastKnown, at) then due[#due + 1] = report end
+    end
+    if #due == 0 then return false end
+    local candidate = namespace.AddressBook.open(original.export())
+    if not candidate then return false end
+    local saved = false
+    for _, report in ipairs(due) do
+        if candidate.observe(report.id, report.region, report.name, report.guid, report.source, at, nil, nil, nil, true) then saved = true end
+    end
+    if not saved or currentRegion() ~= A.region or A.store ~= original or not validate() then return false end
+    publish(candidate)
+    return true
 end
 function A.guildAbsent(record, guid, club, at, validate, commitSession)
     return publishObservation(record, validate, function(candidate)

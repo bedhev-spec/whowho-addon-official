@@ -96,7 +96,7 @@ assert(chat(firstFrame, "1 players total") and chat(secondFrame, "1 players tota
 assert(not chat(firstFrame, "1 players total"))
 flush()
 assert(not filter and timers[1].cancelled and S.selectedId == id)
-assert(S.detail.current:GetText() == "Online" and S.selected.presenceReport.source == "Who")
+assert(S.detail.current:GetText() == "Seen online" and S.selected.presenceReport.source == "Who")
 assert(S.detail.attempt:GetText()=="Exact Who result found.")
 attemptColor(p.colors.body)
 assert(S.selected.class == "SHAMAN" and S.selected.level == 41 and A.store.get(id).lastKnown == nil)
@@ -104,7 +104,7 @@ e.IsInRaid=function() return false end
 e.GetNumSubgroupMembers=function() return 0 end
 S.refreshNow:Click()
 assert(S.refreshStatus:GetText()=="Roster status found for 0 of 1 Friend.")
-assert(#sends==1 and S.selectedId==id and S.detail.current:GetText()=="Online" and S.selected.presenceReport.source=="Who",
+assert(#sends==1 and S.selectedId==id and S.detail.current:GetText()=="Seen online" and S.selected.presenceReport.source=="Who",
     "a roster miss keeps the Who result and sends no additional Who request")
 
 config.time=120
@@ -151,17 +151,18 @@ assert(not filter and not A.whoLookup.hasReports())
 config.time=200
 target = {fullName="Ornek Val", guid="different-source"}
 S.Select(A.records[1]); S.checkStatus:Click()
-assert(S.detail.current:GetText() == "Unknown" and #sends == 6 and not filter)
+assert(S.detail.current:GetText() == "Seen online" and S.selected.presence == "Seen" and #sends == 6 and not filter)
 target = nil
 config.time=520
 s:fire(S.window,"OnUpdate",1)
 S.checkStatus:Click(); assert(#sends == 7 and filter)
 assert(chat(firstFrame,line) and chat(firstFrame,"1 players total"))
 flush()
-assert(S.detail.current:GetText() == "Online")
+assert(S.detail.current:GetText() == "Seen online")
 config.time=820
 s:fire(S.window,"OnUpdate",1)
-assert(S.detail.current:GetText() == "Unknown" and not A.whoLookup.hasReports())
+-- The expired Who report yields to the online time saved by the earlier Target sighting.
+assert(S.detail.current:GetText() == "Seen online" and S.selected.onlineAt == 200 and not A.whoLookup.hasReports())
 
 config.time=840
 e.LFGWhoListFrame={IsForbidden=function() return false end, IsVisible=function() return true end}
@@ -171,7 +172,7 @@ attemptColor(p.colors.warning)
 e.LFGWhoListFrame=nil
 S.checkStatus:Click(); assert(#sends == 8 and filter)
 s:event("PLAYER_LEAVING_WORLD")
-assert(not filter and S.detail.current:GetText() == "Unknown")
+assert(not filter and S.detail.current:GetText() == "Seen online")
 
 config.time=860
 e.ChatFrameUtil.AddMessageEventFilter=function(_, callback)
@@ -188,7 +189,7 @@ S.checkStatus:Click(); assert(#sends == 9 and filter)
 -- The same row remains in the global list. Only the new pair can satisfy the check.
 assert(chat(firstFrame, line) and chat(firstFrame, "1 players total"))
 flush()
-assert(S.detail.current:GetText() == "Online" and not filter)
+assert(S.detail.current:GetText() == "Seen online" and not filter)
 
 config.time=900
 local nestedRowHidden, nestedTotalHidden
@@ -201,7 +202,7 @@ end
 S.checkStatus:Click()
 flush()
 assert(#sends == 11 and nestedRowHidden == false and nestedTotalHidden == false)
-assert(not filter and S.detail.current:GetText() == "Unknown")
+assert(not filter and S.detail.current:GetText() == "Seen online")
 assert(S.detail.attempt:GetText() == "Who check yielded to another search.")
 
 config.time=905
@@ -236,7 +237,7 @@ e.UnitFactionGroup=function(unit)
 end
 e.UnitClass=function() return "Priest","PRIEST" end
 S.addButton:Click(); form.formName:SetText("Opposing Friend"); form.formSave:Click()
-assert(S.selected.fullName=="Opposing Friend" and S.detail.current:GetText()=="Unknown")
+assert(S.selected.fullName=="Opposing Friend" and S.detail.current:GetText()=="Seen online")
 assert(S.detail.affiliation:GetText()=="Horde · Local checks only")
 assert(S.selected.class=="PRIEST" and S.selected.level==42)
 assert(S.checkStatus:IsEnabled() and #sends==12 and not filter)
@@ -246,12 +247,12 @@ s:fire(S.checkStatus,"OnLeave"); assert(not e.GameTooltip:IsShown())
 target.faction=nil
 config.time=950
 S.checkStatus:Click()
-assert(S.detail.current:GetText()=="Unknown" and S.selected.faction=="Horde" and #sends==12)
+assert(S.detail.current:GetText()=="Seen online" and S.selected.faction=="Horde" and #sends==12)
 target=nil
 config.time=1250
 s:fire(S.window,"OnUpdate",1)
 S.checkStatus:Click()
-assert(S.detail.current:GetText()=="Unknown" and S.selected.class=="PRIEST" and S.selected.observed)
+assert(S.detail.current:GetText()=="Seen online" and S.selected.class=="PRIEST" and S.selected.observed)
 assert(S.detail.attempt:GetText()=="Who unavailable for the other faction." and #sends==12 and not filter)
 attemptColor(p.colors.warning)
 playerFaction=s.secret
@@ -284,7 +285,7 @@ for _,completedPair in ipairs({false,true}) do
         "late Who chat is visible after combat")
     flush()
     timer.callback()
-    assert(#sends==previousSends+1 and not A.whoLookup.hasReports() and S.detail.current:GetText()=="Unknown"
+    assert(#sends==previousSends+1 and not A.whoLookup.hasReports() and S.detail.current:GetText()=="Seen online"
         and S.detail.attempt:GetText()=="Who check unavailable.",
         "leaving combat cannot retry a cancelled Who request or publish a previously completed pair")
     attemptColor(p.colors.warning)
@@ -408,7 +409,7 @@ S.facetLinks.classFilter:Click()
 local classes=S.filterChoices.classFilter
 assert(not S.filterToggle:IsVisible() and classes.ALL:IsVisible() and S.sortButton:GetParent()==S.list)
 assert(not S.filters.roleFilter:IsVisible() and not S.filters.statusFilter:IsVisible())
-assert(not S.filterChoices.roleFilter.TANK:IsVisible() and not S.filterChoices.statusFilter.Online:IsVisible())
+assert(not S.filterChoices.roleFilter.TANK:IsVisible() and not S.filterChoices.statusFilter["Seen online"]:IsVisible())
 classes.SHAMAN:Click()
 assert(S.filtered[1].id==pasted and S.rows[1].name.textColor[1]==.15)
 assert(not S.filterMenu:IsShown() and S.facetLinks.classFilter.label:GetText()=="Shaman")

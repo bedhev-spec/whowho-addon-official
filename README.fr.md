@@ -64,6 +64,8 @@ Pour chaque bannière, WhoWho consulte d’abord votre **liste noire personnelle
 
 Pour un ami déjà ajouté, **Vérifier l’état** peut aussi le retrouver dans votre groupe ou raid actuel.
 
+Un ami que WhoWho a vu en ligne s’affiche **Aperçu en ligne**. WhoWho garde la dernière fois où il l’a vu en ligne : le statut et sa date survivent à un rechargement.
+
 ### WhoWho peut-il trouver des joueurs de la faction adverse ?
 
 Vous pouvez ajouter des joueurs des deux factions. WhoWho peut repérer un joueur adverse à proximité si Forever lui donne accès aux informations du personnage. La recherche **Who** se limite à votre faction. L’absence de résultat pour un joueur de la faction adverse ne permet donc pas de savoir s’il est en ligne.

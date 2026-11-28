@@ -135,7 +135,10 @@ local prior={id=ari,region=3,name="Ari North",guid=ariGuid,source="Party",online
 A.targetCheck.roster[ari]=prior; A.targetCheck.latest[ari]="roster"; A.refresh()
 assert(p.RosterModel.Presence(item(ari))=="Checked")
 enter("nameplate1")
-assert(item(ari).presence=="Seen" and item(ari).source=="Nameplate" and e.WhowhoAddressBookDB==saved)
+-- A nameplate saves only the online time, never class or level.
+local function savedKnown() return e.WhowhoAddressBookDB.regions[3][ari].lastKnown end
+assert(item(ari).presence=="Seen" and item(ari).source=="Nameplate" and savedKnown().onlineAt==100 and not savedKnown().class
+    and saved.regions[3][ari].lastKnown==nil)
 assert(item(ari).faction=="Alliance")
 assert(p.RosterModel.Presence(item(ari))=="Seen" and A.targetCheck.roster[ari]==prior)
 assert(item(ari).class=="MAGE" and item(ari).level==42, "the nameplate sighting must supply readable class and level")
@@ -154,7 +157,7 @@ e.UnitClass=function() return "Mage",s.secret end
 e.UnitLevel=function() return 43 end
 enter("nameplate1")
 assert(item(ari)~=first and item(ari).source=="Nameplate")
-assert(item(ari).class=="MAGE" and item(ari).level==43 and e.WhowhoAddressBookDB==saved)
+assert(item(ari).class=="MAGE" and item(ari).level==43 and savedKnown().onlineAt==100 and not savedKnown().class)
 e.UnitClass,e.UnitLevel=unitClass,unitLevel
 
 -- Removal during a GUID read retires its owner before another identity read.

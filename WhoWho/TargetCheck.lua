@@ -173,7 +173,7 @@ local function recent(record, hintOnly, stronger)
         check.latest[record.id] = "cached"
     end
     if type(stamp) == "number" and stamp == stamp and stamp >= 0 and stamp < math.huge then
-        local safe = A.observe(record, guid, "Recent Allies", stamp, class, level, validate, true, commitSession)
+        local safe = A.observe(record, guid, "Recent Allies", stamp, class, level, validate, true, commitSession, online == true)
         if not safe then
             if hintOnly then return unavailable end
             return "Recent Allies changed during the check; try again.", "changed"
@@ -215,8 +215,8 @@ local function publishRoster(record, source, guid, online, class, level, validat
         check.latest[record.id] = "roster"
     end
     local stamp = read(GetServerTime)
-    if (observedClass or observedLevel or hint) and type(stamp) == "number" and stamp == stamp and stamp >= 0 and stamp < math.huge then
-        if not A.observe(record, guid, source, stamp, observedClass, observedLevel, validate, hint, commitSession) then
+    if (observedClass or observedLevel or hint or online == true) and type(stamp) == "number" and stamp == stamp and stamp >= 0 and stamp < math.huge then
+        if not A.observe(record, guid, source, stamp, observedClass, observedLevel, validate, hint, commitSession, online == true) then
             return source .. " changed during the check; try again."
         end
     elseif not validate() then
@@ -484,15 +484,9 @@ local function sample(record, automaticValid, snapshot, unit)
         check.latest[record.id] = "target"
     end
     local rebuilt
-    if class or level then
-        local safe
-        safe, rebuilt = A.observe(record, guid, source, stamp, class, level, validate, nil, commitSession)
-        if not safe then return "Target changed during the check; try again." end
-    elseif not validate() then
-        return "Target changed during the check; try again."
-    else
-        commitSession()
-    end
+    local safe
+    safe, rebuilt = A.observe(record, guid, source, stamp, class, level, validate, nil, commitSession, true)
+    if not safe then return "Target changed during the check; try again." end
     if automaticValid and not rebuilt then A.refresh() end
     return "Target observed.", false, true
 end
@@ -613,6 +607,11 @@ function check.observeNameplate(unit, expectedFrame, owns)
         class=class, level=level, faction=metadata.faction, otherRuleset=metadata.otherRuleset,
         source=reader.worldSource(unit), observed=observed, at=stamp,
         priorReport=check.reportToken(record.id)}
+    -- Throttled: a plate in view is re-read every few seconds, but the saved time moves in steps.
+    if not (previous and previous.guid == guid and stamp >= previous.at and stamp - previous.at < 60)
+        and A.onlineDue(record.lastKnown, stamp) then
+        A.observe(record, guid, plates[record.id].source, stamp, nil, nil, canReadMetadata, nil, nil, true)
+    end
     A.refresh()
     return true
 end

@@ -87,6 +87,12 @@ local function member(value) return value == "friend" or value == "blacklist" en
 local function integer(value) return type(value) == "number" and value > 0 and value < 9007199254740991 and value % 1 == 0 end
 local function timestamp(value) return type(value) == "number" and value >= 0 and value < math.huge end
 
+-- Saved online times move in steps, so a Friend in view does not rewrite the book on every sighting.
+local onlineStep = 60
+function AddressBook.onlineDue(known, at)
+    return not (known and known.onlineAt) or at >= known.onlineAt + onlineStep
+end
+
 -- Exact names are intentionally not parsed or normalized. Completeness is an adapter decision.
 local function validRecord(record, id, bucket)
     if type(record) ~= "table" or record.id ~= id or record.schemaVersion ~= 1
@@ -172,7 +178,8 @@ local function cleanLastKnown(data)
                         cleaned.sources.recentAlliesAt = sources.recentAlliesAt
                     end
                 end
-                record.lastKnown = (cleaned.class or cleaned.level or cleaned.faction or cleaned.sources) and cleaned or nil
+                if timestamp(k.onlineAt) then cleaned.onlineAt = k.onlineAt end
+                record.lastKnown = (cleaned.class or cleaned.level or cleaned.faction or cleaned.sources or cleaned.onlineAt) and cleaned or nil
             else record.lastKnown = nil end
         end
         for _, record in pairs(records) do
@@ -350,14 +357,15 @@ function AddressBook.open(input)
         record.whisperMuted, record.updatedAt = value, at
         return clone(record)
     end
-    function store.observe(id, scope, name, guid, source, at, class, level, hint)
+    -- online==true proves the Friend was online at "at"; the saved time only moves forward.
+    function store.observe(id, scope, name, guid, source, at, class, level, hint, online)
         if not integer(id) or not region(scope) or not text(name) or not text(guid)
             or not observationPriority[source] or not timestamp(at) then return nil, "invalid_observation" end
         if class ~= nil and not classToken(class) then return nil, "invalid_observation" end
         if level ~= nil and not integer(level) then return nil, "invalid_observation" end
         if hint ~= nil and not ((source == "Guild" and (integer(hint) or text(hint)))
             or (source == "Recent Allies" and hint == true)) then return nil, "invalid_observation" end
-        if not class and not level and hint == nil then return nil, "invalid_observation" end
+        if not class and not level and hint == nil and online ~= true then return nil, "invalid_observation" end
         local record = locate(id)
         if not record or record.identityState ~= "resolved" or record.membership ~= "friend"
             or record.region ~= scope or record.fullName ~= name then return nil, "stale_identity" end
@@ -389,6 +397,7 @@ function AddressBook.open(input)
             end
             if changed then k.sources = sources end
         end
+        if online == true and AddressBook.onlineDue(k, at) then k.onlineAt = at; changed = true end
         if not changed then return nil, "unchanged" end
         record.lastKnown = k
         byGuid[scope][guid] = record
@@ -453,7 +462,20 @@ function AddressBook.open(input)
             record.reasonIds = reasons
             record.favorite = nil
         end
-        if membership ~= record.membership then record.whisperMuted = nil end
+        if membership ~= record.membership then
+            record.whisperMuted = nil
+            -- A returning Friend must not show online times from before it left.
+            local k = record.lastKnown
+            if k then
+                k.onlineAt = nil
+                if not (k.class or k.level or k.faction or k.sources) then
+                    record.lastKnown = nil
+                    if not record.guid and byGuid[record.region] and byGuid[record.region][k.guid] == record then
+                        byGuid[record.region][k.guid] = nil
+                    end
+                end
+            end
+        end
         record.membership, record.updatedAt = membership, at
         return clone(record)
     end

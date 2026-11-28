@@ -62,6 +62,8 @@ For each banner, WhoWho checks your **Personal Blacklist** first. If there is no
 
 For a saved Friend, **Check status** can also look for them in your current party or raid.
 
+A Friend WhoWho has seen online shows **Seen online**. WhoWho keeps the last time it saw them online, so the status and its date survive a reload.
+
 ### Can WhoWho find players from the other faction?
 
 You can add players from either faction. WhoWho can spot an opposing player nearby when Forever makes their character information available. **Who** lookups are limited to your own faction, so a failed lookup for someone from the other faction doesn't tell you whether they're online.

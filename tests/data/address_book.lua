@@ -217,4 +217,40 @@ check(cleaned.lastKnown.class.value=="MAGE" and not cleaned.lastKnown.faction
 persisted.regions[3][blocked.id].lastKnown.faction={value=loop,source="Target",at=104}
 cleaned=assert(assert(book.open(persisted)).get(blocked.id))
 check(cleaned.lastKnown.class.value=="MAGE" and not cleaned.lastKnown.faction,"damaged faction is dropped independently")
+-- The last-online time is written on online proof only, moves forward in steps, and is cleaned on load.
+local online = assert(book.open())
+local onlineFriend = assert(online.add({fullName="Online North",region=3,identityState="resolved",membership="friend"},100))
+local function proof(at, flag, class)
+    return online.observe(onlineFriend.id,3,onlineFriend.fullName,"online-guid","Target",at,class,nil,nil,flag)
+end
+local function onlineAt() local known = assert(online.get(onlineFriend.id)).lastKnown; return known and known.onlineAt end
+reject(function() return proof(200,false) end, "invalid_observation")
+reject(function() return proof(200,nil) end, "invalid_observation")
+check(not assert(online.get(onlineFriend.id)).lastKnown, "no online proof saves nothing")
+check(proof(200,true) and onlineAt()==200, "online proof saves the time")
+check(assert(assert(book.open(online.export())).get(onlineFriend.id)).lastKnown.onlineAt==200, "a time-only record survives a reload")
+reject(function() return proof(230,true) end, "unchanged")
+check(onlineAt()==200, "sightings inside one step save nothing")
+check(proof(260,true) and onlineAt()==260, "the next step moves the time forward")
+reject(function() return proof(100,true) end, "unchanged")
+reject(function() return proof(259,true) end, "unchanged")
+check(onlineAt()==260, "the saved time never moves backwards")
+check(proof(300,false,"MAGE") and onlineAt()==260, "an offline report saves no time")
+local persisted = online.export()
+for _, bad in ipairs({"soon", -5, 0/0, math.huge, -math.huge}) do
+    persisted.regions[3][onlineFriend.id].lastKnown.onlineAt = bad
+    local reopened = assert(book.open(persisted))
+    local kept = assert(reopened.get(onlineFriend.id))
+    check(kept.fullName=="Online North" and not (kept.lastKnown and kept.lastKnown.onlineAt), "damaged online time is dropped, record kept")
+    if bad=="soon" or bad==-5 then check(kept.lastKnown.class.value=="MAGE", "other evidence survives a damaged online time") end
+end
+persisted.regions[3][onlineFriend.id].lastKnown.onlineAt = nil
+check(assert(assert(book.open(persisted)).get(onlineFriend.id)).lastKnown.class.value=="MAGE", "an old save without an online time loads")
+check(online.move(onlineFriend.id,"blacklist",400,{"spam"}) and not onlineAt() and assert(online.get(onlineFriend.id)).lastKnown.class.value=="MAGE",
+    "leaving Friends drops the online time and keeps the class")
+check(online.move(onlineFriend.id,"friend",500) and not onlineAt(), "a returning Friend shows no online time from before it left")
+local lone = assert(online.add({fullName="Lone North",region=3,identityState="resolved",membership="friend"},100))
+check(online.observe(lone.id,3,lone.fullName,"lone-guid","Target",200,nil,nil,nil,true), "time-only evidence saved")
+check(online.move(lone.id,"blacklist",300,{"spam"}) and not assert(online.get(lone.id)).lastKnown, "a record left with only a guid drops its evidence")
+check(online.add({fullName="Next North",region=3,identityState="resolved",membership="friend",guid="lone-guid"},500), "the dropped guid no longer indexes the record")
 print("address book: " .. checks .. " checks passed")

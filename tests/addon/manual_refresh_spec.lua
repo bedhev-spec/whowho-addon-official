@@ -96,7 +96,20 @@ do
 end
 local busy,remaining,text=status(p)
 assert(not busy and remaining and remaining>=30 and text=="Roster status found for 3 of 4 Friends.")
-assert(s.forbiddenCalls==0 and equal(e.WhowhoAddressBookDB,before))
+assert(s.forbiddenCalls==0)
+-- Online reports save only the last-online time of the two online Friends.
+do
+    local saved=copy(e.WhowhoAddressBookDB)
+    local k1,k3=saved.regions[3][ids[1]].lastKnown,saved.regions[3][ids[3]].lastKnown
+    assert(k1 and k3 and k1.onlineAt and k3.onlineAt)
+    for _,id in ipairs({ids[2],ids[4]}) do assert(not (saved.regions[3][id].lastKnown or {}).onlineAt) end
+    for _,id in ipairs({ids[1],ids[3]}) do
+        local record=saved.regions[3][id]
+        record.lastKnown.onlineAt=nil
+        if not before.regions[3][id].lastKnown then record.lastKnown=nil end
+    end
+    assert(equal(saved,before))
+end
 -- Final Group identity validation can invalidate a staged Guild report.
 do
     local initial, ids = seed(2)
@@ -119,7 +132,9 @@ do
     local report = row(app,ids[2]).presenceReport
     assert(report and report.source=="Recent Allies" and report.online==false,
         "an unready Guild result must yield to the still-ready Recent Allies result")
-    assert(env.WhowhoAddressBookDB==before and sim.forbiddenCalls==0)
+    -- Only the online Party Friend saves a time; the offline report saves nothing.
+    local saved=env.WhowhoAddressBookDB.regions[3]
+    assert(saved[ids[1]].lastKnown.onlineAt and not (saved[ids[2]].lastKnown or {}).onlineAt and sim.forbiddenCalls==0)
 end
 -- A roster readiness check can also recycle a staged Group token.
 do
@@ -525,7 +540,7 @@ do
     local r=item()
     assert(r.presence=="Seen" and r.presenceReport.source=="Party" and r.presenceReport.online==true)
     local state,caption=app.RosterModel.Presence(r)
-    assert(state=="Checked" and caption=="Online", tostring(state)..tostring(caption))
+    assert(state=="Checked" and caption=="Seen online", tostring(state)..tostring(caption))
 end
 do
     local prefs={relogRefresh=true}

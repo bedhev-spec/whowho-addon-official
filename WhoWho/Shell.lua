@@ -269,7 +269,8 @@ local function renderRecord(record, resetScroll)
             return
         end
         local state,caption=roster.Presence(record)
-        local observation=record.observed and P.FormatDate(record.observed) or L("No observation")
+        local observation=record.observed or record.onlineAt
+        observation=observation and P.FormatDate(observation) or L("No observation")
         d.observationLabel:SetText(L("Last seen"))
         local attempt=P.FormatDate(L(record.attempt or "Not checked"))
         local color,glyph=rows.PresenceStyle(record,state)
