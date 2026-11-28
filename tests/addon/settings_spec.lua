@@ -1,0 +1,139 @@
+-- Simulated with the installed TOC. Pointer events and layout are harness fixtures, not client behavior.
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local count=0
+local function check(cond,msg)
+    count=count+1
+    if not cond then print("FAIL "..msg); os.exit(1) end
+end
+
+local function setup()
+    local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
+    e.GetLocale=function() return "enUS" end
+    e.IsInGuild=function() return false end
+    e.C_Timer={After=function() end}
+    e.C_Sound={PlaySoundWithOptions=function() end}
+    s:event("ADDON_LOADED","WhoWho")
+    p.Toggle()
+    local S=p.Shell
+    S.window:Show()
+    S.nav.settings:Click()
+    local spy={calls={}}
+    local real=p.SetScale
+    p.SetScale=function(value) spy.calls[#spy.calls+1]=value; return real(value) end
+    return p,s,S,spy
+end
+
+local function percent(value) return string.format("%d%%",math.floor(value*100+.5)) end
+
+local function target(p)
+    local low,high=p.ScaleLimits()
+    local value=p.db.scale+.2<=high and p.db.scale+.2 or p.db.scale-.2
+    assert(value>=low and value~=p.db.scale,"scale fixture has room to drag")
+    return value
+end
+
+local function press(S,s,value)
+    local slider=S.scaleSlider
+    s.leftDown=true
+    slider.scripts.OnMouseDown(slider,"LeftButton")
+    slider:SetValue(value)
+end
+
+local function release(S,s)
+    local slider=S.scaleSlider
+    slider.scripts.OnMouseUp(slider,"LeftButton")
+    s.leftDown=false
+    slider.scripts.OnUpdate(slider,0)
+end
+
+local function restored(p,S,spy,what)
+    local saved=p.db.scale
+    check(S.scaleSlider:GetValue()==saved,what..": slider returns to the saved scale")
+    check(S.scaleLabel:GetText()==percent(saved),what..": label returns to the saved scale")
+    check(p.db.scale==saved and #spy.calls==0,what..": no scale was applied")
+end
+
+do
+    local p,_,S,spy=setup()
+    local saved=p.db.scale
+    S.settings:SyncScale(saved+.1)
+    check(#spy.calls==0 and p.db.scale==saved,"(a) SyncScale does not apply a scale")
+    check(S.scaleSlider:GetValue()==saved+.1 and S.scaleLabel:GetText()==percent(saved+.1),"(a) SyncScale updates slider and label")
+end
+
+do
+    local p,s,S,spy=setup()
+    local value=target(p)
+    press(S,s,value)
+    check(S.scaleLabel:GetText()==percent(value) and #spy.calls==0,"(b) dragging previews without applying")
+    check(S.settings:IsShown(),"(b) Settings is open")
+    S.settings:Hide()
+    restored(p,S,spy,"(b) hiding mid-drag")
+end
+
+do
+    local p,s,S,spy=setup()
+    press(S,s,target(p))
+    S.settingsTabs.friends:Click()
+    restored(p,S,spy,"(c) switching tab mid-drag")
+end
+
+do
+    local p,s,S,spy=setup()
+    local value=target(p)
+    press(S,s,value)
+    release(S,s)
+    check(#spy.calls==1 and spy.calls[1]==value,"(d) release applies the dragged scale once")
+    check(p.db.scale==value and S.scaleSlider:GetValue()==value and S.scaleLabel:GetText()==percent(value),
+        "(d) release saves the scale and keeps slider and label")
+end
+
+do
+    local p,_,S=setup()
+    local B=p.BlacklistBanner
+    local button=S.testBannerButton.label
+    check(button:GetText()=="Test banner","(e) banner starts hidden")
+    S.settings:Hide()
+    B.toggleTest()
+    check(B.testShown(),"(e) banner opens while Settings is hidden")
+    check(button:GetText()=="Hide test banner","(e) label follows the banner while hidden")
+    S.settings:Show()
+    check(button:GetText()=="Hide test banner","(e) label matches the banner after showing")
+
+    S.settings:Hide()
+    local notify=B.settingsTestChanged
+    B.settingsTestChanged=nil
+    B.toggleTest()
+    B.settingsTestChanged=notify
+    check(not B.testShown() and button:GetText()=="Hide test banner","(e) label is stale when the banner changed unnoticed")
+    S.settings:Show()
+    check(button:GetText()=="Test banner","(e) showing Settings syncs the label")
+end
+
+do
+    local _,_,S=setup()
+    local pane=S.settings
+    local function snapshot(width)
+        pane:Arrange(width)
+        local rows={S.automaticTarget,S.relogRefresh,S.automaticNameplates,S.skipDeleteConfirmation,S.muteBlacklistWhispers,
+            S.muteBlacklistGuild}
+        local widths={}
+        for i,row in ipairs(rows) do widths[i]=row:GetWidth() end
+        return {widths=widths,slider=S.scaleSlider:GetWidth(),tooltip=S.tooltipMembership:GetWidth(),
+            banner=S.testBannerButton.points[1],opacity=S.bannerOpacitySlider:GetWidth()}
+    end
+    local narrow,wide=snapshot(779),snapshot(780)
+    for i=1,#narrow.widths do
+        check(narrow.widths[i]==640 and wide.widths[i]==640,"(f) Friends and General rows use the full content width at 779 and 780")
+    end
+    check(narrow.slider==wide.slider,"(f) scale slider width is the same at 779 and 780")
+    check(narrow.tooltip==640,"(f) alerts rows use the full content width below 780")
+    check(wide.tooltip==math.floor(780*.49),"(f) alerts rows narrow to the split width at 780")
+    local bannerWidth=S.testBannerButton:GetWidth()
+    check(wide.banner[2]==24+math.floor(780*.49)-bannerWidth,"(f) the test banner button aligns to the narrowed right edge at 780")
+    check(narrow.banner[2]==24+640-bannerWidth,"(f) the test banner button aligns to the full right edge at 779")
+    check(wide.opacity<narrow.opacity,"(f) the opacity slider fits the narrowed width at 780")
+end
+
+print(("RESULT settings %d checks passed"):format(count))
