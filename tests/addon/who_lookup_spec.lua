@@ -101,8 +101,10 @@ assert(S.detail.current:GetText() == "Seen online" and S.selected.presenceReport
 assert(S.detail.attempt:GetText()=="Exact Who result found.")
 assert(S.selected.onlineAt==100, "an exact Who result that lists the Friend online records the online time")
 do -- The Who report is timed: a later online proof replaces it.
+    local at=S.selected.presenceReport.at
+    assert(type(at)=="number", "the Who report carries its time")
     local later={}; for k,v in pairs(S.selected) do later[k]=v end
-    later.onlineAt=S.selected.presenceReport.at+1
+    later.onlineAt=at+1
     assert(p.RosterModel.Presence(later)=="Seen", "a Who report older than a newer proof shows Seen")
 end
 -- Who names carry no guid; a Friend the book has not identified yet keeps that time only for the session.

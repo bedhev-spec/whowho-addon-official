@@ -271,7 +271,7 @@ local function renderRecord(record, resetScroll)
         end
         local state,caption,statusAt=roster.Presence(record)
         -- Last seen shows the online time when the status rests on it, else the sighting.
-        local observation=type(statusAt)=="number" and statusAt or record.observed or record.onlineAt
+        local observation=record.onlineAt or record.observed
         observation=observation and P.FormatDate(observation) or L("No observation")
         d.observationLabel:SetText(L("Last seen"))
         local attempt=P.FormatDate(L(record.attempt or "Not checked"))

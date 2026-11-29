@@ -234,6 +234,19 @@ do
     local r6=row(p5,ids5[1])
     check(caption(p5,r6)=="Offline" and r6.presenceReport.at==300,"a newer relog Offline report replaces an older online Guild check")
 end
+do
+    local db6,ids6=seed(1)
+    local p6,_,_,t6,c6=setup(db6)
+    local A6=p6.manual
+    t6.rows={member(1,true)}
+    c6.time=100
+    A6.relogRefresh.attempt("Guild",function() return true end)
+    t6.rows={member(1,false)}
+    c6.time=300
+    A6.targetCheck.check(A6.store.get(ids6[1]))
+    local r7=row(p6,ids6[1])
+    check(caption(p6,r7)=="Offline" and r7.presenceReport.at==300,"an older relog Online report does not replace a newer Check Offline report")
+end
 
 -- Detail Last seen follows the status: a disconnected sighting shows the online time.
 do
@@ -259,12 +272,28 @@ do
     c3.time=600
     A3.targetCheck.check(A3.store.get(ids3[2]))
     r4=row(p3,ids3[2]); S.Refresh(); S.Select(r4)
-    check(r4.seenConnected==true and S.detail.observation:GetText()==p3.FormatDate(r4.observed),"a connected sighting shows its own time")
+    check(r4.seenConnected==true and r4.onlineAt==600 and S.detail.observation:GetText()=="D600","a connected sighting shows its own time")
     -- The disconnected sighting of Person1 expires: Last seen still shows the online time.
     c3.time=900
     A3.refresh(900)
     r3=row(p3,ids3[1]); S.Refresh(); S.Select(r3)
     check(r3.seenConnected==nil and caption(p3,r3)=="Seen online" and S.detail.observation:GetText()=="D100","Last seen keeps the online time after the sighting expires")
+end
+-- Relog Online, then a disconnected sighting that expires: Last seen keeps the online time (Listed path).
+do
+    local db7,ids7=seed(1)
+    local p7,_,_,t7,c7=setup(db7)
+    local A7,S=p7.manual,p7.Shell
+    t7.rows={member(1,true)}
+    c7.time=100
+    A7.relogRefresh.attempt("Guild",function() return true end)
+    c7.time=500
+    t7.units.target={name="Person1 North",guid=guid(1),online=false}
+    A7.targetCheck.check(A7.store.get(ids7[1]))
+    c7.time=900
+    A7.refresh(900)
+    local r8=row(p7,ids7[1]); S.Refresh(); S.Select(r8)
+    check(r8.onlineAt==100 and r8.presenceReport and caption(p7,r8)=="Seen online" and S.detail.observation:GetText()=="D100","Last seen keeps the online time under a Listed report")
 end
 
 local forbidden=0

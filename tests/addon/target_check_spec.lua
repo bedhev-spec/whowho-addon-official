@@ -21,7 +21,7 @@ local function add(name)
 end
 target={name="Ari North",guid="A",class="MAGE",level=42}
 add("Ari North"); local one=S.selected; assert(reads>0 and one.fullName=="Ari North" and one.class=="MAGE" and one.level==42)
-assert(S.detail.current:GetText()=="Seen online" and (S.detail.observation:GetText()==(S.selected.observed and p.FormatDate(S.selected.observed) or p.L("No observation"))))
+assert(S.detail.current:GetText()=="Seen online" and (S.detail.observation:GetText()==((S.selected.onlineAt or S.selected.observed) and p.FormatDate(S.selected.onlineAt or S.selected.observed) or p.L("No observation"))))
 local db=e.WhowhoAddressBookDB; assert(db.regions[3][one.id].guid==nil and db.regions[3][one.id].class==nil)
 local initialReads=reads; target={name="Ari North",guid="A",class="MAGE",level=43}; add("Ari South")
 local two=S.selected; assert(reads>initialReads and two.fullName=="Ari South" and not two.presence)
