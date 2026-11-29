@@ -12,7 +12,7 @@ local retryWaits={3,6,12,24,48,84}
 local joinBypassInterval=30
 local plateLimit=256
 -- One table: installSightings functions are close to the Lua 5.1 limit of 60 upvalues.
-local limits={absenceGrace=5,pollInterval=.25,groupWindow=3,pendingLifetime=12,pendingLimit=8,blockedLimit=48}
+local limits={absenceGrace=5,pollInterval=.25,pendingLifetime=12,pendingLimit=8,blockedLimit=48}
 
 local function allowsLiveBanner()
     if type(IsInInstance)~="function" then return false end
@@ -234,9 +234,21 @@ function B.installSightings()
     local carriedRegion
     local inUpdate, clockAvailable=false,false
     local update
-    local function hide()
+    -- An early hide (given the support test) frees each counted player still in view for their own banner.
+    -- Each release needs a fresh join, so a player is named at most once per count.
+    local function hide(stillIn)
+        local display=visible
         visible=nil
         B.hideLive()
+        for id,join in pairs(display and stillIn and display.batched or {}) do
+            local episode=episodes[id]
+            if episode and episode.handled and stillIn(episode.sighting) then
+                local names=cooldowns[display.region]
+                -- Only the join's own deadline is undone; a longer one from another cause stays.
+                if join.set and names and names[join.name]==join.set then names[join.name]=join.prev end
+                episode.handled=false
+            end
+        end
     end
     local function refreshNavigation()
         local display=visible
@@ -282,7 +294,7 @@ function B.installSightings()
             if episode and episode.handled and same(sighting,episode.sighting)
                 and (token:match("^party%d+$") or token:match("^raid%d+$")) then
                 seen[token]=sighting
-                handled[sighting.id]={sighting=sighting,handled=true}
+                handled[sighting.id]={sighting=sighting,handled=true,region=episode.region,rearm=episode.rearm}
             end
         end
         return seen,handled
@@ -306,18 +318,24 @@ function B.installSightings()
             if not next(names) then cooldowns[scope]=nil end
         end
     end
-    local function onCooldown(region, name, guild)
-        local names=cooldowns[region]
+    -- New-entry deadlines are also kept in scope "n"..region, so an episode can tell them from banner ones.
+    local function onCooldown(region, name, guild, entryOnly)
+        local names=cooldowns[entryOnly and "n"..region or region]
         if not names then return false end
         local function cooling(deadline) return deadline==true or (deadline~=nil and clock<deadline) end
         -- A guild add is saved under its folded name, because the row matches any casing.
         return cooling(names[name]) or guild==true and cooling(names[P.GuildBlacklistName.Key(name)])
     end
-    local function startCooldown(region,name,seconds)
-        local names=cooldowns[region]
-        if not names then names={}; cooldowns[region]=names end
-        local previous=names[name]
-        names[name]=seconds and math.max(type(previous)=="number" and previous or 0,clock+seconds) or true
+    local function startCooldown(region,name,seconds,entry)
+        local before,after
+        for _,scope in ipairs({region,entry and "n"..region or nil}) do
+            local names=cooldowns[scope]
+            if not names then names={}; cooldowns[scope]=names end
+            local previous=names[name]
+            names[name]=seconds and math.max(type(previous)=="number" and previous or 0,clock+seconds) or true
+            if scope==region then before,after=previous,names[name] end
+        end
+        return before,after
     end
     function B.deferNewBlacklist(record,store,beforeCommit,keepJoins)
         local stamped=advance()
@@ -328,7 +346,7 @@ function B.installSightings()
         if beforeCommit and not beforeCommit() then return false end
         if stamped then pruneCooldowns(false) end
         -- A missing timestamp must not let an idle clock jump expire this entry.
-        startCooldown(record.region,record.fullName,stamped and newEntryCooldown)
+        startCooldown(record.region,record.fullName,stamped and newEntryCooldown,true)
         -- shortcut: a record without a GUID drops every pending join; narrow it if records gain GUIDs.
         if record.guid then party.joins[record.guid]=nil elseif not keepJoins then party.joins={} end
         return true
@@ -371,7 +389,7 @@ function B.installSightings()
             or #queue>0 or trackingPlate() or retrying))
         if world and not needed then
             for _,episode in pairs(episodes) do
-                if episode.absentSince or episode.encounterAbsentSince then needed=true; break end
+                if episode.absentSince or episode.encounterAbsentSince or episode.rearm and not episode.rearmSampled then needed=true; break end
             end
         end
         if updating==needed then return end
@@ -399,11 +417,11 @@ function B.installSightings()
     local function discard(index,handled)
         local entry=table.remove(queue,index)
         entry.episode.queued=nil
-        if handled then entry.episode.handled,entry.episode.join=true,nil end
+        if handled then entry.episode.handled,entry.episode.join,entry.episode.rearm=true,nil,nil end
         local episode=episodes[entry.sighting.id]
         if episode and same(episode.sighting,entry.sighting) then
             episode.queued=nil
-            if handled then episode.handled,episode.join=true,nil end
+            if handled then episode.handled,episode.join,episode.rearm=true,nil,nil end
         end
     end
     local function deferHidden()
@@ -737,7 +755,7 @@ function B.installSightings()
             local saved=savedSighting(store,region,display.name,display.guid,guildLookup)
             if ownsScan() and visible==display
                 and (not same(display,saved) or display.reasons~=saved.reasons
-                    or same(display,uncertain[display.id]) and not currentlySupported(display)) then hide() end
+                    or same(display,uncertain[display.id]) and not currentlySupported(display)) then hide(currentlySupported) end
         end
         if not world or owner~=revision then return end
         if store~=A.store or region~=A.region then pending=true; return end
@@ -764,8 +782,14 @@ function B.installSightings()
                 -- A sighting carried out of an instance or begun during cooldown
                 -- stays quiet until all of its sources clear.
                 local carried=same(sighting,suspendedSightings and suspendedSightings[sighting.id])
-                episode={sighting=sighting,handled=carried or onCooldown(region,sighting.name,sighting.guild)}
+                episode={sighting=sighting,region=region,handled=carried or onCooldown(region,sighting.name,sighting.guild)}
+                -- A new-entry cooldown that ends while the player is still here lets one banner through.
+                episode.rearm=not carried and episode.handled and onCooldown(region,sighting.name,sighting.guild,true) or nil
                 episodes[sighting.id]=episode
+            end
+            if episode and episode.rearm and same(sighting,episode.sighting)
+                and not onCooldown(region,sighting.name,sighting.guild) then
+                episode.handled,episode.rearm=false,nil
             end
             if candidate.roster and episode and same(sighting,episode.sighting) then
                 party.claim(episode,sighting.guid,clock,onCooldown(region,sighting.name,sighting.guild))
@@ -806,15 +830,14 @@ function B.installSightings()
             end
         end
         if not metadata.guildUnavailable then party.dismiss(units) end
-        -- A new alert can join a brief overlap. A transient queued alert still
-        -- gets its usual standalone display if either player is no longer observed.
+        -- Any new match joins within the banner's first hold, even if the shown player is gone.
         local display=visible
         local staged=display and display.stagedGroup
-        if display and #queue>0 and (staged and staged==groupToPaint or not staged and clock-display.openedAt<=limits.groupWindow)
-            and display.episode
-            and episodes[display.id]==display.episode and currentlySupported(display) then
+        if display and #queue>0 and (staged and staged==groupToPaint or not staged and B.alphaAt(clock-display.openedAt)==1)
+            and not (display.guild and metadata.guildUnavailable) then
             local count, batch=display.count or 0,{}
-            local needsPaintCheck=display.guild or supported[display.id].roster
+            local shownRow=supported[display.id]
+            local needsPaintCheck=display.guild or shownRow and shownRow.roster
             local function ownsGroup()
                 if B.testShown() or not ownsScan() or visible~=display then return false end
                 for _,item in ipairs(batch) do
@@ -837,7 +860,7 @@ function B.installSightings()
                     if not ownsScan() then return end
                 end
             end
-            if #batch>0 and ownsCurrentSighting(display) and ownsGroup() then
+            if #batch>0 and ownsGroup() then
                 if not allowsLiveBanner() then clearPlates(); suspend(); return end
                 if needsPaintCheck and not staged and ownsGroup() then
                     -- Roster membership and guild access can change before the count is painted.
@@ -854,7 +877,7 @@ function B.installSightings()
                         end
                         if not B.advanceLive(paintElapsed,false,ownsPaint) or not ownsPaint() then
                             if visible==display then
-                                hide()
+                                hide(currentlySupported)
                                 if world and #queue>0 then pending=true end
                             end
                             return
@@ -864,8 +887,9 @@ function B.installSightings()
                     for i=#batch,1,-1 do
                         local item=batch[i]
                         -- A counted player who joins later gets a banner of their own.
-                        display.batched[item.entry.sighting.id]=true
-                        startCooldown(region,item.entry.sighting.name,bannerCooldown)
+                        local before,after=startCooldown(region,item.entry.sighting.name,bannerCooldown)
+                        display.batched[item.entry.sighting.id]={name=item.entry.sighting.name,prev=before,
+                            set=after~=before and after or nil}
                         local joined=supported[item.entry.sighting.id]
                         party.shown(item.entry.episode,clock,joined and joined.roster)
                         discard(item.index,true)
@@ -942,7 +966,6 @@ function B.installSightings()
                 discard(1,true)
                 saved.encounter,saved.region,saved.ledgerRevision=encounter,region,ledgerRevision
                 saved.appearance,saved.openedAt,saved.batched=ownsAppearance,clock,{}
-                if currentlySupported(saved) then saved.episode=entry.episode end
                 visible,shownAt=saved,clock
                 A.alertSound.playBanner(function()
                     if not ownsScan() or visible~=saved or not allowsLiveBanner() or read(GetCurrentRegion)~=region
@@ -1035,9 +1058,21 @@ function B.installSightings()
         local retryDue=retry.at and clock>=retry.at
         if retryDue then retry.at=nil end
         -- A plate read early does not spend a wait, and can still join the open banner.
-        if retryDue or visible and clock-visible.openedAt<=limits.groupWindow and clock>=nextPoll then retryPlates() end
+        if retryDue or visible and B.alphaAt(clock-visible.openedAt)==1 and clock>=nextPoll then retryPlates() end
         if rosterDue or retryDue then party.due=true end
-        if pending or expired or groupToPaint or rosterDue or retryDue
+        -- A target alone is never polled: rescan once a quiet episode's new-entry cooldown has ended.
+        -- Each episode forces one sample when its cooldown ends; an unreadable unit then follows the retry backoff.
+        local rearmDue
+        if clock>=nextPoll and clock>=(retry.rearmAt or 0) then
+            retry.rearmAt=clock+limits.pollInterval
+            for _,episode in pairs(episodes) do
+                if episode.rearm and not episode.rearmSampled
+                    and not onCooldown(episode.region,episode.sighting.name,episode.sighting.guild) then
+                    episode.rearmSampled,rearmDue=true,true
+                end
+            end
+        end
+        if pending or rearmDue or expired or groupToPaint or rosterDue or retryDue
             or ((retry.blocked or visible or previous.mouseover or trackingPlate()) and clock>=nextPoll) then
             sample(resumeTest,nil,groupToPaint,elapsed)
         end
