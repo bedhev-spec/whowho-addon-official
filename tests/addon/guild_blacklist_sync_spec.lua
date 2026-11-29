@@ -2381,5 +2381,300 @@ do
     check(a.g.peerCount(scope)==nil and lines==1024,"over-cap replies drop the count and do not repaint")
 end
 
+do
+    -- The n-th read of a native function runs act; act may return "nil" to make that read unreadable.
+    local function armRead(c, name, n, act)
+        local original, calls=c.e[name],0
+        c.e[name]=function(...)
+            calls=calls+1
+            if calls==n and act(c)=="nil" then return nil end
+            return original(...)
+        end
+        return function() c.e[name]=original end
+    end
+    local function unreadable() return "nil" end
+    local function rotate(c)
+        c.s:event("ADDON_RESTRICTION_STATE_CHANGED",5,2)
+        c.s:event("ADDON_RESTRICTION_STATE_CHANGED",5,0)
+    end
+    local function persisted(c, name)
+        local cache=c.e.WhowhoGuildBlacklistDB
+        local scope=cache and cache.scopes and cache.scopes["3:101"]
+        return scope and scope[name] ~= nil
+    end
+
+    local handlers={
+        {name="details",packet=detailPackets("3:101","1.1","0|fraud|Midread Probe|")[1],
+            landed=function(c) return rows(c)["Midread Probe"] end,
+            reads={{"GetTime",2,unreadable},{"GetServerTime",2,unreadable},{"GetServerTime",2,rotate}}},
+        {name="removals",packet="X|3:101|12800,1,Midread Probe",
+            landed=function(c) return removed(c,"Midread Probe") end,
+            reads={{"GetServerTime",2,unreadable},{"GetServerTime",2,rotate}}},
+        {name="entries",packet="E|3:101|MAGE,12799,Midread Probe",
+            landed=function(c) return rows(c)["Midread Probe"] end,
+            reads={{"GetServerTime",2,unreadable},{"GetServerTime",2,rotate}}},
+    }
+    for _, handler in ipairs(handlers) do
+        local controlBus=bus()
+        local control=controlBus:client("Mid Read Control")
+        controlBus:advance(5)
+        event(control,handler.packet)
+        check(handler.landed(control),handler.name.." packet lands when every native read succeeds")
+        for index, case in ipairs(handler.reads) do
+            local b=bus()
+            local a=b:client("Mid Read "..handler.name..index)
+            b:advance(5)
+            local disarm=armRead(a,case[1],case[2],case[3])
+            event(a,handler.packet)
+            disarm()
+            check(not handler.landed(a),handler.name.." packet is dropped when its "..case[1].." read fails or loses ownership")
+        end
+    end
+
+    for _, handler in ipairs({
+        {name="details",packet=handlers[1].packet,stored=function(c) return persisted(c,"Midread Probe") end},
+        {name="removals",packet=handlers[2].packet,stored=function(c) return removed(c,"Midread Probe") end},
+        {name="entries",packet=handlers[3].packet,stored=function(c) return persisted(c,"Midread Probe") end},
+    }) do
+        local b=bus()
+        local a=b:client("Silent "..handler.name)
+        b:advance(5)
+        local disarm=armRead(a,"GetServerTime",2,function(c) c.guild=202 end)
+        event(a,handler.packet)
+        disarm()
+        check(not handler.stored(a),handler.name.." packet is not stored under the old guild after a silent guild change")
+    end
+
+    do
+        local function stalled(packet)
+            local b=bus()
+            local a=b:client("Stalled Holder",{shared=seededCache(2)})
+            a.e.math.random=function(low, high)
+                if low then return math.random(low,high) end
+                return 0.99
+            end
+            b:advance(60)
+            local start=#b.packets
+            event(a,"H|3:101|7.1",nil,nil,"Asker")
+            b:advance(1)
+            event(a,"H|3:101|7.2",nil,nil,"Asker")
+            local disarm=armRead(a,"GetTime",2,unreadable)
+            b:advance(10)
+            disarm()
+            b:advance(10)
+            if packet then event(a,packet) end
+            b:advance(150)
+            return sentBy(b,a,start,"^E|")
+        end
+        check(stalled(nil)==0,"a failed clock read in the send step leaves the pending reply unscheduled")
+        for _, case in ipairs({
+            {"details",detailPackets("3:101","1.1","0|fraud|Other Probe|")[1]},
+            {"removals","X|3:101|12800,1,Other Probe"},
+            {"entries","E|3:101|MAGE,12799,Other Probe"},
+        }) do
+            check(stalled(case[2])==2,"a "..case[1].." packet reschedules a pending followup")
+        end
+    end
+
+    do
+        local b=bus()
+        local c=b:client("Receiver Notifies")
+        b:advance(5)
+        local refreshes=0
+        c.p.Shell.RefreshGuildBlacklist=function() refreshes=refreshes+1 end
+        event(c,detailPackets("3:101","1.1","0|fraud|Detail Probe|")[1])
+        check(rows(c)["Detail Probe"] and refreshes==1 and persisted(c,"Detail Probe"),
+            "a details row is saved and announced once")
+        event(c,"E|3:101|MAGE,12799,Entry Probe")
+        check(rows(c)["Entry Probe"] and refreshes==2 and persisted(c,"Entry Probe"),
+            "a class row is saved and announced once")
+        c.guild=202
+        event(c,"E|3:101|MAGE,12799,Other Probe")
+        check(refreshes==3 and not rows(c)["Other Probe"],"a silent guild change seen on receive is announced once and the packet is dropped")
+    end
+
+    for _, case in ipairs({{"snapshot",false},{"push",true}}) do
+        local b=bus()
+        local a=b:client("Queued "..case[1])
+        b:advance(60)
+        local saved=add(a,"Queued Subject","ROGUE")
+        check(share(a,saved,a.g.context())=="shared","the row is queued for peers")
+        if not case[2] then
+            b:advance(10)
+            event(a,"H|3:101|7.1",nil,nil,"Asker")
+        end
+        local start=#b.packets
+        event(a,string.format("E|3:101|ROGUE,%d,Queued Subject",math.floor(b.time*128)+128))
+        b:advance(30)
+        check(sentBy(b,a,start,"^E|")==0,
+            "a covering class from a peer clears the queued "..case[1].." row")
+    end
+
+    local function holder(rowCount)
+        local b=bus()
+        local a=b:client("Cache Holder",{shared=seededCache(rowCount or 2)})
+        b:advance(60)
+        return b, a
+    end
+    local function replies(b, a, start) return sentBy(b,a,start,"^E|") end
+
+    for _, case in ipairs({
+        {"H|3:101|111111111111.22222222222",1,"a 24-byte nonce"},
+        {"H|3:101|111111111111.222222222222",0,"a 25-byte nonce"},
+        {"H|3:101|abc",0,"a non-numeric nonce"},
+        {"Q|3:101|1.2.3",0,"a nonce with two dots"},
+        {"H|3:101|12",0,"a nonce without a dot"},
+    }) do
+        local b, a=holder()
+        local start=#b.packets
+        event(a,case[1],nil,nil,"Asker")
+        b:advance(20)
+        check(replies(b,a,start)==case[2],case[3].." is "..(case[2]==1 and "answered" or "ignored"))
+    end
+
+    do
+        local b, a=holder()
+        local start=#b.packets
+        event(a,"H|3:101|7.1",nil,nil,"Asker")
+        b:advance(20)
+        check(replies(b,a,start)==1,"a new request is answered")
+        event(a,"H|3:101|7.1",nil,nil,"Asker")
+        b:advance(150)
+        check(replies(b,a,start)==1,"a repeated request nonce is not answered again")
+        event(a,"H|3:101|7.2",nil,nil,"Asker")
+        b:advance(150)
+        check(replies(b,a,start)==2,"a new nonce after the cooldown is answered")
+    end
+
+    for _, case in ipairs({{"H|3:101|01.5",0},{"Q|3:101|01.5",1},{"Q|3:101|5.1",0}}) do
+        local b, a=holder()
+        local start=#b.packets
+        event(a,case[1],nil,nil,"Asker")
+        b:advance(20)
+        check(sentBy(b,a,start,"^A|")==case[2],case[1].." acknowledges only a marked query")
+    end
+
+    do
+        local b, a=holder()
+        local start=#b.packets
+        event(a,"Q|3:101|01.1",nil,nil,"First Asker")
+        event(a,"Q|3:101|01.2",nil,nil,"Second Asker")
+        b:advance(20)
+        check(sentBy(b,a,start,"^A|3:101|01%.1$")==1 and sentBy(b,a,start,"^A|3:101|01%.2$")==1,
+            "each asker gets its own acknowledgement")
+    end
+
+    do
+        local b, a=holder()
+        check(a.g.requestSync(),"an explicit sync is queued")
+        local start=#b.packets
+        event(a,"H|3:101|7.1",nil,nil,"Asker")
+        b:advance(20)
+        check(sentBy(b,a,start,"^Q|3:101|0%d+%.%d+$")==1 and sentBy(b,a,start,"^Q|3:101|[1-9]")==0,
+            "a request does not turn a queued sample into a plain query")
+    end
+
+    do
+        local b, a=holder()
+        local start=#b.packets
+        event(a,"Q|3:101|9.1",nil,nil,"Asker")
+        b:advance(20)
+        check(replies(b,a,start)==1,"a plain query is answered by a scheduled reply")
+    end
+
+    do
+        local b, a=holder()
+        local start=#b.packets
+        local disarm=armRead(a,"GetTime",2,rotate)
+        event(a,"H|3:101|7.1",nil,nil,"Asker")
+        disarm()
+        b:advance(30)
+        check(replies(b,a,start)==0,"a request is not answered after ownership is lost at the first read")
+        event(a,"H|3:101|7.1",nil,nil,"Asker")
+        b:advance(30)
+        check(replies(b,a,start)==1,"a request dropped for lost ownership is not remembered")
+    end
+
+    do
+        local b, a=holder()
+        local start=#b.packets
+        local disarm=armRead(a,"GetTime",4,rotate)
+        event(a,"H|3:101|7.1",nil,nil,"Asker")
+        disarm()
+        b:advance(30)
+        check(replies(b,a,start)==0,"a request is not answered after ownership is lost while scheduling its pull")
+    end
+
+    do
+        local b, a=holder()
+        local start=#b.packets
+        local disarm=armRead(a,"GetTime",2,unreadable)
+        event(a,"H|3:101|7.1",nil,nil,"Asker")
+        disarm()
+        b:advance(30)
+        check(replies(b,a,start)==0,"a request is dropped when the clock cannot be read")
+    end
+
+    do
+        local b, a=holder()
+        local late=0
+        a.e.math.random=function(low, high)
+            if low then return math.random(low,high) end
+            return late
+        end
+        local start=#b.packets
+        late=0.99
+        event(a,"H|3:101|7.1",nil,nil,"Asker")
+        b:advance(3)
+        check(replies(b,a,start)==0,"the reply waits for its stagger")
+        b:advance(1)
+        check(replies(b,a,start)==1,"the reply goes out after its stagger")
+    end
+
+    do
+        local b, a=holder()
+        local late=0
+        a.e.math.random=function(low, high)
+            if low then return math.random(low,high) end
+            return late
+        end
+        local start=#b.packets
+        event(a,"H|3:101|7.1",nil,nil,"Asker")
+        b:advance(5)
+        event(a,"H|3:101|7.2",nil,nil,"Asker")
+        late=0.99
+        b:advance(5)
+        event(a,"H|3:101|7.3",nil,nil,"Asker")
+        b:advance(81)
+        check(replies(b,a,start)==2,"a later request keeps the first followup time")
+    end
+
+    do
+        local function detailed(count)
+            local cache={version=1,scopes={["3:101"]={}}}
+            for index=1,count do cache.scopes["3:101"]["Seed"..index.." Subject"]={rev=0,reasonIds={"spam"}} end
+            return cache
+        end
+        local function pass(second)
+            local b=bus()
+            local a=b:client("Slow Holder",{shared=detailed(100)})
+            b:advance(60)
+            local start=#b.packets
+            event(a,"H|3:101|7.1",nil,nil,"Asker")
+            if second then
+                b:advance(100)
+                check(sentBy(b,a,start,"^D|")<100,"the first snapshot is still sending")
+                event(a,"H|3:101|7.2",nil,nil,"Asker")
+            end
+            b:advance(600)
+            return sentBy(b,a,start,"^D|"), sentBy(b,a,start,"^E|")
+        end
+        local singleD, singleE=pass(false)
+        local doubleD, doubleE=pass(true)
+        check(doubleD==2*singleD and doubleE==2*singleE,
+            "a request during an unfinished snapshot waits for it instead of restarting it")
+    end
+end
+
 check(H.forbiddenCalls==0,"the fake bus never invokes real native actions")
 print(string.format("RESULT guild-blacklist-sync %d passed",count))
