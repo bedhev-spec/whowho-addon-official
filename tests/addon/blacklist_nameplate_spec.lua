@@ -1553,7 +1553,10 @@ do
     s:tick(179)
     s.units.target.restricted=true
     s:tick(1)
+    check(s.sounds()==0,"the forced sample at the end of the cooldown sees an unreadable unit")
     s.units.target.restricted=false
+    for _=1,12 do s:tick(.25) end
+    check(s.sounds()==1,"a unit readable again alerts at the next retry wait")
     for _=1,400 do s:tick(.25) end
     check(s.sounds()==1,"an episode readable again after the cooldown alerts once through the retry waits")
 
