@@ -16,7 +16,7 @@ local function displayText(text) return (text:gsub("|","||")) end
 local presence=roster.Presence
 
 -- "Seen online" is green in every state; an offline listing keeps its own tint.
-function R.PresenceColor(record,state,caption)
+function R.PresenceColor(state,caption)
     if caption=="Seen online" then return C.online end
     if state=="Listed" then return C.listedOffline end
     return C.body
@@ -161,7 +161,7 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         else
             local state,caption=presence(record)
             row.status:SetText(L(caption))
-            row.status:SetTextColor(unpack(R.PresenceColor(record,state,caption)))
+            row.status:SetTextColor(unpack(R.PresenceColor(state,caption)))
         end
         R.BindPresenceHover(row.statusHover,row.status,not blacklist and record or nil)
         row.inviteIcon:SetShown(section=="friend"); row.muteIcon:SetShown(section=="blacklist")
