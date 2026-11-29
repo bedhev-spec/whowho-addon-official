@@ -123,6 +123,23 @@ check(store.addKey(3,"z.zones","x",0)==0 and store.addKey(3,"z.zones","x",1.5)==
 check(saved.regions[3].keys["z.zones"].x==nil,"bad arguments store nothing")
 check(store.addKey(4,"z.zones","Elwynn",1)==1 and store.addKey(4,"z.zones","Durotar",1)==1 and saved.regions[4].keys["z.zones"].Durotar==nil,"cap 1")
 
+-- earnedAt: the time of a readable row only, and a read creates nothing.
+do
+    local probe={version=1,regions={[3]={earned={good={at=42,announced=true},flag=true,text="x",timeless={announced=false},
+        badtime={at="soon"}},keys={}},[5]="junk"}}
+    local _,ps=Store.open(probe)
+    check(ps.earnedAt(3,"good")==42,"earnedAt of a readable row")
+    check(ps.earnedAt(3,"flag")==nil and ps.earnedAt(3,"text")==nil and ps.earnedAt(3,"timeless")==nil and ps.earnedAt(3,"badtime")==nil,"unreadable rows have no time")
+    check(ps.earnedAt(3,"none")==nil and ps.earnedAt(3,nil)==nil,"unknown id has no time")
+    check(ps.earnedAt(5,"good")==nil and ps.earnedAt(0,"good")==nil and ps.earnedAt(nil,"good")==nil,"unusable region has no time")
+    check(ps.earnedAt(9,"good")==nil and probe.regions[9]==nil,"an unseen region creates nothing")
+    check(ps.earn(3,"fresh",7) and ps.earnedAt(3,"fresh")==7,"earnedAt follows earn")
+end
+-- validTime: finite whole seconds, 0 or more.
+check(Store.validTime(0) and Store.validTime(1764400000),"validTime accepts whole seconds")
+for _,bad in ipairs({-1,1.5,math.huge,-math.huge,0/0,"1",true}) do check(not Store.validTime(bad),"validTime rejects "..tostring(bad)) end
+check(not Store.validTime(nil),"validTime rejects nil")
+
 -- Unknown ids and extra fields survive; unreadable rows are kept, block, and break nothing else.
 local weird={version=1,extra="kept",regions={
     [3]={extra=1,earned={

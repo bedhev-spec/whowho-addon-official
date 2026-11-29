@@ -13,6 +13,8 @@ local function timestamp(value)
     return type(value) == "number" and value >= 0 and value < math.huge and value % 1 == 0
 end
 
+S.validTime = timestamp
+
 local function count(set)
     local n = 0
     for _ in pairs(set) do n = n + 1 end
@@ -52,6 +54,12 @@ function S.open(saved)
     function store.isEarned(region, id)
         local b = bucket(region)
         return b ~= nil and b.earned ~= nil and b.earned[id] ~= nil
+    end
+    -- The unlock time of a readable row, else nil.
+    function store.earnedAt(region, id)
+        local b = bucket(region)
+        local row = b and b.earned and b.earned[id]
+        return type(row) == "table" and type(row.at) == "number" and row.at or nil
     end
     -- True only when newly earned; an existing row is never written over.
     function store.earn(region, id, at)

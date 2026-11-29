@@ -1,0 +1,133 @@
+-- Achievement engine: callers report facts, the engine alone matches rules, saves unlocks and
+-- hands new ones to one listener. Frame-free; the only clock and region reads are injected at init.
+-- Facts apply synchronously and never throw into the caller; the listener only gets an emit queue.
+local P = WhowhoPreview
+local E = {}
+P.Achievements = E
+
+local Catalog, Rules, Store = P.AchievementCatalog, P.AchievementRules, P.AchievementStore
+
+local store, region, regionNow, clock
+local index, ids, progress, queue = {}, {}, {}, {}
+local listener, emitting
+
+-- Rows by fact kind, in catalog order; pending rows have no rule and never enter.
+local function buildIndex()
+    index, ids = {}, {}
+    for _, row in ipairs(Catalog.list) do
+        local rule = Rules.rules[row.rule]
+        if rule then
+            ids[#ids + 1] = row.id
+            for kind in pairs(rule.kinds) do
+                if Rules.listens(row, kind) then
+                    index[kind] = index[kind] or {}
+                    table.insert(index[kind], row)
+                end
+            end
+        end
+    end
+end
+
+-- Binds the engine to its saved table and region. Returns the table for the global (nil without
+-- a table to keep). The engine stays off for a bad region, an unreadable save or a bad bucket.
+-- Returns false, changing nothing, when called from the listener.
+function E.init(options)
+    if emitting then return false end
+    store, region, regionNow, clock = nil, nil, nil, nil
+    progress, queue, listener, emitting = {}, {}, nil, false
+    buildIndex()
+    if type(options) ~= "table" then return nil end
+    local keep, opened = Store.open(options.saved)
+    if opened and opened.usable(options.region) and type(options.regionNow) == "function"
+        and type(options.now) == "function" then
+        store, region, regionNow, clock = opened, options.region, options.regionNow, options.now
+    end
+    return keep
+end
+
+local function earn(id, at)
+    if store.earn(region, id, at) then queue[#queue + 1] = id end
+end
+
+local function measured(row, rule, summary, at)
+    local n = rule.measure(summary, row)
+    if type(n) ~= "number" then return end
+    progress[row.id] = n
+    if n >= row.target then earn(row.id, at) end
+end
+
+local function keyed(row, rule, fact, at)
+    local key = rule.key(fact, row)
+    if type(key) ~= "string" then return end
+    if row.target <= 1 or store.addKey(region, row.id, key, row.target) >= row.target then earn(row.id, at) end
+end
+
+-- Runs one fact through the rules that listen to its kind; a throwing matcher skips that row.
+local function apply(fact, at)
+    if fact.region ~= region then return end
+    local rows, summary = index[fact.kind], nil
+    for _, row in ipairs(rows or {}) do
+        if not store.isEarned(region, row.id) then
+            local rule = Rules.rules[row.rule]
+            if rule.measure then
+                if summary == nil then
+                    summary = Rules.summarize(fact.store, region) or false
+                end
+                if summary then pcall(measured, row, rule, summary, at) end
+            else
+                pcall(keyed, row, rule, fact, at)
+            end
+        end
+    end
+end
+
+local function body(list)
+    if not store or regionNow() ~= region then return end
+    local at = clock()
+    if not Store.validTime(at) then return end
+    for _, fact in ipairs(list) do pcall(apply, fact, at) end
+end
+
+-- A report made by the listener lands in the queue; the running loop delivers it next.
+local function flush()
+    if emitting or not listener then return end
+    emitting = true
+    while #queue > 0 do
+        local id = table.remove(queue, 1)
+        pcall(listener, id)
+    end
+    emitting = false
+end
+
+function E.reportAll(list)
+    pcall(body, list)
+    flush()
+end
+
+function E.report(fact) E.reportAll({fact}) end
+
+-- One listener. Replaces the queue with every earned, unannounced id (catalog order).
+-- Refused (false) from inside the listener, so the running loop stays intact.
+function E.listen(fn)
+    if emitting or type(fn) ~= "function" then return false end
+    listener = fn
+    queue = store and store.unannounced(region, ids) or {}
+    flush()
+    return true
+end
+
+-- Call once the unlock is on screen; it will not be emitted again after a reload.
+function E.markAnnounced(id)
+    return store ~= nil and store.markAnnounced(region, id)
+end
+
+-- "earned", at / "progress", n, target / "locked". Progress of a measure lives in memory only.
+function E.state(id)
+    local row = Catalog.byId[id]
+    local rule = row and Rules.rules[row.rule]
+    if not store or not rule then return "locked" end
+    if store.isEarned(region, id) then return "earned", store.earnedAt(region, id) end
+    local n = rule.key and row.target > 1 and store.keyCount(region, id) or progress[id] or 0
+    if n > 0 then return "progress", n, row.target end
+    return "locked"
+end

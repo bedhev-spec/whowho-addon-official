@@ -17,6 +17,7 @@ CharacterName.lua
 AchievementCatalog.lua
 AchievementRules.lua
 AchievementStore.lua
+Achievements.lua
 GuildBlacklistName.lua
 EditorDialog.lua
 Shell.lua
