@@ -252,7 +252,13 @@ function E.groups(region,now)
             group.episodeKeys[alias.id]=alias.key
         end
     end
-    table.sort(entries,function(a,b) return seenLater(a.row,b.row) end)
+    -- Ongoing rows first by start, so Last seen updates never reorder them; ended rows by last seen.
+    table.sort(entries,function(a,b)
+        local x,y=a.row,b.row
+        if (x.endedAt==nil)~=(y.endedAt==nil) then return x.endedAt==nil end
+        if x.endedAt==nil then return x.startedAt>y.startedAt or (x.startedAt==y.startedAt and x.id>y.id) end
+        return seenLater(x,y)
+    end)
     return entries,boundary,byId,groups
 end
 
