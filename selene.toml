@@ -1,0 +1,8 @@
+# Run as: selene WhoWho  (tests/ target Fengari Lua 5.3, so they are out of scope)
+std = "wow-forever"
+
+[lints]
+# Compact one-line statements are the addon's style.
+multiple_statements = "allow"
+# a, b = f() multi-return is deliberate.
+unbalanced_assignments = "allow"
