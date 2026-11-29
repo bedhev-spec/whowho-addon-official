@@ -282,7 +282,7 @@ function B.installSightings()
             if episode and episode.handled and same(sighting,episode.sighting)
                 and (token:match("^party%d+$") or token:match("^raid%d+$")) then
                 seen[token]=sighting
-                handled[sighting.id]={sighting=sighting,handled=true}
+                handled[sighting.id]={sighting=sighting,handled=true,region=episode.region,rearm=episode.rearm}
             end
         end
         return seen,handled

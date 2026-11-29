@@ -1690,4 +1690,45 @@ do
         "a plate readable after the first hold is refused by the join gate")
 end
 
+-- A loading screen keeps a grouped member's pending re-arm.
+do
+    for _,load in ipairs({"none","loading","target-loading"}) do
+        local s=party({guildRows={},guildLive=true})
+        s:members(hostile)
+        s:wait(2)
+        if load=="target-loading" then s:unit("target",hostile,hostileGuid,"Horde") end
+        assert(s.A.save(nil,"blacklist",hostile,"",nil,{"other"}))
+        s:event("GROUP_ROSTER_UPDATE")
+        s:wait(60)
+        if load~="none" then
+            s:event("PLAYER_LEAVING_WORLD")
+            s:event("PLAYER_ENTERING_WORLD")
+            s:event("GROUP_ROSTER_UPDATE")
+        end
+        s:wait(110)
+        check(s.sounds()==0,"a grouped member listed in view stays quiet inside the cooldown ("..load..")")
+        s:wait(21)
+        check(s.sounds()==1,"a grouped member alerts once when the cooldown ends ("..load..")")
+        s:wait(60)
+        check(s.sounds()==1,"the re-armed alert does not repeat ("..load..")")
+    end
+
+    local s=party({guildRows={},guildLive=true})
+    s:members(hostile)
+    s:wait(2)
+    assert(s.A.save(nil,"blacklist",hostile,"",nil,{"other"}))
+    s:event("GROUP_ROSTER_UPDATE")
+    s:wait(10)
+    s.instance("party")
+    s:event("PLAYER_LEAVING_WORLD")
+    s:event("PLAYER_ENTERING_WORLD")
+    s:wait(30)
+    s.instance(nil)
+    s:event("PLAYER_LEAVING_WORLD")
+    s:event("PLAYER_ENTERING_WORLD")
+    s:event("GROUP_ROSTER_UPDATE")
+    for _=1,20 do s:wait(10) end
+    check(s.sounds()==0 and not s:live(),"a grouped member carried out of an instance stays quiet after the cooldown")
+end
+
 print(("RESULT simulated Blacklist nameplate %d checks passed"):format(count))
