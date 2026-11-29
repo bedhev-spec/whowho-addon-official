@@ -42,5 +42,6 @@ BlacklistChatMute.lua
 EncounterModel.lua
 EncounterDetail.lua
 EncounterPane.lua
+BlacklistSightingRead.lua
 BlacklistSightings.lua
 Bootstrap.lua
