@@ -18,7 +18,7 @@ local function fresh(options)
     local p,s,e=H.fresh(root,options.preferences,{484,800},config)
     local A,B=p.manual,p.BlacklistBanner
     local units,frames={},{}
-    local sounds,reads=0,0
+    local sounds,reads,secretChecks=0,0,0
     local restrictedTable,instance
     local guild=101
     if options.guildRows then
@@ -49,7 +49,7 @@ local function fresh(options)
     e.UnitClass=function() return nil,"MAGE" end
     e.UnitFactionGroup=function(unit) return units[unit] and units[unit].faction end
     e.InCombatLockdown=function() return false end
-    e.C_Secrets.ShouldUnitIdentityBeSecret=function(unit) return units[unit] and units[unit].restricted==true or false end
+    e.C_Secrets.ShouldUnitIdentityBeSecret=function(unit) secretChecks=secretChecks+1; return units[unit] and units[unit].restricted==true or false end
     e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1; return true end}
     e.C_NamePlate={
         GetNamePlateForUnit=function(unit,includeForbidden)
@@ -121,6 +121,7 @@ local function fresh(options)
     s.B,s.A,s.e=B,A,e
     s.sounds=function() return sounds end
     s.reads=function() return reads end
+    s.secretChecks=function() return secretChecks end
     s.region=function(region) config.region=region end
     s.instance=function(kind) instance=kind end
     s.guild=function(club)
@@ -1542,11 +1543,19 @@ do
     s:tick(79)
     s.units.target.restricted=true
     s:tick(1)
-    local reads=s.reads()
+    local checks=s.secretChecks()
     for _=1,2400 do s:tick(.25) end
-    check(s.reads()-reads<=60,"an unreadable re-arm episode follows the retry backoff")
+    check(s.secretChecks()-checks<=60,"an unreadable re-arm episode follows the retry backoff")
     check(not s.observer:GetScript("OnUpdate"),"an unreadable re-arm episode lets the observer idle")
     check(s.sounds()==0,"an unreadable re-arm episode never alerts")
+
+    s=started("target")
+    s:tick(179)
+    s.units.target.restricted=true
+    s:tick(1)
+    s.units.target.restricted=false
+    for _=1,400 do s:tick(.25) end
+    check(s.sounds()==1,"an episode readable again after the cooldown alerts once through the retry waits")
 
     s=started("target")
     s:tick(179)
