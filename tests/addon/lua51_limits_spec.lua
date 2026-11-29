@@ -8,12 +8,10 @@ local function check(cond,msg)
 end
 
 local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
-e.GetLocale=function() return "enUS" end
 e.IsInGuild=function() return true end
 e.C_Club={GetGuildClubId=function() return 101 end}
 e.C_ChatInfo={RegisterAddonMessagePrefix=function() return 0 end,InChatMessagingLockdown=function() return false end,
     SendAddonMessage=function() return 0 end}
-e.C_Timer={After=function() end}
 s:event("ADDON_LOADED","WhoWho")
 p.Toggle()
 local S=p.Shell
@@ -72,7 +70,7 @@ local synthetic=scan({function() return inner end})
 check(synthetic[1] and synthetic[1].n==61,"walk reaches a closure through upvalues")
 check(withinLimit(60) and not withinLimit(synthetic[1].n),"limit gate rejects 61 upvalues")
 
--- Only closures live after the scenario are seen; C_Timer.After is stubbed and its callbacks are dropped.
+-- Only closures live after the scenario are seen; the harness guards C_Timer, so no timer callbacks are scheduled.
 local found,files=scan(p,s.nodes)
 print("closures walked "..#found)
 for i=1,math.min(5,#found) do print(("upvalues %d %s"):format(found[i].n,found[i].where)) end
@@ -81,5 +79,7 @@ for _,file in ipairs({"Shell.lua","Settings.lua","EditorDialog.lua","GuildBlackl
     check(files[file],"walker reaches "..file)
 end
 check(withinLimit(found[1].n),"no addon function exceeds the Lua 5.1 upvalue limit")
+
+check(s.forbiddenCalls==0,"no guarded native call during the scenario")
 
 print(("RESULT lua51 limits %d checks passed"):format(count))
