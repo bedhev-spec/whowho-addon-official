@@ -4030,4 +4030,151 @@ do
     check(test.moving and not live.moving,"a drag left on a hidden frame does not block a new drag")
 end
 
+-- A player counted as "+N more" gets a banner of their own when the live banner hides early.
+do
+    local function counted(guildFirst)
+        local p,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
+        local count=0
+        e.C_Sound={PlaySoundWithOptions=function() count=count+1 end}
+        local rows={}
+        if guildFirst then
+            rows["Guild Person"]=true
+            p.GuildBlacklist.bannerLookup=function()
+                return function(name) if rows[name] then return "guild:1","" end end
+            end
+        end
+        local first=not guildFirst and s:add("First Person","first")
+        local second=s:add("Second Person","second")
+        s:set("target",guildFirst and "Guild Person" or "First Person",guildFirst and "guild" or "first",true)
+        s:tick(.25)
+        s:set("mouseover","Second Person","second",true)
+        for _=1,6 do s:tick(.25) end
+        local live=e.WhowhoBlacklistLiveBanner
+        check(live.more:GetText()=="+1 more" and count==1,"setup: the second player is counted on the first banner")
+        s:tick(1)
+        return {p=p,s=s,e=e,A=A,live=live,first=first,second=second,rows=rows,
+            sounds=function() return count end}
+    end
+    local function named(c,name,sounds)
+        return shown(c.live) and c.live.character:GetText()==name and not c.live.more:IsShown() and c.sounds()==sounds
+    end
+    local function settle(c) for _=1,240 do c.s:tick(.25) end end
+
+    local c=counted()
+    assert(c.A.delete(c.A.store.get(c.first.id)))
+    c.s:tick(.25)
+    check(named(c,"Second Person",2),"a counted player is named at once when the first entry is deleted")
+    settle(c)
+    check(c.sounds()==2,"the freed player alerts once")
+
+    c=counted()
+    assert(c.A.save(c.first,"blacklist",c.first.fullName,"",nil,{"griefing"}))
+    c.s:tick(.25)
+    check(c.sounds()==2 and shown(c.live) and c.live.character:GetText()=="Second Person",
+        "a counted player is named when the first entry's reasons change")
+
+    c=counted(true)
+    c.rows["Guild Person"]=nil
+    c.p.BlacklistBanner.sightingsGuildChanged()
+    c.s:tick(.25)
+    check(named(c,"Second Person",2),"a counted player is named when a guild sync removes the first row")
+
+    c=counted()
+    settle(c)
+    check(not shown(c.live) and c.sounds()==1,"a normal fade names nobody")
+
+    c=counted()
+    c.s:set("mouseover",nil,nil,true)
+    assert(c.A.delete(c.A.store.get(c.first.id)))
+    settle(c)
+    check(c.sounds()==1 and not shown(c.live),"a counted player who left view gets no banner")
+
+    c=counted()
+    c.s:set("mouseover",nil,nil,true)
+    assert(c.A.delete(c.A.store.get(c.first.id)))
+    c.s:tick(.25)
+    c.s:set("mouseover","Second Person","second",true)
+    settle(c)
+    check(c.sounds()==1 and not shown(c.live),"and none when they return inside the grace period")
+
+    c=counted()
+    assert(c.A.delete(c.A.store.get(c.second.id)))
+    assert(c.A.delete(c.A.store.get(c.first.id)))
+    settle(c)
+    check(c.sounds()==1 and not shown(c.live),"a counted player whose entry was deleted gets no banner")
+
+    c=counted()
+    c.p.BlacklistBanner.deferNewBlacklist(c.second,c.A.store)
+    assert(c.A.delete(c.A.store.get(c.first.id)))
+    settle(c)
+    check(c.sounds()==1 and not shown(c.live),"a longer cooldown from another cause is not shortened")
+
+    -- A grouped player who joins the banner through the join bypass keeps the cooldown of their earlier banner.
+    do
+        local p,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
+        local members,sounds=0,0
+        e.IsInRaid=function() return false end
+        e.GetNumSubgroupMembers=function() return members end
+        e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+        local first=s:add("First Person","first")
+        s:add("Second Person","second")
+        s:event("GROUP_ROSTER_UPDATE")
+        s:set("target","Second Person","second",true)
+        s:tick(.25)
+        s:set("target",nil,nil,true)
+        for _=1,36 do s:tick(.25) end
+        s:set("target","First Person","first",true)
+        s:tick(.25)
+        s:set("party1","Second Person","second")
+        members=1
+        s:event("GROUP_ROSTER_UPDATE")
+        for _=1,4 do s:tick(.25) end
+        local live=e.WhowhoBlacklistLiveBanner
+        check(sounds==2 and live.more:GetText()=="+1 more","setup: a grouped player joins through the bypass")
+        assert(A.delete(A.store.get(first.id)))
+        s:tick(.25)
+        check(sounds==2 and not shown(live),"the earlier banner's cooldown still holds the freed player back")
+    end
+
+    c=counted()
+    assert(c.A.delete(c.A.store.get(c.first.id)))
+    c.s:tick(.25)
+    check(named(c,"Second Person",2),"setup: the freed player has a banner")
+    assert(c.A.delete(c.A.store.get(c.second.id)))
+    c.s:tick(.25)
+    settle(c)
+    check(c.sounds()==2 and not shown(c.live),"hiding the freed player's own banner early alerts nobody again")
+
+    -- A staged roster count whose paint fails hides the banner early too.
+    for _,inView in ipairs({true,false}) do
+        c=counted()
+        local members=0
+        c.e.IsInRaid=function() return false end
+        c.e.GetNumSubgroupMembers=function() return members end
+        c.s:add("Third Person","third")
+        if not inView then c.s:set("mouseover",nil,nil,true) end
+        members=1
+        c.s:set("party1","Third Person","third")
+        local more=c.live.more
+        local setText=more.SetText
+        more.SetText=function(self,text)
+            setText(self,text)
+            self.SetText=setText
+            members=0
+            c.s:set("party1",nil)
+            c.s:event("GROUP_ROSTER_UPDATE")
+        end
+        c.s:event("GROUP_ROSTER_UPDATE")
+        c.s:tick(.25)
+        c.s:tick(.25)
+        c.s:tick(.25)
+        settle(c)
+        if inView then
+            check(c.sounds()==2,"a counted player still in view is named when the staged paint fails")
+        else
+            check(c.sounds()==1 and not shown(c.live),"a counted player who left view gets no banner when the staged paint fails")
+        end
+    end
+end
+
 print("RESULT blacklist-banner and encounters simulated "..count.." passed; no client capability established")

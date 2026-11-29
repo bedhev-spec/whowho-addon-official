@@ -234,9 +234,21 @@ function B.installSightings()
     local carriedRegion
     local inUpdate, clockAvailable=false,false
     local update
-    local function hide()
+    -- An early hide (given the support test) frees each counted player still in view for their own banner.
+    -- Each release needs a fresh join, so a player is named at most once per count.
+    local function hide(stillIn)
+        local display=visible
         visible=nil
         B.hideLive()
+        for id,join in pairs(display and stillIn and display.batched or {}) do
+            local episode=episodes[id]
+            if episode and episode.handled and stillIn(episode.sighting) then
+                local names=cooldowns[display.region]
+                -- Only the join's own deadline is undone; a longer one from another cause stays.
+                if join.set and names and names[join.name]==join.set then names[join.name]=join.prev end
+                episode.handled=false
+            end
+        end
     end
     local function refreshNavigation()
         local display=visible
@@ -315,12 +327,15 @@ function B.installSightings()
         return cooling(names[name]) or guild==true and cooling(names[P.GuildBlacklistName.Key(name)])
     end
     local function startCooldown(region,name,seconds,entry)
+        local before,after
         for _,scope in ipairs({region,entry and "n"..region or nil}) do
             local names=cooldowns[scope]
             if not names then names={}; cooldowns[scope]=names end
             local previous=names[name]
             names[name]=seconds and math.max(type(previous)=="number" and previous or 0,clock+seconds) or true
+            if scope==region then before,after=previous,names[name] end
         end
+        return before,after
     end
     function B.deferNewBlacklist(record,store,beforeCommit,keepJoins)
         local stamped=advance()
@@ -740,7 +755,7 @@ function B.installSightings()
             local saved=savedSighting(store,region,display.name,display.guid,guildLookup)
             if ownsScan() and visible==display
                 and (not same(display,saved) or display.reasons~=saved.reasons
-                    or same(display,uncertain[display.id]) and not currentlySupported(display)) then hide() end
+                    or same(display,uncertain[display.id]) and not currentlySupported(display)) then hide(currentlySupported) end
         end
         if not world or owner~=revision then return end
         if store~=A.store or region~=A.region then pending=true; return end
@@ -862,7 +877,7 @@ function B.installSightings()
                         end
                         if not B.advanceLive(paintElapsed,false,ownsPaint) or not ownsPaint() then
                             if visible==display then
-                                hide()
+                                hide(currentlySupported)
                                 if world and #queue>0 then pending=true end
                             end
                             return
@@ -872,8 +887,9 @@ function B.installSightings()
                     for i=#batch,1,-1 do
                         local item=batch[i]
                         -- A counted player who joins later gets a banner of their own.
-                        display.batched[item.entry.sighting.id]=true
-                        startCooldown(region,item.entry.sighting.name,bannerCooldown)
+                        local before,after=startCooldown(region,item.entry.sighting.name,bannerCooldown)
+                        display.batched[item.entry.sighting.id]={name=item.entry.sighting.name,prev=before,
+                            set=after~=before and after or nil}
                         local joined=supported[item.entry.sighting.id]
                         party.shown(item.entry.episode,clock,joined and joined.roster)
                         discard(item.index,true)
