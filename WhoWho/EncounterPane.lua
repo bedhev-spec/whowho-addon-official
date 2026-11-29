@@ -4,15 +4,9 @@ local L=P.L
 local A=P.manual
 local E=A.encounterLedger
 local C=P.colors
-local tabsBySection={Now=1,Recent=2,Earlier=3,Ended=3}
-local tabLabels={"Last hour","Recent","Earlier"}
-local tabHelp={
-    "The player is currently targeted or under your cursor, or the encounter ended less than 1 hour ago.",
-    "The encounter ended at least 1 hour ago and less than 24 hours ago.",
-    "The encounter ended at least 24 hours ago.",
-}
-local tabEmpty={"No encounters in the last hour.","No recent encounters.","No earlier encounters."}
-local endedHelp="The current time is unavailable. This tab shows completed encounters of unknown age."
+local M=P.EncounterModel
+local tabsBySection,tabLabels,tabHelp,tabEmpty,endedHelp=M.tabsBySection,M.tabLabels,M.tabHelp,M.tabEmpty,M.endedHelp
+local dateText,placeName,lastSeen,factionName=M.dateText,M.placeName,M.lastSeen,M.factionName
 local inset=24
 local cellInset,cellRight=22,12
 local pagerHeight,footerGap=30,8
@@ -23,23 +17,6 @@ local function label(parent,text,role,color)
     field:SetJustifyH("LEFT")
     field:SetWordWrap(false)
     return field
-end
-
-local function dateText(at)
-    return P.FormatDate(at) or L("Time unavailable")
-end
-
-local function placeName(row)
-    local place=row.zone or L(row.groupContext or "Unknown")
-    return (place:gsub("|","||"))
-end
-
-local function lastSeen(row)
-    return dateText(row.lastObservedAt).." · "..placeName(row)
-end
-
-local function factionName(known)
-    return L(known and known.faction and known.faction.value or "Unknown")
 end
 
 local function clipped(field,singleLine)
@@ -187,12 +164,6 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
     local hint=label(search,"Search encounters","small",C.muted)
     hint:SetPoint("LEFT",12,0)
     local query=""
-    local function matches(group)
-        if query=="" then return true end
-        local row=group.row
-        local place=row.zone or L(row.groupContext or "Unknown")
-        return row.name:lower():find(query,1,true) or place:lower():find(query,1,true)
-    end
     local empty=label(pane,"","small",C.muted)
     empty:SetPoint("TOPLEFT",inset,-105)
     empty:SetWordWrap(true)
@@ -251,21 +222,15 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
     end
 
     local function pageCount(tab)
-        return pageSize>0 and math.max(1,math.ceil(#tab.entries/pageSize)) or 1
+        return M.pageCount(#tab.entries,pageSize)
     end
 
     local function reveal(tab,key)
-        if not key or pageSize==0 then return end
-        for index,entry in ipairs(tab.entries) do
-            if entry.key==key then
-                tab.page=math.ceil(index/pageSize)
-                return
-            end
-        end
+        tab.page=M.pageOf(tab.entries,key,pageSize) or tab.page
     end
 
     local function firstVisible(tab)
-        return pageSize>0 and tab.entries[(tab.page-1)*pageSize+1] or nil
+        return M.firstOnPage(tab.entries,tab.page,pageSize)
     end
 
     local function pageBy(pages)
@@ -412,7 +377,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
             local entry=slot.entry
             if entry and slot:IsVisible() then
                 local known=E.knownFor(entry.row)
-                local class=known and known.class and known.class.value
+                local class=M.classOf(known)
                 local r,g,b,a=P.NameColor(nil,true,class)
                 if colorPass~=pass or slot.entry~=entry or not slot:IsVisible() then return end
                 local checkedKnown
@@ -424,7 +389,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
                     detail:SetNameColor(unpack(C.text))
                     return
                 end
-                local checkedClass=checkedKnown and checkedKnown.class and checkedKnown.class.value
+                local checkedClass=M.classOf(checkedKnown)
                 if not class or checkedClass~=class then r,g,b,a=unpack(C.text) end
                 slot.name:SetTextColor(r,g,b,a)
                 if selectedSlot==slot and selected==entry then detail:SetNameColor(r,g,b,a) end
@@ -523,30 +488,21 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         local group=byId[id]
         if id and (not group or (episode and group.episodeKeys[id]~=episode.key)) then return false end
 
-        if group and not matches(group) then
+        if group and not M.matches(group,query) then
             query=""
             search:SetText("")
         end
         local anchor=not regionChanged and firstVisible(tabs[current])
-        for _,tab in ipairs(tabs) do
-            tab.entries={}
+        local lists=M.bucket(groups,query)
+        for index,tab in ipairs(tabs) do
+            tab.entries=lists[index]
             if regionChanged then tab.page=1 end
         end
-        for _,entry in ipairs(groups) do
-            if matches(entry) then
-                local bucket=tabs[tabsBySection[entry.section]].entries
-                bucket[#bucket+1]=entry
-            end
-        end
         if regionChanged then
-            current=1
-            for index,tab in ipairs(tabs) do
-                if #tab.entries>0 then current=index; break end
-            end
+            current=M.firstFilled(lists)
         elseif not id and selected then
-            group=byKey[selected.key]
+            group=M.reselect(byKey,selected,selectedEpisode)
             episode=selectedEpisode
-            if episode and (not group or group.episodeKeys[episode.id]~=episode.key) then group=nil end
         end
         setSelection(group,group and episode)
         if group then current=tabsBySection[group.section] end
