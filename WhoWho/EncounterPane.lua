@@ -14,7 +14,8 @@ local pagerHeight,footerGap=30,8
 local D=P.EncounterDetail
 local label,clipped=D.label,D.clipped
 
-function P.CreateEncounterLedger(parent,openBlacklist,blocked)
+-- Builds the Encounters page: tabs, paged rows, detail and the View/Copy actions.
+function P.CreateEncounterPane(parent,openBlacklist,blocked)
     local pane=CreateFrame("Frame",nil,parent)
     P.Paint(pane,C.panel)
     P.PageHeader(pane,55)
@@ -40,43 +41,50 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
     local lastRevision,lastRegion,lastTime,nextBoundary
     local width,height,stacked,rowTop,rowHeight,paneWidth
     local pageSize=0
-    local viewPress
     local paintPass,colorPass=0,0
+    -- Stores the key under a left press on button.encounterPress so a click acts only on what was pressed.
+    local function trackPress(button,keyAt)
+        button:HookScript("OnMouseDown",function(self,key)
+            if A.text(key)=="LeftButton" then self.encounterPress=keyAt(self) end
+        end)
+    end
+    local function clearPress(button) button.encounterPress=nil end
     local viewEntry=P.Button(pane,L("View Blacklist entry"),174,34,function(button)
-        local key=viewPress
-        viewPress=nil
+        local key=button.encounterPress
+        button.encounterPress=nil
         if key and selected and selected.key==key and button:IsVisible() and not blocked() then
             openBlacklist(selected.row,function() return selected and selected.key==key end)
         end
     end)
     P.RoundButton(viewEntry)
-    viewEntry:HookScript("OnMouseDown",function(button,key)
-        if A.text(key)=="LeftButton" then
-            viewPress=button:IsEnabled() and button:IsVisible() and selectedSlot and selected.key or nil
-        end
+    trackPress(viewEntry,function(button)
+        return button:IsEnabled() and button:IsVisible() and selectedSlot and selected.key or nil
     end)
-    viewEntry:HookScript("OnHide",function() viewPress=nil end)
-    viewEntry:HookScript("OnLeave",function() viewPress=nil end)
-    local copyPress
+    viewEntry:HookScript("OnHide",clearPress)
+    viewEntry:HookScript("OnLeave",clearPress)
     local detail,copy=D.Create(pane,function(button)
-        local key=copyPress
-        copyPress=nil
+        local key=button.encounterPress
+        button.encounterPress=nil
         if key and selected and selectedSlot and selected.key==key and button:IsVisible() and not blocked() then
             P.Shell.Copy({fullName=selected.row.name})
         end
     end)
     viewEntry:SetFrameLevel(detail:GetFrameLevel()+2)
     copy:HookScript("OnMouseDown",function(button,key)
-        copyPress=key=="LeftButton" and selectedSlot and selected and selected.key or nil
+        button.encounterPress=A.text(key)=="LeftButton" and selectedSlot and selected and selected.key or nil
     end)
-    copy:HookScript("OnLeave",function() copyPress=nil end)
-    copy:HookScript("OnHide",function() copyPress=nil end)
+    copy:HookScript("OnLeave",clearPress)
+    copy:HookScript("OnHide",clearPress)
     local pageLabel=label(pane,"","small",C.muted)
+
+    local function clearPresses(viewOnly)
+        clearPress(viewEntry)
+        if not viewOnly then clearPress(copy) end
+    end
 
     local function setSelection(group,episode)
         if (selected and selected.key)~=(group and group.key) then
-            viewPress=nil
-            copyPress=nil
+            clearPresses()
         end
         selected,selectedEpisode=group,episode
     end
@@ -130,6 +138,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         tabs[index]=button
     end
 
+    -- Shows the selected group's detail and View button once its reason data resolves.
     local function renderSelection()
         local group,slot=selected,selectedSlot
         viewEntry:SetShown(slot~=nil and group~=nil)
@@ -147,7 +156,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
     end
 
     local function clearRowInput(row)
-        row.encounterPress=nil
+        clearPress(row)
         P.ResetButtonFeedback(row)
         P.HideTooltip(row)
     end
@@ -202,11 +211,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
                 pane:PaintPage()
             end
         end,"row")
-        row:HookScript("OnMouseDown",function(button,key)
-            if A.text(key)=="LeftButton" then
-                button.encounterPress=button:IsVisible() and button.entry and button.entry.key or nil
-            end
-        end)
+        trackPress(row,function(button) return button:IsVisible() and button.entry and button.entry.key or nil end)
         row:HookScript("OnLeave",clearRowInput)
         row:HookScript("OnHide",clearRowInput)
         row:HookScript("OnEnter",function(button)
@@ -230,6 +235,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         arrangeRow(row,index)
     end
 
+    -- Class-colors visible rows and the detail name; aborts if the pass, rows or scope changed.
     local function renderMetadata()
         colorPass=colorPass+1
         local pass,store,region=colorPass,A.store,A.region
@@ -265,6 +271,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         end
     end
 
+    -- Binds the current page's entries to rows and refreshes tabs, pager and empty text.
     function pane:PaintPage()
         if not width then return end
         paintPass=paintPass+1
@@ -272,7 +279,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         local tab=tabs[current]
         local pages=pageCount(tab)
         local tabChanged=paintedTab~=tab
-        if tabChanged then viewPress=nil end
+        if tabChanged then clearPresses(true) end
         paintedTab=tab
         tab.page=math.min(tab.page,pages)
         local first=(tab.page-1)*pageSize
@@ -306,7 +313,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
                 P.UpdateButton(row)
             end
         end
-        if selectedSlot~=slot then viewPress=nil;copyPress=nil end
+        if selectedSlot~=slot then clearPresses() end
         selectedSlot=slot
         for _,button in ipairs(tabs) do
             button.selected=button==tab
@@ -330,6 +337,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         if paintPass==pass and colorPass==priorColorPass then renderMetadata() end
     end
 
+    -- Rebuilds groups and tabs when the ledger, region or clock moved, else only recolors; false if id is gone.
     function pane:Refresh(id,episode,owns)
         local now=E.now()
         if owns and not owns() then return end
@@ -415,8 +423,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         pageSize=math.max(0,math.floor((height-footerTop-footerGap-rowTop)/rowHeight))
         reveal(tab,selected and selected.key or (anchor and anchor.key))
 
-        viewPress=nil
-        copyPress=nil
+        clearPresses()
         for index,row in ipairs(rows) do
             clearRowInput(row)
             arrangeRow(row,index)
@@ -452,8 +459,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         paintPass=paintPass+1
         colorPass=colorPass+1
         search:ClearFocus()
-        viewPress=nil
-        copyPress=nil
+        clearPresses()
         for _,tab in ipairs(tabs) do P.HideTooltip(tab) end
         for _,row in ipairs(rows) do clearRowInput(row) end
     end)

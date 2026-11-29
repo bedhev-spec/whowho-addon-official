@@ -953,7 +953,7 @@ function S.Create()
         P.RoundButton(S.moveButton)
     end
     S.settings=P.CreateSettings(w,S)
-    S.encounters=P.CreateEncounterLedger(w,openEncounterBlacklist,rosterPointerBlocked)
+    S.encounters=P.CreateEncounterPane(w,openEncounterBlacklist,rosterPointerBlocked)
     S.scrim=CreateFrame("Frame",nil,w)
     S.scrim:SetAllPoints(w)
     -- Keep the scrim above the filter menu's child choices as well as its triggers.
