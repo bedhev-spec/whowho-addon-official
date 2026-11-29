@@ -167,8 +167,6 @@ local function durableEvidence(evidence)
     end
     return evidence
 end
--- Sources that put the player in view, so a sighting proves the Friend was online.
-local worldSource = {Target=true, Mouseover=true, Party=true, Raid=true, Nameplate=true, ["Player menu"]=true}
 -- Remember that the Friend was online at "at"; the latest time wins and nothing is written until logout.
 function A.noteOnline(id, region, name, guid, at)
     if type(id) ~= "number" or type(name) ~= "string" or type(at) ~= "number" or at ~= at or at < 0 or at >= math.huge then return end
@@ -179,14 +177,13 @@ function A.noteOnline(id, region, name, guid, at)
     end
     onlineSession[id] = {at=at, region=region, name=name, guid=guid}
 end
-function A.forgetOnline(id) onlineSession[id] = nil end
 local function saveMetadata(candidate, record, evidence, missingOnly)
     evidence = durableEvidence(evidence)
     if record.membership == "blacklist" then return candidate.observeBlacklist(record.id, evidence, missingOnly) end
     local known = missingOnly and record.lastKnown or {}
     local class = not known.class and evidence.class or nil
     local level = not known.level and evidence.level or nil
-    if worldSource[evidence.source] and evidence.connected then A.noteOnline(record.id, evidence.region, evidence.name, evidence.guid, evidence.at) end
+    if evidence.connected then A.noteOnline(record.id, evidence.region, evidence.name, evidence.guid, evidence.at) end
     if not class and not level then return false end
     return candidate.observe(record.id, evidence.region, evidence.name, evidence.guid, evidence.source, evidence.at, class, level)
 end
@@ -281,7 +278,7 @@ local function commit(candidate,record,transition,beforePublish)
         return nil,"Address book changed; try again."
     end
     if transition=="move" or transition=="blacklistEdit" then A.whoLookup.forget(record.id) end
-    if transition=="move" then A.forgetOnline(record.id) end
+    if transition=="move" then onlineSession[record.id] = nil end
     -- A returning Friend must not show check data from before it left.
     if transition=="move" and record.membership=="friend" then
         A.targetCheck.forget(record.id)
@@ -620,7 +617,6 @@ function A.delete(target)
     A.targetCheck.forget(target.id)
     A.relogRefresh.forget(target.id)
     A.whoLookup.forget(target.id)
-    A.forgetOnline(target.id)
     publish(candidate)
     return true
 end

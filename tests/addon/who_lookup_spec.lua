@@ -97,9 +97,16 @@ assert(chat(firstFrame, "1 players total") and chat(secondFrame, "1 players tota
 assert(not chat(firstFrame, "1 players total"))
 flush()
 assert(not filter and timers[1].cancelled and S.selectedId == id)
-assert(S.detail.current:GetText() == "Seen online" and S.selected.presenceReport.source == "Who")
+assert(S.detail.current:GetText() == "Seen online" and S.selected.presenceReport.source == "Who" and p.RosterModel.Presence(S.selected) == "Listed")
 assert(S.detail.attempt:GetText()=="Exact Who result found.")
 assert(S.selected.onlineAt==100, "an exact Who result that lists the Friend online records the online time")
+do -- The Who report is timed: a later online proof replaces it.
+    local at=S.selected.presenceReport.at
+    assert(type(at)=="number", "the Who report carries its time")
+    local later={}; for k,v in pairs(S.selected) do later[k]=v end
+    later.onlineAt=at+1
+    assert(p.RosterModel.Presence(later)=="Seen", "a Who report older than a newer proof shows Seen")
+end
 -- Who names carry no guid; a Friend the book has not identified yet keeps that time only for the session.
 do
     local before=A.store
@@ -257,6 +264,9 @@ config.time=950
 S.checkStatus:Click()
 assert(S.detail.current:GetText()=="Seen online" and S.selected.faction=="Horde" and #sends==12)
 target=nil
+config.time=960
+S.checkStatus:Click()
+assert(S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes.") and #sends==12,"a fresh sighting of an other-faction Friend says seen nearby")
 config.time=1250
 s:fire(S.window,"OnUpdate",1)
 S.checkStatus:Click()
@@ -671,6 +681,12 @@ do
         "a fresh connected sighting skips Who and says so")
     assert(S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes."))
     attemptColor(p.colors.body)
+    -- The seen check runs before the Who-tab gate.
+    e.LFGWhoListFrame={IsForbidden=function() return false end, IsVisible=function() return true end}
+    S.checkStatus:Click()
+    assert(#sends==count and not filter and S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes."),
+        "a fresh connected sighting beats the open Who tab message")
+    e.LFGWhoListFrame=nil
     connected=false
     -- The Seen-nearby result must not start the Who cooldown: a disconnected sighting right after still sends.
     count=#sends

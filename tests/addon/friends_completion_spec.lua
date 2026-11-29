@@ -135,7 +135,7 @@ config.time=400
 s:fire(S.window,"OnUpdate",1)
 assert(not S.selected.presence and S.selected.source=="Target" and S.selected.observed)
 assert(S.detail.current:GetText()=="Seen online" and p.RosterModel.Presence(S.selected)~="Seen"
-    and S.detail.observation:GetText()==p.FormatDate(S.selected.observed),
+    and S.detail.observation:GetText()==p.FormatDate(S.selected.onlineAt or S.selected.observed),
     "an expired successful Target check must yield to a valid relog report")
 A.relogRefresh.forget(ari.id)
 A.refresh(); S.Refresh()

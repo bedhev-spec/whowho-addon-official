@@ -270,11 +270,12 @@ local function renderRecord(record, resetScroll)
             return
         end
         local state,caption=roster.Presence(record)
-        local observation=record.observed or record.onlineAt
+        -- Last seen shows the online time when the status rests on it, else the sighting.
+        local observation=record.onlineAt or record.observed
         observation=observation and P.FormatDate(observation) or L("No observation")
         d.observationLabel:SetText(L("Last seen"))
         local attempt=P.FormatDate(L(record.attempt or "Not checked"))
-        local color=rows.PresenceColor(record,state,caption)
+        local color=rows.PresenceColor(state,caption)
         d.current:SetText(L(caption))
         d.current:SetTextColor(unpack(color)); d.observation:SetText(observation); d.attempt:SetText(draft and L("Edit to add the full name.") or attempt)
         rows.BindPresenceHover(d.statusHover,d.current,record)

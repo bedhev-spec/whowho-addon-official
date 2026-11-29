@@ -25,6 +25,12 @@ function M.Presence(record)
     end
     local report=record.presenceReport
     if report and (report.kind=="listed" or report.kind=="checked") then
+        -- Newest wins: a timed report counts only if newer than the last online proof. A tie favors the proof,
+        -- except an online report, which its own proof time always ties and which agrees with it. An untimed report cannot be ordered and shows.
+        local at,proof=report.at,record.onlineAt
+        if type(proof)=="number" and type(at)=="number" and not (at>proof or at==proof and report.online==true) then
+            return lastOnline(record)
+        end
         if report.online==true or report.online==false then
             return report.kind=="listed" and "Listed" or "Checked",report.online and seenOnline or "Offline"
         end

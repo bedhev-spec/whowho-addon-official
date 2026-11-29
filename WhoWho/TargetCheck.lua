@@ -85,7 +85,7 @@ function check.apply(record, at)
     if same(record, roster) then
         if not plateIsLatest and check.latest[record.id] == "roster" then
             record.presenceReport = {kind=roster.source == "Guild" and "listed" or "checked",
-                online=roster.online, source=roster.source}
+                online=roster.online, source=roster.source, at=roster.at}
         end
         if not record.class then record.class = roster.class end
         if not record.level then record.level = roster.level end
@@ -93,7 +93,7 @@ function check.apply(record, at)
     end
     if same(record, cached) then
         if not plateIsLatest and check.latest[record.id] == "cached" then
-            record.presenceReport = {kind="listed", online=cached.online, source="Recent Allies"}
+            record.presenceReport = {kind="listed", online=cached.online, source="Recent Allies", at=cached.at}
         end
         if not record.class then record.class = cached.class end
         if not record.level then record.level = cached.level end
@@ -166,7 +166,7 @@ local function recent(record, hintOnly, stronger)
     local function commitSession()
         if hintOnly or type(online) ~= "boolean" then return end
         if online == true then A.noteOnline(record.id, region, name, guid, stamp) end
-        check.cached[record.id] = {id=record.id, region=region, name=name, guid=guid, online=online,
+        check.cached[record.id] = {id=record.id, region=region, name=name, guid=guid, online=online, at=stamp,
             class=class or (same(record, previous) and previous.class), level=level or (same(record, previous) and previous.level)}
         check.latest[record.id] = "cached"
     end
@@ -206,7 +206,7 @@ local function publishRoster(record, source, guid, online, class, level, validat
             savedClass, savedLevel = savedClass or previous.class, savedLevel or previous.level
         end
         check.roster[record.id] = {id=record.id, region=record.region, name=record.fullName, guid=guid,
-            source=source, club=hint, online=online, class=savedClass, level=savedLevel}
+            source=source, club=hint, online=online, at=stamp, class=savedClass, level=savedLevel}
         check.latest[record.id] = "roster"
     end
     if (observedClass or observedLevel or hint) and type(stamp) == "number" and stamp == stamp and stamp >= 0 and stamp < math.huge then

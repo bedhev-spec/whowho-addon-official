@@ -480,7 +480,7 @@ function AddressBook.open(input)
                 k.onlineAt = nil
                 if not (k.class or k.level or k.faction or k.sources) then
                     record.lastKnown = nil
-                    if not record.guid and byGuid[record.region] and byGuid[record.region][k.guid] == record then
+                    if not record.guid and byGuid[record.region][k.guid] == record then
                         byGuid[record.region][k.guid] = nil
                     end
                 end
