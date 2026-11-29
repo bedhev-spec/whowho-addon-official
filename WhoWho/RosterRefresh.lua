@@ -1,4 +1,4 @@
--- Read-only, session-local positive roster reports.
+-- Session-local positive roster reports. Online ones also feed the Friend's session online time.
 local A = WhowhoPreview.manual
 local read, safeTable, member, readable = A.nativeRead.read, A.nativeRead.safeTable, A.nativeRead.member, A.nativeRead.readable
 local guildRead = A.guildRosterRead
@@ -71,6 +71,12 @@ local function firstStatus(sources)
         if report and type(report.online) == "boolean" then return report end
     end
 end
+local function noteOnline(reports)
+    local stamp = read(GetServerTime)
+    for _, report in pairs(reports) do
+        if report.online == true then A.noteOnline(report.id, report.region, report.name, report.guid, stamp) end
+    end
+end
 local function attempt(source, isCurrent, started, manual, staged)
     if source ~= "Guild" and source ~= "Recent Allies" then return true, false end
     local store, region = A.store, A.region
@@ -108,6 +114,8 @@ local function attempt(source, isCurrent, started, manual, staged)
             candidates[#candidates + 1] = {name=name, guid=guid, online=online}
         end
     end
+    local at = read(GetServerTime)
+    if type(at) ~= "number" or at ~= at then at = nil end
     local pending = {}
     for _, candidate in ipairs(candidates) do
         local record
@@ -117,7 +125,7 @@ local function attempt(source, isCurrent, started, manual, staged)
         if record and record.membership == "friend" and record.region == region and record.fullName == candidate.name
             and (manual or hint(record, source, club) == candidate.guid) then
             pending[record.id] = {id=record.id, region=region, name=candidate.name, guid=candidate.guid,
-                online=candidate.online, source=source, club=club, generation=generation}
+                online=candidate.online, source=source, club=club, generation=generation, at=at}
         end
     end
     if generations[source] ~= generation or not context(store, region, source, club, isCurrent) then return true, false end
@@ -144,6 +152,7 @@ local function attempt(source, isCurrent, started, manual, staged)
         refresh.reports[id] = existing
         changed = true
     end
+    noteOnline(pending)
     return true, changed
 end
 function refresh.attempt(source, isCurrent)
@@ -257,14 +266,18 @@ local function manualSnapshot(isCurrent)
         local found = store.find(region, report.name, report.guid)
         if not found or found.id ~= id or found.membership ~= "friend" then return nil end
     end
+    local stamp = read(GetServerTime)
+    if type(stamp) ~= "number" or stamp ~= stamp then stamp = nil end
     for id, report in pairs(selected) do
         report.kind = report.kind or "listed"
         report.reportToken = tokens[id]
+        report.at = stamp
         local existing = refresh.reports[id] or {}
         existing.manual = report
         refresh.reports[id] = existing
         matched = matched + 1
     end
+    noteOnline(selected)
     return matched
 end
 function refresh.manual(isCurrent)
@@ -288,25 +301,31 @@ local function validRelog(report, item, rawRecord, context)
 end
 function refresh.apply(item, rawRecord, context)
     local reports = refresh.reports[item.id]
-    if not reports or item.membership ~= "friend" or item.presence then return end
+    if not reports or item.membership ~= "friend" then return end
     local manual = reports.manual
+    -- A sighting outranks any report not taken after it; unordered times favor the sighting.
+    if item.presence and not (manual and type(manual.at) == "number" and type(item.seenAt) == "number"
+        and manual.at > item.seenAt) then return end
     local found = manual and A.store.find(manual.region, manual.name, manual.guid)
     if manual and found and found.id == item.id and item.region == manual.region and item.fullName == manual.name
         and (not item.guid or item.guid == manual.guid)
-        and (not item.presenceReport or (manual.reportToken ~= nil
-            and A.targetCheck.reportToken(item.id) == manual.reportToken))
+        and (not item.presenceReport or manual.reportToken ~= nil)
+        and ((not item.presenceReport and not item.presence) or A.targetCheck.reportToken(item.id) == manual.reportToken)
         and (manual.source ~= "Guild" or renderGuild(context) == manual.club) then
         local newer = reports[manual.source]
-        if newer and newer.guid == manual.guid and newer.generation > manual.generation
+        if newer and not item.presence and newer.guid == manual.guid and newer.generation > manual.generation
             and validRelog(newer, item, rawRecord, context) then manual = newer end
-        item.presenceReport = {kind=manual.kind or "listed", online=manual.online, source=manual.source}
+        item.presenceReport = {kind=manual.kind or "listed", online=manual.online, source=manual.source, at=manual.at}
         return
     end
-    if item.presenceReport or (item.attempt and not item.attemptObserved) then return end
+    local held = item.presenceReport
+    if item.presence or (item.attempt and not item.attemptObserved and not held) then return end
     for _, source in ipairs({"Guild", "Recent Allies"}) do
         local report = reports[source]
-        if validRelog(report, item, rawRecord, context) then
-            item.presenceReport = {kind="listed", online=report.online, source=source}
+        -- Newest wins: an attached report yields only to a relog report timed after it.
+        if validRelog(report, item, rawRecord, context)
+            and (not held or (type(held.at) == "number" and type(report.at) == "number" and report.at > held.at)) then
+            item.presenceReport = {kind="listed", online=report.online, source=source, at=report.at}
             return
         end
     end

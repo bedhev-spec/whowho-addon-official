@@ -35,6 +35,7 @@ e.UnitGUID=function(unit) return units[unit].guid end
 e.UnitClass=function(unit) return "Mage",units[unit].class end
 e.UnitLevel=function(unit) return units[unit].level end
 e.date=function() return "2026-11-18 12:30" end
+e.UnitIsConnected=function(unit) return units[unit].connected~=false end
 s:event("ADDON_LOADED","WhoWho")
 local A=p.manual; local check=A.targetCheck
 local function save(name,membership)
@@ -68,6 +69,11 @@ assert(check.observations[a.id] and check.observations[a.id].level==42)
 local record
 for _,r in ipairs(A.records) do if r.id==a.id then record=r end end
 assert(record and record.source=="Mouseover" and record.note=="kept")
+assert(record.onlineAt==100 and p.RosterModel.Presence(record)=="Seen", "a connected mouseover records the online time")
+-- A disconnected player can stay in view: the sighting stays, the online time does not.
+clock=3; set("mouseover","Dia North","d"); units.mouseover.connected=false; hover(); fireAt(3.25)
+assert(check.observations[d.id])
+for _,r in ipairs(A.records) do if r.id==d.id then assert(r.source=="Mouseover" and not r.onlineAt and p.RosterModel.Presence(r)=="Unknown") end end
 -- Replacing or clearing a pending hover cancels its owner; forced late callbacks are inert.
 clock=6; set("mouseover","Bea North","b"); hover(); local old=timers[#timers]
 clock=6.1; set("mouseover","Cia North","c"); hover(); assert(old.cancelled and active()==1)

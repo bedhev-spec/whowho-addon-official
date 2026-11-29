@@ -80,6 +80,8 @@ assert(w.guildCalls==1 and row(q,guild).presenceReport.online==true)
 assert(row(q,both).presenceReport.source=="Guild" and row(q,both).presenceReport.online==false)
 u:event("PLAYER_ENTERING_WORLD",true,false); u:event("CLUB_MEMBERS_UPDATED",5); u:event("RECENT_ALLIES_CACHE_UPDATE"); u:event("PLAYER_REGEN_ENABLED")
 assert(w.guildCalls==1 and w.recentCalls==1 and v.WhowhoAddressBookDB==before and u.forbiddenCalls==0)
+-- Login refresh writes nothing; Guild North and Both North (through Recent Allies) hold a session time.
+assert(row(q,guild).onlineAt and row(q,both).onlineAt and not row(q,recent).onlineAt)
 -- Normal zone transitions never start the login job.
 local z,zs,ze,zt=setup(prefs); zt.guildReady=true; zt.recentReady=true
 zs:event("PLAYER_ENTERING_WORLD",false,false); zs:event("INITIAL_CLUBS_LOADED"); zs:event("RECENT_ALLIES_DATA_READY"); assertNoRead(zt)
@@ -227,6 +229,12 @@ end
 manyT.guildReady=true; manyT.recentReady=true
 manyS:event("PLAYER_ENTERING_WORLD",true,false)
 assert(manyT.guildCalls==1 and manyT.recentCalls==1 and manyT.memberReads<=200 and manyS.forbiddenCalls==0)
+-- Nothing is written during play; all 100 Friends hold a session time.
 assert(manyE.WhowhoAddressBookDB==manyDB)
+do
+    local held=0
+    for _,item in ipairs(many.manual.records) do if item.onlineAt==101 then held=held+1 end end
+    assert(held==100)
+end
 assert(equal(database,durableBefore))
 print("RESULT relog-refresh extended simulated passed; no client capability established")

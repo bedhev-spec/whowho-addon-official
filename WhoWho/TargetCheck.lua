@@ -1,4 +1,4 @@
--- Manual candidate only: observations are session-local and never saved.
+-- Friend status checks and sightings; results stay in the session.
 local A = WhowhoPreview.manual
 local reader = A.unitReader
 local guildRead = A.guildRosterRead
@@ -64,7 +64,12 @@ function check.apply(record, at)
         record.evidenceName = seen.name
         record.faction = seen.faction or (direct and direct.faction) or (plate and plate.faction)
         record.ruleset = seen.otherRuleset and "Different ruleset" or nil
-        if directFresh or plateFresh then record.presence = "Seen" end
+        if directFresh or plateFresh then
+            record.presence = "Seen"
+            -- A disconnected unit can stay in view; it proves nothing about being online.
+            record.seenConnected = (directFresh and direct.connected ~= false) or (plateFresh and plate.connected ~= false) or false
+            record.seenAt = math.max(directFresh and direct.at or 0, plateFresh and plate.at or 0)
+        end
         record.source, record.observed = seen.source or "Target", seen.observed
     end
     if not record.faction then
@@ -80,7 +85,7 @@ function check.apply(record, at)
     if same(record, roster) then
         if not plateIsLatest and check.latest[record.id] == "roster" then
             record.presenceReport = {kind=roster.source == "Guild" and "listed" or "checked",
-                online=roster.online, source=roster.source}
+                online=roster.online, source=roster.source, at=roster.at}
         end
         if not record.class then record.class = roster.class end
         if not record.level then record.level = roster.level end
@@ -88,7 +93,7 @@ function check.apply(record, at)
     end
     if same(record, cached) then
         if not plateIsLatest and check.latest[record.id] == "cached" then
-            record.presenceReport = {kind="listed", online=cached.online, source="Recent Allies"}
+            record.presenceReport = {kind="listed", online=cached.online, source="Recent Allies", at=cached.at}
         end
         if not record.class then record.class = cached.class end
         if not record.level then record.level = cached.level end
@@ -160,7 +165,8 @@ local function recent(record, hintOnly, stronger)
     end
     local function commitSession()
         if hintOnly or type(online) ~= "boolean" then return end
-        check.cached[record.id] = {id=record.id, region=region, name=name, guid=guid, online=online,
+        if online == true then A.noteOnline(record.id, region, name, guid, stamp) end
+        check.cached[record.id] = {id=record.id, region=region, name=name, guid=guid, online=online, at=stamp,
             class=class or (same(record, previous) and previous.class), level=level or (same(record, previous) and previous.level)}
         check.latest[record.id] = "cached"
     end
@@ -191,17 +197,18 @@ local function publishRoster(record, source, guid, online, class, level, validat
     local observedClass, observedLevel = class, level
     if stronger and stronger.class then observedClass = nil end
     if stronger and stronger.level then observedLevel = nil end
+    local stamp = read(GetServerTime)
     local function commitSession()
+        if online == true then A.noteOnline(record.id, record.region, record.fullName, guid, stamp) end
         local previous = check.roster[record.id]
         local savedClass, savedLevel = (stronger and stronger.class) or class, (stronger and stronger.level) or level
         if online ~= nil and same(record, previous) then
             savedClass, savedLevel = savedClass or previous.class, savedLevel or previous.level
         end
         check.roster[record.id] = {id=record.id, region=record.region, name=record.fullName, guid=guid,
-            source=source, club=hint, online=online, class=savedClass, level=savedLevel}
+            source=source, club=hint, online=online, at=stamp, class=savedClass, level=savedLevel}
         check.latest[record.id] = "roster"
     end
-    local stamp = read(GetServerTime)
     if (observedClass or observedLevel or hint) and type(stamp) == "number" and stamp == stamp and stamp >= 0 and stamp < math.huge then
         if not A.observe(record, guid, source, stamp, observedClass, observedLevel, validate, hint, commitSession) then
             return source .. " changed during the check; try again."
@@ -459,11 +466,14 @@ local function sample(record, automaticValid, snapshot, unit)
     local function validate()
         return reader.samePlayer(unit, name, guid, owns) and not conflict(record, region, name, guid)
     end
+    -- A disconnected player can stay in view, so only a connected unit proves the Friend online.
+    local connected = read(UnitIsConnected, unit) == true
     local function commitSession()
+        if connected then A.noteOnline(record.id, region, name, guid, stamp) end
         check.observations[record.id] = { id=record.id, region=region, name=name, guid=guid,
             class=class or (previous and previous.class), level=level or (previous and previous.level),
             faction=faction or (same(record, previous) and previous.guid == guid and previous.faction or nil),
-            otherRuleset=otherRuleset, observed=observed, source=source, at=stamp }
+            otherRuleset=otherRuleset, observed=observed, source=source, at=stamp, connected=connected }
         check.latest[record.id] = "target"
     end
     local rebuilt
@@ -592,10 +602,12 @@ function check.observeNameplate(unit, expectedFrame, owns)
     if same(record, previous) and previous.guid == guid then
         class, level = class or previous.class, level or previous.level
     end
+    local connected = read(UnitIsConnected, unit) == true
     plates[record.id] = {id=record.id, region=region, name=name, guid=guid,
         class=class, level=level, faction=metadata.faction, otherRuleset=metadata.otherRuleset,
-        source=reader.worldSource(unit), observed=observed, at=stamp,
+        source=reader.worldSource(unit), observed=observed, at=stamp, connected=connected,
         priorReport=check.reportToken(record.id)}
+    if connected then A.noteOnline(record.id, region, name, guid, stamp) end
     A.refresh()
     return true
 end

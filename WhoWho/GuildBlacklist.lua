@@ -18,8 +18,8 @@ local SAMPLE_WINDOW, SAMPLE_LIFETIME, MAX_ACKS, MAX_RESPONDERS = 12, 60, 8, 1024
 local SUCCESS, DUPLICATE_PREFIX, ADDON_THROTTLE, CHANNEL_THROTTLE, LOCKDOWN = 0, 1, 3, 8, 11
 local CHAT_RESTRICTION, INACTIVE, ACTIVATING, ACTIVE = 5, 0, 1, 2
 local classes = {
-    WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true, DEATHKNIGHT=true, SHAMAN=true,
-    MAGE=true, WARLOCK=true, MONK=true, DRUID=true, DEMONHUNTER=true, EVOKER=true,
+    WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true, SHAMAN=true,
+    MAGE=true, WARLOCK=true, DRUID=true,
 }
 local installed, inWorld, registered, storageReady, chatRestricted
 local state, status, generation, eventVersion = nil, "unavailable", 0, 0
@@ -45,6 +45,14 @@ local function validRow(row)
     if not plain(row) or not readable(row.class) or not readable(row.rev) then return false end
     return row.class == nil and row.rev == 0
         or (type(row.class) == "string" and classes[row.class] and integer(row.rev,MAX_REVISION))
+end
+
+-- Builds up to rc.3 accepted classes Forever lacks; a saved row with one keeps its details and loads classless.
+local function withKnownClass(row)
+    if plain(row) and readable(row.class) and type(row.class) == "string" and not classes[row.class] then
+        return {rev=0,reasonIds=row.reasonIds,note=row.note,noteRev=row.noteRev}
+    end
+    return row
 end
 
 local function validReasons(ids)
@@ -207,6 +215,7 @@ local function loadStore(saved)
         local data, size = {rows={},saved={},count=0,removed={}}, 0
         for name, row in pairs(rows) do
             size=size+1
+            row=withKnownClass(row)
             if size > MAX_ROWS or not readable(name) or not validName(name) or not validRow(row) then return end
             local clean=loadDetails(name,row)
             if not clean then return end
