@@ -3719,16 +3719,20 @@ do
     local s,e,A,list,live,sounds=gathering({"First Person","Second Person"})
     s:tick(2)
     s:set("target",nil,nil,true)
+    assert(A.store.edit(list[2].id,{reasonIds={"ninja_looting"}},101)); A.refresh()
     spot(s,list[2])
-    local reasonText,calls=A.reasonText,0
-    A.reasonText=function(...)
-        calls=calls+1
-        -- the third read is the joiner's own saved-entry lookup, after the scan accepted its unit
-        if calls==3 then s.units.mouseover={name="Other Person",guid="other"} end
-        return reasonText(...)
+    local reasonText,calls,fired=A.reasonText,0,false
+    A.reasonText=function(ids,...)
+        -- only the joiner has these reasons: its scan read is call 1, its saved-entry lookup call 2
+        if ids and ids[1]=="ninja_looting" then
+            calls=calls+1
+            if calls==2 then fired=true; s.units.mouseover={name="Other Person",guid="other"} end
+        end
+        return reasonText(ids,...)
     end
     s:tick(.25)
     A.reasonText=reasonText
+    check(fired,"the unit swap landed on the joiner's saved-entry lookup")
     s:tick(.4)
     check(not live.more:IsShown() and sounds()==1,"a joiner whose unit changed during the scan is not counted")
     s:set("mouseover",nil,nil,true)
@@ -3776,6 +3780,26 @@ do
     s:tick(9)
     check(shown(live) and live.character:GetText()=="Second Person" and sounds==2,
         "the match alerts on its own after the Guild banner")
+end
+
+-- R3: F4 only blocks Guild banners; a personal banner still takes a join while guild membership is unsettled.
+do
+    local p,s,e=fresh()
+    p.GuildBlacklist.bannerLookup=function() return nil,nil,true end
+    local sounds=0
+    e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+    local first=s:add("First Person","first")
+    local second=s:add("Second Person","second")
+    s:set("target","First Person","first",true)
+    local live=e.WhowhoBlacklistLiveBanner
+    check(shown(live) and live.character:GetText()=="First Person" and sounds==1,"the personal match alerts")
+    s:tick(2)
+    s:set("target",nil,nil,true)
+    spot(s,second)
+    s:tick(.25)
+    s:tick(.4)
+    check(live.more:GetText()=="+1 more" and sounds==1,
+        "a match joins a personal banner while guild membership is unsettled")
 end
 
 -- F5: joins count from the first opening; each join restarts the hold, so the banner stays bounded.

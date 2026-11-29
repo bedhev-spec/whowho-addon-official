@@ -1687,7 +1687,7 @@ do
     s.units.nameplate1.restricted=false
     for _=1,3 do s:tick(.25) end
     check(s:live() and s.e.WhowhoBlacklistLiveBanner.more:GetText()=="+1 more" and s.sounds()==1,
-        "a plate readable after the first hold does not join through the early poll")
+        "a plate readable after the first hold is refused by the join gate")
 end
 
 print(("RESULT simulated Blacklist nameplate %d checks passed"):format(count))
