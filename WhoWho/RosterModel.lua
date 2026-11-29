@@ -1,29 +1,46 @@
+-- Presence wording and the roster row model; pure logic, no client calls.
 local M = {}
 WhowhoPreview.RosterModel = M
 
-M.presenceChoices={"Online","Offline","Unknown"}
+-- Internal state "Online" displays as "Seen online": the addon only knows when a Friend was last seen.
+local seenOnline="Seen online"
+M.presenceChoices={seenOnline,"Offline","Unknown"}
 
 function M.SameIdentity(a,b)
     return a.id==b.id and a.region==b.region and a.fullName==b.fullName
         and a.guid==b.guid and a.membership==b.membership
 end
 
--- Return the evidence kind, the roster caption key, and the validated date for Seen.
+-- Without live evidence, the saved time of the last proven online moment still shows after a reload.
+local function lastOnline(record)
+    if type(record.onlineAt)=="number" then return "Seen",seenOnline,record.onlineAt end
+    return "Unknown","Unknown"
+end
+
+-- Return the evidence kind, the roster caption key, and the date for Seen (ISO text, or a saved server time).
 function M.Presence(record)
     if record.identityState=="unresolved" then return "Unknown","Unknown" end
-    if (record.presence=="Online" or record.presence=="Offline") and record.connectionEvidence then return record.presence,record.presence end
+    if (record.presence=="Online" or record.presence=="Offline") and record.connectionEvidence then
+        return record.presence,record.presence=="Online" and seenOnline or "Offline"
+    end
     local report=record.presenceReport
     if report and (report.kind=="listed" or report.kind=="checked") then
-        if report.online==true or report.online==false then
-            return report.kind=="listed" and "Listed" or "Checked",report.online and "Online" or "Offline"
+        -- Newest wins: a timed report counts only if newer than the last online proof. A tie favors the proof,
+        -- except an online report, which its own proof time always ties and which agrees with it. An untimed report cannot be ordered and shows.
+        local at,proof=report.at,record.onlineAt
+        if type(proof)=="number" and type(at)=="number" and not (at>proof or at==proof and report.online==true) then
+            return lastOnline(record)
         end
-        return "Unknown","Unknown"
+        if report.online==true or report.online==false then
+            return report.kind=="listed" and "Listed" or "Checked",report.online and seenOnline or "Offline"
+        end
+        return lastOnline(record)
     end
-    if record.presence=="Seen" and record.source and type(record.observed)=="string" then
+    if record.presence=="Seen" and record.seenConnected~=false and record.source and type(record.observed)=="string" then
         local date,month=record.observed:match("^(%d%d%d%d%-(%d%d)%-%d%d)")
-        if date and tonumber(month)>=1 and tonumber(month)<=12 then return "Seen","Unknown",date end
+        if date and tonumber(month)>=1 and tonumber(month)<=12 then return "Seen",seenOnline,date end
     end
-    return "Unknown","Unknown"
+    return lastOnline(record)
 end
 
 local function matchesPresence(record, filter)

@@ -62,6 +62,8 @@ For each banner, WhoWho checks your **Personal Blacklist** first. If there is no
 
 For a saved Friend, **Check status** can also look for them in your current party or raid.
 
+A Friend shows **Seen online** when WhoWho has proof they were online: you saw them as a connected target, mouseover or nameplate, opened their Player menu while they were connected, or they sent you a chat message; or a group, guild, Recent Allies, **Refresh rosters** or **Who** result listed them online. WhoWho keeps the last time it saw them online and shows that date again after a reload. An Offline result is not kept after a reload. A Who result is kept only for Friends WhoWho has already identified, for example by seeing them in the world, group, guild or Recent Allies, or in chat.
+
 ### Can WhoWho find players from the other faction?
 
 You can add players from either faction. WhoWho can spot an opposing player nearby when Forever makes their character information available. **Who** lookups are limited to your own faction, so a failed lookup for someone from the other faction doesn't tell you whether they're online.
@@ -69,6 +71,10 @@ You can add players from either faction. WhoWho can spot an opposing player near
 ### How long do blacklist alerts last, and when can they repeat?
 
 The banner stays visible for 8 seconds before fading, and each name added to it restarts that time. After an alert, WhoWho waits at least 30 seconds before alerting on the same player again. Adding a player to your Personal Blacklist, or adding one to the Guild Blacklist yourself, starts a 3-minute cooldown for that player. If the player is still in view when the cooldown ends, WhoWho alerts you then; otherwise it alerts you the next time it spots them in a new encounter. One exception: if a blacklisted player joins your group or raid during a cooldown, WhoWho alerts you anyway, at most once every 30 seconds per player.
+
+### What does Count mean in Encounters?
+
+Count is the number of separate encounters with a player. A player who stays nearby counts once, and coming back within 10 minutes of that encounter's start adds to the same encounter instead of a new one.
 
 ### Do blacklist alerts work in dungeons or raids?
 

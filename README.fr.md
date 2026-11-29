@@ -64,6 +64,8 @@ Pour chaque bannière, WhoWho consulte d’abord votre **liste noire personnelle
 
 Pour un ami déjà ajouté, **Vérifier l’état** peut aussi le retrouver dans votre groupe ou raid actuel.
 
+Un ami s’affiche **Aperçu en ligne** quand WhoWho a la preuve qu’il était en ligne : vous l’avez vu comme cible, survol ou barre de nom connectés, vous avez ouvert son menu de joueur alors qu’il était connecté, ou il vous a envoyé un message de discussion ; ou un résultat de groupe, de guilde, d’Alliés récents, de **Actualiser** ou de **Who** l’indiquait en ligne. WhoWho garde la dernière fois où il l’a vu en ligne et réaffiche cette date après un rechargement. Un résultat Hors ligne n’est pas conservé après un rechargement. Un résultat Who n’est conservé que pour les amis que WhoWho a déjà identifiés, par exemple en les voyant dans le monde, le groupe, la guilde, Alliés récents ou la discussion.
+
 ### WhoWho peut-il trouver des joueurs de la faction adverse ?
 
 Vous pouvez ajouter des joueurs des deux factions. WhoWho peut repérer un joueur adverse à proximité si Forever lui donne accès aux informations du personnage. La recherche **Who** se limite à votre faction. L’absence de résultat pour un joueur de la faction adverse ne permet donc pas de savoir s’il est en ligne.
@@ -71,6 +73,10 @@ Vous pouvez ajouter des joueurs des deux factions. WhoWho peut repérer un joueu
 ### Combien de temps durent les alertes et quand peuvent-elles se répéter ?
 
 La bannière reste visible pendant 8 secondes avant de s’estomper, et chaque nom ajouté relance ce délai. Après une alerte, WhoWho attend au moins 30 secondes avant de vous alerter à nouveau pour le même joueur. Quand vous ajoutez un joueur à votre liste noire personnelle, ou à la liste noire de guilde de votre propre initiative, le délai est de 3 minutes pour ce joueur. Si le joueur est encore en vue à la fin du délai, WhoWho vous alerte à ce moment-là ; sinon, il vous alerte quand il le repère à nouveau lors d’une nouvelle rencontre. Une exception : si un joueur de votre liste noire rejoint votre groupe ou votre raid pendant un délai, WhoWho vous alerte quand même, au maximum une fois toutes les 30 secondes par joueur.
+
+### Que signifie Total dans Rencontres ?
+
+Total est le nombre de rencontres distinctes avec un joueur. Un joueur qui reste à proximité compte une seule fois, et un retour dans les 10 minutes suivant le début de cette rencontre s’ajoute à la même rencontre au lieu d’en créer une nouvelle.
 
 ### Les alertes fonctionnent-elles en donjon ou en raid ?
 

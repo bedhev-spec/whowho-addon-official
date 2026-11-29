@@ -40,6 +40,11 @@ local function populateUnit(_, root, context)
     local store, region = A.store, A.region
     local name, guid = A.playerAddIdentity(token, store, region)
     if not name then return end
+    -- Opening a connected Friend's menu proves them online; memory only.
+    local found = store.find(region, name, guid)
+    if found and found.membership == "friend" and read(UnitIsConnected, token) == true then
+        A.noteOnline(found.id, region, name, guid, read(GetServerTime))
+    end
     local function owns()
         if activeUnitMenu ~= menu or member(context, "unit") ~= token then return false end
         local currentName, currentGuid = A.playerAddIdentity(token, store, region)

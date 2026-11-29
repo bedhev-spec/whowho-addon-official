@@ -33,7 +33,7 @@ test("pattern metacharacters are literal text",function()
     for _,query in ipairs({".*", "^", "(a"}) do eq(#filter({query=query}),0) end
 end)
 test("section role class and verified status filters intersect",function()
-    eq(filter({roleFilter="TANK",classFilter="MAGE",statusFilter="Online"})[1],records[1])
+    eq(filter({roleFilter="TANK",classFilter="MAGE",statusFilter="Seen online"})[1],records[1])
     eq(#filter({roleFilter="HEALER",classFilter="MAGE"}),0)
     eq(M.Filter(records,{section="blacklist",statusFilter="Offline"})[1],records[4])
     eq(#M.Filter(records,{section="settings"}),0)
@@ -48,10 +48,10 @@ end)
 test("each presence caption matches only its own filter",function()
     local record={id="r",fullName="Report",membership="friend",presence="Seen",source="Target",observed="2026-11-17"}
     local cases={
-        {"Online","Online",true},{"Offline","Offline",true},
-        {"Listed","Online",false,"listed",true},{"Listed","Offline",false,"listed",false},
-        {"Checked","Online",false,"checked",true},{"Checked","Offline",false,"checked",false},
-        {"Seen","Unknown"},{"Unknown","Unknown",false,"checked"},{"Unknown","Unknown",false,nil,nil,true},
+        {"Online","Seen online",true},{"Offline","Offline",true},
+        {"Listed","Seen online",false,"listed",true},{"Listed","Offline",false,"listed",false},
+        {"Checked","Seen online",false,"checked",true},{"Checked","Offline",false,"checked",false},
+        {"Seen","Seen online"},{"Unknown","Unknown",false,"checked"},{"Unknown","Unknown",false,nil,nil,true},
     }
     eq(#M.presenceChoices,3)
     for _,case in ipairs(cases) do
@@ -71,12 +71,32 @@ test("each presence caption matches only its own filter",function()
     record.presence="Online"; record.connectionEvidence=true; eq(M.Presence(record),"Online")
     eq(#M.Filter({record},{section="friend",statusFilter="Offline"}),0)
 end)
+test("a saved online time shows Seen online after a reload, and live evidence outranks it",function()
+    local date=1763400000
+    local function presence(fields) fields.membership="friend"; fields.fullName="Saved"; return M.Presence(fields) end
+    local state,caption,when=presence({onlineAt=date})
+    eq(state,"Seen"); eq(caption,"Seen online"); eq(when,date)
+    state,caption=presence({}); eq(state,"Unknown"); eq(caption,"Unknown")
+    state,caption=presence({onlineAt="soon"}); eq(state,"Unknown")
+    state,caption=presence({onlineAt=date,presenceReport={kind="checked",online=false,source="Party"}}); eq(state,"Checked"); eq(caption,"Offline")
+    state,caption=presence({onlineAt=date,presenceReport={kind="listed",online=true,source="Guild"}}); eq(state,"Listed"); eq(caption,"Seen online")
+    state,caption=presence({onlineAt=date,presence="Offline",connectionEvidence=true}); eq(state,"Offline"); eq(caption,"Offline")
+    state,caption,when=presence({onlineAt=date,presence="Seen",source="Target",observed="2026-11-17 12:00"}); eq(state,"Seen"); eq(when,"2026-11-17")
+    state,caption=presence({onlineAt=date,presenceReport={kind="checked",source="Who"}}); eq(state,"Seen"); eq(caption,"Seen online")
+    state,caption=presence({onlineAt=date,identityState="unresolved"}); eq(state,"Unknown")
+    local saved={id="s",fullName="Saved",membership="friend",onlineAt=date}
+    local offline={id="o",fullName="Offline",membership="friend",presenceReport={kind="checked",online=false,source="Party"},onlineAt=date}
+    local unknown={id="u",fullName="Unknown",membership="friend"}
+    local list={saved,offline,unknown}
+    eq(#M.Filter(list,{section="friend",statusFilter="Seen online"}),1); eq(M.Filter(list,{section="friend",statusFilter="Seen online"})[1],saved)
+    eq(M.Filter(list,{section="friend",statusFilter="Offline"})[1],offline); eq(M.Filter(list,{section="friend",statusFilter="Unknown"})[1],unknown)
+end)
 test("personal Blacklist uses the row's effective class and ignores hidden filters",function()
     local saved={fullName="Saved Class",membership="blacklist",blacklistSavedClass="MAGE",blacklistWhoClass="PRIEST"}
     local temporary={fullName="Who Class",membership="blacklist",blacklistWhoClass="PRIEST"}
     local unknown={fullName="Missing Class",membership="blacklist",class="DRUID"}
     local blacklist={saved,temporary,unknown}
-    local criteria={section="blacklist",personalBlacklist=true,roleFilter="TANK",statusFilter="Online"}
+    local criteria={section="blacklist",personalBlacklist=true,roleFilter="TANK",statusFilter="Seen online"}
     eq(#M.Filter(blacklist,criteria),3)
     for _,case in ipairs({{"MAGE",saved},{"PRIEST",temporary},{"UNASSIGNED",unknown}}) do
         criteria.classFilter=case[1]

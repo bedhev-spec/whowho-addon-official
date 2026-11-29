@@ -41,6 +41,8 @@ local p,s,e,S=fresh(function()
 end,{language="enUS",position={point="TOP",relativePoint="TOP",x=14,y=-22}},{484,800})
 assert(calls==1 and e.WhowhoPreviewDB.language==nil)
 assert(p.L("Settings")=="Paramètres")
+assert(p.RosterRows.ClassName("SHAMAN")=="Chaman" and p.RosterRows.ClassName(nil)==p.L("Class unknown"))
+assert(p.L("Seen nearby in the last 5 minutes.")=="Aperçu à proximité il y a moins de 5 minutes.")
 assert(p.L("Untranslated format %s","100% ready")=="Untranslated format 100% ready")
 e.GetLocale=function() error("the UI must retain its startup locale") end
 
@@ -79,7 +81,9 @@ for _,case in ipairs(cases) do
     record.presenceReport=case[3] and {kind=case[3],online=case[4],source="Guild"} or nil
     record.source="Target"; record.observed="2026-11-17 12:00"
     S.facetLinks.statusFilter:Click()
-    local bucket=case[2] and caption or case[3] and (case[4] and "Online" or "Offline") or "Unknown"
+    -- Every online state, and a recent sighting, display as "Seen online".
+    local bucket=case[2] and (caption=="Online" and "Seen online" or caption)
+        or case[3] and (case[4] and "Seen online" or "Offline") or caption=="Seen" and "Seen online" or "Unknown"
     choices[bucket]:Click()
     assert(S.rows[1].record==record and S.facetLinks.statusFilter.label:GetText()==choices[bucket].label:GetText())
     assert(not S.filterMenu:IsShown())
@@ -87,14 +91,14 @@ for _,case in ipairs(cases) do
     assert(S.rows[1].status:GetText()==rowCaption)
     assert(S.facetLinks.statusFilter.label:GetUnboundedStringWidth()+20<=S.facetLinks.statusFilter:GetWidth())
 end
-assert(not choices["Listed offline"] and not choices.Seen and not choices.Draft)
+assert(not choices["Listed offline"] and not choices.Seen and not choices.Online and not choices.Draft)
 for _,width in ipairs({484,1360}) do
     e.UIParent:SetSize(width,800); S.Layout()
     S.facetLinks.statusFilter:Click()
     assert(S.layoutMode==(width==484 and "compact" or "wide"))
     assert(S.filterMenu:GetWidth()+24<S.list:GetWidth() and S.filterMenu:GetHeight()+114<S.list:GetHeight())
     local firstY=select(3,choices.ALL:GetPoint())
-    local secondX,secondY=select(2,choices.Online:GetPoint())
+    local secondX,secondY=select(2,choices["Seen online"]:GetPoint())
     assert(secondY==firstY and secondX>8,"choices share a horizontal row")
     for _,choice in pairs(choices) do
         local _,x,y=choice:GetPoint()

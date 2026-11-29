@@ -292,6 +292,35 @@ check(S9.copyDialog:IsVisible() and S9.copyBox:GetText()==row.record.fullName,"a
 S9.copyDialog:Hide()
 check(S9.count:GetText()=="2–6 of 7", "mouse wheel updates the visible range")
 s9:fire(S9.list,"OnMouseWheel",-5); check(S9.count:GetText()=="3–7 of 7", "roster range stops at the final entry")
+do
+    local box=S9.searchBox
+    local function refire() box.scripts.OnTextChanged(box,false) end
+    local refires=0
+    check(S9.offset==2,"roster scrolled to the end before the refire checks")
+    refire()
+    check(S9.offset==2 and S9.count:GetText()=="3–7 of 7","an unchanged-text refire keeps the scroll offset")
+    local setShown=box.SetShown
+    box.SetShown=function(self,...) setShown(self,...); refires=refires+1; refire() end
+    s9:fire(S9.list,"OnMouseWheel",1)
+    check(refires>0 and S9.offset==1 and S9.count:GetText()=="2–6 of 7","a wheel step survives the refire fired during Refresh")
+    s9:fire(S9.list,"OnMouseWheel",1)
+    check(S9.offset==0 and S9.count:GetText()=="1–5 of 7","further wheel steps still advance")
+    s9:fire(S9.list,"OnMouseWheel",-1)
+    box.SetShown=nil
+    check(S9.offset==1,"the wheel scrolls both ways with the refire active")
+    box:SetText("Person"); check(S9.offset==0,"a real query change resets the offset")
+    s9:fire(S9.list,"OnMouseWheel",-1); check(S9.offset==1,"the filtered list scrolls")
+    box:SetText("Person"); check(S9.offset==1,"setting identical text keeps the offset")
+    S9.SetSection("blacklist")
+    check(box:GetText()=="" and S9.offset==0,"the Blacklist page starts with its own query and offset")
+    box:SetText("x"); check(S9.lastQuery=="x","a real change on the Blacklist page is tracked") box:SetText("")
+    S9.SetSection("friend")
+    check(box:GetText()=="Person" and S9.offset==1,"returning restores the Friends query and offset")
+    refire(); check(S9.offset==1,"a refire after the page switch keeps the restored offset")
+    box:SetText("Pers"); check(S9.offset==0 and S9.lastQuery=="Pers","a real change after the page switch resets the offset")
+    box:SetText("nomatch"); S9.clearSearch:Click()
+    check(box:GetText()=="" and S9.offset==0 and S9.count:GetText()=="1–5 of 7","Clear search restores the full list")
+end
 S9.searchBox:SetText("Élan Amber"); row=S9.rows[1]
 check(S9.count:GetText()=="1 of 7 friends", "filtering shows matching and total friends")
 local _,copyX=row.copyButton:GetPoint(); local _,inviteX=row.inviteButton:GetPoint(); local _,deleteX=row.deleteButton:GetPoint()
@@ -309,7 +338,7 @@ assert(p9.manual.save(nil,"blacklist","Joan North","Private note",nil,{"spam","o
 S9.SetSection("blacklist"); row=S9.rows[1]
 check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising, Other" and row.meta:GetText()=="",
     "compact Blacklist lists the saved reasons beneath the name")
-check(not row.classMarker:IsShown() and not row.status:IsShown() and not row.statusIcon:IsShown()
+check(not row.classMarker:IsShown() and not row.status:IsShown()
     and not row.statusHover:IsShown() and not S9.columnPresence:IsShown(),
     "compact Blacklist omits unsupported class and presence labels")
 check(22+row.note:GetWidth()+8==row:GetWidth()+inviteX-row.inviteButton:GetWidth(),

@@ -260,6 +260,7 @@ e.UnitGUID = function(token) return field(token, "guid") end
 e.UnitClassBase = function(token) return field(token, "class") end
 e.UnitLevel = function(token) return field(token, "level") end
 e.UnitFactionGroup = function(token) return token=="player" and "Alliance" or field(token, "faction") end
+e.UnitIsConnected = function(token) return field(token, "disconnected") ~= true end
 e.date = function() return "2026-11-23 13:00" end
 local whoRequests = 0
 p.manual.whoLookup.request = function() whoRequests = whoRequests+1 end
@@ -275,7 +276,8 @@ local friend = assert(shell.selected)
 local known = assert(p.manual.store.get(friend.id).lastKnown)
 assert(friend.fullName=="Party Friend" and friend.class=="MAGE" and friend.level==42
     and friend.note=="keep my note" and friend.role=="HEALER")
-assert(known.guid=="party-friend" and known.class.source=="Player menu" and known.level.value==42)
+assert(known.guid=="party-friend" and known.class.source=="Player menu" and known.level.value==42
+    and friend.onlineAt==100, "a Player menu sighting proves the Friend was online")
 assert(shell.detail.name.textColor[1]==.2 and shell.detail.affiliation:GetText()=="Horde")
 assert(not friend.presence and not friend.presenceReport and not friend.localChecksOnly and whoRequests==0)
 shell.searchBox:SetText("Party Friend")
@@ -289,6 +291,16 @@ for _, item in ipairs(reloaded.manual.records) do
 end
 assert(loadedFriend and loadedFriend.class=="MAGE" and loadedFriend.level==42
     and not loadedFriend.quickAddFaction and not loadedFriend.presence)
+
+-- A disconnected unit can stay in view: its Player menu add records no online time, in memory or at logout.
+units.party1 = {name="Away Friend", guid="away-friend", class="MAGE", level=42, disconnected=true}
+build({unit="party1"}, "MENU_UNIT_PARTY").Friends()
+units.party1 = nil
+form.formSave:Click()
+local away = assert(shell.selected)
+assert(away.fullName=="Away Friend" and away.class=="MAGE" and not away.onlineAt)
+assert(p.manual.flushOnline() and p.manual.store.get(friend.id).lastKnown.onlineAt==100)
+assert(not p.manual.store.get(away.id).lastKnown.onlineAt, "a disconnected Player menu add saves no online time")
 
 units.party1 = {name="Selected Friend", guid="selected-friend", class="MAGE", level=42}
 build({unit="party1"}, "MENU_UNIT_PARTY").Friends()
@@ -1037,5 +1049,38 @@ do
         assert(not item.presence and not item.sightedAt,"cached class alone creates no sighting")
     end
     assert(sim.forbiddenCalls==0)
+end
+
+-- Opening a connected Friend's menu records an online time; a disconnected one, a stranger or a Blacklist entry records none.
+do
+    local p2, s2, e2 = H.fresh(root, nil, nil, {region=3, time=100})
+    local u = {name="Menu Friend", guid="g9", connected=true}
+    e2.InCombatLockdown = function() return false end
+    e2.UnitExists = function() return true end
+    e2.UnitIsPlayer = function() return true end
+    e2.GetUnitName = function() return u.name end
+    e2.UnitGUID = function() return u.guid end
+    e2.UnitIsConnected = function() return u.connected end
+    e2.C_Secrets = {ShouldUnitIdentityBeSecret=function() return false end}
+    local menus = {}
+    e2.Menu = {ModifyMenu=function(tag, callback) menus[tag]=callback end}
+    s2:event("ADDON_LOADED", "WhoWho")
+    p2.manual.playerMenu.install()
+    local A2 = p2.manual
+    local friend = assert(A2.save(nil, "friend", "Menu Friend", "", nil)).id
+    local bad = assert(A2.save(nil, "blacklist", "Menu Villain", "", nil, {"other"})).id
+    local function onlineAt(id)
+        A2.refresh()
+        for _, record in ipairs(A2.records) do if record.id == id then return record.onlineAt end end
+    end
+    local function open() menus.MENU_UNIT_PLAYER(nil, {CreateButton=function() return {CreateButton=function() end} end}, {unit="target"}) end
+    u.connected = false; open()
+    assert(onlineAt(friend) == nil, "a disconnected Friend records no time")
+    u.connected = true; e2.GetServerTime = function() return 500 end; open()
+    assert(onlineAt(friend) == 500, "a connected Friend records the time")
+    u.name, u.guid = "Menu Villain", "g8"; e2.GetServerTime = function() return 600 end; open()
+    assert(onlineAt(bad) == nil and onlineAt(friend) == 500, "a Blacklist entry records no time")
+    u.name, u.guid = "Menu Stranger", "g7"; open()
+    assert(onlineAt(friend) == 500, "a stranger records no time")
 end
 print("RESULT player-menu simulated passed; no client capability established")
