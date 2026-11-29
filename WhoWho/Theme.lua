@@ -256,7 +256,18 @@ function P.FontSize(label,size,weight)
     elseif latin then preferred=P.media..(weight=="semi" and "NotoSans-SemiBold.ttf" or "NotoSans-Regular.ttf") end
     local ok,result=pcall(label.SetFont,label,preferred,size,"")
     if (not ok or result==false) and path then pcall(label.SetFont,label,path,size,"") end
+    if ok and result~=false then
+        -- A font swapped after SetText can leave the caption undrawn until the file is loaded.
+        local text=label:GetText(); if text then label:SetText(text) end
+    end
     label:SetShadowColor(0,0,0,0); label:SetShadowOffset(0,0)
+end
+-- Loads each addon font once at login so the first paint finds it ready.
+P.fontPreload=CreateFrame("Frame"); P.fontPreload:Hide()
+for _,weight in ipairs({"semi","regular","brand"}) do
+    local label=P.fontPreload:CreateFontString(nil,"OVERLAY","GameFontNormal")
+    P.FontSize(label,13,weight~="regular" and weight or nil); label:SetText("Aa")
+    P.fontPreload[weight]=label
 end
 function P.Type(label,role)
     P.FontSize(label,unpack(typeRoles[role]))
