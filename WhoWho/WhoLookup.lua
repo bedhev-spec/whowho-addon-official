@@ -247,6 +247,8 @@ local function request(work)
         local issue = blacklistIssue(work)
         if issue then return issue end
     elseif not ownsSubject(work) or not context(subject.region) then return end
+    local item = not work.blacklist and currentView(subject)
+    if item and item.presence == "Seen" and item.seenConnected ~= false then return seenNearbyMessage end
     if otherFaction(subject) then return otherFactionMessage, true end
     if not api or work.blacklist and not blacklistWorldEvents then
         return work.blacklist and "Who request monitoring is unavailable." or nil
@@ -255,8 +257,6 @@ local function request(work)
         return work.blacklist and "Close the Who tab before checking class."
             or "Close the Who tab before checking this Friend.", true
     end
-    local item = not work.blacklist and currentView(subject)
-    if item and item.presence == "Seen" and item.seenConnected ~= false then return seenNearbyMessage end
     if item and item.presenceReport and item.presenceReport.source ~= "Who" then return end
     if not subject.fullName:match("^[^%s\"|%c]+ [^%s\"|%c]+$") then
         return work.blacklist and "Who needs the exact two-part character name." or nil

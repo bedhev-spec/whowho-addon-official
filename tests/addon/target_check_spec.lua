@@ -46,6 +46,8 @@ assert(record.presence=="Seen" and record.class=="MAGE" and record.level==42)
 S.Select(record); target={name="Ari North",guid="A",class="MAGE",level=44}
 local dbBefore=e.WhowhoAddressBookDB; S.checkStatus:Click(); assert(reads>before and S.selected.level==44 and e.WhowhoAddressBookDB~=dbBefore)
 target.level=nil; target.class=nil; S.checkStatus:Click(); assert(S.selected.level==44 and S.selected.class=="MAGE")
+-- A fresh sighting would answer "Seen nearby" instead of the check message.
+config.time=1000
 target={name="Ari South",guid="B"}; S.checkStatus:Click(); assert(S.selected.level==44 and S.footer:GetText():find("Guild data unavailable",1,true))
 target={name="Ari North",guid="X"}; S.checkStatus:Click(); assert(S.selected.level==44)
 e.C_Secrets.ShouldUnitIdentityBeSecret=function() return s.secret end

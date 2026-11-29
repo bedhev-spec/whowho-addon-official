@@ -257,6 +257,9 @@ config.time=950
 S.checkStatus:Click()
 assert(S.detail.current:GetText()=="Seen online" and S.selected.faction=="Horde" and #sends==12)
 target=nil
+config.time=960
+S.checkStatus:Click()
+assert(S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes.") and #sends==12,"a fresh sighting of an other-faction Friend says seen nearby")
 config.time=1250
 s:fire(S.window,"OnUpdate",1)
 S.checkStatus:Click()
@@ -671,6 +674,12 @@ do
         "a fresh connected sighting skips Who and says so")
     assert(S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes."))
     attemptColor(p.colors.body)
+    -- The seen check runs before the Who-tab gate.
+    e.LFGWhoListFrame={IsForbidden=function() return false end, IsVisible=function() return true end}
+    S.checkStatus:Click()
+    assert(#sends==count and not filter and S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes."),
+        "a fresh connected sighting beats the open Who tab message")
+    e.LFGWhoListFrame=nil
     connected=false
     -- The Seen-nearby result must not start the Who cooldown: a disconnected sighting right after still sends.
     count=#sends
