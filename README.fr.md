@@ -12,7 +12,7 @@ Téléchargez `WhoWho-*.zip` depuis les [versions publiées sur GitHub](https://
 
 Retrouvez les joueurs avec qui vous avez aimé jouer dans **Amis**. Vous pouvez les mettre en favoris, noter comment vous les avez rencontrés et voir quand vous les avez croisés pour la dernière fois.
 
-Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Si plusieurs joueurs de la liste apparaissent en même temps, la bannière indique `+N de plus`. Faites un Ctrl-clic sur la bannière pour ouvrir la rencontre, ou retrouvez-la plus tard dans **Rencontres**.
+Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Les joueurs de la liste repérés pendant les 8 premières secondes de la bannière s’y ajoutent sous la forme `+N de plus`. Faites glisser la bannière pour la déplacer, ou faites un Ctrl-clic dessus pour ouvrir la rencontre. Vous pouvez aussi la retrouver plus tard dans **Rencontres**.
 
 La **Liste noire de guilde** permet de partager les entrées de votre choix avec les membres de votre guilde qui utilisent WhoWho.
 
@@ -30,7 +30,7 @@ Vous pouvez aussi cibler un joueur et cliquer sur **Ajouter** dans la liste noir
 
 ## Personnalisation
 
-Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes.
+Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée, et le Ctrl-clic ouvre toujours sa rencontre.
 
 ## Captures d’écran
 
@@ -72,7 +72,7 @@ Vous pouvez ajouter des joueurs des deux factions. WhoWho peut repérer un joueu
 
 ### Combien de temps durent les alertes et quand peuvent-elles se répéter ?
 
-La bannière reste visible pendant 8 secondes avant de s’estomper. Après une alerte, WhoWho attend au moins 30 secondes avant de vous alerter à nouveau pour le même joueur. Quand vous ajoutez un joueur à votre liste noire personnelle, ou à la liste noire de guilde de votre propre initiative, le délai est de 3 minutes pour ce joueur. Une fois le délai écoulé, WhoWho peut vous alerter s’il repère à nouveau ce joueur lors d’une nouvelle rencontre. Une exception : si un joueur de votre liste noire rejoint votre groupe ou votre raid pendant un délai, WhoWho vous alerte quand même, au maximum une fois toutes les 30 secondes par joueur.
+La bannière reste visible pendant 8 secondes avant de s’estomper, et chaque nom ajouté relance ce délai. Après une alerte, WhoWho attend au moins 30 secondes avant de vous alerter à nouveau pour le même joueur. Quand vous ajoutez un joueur à votre liste noire personnelle, ou à la liste noire de guilde de votre propre initiative, le délai est de 3 minutes pour ce joueur. Si le joueur est encore en vue à la fin du délai, WhoWho vous alerte à ce moment-là ; sinon, il vous alerte quand il le repère à nouveau lors d’une nouvelle rencontre. Une exception : si un joueur de votre liste noire rejoint votre groupe ou votre raid pendant un délai, WhoWho vous alerte quand même, au maximum une fois toutes les 30 secondes par joueur.
 
 ### Que signifie Total dans Rencontres ?
 
