@@ -80,6 +80,15 @@ check(store.usable(1) and store.usable(3),"positive integers are usable")
 -- Read-only calls on an unseen region create no bucket.
 check(not store.isEarned(7,"x") and store.keyCount(7,"x")==0 and #store.unannounced(7,{"x"})==0 and not store.markAnnounced(7,"x"),"reads on an unseen region")
 check(saved.regions[7]==nil and next(saved.regions)==nil,"reads create no bucket")
+do
+    local probe={version=1,regions={[3]={}}}
+    local _,ps=Store.open(probe)
+    check(ps.usable(3) and ps.usable(9),"usable on an empty bucket and an unseen region")
+    check(probe.regions[3].earned==nil and probe.regions[3].keys==nil,"usable fills nothing in an existing bucket")
+    check(probe.regions[9]==nil and next(probe.regions)==3 and next(probe.regions,3)==nil,"usable creates no bucket")
+    ps.isEarned(3,"x"); ps.keyCount(3,"x"); ps.unannounced(3,{"x"}); ps.markAnnounced(3,"x")
+    check(probe.regions[3].earned==nil and probe.regions[3].keys==nil,"reads fill nothing in an existing bucket")
+end
 
 -- Earn once.
 check(store.earn(3,"a.one",1000)==true,"first earn")
