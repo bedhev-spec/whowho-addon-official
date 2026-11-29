@@ -44,6 +44,7 @@ local function stub(env)
     end}
 end
 stub(e)
+e.UnitIsConnected=function(unit) return not (units[unit] and units[unit].disconnected) end
 e.C_ClassColor={GetClassColor=function(class)
     assert(class=="MAGE")
     return {r=0.2,g=0.6,b=0.9}
@@ -135,7 +136,8 @@ local prior={id=ari,region=3,name="Ari North",guid=ariGuid,source="Party",online
 A.targetCheck.roster[ari]=prior; A.targetCheck.latest[ari]="roster"; A.refresh()
 assert(p.RosterModel.Presence(item(ari))=="Checked")
 enter("nameplate1")
-assert(item(ari).presence=="Seen" and item(ari).source=="Nameplate" and e.WhowhoAddressBookDB==saved)
+-- A nameplate writes nothing during play; its online time waits in memory for the logout flush.
+assert(item(ari).presence=="Seen" and item(ari).source=="Nameplate" and e.WhowhoAddressBookDB==saved and item(ari).onlineAt==100)
 assert(item(ari).faction=="Alliance")
 assert(p.RosterModel.Presence(item(ari))=="Seen" and A.targetCheck.roster[ari]==prior)
 assert(item(ari).class=="MAGE" and item(ari).level==42, "the nameplate sighting must supply readable class and level")
@@ -154,7 +156,7 @@ e.UnitClass=function() return "Mage",s.secret end
 e.UnitLevel=function() return 43 end
 enter("nameplate1")
 assert(item(ari)~=first and item(ari).source=="Nameplate")
-assert(item(ari).class=="MAGE" and item(ari).level==43 and e.WhowhoAddressBookDB==saved)
+assert(item(ari).class=="MAGE" and item(ari).level==43 and e.WhowhoAddressBookDB==saved and item(ari).onlineAt==106)
 e.UnitClass,e.UnitLevel=unitClass,unitLevel
 
 -- Removal during a GUID read retires its owner before another identity read.
@@ -284,6 +286,95 @@ s6:event("ADDON_LOADED","WhoWho")
 assert(p6.manual.automaticNameplatesEnabled())
 for _,record in ipairs(p6.manual.records) do
     if record.id==cia then assert(not record.presence) end
+end
+-- Nameplate online times stay in memory during play and reach SavedVariables in one logout flush.
+local function floodBook(time)
+    local config7={region=3,time=time}
+    local p7,s7,e7=H.fresh(root,nil,nil,config7)
+    stub(e7); e7.UnitIsConnected=e.UnitIsConnected; e7.C_ClassColor=e.C_ClassColor
+    s7:event("ADDON_LOADED","WhoWho"); p7.Toggle()
+    return p7,s7,e7,config7
+end
+do
+    local p7,s7,e7,config7=floodBook(500)
+    local A7=p7.manual
+    local friends,tokens={},{}
+    for i=1,40 do
+        tokens[i]="nameplate"..(100+i)
+        units[tokens[i]]={name="Flood"..i.." North",guid="Player-1-F"..i}
+        friends[i]=assert(A7.save(nil,"friend","Flood"..i.." North","",nil)).id
+    end
+    local function row(id) for _,record in ipairs(A7.records) do if record.id==id then return record end end end
+    local store,book=A7.store,e7.WhowhoAddressBookDB
+    local exports=0
+    local export=store.export
+    store.export=function(...) exports=exports+1; return export(...) end
+    for i=1,40 do s7:event("NAME_PLATE_UNIT_ADDED",tokens[i]) end
+    assert(row(friends[1]).presence=="Seen" and row(friends[40]).onlineAt==500 and p7.RosterModel.Presence(row(friends[1]))=="Seen")
+    assert(exports==0 and A7.store==store and e7.WhowhoAddressBookDB==book, "a 40-plate flood clones and writes no book")
+    -- A plate re-added every 30 s keeps advancing the online time.
+    for t=530,1100,30 do
+        config7.time=t
+        s7:event("NAME_PLATE_UNIT_REMOVED",tokens[1]); s7:event("NAME_PLATE_UNIT_ADDED",tokens[1])
+    end
+    assert(row(friends[1]).onlineAt==1100 and row(friends[2]).onlineAt==500)
+    assert(exports==0 and A7.store==store and e7.WhowhoAddressBookDB==book)
+    -- Logout saves the latest times with one publish.
+    s7:event("PLAYER_LOGOUT")
+    assert(A7.store~=store and e7.WhowhoAddressBookDB~=book)
+    local flushed=e7.WhowhoAddressBookDB.regions[3]
+    assert(flushed[friends[1]].lastKnown.onlineAt==1100 and flushed[friends[2]].lastKnown.onlineAt==500
+        and not flushed[friends[1]].lastKnown.class and not flushed[friends[1]].lastKnown.level)
+    local p8,s8,e8=H.fresh(root,nil,nil,{region=3,time=2000,db=e7.WhowhoAddressBookDB})
+    stub(e8); s8:event("ADDON_LOADED","WhoWho"); p8.Toggle()
+    local shown
+    for _,r in ipairs(p8.Shell.rows) do if r.record and r.record.id==friends[1] then shown=r end end
+    assert(shown and shown.status:GetText()=="Seen online" and shown.record.onlineAt==1100)
+    p8.Shell.Select(shown.record)
+    assert(p8.Shell.detail.observation:GetText()==p8.FormatDate(1100))
+    assert(s7.forbiddenCalls+s8.forbiddenCalls==0)
+end
+-- A disconnected plate stays a sighting but proves no online time.
+do
+    local p7,s7=floodBook(600)
+    local A7=p7.manual
+    units.nameplate201={name="Gone North",guid="Player-1-000000C9",disconnected=true}
+    local gone=assert(A7.save(nil,"friend","Gone North","",nil)).id
+    s7:event("NAME_PLATE_UNIT_ADDED","nameplate201")
+    for _,r in ipairs(A7.records) do if r.id==gone then assert(r.presence=="Seen" and not r.onlineAt and p7.RosterModel.Presence(r)=="Unknown") end end
+    local book=A7.store
+    s7:event("PLAYER_LOGOUT")
+    assert(A7.store==book)
+end
+-- The flush is skipped when the store was swapped or the region changed, and the entry is kept for a valid logout.
+do
+    local p7,s7,e7=floodBook(700)
+    local A7=p7.manual
+    units.nameplate301={name="Flush North",guid="Player-1-000000D1"}
+    local id=assert(A7.save(nil,"friend","Flush North","",nil)).id
+    s7:event("NAME_PLATE_UNIT_ADDED","nameplate301")
+    local store,book=A7.store,e7.WhowhoAddressBookDB
+    local region=e7.GetCurrentRegion
+    e7.GetCurrentRegion=function() return 4 end
+    assert(A7.flushOnline()==false)
+    s7:event("PLAYER_LOGOUT")
+    assert(A7.store==store and e7.WhowhoAddressBookDB==book, "a changed region skips the flush")
+    e7.GetCurrentRegion=region
+    -- A different book that reuses the id for another Friend is never written.
+    local p9,_,e9=floodBook(700)
+    assert(p9.manual.save(nil,"friend","Someone Else","",nil).id==id)
+    A7.store=p9.manual.store
+    local other=e9.WhowhoAddressBookDB
+    assert(A7.flushOnline()==false)
+    s7:event("PLAYER_LOGOUT")
+    assert(A7.store==p9.manual.store and e7.WhowhoAddressBookDB==book and e9.WhowhoAddressBookDB==other, "a swapped store skips the flush")
+    A7.store=nil
+    assert(A7.flushOnline()==false, "a missing store skips the flush")
+    s7:event("PLAYER_LOGOUT")
+    assert(e7.WhowhoAddressBookDB==book)
+    A7.store=store
+    s7:event("PLAYER_LOGOUT")
+    assert(e7.WhowhoAddressBookDB~=book and e7.WhowhoAddressBookDB.regions[3][id].lastKnown.onlineAt==700)
 end
 assert(s.forbiddenCalls+s2.forbiddenCalls+s3.forbiddenCalls+s5.forbiddenCalls+s6.forbiddenCalls==0)
 print("RESULT shared visible nameplate settings and both-faction Friends sightings passed in simulation")

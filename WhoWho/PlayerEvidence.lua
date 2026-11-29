@@ -56,7 +56,7 @@ function evidence.readUnit(token, region, source, owns, expectedName, expectedGu
     if not profile or not at or not current() then return end
     return {name=name, guid=guid, region=region, class=classToken(profile.class),
         level=positiveInteger(profile.level), faction=profile.faction, at=at, source=source,
-        current=current, validate=current}
+        connected=read(UnitIsConnected, token) == true, current=current, validate=current}
 end
 
 local function rosterEvidence(name, region, source, owns, readRow)
@@ -382,8 +382,10 @@ local function onChat(name, guid)
     local class = evidence.classForGuid(guid)
     local at = timestamp(read(GetServerTime))
     if not at or not owned() then return end
-    local _, issue = store.find(region, name, guid)
+    local found, issue = store.find(region, name, guid)
     if issue == "conflict" then return end
+    -- A message proves its Friend author was online; this is only an in-memory note.
+    if found and found.membership == "friend" then A.noteOnline(found.id, region, name, guid, at) end
     cacheChat(name, guid, class, region, at)
     if not class then return end
     local observation = chatEvidence(name, region, owned)

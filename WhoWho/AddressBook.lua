@@ -172,7 +172,8 @@ local function cleanLastKnown(data)
                         cleaned.sources.recentAlliesAt = sources.recentAlliesAt
                     end
                 end
-                record.lastKnown = (cleaned.class or cleaned.level or cleaned.faction or cleaned.sources) and cleaned or nil
+                if timestamp(k.onlineAt) then cleaned.onlineAt = k.onlineAt end
+                record.lastKnown = (cleaned.class or cleaned.level or cleaned.faction or cleaned.sources or cleaned.onlineAt) and cleaned or nil
             else record.lastKnown = nil end
         end
         for _, record in pairs(records) do
@@ -394,6 +395,23 @@ function AddressBook.open(input)
         byGuid[scope][guid] = record
         return clone(record)
     end
+    -- The last time the Friend was proven online; only moves forward.
+    function store.markOnline(id, scope, name, guid, at)
+        if not integer(id) or not region(scope) or not text(name) or not text(guid) or not timestamp(at) then
+            return nil, "invalid_observation"
+        end
+        local record = locate(id)
+        if not record or record.identityState ~= "resolved" or record.membership ~= "friend"
+            or record.region ~= scope or record.fullName ~= name then return nil, "stale_identity" end
+        local found = store.find(scope, name, guid)
+        if not found or found.id ~= id then return nil, "conflict" end
+        local k = record.lastKnown or {id=id, region=scope, name=name, guid=guid}
+        if k.onlineAt and at <= k.onlineAt then return nil, "unchanged" end
+        k.onlineAt = at
+        record.lastKnown = k
+        byGuid[scope][guid] = record
+        return clone(record)
+    end
     local function blacklistChanges(id, evidence, missingOnly)
         local scope, name, guid, source, at = evidence.region, evidence.name, evidence.guid, evidence.source, evidence.at
         if not integer(id) or not region(scope) or not text(name) or not text(guid)
@@ -453,7 +471,21 @@ function AddressBook.open(input)
             record.reasonIds = reasons
             record.favorite = nil
         end
-        if membership ~= record.membership then record.whisperMuted = nil end
+        if membership ~= record.membership then
+            record.whisperMuted = nil
+            -- A returning Friend must not show online times from before it left.
+            -- A lastKnown left with only its guid would be dropped on the next load, so drop it (and its index entry) now.
+            local k = record.lastKnown
+            if k then
+                k.onlineAt = nil
+                if not (k.class or k.level or k.faction or k.sources) then
+                    record.lastKnown = nil
+                    if not record.guid and byGuid[record.region][k.guid] == record then
+                        byGuid[record.region][k.guid] = nil
+                    end
+                end
+            end
+        end
         record.membership, record.updatedAt = membership, at
         return clone(record)
     end

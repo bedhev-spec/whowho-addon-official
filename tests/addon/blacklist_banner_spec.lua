@@ -3573,4 +3573,71 @@ do
         "a reentrant listed hover during the skip check alerts once")
 end
 
+do
+    local p,s,e,A=fresh()
+    local now=100000
+    e.GetServerTime=function() return now end
+    local saved=s:add("Tagada Freess","g1")
+    assert(A.store.observeBlacklist(saved.id,{region=3,name=saved.fullName,guid="g1",class="SHAMAN",faction="Alliance",
+        source="Target",at=100}))
+    A.refresh()
+    local ledger=A.encounterLedger
+    local function record(guid,name,at)
+        local id=assert(ledger.start({id=saved.id,name=name or saved.fullName,guid=guid},3,at))
+        ledger.observe(id,true,false,0,"Durotar")
+        ledger.stop(id,0)
+        return id
+    end
+    local good=record("g1",nil,now-10)
+    local wrong=record("other-guid",nil,now-5000)
+    e.C_ClassColor={GetClassColor=function() return {r=.2,g=.6,b=.9} end}
+    p.Toggle()
+    p.Shell.SetSection("encounters")
+    local pane=p.Shell.encounters
+    local function button(text)
+        for _,child in ipairs(pane.children) do
+            if child.kind=="Button" and child.label and child.label:GetText()==text then return child end
+        end
+    end
+    local function row(id)
+        for _,child in ipairs(pane.children) do
+            if child.entry and child:IsVisible() and child.entry.row.id==id then return child end
+        end
+    end
+    local view=button("View Blacklist entry")
+    assert(pane:Refresh(good))
+    local slot=row(good)
+    check(slot.name.textColor[1]==.2 and slot.faction:GetText()=="Alliance" and view:IsEnabled()
+        and visibleField(pane,function(t) return t=="Other" end),
+        "a Blacklist entry still shows class color, faction, reasons and View entry")
+    local goodRow=slot.entry.row
+    local realRegion=e.GetCurrentRegion
+    for _,lookup in ipairs({ledger.knownFor,ledger.blacklistRecord}) do
+        local reads=0
+        e.GetCurrentRegion=function() reads=reads+1 return reads==1 and 4 or realRegion() end
+        check(lookup(goodRow)==nil and reads>=1,"a region change during the lookup returns nothing")
+        e.GetCurrentRegion=realRegion
+    end
+    assert(A.store.move(saved.id,"friend",now))
+    A.refresh()
+    pane:Refresh()
+    slot=row(good)
+    check(not ledger.findBlacklist(A.store,3,saved.fullName,"g1"),"findBlacklist stays Blacklist-only after the move")
+    check(slot.name.textColor[1]==.2 and slot.faction:GetText()=="Alliance"
+        and ledger.knownFor(slot.entry.row).class.value=="SHAMAN"
+        and visibleField(pane,function(t) return t:find("Faction: Alliance",1,true) end),
+        "a Friend keeps the class color and faction saved before the move")
+    check(not ledger.blacklistRecord(slot.entry.row) and not view:IsEnabled()
+        and not visibleField(pane,function(t) return t=="Other" end),
+        "a Friend shows no reasons and cannot open a Blacklist entry")
+    button("Recent"):Click()
+    check(row(wrong) and row(wrong).name.textColor[1]==p.colors.text[1] and row(wrong).faction:GetText()=="Unknown"
+        and not ledger.knownFor(row(wrong).entry.row),
+        "a conflicting GUID gets no class or faction")
+    check(not ledger.knownFor({region=3,name="Tagada",guid="g1",playerId=saved.id})
+        and not ledger.knownFor({region=3,name=saved.fullName,guid="g1",playerId=saved.id+1})
+        and ledger.knownFor({region=3,name=saved.fullName,guid="g1",playerId=saved.id}),
+        "a one-part name or another record ID gets no class or faction")
+end
+
 print("RESULT blacklist-banner and encounters simulated "..count.." passed; no client capability established")

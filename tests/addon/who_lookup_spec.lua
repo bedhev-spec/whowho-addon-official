@@ -27,6 +27,7 @@ e.UnitLevel = function() return 42 end
 e.Enum = { SocialWhoOrigin={Chat=2}, GameRule={IngameWhoListDisabled=5} }
 e.C_GameRules = { IsGameRuleActive=function() return false end }
 e.GetTime = function() return config.time end
+e.UnitIsConnected = function() return true end
 e.date = function() return "2026-11-19 12:30" end
 e.WHO_NUM_RESULTS = "%d players total"
 e.RAID_CLASS_COLORS = { SHAMAN={} }
@@ -96,15 +97,28 @@ assert(chat(firstFrame, "1 players total") and chat(secondFrame, "1 players tota
 assert(not chat(firstFrame, "1 players total"))
 flush()
 assert(not filter and timers[1].cancelled and S.selectedId == id)
-assert(S.detail.current:GetText() == "Online" and S.selected.presenceReport.source == "Who")
+assert(S.detail.current:GetText() == "Seen online" and S.selected.presenceReport.source == "Who" and p.RosterModel.Presence(S.selected) == "Listed")
 assert(S.detail.attempt:GetText()=="Exact Who result found.")
+assert(S.selected.onlineAt==100, "an exact Who result that lists the Friend online records the online time")
+do -- The Who report is timed: a later online proof replaces it.
+    local at=S.selected.presenceReport.at
+    assert(type(at)=="number", "the Who report carries its time")
+    local later={}; for k,v in pairs(S.selected) do later[k]=v end
+    later.onlineAt=at+1
+    assert(p.RosterModel.Presence(later)=="Seen", "a Who report older than a newer proof shows Seen")
+end
+-- Who names carry no guid; a Friend the book has not identified yet keeps that time only for the session.
+do
+    local before=A.store
+    assert(A.flushOnline()==false and A.store==before and A.store.get(id).lastKnown==nil, "a Who time for an unidentified Friend is not saved")
+end
 attemptColor(p.colors.body)
 assert(S.selected.class == "SHAMAN" and S.selected.level == 41 and A.store.get(id).lastKnown == nil)
 e.IsInRaid=function() return false end
 e.GetNumSubgroupMembers=function() return 0 end
 S.refreshNow:Click()
 assert(S.refreshStatus:GetText()=="Roster status found for 0 of 1 Friend.")
-assert(#sends==1 and S.selectedId==id and S.detail.current:GetText()=="Online" and S.selected.presenceReport.source=="Who",
+assert(#sends==1 and S.selectedId==id and S.detail.current:GetText()=="Seen online" and S.selected.presenceReport.source=="Who",
     "a roster miss keeps the Who result and sends no additional Who request")
 
 config.time=120
@@ -112,12 +126,12 @@ local attempt=A.targetCheck.attempts[id]
 A.targetCheck.attempts[id]=nil
 assert(not A.whoLookup.request(S.selected) and #sends==1, "Who cannot start without a current Friend attempt")
 A.targetCheck.attempts[id]=attempt
-S.checkStatus:Click(); assert(#sends == 2 and S.detail.current:GetText() == "Unknown")
+S.checkStatus:Click(); assert(#sends == 2 and S.detail.current:GetText() == "Seen online")
 assert(unreadableIdentityReads == 0)
 targetUnreadable=false
 -- A previously populated global result and an update event alone establish no new observation.
 s:event("WHO_LIST_UPDATE")
-timers[#timers].callback(); assert(S.detail.current:GetText() == "Unknown" and not filter)
+timers[#timers].callback(); assert(S.detail.current:GetText() == "Seen online" and not filter)
 assert(S.detail.attempt:GetText()=="No fresh exact Who result.")
 attemptColor(p.colors.warning)
 
@@ -126,7 +140,7 @@ S.checkStatus:Click(); assert(#sends == 3)
 rows = {}
 assert(chat(firstFrame, "0 players total") and chat(secondFrame, "0 players total"))
 flush()
-assert(not filter and S.detail.current:GetText() == "Unknown" and S.detail.attempt:GetText() == "No exact Who result.")
+assert(not filter and S.detail.current:GetText() == "Seen online" and S.detail.attempt:GetText() == "No exact Who result.")
 attemptColor(p.colors.body)
 
 config.time=160
@@ -136,7 +150,7 @@ assert(chat(firstFrame, line) and chat(firstFrame, "1 players total"))
 e.C_FriendList.SendWho("Second Person", 2)
 assert(not chat(secondFrame, line) and not chat(secondFrame, "1 players total"))
 flush()
-assert(not filter and S.detail.current:GetText() == "Unknown")
+assert(not filter and S.detail.current:GetText() == "Seen online")
 assert(S.detail.attempt:GetText() == "Who check yielded to another search.")
 
 config.time=180
@@ -151,17 +165,18 @@ assert(not filter and not A.whoLookup.hasReports())
 config.time=200
 target = {fullName="Ornek Val", guid="different-source"}
 S.Select(A.records[1]); S.checkStatus:Click()
-assert(S.detail.current:GetText() == "Unknown" and #sends == 6 and not filter)
+assert(S.detail.current:GetText() == "Seen online" and S.selected.presence == "Seen" and #sends == 6 and not filter)
 target = nil
 config.time=520
 s:fire(S.window,"OnUpdate",1)
 S.checkStatus:Click(); assert(#sends == 7 and filter)
 assert(chat(firstFrame,line) and chat(firstFrame,"1 players total"))
 flush()
-assert(S.detail.current:GetText() == "Online")
+assert(S.detail.current:GetText() == "Seen online")
 config.time=820
 s:fire(S.window,"OnUpdate",1)
-assert(S.detail.current:GetText() == "Unknown" and not A.whoLookup.hasReports())
+-- The expired Who report yields to the online time the earlier Who result recorded.
+assert(S.detail.current:GetText() == "Seen online" and S.selected.onlineAt and not A.whoLookup.hasReports())
 
 config.time=840
 e.LFGWhoListFrame={IsForbidden=function() return false end, IsVisible=function() return true end}
@@ -171,7 +186,7 @@ attemptColor(p.colors.warning)
 e.LFGWhoListFrame=nil
 S.checkStatus:Click(); assert(#sends == 8 and filter)
 s:event("PLAYER_LEAVING_WORLD")
-assert(not filter and S.detail.current:GetText() == "Unknown")
+assert(not filter and S.detail.current:GetText() == "Seen online")
 
 config.time=860
 e.ChatFrameUtil.AddMessageEventFilter=function(_, callback)
@@ -188,7 +203,7 @@ S.checkStatus:Click(); assert(#sends == 9 and filter)
 -- The same row remains in the global list. Only the new pair can satisfy the check.
 assert(chat(firstFrame, line) and chat(firstFrame, "1 players total"))
 flush()
-assert(S.detail.current:GetText() == "Online" and not filter)
+assert(S.detail.current:GetText() == "Seen online" and not filter)
 
 config.time=900
 local nestedRowHidden, nestedTotalHidden
@@ -201,12 +216,13 @@ end
 S.checkStatus:Click()
 flush()
 assert(#sends == 11 and nestedRowHidden == false and nestedTotalHidden == false)
-assert(not filter and S.detail.current:GetText() == "Unknown")
+assert(not filter and S.detail.current:GetText() == "Seen online")
 assert(S.detail.attempt:GetText() == "Who check yielded to another search.")
 
 config.time=905
 S.addButton:Click(); form.formName:SetText("New Friend"); form.formSave:Click()
 assert(S.selected.fullName == "New Friend" and #sends == 11 and not filter)
+assert(not S.selected.onlineAt, "a Friend without a Who result has no online time")
 local cooldownRecord=S.selected
 assert(S.detail.attempt:GetText()==p.L(A.whoLookup.cooldownMessage),
     "Add Friend must surface the localized Who cooldown in Last check")
@@ -236,7 +252,7 @@ e.UnitFactionGroup=function(unit)
 end
 e.UnitClass=function() return "Priest","PRIEST" end
 S.addButton:Click(); form.formName:SetText("Opposing Friend"); form.formSave:Click()
-assert(S.selected.fullName=="Opposing Friend" and S.detail.current:GetText()=="Unknown")
+assert(S.selected.fullName=="Opposing Friend" and S.detail.current:GetText()=="Seen online")
 assert(S.detail.affiliation:GetText()=="Horde · Local checks only")
 assert(S.selected.class=="PRIEST" and S.selected.level==42)
 assert(S.checkStatus:IsEnabled() and #sends==12 and not filter)
@@ -246,12 +262,15 @@ s:fire(S.checkStatus,"OnLeave"); assert(not e.GameTooltip:IsShown())
 target.faction=nil
 config.time=950
 S.checkStatus:Click()
-assert(S.detail.current:GetText()=="Unknown" and S.selected.faction=="Horde" and #sends==12)
+assert(S.detail.current:GetText()=="Seen online" and S.selected.faction=="Horde" and #sends==12)
 target=nil
+config.time=960
+S.checkStatus:Click()
+assert(S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes.") and #sends==12,"a fresh sighting of an other-faction Friend says seen nearby")
 config.time=1250
 s:fire(S.window,"OnUpdate",1)
 S.checkStatus:Click()
-assert(S.detail.current:GetText()=="Unknown" and S.selected.class=="PRIEST" and S.selected.observed)
+assert(S.detail.current:GetText()=="Seen online" and S.selected.class=="PRIEST" and S.selected.observed)
 assert(S.detail.attempt:GetText()=="Who unavailable for the other faction." and #sends==12 and not filter)
 attemptColor(p.colors.warning)
 playerFaction=s.secret
@@ -284,7 +303,7 @@ for _,completedPair in ipairs({false,true}) do
         "late Who chat is visible after combat")
     flush()
     timer.callback()
-    assert(#sends==previousSends+1 and not A.whoLookup.hasReports() and S.detail.current:GetText()=="Unknown"
+    assert(#sends==previousSends+1 and not A.whoLookup.hasReports() and S.detail.current:GetText()=="Seen online"
         and S.detail.attempt:GetText()=="Who check unavailable.",
         "leaving combat cannot retry a cancelled Who request or publish a previously completed pair")
     attemptColor(p.colors.warning)
@@ -408,7 +427,7 @@ S.facetLinks.classFilter:Click()
 local classes=S.filterChoices.classFilter
 assert(not S.filterToggle:IsVisible() and classes.ALL:IsVisible() and S.sortButton:GetParent()==S.list)
 assert(not S.filters.roleFilter:IsVisible() and not S.filters.statusFilter:IsVisible())
-assert(not S.filterChoices.roleFilter.TANK:IsVisible() and not S.filterChoices.statusFilter.Online:IsVisible())
+assert(not S.filterChoices.roleFilter.TANK:IsVisible() and not S.filterChoices.statusFilter["Seen online"]:IsVisible())
 classes.SHAMAN:Click()
 assert(S.filtered[1].id==pasted and S.rows[1].name.textColor[1]==.15)
 assert(not S.filterMenu:IsShown() and S.facetLinks.classFilter.label:GetText()=="Shaman")
@@ -640,6 +659,49 @@ A.refresh=refresh
 assert(cancelled and #sends==previousSends+1 and not filter and timers[#timers].cancelled)
 assert(S.detail.attempt:GetText()=="Who check unavailable.")
 attemptColor(p.colors.warning)
+
+-- A fresh sighting of a connected player skips Who and says so; a disconnected one still runs it.
+do
+    local connected=true
+    e.UnitIsConnected=function() return connected end
+    local function sight()
+        target={fullName="Ornek Val",guid="different-source"}
+        config.time=config.time+20
+        local count=#sends
+        S.checkStatus:Click()
+        target=nil
+        assert(#sends==count and not filter)
+        config.time=config.time+20
+        S.checkStatus:Click()
+        return count
+    end
+    local count=sight()
+    assert(S.selected.seenConnected==true and #sends==count and not filter
+        and S.detail.attempt:GetText()=="Seen nearby in the last 5 minutes.",
+        "a fresh connected sighting skips Who and says so")
+    assert(S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes."))
+    attemptColor(p.colors.body)
+    -- The seen check runs before the Who-tab gate.
+    e.LFGWhoListFrame={IsForbidden=function() return false end, IsVisible=function() return true end}
+    S.checkStatus:Click()
+    assert(#sends==count and not filter and S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes."),
+        "a fresh connected sighting beats the open Who tab message")
+    e.LFGWhoListFrame=nil
+    connected=false
+    -- The Seen-nearby result must not start the Who cooldown: a disconnected sighting right after still sends.
+    count=#sends
+    target={fullName="Ornek Val",guid="different-source"}
+    S.checkStatus:Click(); target=nil
+    assert(#sends==count and S.selected.seenConnected==false)
+    S.checkStatus:Click()
+    assert(#sends==count+1 and filter and S.detail.attempt:GetText()~=p.L(A.whoLookup.cooldownMessage),"Seen nearby leaves the Who cooldown untouched")
+    timers[#timers].callback()
+    count=sight()
+    assert(S.selected.seenConnected==false and #sends==count+1 and filter,
+        "a disconnected sighting falls through to Who")
+    timers[#timers].callback()
+    e.UnitIsConnected=function() return true end
+end
 
 assert(s.forbiddenCalls == 0)
 print("RESULT Friends and Blacklist Who fallback, exact pairing, cancellation, expiry, faction checks and toggle feedback passed in simulation")

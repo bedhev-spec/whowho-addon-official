@@ -1,4 +1,4 @@
--- Loaded only by the manual-address-book candidate, after Theme and AddressBook.
+-- Address book store, version and native glue: loads the saved book and publishes changes.
 local _, namespace = ...
 local P = WhowhoPreview
 local A = { records = {} }
@@ -30,6 +30,8 @@ local function now()
     local value = nativeNumber(GetServerTime)
     if value and value >= 0 then return value end
 end
+-- Proven online times of this session by Friend id. SavedVariables are only written at logout, so they flush there.
+local onlineSession = {}
 local refreshRevision, nextSightingExpiry = 0, nil
 local function refresh(at, metadataOnly)
     refreshRevision = refreshRevision + 1
@@ -57,6 +59,12 @@ local function refresh(at, metadataOnly)
                 item.blacklistFaction = record.lastKnown.faction and record.lastKnown.faction.value
                 item.blacklistGuid = record.lastKnown.guid
             end
+        end
+        if record.membership == "friend" then
+            local seen = onlineSession[record.id]
+            local saved = record.lastKnown and record.lastKnown.onlineAt
+            if seen and seen.region == record.region and seen.name == record.fullName and (not saved or seen.at > saved) then saved = seen.at end
+            item.onlineAt = saved
         end
         if A.targetCheck then
             local due = A.targetCheck.apply(item,at)
@@ -159,12 +167,23 @@ local function durableEvidence(evidence)
     end
     return evidence
 end
+-- Remember that the Friend was online at "at"; the latest time wins and nothing is written until logout.
+function A.noteOnline(id, region, name, guid, at)
+    if type(id) ~= "number" or type(name) ~= "string" or type(at) ~= "number" or at ~= at or at < 0 or at >= math.huge then return end
+    local old = onlineSession[id]
+    if old and old.region == region and old.name == name then
+        if old.at >= at then return end
+        guid = guid or old.guid
+    end
+    onlineSession[id] = {at=at, region=region, name=name, guid=guid}
+end
 local function saveMetadata(candidate, record, evidence, missingOnly)
     evidence = durableEvidence(evidence)
     if record.membership == "blacklist" then return candidate.observeBlacklist(record.id, evidence, missingOnly) end
     local known = missingOnly and record.lastKnown or {}
     local class = not known.class and evidence.class or nil
     local level = not known.level and evidence.level or nil
+    if evidence.connected then A.noteOnline(record.id, evidence.region, evidence.name, evidence.guid, evidence.at) end
     if not class and not level then return false end
     return candidate.observe(record.id, evidence.region, evidence.name, evidence.guid, evidence.source, evidence.at, class, level)
 end
@@ -199,6 +218,23 @@ function A.observe(record, guid, source, at, class, level, validate, hint, commi
     return publishObservation(record, validate, function(candidate)
         return candidate.observe(record.id, record.region, record.fullName, guid, source, at, class, level, hint)
     end, commitSession)
+end
+-- Logout: save the session's online times in one publish. Skipped when the region changed; each record must still match its id, name and guid.
+function A.flushOnline()
+    local store = A.store
+    if not store or not next(onlineSession) or not A.region or currentRegion() ~= A.region then return false end
+    local candidate = namespace.AddressBook.open(store.export())
+    if not candidate then return false end
+    local saved = false
+    for id, seen in pairs(onlineSession) do
+        local current = store.get(id)
+        -- markOnline refuses a record that is gone, moved, renamed or in another region.
+        local guid = current and (seen.guid or current.guid or (current.lastKnown and current.lastKnown.guid))
+        if guid and candidate.markOnline(id, seen.region, seen.name, guid, seen.at) then saved = true end
+    end
+    if not saved then return false end
+    publish(candidate, true)
+    return true
 end
 function A.guildAbsent(record, guid, club, at, validate, commitSession)
     return publishObservation(record, validate, function(candidate)
@@ -242,6 +278,7 @@ local function commit(candidate,record,transition,beforePublish)
         return nil,"Address book changed; try again."
     end
     if transition=="move" or transition=="blacklistEdit" then A.whoLookup.forget(record.id) end
+    if transition=="move" then onlineSession[record.id] = nil end
     -- A returning Friend must not show check data from before it left.
     if transition=="move" and record.membership=="friend" then
         A.targetCheck.forget(record.id)
@@ -314,6 +351,7 @@ function A.captureFriendMetadata(token, store, region, name, guid)
     if not safe() then return nil, true end
     evidence.class, evidence.level, evidence.at = profile.class, profile.level, at
     evidence.faction = profile.faction
+    evidence.connected = read(UnitIsConnected, token) == true
     return evidence
 end
 
