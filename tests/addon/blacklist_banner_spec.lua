@@ -4398,8 +4398,8 @@ do
     -- A loaded save drops only a malformed value and keeps a newer build's class token.
     local rows={saveRow(1,{class="MAGE",faction="Horde"}),saveRow(2,{class="NEWCLASS",faction="Alliance"}),
         saveRow(3,{class={},faction="Horde"}),saveRow(4,{class="WARLOCK",faction={}}),
-        saveRow(5,{class="DEATHKNIGHT"}),saveRow(6,{})}
-    ledger.init({version=1,nextId=7,regions={[3]={rows[1],rows[2],rows[3],rows[4],rows[5],rows[6]}}})
+        saveRow(5,{class="DEATHKNIGHT"}),saveRow(6,{}),saveRow(7,{class="MAGE",faction="Neutral"})}
+    ledger.init({version=1,nextId=8,regions={[3]={rows[1],rows[2],rows[3],rows[4],rows[5],rows[6],rows[7]}}})
     local byName={}
     for _,group in ipairs(ledger.groups(3,nil)) do byName[group.row.name]=group.row end
     local function knownOf(letter,field)
@@ -4409,6 +4409,8 @@ do
     check(knownOf("A","class")=="MAGE" and knownOf("A","faction")=="Horde","a valid class and faction load unchanged")
     check(rows[2].class=="NEWCLASS" and knownOf("B","class")==nil and knownOf("B","faction")=="Alliance",
         "an unknown class token stays saved for newer builds but is ignored here")
+    check(rows[7].faction=="Neutral" and knownOf("G","faction")==nil and knownOf("G","class")=="MAGE",
+        "an unknown faction token stays saved but is ignored on read")
     check(rows[3].class==nil and knownOf("C","faction")=="Horde","a malformed class leaves a valid faction")
     check(rows[4].faction==nil and knownOf("D","class")=="WARLOCK","a malformed faction leaves a valid class")
     check(rows[5].class=="DEATHKNIGHT" and knownOf("E","class")==nil,"a class Forever lacks is ignored on read")
@@ -4577,6 +4579,21 @@ do
     check(#A.encounterLedger.snapshot(3,e.GetServerTime()).Now==0,"no encounter for an unlisted player")
 end
 
+-- A class-only guild read is retried once, not on every scan, and still reaches the encounter.
+do
+    local _,s,e,A,world=guildWorld()
+    e.UnitFactionGroup=function() return nil end
+    s:set("target","Guild Person","gp",true)
+    local first=world.classReads
+    for _=1,4 do s:tick(1) end
+    local settled=world.classReads
+    for _=1,4 do s:tick(1) end
+    local row=A.encounterLedger.snapshot(3,e.GetServerTime()).Now[1]
+    check(first>=1 and settled==first+1 and world.classReads==settled,
+        "a partial guild read is retried once and then left alone")
+    check(row and row.class=="MAGE" and row.faction==nil,"the class of a partial guild read still reaches the encounter")
+end
+
 -- Guild ids: forgotten when no row uses them, never reused, and clear of the rows already saved.
 do
     local _,_,e,A=fresh()
@@ -4602,6 +4619,10 @@ do
     check(guildRow("ng",4).playerId==1e9+8 and guildRow("ng",4).playerId~=first.playerId,
         "the same player in another region gets another id")
     A.region=3
+    local kept={version=1,nextId=2,nextGuildId=1e9+50,guildIds={},regions={[3]={
+        {id=1,playerId=1e9+5,region=3,name="Row A",guid="g1",startedAt=5,lastObservedAt=5,endedAt=5,target=true}}}}
+    ledger.init(kept)
+    check(kept.nextGuildId==1e9+50 and guildRow("ng3").playerId==1e9+50,"a saved counter above every row is kept")
     ledger.init({version=1,nextId=2,regions={}})
     check(guildRow("ng").playerId==1e9,"a save from an older build starts the guild range")
 end
