@@ -12,7 +12,7 @@ Téléchargez `WhoWho-*.zip` depuis les [versions publiées sur GitHub](https://
 
 Retrouvez les joueurs avec qui vous avez aimé jouer dans **Amis**. Vous pouvez les mettre en favoris, noter comment vous les avez rencontrés et voir quand vous les avez croisés pour la dernière fois.
 
-Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Si plusieurs joueurs de la liste apparaissent en même temps, la bannière indique `+N de plus`. Faites un Ctrl-clic sur la bannière pour ouvrir la rencontre, ou retrouvez-la plus tard dans **Rencontres**.
+Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Les joueurs de la liste repérés pendant que la bannière est affichée s’y ajoutent sous la forme `+N de plus`. Faites un Ctrl-clic sur la bannière pour ouvrir la rencontre, ou retrouvez-la plus tard dans **Rencontres**.
 
 La **Liste noire de guilde** permet de partager les entrées de votre choix avec les membres de votre guilde qui utilisent WhoWho.
 

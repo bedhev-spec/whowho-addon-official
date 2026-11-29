@@ -12,7 +12,7 @@ local retryWaits={3,6,12,24,48,84}
 local joinBypassInterval=30
 local plateLimit=256
 -- One table: installSightings functions are close to the Lua 5.1 limit of 60 upvalues.
-local limits={absenceGrace=5,pollInterval=.25,groupWindow=3,pendingLifetime=12,pendingLimit=8,blockedLimit=48}
+local limits={absenceGrace=5,pollInterval=.25,pendingLifetime=12,pendingLimit=8,blockedLimit=48}
 
 local function allowsLiveBanner()
     if type(IsInInstance)~="function" then return false end
@@ -815,15 +815,13 @@ function B.installSightings()
             end
         end
         if not metadata.guildUnavailable then party.dismiss(units) end
-        -- A new alert can join a brief overlap. A transient queued alert still
-        -- gets its usual standalone display if either player is no longer observed.
+        -- Any new match joins the banner while it is fully visible, even if the shown player is gone.
         local display=visible
         local staged=display and display.stagedGroup
-        if display and #queue>0 and (staged and staged==groupToPaint or not staged and clock-display.openedAt<=limits.groupWindow)
-            and display.episode
-            and episodes[display.id]==display.episode and currentlySupported(display) then
+        if display and #queue>0 and (staged and staged==groupToPaint or not staged and B.alphaAt(clock-shownAt)==1) then
             local count, batch=display.count or 0,{}
-            local needsPaintCheck=display.guild or supported[display.id].roster
+            local shownRow=supported[display.id]
+            local needsPaintCheck=display.guild or shownRow and shownRow.roster
             local function ownsGroup()
                 if B.testShown() or not ownsScan() or visible~=display then return false end
                 for _,item in ipairs(batch) do
@@ -846,7 +844,7 @@ function B.installSightings()
                     if not ownsScan() then return end
                 end
             end
-            if #batch>0 and ownsCurrentSighting(display) and ownsGroup() then
+            if #batch>0 and ownsGroup() then
                 if not allowsLiveBanner() then clearPlates(); suspend(); return end
                 if needsPaintCheck and not staged and ownsGroup() then
                     -- Roster membership and guild access can change before the count is painted.
@@ -951,7 +949,6 @@ function B.installSightings()
                 discard(1,true)
                 saved.encounter,saved.region,saved.ledgerRevision=encounter,region,ledgerRevision
                 saved.appearance,saved.openedAt,saved.batched=ownsAppearance,clock,{}
-                if currentlySupported(saved) then saved.episode=entry.episode end
                 visible,shownAt=saved,clock
                 A.alertSound.playBanner(function()
                     if not ownsScan() or visible~=saved or not allowsLiveBanner() or read(GetCurrentRegion)~=region
@@ -1044,7 +1041,7 @@ function B.installSightings()
         local retryDue=retry.at and clock>=retry.at
         if retryDue then retry.at=nil end
         -- A plate read early does not spend a wait, and can still join the open banner.
-        if retryDue or visible and clock-visible.openedAt<=limits.groupWindow and clock>=nextPoll then retryPlates() end
+        if retryDue or visible and B.alphaAt(clock-shownAt)==1 and clock>=nextPoll then retryPlates() end
         if rosterDue or retryDue then party.due=true end
         -- A target alone is never polled: rescan once a quiet episode's new-entry cooldown has ended.
         -- Each episode forces one sample when its cooldown ends; an unreadable unit then follows the retry backoff.

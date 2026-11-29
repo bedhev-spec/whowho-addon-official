@@ -1638,4 +1638,35 @@ do
     check(s.sounds()==1,"an armed deadline re-arms once, 180 seconds after arming")
 end
 
+do
+    -- An unreadable plate is polled early only while the banner is fully visible, and joins it.
+    local function banner(flip)
+        local s=fresh({guildRows={},guildLive=true})
+        s:add(ally,allyGuid)
+        s:add(hostile,hostileGuid)
+        s:unit("target",ally,allyGuid,"Alliance")
+        s:tick(.25)
+        s:plate("nameplate1",hostile,hostileGuid,"Horde",{restricted=true})
+        s:tick(.25)
+        for _=1,flip*4-2 do s:tick(.25) end
+        s.units.nameplate1.restricted=false
+        return s
+    end
+    local s=banner(5)
+    local live=s.e.WhowhoBlacklistLiveBanner
+    for _=1,4 do s:tick(.25) end
+    check(s.sounds()==1 and live.more:GetText()=="+1 more",
+        "a plate that becomes readable after three seconds joins the visible banner")
+    s:tick(12)
+    check(s.sounds()==1,"a plate that joined the banner never alerts on its own")
+
+    s=banner(5)
+    s.units.nameplate1.restricted=true
+    for _=1,18 do s:tick(.25) end
+    check(not s:live(),"the banner has faded")
+    local checks=s.secretChecks()
+    for _=1,8 do s:tick(.25) end
+    check(s.secretChecks()==checks,"a faded banner does not poll plates early")
+end
+
 print(("RESULT simulated Blacklist nameplate %d checks passed"):format(count))

@@ -518,6 +518,7 @@ do
     local second=s:add("Second Person","second",{"ninja_looting"})
     local third=s:add("Third Person","third")
     local fourth=s:add("Fourth Person","fourth")
+    local fifth=s:add("Fifth Person","fifth")
     local sounds,control=0,true
     e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
     e.IsControlKeyDown=function() return control end
@@ -572,11 +573,14 @@ do
         "repeated detection cannot increment the live count or replay motion")
     s:set("mouseover",fourth.fullName,fourth.guid,true)
     s:tick(.25)
-    check(live.more:GetText()=="+2 more" and sounds==1 and not live.transition,
-        "extending the hold does not extend the initial grouping window")
+    s:tick(.36)
+    check(live.more:GetText()=="+3 more" and sounds==1,
+        "a match spotted past three seconds still joins while the banner is fully visible")
     s:tick(8.5)
-    check(live:IsShown() and not live.more:IsShown() and live.character:GetText()==fourth.fullName and sounds==2,
-        "a later sighting uses the normal queued alert after the group expires")
+    s:set("mouseover",fifth.fullName,fifth.guid,true)
+    s:tick(.25)
+    check(live:IsShown() and not live.more:IsShown() and live.character:GetText()==fifth.fullName and sounds==2,
+        "a later sighting uses the normal queued alert after the banner has faded")
 end
 
 do
@@ -615,6 +619,7 @@ for _,interruption in ipairs({"new-target","test","instance","render-reentry","a
         B.addLive=function(...)
             B.addLive=addLive
             s:set("target",nil,nil,true)
+            s:set("mouseover",nil,nil,true)
             return addLive(...)
         end
         s:tick(.25)
@@ -1083,7 +1088,6 @@ do
     local p,s,e,A=fresh()
     s:add("Veyra Ashfall","first",{"griefing","ninja_looting"})
     s:add("Álora Winter","second",{"other"})
-    s:set("mouseover","Álora Winter","second")
     s:set("target","Veyra Ashfall","first",true)
     local live=e.WhowhoBlacklistLiveBanner
     check(shown(live) and live.character:GetText()=="Veyra Ashfall","real default binding shows an exact target match")
@@ -1095,6 +1099,7 @@ do
     check(live.SetAlphaArgs[1]==1,"live banner stays fully opaque for eight seconds")
     s:tick(.25)
     check(live.SetAlphaArgs[1]==.5,"live banner fades after its eight-second hold")
+    s:set("mouseover","Álora Winter","second",true)
     s:tick(.25)
     check(shown(live) and live.character:GetText()=="Álora Winter" and live.SetAlphaArgs[1]==1,"second distinct current match uses its own full display interval")
     s:tick(8.5)
@@ -3575,6 +3580,124 @@ do
     live=e.WhowhoBlacklistLiveBanner
     check(shown(live) and live.character:GetText()=="First Person" and sounds==1,
         "a reentrant listed hover during the skip check alerts once")
+end
+
+-- A match spotted while the banner is fully visible joins it, even if the shown player is gone.
+local function gathering(names)
+    local _,s,e,A=fresh()
+    local sounds=0
+    e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+    local list={}
+    for i,name in ipairs(names) do list[i]=s:add(name,"g"..i) end
+    s:set("target",list[1].fullName,list[1].guid,true)
+    return s,e,A,list,e.WhowhoBlacklistLiveBanner,function() return sounds end
+end
+local function spot(s,record) s:set("mouseover",record.fullName,record.guid,true) end
+
+do
+    local s,e,A,list,live,sounds=gathering({"First Person","Second Person"})
+    check(shown(live) and sounds()==1,"the first match alerts")
+    s:tick(2)
+    s:set("target",nil,nil,true)
+    spot(s,list[2])
+    s:tick(.25)
+    s:tick(.4)
+    check(live.more:GetText()=="+1 more" and live.character:GetText()=="First Person" and sounds()==1,
+        "a match spotted after the shown player is gone joins the banner")
+    s:tick(9)
+    check(not shown(live) and sounds()==1,"the joined player never gets a banner of its own")
+    s:set("mouseover",nil,nil,true)
+    s:tick(8)
+    spot(s,list[2])
+    s:tick(1)
+    check(not shown(live) and sounds()==1,"a joined player starts its banner cooldown")
+    s:set("mouseover",nil,nil,true)
+    s:tick(20)
+    spot(s,list[2])
+    s:tick(1)
+    check(shown(live) and live.character:GetText()=="Second Person" and sounds()==2,
+        "a joined player alerts again once the banner cooldown ends")
+end
+
+do
+    local s,e,A,list,live,sounds=gathering({"First Person","Second Person","Third Person"})
+    s:tick(7.25)
+    spot(s,list[2])
+    s:tick(.25)
+    s:tick(.4)
+    check(live.more:GetText()=="+1 more" and sounds()==1,"a match spotted while still fully visible joins")
+    -- The join restarts the hold; fade starts 8 s after it.
+    s:tick(7.75)
+    spot(s,list[3])
+    s:tick(.25)
+    check(live.more:GetText()=="+1 more" and shown(live) and sounds()==1,"a match spotted once fading starts waits")
+    s:tick(1)
+    check(shown(live) and live.character:GetText()=="Third Person" and not live.more:IsShown() and sounds()==2,
+        "a match that missed the visible window gets its own banner")
+end
+
+do
+    local names={}
+    for i=1,10 do names[i]="Person "..string.char(64+i) end
+    local s,e,A,list,live,sounds=gathering(names)
+    for i=2,10 do
+        s:tick(.25)
+        spot(s,list[i])
+    end
+    s:tick(.25)
+    s:tick(.4)
+    check(live.more:GetText()=="+8 more" and sounds()==1,"joins stop at the pending limit")
+    s:tick(9)
+    check(shown(live) and live.character:GetText()==list[10].fullName and not live.more:IsShown() and sounds()==2,
+        "a match past the limit gets its own banner afterwards")
+end
+
+do
+    local _,s,e=fresh()
+    local size=1
+    e.IsInRaid=function() return false end
+    e.GetNumSubgroupMembers=function() return size end
+    local sounds=0
+    e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+    s:add("First Person","first")
+    s:add("Party Person","party")
+    s:set("target","First Person","first",true)
+    local live=e.WhowhoBlacklistLiveBanner
+    s:tick(2)
+    s:set("target",nil,nil,true)
+    size=2
+    s:set("party1","Party Person","party")
+    s:event("GROUP_ROSTER_UPDATE")
+    s:tick(.25)
+    check(not live.more:IsShown(),"a roster join waits for the staged paint check")
+    s:tick(.18)
+    check(live.more:GetText()=="+1 more" and sounds==1,"a roster join counts after the staged paint check")
+    size=1
+    s:set("party1",nil)
+    s:event("GROUP_ROSTER_UPDATE")
+    s:tick(6)
+    size=2
+    s:set("party1","Party Person","party")
+    s:event("GROUP_ROSTER_UPDATE")
+    s:tick(.25)
+    s:tick(.4)
+    check(live.more:GetText()=="+1 more" and sounds==1,"a counted player who rejoins is not counted twice")
+    s:tick(10)
+    check(shown(live) and live.character:GetText()=="Party Person" and not live.more:IsShown() and sounds==2,
+        "a counted player who rejoins later gets a banner of their own")
+end
+
+for _,change in ipairs({"deleted","reasons","swapped"}) do
+    local s,e,A,list,live,sounds=gathering({"First Person","Second Person"})
+    s:tick(2)
+    s:set("target",nil,nil,true)
+    spot(s,list[2])
+    if change=="deleted" then assert(A.delete(A.store.get(list[2].id)))
+    elseif change=="swapped" then s.units.mouseover={name="Other Person",guid="other"}
+    else assert(A.store.edit(list[2].id,{reasonIds={"ninja_looting"}},101)); A.refresh() end
+    s:tick(.25)
+    s:tick(.4)
+    check(not live.more:IsShown() and sounds()==1,"a match whose entry was "..change.." before joining is not counted")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..count.." passed; no client capability established")

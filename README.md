@@ -12,7 +12,7 @@ Download `WhoWho-*.zip` from [GitHub Releases](../../releases). With the game cl
 
 Give good company a star in **Friends**. Save a note about how you met and check when you last saw them.
 
-If someone earns a spot on your **Personal Blacklist**, pick one or more reasons. The next time WhoWho spots them, the banner shows their name and reasons. If several names from your list turn up together, it adds a `+N more` count. Ctrl-click the banner to open the encounter, or look it up later in **Encounters**.
+If someone earns a spot on your **Personal Blacklist**, pick one or more reasons. The next time WhoWho spots them, the banner shows their name and reasons. Names from your list spotted while the banner is showing are added to it as a `+N more` count. Ctrl-click the banner to open the encounter, or look it up later in **Encounters**.
 
 Use the **Guild Blacklist** to share selected entries with guildmates who use WhoWho.
 
