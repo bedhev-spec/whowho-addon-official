@@ -67,7 +67,7 @@ local function fresh(preferences, unsupportedEvent, history, addressBook)
         local create=e.CreateFrame
         e.CreateFrame=function(kind,name,parent,template)
             local frame=create(kind,name,parent,template)
-            if kind=="Frame" and not name and parent==e.UIParent then
+            if kind=="Frame" and (not name and parent==e.UIParent or name=="WhowhoBlacklistLiveBanner") then
                 local register=frame.RegisterEvent
                 frame.RegisterEvent=function(self,event)
                     if event==unsupportedEvent then return false end
@@ -3932,6 +3932,102 @@ do
     s:fire(live,"OnDragStart")
     check(live.moving,"a later live banner can be dragged after an interrupted drag")
     s:fire(live,"OnDragStop")
+end
+
+-- Live banner mouse: refused modifier event, Ctrl timing, pending-press lifetime, stale drags.
+do
+    local function setup(unsupported)
+        local p,s,e,A=fresh(nil,unsupported)
+        s:add("First Person","first")
+        local ctrl=false
+        e.IsControlKeyDown=function() return ctrl end
+        s:set("target","First Person","first",true)
+        local live=e.WhowhoBlacklistLiveBanner
+        live.GetCenter=function() return 440,260 end
+        e.UIParent.GetCenter=function() return 242,400 end
+        return p,s,e,live,function(value) ctrl=value end
+    end
+    local function down(s,live) s:routePointer({live},"OnMouseDown","LeftButton") end
+    local function up(s,live) s:routePointer({live},"OnMouseUp","LeftButton") end
+
+    local p,s,e,live,control=setup("MODIFIER_STATE_CHANGED")
+    control(true)
+    down(s,live)
+    up(s,live)
+    s:fire(live,"OnDragStart")
+    check(not p.Shell.window and not live.scripts.OnMouseDown and live.moving,
+        "a refused modifier event keeps the drag and drops Ctrl + click")
+    s:fire(live,"OnDragStop")
+    check(p.db.bannerPosition.x==198,"a refused modifier event still saves a drag")
+
+    p,s,e,live,control=setup()
+    down(s,live)
+    control(true)
+    s:event("MODIFIER_STATE_CHANGED","LCTRL",1)
+    up(s,live)
+    check(not p.Shell.window,"Ctrl pressed after the mouse went down does not arm the click")
+
+    p,s,e,live,control=setup()
+    control(true)
+    down(s,live)
+    control(false)
+    up(s,live)
+    check(not p.Shell.window,"Ctrl must still be held at release even without a modifier event")
+
+    p,s,e,live,control=setup()
+    control(true)
+    down(s,live)
+    s:fire(live,"OnLeave")
+    up(s,live)
+    check(not p.Shell.window,"leaving the banner cancels a pending click")
+
+    p,s,e,live,control=setup()
+    control(true)
+    s:fire(live,"OnMouseDown","LeftButton")
+    s:fire(live,"OnMouseUp","LeftButton")
+    up(s,live)
+    check(not p.Shell.window,"a release consumes the pending press")
+
+    p,s,e,live,control=setup()
+    control(true)
+    live:Hide()
+    s:fire(live,"OnMouseDown","LeftButton")
+    live:Show()
+    up(s,live)
+    check(not p.Shell.window,"a press on a hidden banner never arms a click")
+
+    p,s,e,live,control=setup()
+    control(true)
+    down(s,live)
+    live:Hide()
+    live:Show()
+    up(s,live)
+    check(not p.Shell.window,"hiding the banner clears a pending press")
+
+    p,s,e,live,control=setup()
+    control(true)
+    down(s,live)
+    up(s,live)
+    check(p.Shell.window and p.Shell.window:IsShown(),"the same Ctrl click does open the encounter")
+
+    p,s,e,live,control=setup()
+    check(live.SetClampedToScreenArgs and live.SetClampedToScreenArgs[1]==true,"the live banner is clamped to the screen")
+    s:fire(live,"OnDragStart")
+    s:fire(live,"OnDragStop")
+    live.GetCenter=function() return 100,100 end
+    s:fire(live,"OnDragStop")
+    check(p.db.bannerPosition.x==198,"a stop with no drag in progress saves nothing")
+
+    p,s,e,live,control=setup()
+    s:fire(live,"OnDragStart")
+    live.scripts.OnHide=nil
+    live:Hide()
+    check(live.moving,"setup: the hidden live frame keeps a stale drag")
+    p.BlacklistBanner.toggleTest()
+    local test=e.WhowhoBlacklistTestBanner
+    check(test.SetClampedToScreenArgs and test.SetClampedToScreenArgs[1]==true,"the test banner is clamped to the screen")
+    s:fire(test,"OnDragStart")
+    check(test.moving and not live.moving,"a drag left on a hidden frame does not block a new drag")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..count.." passed; no client capability established")
