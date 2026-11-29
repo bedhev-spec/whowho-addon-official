@@ -15,11 +15,11 @@ end
 local function displayText(text) return (text:gsub("|","||")) end
 local presence=roster.Presence
 
-function R.PresenceStyle(record,state)
-    local color=state=="Online" and C.online or C.body
-    if state=="Listed" then color=record.presenceReport.online and C.online or C.listedOffline end
-    local glyph=state=="Online" and "online" or state=="Seen" and "seen" or nil
-    return color,glyph
+-- "Seen online" is green in every state; an offline listing keeps its own tint.
+function R.PresenceColor(record,state,caption)
+    if caption=="Seen online" then return C.online end
+    if state=="Listed" then return C.listedOffline end
+    return C.body
 end
 local function placeLabel(parent, text, x, y, font, color)
     local label = P.Label(parent, L(text), font, color)
@@ -54,17 +54,13 @@ function R.PresenceHint(record)
     if state=="Unknown" then return L(unknownPresenceHint) end
     if state=="Listed" or state=="Checked" then return L("Last known status. It may have changed.") end
 end
-function R.BindPresenceHover(hover,icon,label,record,glyph)
+function R.BindPresenceHover(hover,label,record)
     if not hover then return end
     local hint=record and R.PresenceHint(record)
     if hover.presenceHint~=hint then P.HideTooltip(hover) end
     hover.presenceHint=hint
     hover:ClearAllPoints()
-    if glyph then
-        hover:SetSize(28,28); hover:SetPoint("CENTER",icon,"CENTER")
-    else
-        hover:SetPoint("TOPLEFT",label,"TOPLEFT"); hover:SetPoint("BOTTOMRIGHT",label,"BOTTOMRIGHT")
-    end
+    hover:SetPoint("TOPLEFT",label,"TOPLEFT"); hover:SetPoint("BOTTOMRIGHT",label,"BOTTOMRIGHT")
     hover:SetShown(hint~=nil)
 end
 function R.FitName(row, width, showClass)
@@ -160,19 +156,14 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
             summary=record.note and record.note:match("[^\r\n]+") or L("No note")
         end
         row.note:SetText(summary)
-        local glyph
         if blacklist then
             row.status:SetText("")
         else
             local state,caption=presence(record)
-            local color
-            color,glyph=R.PresenceStyle(record,state)
             row.status:SetText(L(caption))
-            row.status:SetTextColor(unpack(color))
-            if glyph then P.SetGlyph(row.statusIcon,glyph,state=="Online" and C.online or C.muted) end
+            row.status:SetTextColor(unpack(R.PresenceColor(record,state,caption)))
         end
-        row.statusIcon:SetShown(glyph~=nil)
-        R.BindPresenceHover(row.statusHover,row.statusIcon,row.status,not blacklist and record or nil,glyph)
+        R.BindPresenceHover(row.statusHover,row.status,not blacklist and record or nil)
         row.inviteIcon:SetShown(section=="friend"); row.muteIcon:SetShown(section=="blacklist")
         row:Show()
     else
@@ -207,7 +198,6 @@ local function createRow(parent,actions)
     for _,caption in ipairs({row.meta,row.role,row.status}) do
         caption:SetHeight(24); caption:SetJustifyH("LEFT"); caption:SetJustifyV("MIDDLE"); caption:SetWordWrap(false)
     end
-    row.statusIcon=P.Glyph(row,"unknown",20,C.muted)
     do
         row.favoriteButton=P.Button(row,"",34,34,nil,"action")
         bindClick(row,row.favoriteButton,actions.favorite)
@@ -221,7 +211,7 @@ local function createRow(parent,actions)
         row.favoriteGlyph=row.favoriteButton:CreateTexture(nil,"ARTWORK")
         row.favoriteGlyph:SetSize(22,22); row.favoriteGlyph:SetPoint("CENTER")
         row.favoriteGlyph:SetTexture(P.media.."LedgerFavorite.tga")
-        row.statusHover=P.Button(row,"",28,28,nil,"action"); row.statusHover:SetPoint("CENTER",row.statusIcon,"CENTER")
+        row.statusHover=P.Button(row,"",28,28,nil,"action"); row.statusHover:SetPoint("TOPLEFT",row.status,"TOPLEFT"); row.statusHover:SetPoint("BOTTOMRIGHT",row.status,"BOTTOMRIGHT")
         bindClick(row,row.statusHover,actions.select)
         row.statusHover:SetScript("OnEnter",function(self)
             local record=row.record

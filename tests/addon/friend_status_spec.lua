@@ -48,6 +48,10 @@ local function chat(s,event,author,guid)
 end
 local function rowFor(S,name) for _,row in ipairs(S.rows) do if row.record and row.record.fullName==name then return row end end end
 local function item(A,id) for _,record in ipairs(A.records) do if record.id==id then return record end end end
+local function isColor(label,expected)
+    for i,component in ipairs(expected) do if label.textColor[i]~=component then return false end end
+    return true
+end
 
 -- Every online state displays as "Seen online"; Offline and Unknown keep their wording.
 for _,locale in ipairs({"enUS","frFR"}) do
@@ -56,15 +60,17 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local seenOnline,offline,unknown=p.L("Seen online"),p.L("Offline"),p.L("Unknown")
     check(seenOnline==(locale=="frFR" and "Aperçu en ligne" or "Seen online"),"Seen online wording in "..locale)
     check(offline~=seenOnline and unknown~=seenOnline and offline==(locale=="frFR" and "Hors ligne" or "Offline"),"other wording stays")
+    local c=p.colors
     local cases={
-        {{presence="Online",connectionEvidence=true},seenOnline},
-        {{presence="Offline",connectionEvidence=true},offline},
-        {{presenceReport={kind="listed",online=true,source="Guild"}},seenOnline},
-        {{presenceReport={kind="checked",online=true,source="Party"}},seenOnline},
-        {{presenceReport={kind="listed",online=false,source="Guild"}},offline},
-        {{presence="Seen",source="Target",observed="2026-11-17 12:00"},seenOnline},
-        {{presenceReport={kind="checked",source="Who"}},unknown},
-        {{},unknown},
+        {{presence="Online",connectionEvidence=true},seenOnline,c.online},
+        {{presence="Offline",connectionEvidence=true},offline,c.body},
+        {{presenceReport={kind="listed",online=true,source="Guild"}},seenOnline,c.online},
+        {{presenceReport={kind="checked",online=true,source="Party"}},seenOnline,c.online},
+        {{presenceReport={kind="listed",online=true,source="Who"}},seenOnline,c.online},
+        {{presenceReport={kind="listed",online=false,source="Guild"}},offline,c.listedOffline},
+        {{presence="Seen",source="Target",observed="2026-11-17 12:00"},seenOnline,c.online},
+        {{presenceReport={kind="checked",source="Who"}},unknown,c.body},
+        {{},unknown,c.body},
     }
     for index,case in ipairs(cases) do
         local record=A.records[1]
@@ -73,6 +79,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
         S.Refresh(); S.Select(A.records[1])
         check(S.rows[1].status:GetText()==case[2],locale.." row caption "..index)
         check(S.detail.current:GetText()==case[2],locale.." detail caption "..index)
+        check(isColor(S.rows[1].status,case[3]) and isColor(S.detail.current,case[3]),locale.." presence color "..index)
+        check(S.rows[1].statusIcon==nil and S.detail.statusIcon==nil,"no presence icon exists")
     end
     check(id==A.records[1].id,"the same Friend carried every case")
 end
@@ -87,7 +95,7 @@ check(A.targetCheck.check(A.store.get(ari))=="Target observed.","a disconnected 
 check(item(A,ari).presence=="Seen" and not item(A,ari).onlineAt,"a disconnected target records no online time")
 S.Refresh(); S.Select(item(A,ari))
 check(S.rows[1].status:GetText()=="Unknown" and S.detail.current:GetText()=="Unknown","a disconnected sighting reads Unknown in the row and detail")
-check(not S.rows[1].statusIcon:IsShown(),"a disconnected sighting shows no clock")
+check(isColor(S.rows[1].status,p.colors.body) and isColor(S.detail.current,p.colors.body),"a disconnected sighting is not green")
 s:fire(S.rows[1].statusHover,"OnEnter")
 check(e.GameTooltip:GetText()=="No verified online/offline information is available for this player.","and the Unknown tooltip")
 s:fire(S.rows[1].statusHover,"OnLeave")
@@ -98,6 +106,15 @@ A.targetCheck.check(A.store.get(ari))
 check(item(A,ari).onlineAt==100 and e.WhowhoAddressBookDB==book,"a Target sighting records the time without writing")
 S.Refresh(); S.Select(item(A,ari))
 check(S.rows[1].status:GetText()=="Seen online" and S.detail.current:GetText()=="Seen online","a connected sighting reads Seen online")
+check(isColor(S.rows[1].status,p.colors.online) and isColor(S.detail.current,p.colors.online),"a connected sighting reads green")
+do
+    -- The label sits where it did without an icon; hover covers the label.
+    local function last(frame) return frame.points[#frame.points] end
+    local row=S.rows[1]
+    check(row.status.points[1][2]==last(S.columnPresence)[2]-18,"the row presence text starts 18 left of its column")
+    check(last(S.detail.current)[2]==last(S.detail.observation)[2],"the detail presence text aligns with its sibling values")
+    check(#row.statusHover.points==2 and row.statusHover.points[1][1]=="TOPLEFT" and last(row.statusHover)[2]==row.status and last(S.detail.statusHover)[2]==S.detail.current,"hover covers the label")
+end
 config.time=130
 A.targetCheck.check(A.store.get(ari))
 check(item(A,ari).onlineAt==130,"a later sighting advances the time")
@@ -183,7 +200,8 @@ check(rowFor(S2,"Ari North").status:GetText()=="Seen online","a Friend with a sa
 check(rowFor(S2,"Cy North").status:GetText()=="Unknown","a Friend without one reads Unknown")
 S2.Select(byName["Ari North"])
 check(S2.detail.current:GetText()=="Seen online" and S2.detail.observation:GetText()=="D170","the detail shows the saved date")
-check(rowFor(S2,"Ari North").statusIcon:IsShown(),"the clock icon shows")
+check(isColor(rowFor(S2,"Ari North").status,p2.colors.online) and isColor(S2.detail.current,p2.colors.online),
+    "a saved online time reads green in the row and detail")
 s2:fire(rowFor(S2,"Ari North").statusHover,"OnEnter")
 check(e2.GameTooltip:GetText()=="Seen online D170. It may have changed.","the tooltip shows the date")
 s2:fire(rowFor(S2,"Ari North").statusHover,"OnLeave")
