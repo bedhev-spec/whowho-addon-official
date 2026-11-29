@@ -393,6 +393,10 @@ do
         {"E|3:101|,0,Valid  Name"},
         {"E|3:101|,1,Valid Name"},
         {"E|3:101|UNKNOWN,1,Valid Name"},
+        {"E|3:101|DEATHKNIGHT,1,Valid Name"},
+        {"E|3:101|MONK,1,Valid Name"},
+        {"E|3:101|DEMONHUNTER,1,Valid Name"},
+        {"E|3:101|EVOKER,1,Valid Name"},
         {"E|3:101|MAGE,0,Valid Name"},
         {"E|3:101|,0,Valid Name|,0,Malformed"},
         {"E|3:101|,0,Valid Name|,0,Valid Name"},
@@ -422,6 +426,21 @@ do
     local corrupt={version=2,scopes={}}
     local invalidCache=b:client("Bad Cache",{shared=corrupt})
     check(invalidCache.g.context()==nil and invalidCache.e.WhowhoGuildBlacklistDB==corrupt,"unknown storage version is preserved")
+end
+
+do
+    local b=bus()
+    local old={version=1,scopes={["3:101"]={
+        ["Old Peer"]={class="MAGE",rev=12801},
+        ["Monk Row"]={class="MONK",rev=12801,reasonIds={"spam"},note="Kept note",noteRev=12801},
+        ["Knight Row"]={class="DEATHKNIGHT",rev=12801,reasonIds={"fraud"}},
+    }}}
+    local a=b:client("Retired Class Holder",{shared=old})
+    b:advance(5)
+    local list=rows(a)
+    check(a.g.context()~=nil and #a.g.list()==3 and list["Old Peer"].class=="MAGE","a saved row with a retired class does not disable the store")
+    check(list["Monk Row"].class==nil and list["Monk Row"].reasonIds[1]=="spam" and list["Monk Row"].note=="Kept note"
+        and list["Knight Row"].class==nil and list["Knight Row"].reasonIds[1]=="fraud","retired classes load as unknown with details intact")
 end
 
 do
