@@ -1444,4 +1444,83 @@ do
     check(s.sounds()==1,"a guild sighting stays quiet inside the 30 second banner cooldown")
 end
 
+do
+    -- A player still in view when the new-entry cooldown ends alerts once.
+    local function inView(source,add)
+        local s=fresh({guildRows={},guildLive=true})
+        if source=="target" then s:unit("target",ally,allyGuid,"Alliance")
+        else s:plate("nameplate1",ally,allyGuid,"Alliance") end
+        s:tick(.25)
+        add(s)
+        s:event("PLAYER_TARGET_CHANGED")
+        return s
+    end
+    local function personal(s) assert(s.A.save(nil,"blacklist",ally,"",nil,{"other"})) end
+    local function guild(s)
+        local G=s.e.WhowhoPreview.GuildBlacklist
+        assert(G.add(ally,{"griefing"},nil,(G.context()))=="shared")
+    end
+    for _,source in ipairs({"target","nameplate"}) do
+        for name,add in pairs({personal=personal,guild=guild}) do
+            local s=inView(source,add)
+            s:tick(.25)
+            s:tick(100)
+            s:tick(79)
+            check(s.sounds()==0 and not s:live(),"a "..name.." add in view stays quiet at 179 seconds ("..source..")")
+            s:tick(1)
+            check(s.sounds()==1 and s:live(),"a "..name.." add in view alerts when the cooldown ends ("..source..")")
+            for _=1,12 do s:tick(30) end
+            check(s.sounds()==1,"a "..name.." add in view alerts once while still in view ("..source..")")
+        end
+    end
+
+    local s=fresh({guildRows={},guildLive=true})
+    s:add(ally,allyGuid)
+    s:unit("target",ally,allyGuid,"Alliance")
+    s:tick(.25)
+    for _=1,20 do s:tick(30) end
+    check(s.sounds()==1,"a shown alert never re-arms for a player who stays in view")
+
+    s=inView("target",personal)
+    s:tick(10)
+    s.instance("party")
+    s:event("PLAYER_LEAVING_WORLD")
+    s:event("PLAYER_ENTERING_WORLD")
+    s:tick(30)
+    s.instance(nil)
+    s:event("PLAYER_LEAVING_WORLD")
+    s:event("PLAYER_ENTERING_WORLD")
+    for _=1,20 do s:tick(10) end
+    check(s.sounds()==0 and not s:live(),"a sighting carried out of an instance stays quiet after the cooldown")
+
+    s=fresh({guildRows={},guildLive=true})
+    s:add(ally,allyGuid)
+    s:unit("target",ally,allyGuid,"Alliance")
+    s:tick(.25)
+    s:unit("target")
+    s:tick(6)
+    s:unit("target",ally,allyGuid,"Alliance")
+    s:tick(.25)
+    for _=1,12 do s:tick(30) end
+    check(s.sounds()==1,"a return inside the banner cooldown stays quiet for as long as the player is in view")
+
+    s=party({guildRows={},guildLive=true})
+    s:members()
+    assert(s.B.deferNewBlacklist(s:add(hostile,hostileGuid),s.A.store))
+    s:members(hostile)
+    s:wait(5)
+    check(s.sounds()==1,"a join during the new-entry cooldown alerts")
+    s:wait(250)
+    check(s.sounds()==1,"a join alert is not repeated when the new-entry cooldown ends")
+
+    s=fresh({guildRows={},guildLive=true})
+    s:unit("target",ally,allyGuid,"Alliance")
+    s:tick(.25)
+    local saved=assert(s.A.save(nil,"blacklist",ally,"",nil,{"other"}))
+    s:tick(100)
+    assert(s.A.delete(saved))
+    s:tick(100)
+    check(s.sounds()==0 and not s:live(),"a player removed during the cooldown never alerts")
+end
+
 print(("RESULT simulated Blacklist nameplate %d checks passed"):format(count))

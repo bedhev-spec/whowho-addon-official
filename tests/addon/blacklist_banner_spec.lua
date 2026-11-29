@@ -1788,9 +1788,10 @@ do
     s:set("target","New Person","new",true)
     check(not shown(live),"the new entry stays quiet just before three minutes")
     s:tick(.25)
-    check(not shown(live),"deadline expiry does not reopen an active suppressed encounter")
+    check(shown(live) and live.character:GetText()=="New Person",
+        "the new-entry cooldown ending alerts for a player still in view")
     s:set("target",nil,nil,true)
-    s:tick(5)
+    s:tick(40)
     s:set("target","New Person","new",true)
     check(shown(live) and live.character:GetText()=="New Person","editing does not restart the new-entry cooldown")
 end
@@ -3227,8 +3228,11 @@ for _,requireEvent in ipairs({false,true}) do
     if not requireEvent then faction="Horde" end
     e.UnitClass=function() classReads=classReads+1; return nil end
     s:tick(.25)
-    check(classReads==1 and factionReads==2 and not s.observer:GetScript("OnUpdate"),
-        "the quiet target retries the missing field once and stops updating")
+    -- The observer stays on only to wait for the new-entry cooldown to end.
+    local readsAfterRetry=factionReads
+    s:tick(1)
+    check(classReads==1 and readsAfterRetry==2 and factionReads==2,
+        "the quiet target retries the missing field once and stops reading")
     if requireEvent then
         s:tick(1)
         check(factionReads==2 and e.WhowhoAddressBookDB==classOnly,
@@ -3326,7 +3330,7 @@ for _,interruptRetry in ipairs({false,true}) do
         "store replacement during a quiet target revalidation schedules one retry without a cue")
     s:tick(.25)
     local faction=known(A,target).faction
-    check(checks==2 and reads==2 and sounds==0 and not s.observer:GetScript("OnUpdate")
+    check(checks==2 and reads==2 and sounds==0
         and (interruptRetry and not faction or not interruptRetry and faction and faction.value=="Horde"),
         "quiet retry records current evidence once or stops if ownership is interrupted again")
     s:tick(.5)

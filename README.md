@@ -68,7 +68,7 @@ You can add players from either faction. WhoWho can spot an opposing player near
 
 ### How long do blacklist alerts last, and when can they repeat?
 
-The banner stays visible for 8 seconds before fading. After an alert, WhoWho waits at least 30 seconds before alerting on the same player again. Adding a player to your Personal Blacklist, or adding one to the Guild Blacklist yourself, starts a 3-minute cooldown for that player. Once the cooldown ends, WhoWho can alert you the next time it spots them in a new encounter. One exception: if a blacklisted player joins your group or raid during a cooldown, WhoWho alerts you anyway, at most once every 30 seconds per player.
+The banner stays visible for 8 seconds before fading. After an alert, WhoWho waits at least 30 seconds before alerting on the same player again. Adding a player to your Personal Blacklist, or adding one to the Guild Blacklist yourself, starts a 3-minute cooldown for that player. If the player is still in view when the cooldown ends, WhoWho alerts you then; otherwise it alerts you the next time it spots them in a new encounter. One exception: if a blacklisted player joins your group or raid during a cooldown, WhoWho alerts you anyway, at most once every 30 seconds per player.
 
 ### Do blacklist alerts work in dungeons or raids?
 

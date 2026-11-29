@@ -306,18 +306,21 @@ function B.installSightings()
             if not next(names) then cooldowns[scope]=nil end
         end
     end
-    local function onCooldown(region, name, guild)
-        local names=cooldowns[region]
+    -- New-entry deadlines are also kept in scope "n"..region, so an episode can tell them from banner ones.
+    local function onCooldown(region, name, guild, entryOnly)
+        local names=cooldowns[entryOnly and "n"..region or region]
         if not names then return false end
         local function cooling(deadline) return deadline==true or (deadline~=nil and clock<deadline) end
         -- A guild add is saved under its folded name, because the row matches any casing.
         return cooling(names[name]) or guild==true and cooling(names[P.GuildBlacklistName.Key(name)])
     end
-    local function startCooldown(region,name,seconds)
-        local names=cooldowns[region]
-        if not names then names={}; cooldowns[region]=names end
-        local previous=names[name]
-        names[name]=seconds and math.max(type(previous)=="number" and previous or 0,clock+seconds) or true
+    local function startCooldown(region,name,seconds,entry)
+        for _,scope in ipairs({region,entry and "n"..region or nil}) do
+            local names=cooldowns[scope]
+            if not names then names={}; cooldowns[scope]=names end
+            local previous=names[name]
+            names[name]=seconds and math.max(type(previous)=="number" and previous or 0,clock+seconds) or true
+        end
     end
     function B.deferNewBlacklist(record,store,beforeCommit,keepJoins)
         local stamped=advance()
@@ -328,7 +331,7 @@ function B.installSightings()
         if beforeCommit and not beforeCommit() then return false end
         if stamped then pruneCooldowns(false) end
         -- A missing timestamp must not let an idle clock jump expire this entry.
-        startCooldown(record.region,record.fullName,stamped and newEntryCooldown)
+        startCooldown(record.region,record.fullName,stamped and newEntryCooldown,true)
         -- shortcut: a record without a GUID drops every pending join; narrow it if records gain GUIDs.
         if record.guid then party.joins[record.guid]=nil elseif not keepJoins then party.joins={} end
         return true
@@ -371,7 +374,7 @@ function B.installSightings()
             or #queue>0 or trackingPlate() or retrying))
         if world and not needed then
             for _,episode in pairs(episodes) do
-                if episode.absentSince or episode.encounterAbsentSince then needed=true; break end
+                if episode.absentSince or episode.encounterAbsentSince or episode.rearm then needed=true; break end
             end
         end
         if updating==needed then return end
@@ -399,11 +402,11 @@ function B.installSightings()
     local function discard(index,handled)
         local entry=table.remove(queue,index)
         entry.episode.queued=nil
-        if handled then entry.episode.handled,entry.episode.join=true,nil end
+        if handled then entry.episode.handled,entry.episode.join,entry.episode.rearm=true,nil,nil end
         local episode=episodes[entry.sighting.id]
         if episode and same(episode.sighting,entry.sighting) then
             episode.queued=nil
-            if handled then episode.handled,episode.join=true,nil end
+            if handled then episode.handled,episode.join,episode.rearm=true,nil,nil end
         end
     end
     local function deferHidden()
@@ -765,7 +768,13 @@ function B.installSightings()
                 -- stays quiet until all of its sources clear.
                 local carried=same(sighting,suspendedSightings and suspendedSightings[sighting.id])
                 episode={sighting=sighting,handled=carried or onCooldown(region,sighting.name,sighting.guild)}
+                -- A new-entry cooldown that ends while the player is still here lets one banner through.
+                episode.rearm=not carried and episode.handled and onCooldown(region,sighting.name,sighting.guild,true) or nil
                 episodes[sighting.id]=episode
+            end
+            if episode and episode.rearm and same(sighting,episode.sighting)
+                and not onCooldown(region,sighting.name,sighting.guild) then
+                episode.handled,episode.rearm=false,nil
             end
             if candidate.roster and episode and same(sighting,episode.sighting) then
                 party.claim(episode,sighting.guid,clock,onCooldown(region,sighting.name,sighting.guild))
@@ -1037,7 +1046,16 @@ function B.installSightings()
         -- A plate read early does not spend a wait, and can still join the open banner.
         if retryDue or visible and clock-visible.openedAt<=limits.groupWindow and clock>=nextPoll then retryPlates() end
         if rosterDue or retryDue then party.due=true end
-        if pending or expired or groupToPaint or rosterDue or retryDue
+        -- A target alone is never polled: rescan once a quiet episode's new-entry cooldown has ended.
+        local rearmDue
+        if clock>=nextPoll then
+            for _,episode in pairs(episodes) do
+                if episode.rearm and not onCooldown(A.region,episode.sighting.name,episode.sighting.guild) then
+                    rearmDue=true; break
+                end
+            end
+        end
+        if pending or rearmDue or expired or groupToPaint or rosterDue or retryDue
             or ((retry.blocked or visible or previous.mouseover or trackingPlate()) and clock>=nextPoll) then
             sample(resumeTest,nil,groupToPaint,elapsed)
         end
