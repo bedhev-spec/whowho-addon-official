@@ -45,12 +45,16 @@ local function hasObservation(row)
     return row.target==true or row.mouseover==true or row.nameplate==true or row.roster==true
 end
 
-local classes={WARRIOR=true,PALADIN=true,HUNTER=true,ROGUE=true,PRIEST=true,DEATHKNIGHT=true,SHAMAN=true,
-    MAGE=true,WARLOCK=true,MONK=true,DRUID=true,DEMONHUNTER=true,EVOKER=true}
+local classes=P.GuildBlacklist.classes
 local factions={Alliance=true,Horde=true}
+-- Guild players get local ids from this base up, clear of the Personal ids.
+local guildBase=1e9
 
 local function validClass(value) return type(value)=="string" and classes[value]==true end
 local function validFaction(value) return type(value)=="string" and factions[value]==true end
+-- A stored token this build does not know is kept for newer builds but ignored on read.
+local function classOf(row) return validClass(row.class) and row.class or nil end
+local function factionOf(row) return validFaction(row.faction) and row.faction or nil end
 
 local function valid(row,region)
     return type(row)=="table" and stamp(row.id) and row.id>0 and stamp(row.playerId) and row.playerId>0
@@ -86,14 +90,28 @@ function E.init(saved)
         for _,row in pairs(rows) do
             if not valid(row,region) or row.id>=saved.nextId or ids[row.id] then return end
             ids[row.id]=true
-            if not validClass(row.class) then row.class=nil end
-            if not validFaction(row.faction) then row.faction=nil end
             clean[#clean+1]=row
         end
         table.sort(clean,newer)
         trim(clean,now)
         regions[region]=clean
     end
+    -- Only a malformed value is dropped, after every row passed.
+    local used,nextGuild={},stamp(saved.nextGuildId) and saved.nextGuildId>=guildBase and saved.nextGuildId or guildBase
+    for _,rows in pairs(regions) do
+        for _,row in ipairs(rows) do
+            if type(row.class)~="string" or not row.class:find("^%u+$") then row.class=nil end
+            if type(row.faction)~="string" or not row.faction:find("^%a+$") then row.faction=nil end
+            used[row.playerId]=true
+            if row.playerId>=nextGuild then nextGuild=row.playerId+1 end
+        end
+    end
+    if type(saved.guildIds)~="table" then saved.guildIds={} end
+    -- Ids no retained row uses are forgotten; the counter never goes back.
+    for key,id in pairs(saved.guildIds) do
+        if not used[id] or id<guildBase then saved.guildIds[key]=nil end
+    end
+    saved.nextGuildId=nextGuild
     saved.regions=regions
     db=saved
     WhowhoEncounterDB=saved
@@ -126,37 +144,45 @@ end
 -- A known value is never erased; keepOld stops a saved value from replacing a live read.
 local function remember(row,class,faction,keepOld)
     local changed
-    if validClass(class) and row.class~=class and not (keepOld and row.class) then row.class=class; changed=true end
-    if validFaction(faction) and row.faction~=faction and not (keepOld and row.faction) then
+    if validClass(class) and row.class~=class and not (keepOld and classOf(row)) then row.class=class; changed=true end
+    if validFaction(faction) and row.faction~=faction and not (keepOld and factionOf(row)) then
         row.faction=faction; changed=true
     end
     if changed then revision=revision+1 end
 end
 
-local function guildClass(name)
-    local G,N=P.GuildBlacklist,P.GuildBlacklistName
-    if not (G and N) then return end
-    local key=N.Key(name)
-    for _,entry in ipairs(G.list()) do
-        if N.Key(entry.name)==key then return entry.class end
-    end
-end
-
--- Fills what the saved entry or the Guild Blacklist row knows and the row still lacks.
+-- Fills what the saved entry knows and the row still lacks.
 local function fill(row)
     if row.class and row.faction then return end
     local saved=savedForRow(row,true)
     local known=saved and saved.lastKnown
     remember(row,known and known.class and known.class.value,known and known.faction and known.faction.value,true)
-    if not row.class then remember(row,guildClass(row.name),nil,true) end
+end
+
+-- A stable local id per guild-listed player: region, folded name and GUID, from the guild range.
+local function guildPlayerId(region,name,guid)
+    local folded=P.GuildBlacklistName.Key(name)
+    if not folded then return end
+    local key=("%.0f:%d:%s%d:%s"):format(region,#folded,folded,#guid,guid)
+    local id=db.guildIds[key]
+    if id then return id end
+    id=db.nextGuildId
+    if id+1<=id then return end
+    db.guildIds[key],db.nextGuildId=id,id+1
+    return id
 end
 
 function E.start(sighting,region,now)
     if not db or region~=A.region or not stamp(now) then return end
     local id=db.nextId
     if id+1<=id or not stamp(id+1) then return end
+    local playerId=sighting.id
+    if sighting.guild then
+        playerId=guildPlayerId(region,sighting.name,sighting.guid)
+        if not playerId then return end
+    end
     db.nextId=id+1
-    local row={id=id,playerId=sighting.id,region=region,name=sighting.name,guid=sighting.guid,
+    local row={id=id,playerId=playerId,region=region,name=sighting.name,guid=sighting.guid,
         startedAt=now,lastObservedAt=now}
     active[id]=row
     local latest
@@ -422,7 +448,7 @@ function E.knownFor(row)
     local saved,ok=savedForRow(row,true)
     if not ok then return end
     local known=saved and saved.lastKnown
-    local class=known and known.class or row.class and {value=row.class}
-    local faction=known and known.faction or row.faction and {value=row.faction}
+    local class=known and known.class or classOf(row) and {value=row.class}
+    local faction=known and known.faction or factionOf(row) and {value=row.faction}
     if class or faction then return {class=class,faction=faction} end
 end

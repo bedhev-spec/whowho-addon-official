@@ -58,7 +58,7 @@ Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber u
 
 WhoWho can spot players you target or mouse over. It also checks for blacklist matches automatically when your party or raid roster changes. Turn on **Use visible player nameplates** under **Settings → General → World sightings** to also use the nameplates that Forever makes readable.
 
-For each banner, WhoWho checks your **Personal Blacklist** first. If there is no personal match, it checks the **Guild Blacklist** for your current guild.
+For each banner, WhoWho checks your **Personal Blacklist** first. If there is no personal match, it checks the **Guild Blacklist** for your current guild. A match from either list is recorded in **Encounters**.
 
 For a saved Friend, **Check status** can also look for them in your current party or raid.
 
