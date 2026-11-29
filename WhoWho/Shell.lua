@@ -468,7 +468,7 @@ function S.SetSection(section)
     S.section=section; S.compactDetail=false; S.revealSaved=false; S.savedOutside=false
     S.switchingPage=true
     S.searchBox:SetText(filters.query or "")
-    S.switchingPage=false
+    S.switchingPage=false; S.lastQuery=fieldText(S.searchBox)
     S.offset=filters.offset or 0
     S.Select(filters.selected)
     if section=="guildBlacklist" then requestGuildSync() end
@@ -769,10 +769,14 @@ function S.Create()
         S.guildPeers=placeLabel(list,"",24,-64,"meta",C.muted)
         S.guildPeers:Hide()
     end
-    S.searchBox=edit(list,310,36); S.searchBox:SetPoint("TOPLEFT",24,-78)
+    S.searchBox=edit(list,310,36); S.searchBox:SetPoint("TOPLEFT",24,-78); S.lastQuery=""
     S.searchBox:SetScript("OnTextChanged",function(self)
         if S.searchLabel then S.searchLabel:SetShown(fieldText(self)=="" and not self:HasFocus()) end
         if S.switchingPage then return end
+        -- The client refires this script during layout without a text change; that must not reset scroll.
+        local query=fieldText(self)
+        if query==S.lastQuery then return end
+        S.lastQuery=query
         S.offset=0; S.revealSaved=false; S.savedOutside=false; S.Refresh()
     end)
     S.searchBox:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
