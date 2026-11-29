@@ -493,8 +493,24 @@ function S.OpenEncounter(episode,ownsBanner)
     S.SetSection("encounters")
     if S.section=="encounters" and ownsBanner() then S.encounters:Refresh(id,episode,owns) end
 end
+local function openEncounterGuildEntry(row,ownsSelection)
+    local ledger=P.manual.encounterLedger
+    local key=P.GuildBlacklistName.Key(row.name)
+    if not key or not ledger.guildReasonIds(row) or not ownsSelection() or S.scrim:IsShown() then return end
+    S.SetSection("guildBlacklist")
+    if not ownsSelection() or S.section~="guildBlacklist" or S.scrim:IsShown() or not ledger.guildReasonIds(row) then return end
+    for _,record in ipairs((guildRecords())) do
+        if record.searchKey==key then
+            S.revealReason="Entry outside current results"
+            S.revealSaved,S.savedOutside,S.compactDetail=true,false,true
+            S.Select(record)
+            return
+        end
+    end
+end
 local function openEncounterBlacklist(row,ownsSelection)
     local ledger=P.manual.encounterLedger
+    if row.playerId>=1e9 then return openEncounterGuildEntry(row,ownsSelection) end
     if not ledger.blacklistRecord(row) or not ownsSelection() or S.scrim:IsShown() then return end
     S.SetSection("blacklist")
     local record=ledger.blacklistRecord(row)

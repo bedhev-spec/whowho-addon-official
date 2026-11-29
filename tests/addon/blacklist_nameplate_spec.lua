@@ -150,8 +150,8 @@ for _,source in ipairs({"target","mouseover","nameplate","party","raid"}) do
     check(s:live() and live.character:GetText()==ally and live.reasons:GetText()=="Guild Blacklist · Griefing"
         and s.sounds()==1,source.." uses a guild-only match and shows its source and reasons")
     s:unit("target",ally,allyGuid,"Alliance")
-    check(s.sounds()==1 and not live.more:IsShown() and #s:groups()==0,
-        source.." deduplicates and keeps guild-only alerts out of personal history")
+    check(s.sounds()==1 and not live.more:IsShown() and #s:groups()==1 and s:groups()[1].count==1,
+        source.." deduplicates and records the guild-only match as one encounter")
 end
 
 do

@@ -21,6 +21,8 @@ local classes = {
     WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true, SHAMAN=true,
     MAGE=true, WARLOCK=true, DRUID=true,
 }
+-- The Forever classes; the encounter ledger reuses this list.
+G.classes = classes
 local installed, inWorld, registered, storageReady, chatRestricted
 local state, status, generation, eventVersion = nil, "unavailable", 0, 0
 local db, scopeCount, checking, settling, lastMembershipKey
@@ -587,7 +589,11 @@ function G.bannerLookup(region)
         if not owns() then return end
         local identity=N.Key(name)
         local entry=current.data.rows[identity]
-        if entry then return key..":"..identity, A.reasonText(entry.reasonIds," · ") end
+        if entry then
+            local ids={}
+            for index,reason in ipairs(entry.reasonIds or {}) do ids[index]=reason end
+            return key..":"..identity, A.reasonText(entry.reasonIds," · "), ids
+        end
     end, owns
 end
 

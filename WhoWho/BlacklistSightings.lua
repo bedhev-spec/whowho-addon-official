@@ -64,15 +64,15 @@ local function readSighting(token, source, store, region, sampled, metadata, own
         if metadata.guildUnavailable and prior and prior.guild and prior.name==name and prior.guid==guid then return end
         return false,nil,false
     end
-    if sighting.guild then return sighting,nil,false end
     local repeated=same(sighting,sampled)
     if repeated and (not sampled.incomplete or not (retry or metadata.requested[token])) then return sighting end
     local ownedFields=repeated and known and known.guid==guid and known or nil
     if ownedFields and ownedFields.class and ownedFields.faction then return sighting,nil,sighting end
     local evidence,changed,waitingForClock=A.captureBlacklistMetadata(token,store,region,name,guid,source,owns,ownedFields)
     if not changed then
-        sighting.incomplete=true
-        sighting.retry=not repeated and metadata.retried~="cancelled" and (evidence~=nil or waitingForClock)
+        -- A guild match has no saved entry to settle it: it is complete once both fields are read.
+        sighting.incomplete=not (sighting.guild and evidence and evidence.class and evidence.faction) or nil
+        sighting.retry=sighting.incomplete and not repeated and metadata.retried~="cancelled" and (evidence~=nil or waitingForClock)
         return sighting,evidence,sighting
     end
 end
@@ -637,7 +637,7 @@ function B.installSightings()
         local observedAt
         for _,unit in ipairs(units) do
             local sighting=unit.sighting
-            if sighting and not sighting.guild and not conflicts[sighting.id] and recording and needsTimestamp(sighting) then
+            if sighting and not conflicts[sighting.id] and recording and needsTimestamp(sighting) then
                 observedAt=ledger.now()
                 break
             end
@@ -648,7 +648,7 @@ function B.installSightings()
             if sighting and conflicts[sighting.id] then unit.sighting=nil
             elseif sighting and ownsScan() then
                 local needsTime=needsTimestamp(sighting)
-                unit.place=not sighting.guild and recording and (needsTime and observedAt~=nil
+                unit.place=recording and (needsTime and observedAt~=nil
                     or not needsTime and (clockAvailable or inUpdate))
                 if unit.place and not zoneRead then
                     zoneRead=true
@@ -718,8 +718,11 @@ function B.installSightings()
                     if not candidate.group or unit.group=="Raid" then candidate.group=unit.group end
                 end
                 if unit.evidence then
-                    observations[#observations+1]={id=sighting.id,evidence=unit.evidence,
-                        owns=(plate or unit.roster) and function() return verifyUnit(unit,sighting) end or nil}
+                    -- A guild match's read only feeds its encounter; it is never saved.
+                    if not sighting.guild then
+                        observations[#observations+1]={id=sighting.id,evidence=unit.evidence,
+                            owns=(plate or unit.roster) and function() return verifyUnit(unit,sighting) end or nil}
+                    end
                     for _,field in ipairs({"class","faction"}) do
                         local value=unit.evidence[field]
                         if value then
@@ -806,7 +809,8 @@ function B.installSightings()
                     local encounter=episode.encounter
                     if encounter then
                         encounter.key=ledger.observe(encounter.id,candidate.target,candidate.mouseover,
-                            clock-episode.startedClock,zone,candidate.group,candidate.nameplate,candidate.roster) or encounter.key
+                            clock-episode.startedClock,zone,candidate.group,candidate.nameplate,candidate.roster,candidate.class or nil,
+                            candidate.faction or nil) or encounter.key
                         -- Keep this physical episode's ID through grace expiry.
                         local entry=episode.queued
                         if entry and entry.episode==episode and not entry.encounter then entry.encounter=encounter end
