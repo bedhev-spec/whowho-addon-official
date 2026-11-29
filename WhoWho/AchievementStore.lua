@@ -8,6 +8,11 @@ local function positiveInteger(value)
     return type(value) == "number" and value >= 1 and value % 1 == 0
 end
 
+-- Same test as the encounter ledger's stamp: a finite whole number of seconds, 0 or more.
+local function timestamp(value)
+    return type(value) == "number" and value >= 0 and value < math.huge and value % 1 == 0
+end
+
 local function count(set)
     local n = 0
     for _ in pairs(set) do n = n + 1 end
@@ -50,7 +55,7 @@ function S.open(saved)
     end
     -- True only when newly earned; an existing row is never written over.
     function store.earn(region, id, at)
-        if type(id) ~= "string" or type(at) ~= "number" or at ~= at then return false end
+        if type(id) ~= "string" or not timestamp(at) then return false end
         local b = bucket(region, true)
         if not b or b.earned[id] ~= nil then return false end
         b.earned[id] = {at=at, announced=false}

@@ -57,6 +57,15 @@ for i,row in ipairs(C.list) do
     end
 end
 
+-- Pending rows: signal and target.
+local SIGNAL={["friend.small-world"]="friendZones",["friend.fellowship"]="groupRoster",["friend.around-azeroth"]="friendZones",
+    ["friend.what-are-the-odds"]="friendZones",["blacklist.nothing-personal"]="duels",["blacklist.complicated"]="history",
+    ["blacklist.fool-me-twice"]="history"}
+for id in pairs(PENDING) do
+    check(C.byId[id].pending==SIGNAL[id],id.." signal "..SIGNAL[id])
+    check(C.byId[id].target==(id=="friend.around-azeroth" and 5 or 1),id.." pending target")
+end
+
 -- Target literals of the design.
 local TARGET={["class.reunion"]=9,["friend.booked-solid"]=25,["friend.trinity"]=3,["friend.hello-stranger"]=1,
     ["blacklist.taking-names"]=1,["blacklist.little-black-book"]=10,["blacklist.everywhere"]=5,["blacklist.most-wanted"]=5,

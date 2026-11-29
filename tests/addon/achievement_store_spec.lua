@@ -77,12 +77,20 @@ check(not store.usable(nil) and store.earn(nil,"x",10)==false,"nil region unusab
 check(next(saved.regions)==nil,"unusable regions create no bucket")
 check(store.usable(1) and store.usable(3),"positive integers are usable")
 
+-- Read-only calls on an unseen region create no bucket.
+check(not store.isEarned(7,"x") and store.keyCount(7,"x")==0 and #store.unannounced(7,{"x"})==0 and not store.markAnnounced(7,"x"),"reads on an unseen region")
+check(saved.regions[7]==nil and next(saved.regions)==nil,"reads create no bucket")
+
 -- Earn once.
 check(store.earn(3,"a.one",1000)==true,"first earn")
 check(store.isEarned(3,"a.one") and not store.isEarned(3,"a.two") and not store.isEarned(4,"a.one"),"earned in region 3 only")
 check(saved.regions[3].earned["a.one"].at==1000 and saved.regions[3].earned["a.one"].announced==false,"row holds time and announced=false")
 check(store.earn(3,"a.one",2000)==false and saved.regions[3].earned["a.one"].at==1000,"second earn changes nothing")
 check(store.earn(3,nil,5)==false and store.earn(3,7,5)==false and store.earn(3,"a.bad","now")==false and store.earn(3,"a.nan",0/0)==false,"bad id or time never earns")
+for _,at in ipairs({math.huge,-math.huge,-1,1.5}) do
+    check(store.earn(3,"a.time",at)==false and not store.isEarned(3,"a.time"),"time "..tostring(at).." never earns")
+end
+check(store.earn(3,"a.zero",0)==true and saved.regions[3].earned["a.zero"].at==0,"time 0 earns")
 check(store.earn(4,"a.one",3000) and saved.regions[4].earned["a.one"].at==3000,"regions are separate")
 
 -- Announce.

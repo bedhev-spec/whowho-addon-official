@@ -145,11 +145,17 @@ check(not counted({fullName="nil"}),"missing name gives no credit")
 check(not counted({region=4}),"other region gives no credit")
 check(not counted({region="nil"}),"missing region gives no credit")
 check(not counted({membership="other"}),"unknown membership gives no credit")
+sum=R.summarize(fakeStore({rec({membership="other"})}),3)
+check(sum.friends==0 and sum.blacklist==0 and sum.classCount==0 and sum.roleCount==0,"unknown membership is neither friend nor blacklist")
 sum=R.summarize(fakeStore({rec({membership="blacklist"})}),3)
 check(sum.blacklist==1 and sum.friends==0 and sum.classCount==0 and sum.roleCount==0,"blacklist entry gives no class or role")
 sum=R.summarize(fakeStore({rec({lastKnown="bad"}),rec({lastKnown={class="MAGE"}}),rec({lastKnown={class={value=7}}}),
     rec({lastKnown={class={value="MAGE"}},role="BOSS"}),"junk"}),3)
 check(sum.friends==4 and sum.classCount==1 and sum.roleCount==1,"unreadable class and role shapes are skipped")
+for _,token in ipairs({"DPS","NONE","tank","DAMAGER "}) do
+    sum=R.summarize(fakeStore({rec({role=token,lastKnown="nil"})}),3)
+    check(sum.friends==1 and sum.roleCount==0 and not earned("friend.tank",sum) and not earned("friend.dps",sum),"role token "..token.." gives no credit")
+end
 check(R.summarize({eachActive=function() return nil,"invalid_region" end},3)==nil,"failed pass gives no summary")
 check(R.summarize({eachActive=function(_,fn) fn(rec({})) return false end},3)==nil,"stopped pass gives no summary")
 
