@@ -30,9 +30,9 @@ end
 
 -- Binds the engine to its saved table and region. Returns the table for the global (nil without
 -- a table to keep). The engine stays off for a bad region, an unreadable save or a bad bucket.
--- Returns false, changing nothing, when called from the listener.
+-- Called from the listener it changes nothing and returns the table it was given.
 function E.init(options)
-    if emitting then return false end
+    if emitting then return type(options) == "table" and options.saved or nil end
     store, region, regionNow, clock = nil, nil, nil, nil
     progress, queue, listener, emitting = {}, {}, nil, false
     buildIndex()

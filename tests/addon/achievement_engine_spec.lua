@@ -225,19 +225,78 @@ end
 -- listen and init are refused while the emit loop runs; the loop goes on with the same listener.
 do
     local _,E,saved,_,_,got=boot()
-    local refused={}
+    local refused,passed={},{version=1,regions={}}
     local other=function() error("replacement listener must not run") end
     E.listen(function(id)
         got[#got+1]=id
         refused[#refused+1]=E.listen(other)
-        refused[#refused+1]=E.init{saved={version=1,regions={}},region=3,regionNow=function() return 3 end,now=function() return 1 end}
+        refused[#refused+1]=E.init{saved=passed,region=3,regionNow=function() return 3 end,now=function() return 1 end}
     end)
     E.reportAll({fact("load"),fact("testSound")})
     check(list(got)=="whowho.thanks,whowho.test-sound","the running loop delivers every id to its own listener")
-    check(#refused==4 and refused[1]==false and refused[2]==false and refused[3]==false and refused[4]==false,"listen and init are refused from the listener")
+    check(#refused==4 and refused[1]==false and refused[3]==false,"listen is refused from the listener")
+    check(refused[2]==passed and refused[4]==passed,"init from the listener gives back the table it was passed, never false")
+    check(next(passed.regions)==nil and passed.version==1,"the table passed to a refused init is untouched")
     E.report(fact("palette"))
     check(got[#got]=="whowho.true-colors" and saved.regions[3].earned["whowho.true-colors"],"the engine still works on the same save")
     check(E.listen(function() end)==true,"listen works again outside the loop")
+end
+
+-- init rebinds everything: a later init with an unusable save leaves the engine off.
+do
+    local _,E,saved,_,store,got=boot()
+    listen(E,got)
+    friend(store)
+    E.report(fact("roster",{store=store}))
+    check(E.state("friend.booked-solid")=="progress","progress before the second init")
+    local bad={version=2,regions={}}
+    local out=E.init{saved=bad,region=3,regionNow=function() return 3 end,now=function() return 1 end}
+    check(out==bad,"second init returns the unusable table")
+    E.report(fact("testSound"))
+    check(saved.regions[3].earned["whowho.test-sound"]==nil,"no writes through the first store")
+    check(E.state("whowho.thanks")=="locked" and not E.markAnnounced("whowho.thanks"),"state and markAnnounced are off")
+    local later={}
+    E.listen(function(id) later[#later+1]=id end)
+    check(#later==0 and #got==1,"listen replays nothing")
+    -- A good second init forgets the previous progress.
+    local fresh={version=1,regions={}}
+    check(E.init{saved=fresh,region=3,regionNow=function() return 3 end,now=function() return 1 end}==fresh,"good init returns its table")
+    check(E.state("friend.booked-solid")=="locked","init resets in-memory progress")
+end
+
+-- listen refuses a non-function and keeps the listener it has.
+do
+    local _,E,_,_,_,got=boot()
+    listen(E,got)
+    check(E.listen("x")==false and E.listen(nil)==false and E.listen({})==false,"listen refuses a non-function")
+    E.report(fact("load"))
+    check(list(got)=="whowho.thanks","the earlier listener still gets the next id")
+end
+
+-- An init without a usable clock or region read leaves the engine off, whatever the save holds.
+do
+    for _,missing in ipairs({"regionNow","now"}) do
+        local _,E=boot()
+        local saved={version=1,regions={[3]={earned={["whowho.thanks"]={at=5,announced=false}},keys={}}}}
+        local options={saved=saved,region=3,regionNow=function() return 3 end,now=function() return 1 end}
+        options[missing]="not a function"
+        check(E.init(options)==saved,"init without "..missing.." returns the table")
+        local got={}
+        E.listen(function(id) got[#got+1]=id end)
+        check(#got==0 and not E.markAnnounced("whowho.thanks") and E.state("whowho.thanks")=="locked","init with a bad "..missing.." is off")
+    end
+end
+
+-- The clock and the region are read once per report, however many facts it holds.
+do
+    local _,E,saved=boot()
+    local regionReads,clockReads=0,0
+    E.init{saved=saved,region=3,regionNow=function() regionReads=regionReads+1 return 3 end,
+        now=function() clockReads=clockReads+1 return 2000+clockReads end}
+    E.reportAll({fact("load"),fact("testSound"),fact("palette")})
+    check(regionReads==1 and clockReads==1,"one region read and one clock read per report")
+    local e=saved.regions[3].earned
+    check(e["whowho.thanks"].at==2001 and e["whowho.test-sound"].at==2001 and e["whowho.true-colors"].at==2001,"every fact of a report shares one time")
 end
 
 -- Errors never reach the caller and never stop later reports.
