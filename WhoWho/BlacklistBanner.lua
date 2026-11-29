@@ -115,6 +115,7 @@ local function arrange(frame,owns)
     y=math.max(-maxY,math.min(maxY,y))
     -- The content zooms around the clamped center without moving the input frame.
     frame.pulseLimit=math.max(1,math.min((width-2*math.abs(x))/bannerWidth,(height-2*math.abs(y))/bannerHeight))
+    if dragging==frame then return end
     frame:ClearAllPoints()
     frame:SetPoint("CENTER",UIParent,"CENTER",x,y)
 end
@@ -134,7 +135,7 @@ local function dragAllowed()
 end
 
 local function stopDrag(frame, save)
-    if not dragging then return end
+    if dragging~=frame then return end
     dragging=false
     local stopped=pcall(frame.StopMovingOrSizing,frame)
     if save and stopped then
@@ -143,6 +144,14 @@ local function stopDrag(frame, save)
         if x and rootX then P.db.bannerPosition=B.savedPosition({x=x-rootX,y=y-rootY}) end
     end
     arrange(frame)
+end
+
+local function startDrag(frame)
+    -- A drag that outlived its hidden frame must not block this one.
+    if dragging and dragging~=frame and not dragging:IsVisible() then stopDrag(dragging,false) end
+    if dragging or not dragAllowed() or not pcall(frame.StartMoving,frame) then return end
+    dragging=frame
+    if frame.transition then frame.content:SetScale(1) end
 end
 
 local function testChanged()
@@ -221,7 +230,7 @@ local function startTestTimer(frame)
     local age=0
     local pending=true
     local function update(self,elapsed)
-        if dragging or self:GetScript("OnUpdate")~=update then return end
+        if dragging==self or self:GetScript("OnUpdate")~=update then return end
         age=age+elapsed
         local alpha=B.alphaAt(age)
         if alpha==0 then self:Hide(); return end
@@ -239,15 +248,19 @@ local function startTestTimer(frame)
     end
 end
 
-local function installEncounterClick(frame)
+-- The live banner takes the mouse while visible: left-drag moves it, Ctrl + left click opens the encounter.
+local function installLiveMouse(frame)
     local A=P.manual
-    frame:EnableMouse(false)
-    if A.nativeRead.read(frame.RegisterEvent,frame,"MODIFIER_STATE_CHANGED")~=true then return end
     local read=A.nativeRead.read
+    local click=read(frame.RegisterEvent,frame,"MODIFIER_STATE_CHANGED")==true
     local encounter, pressed, enabled, binding=nil,nil,false,0
+    pcall(function()
+        frame:SetMovable(true)
+        frame:SetClampedToScreen(true)
+        frame:RegisterForDrag("LeftButton")
+    end)
     local function sync()
-        local control=encounter and frame:IsVisible() and read(IsControlKeyDown)==true
-        local wanted=control==true and not not frame:IsVisible() and encounter~=nil
+        local wanted=not not frame:IsVisible()
         if wanted~=enabled then enabled=wanted; frame:EnableMouse(wanted) end
         if not wanted then pressed=nil end
     end
@@ -257,12 +270,18 @@ local function installEncounterClick(frame)
         encounter=owner
         sync()
     end
-    frame:SetScript("OnEvent",sync)
     frame:SetScript("OnShow",sync)
-    frame:SetScript("OnHide",sync)
+    frame:SetScript("OnHide",function(self) stopDrag(self,false); sync() end)
     frame:SetScript("OnLeave",function() pressed=nil end)
+    frame:SetScript("OnDragStart",function(self) pressed=nil; startDrag(self) end)
+    frame:SetScript("OnDragStop",function(self) stopDrag(self,true) end)
+    if not click then return end
+    -- Releasing Ctrl cancels a pending click.
+    frame:SetScript("OnEvent",function() if read(IsControlKeyDown)~=true then pressed=nil end end)
     frame:SetScript("OnMouseDown",function(self,button)
-        if A.text(button)=="LeftButton" then pressed=enabled and binding or nil end
+        if A.text(button)=="LeftButton" then
+            pressed=enabled and encounter and read(IsControlKeyDown)==true and binding or nil
+        end
     end)
     frame:SetScript("OnMouseUp",function(self,button)
         if A.text(button)~="LeftButton" then return end
@@ -322,16 +341,11 @@ local function frameForTest(isTest)
     frame:SetFrameStrata("FULLSCREEN_DIALOG")
     styleBanner(frame,true)
     if isTest then
-        frame:SetScript("OnDragStart",function(self)
-            if not dragging and dragAllowed() then
-                dragging=pcall(self.StartMoving,self)
-                if dragging and self.transition then self.content:SetScale(1) end
-            end
-        end)
+        frame:SetScript("OnDragStart",startDrag)
         frame:SetScript("OnDragStop",function(self) stopDrag(self,true) end)
         frame:SetScript("OnHide",testHidden)
     else
-        installEncounterClick(frame)
+        installLiveMouse(frame)
     end
     return frame
 end
@@ -438,5 +452,5 @@ end
 
 function B.resize()
     if live and live:IsShown() then resizeBanner(live) end
-    if B.testShown() and not dragging then resizeBanner(test) end
+    if B.testShown() and dragging~=test then resizeBanner(test) end
 end
