@@ -107,12 +107,8 @@ function S.ArrangeRoster()
             end
         end
     end
-    local glyphsChanged=false
-    for _,row in ipairs(S.rows) do
-        if row.arrangedStatusGlyph~=row.statusIcon:IsShown() then glyphsChanged=true; break end
-    end
     if width==arrangedWidth and cramped==arrangedStacked and favoriteInset==arrangedFavoriteInset
-        and S.section==arrangedSection and not glyphsChanged then
+        and S.section==arrangedSection then
         return cramped,compactCount
     end
     arrangedWidth,arrangedStacked,arrangedFavoriteInset=width,cramped,favoriteInset
@@ -138,13 +134,8 @@ function S.ArrangeRoster()
         row.role:SetShown(true)
         row.status:ClearAllPoints()
         local presenceY=cramped and -24 or 0
-        local hasGlyph=row.statusIcon:IsShown()
-        row.arrangedStatusGlyph=hasGlyph
-        local glyphSpace=20+(cramped and 3 or 2)
-        row.status:SetPoint("LEFT",(cramped and 45 or presenceX+4)-(hasGlyph and 0 or glyphSpace),presenceY)
+        row.status:SetPoint("LEFT",(cramped and 45 or presenceX+4)-(cramped and 23 or 22),presenceY)
         row.status:SetPoint("RIGHT",row.inviteButton,"LEFT",-16,presenceY)
-        row.statusIcon:ClearAllPoints()
-        row.statusIcon:SetPoint("RIGHT",row.status,"LEFT",cramped and -3 or -2,0)
         P.Type(row.status,cramped and "meta" or "body")
     end
     return cramped,compactCount
@@ -212,7 +203,7 @@ local function arrangeManualDetail(d,width,nameY,nameHeight,nameWidth)
             math.ceil(d.attemptLabel:GetUnboundedStringWidth())+10,math.ceil(d.heading:GetUnboundedStringWidth())+10)
         local valueWidth=width-valueX+25
         at(d.heading,25,y+4)
-        at(d.current,valueX+(d.statusIcon:IsShown() and 24 or 0),y-2)
+        at(d.current,valueX,y-2)
         y=y+26
         d.observation:SetWidth(valueWidth); d.observation:SetWordWrap(true)
         at(d.observationLabel,25,y+1); at(d.observation,valueX,y)

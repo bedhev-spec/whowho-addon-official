@@ -354,6 +354,7 @@ WhowhoPreview.localeFr = {
     ["Class found locally."] = "Classe trouvée localement.",
     ["Class found through Who."] = "Classe trouvée via Who.",
     ["Who result has no class."] = "Le résultat Who n'indique aucune classe.",
+    ["Seen nearby in the last 5 minutes."] = "Aperçu à proximité il y a moins de 5 minutes.",
     ["Who is cooling down. Try again shortly."] = "Who est en attente. Réessayez bientôt.",
     ["Who check unavailable."] = "Vérification Who indisponible.",
     ["Who is unavailable during combat."] = "Who est indisponible en combat.",

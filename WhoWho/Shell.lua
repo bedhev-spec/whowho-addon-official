@@ -243,8 +243,8 @@ local function renderRecord(record, resetScroll)
         d.affiliation:SetShown(affiliation~=nil)
     end
     if not record then
-        rows.BindPresenceHover(d.statusHover,d.statusIcon,d.current,nil,nil)
-        d.name:SetText(L("Select a record")); colorName(d.name,nil); d.meta:SetText(""); d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide(); d.statusIcon:Hide()
+        rows.BindPresenceHover(d.statusHover,d.current,nil)
+        d.name:SetText(L("Select a record")); colorName(d.name,nil); d.meta:SetText(""); d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
         if blacklist and not guild then renderBlacklistLastSeen(nil) end
     else
         local class=roster.DisplayClass(record,blacklist and not guild)
@@ -264,8 +264,8 @@ local function renderRecord(record, resetScroll)
                 else reasons=L("Edit to choose a valid reason.") end
             end
             d.reasons:SetText(reasons)
-            d.icon:Hide(); d.statusIcon:Hide()
-            rows.BindPresenceHover(d.statusHover,d.statusIcon,d.current,nil,nil)
+            d.icon:Hide()
+            rows.BindPresenceHover(d.statusHover,d.current,nil)
             if not guild then renderBlacklistLastSeen(record) end
             return
         end
@@ -274,12 +274,10 @@ local function renderRecord(record, resetScroll)
         observation=observation and P.FormatDate(observation) or L("No observation")
         d.observationLabel:SetText(L("Last seen"))
         local attempt=P.FormatDate(L(record.attempt or "Not checked"))
-        local color,glyph=rows.PresenceStyle(record,state)
+        local color=rows.PresenceColor(record,state,caption)
         d.current:SetText(L(caption))
         d.current:SetTextColor(unpack(color)); d.observation:SetText(observation); d.attempt:SetText(draft and L("Edit to add the full name.") or attempt)
-        if glyph then P.SetGlyph(d.statusIcon,glyph,state=="Online" and C.online or C.muted) end
-        d.statusIcon:SetShown(glyph~=nil)
-        rows.BindPresenceHover(d.statusHover,d.statusIcon,d.current,record,glyph)
+        rows.BindPresenceHover(d.statusHover,d.current,record)
         P.ShowRoleIcon(d.icon,record.role)
     end
 end
@@ -871,15 +869,13 @@ function S.Create()
         bar:Hide(); d.noteView.scrollbar=bar
     end
     d.heading=placeLabel(details,"Presence",25,-177,"small",C.muted)
-    d.statusIcon=P.Glyph(details,"unknown",20,C.muted); d.statusIcon:Hide()
     do
-        d.statusHover=CreateFrame("Frame",nil,details); d.statusHover:SetSize(28,28); d.statusHover:SetPoint("CENTER",d.statusIcon,"CENTER"); d.statusHover:EnableMouse(true)
+        d.statusHover=CreateFrame("Frame",nil,details); d.statusHover:EnableMouse(true)
         d.statusHover:SetScript("OnEnter",function(self) local hint=S.selected and rows.PresenceHint(S.selected); if hint and not rosterPointerBlocked() then P.ShowTooltip(self,hint) end end)
         d.statusHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     end
     d.current=placeLabel(details,"",49,-215,"body",C.body)
     d.current:SetHeight(24); d.current:SetJustifyV("MIDDLE")
-    d.statusIcon:SetPoint("RIGHT",d.current,"LEFT",-4,0)
     d.observationLabel=placeLabel(details,"Last seen",25,-248,"small",C.muted)
     d.observation=placeLabel(details,"",116,-247,"body",C.body)
     d.attemptLabel=placeLabel(details,"Last check",25,-274,"small",C.muted)

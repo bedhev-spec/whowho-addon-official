@@ -309,7 +309,7 @@ assert(p9.manual.save(nil,"blacklist","Joan North","Private note",nil,{"spam","o
 S9.SetSection("blacklist"); row=S9.rows[1]
 check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising, Other" and row.meta:GetText()=="",
     "compact Blacklist lists the saved reasons beneath the name")
-check(not row.classMarker:IsShown() and not row.status:IsShown() and not row.statusIcon:IsShown()
+check(not row.classMarker:IsShown() and not row.status:IsShown()
     and not row.statusHover:IsShown() and not S9.columnPresence:IsShown(),
     "compact Blacklist omits unsupported class and presence labels")
 check(22+row.note:GetWidth()+8==row:GetWidth()+inviteX-row.inviteButton:GetWidth(),

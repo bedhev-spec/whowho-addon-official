@@ -42,6 +42,7 @@ end,{language="enUS",position={point="TOP",relativePoint="TOP",x=14,y=-22}},{484
 assert(calls==1 and e.WhowhoPreviewDB.language==nil)
 assert(p.L("Settings")=="Paramètres")
 assert(p.RosterRows.ClassName("SHAMAN")=="Chaman" and p.RosterRows.ClassName(nil)==p.L("Class unknown"))
+assert(p.L("Seen nearby in the last 5 minutes.")=="Aperçu à proximité il y a moins de 5 minutes.")
 assert(p.L("Untranslated format %s","100% ready")=="Untranslated format 100% ready")
 e.GetLocale=function() error("the UI must retain its startup locale") end
 
