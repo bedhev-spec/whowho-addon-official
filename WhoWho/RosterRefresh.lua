@@ -318,10 +318,13 @@ function refresh.apply(item, rawRecord, context)
         item.presenceReport = {kind=manual.kind or "listed", online=manual.online, source=manual.source, at=manual.at}
         return
     end
-    if item.presence or item.presenceReport or (item.attempt and not item.attemptObserved) then return end
+    local held = item.presenceReport
+    if item.presence or (item.attempt and not item.attemptObserved and not held) then return end
     for _, source in ipairs({"Guild", "Recent Allies"}) do
         local report = reports[source]
-        if validRelog(report, item, rawRecord, context) then
+        -- Newest wins: an attached report yields only to a relog report timed after it.
+        if validRelog(report, item, rawRecord, context)
+            and (not held or (type(held.at) == "number" and type(report.at) == "number" and report.at > held.at)) then
             item.presenceReport = {kind="listed", online=report.online, source=source, at=report.at}
             return
         end

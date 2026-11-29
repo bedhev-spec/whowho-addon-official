@@ -204,6 +204,37 @@ do
     check(not r2.presence and caption(p2,r2)=="Seen online" and r2.onlineAt==200,"expired plate keeps Seen online over an older Offline report")
 end
 
+-- A relog report newer than an attached Check status report replaces it; an older one does not.
+do
+    local db4,ids4=seed(1)
+    local p4,s4,_,t4,c4=setup(db4)
+    local A4=p4.manual
+    t4.rows={member(1,false)}
+    c4.time=100
+    A4.targetCheck.check(A4.store.get(ids4[1]))
+    check(caption(p4,row(p4,ids4[1]))=="Offline","Guild check Offline shows Offline")
+    c4.time=200
+    chat(s4,1)
+    check(caption(p4,row(p4,ids4[1]))=="Seen online","chat after a Guild check shows Seen online")
+    c4.time=300
+    A4.relogRefresh.attempt("Guild",function() return true end)
+    local r5=row(p4,ids4[1])
+    check(caption(p4,r5)=="Offline" and r5.presenceReport and r5.presenceReport.at==300,"a newer relog Offline report replaces the older Guild check")
+end
+do
+    local db5,ids5=seed(1)
+    local p5,_,_,t5,c5=setup(db5)
+    local A5=p5.manual
+    t5.rows={member(1,true)}
+    c5.time=100
+    A5.targetCheck.check(A5.store.get(ids5[1]))
+    t5.rows={member(1,false)}
+    c5.time=300
+    A5.relogRefresh.attempt("Guild",function() return true end)
+    local r6=row(p5,ids5[1])
+    check(caption(p5,r6)=="Offline" and r6.presenceReport.at==300,"a newer relog Offline report replaces an older online Guild check")
+end
+
 -- Detail Last seen follows the status: a disconnected sighting shows the online time.
 do
     local db3,ids3=seed(2)
@@ -229,6 +260,11 @@ do
     A3.targetCheck.check(A3.store.get(ids3[2]))
     r4=row(p3,ids3[2]); S.Refresh(); S.Select(r4)
     check(r4.seenConnected==true and S.detail.observation:GetText()==p3.FormatDate(r4.observed),"a connected sighting shows its own time")
+    -- The disconnected sighting of Person1 expires: Last seen still shows the online time.
+    c3.time=900
+    A3.refresh(900)
+    r3=row(p3,ids3[1]); S.Refresh(); S.Select(r3)
+    check(r3.seenConnected==nil and caption(p3,r3)=="Seen online" and S.detail.observation:GetText()=="D100","Last seen keeps the online time after the sighting expires")
 end
 
 local forbidden=0

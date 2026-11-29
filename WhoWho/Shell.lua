@@ -269,9 +269,9 @@ local function renderRecord(record, resetScroll)
             if not guild then renderBlacklistLastSeen(record) end
             return
         end
-        local state,caption=roster.Presence(record)
-        -- A disconnected sighting is no online proof: match the status and show the online time.
-        local observation=(record.seenConnected==false and record.onlineAt) or record.observed or record.onlineAt
+        local state,caption,statusAt=roster.Presence(record)
+        -- Last seen shows the online time when the status rests on it, else the sighting.
+        local observation=type(statusAt)=="number" and statusAt or record.observed or record.onlineAt
         observation=observation and P.FormatDate(observation) or L("No observation")
         d.observationLabel:SetText(L("Last seen"))
         local attempt=P.FormatDate(L(record.attempt or "Not checked"))
