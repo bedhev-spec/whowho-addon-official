@@ -114,6 +114,8 @@ local function attempt(source, isCurrent, started, manual, staged)
             candidates[#candidates + 1] = {name=name, guid=guid, online=online}
         end
     end
+    local at = read(GetServerTime)
+    if type(at) ~= "number" or at ~= at then at = nil end
     local pending = {}
     for _, candidate in ipairs(candidates) do
         local record
@@ -123,7 +125,7 @@ local function attempt(source, isCurrent, started, manual, staged)
         if record and record.membership == "friend" and record.region == region and record.fullName == candidate.name
             and (manual or hint(record, source, club) == candidate.guid) then
             pending[record.id] = {id=record.id, region=region, name=candidate.name, guid=candidate.guid,
-                online=candidate.online, source=source, club=club, generation=generation}
+                online=candidate.online, source=source, club=club, generation=generation, at=at}
         end
     end
     if generations[source] ~= generation or not context(store, region, source, club, isCurrent) then return true, false end
@@ -313,14 +315,14 @@ function refresh.apply(item, rawRecord, context)
         local newer = reports[manual.source]
         if newer and not item.presence and newer.guid == manual.guid and newer.generation > manual.generation
             and validRelog(newer, item, rawRecord, context) then manual = newer end
-        item.presenceReport = {kind=manual.kind or "listed", online=manual.online, source=manual.source}
+        item.presenceReport = {kind=manual.kind or "listed", online=manual.online, source=manual.source, at=manual.at}
         return
     end
     if item.presence or item.presenceReport or (item.attempt and not item.attemptObserved) then return end
     for _, source in ipairs({"Guild", "Recent Allies"}) do
         local report = reports[source]
         if validRelog(report, item, rawRecord, context) then
-            item.presenceReport = {kind="listed", online=report.online, source=source}
+            item.presenceReport = {kind="listed", online=report.online, source=source, at=report.at}
             return
         end
     end

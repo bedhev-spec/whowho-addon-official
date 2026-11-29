@@ -270,7 +270,8 @@ local function renderRecord(record, resetScroll)
             return
         end
         local state,caption=roster.Presence(record)
-        local observation=record.observed or record.onlineAt
+        -- A disconnected sighting is no online proof: match the status and show the online time.
+        local observation=(record.seenConnected==false and record.onlineAt) or record.observed or record.onlineAt
         observation=observation and P.FormatDate(observation) or L("No observation")
         d.observationLabel:SetText(L("Last seen"))
         local attempt=P.FormatDate(L(record.attempt or "Not checked"))

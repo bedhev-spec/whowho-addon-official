@@ -41,16 +41,19 @@ assert(savedDB.regions[3][id].lastKnown.class.source=="Recent Allies" and savedD
 assert(not p2.manual.store.find(3,"Ari North","wrong"))
 assert(not p2.manual.store.find(3,"Another North","guid-a"))
 local db=e.WhowhoAddressBookDB; online=false; S.checkStatus:Click()
-assert(S.selected.presenceReport and S.selected.presenceReport.online==false and S.rows[1].status:GetText()=="Offline")
-assert(S.detail.current:GetText()=="Offline" and S.detail.observation:GetText()==p.FormatDate(S.selected.onlineAt))
+-- An Offline report from the same second as the online time yields to it; a later one shows.
+assert(S.selected.presenceReport and S.selected.presenceReport.online==false and S.rows[1].status:GetText()=="Seen online")
 assert(e.WhowhoAddressBookDB==db and S.selected.observed==nil)
+config.time=110; S.checkStatus:Click()
+assert(S.selected.presenceReport and S.selected.presenceReport.online==false and S.rows[1].status:GetText()=="Offline")
+assert(S.detail.current:GetText()=="Offline" and S.detail.observation:GetText()==p.FormatDate(S.selected.onlineAt) and S.selected.observed==nil)
 config.time=95
 e.UnitClass=function() return "Priest","PRIEST" end
 target={name="Ari North",guid="guid-a"}; S.checkStatus:Click(); assert(S.selected.presence=="Seen")
 assert(S.selected.class=="PRIEST" and S.selected.level==55)
-assert(S.detail.current:GetText()=="Seen online" and (S.detail.observation:GetText()==(S.selected.observed and p.FormatDate(S.selected.observed) or p.L("No observation"))))
+assert(S.detail.current:GetText()=="Seen online" and S.selected.seenConnected==false and S.detail.observation:GetText()==p.FormatDate(S.selected.onlineAt))
 local stamp=S.selected.observed; target=nil; online=true; S.checkStatus:Click()
-assert(S.selected.presence=="Seen" and S.selected.observed==stamp and (S.detail.observation:GetText()==(S.selected.observed and p.FormatDate(S.selected.observed) or p.L("No observation"))))
+assert(S.selected.presence=="Seen" and S.selected.observed==stamp and S.selected.seenConnected==false and S.detail.observation:GetText()==p.FormatDate(S.selected.onlineAt))
 assert(S.detail.current:GetText()=="Seen online")
 local known=e.WhowhoAddressBookDB.regions[3][id].lastKnown
 assert(known.class.source=="Target" and known.class.value=="PRIEST" and known.class.at==95 and known.level.source=="Target" and known.level.value==55)

@@ -438,7 +438,7 @@ function lookup.apply(item, at)
     end
     if item.localChecksOnly then return report.at + lifetime end
     if not item.presence and not item.presenceReport then
-        item.presenceReport = { kind="listed", online=true, source="Who", checked=report.stamp }
+        item.presenceReport = { kind="listed", online=true, source="Who", checked=report.stamp, at=report.at }
         item.class, item.level = item.class or report.class, item.level or report.level
         if item.class then item.evidenceName = item.fullName end
     end
