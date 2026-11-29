@@ -276,18 +276,18 @@ function P.CreateSettings(window,S)
         local A=P.manual
         local storeReady=A.store~=nil
         local ui={rows={}}
-        ui.title=label("Automatic Friends refresh","section",nil,pages.friends)
+        ui.title=label("Update Friends automatically","section",nil,pages.friends)
         local function refreshRow(...)
             local row=toggleRow(pages.friends,...)
             ui.rows[#ui.rows+1]=row
             return row.control
         end
-        S.automaticTarget=refreshRow("Check targeted Friends","Blacklist sightings run separately.",
+        S.automaticTarget=refreshRow("When I target a Friend","Updates their status, class and level. Blacklist alerts work either way.",
             "Target scan unavailable.",A.automaticTargetEnabled,A.setAutomaticTarget,storeReady)
-        S.automaticMouseover=refreshRow("Check Friends on hover","Updates after a short pause.",
+        S.automaticMouseover=refreshRow("When I hover a Friend","Same update, after a short pause on the player.",
             "Hover scan unavailable.",A.automaticMouseoverEnabled,A.setAutomaticMouseover,
             storeReady and A.targetCheck.mouseoverAvailable())
-        S.relogRefresh=refreshRow("Refresh Friends after relog","Uses guild and Recent Allies.",
+        S.relogRefresh=refreshRow("When I log in","Checks Friends in your guild and Recent Allies.",
             "Relog refresh unavailable.",A.relogRefreshEnabled,A.setRelogRefresh,storeReady)
         return ui
     end
