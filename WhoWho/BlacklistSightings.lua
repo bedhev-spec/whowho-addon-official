@@ -806,7 +806,8 @@ function B.installSightings()
                     local encounter=episode.encounter
                     if encounter then
                         encounter.key=ledger.observe(encounter.id,candidate.target,candidate.mouseover,
-                            clock-episode.startedClock,zone,candidate.group,candidate.nameplate,candidate.roster) or encounter.key
+                            clock-episode.startedClock,zone,candidate.group,candidate.nameplate,candidate.roster,candidate.class or nil,
+                            candidate.faction or nil) or encounter.key
                         -- Keep this physical episode's ID through grace expiry.
                         local entry=episode.queued
                         if entry and entry.episode==episode and not entry.encounter then entry.encounter=encounter end

@@ -2294,16 +2294,16 @@ do
         return colors[class]
     end
     pane:Refresh()
-    check(removed and row(exact)==slot and slot.name.textColor[1]==neutral and selectedName().textColor[1]==neutral,
-        "losing the saved record during a native color read clears both the retained row and title")
+    check(removed and row(exact)==slot and slot.name.textColor[1]==.2 and selectedName().textColor[1]==.2,
+        "losing the saved record during a native color read keeps the encounter's own class color in row and title")
     e.C_ClassColor.GetClassColor=function(class) return colors[class] end
     local replacement=s:add(saved.fullName,"replacement")
-    assert(A.store.observeBlacklist(replacement.id,{region=3,name=replacement.fullName,guid=replacement.guid,class="MAGE",
+    assert(A.store.observeBlacklist(replacement.id,{region=3,name=replacement.fullName,guid=replacement.guid,class="WARLOCK",
         source="Target",at=100}))
     A.refresh()
     pane:Refresh()
-    check(row(exact)==slot and slot.name.textColor[1]==neutral and selectedName().textColor[1]==neutral,
-        "a newly saved matching name with a different ID and GUID cannot color retained history")
+    check(row(exact)==slot and slot.name.textColor[1]==.2 and selectedName().textColor[1]==.2,
+        "a newly saved matching name with a different ID and GUID cannot recolor retained history")
 end
 
 do
@@ -3123,9 +3123,9 @@ do
     assert(A2.delete(assert(A2.store.get(first.id))))
     local replacement=assert(A2.save(nil,"blacklist",first.fullName,"",nil,{"other"}))
     assert(pane:Refresh(historyId))
-    check(replacement.id~=first.id and row.faction:GetText()=="Unknown" and row.name.textColor[1]==restored.colors.text[1]
+    check(replacement.id~=first.id and row.faction:GetText()=="Horde" and row.name.textColor[1]==.2
         and not known(A2,replacement).faction and not known(A2,other).faction,
-        "deleted and pooled rows cannot borrow metadata from a new same-name record")
+        "deleted and pooled rows keep their own copy and borrow nothing from a new same-name record")
 end
 
 do
@@ -4242,6 +4242,135 @@ do
         and not ledger.knownFor({region=3,name=saved.fullName,guid="g1",playerId=saved.id+1})
         and ledger.knownFor({region=3,name=saved.fullName,guid="g1",playerId=saved.id}),
         "a one-part name or another record ID gets no class or faction")
+end
+
+-- An encounter keeps its own class and faction copy after the entry is deleted, moved or guild-only.
+do
+    local p,s,e,A=fresh()
+    local now=100000
+    e.GetServerTime=function() return now end
+    e.C_ClassColor={GetClassColor=function() return {r=.2,g=.6,b=.9} end}
+    local ledger=A.encounterLedger
+    local function encounter(player,at,class,faction)
+        local id=assert(ledger.start(player,3,at))
+        ledger.observe(id,true,false,0,"Durotar",nil,false,false,class,faction)
+        ledger.stop(id,0)
+        return id
+    end
+    local function rowOf(id)
+        for _,row in ipairs(e.WhowhoEncounterDB.regions[3]) do if row.id==id then return row end end
+    end
+    local function paneSlot(id)
+        p.Toggle()
+        p.Shell.SetSection("encounters")
+        local pane=p.Shell.encounters
+        pane:Refresh(id)
+        for _,child in ipairs(pane.children) do
+            if child.entry and child:IsVisible() and child.entry.row.id==id then return child end
+        end
+    end
+
+    local deleted=s:add("Delete Me","gd")
+    assert(A.store.observeBlacklist(deleted.id,{region=3,name=deleted.fullName,guid="gd",class="SHAMAN",
+        faction="Alliance",source="Target",at=100}))
+    A.refresh()
+    local id=encounter({id=deleted.id,name=deleted.fullName,guid="gd"},now-10)
+    check(rowOf(id).class=="SHAMAN" and rowOf(id).faction=="Alliance","the encounter copies the saved class and faction")
+    assert(A.store.delete(deleted.id,3,deleted.fullName,"gd"))
+    A.refresh()
+    local slot=paneSlot(id)
+    check(slot.name.textColor[1]==.2 and slot.faction:GetText()=="Alliance",
+        "a deleted entry's encounter keeps its class color and faction")
+
+    local moved=s:add("Move Me","gm")
+    assert(A.store.observeBlacklist(moved.id,{region=3,name=moved.fullName,guid="gm",class="MAGE",
+        faction="Horde",source="Target",at=100}))
+    A.refresh()
+    local mid=encounter({id=moved.id,name=moved.fullName,guid="gm"},now-20)
+    assert(A.store.move(moved.id,"friend",now))
+    A.refresh()
+    check(ledger.knownFor(rowOf(mid)).class.value=="MAGE" and ledger.knownFor(rowOf(mid)).faction.value=="Horde",
+        "a moved entry's encounter keeps its class and faction")
+
+    p.GuildBlacklist.list=function() return {{name="Guild Person",class="MAGE"}} end
+    local gid=encounter({id=77,name="Guild Person",guid="gg",guild=true},now-30)
+    check(rowOf(gid).class=="MAGE" and rowOf(gid).faction==nil and ledger.knownFor(rowOf(gid)).class.value=="MAGE",
+        "a guild-only encounter takes the Guild Blacklist class")
+    p.GuildBlacklist.list=function() return {} end
+
+    local live=encounter({id=78,name="Live Read",guid="gl"},now-40,"DRUID","Horde")
+    check(rowOf(live).class=="DRUID" and rowOf(live).faction=="Horde","a live unit read is copied")
+    local again=assert(ledger.start({id=78,name="Live Read",guid="gl"},3,now-35))
+    ledger.observe(again,true,false,0,"Durotar",nil,false,false,nil,nil)
+    ledger.observe(again,true,false,1,"Durotar",nil,false,false,"BOGUS","Neutral")
+    ledger.stop(again,1)
+    local merged=rowOf(live)
+    check(merged.class=="DRUID" and merged.faction=="Horde" and #e.WhowhoEncounterDB.regions[3]>=1,
+        "a repeat merge keeps the copy and an unknown or invalid read erases nothing")
+
+    local fresh2=assert(ledger.start({id=79,name="Merge Me",guid="gx"},3,now-300))
+    ledger.observe(fresh2,true,false,0,"Durotar")
+    ledger.stop(fresh2,0)
+    local second=assert(ledger.start({id=79,name="Merge Me",guid="gx"},3,now-250))
+    ledger.observe(second,true,false,0,"Durotar",nil,false,false,"ROGUE","Alliance")
+    ledger.stop(second,0)
+    check(rowOf(fresh2).class=="ROGUE" and rowOf(fresh2).faction=="Alliance",
+        "a repeat encounter's better read reaches the merged row")
+
+    -- The copy is taken at the start, so an entry deleted while the encounter is active still counts.
+    local early=s:add("Early Gone","ge")
+    assert(A.store.observeBlacklist(early.id,{region=3,name=early.fullName,guid="ge",class="HUNTER",
+        faction="Horde",source="Target",at=100}))
+    A.refresh()
+    local eid=assert(ledger.start({id=early.id,name=early.fullName,guid="ge"},3,now-500))
+    assert(A.store.delete(early.id,3,early.fullName,"ge"))
+    A.refresh()
+    ledger.observe(eid,true,false,0,"Durotar")
+    ledger.stop(eid,0)
+    check(rowOf(eid).class=="HUNTER" and rowOf(eid).faction=="Horde","an entry deleted mid-encounter is already copied")
+
+    -- A repeat starts from the counted row's copy; the saved entry is gone.
+    local repeatId=assert(ledger.start({id=early.id,name=early.fullName,guid="ge"},3,now-450))
+    ledger.observe(repeatId,true,false,0,"Durotar")
+    local live
+    for _,group in ipairs(ledger.groups(3,now-440)) do
+        if group.row.id==repeatId then live=group.row end
+    end
+    check(live and live.class=="HUNTER" and live.faction=="Horde" and ledger.knownFor(live).class.value=="HUNTER",
+        "an active repeat starts with the counted row's copy")
+    ledger.stop(repeatId,0)
+
+    -- A live read is not replaced by a saved value.
+    local mixed=s:add("Mixed Read","gx2")
+    assert(A.store.observeBlacklist(mixed.id,{region=3,name=mixed.fullName,guid="gx2",class="ROGUE",
+        source="Target",at=100}))
+    A.refresh()
+    local xid=assert(ledger.start({id=mixed.id,name=mixed.fullName,guid="gx2"},3,now-420))
+    ledger.observe(xid,true,false,0,"Durotar",nil,false,false,"MAGE",nil)
+    assert(A.store.observeBlacklist(mixed.id,{region=3,name=mixed.fullName,guid="gx2",faction="Alliance",
+        source="Target",at=101}))
+    A.refresh()
+    ledger.stop(xid,0)
+    check(rowOf(xid).class=="MAGE" and rowOf(xid).faction=="Alliance",
+        "a saved value fills gaps but never replaces a live read")
+
+    local saved=e.WhowhoEncounterDB
+    local snapshot=rowOf(id)
+    local bad={version=1,nextId=saved.nextId,regions={[3]={
+        {id=saved.nextId-1,playerId=1,region=3,name="Old Save",guid="go",startedAt=5,lastObservedAt=5,endedAt=5,target=true},
+        }}}
+    saved.nextId=saved.nextId+2
+    bad.nextId=saved.nextId
+    bad.regions[3][2]={id=bad.nextId-1,playerId=2,region=3,name="Bad Value",guid="gb",startedAt=6,lastObservedAt=6,
+        endedAt=6,target=true,class="BOGUS",faction={}}
+    ledger.init(bad)
+    local groups=ledger.groups(3,nil)
+    local byName={}
+    for _,group in ipairs(groups) do byName[group.row.name]=group.row end
+    check(byName["Old Save"] and byName["Old Save"].class==nil and byName["Old Save"].faction==nil
+        and byName["Bad Value"] and byName["Bad Value"].class==nil and byName["Bad Value"].faction==nil,
+        "an old save loads unchanged and an invalid class or faction drops only that field")
+    check(snapshot.class=="SHAMAN","the earlier copy is unaffected")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..count.." passed; no client capability established")

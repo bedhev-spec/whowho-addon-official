@@ -45,6 +45,13 @@ local function hasObservation(row)
     return row.target==true or row.mouseover==true or row.nameplate==true or row.roster==true
 end
 
+local classes={WARRIOR=true,PALADIN=true,HUNTER=true,ROGUE=true,PRIEST=true,DEATHKNIGHT=true,SHAMAN=true,
+    MAGE=true,WARLOCK=true,MONK=true,DRUID=true,DEMONHUNTER=true,EVOKER=true}
+local factions={Alliance=true,Horde=true}
+
+local function validClass(value) return type(value)=="string" and classes[value]==true end
+local function validFaction(value) return type(value)=="string" and factions[value]==true end
+
 local function valid(row,region)
     return type(row)=="table" and stamp(row.id) and row.id>0 and stamp(row.playerId) and row.playerId>0
         and row.region==region and type(row.guid)=="string" and row.guid~=""
@@ -79,6 +86,8 @@ function E.init(saved)
         for _,row in pairs(rows) do
             if not valid(row,region) or row.id>=saved.nextId or ids[row.id] then return end
             ids[row.id]=true
+            if not validClass(row.class) then row.class=nil end
+            if not validFaction(row.faction) then row.faction=nil end
             clean[#clean+1]=row
         end
         table.sort(clean,newer)
@@ -102,6 +111,46 @@ function E.isActive(id)
     return active[id]~=nil
 end
 
+-- The saved player behind a row, rechecked against the current store and region.
+-- Second result: true when the store and region are still the row's own.
+local function savedForRow(row,anyList)
+    local store,region=A.store,A.region
+    if not store or not row or row.region~=region then return end
+    local saved=E.findBlacklist(store,region,row.name,row.guid,anyList)
+    if read(GetCurrentRegion)~=region or A.store~=store or A.region~=region then return end
+    if saved and saved.id==row.playerId then return saved,true end
+    return nil,true
+end
+
+-- Keeps the player's class and faction on the row so they outlive the saved entry.
+-- A known value is never erased; keepOld stops a saved value from replacing a live read.
+local function remember(row,class,faction,keepOld)
+    local changed
+    if validClass(class) and row.class~=class and not (keepOld and row.class) then row.class=class; changed=true end
+    if validFaction(faction) and row.faction~=faction and not (keepOld and row.faction) then
+        row.faction=faction; changed=true
+    end
+    if changed then revision=revision+1 end
+end
+
+local function guildClass(name)
+    local G,N=P.GuildBlacklist,P.GuildBlacklistName
+    if not (G and N) then return end
+    local key=N.Key(name)
+    for _,entry in ipairs(G.list()) do
+        if N.Key(entry.name)==key then return entry.class end
+    end
+end
+
+-- Fills what the saved entry or the Guild Blacklist row knows and the row still lacks.
+local function fill(row)
+    if row.class and row.faction then return end
+    local saved=savedForRow(row,true)
+    local known=saved and saved.lastKnown
+    remember(row,known and known.class and known.class.value,known and known.faction and known.faction.value,true)
+    if not row.class then remember(row,guildClass(row.name),nil,true) end
+end
+
 function E.start(sighting,region,now)
     if not db or region~=A.region or not stamp(now) then return end
     local id=db.nextId
@@ -116,13 +165,16 @@ function E.start(sighting,region,now)
             or (saved.startedAt==latest.startedAt and saved.id>latest.id)) then latest=saved end
     end
     if latest and now-latest.startedAt<countInterval then updates[id]=latest end
+    if latest then remember(row,latest.class,latest.faction) end
+    fill(row)
     revision=revision+1
     return id
 end
 
-function E.observe(id,target,mouseover,elapsed,zone,group,nameplate,roster)
+function E.observe(id,target,mouseover,elapsed,zone,group,nameplate,roster,class,faction)
     local row=active[id]
     if not row then return end
+    remember(row,class,faction)
     local at=row.startedAt+math.max(0,math.floor(elapsed))
     if at<row.lastObservedAt then return end
     if at~=row.lastObservedAt or (target and not row.target) or (mouseover and not row.mouseover)
@@ -147,6 +199,7 @@ function E.stop(id,elapsed)
     revision=revision+1
     row.endedAt=math.max(row.lastObservedAt,row.startedAt+math.max(0,math.floor(elapsed)))
     if not valid(row,row.region) or (counted and not seenLater(row,counted)) then return end
+    fill(row)
     local rows=db.regions[row.region] or {}
     db.regions[row.region]=rows
     if counted then
@@ -157,6 +210,7 @@ function E.stop(id,elapsed)
         counted.mouseover=counted.mouseover or row.mouseover
         if row.nameplate then counted.nameplate=true end
         if row.roster then counted.roster=true end
+        remember(counted,row.class,row.faction)
         aliases[id%limit]={id=id,countedId=counted.id,key=episodeKey(row)}
         local retained=false
         for _,saved in ipairs(rows) do
@@ -353,15 +407,6 @@ function E.latestBlacklistObservation(record)
     if latest then return latest.lastObservedAt,latest.zone end
 end
 
--- The saved player behind a row, rechecked against the current store and region.
-local function savedForRow(row,anyList)
-    local store,region=A.store,A.region
-    if not store or not row or row.region~=region then return end
-    local saved=E.findBlacklist(store,region,row.name,row.guid,anyList)
-    if saved and saved.id==row.playerId and read(GetCurrentRegion)==region
-        and A.store==store and A.region==region then return saved end
-end
-
 function E.blacklistRecord(row)
     local saved=savedForRow(row)
     if not saved then return end
@@ -372,8 +417,12 @@ function E.blacklistRecord(row)
     end
 end
 
--- lastKnown (class, faction) of the saved player behind a row, on any list; reads the store, not A.records.
+-- Class and faction of a row: the saved player's lastKnown first, else the row's own copy.
 function E.knownFor(row)
-    local saved=savedForRow(row,true)
-    return saved and saved.lastKnown
+    local saved,ok=savedForRow(row,true)
+    if not ok then return end
+    local known=saved and saved.lastKnown
+    local class=known and known.class or row.class and {value=row.class}
+    local faction=known and known.faction or row.faction and {value=row.faction}
+    if class or faction then return {class=class,faction=faction} end
 end
