@@ -650,5 +650,34 @@ assert(cancelled and #sends==previousSends+1 and not filter and timers[#timers].
 assert(S.detail.attempt:GetText()=="Who check unavailable.")
 attemptColor(p.colors.warning)
 
+-- A fresh sighting of a connected player skips Who and says so; a disconnected one still runs it.
+do
+    local connected=true
+    e.UnitIsConnected=function() return connected end
+    local function sight()
+        target={fullName="Ornek Val",guid="different-source"}
+        config.time=config.time+20
+        local count=#sends
+        S.checkStatus:Click()
+        target=nil
+        assert(#sends==count and not filter)
+        config.time=config.time+20
+        S.checkStatus:Click()
+        return count
+    end
+    local count=sight()
+    assert(S.selected.seenConnected==true and #sends==count and not filter
+        and S.detail.attempt:GetText()=="Seen nearby in the last 5 minutes.",
+        "a fresh connected sighting skips Who and says so")
+    assert(S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes."))
+    attemptColor(p.colors.body)
+    connected=false
+    count=sight()
+    assert(S.selected.seenConnected==false and #sends==count+1 and filter,
+        "a disconnected sighting falls through to Who")
+    timers[#timers].callback()
+    e.UnitIsConnected=function() return true end
+end
+
 assert(s.forbiddenCalls == 0)
 print("RESULT Friends and Blacklist Who fallback, exact pairing, cancellation, expiry, faction checks and toggle feedback passed in simulation")

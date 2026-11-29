@@ -9,6 +9,7 @@ A.whoLookup = lookup
 local window, lifetime = 15, 300
 local otherFactionMessage = "Who unavailable for the other faction."
 local combatMessage = "Who is unavailable during combat."
+local seenNearbyMessage = "Seen nearby in the last 5 minutes."
 local identityMessage = "The Blacklist entry or local match changed. Try again."
 local api, pending, lastSend, blacklistWork
 local contextRevision = 0
@@ -255,7 +256,8 @@ local function request(work)
             or "Close the Who tab before checking this Friend.", true
     end
     local item = not work.blacklist and currentView(subject)
-    if item and (item.presence == "Seen" or item.presenceReport and item.presenceReport.source ~= "Who") then return end
+    if item and item.presence == "Seen" and item.seenConnected ~= false then return seenNearbyMessage end
+    if item and item.presenceReport and item.presenceReport.source ~= "Who" then return end
     if not subject.fullName:match("^[^%s\"|%c]+ [^%s\"|%c]+$") then
         return work.blacklist and "Who needs the exact two-part character name." or nil
     end
