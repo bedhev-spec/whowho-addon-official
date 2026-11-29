@@ -1,0 +1,152 @@
+# selene std: WoW Forever globals the addon uses (extends Lua 5.1)
+base: lua51
+globals:
+  C_ChatInfo:
+    any: true
+  C_Club:
+    any: true
+  C_CreatureInfo:
+    any: true
+  C_NamePlate:
+    any: true
+  C_PartyInfo:
+    any: true
+  C_RecentAllies:
+    any: true
+  C_Secrets:
+    any: true
+  C_Sound:
+    any: true
+  ChatFrameUtil:
+    any: true
+  CreateFrame:
+    any: true
+  Enum:
+    any: true
+  GameTooltip:
+    any: true
+  GetCurrentRegion:
+    any: true
+  GetCursorPosition:
+    any: true
+  GetLocale:
+    any: true
+  GetNumGroupMembers:
+    any: true
+  GetNumSubgroupMembers:
+    any: true
+  GetServerTime:
+    any: true
+  GetText:
+    any: true
+  GetUnitName:
+    any: true
+  InCombatLockdown:
+    any: true
+  IsControlKeyDown:
+    any: true
+  IsInGuild:
+    any: true
+  IsInRaid:
+    any: true
+  Menu:
+    any: true
+  Minimap:
+    any: true
+  NineSliceUtil:
+    any: true
+  RAID_CLASS_COLORS:
+    any: true
+  SlashCmdList:
+    any: true
+  TooltipDataProcessor:
+    any: true
+  UIParent:
+    any: true
+  UISpecialFrames:
+    any: true
+  UnitClass:
+    any: true
+  UnitClassBase:
+    any: true
+  UnitExists:
+    any: true
+  UnitFactionGroup:
+    any: true
+  UnitGUID:
+    any: true
+  UnitInParty:
+    any: true
+  UnitInRaid:
+    any: true
+  UnitIsConnected:
+    any: true
+  UnitIsPlayer:
+    any: true
+  UnitIsUnit:
+    any: true
+  UnitLevel:
+    any: true
+  UnitPhaseReason:
+    any: true
+  WHO_NUM_RESULTS:
+    any: true
+  WhowhoEncounterDB:
+    property: full-write
+  WhowhoPreview:
+    property: full-write
+  hooksecurefunc:
+    any: true
+  issecrettable:
+    any: true
+  issecretvalue:
+    any: true
+  strcmputf8i:
+    any: true
+  C_ClassColor:
+    any: true
+  C_FriendList:
+    any: true
+  C_GameRules:
+    any: true
+  C_NameUtil:
+    any: true
+  C_Timer:
+    any: true
+  GetPlayerInfoByGUID:
+    any: true
+  GetRealZoneText:
+    any: true
+  GetTime:
+    any: true
+  IsInInstance:
+    any: true
+  IsLoggedIn:
+    any: true
+  IsMouseButtonDown:
+    any: true
+  LFGWhoListFrame:
+    any: true
+  LOCALIZED_CLASS_NAMES_FEMALE:
+    any: true
+  LOCALIZED_CLASS_NAMES_MALE:
+    any: true
+  RegionalUniqueNamesEnabled:
+    any: true
+  UnitNameUnmodified:
+    any: true
+  WhowhoGuildBlacklistDB:
+    property: full-write
+  date:
+    any: true
+  assert:
+    args:
+    - type: any
+    - type: any
+      required: false
+  WhowhoPreviewDB:
+    property: full-write
+  WhowhoAddressBookDB:
+    property: full-write
+  SLASH_WHOWHOPREVIEW1:
+    property: full-write
