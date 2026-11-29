@@ -374,7 +374,7 @@ function B.installSightings()
             or #queue>0 or trackingPlate() or retrying))
         if world and not needed then
             for _,episode in pairs(episodes) do
-                if episode.absentSince or episode.encounterAbsentSince or episode.rearm then needed=true; break end
+                if episode.absentSince or episode.encounterAbsentSince or episode.rearm and not episode.rearmSampled then needed=true; break end
             end
         end
         if updating==needed then return end
@@ -767,7 +767,7 @@ function B.installSightings()
                 -- A sighting carried out of an instance or begun during cooldown
                 -- stays quiet until all of its sources clear.
                 local carried=same(sighting,suspendedSightings and suspendedSightings[sighting.id])
-                episode={sighting=sighting,handled=carried or onCooldown(region,sighting.name,sighting.guild)}
+                episode={sighting=sighting,region=region,handled=carried or onCooldown(region,sighting.name,sighting.guild)}
                 -- A new-entry cooldown that ends while the player is still here lets one banner through.
                 episode.rearm=not carried and episode.handled and onCooldown(region,sighting.name,sighting.guild,true) or nil
                 episodes[sighting.id]=episode
@@ -1047,11 +1047,14 @@ function B.installSightings()
         if retryDue or visible and clock-visible.openedAt<=limits.groupWindow and clock>=nextPoll then retryPlates() end
         if rosterDue or retryDue then party.due=true end
         -- A target alone is never polled: rescan once a quiet episode's new-entry cooldown has ended.
+        -- Each episode forces one sample when its cooldown ends; an unreadable unit then follows the retry backoff.
         local rearmDue
-        if clock>=nextPoll then
+        if clock>=nextPoll and clock>=(retry.rearmAt or 0) then
+            retry.rearmAt=clock+limits.pollInterval
             for _,episode in pairs(episodes) do
-                if episode.rearm and not onCooldown(A.region,episode.sighting.name,episode.sighting.guild) then
-                    rearmDue=true; break
+                if episode.rearm and not episode.rearmSampled
+                    and not onCooldown(episode.region,episode.sighting.name,episode.sighting.guild) then
+                    episode.rearmSampled,rearmDue=true,true
                 end
             end
         end

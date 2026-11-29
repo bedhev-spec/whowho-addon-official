@@ -1523,4 +1523,107 @@ do
     check(s.sounds()==0 and not s:live(),"a player removed during the cooldown never alerts")
 end
 
+do
+    -- A re-arm episode samples once when its cooldown ends, then idles.
+    local function personal(s) assert(s.A.save(nil,"blacklist",ally,"",nil,{"other"})) end
+    local function started(source)
+        local s=fresh({guildRows={},guildLive=true})
+        if source=="target" then s:unit("target",ally,allyGuid,"Alliance")
+        else s:plate("nameplate1",ally,allyGuid,"Alliance") end
+        s:tick(.25)
+        personal(s)
+        s:event("PLAYER_TARGET_CHANGED")
+        s:tick(.25)
+        return s
+    end
+
+    local s=started("target")
+    s:tick(100)
+    s:tick(79)
+    s.units.target.restricted=true
+    s:tick(1)
+    local reads=s.reads()
+    for _=1,2400 do s:tick(.25) end
+    check(s.reads()-reads<=60,"an unreadable re-arm episode follows the retry backoff")
+    check(not s.observer:GetScript("OnUpdate"),"an unreadable re-arm episode lets the observer idle")
+    check(s.sounds()==0,"an unreadable re-arm episode never alerts")
+
+    s=started("target")
+    s:tick(179)
+    s:tick(1)
+    check(s.sounds()==1,"a re-arm alert shows at the end of the cooldown")
+    for _=1,160 do s:tick(.5) end
+    check(not s:live() and s.sounds()==1 and not s.observer:GetScript("OnUpdate"),
+        "the observer idles once the re-arm banner has faded")
+
+    s=started("nameplate")
+    s:tick(100)
+    s.A.delete(s.A.store.find(3,ally,allyGuid) or s.A.store.find(3,ally))
+    s:tick(100)
+    check(s.sounds()==0 and not s.observer:GetScript("OnUpdate"),
+        "the observer idles after the entry is deleted during the wait")
+
+    -- A join banner extends only the banner scope; the re-arm waits for it.
+    s=party({guildRows={},guildLive=true})
+    s:members()
+    assert(s.B.deferNewBlacklist(s:add(hostile,hostileGuid),s.A.store))
+    s:wait(169)
+    s:members(hostile)
+    s:wait(1)
+    check(s.sounds()==1,"a join near the end of the new-entry cooldown alerts")
+    s:members()
+    s:removePlate("nameplate1")
+    s:wait(6)
+    s:plate("nameplate1",hostile,hostileGuid,"Horde")
+    s:wait(6)
+    check(s.sounds()==1,"a return after the new-entry cooldown stays inside the banner cooldown")
+    s:wait(30)
+    check(s.sounds()==2,"the re-arm alerts once the banner cooldown ends too")
+    s:wait(60)
+    check(s.sounds()==2,"the re-arm alerts only once")
+
+    -- The wait costs about one due-check per poll interval, not one per frame.
+    s=fresh({guildRows={},guildLive=true})
+    local G=s.e.WhowhoPreview.GuildBlacklist
+    s:unit("target",ally,allyGuid,"Alliance")
+    s:tick(.25)
+    assert(G.add(ally,{"griefing"},nil,(G.context()))=="shared")
+    s:event("PLAYER_TARGET_CHANGED")
+    s:tick(10)
+    local names,keys=s.e.WhowhoPreview.GuildBlacklistName,0
+    local key=names.Key
+    names.Key=function(...) keys=keys+1; return key(...) end
+    for _=1,60 do s:tick(1/60) end
+    names.Key=key
+    check(keys>0 and keys<=6,"a waiting re-arm episode is checked once per poll interval, not every frame")
+
+    -- An episode of the old region neither forces a sample nor alerts after a region change.
+    s=started("target")
+    s:tick(10)
+    s.A.region=4; s.region(4)
+    reads=s.reads()
+    for _=1,16 do s:tick(.25) end
+    check(s.reads()==reads,"a region change leaves the old region's re-arm episode alone")
+
+    -- A deadline set while the clock was unreadable re-arms 180 seconds after it is armed.
+    local now=100
+    s=fresh({guildRows={},guildLive=true})
+    local function step(seconds)
+        now=now+seconds
+        local update=s.observer:GetScript("OnUpdate")
+        if update then update(s.observer,seconds) end
+    end
+    s.e.GetTime=function() return nil end
+    personal(s)
+    s:unit("target",ally,allyGuid,"Alliance")
+    for _=1,40 do step(10) end
+    check(s.sounds()==0,"an untimed deadline never re-arms")
+    s.e.GetTime=function() return now end
+    s:event("PLAYER_TARGET_CHANGED")
+    for _=1,17 do step(10) end
+    check(s.sounds()==0,"an armed deadline waits the full 180 seconds")
+    step(11)
+    check(s.sounds()==1,"an armed deadline re-arms once, 180 seconds after arming")
+end
+
 print(("RESULT simulated Blacklist nameplate %d checks passed"):format(count))
