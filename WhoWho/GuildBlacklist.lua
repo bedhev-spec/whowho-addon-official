@@ -589,7 +589,7 @@ function G.bannerLookup(region)
         if not owns() then return end
         local identity=N.Key(name)
         local entry=current.data.rows[identity]
-        if entry then return key..":"..identity, A.reasonText(entry.reasonIds," · ") end
+        if entry then return key..":"..identity, A.reasonText(entry.reasonIds," · "), entry.reasonIds end
     end, owns
 end
 

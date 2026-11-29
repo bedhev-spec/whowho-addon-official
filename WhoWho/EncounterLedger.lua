@@ -160,10 +160,14 @@ local function fill(row)
 end
 
 -- A stable local id per guild-listed player: region, folded name and GUID, from the guild range.
-local function guildPlayerId(region,name,guid)
+local function guildKey(region,name,guid)
     local folded=P.GuildBlacklistName.Key(name)
-    if not folded then return end
-    local key=("%.0f:%d:%s%d:%s"):format(region,#folded,folded,#guid,guid)
+    if folded then return ("%.0f:%d:%s%d:%s"):format(region,#folded,folded,#guid,guid) end
+end
+
+local function guildPlayerId(region,name,guid)
+    local key=guildKey(region,name,guid)
+    if not key then return end
     local id=db.guildIds[key]
     if id then return id end
     id=db.nextGuildId
@@ -447,6 +451,21 @@ function E.blacklistRecord(row)
         if record.id==saved.id and record.region==region and record.fullName==saved.fullName
             and record.guid==saved.guid and record.membership=="blacklist" then return record end
     end
+end
+
+-- Reason ids of the live Guild Blacklist row behind a guild-range encounter, else nil.
+-- The row must carry the id minted for this region, folded name and GUID; the store has no GUID of its own.
+function E.guildReasonIds(row)
+    local G=P.GuildBlacklist
+    if not db or not row or type(row.playerId)~="number" or row.region~=A.region
+        or type(G)~="table" or type(G.bannerLookup)~="function" or type(row.name)~="string"
+        or type(row.guid)~="string" or not P.CharacterName.IsComplete(row.name) then return end
+    local key=guildKey(row.region,row.name,row.guid)
+    if not key or db.guildIds[key]~=row.playerId then return end
+    local lookup=G.bannerLookup(row.region)
+    if not lookup or read(GetCurrentRegion)~=row.region then return end
+    local _,_,ids=lookup(row.name)
+    return ids
 end
 
 -- Class and faction of a row: the saved player's lastKnown first, else the row's own copy.

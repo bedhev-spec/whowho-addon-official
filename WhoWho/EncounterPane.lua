@@ -314,10 +314,11 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         local store=A.store
         -- Resolve metadata against the selected episode's identity.
         local record=E.blacklistRecord(row)
+        local ids=record and record.reasonIds or E.guildReasonIds(row)
         local known=E.knownFor(row)
         if selected~=group or selectedSlot~=slot or not pane:IsVisible() or A.store~=store then return end
-        detail:Display(group,record and A.reasonText(record.reasonIds) or "",factionName(known))
-        P.SetEnabled(viewEntry,record~=nil)
+        detail:Display(group,ids and A.reasonText(ids) or "",factionName(known))
+        P.SetEnabled(viewEntry,ids~=nil)
     end
 
     local function clearRowInput(row)

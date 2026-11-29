@@ -2695,5 +2695,19 @@ do
     end
 end
 
+-- The banner lookup also hands back the row's reason ids for the encounter detail.
+do
+    local b=bus()
+    local a=b:client("First Sender")
+    b:advance(5)
+    local scope=a.g.context()
+    check(a.g.add("Lookup Only",{"fraud","spam"},"",scope)=="shared","the lookup row is listed")
+    local lookup=a.g.bannerLookup(3)
+    local id,text,ids=lookup("lookup only")
+    check(id and text~="" and ids and ids[1]=="fraud" and ids[2]=="spam" and #ids==2,
+        "a listed name returns its reason ids with the text")
+    check(lookup("Other Name")==nil,"an unlisted name returns nothing")
+end
+
 check(H.forbiddenCalls==0,"the fake bus never invokes real native actions")
 print(string.format("RESULT guild-blacklist-sync %d passed",count))

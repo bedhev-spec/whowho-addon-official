@@ -4652,4 +4652,95 @@ do
         "two units that disagree on the class leave it unset and keep the agreed faction")
 end
 
+-- A guild-range encounter shows its live Guild row's reasons, and View opens that row on the Guild page.
+do
+    local p,s,e,A,world=guildWorld()
+    local ledger=A.encounterLedger
+    local state={status="ready",ids={"griefing","spam"},guid="gp"}
+    local key=p.GuildBlacklistName.Key
+    local entries={{name="Another Person",class="MAGE",reasonIds=state.ids},{name="Guild Person",class="MAGE",reasonIds=state.ids}}
+    p.GuildBlacklist.context=function()
+        if state.status~="ready" then return nil,state.status end
+        return "write","ready","read:guild-a"
+    end
+    p.GuildBlacklist.list=function() return entries end
+    p.GuildBlacklist.peerCount=function() end
+    p.GuildBlacklist.requestSync=function() end
+    p.GuildBlacklist.bannerLookup=function()
+        if state.status~="ready" then return nil,nil,true end
+        return function(name)
+            for _,entry in ipairs(entries) do
+                if key(entry.name)==key(name) then return "guild:1","x",entry.reasonIds end
+            end
+        end
+    end
+    world.meet("Guild Person","gp")
+    local row=assert(e.WhowhoEncounterDB.regions[3][1])
+    check(row.playerId>=1e9,"the encounter is from the guild range")
+    p.Toggle()
+    p.Shell.SetSection("encounters")
+    local pane=p.Shell.encounters
+    local function button(text)
+        for _,child in ipairs(pane.children) do
+            if child.kind=="Button" and child.label:GetText()==text then return child end
+        end
+    end
+    local view=button("View Blacklist entry")
+    local function reasonShown(text) return visibleField(pane,function(t) return t==text end)~=nil end
+    local function select() assert(pane:Refresh(row.id)) end
+
+    select()
+    check(view:IsEnabled() and reasonShown("Griefing, Spam / advertising"),
+        "a live Guild row gives the detail its reasons and enables View")
+    s:fire(view,"OnMouseDown","LeftButton"); view:Click()
+    check(p.Shell.section=="guildBlacklist" and p.Shell.selected and p.Shell.selected.membership=="guildBlacklist"
+        and p.Shell.selected.searchKey==key("Guild Person"),"View opens the Guild Blacklist page on that row "..tostring(p.Shell.section).."/"..tostring(p.Shell.selected and p.Shell.selected.membership))
+
+    -- A Personal entry with the same name does not take over the guild encounter.
+    p.Shell.SetSection("encounters")
+    local personal=s:add("Guild Person","gp")
+    select()
+    check(personal and view:IsEnabled() and ledger.blacklistRecord(row)==nil and reasonShown("Griefing, Spam / advertising"),
+        "a Personal entry of the same name does not hijack a guild encounter")
+
+    -- A different GUID is another encounter player: its id is not the one minted for the row.
+    local other=ledger.guildReasonIds({playerId=row.playerId,region=3,name=row.name,guid="other"})
+    check(other==nil,"a row id minted for another GUID does not match")
+    check(ledger.guildReasonIds({playerId=1,region=3,name=row.name,guid="gp"})==nil
+        and ledger.guildReasonIds({playerId=row.playerId,region=3,name="Person",guid="gp"})==nil,
+        "a Personal-range id or a one-part name never matches")
+
+    -- Unsettled membership: Unknown and disabled.
+    state.status="unavailable"
+    pane:Refresh(row.id)
+    check(not view:IsEnabled() and reasonShown("Unknown"),"unsettled guild membership shows Unknown and disables View")
+    state.status="ready"
+    pane:Refresh(row.id)
+    check(view:IsEnabled(),"settled membership restores the entry")
+
+    -- Removed row: Unknown, disabled, and a stale press does nothing.
+    p.Shell.SetSection("encounters")
+    select()
+    s:fire(view,"OnMouseDown","LeftButton")
+    entries[2]=nil
+    view:Click()
+    check(p.Shell.section=="encounters","a press after the Guild row is removed opens nothing")
+    pane:Refresh(row.id)
+    check(not view:IsEnabled() and reasonShown("Unknown"),"a removed Guild row shows Unknown and disables View")
+
+    -- A region that moved under the row, or a row removed while the page opens, opens nothing.
+    entries[2]={name="Guild Person",class="MAGE",reasonIds=state.ids}
+    local region=e.GetCurrentRegion
+    e.GetCurrentRegion=function() return 4 end
+    check(ledger.guildReasonIds(row)==nil,"a changed native region hides the Guild row")
+    e.GetCurrentRegion=region
+    p.Shell.SetSection("encounters")
+    select()
+    s:fire(view,"OnMouseDown","LeftButton")
+    p.GuildBlacklist.requestSync=function() entries[2]=nil end
+    view:Click()
+    check(not (p.Shell.selected and p.Shell.selected.membership=="guildBlacklist"),
+        "a Guild row removed while the page opens is not selected")
+end
+
 print("RESULT blacklist-banner and encounters simulated "..count.." passed; no client capability established")
