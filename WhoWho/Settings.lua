@@ -121,182 +121,145 @@ function P.CreateSettings(window,S)
     end
     selectPage(selected)
 
-    local friends=pages.friends
-    local alertView,alerts=scrollPage(pages.alerts)
-    local generalView,general=scrollPage(pages.general)
-    local windowTitle=label("Window","section",nil,general)
-    local scaleTitle=label("Window scale","body",C.body,general)
-    S.scaleSlider=slider(general,true); S.scaleLabel=label("","body",C.body,general)
-    S.scaleSlider:SetMinMaxValues(P.ScaleLimits()); S.scaleSlider:SetValueStep(.05); S.scaleSlider:SetObeyStepOnDrag(true)
-    local control=S.scaleSlider
-    local dragging,released,syncing,cancelled=false,false,false,false
-    local function display(value)
-        S.scaleLabel:SetText(string.format("%d%%",math.floor(value*100+.5)))
-    end
-    function pane:SyncScale(value)
-        dragging=false; released=false; control:SetScript("OnUpdate",nil)
-        syncing=true
-        control:SetMinMaxValues(P.ScaleLimits())
-        if control:GetValue()~=value then control:SetValue(value) end
-        syncing=false
-        display(value)
-    end
-    function pane:CancelScale()
-        if dragging then cancelled=true; self:SyncScale(P.db.scale) end
-    end
-    local function finishGesture()
-        if dragging then
-            dragging=false; released=false; control:SetScript("OnUpdate",nil)
-            P.SetScale(control:GetValue())
-        end
-    end
-    local function afterPointerEvents()
-        -- Release can occur outside the track. Read the slider after native
-        -- mouse-up/value callbacks have finished, with its parent still stable.
-        if released or not IsMouseButtonDown("LeftButton") then finishGesture() end
-    end
-    local function beginGesture()
-        cancelled=false
-        if not dragging then dragging=true; control:SetScript("OnUpdate",afterPointerEvents) end
-    end
-    pane:SyncScale(P.db.scale)
-    control:SetScript("OnMouseDown",function(_,button)
-        if button=="LeftButton" then
-            if released then finishGesture() end
-            beginGesture()
-        end
-    end)
-    control:SetScript("OnMouseUp",function(_,button)
-        if button=="LeftButton" and dragging then released=true end
-    end)
-    control:SetScript("OnValueChanged",function(self,value)
-        if syncing then return end
-        if cancelled and not self:IsVisible() then pane:SyncScale(P.db.scale); return end
-        -- A native track click may change the value before OnMouseDown.
-        if IsMouseButtonDown("LeftButton") and (self:IsMouseOver() or self:IsDraggingThumb()) then beginGesture() end
-        if dragging then display(value) else P.SetScale(value) end
-    end)
-    pane:SetScript("OnHide",function(self) self:CancelScale() end)
     local B=P.BlacklistBanner
     local function syncBannerButton()
         S.testBannerButton.label:SetText(L(B.testShown() and "Hide test banner" or "Test banner"))
     end
-    pane:SetScript("OnShow",function()
-        cancelled=false
-        syncBannerButton()
-        if pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
-    end)
-    local preview=CreateFrame("Frame",nil,alerts)
-    P.Paint(preview,C.raised)
-    local previewTitle=label("Alert preview","section",nil,preview)
-    local sample=B.createPreview(preview)
-    local bannerTitle=label("Blacklist banner","section",nil,alerts)
-    local bannerHelp=label("Drag the test banner to set its position. Live alerts are click-through.","small",C.muted,alerts)
-    bannerHelp:SetWordWrap(true)
-    S.testBannerButton=P.Button(alerts,L("Hide test banner"),140,34,B.toggleTest)
-    P.RoundButton(S.testBannerButton)
-    local hideBannerWidth=S.testBannerButton.label:GetUnboundedStringWidth()
-    syncBannerButton()
-    S.testBannerButton:SetWidth(math.max(140,math.ceil(math.max(hideBannerWidth,S.testBannerButton.label:GetUnboundedStringWidth()))+16))
-    B.settingsTestChanged=syncBannerButton
-    local opacityTitle=label("Banner opacity","body",C.body,alerts)
-    S.bannerOpacitySlider=slider(alerts,true)
-    S.bannerOpacitySlider:SetMinMaxValues(B.opacityRange())
-    S.bannerOpacitySlider:SetValueStep(1); S.bannerOpacitySlider:SetObeyStepOnDrag(true)
-    S.bannerOpacitySlider:SetValue(P.db.bannerOpacity)
-    S.bannerOpacityLabel=label(P.db.bannerOpacity.."%","body",C.body,alerts)
-    S.bannerOpacitySlider:SetScript("OnValueChanged",function(_,value)
-        S.bannerOpacityLabel:SetText(B.setOpacity(value).."%")
-    end)
-    local audioTitle=label("Sound","section",nil,alerts)
-    local volume=label("Volume","body",C.body,alerts)
-    local refreshTitle=label("Automatic Friends refresh","section",nil,friends)
-    local tooltipTitle,tooltipRow,audioRow,bookTitle,deleteRow,colorTitle
-    local muteTitle,muteRows,guildBlacklistRow,guildStatusNotice,worldSightingsTitle,nameplateRow
-    local refreshRows={}
-    do
+
+    local function toggleRow(parent,caption,description,unavailable,get,set,available,onChanged)
+        local control=CreateFrame("CheckButton",nil,parent)
+        local edge=P.Paint(control,C.line)
+        local surface=control:CreateTexture(nil,"BACKGROUND",nil,1)
+        surface:SetPoint("TOPLEFT",edge,"TOPLEFT",1,-1)
+        surface:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
+        P.SetPaletteFill(surface,C.raised)
+        control:SetScript("OnEnter",function(self)
+            if self:IsEnabled() then P.SetPaletteFill(surface,C.hover) end
+        end)
+        local function clearHover() P.SetPaletteFill(surface,C.raised) end
+        control:SetScript("OnLeave",clearHover)
+        control:SetScript("OnHide",clearHover)
+        local heading=label(caption,"body",C.text,control)
+        local help=label("","small",C.muted,control)
+        local checkBox=CreateFrame("Frame",nil,control)
+        checkBox:SetSize(20,20)
+        P.Paint(checkBox,C.controlTrack)
+        local inset=checkBox:CreateTexture(nil,"BACKGROUND",nil,1)
+        inset:SetPoint("TOPLEFT",1,-1); inset:SetPoint("BOTTOMRIGHT",-1,1); P.SetPaletteFill(inset,C.panel)
+        local mark=P.Glyph(checkBox,"online",16,C.teal); mark:SetPoint("CENTER")
+        control.state=label("Off","body",C.body,control); control.state:SetPoint("RIGHT",-14,0)
+        local offWidth=control.state:GetUnboundedStringWidth()
+        control.state:SetText(L("On"))
+        local stateWidth=math.max(22,math.ceil(math.max(offWidth,control.state:GetUnboundedStringWidth())))
+        local function sync(canToggle)
+            canToggle=canToggle==true
+            local on=get()
+            control:SetChecked(canToggle and on)
+            checkBox:SetShown(canToggle)
+            mark:SetShown(canToggle and on)
+            control.state:SetShown(canToggle)
+            control.state:SetText(L(on and "On" or "Off"))
+            P.SetPaletteText(control.state,on and C.teal or C.body)
+            local detail
+            if canToggle then detail=description else detail=unavailable end
+            help:SetText(detail and L(detail) or "")
+            help:SetShown(detail~=nil)
+        end
+        control:SetScript("OnClick",function()
+            local before=get()
+            local changed=set(not before)
+            sync(changed)
+            pane:Arrange(pane:GetWidth())
+            local after=get()
+            if changed and before~=after and onChanged then onChanged(after) end
+        end)
+        control:SetEnabled(available)
+        sync(available)
+        return {control=control,heading=heading,help=help,checkBox=checkBox,stateWidth=stateWidth}
+    end
+
+    local function arrangeSlider(x,caption,control,percent,y,limit,maxWidth)
+        local gap,percentWidth=8,40
+        local sliderX=x+math.ceil(caption:GetUnboundedStringWidth())+gap
+        local sliderWidth=math.max(1,math.min(maxWidth or 240,limit-sliderX-percentWidth-gap))
+        position(caption,x,y)
+        caption:SetHeight(32); caption:SetJustifyV("MIDDLE")
+        position(control,sliderX,y+4); control:SetWidth(sliderWidth)
+        position(percent,sliderX+sliderWidth+gap,y)
+        percent:SetHeight(32); percent:SetJustifyV("MIDDLE")
+        percent:SetWidth(percentWidth); percent:SetJustifyH("RIGHT")
+        return sliderX+sliderWidth+gap+percentWidth
+    end
+
+    local function arrangeToggle(x,content,row,y,layout)
+        layout=layout or defaultRow
+        local showState=not layout.compact or content>=450
+        local textWidth=content-(showState and 74+row.stateWidth or 54)
+        row.checkBox:ClearAllPoints()
+        row.checkBox:SetPoint("RIGHT",showState and -26-row.stateWidth or -14,0)
+        row.control.state:SetShown(row.checkBox:IsShown() and showState)
+        row.heading:SetWidth(textWidth); row.heading:SetWordWrap(true)
+        row.help:SetWidth(textWidth); row.help:SetWordWrap(true)
+        local headingHeight=math.ceil(row.heading:GetStringHeight())
+        local hasHelp=row.help:IsShown()
+        local helpOffset=headingHeight+layout.lineGap
+        local textHeight=hasHelp and helpOffset+math.ceil(row.help:GetStringHeight()) or headingHeight
+        local minHeight=hasHelp and layout.minHeight or layout.singleLineHeight or layout.minHeight
+        local height=math.max(minHeight,textHeight+2*layout.padding)
+        local headingY=(layout.center or not hasHelp) and math.floor((height-textHeight)/2) or layout.padding
+        position(row.control,x,y); row.control:SetSize(content,height)
+        position(row.heading,14,headingY)
+        position(row.help,14,headingY+helpOffset)
+        return y+height
+    end
+
+    local function buildAlerts()
         local A=P.manual
-        colorTitle=label("Interface color","section",nil,general)
-        S.interfaceColorChoices={}
-        for _,preset in ipairs(P.interfaceColors) do
-            S.interfaceColorChoices[preset.id]=interfaceSwatch(general,preset)
-        end
-        local function toggleRow(parent,caption,description,unavailable,get,set,available,onChanged)
-            local control=CreateFrame("CheckButton",nil,parent)
-            local edge=P.Paint(control,C.line)
-            local surface=control:CreateTexture(nil,"BACKGROUND",nil,1)
-            surface:SetPoint("TOPLEFT",edge,"TOPLEFT",1,-1)
-            surface:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
-            P.SetPaletteFill(surface,C.raised)
-            control:SetScript("OnEnter",function(self)
-                if self:IsEnabled() then P.SetPaletteFill(surface,C.hover) end
-            end)
-            local function clearHover() P.SetPaletteFill(surface,C.raised) end
-            control:SetScript("OnLeave",clearHover)
-            control:SetScript("OnHide",clearHover)
-            local heading=label(caption,"body",C.text,control)
-            local help=label("","small",C.muted,control)
-            local checkBox=CreateFrame("Frame",nil,control)
-            checkBox:SetSize(20,20)
-            P.Paint(checkBox,C.controlTrack)
-            local inset=checkBox:CreateTexture(nil,"BACKGROUND",nil,1)
-            inset:SetPoint("TOPLEFT",1,-1); inset:SetPoint("BOTTOMRIGHT",-1,1); P.SetPaletteFill(inset,C.panel)
-            local mark=P.Glyph(checkBox,"online",16,C.teal); mark:SetPoint("CENTER")
-            control.state=label("Off","body",C.body,control); control.state:SetPoint("RIGHT",-14,0)
-            local offWidth=control.state:GetUnboundedStringWidth()
-            control.state:SetText(L("On"))
-            local stateWidth=math.max(22,math.ceil(math.max(offWidth,control.state:GetUnboundedStringWidth())))
-            local function sync(canToggle)
-                canToggle=canToggle==true
-                local on=get()
-                control:SetChecked(canToggle and on)
-                checkBox:SetShown(canToggle)
-                mark:SetShown(canToggle and on)
-                control.state:SetShown(canToggle)
-                control.state:SetText(L(on and "On" or "Off"))
-                P.SetPaletteText(control.state,on and C.teal or C.body)
-                local detail
-                if canToggle then detail=description else detail=unavailable end
-                help:SetText(detail and L(detail) or "")
-                help:SetShown(detail~=nil)
-            end
-            control:SetScript("OnClick",function()
-                local before=get()
-                local changed=set(not before)
-                sync(changed)
-                pane:Arrange(pane:GetWidth())
-                local after=get()
-                if changed and before~=after and onChanged then onChanged(after) end
-            end)
-            control:SetEnabled(available)
-            sync(available)
-            return {control=control,heading=heading,help=help,checkBox=checkBox,stateWidth=stateWidth}
-        end
-        local function refreshRow(...)
-            local row=toggleRow(friends,...)
-            refreshRows[#refreshRows+1]=row
-            return row.control
-        end
-        local storeReady=A.store~=nil
+        local view,content=scrollPage(pages.alerts)
+        local ui={view=view,content=content}
+        ui.preview=CreateFrame("Frame",nil,content)
+        P.Paint(ui.preview,C.raised)
+        ui.previewTitle=label("Alert preview","section",nil,ui.preview)
+        ui.sample=B.createPreview(ui.preview)
+        ui.bannerTitle=label("Blacklist banner","section",nil,content)
+        ui.bannerHelp=label("Drag the test banner to set its position. Live alerts are click-through.","small",C.muted,content)
+        ui.bannerHelp:SetWordWrap(true)
+        S.testBannerButton=P.Button(content,L("Hide test banner"),140,34,B.toggleTest)
+        P.RoundButton(S.testBannerButton)
+        local hideBannerWidth=S.testBannerButton.label:GetUnboundedStringWidth()
+        syncBannerButton()
+        S.testBannerButton:SetWidth(math.max(140,math.ceil(math.max(hideBannerWidth,S.testBannerButton.label:GetUnboundedStringWidth()))+16))
+        B.settingsTestChanged=syncBannerButton
+        ui.opacityTitle=label("Banner opacity","body",C.body,content)
+        S.bannerOpacitySlider=slider(content,true)
+        S.bannerOpacitySlider:SetMinMaxValues(B.opacityRange())
+        S.bannerOpacitySlider:SetValueStep(1); S.bannerOpacitySlider:SetObeyStepOnDrag(true)
+        S.bannerOpacitySlider:SetValue(P.db.bannerOpacity)
+        S.bannerOpacityLabel=label(P.db.bannerOpacity.."%","body",C.body,content)
+        S.bannerOpacitySlider:SetScript("OnValueChanged",function(_,value)
+            S.bannerOpacityLabel:SetText(B.setOpacity(value).."%")
+        end)
+        ui.audioTitle=label("Sound","section",nil,content)
+        ui.volume=label("Volume","body",C.body,content)
         local tooltip=A.playerTooltip
-        tooltipTitle=label("Mouseover tooltip","section",nil,alerts)
-        tooltipRow=toggleRow(alerts,"Show Friend and Blacklisted labels","Adds a colored membership line to the player tooltip.",
+        ui.tooltipTitle=label("Mouseover tooltip","section",nil,content)
+        ui.tooltipRow=toggleRow(content,"Show Friend and Blacklisted labels","Adds a colored membership line to the player tooltip.",
             "Membership labels are unavailable.",tooltip.enabled,tooltip.setEnabled,tooltip.available())
-        S.tooltipMembership=tooltipRow.control
+        S.tooltipMembership=ui.tooltipRow.control
         local sound=A.alertSound
         local soundAvailable=sound.available()
-        audioRow=toggleRow(alerts,soundAvailable and "Play sound with alerts" or "Alert sound is unavailable.",
+        ui.audioRow=toggleRow(content,soundAvailable and "Play sound with alerts" or "Alert sound is unavailable.",
             nil,nil,sound.enabled,sound.setEnabled,soundAvailable)
-        S.liveSoundToggle=audioRow.control
-        S.volumeSlider=slider(alerts,soundAvailable)
+        S.liveSoundToggle=ui.audioRow.control
+        S.volumeSlider=slider(content,soundAvailable)
         S.volumeSlider:SetMinMaxValues(0,100)
         S.volumeSlider:SetValueStep(1); S.volumeSlider:SetObeyStepOnDrag(true)
         S.volumeSlider:SetValue(sound.volume())
-        S.volumeLabel=label(sound.volume().."%","body",C.body,alerts)
+        S.volumeLabel=label(sound.volume().."%","body",C.body,content)
         S.volumeSlider:SetScript("OnValueChanged",function(_,value)
             S.volumeLabel:SetText(sound.setVolume(value).."%")
         end)
-        S.testSoundButton=P.Button(alerts,L("Test sound"),108,32,sound.preview,"action")
+        S.testSoundButton=P.Button(content,L("Test sound"),108,32,sound.preview,"action")
         local playMark=S.testSoundButton:CreateTexture(nil,"ARTWORK")
         playMark:SetSize(12,12); playMark:SetTexture(P.media.."LedgerPlay.tga","CLAMP","CLAMP","LINEAR")
         playMark:SetVertexColor(unpack(soundAvailable and C.body or C.disabled))
@@ -306,6 +269,19 @@ function P.CreateSettings(window,S)
         S.testSoundButton.label:SetTextColor(unpack(soundAvailable and C.body or C.disabled))
         S.testSoundButton:SetWidth(math.max(108,math.ceil(S.testSoundButton.label:GetUnboundedStringWidth())+16))
         P.SetEnabled(S.testSoundButton,soundAvailable)
+        return ui
+    end
+
+    local function buildFriends()
+        local A=P.manual
+        local storeReady=A.store~=nil
+        local ui={rows={}}
+        ui.title=label("Automatic Friends refresh","section",nil,pages.friends)
+        local function refreshRow(...)
+            local row=toggleRow(pages.friends,...)
+            ui.rows[#ui.rows+1]=row
+            return row.control
+        end
         S.automaticTarget=refreshRow("Check targeted Friends","Blacklist sightings run separately.",
             "Target scan unavailable.",A.automaticTargetEnabled,A.setAutomaticTarget,storeReady)
         S.automaticMouseover=refreshRow("Check Friends on hover","Updates after a short pause.",
@@ -313,19 +289,92 @@ function P.CreateSettings(window,S)
             storeReady and A.targetCheck.mouseoverAvailable())
         S.relogRefresh=refreshRow("Refresh Friends after relog","Uses guild and Recent Allies.",
             "Relog refresh unavailable.",A.relogRefreshEnabled,A.setRelogRefresh,storeReady)
-        worldSightingsTitle=label("World sightings","section",nil,general)
-        nameplateRow=toggleRow(general,"Use visible player nameplates",
+        return ui
+    end
+
+    local function buildGeneral()
+        local A=P.manual
+        local storeReady=A.store~=nil
+        local view,general=scrollPage(pages.general)
+        local ui={view=view,content=general}
+        ui.windowTitle=label("Window","section",nil,general)
+        ui.scaleTitle=label("Window scale","body",C.body,general)
+        S.scaleSlider=slider(general,true); S.scaleLabel=label("","body",C.body,general)
+        S.scaleSlider:SetMinMaxValues(P.ScaleLimits()); S.scaleSlider:SetValueStep(.05); S.scaleSlider:SetObeyStepOnDrag(true)
+        local control=S.scaleSlider
+        local dragging,released,syncing,cancelled=false,false,false,false
+        local function display(value)
+            S.scaleLabel:SetText(string.format("%d%%",math.floor(value*100+.5)))
+        end
+        function pane:SyncScale(value)
+            dragging=false; released=false; control:SetScript("OnUpdate",nil)
+            syncing=true
+            control:SetMinMaxValues(P.ScaleLimits())
+            if control:GetValue()~=value then control:SetValue(value) end
+            syncing=false
+            display(value)
+        end
+        function pane:CancelScale()
+            if dragging then cancelled=true; self:SyncScale(P.db.scale) end
+        end
+        local function finishGesture()
+            if dragging then
+                dragging=false; released=false; control:SetScript("OnUpdate",nil)
+                P.SetScale(control:GetValue())
+            end
+        end
+        local function afterPointerEvents()
+            -- Release can occur outside the track. Read the slider after native
+            -- mouse-up/value callbacks have finished, with its parent still stable.
+            if released or not IsMouseButtonDown("LeftButton") then finishGesture() end
+        end
+        local function beginGesture()
+            cancelled=false
+            if not dragging then dragging=true; control:SetScript("OnUpdate",afterPointerEvents) end
+        end
+        pane:SyncScale(P.db.scale)
+        control:SetScript("OnMouseDown",function(_,button)
+            if button=="LeftButton" then
+                if released then finishGesture() end
+                beginGesture()
+            end
+        end)
+        control:SetScript("OnMouseUp",function(_,button)
+            if button=="LeftButton" and dragging then released=true end
+        end)
+        control:SetScript("OnValueChanged",function(self,value)
+            if syncing then return end
+            if cancelled and not self:IsVisible() then pane:SyncScale(P.db.scale); return end
+            -- A native track click may change the value before OnMouseDown.
+            if IsMouseButtonDown("LeftButton") and (self:IsMouseOver() or self:IsDraggingThumb()) then beginGesture() end
+            if dragging then display(value) else P.SetScale(value) end
+        end)
+        pane:SetScript("OnHide",function(self) self:CancelScale() end)
+        pane:SetScript("OnShow",function()
+            cancelled=false
+            syncBannerButton()
+            if pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
+        end)
+        ui.colorTitle=label("Interface color","section",nil,general)
+        S.interfaceColorChoices={}
+        for _,preset in ipairs(P.interfaceColors) do
+            S.interfaceColorChoices[preset.id]=interfaceSwatch(general,preset)
+        end
+        ui.worldSightingsTitle=label("World sightings","section",nil,general)
+        ui.nameplateRow=toggleRow(general,"Use visible player nameplates",
             "Updates Friends and can trigger Blacklist alerts for either faction.",
             "Nameplates unavailable.",A.automaticNameplatesEnabled,A.setAutomaticNameplates,
             storeReady and A.nameplateCheck.available())
-        S.automaticNameplates=nameplateRow.control
-        bookTitle=label("Address book","section",nil,general)
-        guildBlacklistRow=toggleRow(general,"Add to Guild Blacklist by default",
+        S.automaticNameplates=ui.nameplateRow.control
+        ui.bookTitle=label("Address book","section",nil,general)
+        local guildBlacklistRow=toggleRow(general,"Add to Guild Blacklist by default",
             "Name, class, reasons and note.",nil,
             function() return P.db.guildBlacklistDefaultWithNote==true end,
             function(value) P.db.guildBlacklistDefaultWithNote=value; return true end,true)
+        ui.guildBlacklistRow=guildBlacklistRow
         S.guildBlacklistDefault=guildBlacklistRow.control
-        guildStatusNotice=label("You’re not in a guild. Guild sync is unavailable.","small",C.muted,general)
+        local guildStatusNotice=label("You’re not in a guild. Guild sync is unavailable.","small",C.muted,general)
+        ui.guildStatusNotice=guildStatusNotice
         guildStatusNotice:SetWordWrap(true)
         guildStatusNotice:Hide()
         local checkingGuild=false
@@ -340,7 +389,7 @@ function P.CreateSettings(window,S)
             guildBlacklistRow.control:SetShown(not noGuild)
             if self:GetWidth()>0 then self:Arrange(self:GetWidth()) end
         end
-        muteTitle=label("Mute Chat","section",nil,general)
+        ui.muteTitle=label("Mute Chat","section",nil,general)
         local mute=A.chatMute
         local muteDescription=mute.baselineComplete()
             and "Whispers, Say and Yell. Individual choices take priority."
@@ -365,13 +414,102 @@ function P.CreateSettings(window,S)
         S.muteBlacklistGuild=guildRow.control
         P.Tooltip(guildRow.control,L("If you feel comfortable, consider talking with the player or a guild officer first."))
         guildRow.control:HookScript("OnHide",P.HideTooltip)
-        muteRows={muteRow,partyRaidRow,cityTradeRow,guildRow}
-        deleteRow=toggleRow(general,"Skip delete confirmation","Applies to Friends and Personal Blacklist.",
+        ui.muteRows={muteRow,partyRaidRow,cityTradeRow,guildRow}
+        ui.deleteRow=toggleRow(general,"Skip delete confirmation","Applies to Friends and Personal Blacklist.",
             "Deleting is unavailable.",function() return P.db.skipDeleteConfirmation end,
             function(value) P.db.skipDeleteConfirmation=value; return true end,storeReady)
-        S.skipDeleteConfirmation=deleteRow.control
-        P.Tooltip(deleteRow.control,L("Guild Blacklist deletion is always confirmed."))
-        deleteRow.control:HookScript("OnHide",P.HideTooltip)
+        S.skipDeleteConfirmation=ui.deleteRow.control
+        P.Tooltip(ui.deleteRow.control,L("Guild Blacklist deletion is always confirmed."))
+        ui.deleteRow.control:HookScript("OnHide",P.HideTooltip)
+        return ui
+    end
+
+    local alertsUi,friendsUi,generalUi=buildAlerts(),buildFriends(),buildGeneral()
+
+    local function arrangeAlerts(ui,x,content,right,width,groupY,rowY,viewHeight)
+        local splitPreview=width>=780
+        if splitPreview then content=math.min(content,math.floor(width*.49)); right=x+content end
+        local alertStart=groupY-contentTop
+        position(ui.tooltipTitle,x,alertStart)
+        local bannerY=arrangeToggle(x,content,ui.tooltipRow,rowY-contentTop)+24
+        position(ui.bannerTitle,x,bannerY)
+        local bannerButtonX=right-S.testBannerButton:GetWidth()
+        local helpY=bannerY+math.ceil(ui.bannerTitle:GetStringHeight())+10
+        local stacked=bannerButtonX-x-16<220
+        ui.bannerHelp:SetWidth(stacked and content or bannerButtonX-x-16)
+        local helpHeight=math.ceil(ui.bannerHelp:GetStringHeight())
+        ui.bannerHelp:SetHeight(helpHeight)
+        local buttonHeight=S.testBannerButton:GetHeight()
+        position(ui.bannerHelp,x,helpY)
+        local textBottom=helpY+helpHeight
+        local bannerButtonY=stacked and textBottom+8 or (bannerY+textBottom-buttonHeight)/2
+        position(S.testBannerButton,bannerButtonX,bannerButtonY)
+        local opacityY=math.max(textBottom,bannerButtonY+buttonHeight)+8
+        arrangeSlider(x,ui.opacityTitle,S.bannerOpacitySlider,S.bannerOpacityLabel,opacityY,right)
+        local audioY=opacityY+46
+        position(ui.audioTitle,x,audioY)
+        local volumeY=arrangeToggle(x,content,ui.audioRow,audioY+30)+8
+        local buttonX=right-S.testSoundButton:GetWidth()
+        local volumeEnd=arrangeSlider(x,ui.volume,S.volumeSlider,S.volumeLabel,volumeY,buttonX-8)
+        position(S.testSoundButton,volumeEnd+8,volumeY)
+        local audioBottom=volumeY+34
+
+        local previewX=splitPreview and right+20 or x
+        local previewY=splitPreview and alertStart or audioBottom+10
+        local previewWidth=math.max(1,splitPreview and width-previewX-x or content)
+        position(ui.preview,previewX,previewY)
+        position(ui.previewTitle,12,8)
+        ui.previewTitle:SetWidth(math.max(1,previewWidth-24))
+        local sampleHeight=ui.sample:SizeForWidth(math.max(1,math.min(310,previewWidth-24)))
+        local titleBottom=8+math.ceil(ui.previewTitle:GetStringHeight())
+        local previewHeight=math.max(splitPreview and 230 or 126,titleBottom+10+sampleHeight+12)
+        ui.preview:SetSize(previewWidth,previewHeight)
+        local sampleTop=titleBottom+math.floor((previewHeight-titleBottom-sampleHeight)/2)
+        ui.sample:ClearAllPoints(); ui.sample:SetPoint("TOP",ui.preview,"TOP",0,-sampleTop)
+        arrangeScroll(ui.view,ui.content,width,viewHeight,math.max(audioBottom,previewY+previewHeight)+6)
+    end
+
+    local function arrangeFriends(ui,x,content,groupY,rowY)
+        position(ui.title,x,groupY)
+        local y=rowY
+        for _,row in ipairs(ui.rows) do y=arrangeToggle(x,content,row,y)+4 end
+    end
+
+    local function arrangeGeneral(ui,x,content,right,width,groupY,rowY,viewHeight)
+        local windowY,scaleY=groupY-contentTop,rowY-contentTop
+        local layout=generalRow
+        if content<450 then
+            windowY,scaleY=windowY-8,scaleY-8
+            layout=compactGeneralRow
+        end
+        local colorY=scaleY+layout.scaleGap
+        position(ui.colorTitle,x,colorY)
+        local swatchY=colorY+layout.titleGap
+        for index,preset in ipairs(P.interfaceColors) do
+            local swatch=S.interfaceColorChoices[preset.id]
+            position(swatch,x+(index-1)*(swatchHitSize+swatchGap),swatchY)
+        end
+        local worldY=swatchY+swatchHitSize+layout.sectionGap
+        position(ui.worldSightingsTitle,x,worldY)
+        local bookY=arrangeToggle(x,content,ui.nameplateRow,worldY+layout.titleGap,layout)+layout.sectionGap
+        position(ui.bookTitle,x,bookY)
+        local guildY=arrangeToggle(x,content,ui.deleteRow,bookY+layout.titleGap,layout)+layout.rowGap
+        local guildBottom
+        if ui.guildStatusNotice:IsShown() then
+            ui.guildStatusNotice:SetWidth(content-28)
+            local statusHeight=math.ceil(ui.guildStatusNotice:GetStringHeight())
+            guildBottom=guildY+math.max(layout.singleLineHeight or layout.minHeight,statusHeight+8)
+            position(ui.guildStatusNotice,x+14,guildY+math.floor((guildBottom-guildY-statusHeight)/2))
+        else
+            guildBottom=arrangeToggle(x,content,ui.guildBlacklistRow,guildY,compactGeneralRow)
+        end
+        local muteY=guildBottom+layout.sectionGap
+        position(ui.muteTitle,x,muteY)
+        local y=muteY+layout.titleGap
+        for _,row in ipairs(ui.muteRows) do y=arrangeToggle(x,content,row,y,layout)+layout.rowGap end
+        position(ui.windowTitle,x,windowY)
+        arrangeSlider(x,ui.scaleTitle,S.scaleSlider,S.scaleLabel,scaleY,right,math.min(480,math.floor(content*.70)))
+        arrangeScroll(ui.view,ui.content,width,viewHeight,y-layout.rowGap+8)
     end
 
     function pane:Arrange(width)
@@ -387,135 +525,11 @@ function P.CreateSettings(window,S)
         end
         position(tabRule,x,99); tabRule:SetWidth(width-2*x)
 
-        local groupY, rowY=124,154
-        local function arrangeSlider(caption,control,percent,y,limit,maxWidth)
-            local gap,percentWidth=8,40
-            local sliderX=x+math.ceil(caption:GetUnboundedStringWidth())+gap
-            local sliderWidth=math.max(1,math.min(maxWidth or 240,limit-sliderX-percentWidth-gap))
-            position(caption,x,y)
-            caption:SetHeight(32); caption:SetJustifyV("MIDDLE")
-            position(control,sliderX,y+4); control:SetWidth(sliderWidth)
-            position(percent,sliderX+sliderWidth+gap,y)
-            percent:SetHeight(32); percent:SetJustifyV("MIDDLE")
-            percent:SetWidth(percentWidth); percent:SetJustifyH("RIGHT")
-            return sliderX+sliderWidth+gap+percentWidth
-        end
-        local function arrangeToggle(row,y,layout)
-            layout=layout or defaultRow
-            local showState=not layout.compact or content>=450
-            local textWidth=content-(showState and 74+row.stateWidth or 54)
-            row.checkBox:ClearAllPoints()
-            row.checkBox:SetPoint("RIGHT",showState and -26-row.stateWidth or -14,0)
-            row.control.state:SetShown(row.checkBox:IsShown() and showState)
-            row.heading:SetWidth(textWidth); row.heading:SetWordWrap(true)
-            row.help:SetWidth(textWidth); row.help:SetWordWrap(true)
-            local headingHeight=math.ceil(row.heading:GetStringHeight())
-            local hasHelp=row.help:IsShown()
-            local helpOffset=headingHeight+layout.lineGap
-            local textHeight=hasHelp and helpOffset+math.ceil(row.help:GetStringHeight()) or headingHeight
-            local minHeight=hasHelp and layout.minHeight or layout.singleLineHeight or layout.minHeight
-            local height=math.max(minHeight,textHeight+2*layout.padding)
-            local headingY=(layout.center or not hasHelp) and math.floor((height-textHeight)/2) or layout.padding
-            position(row.control,x,y); row.control:SetSize(content,height)
-            position(row.heading,14,headingY)
-            position(row.help,14,headingY+helpOffset)
-            return y+height
-        end
-
-        local fullContent=content
-        local splitPreview=width>=780
-        if splitPreview then content=math.min(content,math.floor(width*.49)); right=x+content end
-        local alertStart=groupY-contentTop
-        local bannerY=alertStart
-        if tooltipRow then
-            position(tooltipTitle,x,alertStart)
-            bannerY=arrangeToggle(tooltipRow,rowY-contentTop)+24
-        end
-        position(bannerTitle,x,bannerY)
-        local bannerButtonX=right-S.testBannerButton:GetWidth()
-        local helpY=bannerY+math.ceil(bannerTitle:GetStringHeight())+10
-        local stacked=bannerButtonX-x-16<220
-        bannerHelp:SetWidth(stacked and content or bannerButtonX-x-16)
-        local helpHeight=math.ceil(bannerHelp:GetStringHeight())
-        bannerHelp:SetHeight(helpHeight)
-        local buttonHeight=S.testBannerButton:GetHeight()
-        position(bannerHelp,x,helpY)
-        local textBottom=helpY+helpHeight
-        local bannerButtonY=stacked and textBottom+8 or (bannerY+textBottom-buttonHeight)/2
-        position(S.testBannerButton,bannerButtonX,bannerButtonY)
-        local opacityY=math.max(textBottom,bannerButtonY+buttonHeight)+8
-        arrangeSlider(opacityTitle,S.bannerOpacitySlider,S.bannerOpacityLabel,opacityY,right)
-        local audioY=opacityY+46
-        position(audioTitle,x,audioY)
-        local audioBottom
-        do
-            local volumeY=arrangeToggle(audioRow,audioY+30)+8
-            local buttonX=right-S.testSoundButton:GetWidth()
-            local volumeEnd=arrangeSlider(volume,S.volumeSlider,S.volumeLabel,volumeY,buttonX-8)
-            position(S.testSoundButton,volumeEnd+8,volumeY)
-            audioBottom=volumeY+34
-        end
-
-        local previewX=splitPreview and right+20 or x
-        local previewY=splitPreview and alertStart or audioBottom+10
-        local previewWidth=math.max(1,splitPreview and width-previewX-x or content)
-        position(preview,previewX,previewY)
-        position(previewTitle,12,8)
-        previewTitle:SetWidth(math.max(1,previewWidth-24))
-        local sampleHeight=sample:SizeForWidth(math.max(1,math.min(310,previewWidth-24)))
-        local titleBottom=8+math.ceil(previewTitle:GetStringHeight())
-        local previewHeight=math.max(splitPreview and 230 or 126,titleBottom+10+sampleHeight+12)
-        preview:SetSize(previewWidth,previewHeight)
-        local sampleTop=titleBottom+math.floor((previewHeight-titleBottom-sampleHeight)/2)
-        sample:ClearAllPoints(); sample:SetPoint("TOP",preview,"TOP",0,-sampleTop)
+        local groupY,rowY=124,154
         local viewHeight=math.max(1,self:GetHeight()-contentTop-6)
-        arrangeScroll(alertView,alerts,width,viewHeight,math.max(audioBottom,previewY+previewHeight)+6)
-        content=fullContent; right=x+content
-        position(refreshTitle,x,groupY)
-        local refreshY=rowY
-        for _,row in ipairs(refreshRows) do refreshY=arrangeToggle(row,refreshY)+4 end
-
-        local windowY,scaleY=groupY-contentTop,rowY-contentTop
-        local generalBottom=scaleY+32
-        if deleteRow then
-            local function arrangeGeneralRows(layout,sliderY)
-                local colorY=sliderY+layout.scaleGap
-                position(colorTitle,x,colorY)
-                local swatchY=colorY+layout.titleGap
-                for index,preset in ipairs(P.interfaceColors) do
-                    local swatch=S.interfaceColorChoices[preset.id]
-                    position(swatch,x+(index-1)*(swatchHitSize+swatchGap),swatchY)
-                end
-                local worldY=swatchY+swatchHitSize+layout.sectionGap
-                position(worldSightingsTitle,x,worldY)
-                local bookY=arrangeToggle(nameplateRow,worldY+layout.titleGap,layout)+layout.sectionGap
-                position(bookTitle,x,bookY)
-                local guildY=arrangeToggle(deleteRow,bookY+layout.titleGap,layout)+layout.rowGap
-                local guildBottom
-                if guildStatusNotice:IsShown() then
-                    guildStatusNotice:SetWidth(content-28)
-                    local statusHeight=math.ceil(guildStatusNotice:GetStringHeight())
-                    guildBottom=guildY+math.max(layout.singleLineHeight or layout.minHeight,statusHeight+8)
-                    position(guildStatusNotice,x+14,guildY+math.floor((guildBottom-guildY-statusHeight)/2))
-                else
-                    guildBottom=arrangeToggle(guildBlacklistRow,guildY,compactGeneralRow)
-                end
-                local muteY=guildBottom+layout.sectionGap
-                position(muteTitle,x,muteY)
-                local y=muteY+layout.titleGap
-                for _,row in ipairs(muteRows) do y=arrangeToggle(row,y,layout)+layout.rowGap end
-                return y-layout.rowGap
-            end
-            local layout=generalRow
-            if content<450 then
-                windowY,scaleY=windowY-8,scaleY-8
-                layout=compactGeneralRow
-            end
-            generalBottom=arrangeGeneralRows(layout,scaleY)
-        end
-        position(windowTitle,x,windowY)
-        arrangeSlider(scaleTitle,S.scaleSlider,S.scaleLabel,scaleY,right,math.min(480,math.floor(content*.70)))
-        arrangeScroll(generalView,general,width,viewHeight,generalBottom+8)
+        arrangeAlerts(alertsUi,x,content,right,width,groupY,rowY,viewHeight)
+        arrangeFriends(friendsUi,x,content,groupY,rowY)
+        arrangeGeneral(generalUi,x,content,right,width,groupY,rowY,viewHeight)
     end
     return pane
 end

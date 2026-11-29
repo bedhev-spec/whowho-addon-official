@@ -297,6 +297,32 @@ local function refreshAgedRecords()
         S.RefreshBlacklistMetadata()
     end
 end
+local function countText(total,visibleRows,compactCount,guild,records)
+    if (compactCount or guild) and total>visibleRows then
+        return L("%d–%d of %d",S.offset+1,math.min(S.offset+visibleRows,total),total)
+    elseif S.section=="friend" then
+        local all=0
+        for _,record in ipairs(records) do if record.membership=="friend" then all=all+1 end end
+        return L(all==1 and "%d of %d friend" or "%d of %d friends",total,all)
+    end
+    return L(total==1 and "%d character" or "%d characters",total)
+end
+local function emptyText(guild,status,scope,records)
+    if guild then
+        if status=="no_guild" then return "You’re not in a guild. Guild sync is unavailable."
+        elseif not scope then return "Guild Blacklist is unavailable."
+        elseif #records==0 then return "No shared entries from your guild yet." end
+    end
+    return "No matching records"
+end
+local function paintNav()
+    for key,button in pairs(S.nav) do
+        button.selected=key==S.section; P.UpdateButton(button)
+        P.Type(button.label,S.navFrame:GetWidth()==D.compactNavWidth and (button.selected and "compactSelected" or "compactNav") or (button.selected and "section" or "nav"))
+        button.label:SetTextColor(unpack(button.selected and C.text or C.body))
+        P.SetPaletteTint(button.icon,button.selected and C.teal or C.muted)
+    end
+end
 function S.Refresh(resetSelectionScroll)
     if not S.window then return end
     local guild,blacklist=guildPage(),blacklistPage()
@@ -324,9 +350,6 @@ function S.Refresh(resetSelectionScroll)
         searchKey=function(text)
             return P.CharacterName.CountScalars(text) and P.GuildBlacklistName.Key(text)
         end
-    else
-        -- Identity assignment belongs to the mutable fixture collection.
-        for i,record in ipairs(records) do if not record.id then record.id="generated-" .. i end end
     end
     local favoriteCount
     S.filtered,favoriteCount=roster.Filter(records,{
@@ -390,24 +413,10 @@ function S.Refresh(resetSelectionScroll)
         rows.FitName(row,row.note:GetWidth(),not blacklist)
     end
     local total=#S.filtered
-    if (compactCount or guild) and total>visibleRows then
-        S.count:SetText(L("%d–%d of %d",S.offset+1,math.min(S.offset+visibleRows,total),total))
-    elseif S.section=="friend" then
-        local all=0
-        for _,record in ipairs(records) do if record.membership=="friend" then all=all+1 end end
-        S.count:SetText(L(all==1 and "%d of %d friend" or "%d of %d friends",total,all))
-    else
-        S.count:SetText(L(total==1 and "%d character" or "%d characters",total))
-    end
+    S.count:SetText(countText(total,visibleRows,compactCount,guild,records))
     local rosterPage=S.section=="friend" or S.section=="blacklist" or guild
     local noResults=total==0 and rosterPage
-    local empty="No matching records"
-    if guild then
-        if status=="no_guild" then empty="You’re not in a guild. Guild sync is unavailable."
-        elseif not scope then empty="Guild Blacklist is unavailable."
-        elseif #records==0 then empty="No shared entries from your guild yet." end
-    end
-    S.emptyLabel:SetText(L(empty)); S.emptyLabel:SetShown(noResults)
+    S.emptyLabel:SetText(L(emptyText(guild,status,scope,records))); S.emptyLabel:SetShown(noResults)
     local canSearch=not guild or scope~=nil
     S.searchBox:SetShown(canSearch); S.filterToggle:SetShown(not guild and not inline); S.sortButton:SetShown(canSearch)
     if S.resetFacets then S.resetFacets:SetShown(inline and active>0 or false) end
@@ -437,12 +446,7 @@ function S.Refresh(resetSelectionScroll)
         S.moveButton:SetWidth(math.ceil(S.moveButton.label:GetUnboundedStringWidth())+26)
     end
     S.sortButton.label:SetText(L(S.sortByName and "Character · A–Z" or "Character · Z–A"))
-    for key,button in pairs(S.nav) do
-        button.selected=key==S.section; P.UpdateButton(button)
-        P.Type(button.label,S.navFrame:GetWidth()==D.compactNavWidth and (button.selected and "compactSelected" or "compactNav") or (button.selected and "section" or "nav"))
-        button.label:SetTextColor(unpack(button.selected and C.text or C.body))
-        P.SetPaletteTint(button.icon,button.selected and C.teal or C.muted)
-    end
+    paintNav()
     if S.editor then S.editor.RefreshNameColor() end
 end
 function S.SetSection(section)
@@ -671,6 +675,12 @@ local guildAddErrors={
     invalid_note="This note cannot be shared with your guild.",
     self="You can't add your current character.",
 }
+-- add never returns "deleted"; only share does.
+local function personalSaveMessage(result)
+    return result=="limit" and "Saved to your Blacklist. Guild list full."
+        or result=="deleted" and "Saved to your Blacklist. Deleted from guild list."
+        or "Saved to your Blacklist. Guild sharing unavailable."
+end
 local function saveGuildBlacklist(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave)
     local backend=P.GuildBlacklist
     local A=P.manual
@@ -713,8 +723,7 @@ local function saveGuildBlacklist(name,reasons,sharedNote,scope,alsoPersonal,not
         return true
     end
     if personalSaved and ownsPersonal() then
-        return nil,result=="limit" and "Saved to your Blacklist. Guild list full."
-            or "Saved to your Blacklist. Guild sharing unavailable."
+        return nil,personalSaveMessage(result)
     end
     return nil,guildAddErrors[result] or unavailable
 end
@@ -979,10 +988,7 @@ function S.Create()
             S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(record)
             if lookupClass then S.ResetFooter(); lookupSavedBlacklistClass(record) end
             if result and result~="shared" and result~="unchanged" then
-                local message=result=="limit" and "Saved to your Blacklist. Guild list full."
-                    or result=="deleted" and "Saved to your Blacklist. Deleted from guild list."
-                    or "Saved to your Blacklist. Guild sharing unavailable."
-                guildShareNotice=showFooter(message)
+                guildShareNotice=showFooter(personalSaveMessage(result))
             end
         end,
         onOpenDuplicate=function(target)
