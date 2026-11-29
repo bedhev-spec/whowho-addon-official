@@ -40,6 +40,7 @@ WhoLookup.lua
 EncounterLedger.lua
 BlacklistChatMute.lua
 EncounterModel.lua
+EncounterDetail.lua
 EncounterPane.lua
 BlacklistSightings.lua
 Bootstrap.lua
