@@ -349,38 +349,9 @@ function B.installSightings()
         if visible==nil then return nil end
         return visible and rawequal(frame,plate.frame)
     end
-    local function scan(owner, resume, metadata, groupToPaint, paintElapsed)
-        local store,region=A.store,A.region
-        if not world or owner~=revision then return end
-        if carriedRegion and carriedRegion~=region then
-            resetSightings()
-            if not world or owner~=revision then return end
-        end
-        local guildLookup=metadata.guildLookup
-        if guildDirty then
-            guildDirty=false
-            for _,plate in pairs(plates) do plate.record=plateRecord(store,region,plate,guildLookup) end
-        end
-        if party.due and roster and allowsLiveBanner() then
-            party.track(clock,function() return world and owner==revision end)
-        end
-        if not world or owner~=revision then return end
-        if not store or not (hasBlacklist() or guildLookup or metadata.guildUnavailable and (next(previous) or visible and visible.guild)) then
-            if not metadata.guildUnavailable then party.joins={} end
-            resetSightings()
-            return
-        end
-        if not allowsLiveBanner() then clearPlates(); suspend(); return end
-        local initialRegion=read(GetCurrentRegion)
-        if not world or owner~=revision then return end
-        if initialRegion~=region then
-            resetSightings()
-            return
-        end
-        local function ownsScan()
-            return world and owner==revision and store==A.store and region==A.region
-                and (not metadata.ownsGuild or metadata.ownsGuild())
-        end
+    -- Reads target, mouseover, roster and plate tokens into this scan's units.
+    local function collectUnits(run)
+        local ownsScan,store,region,metadata,guildLookup=run.ownsScan,run.store,run.region,run.metadata,run.guildLookup
         -- Nil means an unavailable identity, and false means a confirmed
         -- non-match. A restriction must not rearm a continuous sighting.
         local units={}
@@ -438,6 +409,278 @@ function B.installSightings()
             elseif prefix then inspect(token,false,nil,rosterSource)
             else inspect(token,nil,nil,token:sub(1,4)=="raid" and "Raid" or "Party") end
         end
+        return units,prefix,rosterUnits
+    end
+    -- Moves episodes, encounters and the queue to this scan's candidates.
+    local function trackEpisodes(run)
+        local resume,metadata,region,observedAt,zone,resumed=run.resume,run.metadata,run.region,run.observedAt,run.zone,run.resumed
+        local units,present,uncertain,candidates,currentlySupported=run.units,run.present,run.uncertain,run.candidates,run.currentlySupported
+        for i=#queue,1,-1 do
+            local entry=queue[i]
+            local sighting=entry.sighting
+            if not currentlySupported(sighting)
+                and (entry.needsCurrent or same(sighting,uncertain[sighting.id])) then discard(i) end
+        end
+        expireEpisodes()
+        for _,episode in pairs(episodes) do
+            local sighting=episode.sighting
+            if episode.encounter then
+                if currentlySupported(sighting) then episode.encounterAbsentSince=nil
+                else episode.encounterAbsentSince=episode.encounterAbsentSince or clock end
+            end
+            if same(sighting,present[sighting.id]) then episode.absentSince=nil
+            else episode.absentSince=episode.absentSince or clock end
+        end
+        for _,candidate in ipairs(candidates) do
+            local sighting=candidate.sighting
+            local episode=episodes[sighting.id]
+            if not episode and (not resume or resumed) then
+                -- A sighting carried out of an instance or begun during cooldown
+                -- stays quiet until all of its sources clear.
+                local carried=same(sighting,suspendedSightings and suspendedSightings[sighting.id])
+                episode={sighting=sighting,region=region,handled=carried or onCooldown(region,sighting.name,sighting.guild)}
+                -- A new-entry cooldown that ends while the player is still here lets one banner through.
+                episode.rearm=not carried and episode.handled and onCooldown(region,sighting.name,sighting.guild,true) or nil
+                episodes[sighting.id]=episode
+            end
+            if episode and episode.rearm and same(sighting,episode.sighting)
+                and not onCooldown(region,sighting.name,sighting.guild) then
+                episode.handled,episode.rearm=false,nil
+            end
+            if candidate.roster and episode and same(sighting,episode.sighting) then
+                party.claim(episode,sighting.guid,clock,onCooldown(region,sighting.name,sighting.guild))
+            end
+            if episode and same(sighting,episode.sighting) then
+                local needsCurrent=not (candidate.target or candidate.mouseover)
+                if episode.queued and not needsCurrent then episode.queued.needsCurrent=false end
+                if candidate.place then
+                    if not episode.encounter then
+                        local id=ledger.start(sighting,region,observedAt)
+                        if id then episode.encounter={id=id} end
+                        episode.startedClock=clock
+                    end
+                    local encounter=episode.encounter
+                    if encounter then
+                        encounter.key=ledger.observe(encounter.id,candidate.target,candidate.mouseover,
+                            clock-episode.startedClock,zone,candidate.group,candidate.nameplate,candidate.roster,candidate.class or nil,
+                            candidate.faction or nil) or encounter.key
+                        -- Keep this physical episode's ID through grace expiry.
+                        local entry=episode.queued
+                        if entry and entry.episode==episode and not entry.encounter then entry.encounter=encounter end
+                    end
+                end
+                if sighting.reasons~="" and not episode.handled and not episode.queued
+                    and (episode.blocks or 0)<limits.blockedLimit then
+                    local duplicate
+                    for _,entry in ipairs(queue) do
+                        if entry.sighting.id==sighting.id then duplicate=entry; break end
+                    end
+                    if not duplicate and #queue<limits.pendingLimit then
+                        local entry={sighting=sighting,episode=episode,region=region,at=clock,
+                            encounter=episode.encounter,needsCurrent=needsCurrent}
+                        queue[#queue+1]=entry
+                        episode.queued=entry
+                    elseif duplicate then
+                        episode.queued=duplicate
+                    end
+                end
+            end
+        end
+        if not metadata.guildUnavailable then party.dismiss(units) end
+    end
+    -- Adds queued matches to the open banner's +N count; true ends the scan.
+    local function joinOpenBanner(run)
+        local ownsScan,store,region,metadata,guildLookup=run.ownsScan,run.store,run.region,run.metadata,run.guildLookup
+        local groupToPaint,paintElapsed,supported,currentlySupported,ownsCurrentSighting=run.groupToPaint,run.paintElapsed,run.supported,run.currentlySupported,run.ownsCurrentSighting
+        -- Any new match joins within the banner's first hold, even if the shown player is gone.
+        local display=visible
+        local staged=display and display.stagedGroup
+        if display and #queue>0 and (staged and staged==groupToPaint or not staged and B.alphaAt(clock-display.openedAt)==1)
+            and not (display.guild and metadata.guildUnavailable) then
+            local count, batch=display.count or 0,{}
+            local shownRow=supported[display.id]
+            local needsPaintCheck=display.guild or shownRow and shownRow.roster
+            local function ownsGroup()
+                if B.testShown() or not ownsScan() or visible~=display then return false end
+                for _,item in ipairs(batch) do
+                    if queue[item.index]~=item.entry then return false end
+                end
+                return true
+            end
+            for index,entry in ipairs(queue) do
+                if count+#batch>=limits.pendingLimit then break end
+                local sighting=entry.sighting
+                local age=clock-entry.at
+                if (not staged or staged[entry]) and entry.region==region and age>=limits.pollInterval and age<=limits.pendingLifetime
+                    and sighting.id~=display.id and not display.batched[sighting.id] and episodes[sighting.id]==entry.episode
+                    and (entry.episode.join or not onCooldown(region,sighting.name,sighting.guild)) and currentlySupported(sighting) then
+                    local saved=savedSighting(store,region,sighting.name,sighting.guid,guildLookup)
+                    if same(saved,sighting) and saved.reasons==sighting.reasons and ownsCurrentSighting(saved) then
+                        batch[#batch+1]={index=index,entry=entry}
+                        needsPaintCheck=needsPaintCheck or sighting.guild or supported[sighting.id].roster
+                    end
+                    if not ownsScan() then return true end
+                end
+            end
+            if #batch>0 and ownsGroup() then
+                if not allowsLiveBanner() then clearPlates(); suspend(); return true end
+                if needsPaintCheck and not staged and ownsGroup() then
+                    -- Roster membership and guild access can change before the count is painted.
+                    local group={}
+                    for _,item in ipairs(batch) do group[item.entry]=true end
+                    display.stagedGroup=group
+                    return true
+                end
+                if read(GetCurrentRegion)==region and display.appearance() and ownsGroup()
+                    and B.addLive(count+#batch,ownsGroup) then
+                    if staged then
+                        local function ownsPaint()
+                            return display.appearance() and ownsGroup()
+                        end
+                        if not B.advanceLive(paintElapsed,false,ownsPaint) or not ownsPaint() then
+                            if visible==display then
+                                hide(currentlySupported)
+                                if world and #queue>0 then pending=true end
+                            end
+                            return true
+                        end
+                    end
+                    display.stagedGroup=nil
+                    for i=#batch,1,-1 do
+                        local item=batch[i]
+                        -- A counted player who joins later gets a banner of their own.
+                        local before,after=startCooldown(region,item.entry.sighting.name,bannerCooldown)
+                        display.batched[item.entry.sighting.id]={name=item.entry.sighting.name,prev=before,
+                            set=after~=before and after or nil}
+                        local joined=supported[item.entry.sighting.id]
+                        party.shown(item.entry.episode,clock,joined and joined.roster)
+                        discard(item.index,true)
+                    end
+                    display.count,shownAt=count+#batch,clock
+                    return true
+                end
+            end
+            if not ownsScan() then return true end
+        end
+        if staged and staged==groupToPaint and visible==display then display.stagedGroup=nil end
+    end
+    -- Shows the next queued banner with its sound.
+    local function showQueued(run)
+        local owner,ownsScan,store,region,guildLookup=run.owner,run.ownsScan,run.store,run.region,run.guildLookup
+        local supported,ownsCurrentSighting=run.supported,run.ownsCurrentSighting
+        while #queue>0 and not visible and (clockAvailable or inUpdate) do
+            local entry=queue[1]
+            local expired=clock-entry.at>limits.pendingLifetime
+            local saved=not expired and entry.region==region
+                and savedSighting(store,region,entry.sighting.name,entry.sighting.guid,guildLookup)
+            local stillObserved=not entry.needsCurrent or ownsCurrentSighting(entry.sighting,true)
+            if not world or owner~=revision then return end
+            if store~=A.store or region~=A.region then pending=true; return end
+            if not stillObserved or not same(entry.sighting,saved) or entry.sighting.reasons~=saved.reasons then
+                discard(1)
+                if expired then pending=true end
+            elseif not entry.episode.join and onCooldown(region,saved.name,saved.guild) then
+                discard(1,true)
+            elseif not allowsLiveBanner() then
+                clearPlates()
+                suspend()
+                return
+            elseif world and owner==revision and queue[1]==entry then
+                if B.testShown() then break end
+                local parentVisible=read(UIParent.IsVisible,UIParent)==true
+                if not ownsScan() or queue[1]~=entry then
+                    if world and queue[1]==entry then pending=true end
+                    return
+                end
+                if not parentVisible then deferHidden(); return end
+                local encounter=entry.encounter
+                local ledgerRevision=ledger.revision()
+                if encounter and not ledger.matchesGroup(region,nil,encounter.id,encounter.key) then encounter=nil end
+                local ownsAppearance=B.showLive(saved.name,saved.reasons,encounter)
+                if not ownsAppearance then break end
+                if not allowsLiveBanner() then clearPlates(); suspend(); return end
+                advance()
+                local displayRegion=read(GetCurrentRegion)
+                local testShown=B.testShown()
+                local appeared=ownsAppearance()
+                if entry.needsCurrent and not ownsCurrentSighting(entry.sighting,true) then
+                    if ownsScan() and queue[1]==entry then discard(1) end
+                    hide()
+                    return
+                end
+                if not ownsScan() or queue[1]~=entry or testShown or displayRegion~=region then
+                    hide()
+                    if world and queue[1]==entry then pending=true end
+                    return
+                end
+                if clock-entry.at>limits.pendingLifetime then
+                    discard(1,true)
+                    hide()
+                    if world and #queue>0 then pending=true end
+                    return
+                end
+                if not appeared then
+                    entry.episode.blocks=(entry.episode.blocks or 0)+1
+                    retry.blocked=entry.episode.blocks<limits.blockedLimit
+                    if not retry.blocked then discard(1) end
+                    hide()
+                    return
+                end
+                startCooldown(region,saved.name,bannerCooldown)
+                local candidate=supported[entry.sighting.id]
+                party.shown(entry.episode,clock,candidate and candidate.roster)
+                entry.episode.blocks=nil
+                discard(1,true)
+                saved.encounter,saved.region,saved.ledgerRevision=encounter,region,ledgerRevision
+                saved.appearance,saved.openedAt,saved.batched=ownsAppearance,clock,{}
+                visible,shownAt=saved,clock
+                A.alertSound.playBanner(function()
+                    if not ownsScan() or visible~=saved or not allowsLiveBanner() or read(GetCurrentRegion)~=region
+                        or B.testShown() or not ownsAppearance()
+                        or entry.needsCurrent and not ownsCurrentSighting(entry.sighting,true) then return false end
+                    return ownsScan() and visible==saved
+                end)
+                return
+            else
+                break
+            end
+        end
+    end
+    local function scan(owner, resume, metadata, groupToPaint, paintElapsed)
+        local store,region=A.store,A.region
+        if not world or owner~=revision then return end
+        if carriedRegion and carriedRegion~=region then
+            resetSightings()
+            if not world or owner~=revision then return end
+        end
+        local guildLookup=metadata.guildLookup
+        if guildDirty then
+            guildDirty=false
+            for _,plate in pairs(plates) do plate.record=plateRecord(store,region,plate,guildLookup) end
+        end
+        if party.due and roster and allowsLiveBanner() then
+            party.track(clock,function() return world and owner==revision end)
+        end
+        if not world or owner~=revision then return end
+        if not store or not (hasBlacklist() or guildLookup or metadata.guildUnavailable and (next(previous) or visible and visible.guild)) then
+            if not metadata.guildUnavailable then party.joins={} end
+            resetSightings()
+            return
+        end
+        if not allowsLiveBanner() then clearPlates(); suspend(); return end
+        local initialRegion=read(GetCurrentRegion)
+        if not world or owner~=revision then return end
+        if initialRegion~=region then
+            resetSightings()
+            return
+        end
+        local function ownsScan()
+            return world and owner==revision and store==A.store and region==A.region
+                and (not metadata.ownsGuild or metadata.ownsGuild())
+        end
+        local run={owner=owner,resume=resume,metadata=metadata,groupToPaint=groupToPaint,paintElapsed=paintElapsed,
+            store=store,region=region,guildLookup=guildLookup,ownsScan=ownsScan}
+        local units,prefix,rosterUnits=collectUnits(run)
         if not ownsScan() then
             if world and owner==revision then pending=true end
             return
@@ -586,226 +829,12 @@ function B.installSightings()
         end
         if not world or owner~=revision then return end
         if store~=A.store or region~=A.region then pending=true; return end
-        for i=#queue,1,-1 do
-            local entry=queue[i]
-            local sighting=entry.sighting
-            if not currentlySupported(sighting)
-                and (entry.needsCurrent or same(sighting,uncertain[sighting.id])) then discard(i) end
-        end
-        expireEpisodes()
-        for _,episode in pairs(episodes) do
-            local sighting=episode.sighting
-            if episode.encounter then
-                if currentlySupported(sighting) then episode.encounterAbsentSince=nil
-                else episode.encounterAbsentSince=episode.encounterAbsentSince or clock end
-            end
-            if same(sighting,present[sighting.id]) then episode.absentSince=nil
-            else episode.absentSince=episode.absentSince or clock end
-        end
-        for _,candidate in ipairs(candidates) do
-            local sighting=candidate.sighting
-            local episode=episodes[sighting.id]
-            if not episode and (not resume or resumed) then
-                -- A sighting carried out of an instance or begun during cooldown
-                -- stays quiet until all of its sources clear.
-                local carried=same(sighting,suspendedSightings and suspendedSightings[sighting.id])
-                episode={sighting=sighting,region=region,handled=carried or onCooldown(region,sighting.name,sighting.guild)}
-                -- A new-entry cooldown that ends while the player is still here lets one banner through.
-                episode.rearm=not carried and episode.handled and onCooldown(region,sighting.name,sighting.guild,true) or nil
-                episodes[sighting.id]=episode
-            end
-            if episode and episode.rearm and same(sighting,episode.sighting)
-                and not onCooldown(region,sighting.name,sighting.guild) then
-                episode.handled,episode.rearm=false,nil
-            end
-            if candidate.roster and episode and same(sighting,episode.sighting) then
-                party.claim(episode,sighting.guid,clock,onCooldown(region,sighting.name,sighting.guild))
-            end
-            if episode and same(sighting,episode.sighting) then
-                local needsCurrent=not (candidate.target or candidate.mouseover)
-                if episode.queued and not needsCurrent then episode.queued.needsCurrent=false end
-                if candidate.place then
-                    if not episode.encounter then
-                        local id=ledger.start(sighting,region,observedAt)
-                        if id then episode.encounter={id=id} end
-                        episode.startedClock=clock
-                    end
-                    local encounter=episode.encounter
-                    if encounter then
-                        encounter.key=ledger.observe(encounter.id,candidate.target,candidate.mouseover,
-                            clock-episode.startedClock,zone,candidate.group,candidate.nameplate,candidate.roster,candidate.class or nil,
-                            candidate.faction or nil) or encounter.key
-                        -- Keep this physical episode's ID through grace expiry.
-                        local entry=episode.queued
-                        if entry and entry.episode==episode and not entry.encounter then entry.encounter=encounter end
-                    end
-                end
-                if sighting.reasons~="" and not episode.handled and not episode.queued
-                    and (episode.blocks or 0)<limits.blockedLimit then
-                    local duplicate
-                    for _,entry in ipairs(queue) do
-                        if entry.sighting.id==sighting.id then duplicate=entry; break end
-                    end
-                    if not duplicate and #queue<limits.pendingLimit then
-                        local entry={sighting=sighting,episode=episode,region=region,at=clock,
-                            encounter=episode.encounter,needsCurrent=needsCurrent}
-                        queue[#queue+1]=entry
-                        episode.queued=entry
-                    elseif duplicate then
-                        episode.queued=duplicate
-                    end
-                end
-            end
-        end
-        if not metadata.guildUnavailable then party.dismiss(units) end
-        -- Any new match joins within the banner's first hold, even if the shown player is gone.
-        local display=visible
-        local staged=display and display.stagedGroup
-        if display and #queue>0 and (staged and staged==groupToPaint or not staged and B.alphaAt(clock-display.openedAt)==1)
-            and not (display.guild and metadata.guildUnavailable) then
-            local count, batch=display.count or 0,{}
-            local shownRow=supported[display.id]
-            local needsPaintCheck=display.guild or shownRow and shownRow.roster
-            local function ownsGroup()
-                if B.testShown() or not ownsScan() or visible~=display then return false end
-                for _,item in ipairs(batch) do
-                    if queue[item.index]~=item.entry then return false end
-                end
-                return true
-            end
-            for index,entry in ipairs(queue) do
-                if count+#batch>=limits.pendingLimit then break end
-                local sighting=entry.sighting
-                local age=clock-entry.at
-                if (not staged or staged[entry]) and entry.region==region and age>=limits.pollInterval and age<=limits.pendingLifetime
-                    and sighting.id~=display.id and not display.batched[sighting.id] and episodes[sighting.id]==entry.episode
-                    and (entry.episode.join or not onCooldown(region,sighting.name,sighting.guild)) and currentlySupported(sighting) then
-                    local saved=savedSighting(store,region,sighting.name,sighting.guid,guildLookup)
-                    if same(saved,sighting) and saved.reasons==sighting.reasons and ownsCurrentSighting(saved) then
-                        batch[#batch+1]={index=index,entry=entry}
-                        needsPaintCheck=needsPaintCheck or sighting.guild or supported[sighting.id].roster
-                    end
-                    if not ownsScan() then return end
-                end
-            end
-            if #batch>0 and ownsGroup() then
-                if not allowsLiveBanner() then clearPlates(); suspend(); return end
-                if needsPaintCheck and not staged and ownsGroup() then
-                    -- Roster membership and guild access can change before the count is painted.
-                    local group={}
-                    for _,item in ipairs(batch) do group[item.entry]=true end
-                    display.stagedGroup=group
-                    return
-                end
-                if read(GetCurrentRegion)==region and display.appearance() and ownsGroup()
-                    and B.addLive(count+#batch,ownsGroup) then
-                    if staged then
-                        local function ownsPaint()
-                            return display.appearance() and ownsGroup()
-                        end
-                        if not B.advanceLive(paintElapsed,false,ownsPaint) or not ownsPaint() then
-                            if visible==display then
-                                hide(currentlySupported)
-                                if world and #queue>0 then pending=true end
-                            end
-                            return
-                        end
-                    end
-                    display.stagedGroup=nil
-                    for i=#batch,1,-1 do
-                        local item=batch[i]
-                        -- A counted player who joins later gets a banner of their own.
-                        local before,after=startCooldown(region,item.entry.sighting.name,bannerCooldown)
-                        display.batched[item.entry.sighting.id]={name=item.entry.sighting.name,prev=before,
-                            set=after~=before and after or nil}
-                        local joined=supported[item.entry.sighting.id]
-                        party.shown(item.entry.episode,clock,joined and joined.roster)
-                        discard(item.index,true)
-                    end
-                    display.count,shownAt=count+#batch,clock
-                    return
-                end
-            end
-            if not ownsScan() then return end
-        end
-        if staged and staged==groupToPaint and visible==display then display.stagedGroup=nil end
-        while #queue>0 and not visible and (clockAvailable or inUpdate) do
-            local entry=queue[1]
-            local expired=clock-entry.at>limits.pendingLifetime
-            local saved=not expired and entry.region==region
-                and savedSighting(store,region,entry.sighting.name,entry.sighting.guid,guildLookup)
-            local stillObserved=not entry.needsCurrent or ownsCurrentSighting(entry.sighting,true)
-            if not world or owner~=revision then return end
-            if store~=A.store or region~=A.region then pending=true; return end
-            if not stillObserved or not same(entry.sighting,saved) or entry.sighting.reasons~=saved.reasons then
-                discard(1)
-                if expired then pending=true end
-            elseif not entry.episode.join and onCooldown(region,saved.name,saved.guild) then
-                discard(1,true)
-            elseif not allowsLiveBanner() then
-                clearPlates()
-                suspend()
-                return
-            elseif world and owner==revision and queue[1]==entry then
-                if B.testShown() then break end
-                local parentVisible=read(UIParent.IsVisible,UIParent)==true
-                if not ownsScan() or queue[1]~=entry then
-                    if world and queue[1]==entry then pending=true end
-                    return
-                end
-                if not parentVisible then deferHidden(); return end
-                local encounter=entry.encounter
-                local ledgerRevision=ledger.revision()
-                if encounter and not ledger.matchesGroup(region,nil,encounter.id,encounter.key) then encounter=nil end
-                local ownsAppearance=B.showLive(saved.name,saved.reasons,encounter)
-                if not ownsAppearance then break end
-                if not allowsLiveBanner() then clearPlates(); suspend(); return end
-                advance()
-                local displayRegion=read(GetCurrentRegion)
-                local testShown=B.testShown()
-                local appeared=ownsAppearance()
-                if entry.needsCurrent and not ownsCurrentSighting(entry.sighting,true) then
-                    if ownsScan() and queue[1]==entry then discard(1) end
-                    hide()
-                    return
-                end
-                if not ownsScan() or queue[1]~=entry or testShown or displayRegion~=region then
-                    hide()
-                    if world and queue[1]==entry then pending=true end
-                    return
-                end
-                if clock-entry.at>limits.pendingLifetime then
-                    discard(1,true)
-                    hide()
-                    if world and #queue>0 then pending=true end
-                    return
-                end
-                if not appeared then
-                    entry.episode.blocks=(entry.episode.blocks or 0)+1
-                    retry.blocked=entry.episode.blocks<limits.blockedLimit
-                    if not retry.blocked then discard(1) end
-                    hide()
-                    return
-                end
-                startCooldown(region,saved.name,bannerCooldown)
-                local candidate=supported[entry.sighting.id]
-                party.shown(entry.episode,clock,candidate and candidate.roster)
-                entry.episode.blocks=nil
-                discard(1,true)
-                saved.encounter,saved.region,saved.ledgerRevision=encounter,region,ledgerRevision
-                saved.appearance,saved.openedAt,saved.batched=ownsAppearance,clock,{}
-                visible,shownAt=saved,clock
-                A.alertSound.playBanner(function()
-                    if not ownsScan() or visible~=saved or not allowsLiveBanner() or read(GetCurrentRegion)~=region
-                        or B.testShown() or not ownsAppearance()
-                        or entry.needsCurrent and not ownsCurrentSighting(entry.sighting,true) then return false end
-                    return ownsScan() and visible==saved
-                end)
-                return
-            else
-                break
-            end
-        end
+        run.units,run.present,run.uncertain,run.candidates,run.supported=units,present,uncertain,candidates,supported
+        run.observedAt,run.zone,run.resumed=observedAt,zone,resumed
+        run.currentlySupported,run.ownsCurrentSighting=currentlySupported,ownsCurrentSighting
+        trackEpisodes(run)
+        if joinOpenBanner(run) then return end
+        return showQueued(run)
     end
     local function sample(resume, rosterChanged, groupToPaint, paintElapsed)
         resumeTest=false

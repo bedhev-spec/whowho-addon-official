@@ -325,7 +325,7 @@ do
     walk(s.observer.scripts.OnEvent)
     walk(s.B.sightingsBookChanged)
     print("largest sighting upvalue count "..worst)
-    check(worst<=52,"sighting functions keep headroom under the Lua 5.1 upvalue limit")
+    check(worst<=44,"sighting functions keep headroom under the Lua 5.1 upvalue limit")
 end
 
 print(("RESULT simulated Blacklist nameplate retry %d checks passed"):format(T.count()))
