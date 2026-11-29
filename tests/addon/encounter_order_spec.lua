@@ -62,4 +62,11 @@ local before=names(301)
 for t=1,5 do L.observe(r,true,false,t,"Zone") end
 check(names(305)==before and before:sub(1,2)=="g3","a repeat encounter stays stable at the top")
 
+-- ended order follows last seen, not endedAt: g13 ends later but was seen earlier
+local e13=assert(L.start(who(13),3,400)); L.observe(e13,true,false,10,"Zone"); L.stop(e13,100)
+local e14=assert(L.start(who(14),3,405)); L.observe(e14,true,false,45,"Zone"); L.stop(e14,46)
+local pos={}
+for i,g in ipairs(L.groups(3,520)) do pos[g.row.guid]=i end
+check(pos.g13 and pos.g14 and pos.g14<pos.g13,"ended rows sort by last seen even when endedAt disagrees")
+
 print("RESULT encounter-order simulated "..count.." passed; no client capability established")
