@@ -113,6 +113,12 @@ do
     local row=S.rows[1]
     check(row.status.points[1][2]==last(S.columnPresence)[2]-18,"the row presence text starts 18 left of its column")
     check(last(S.detail.current)[2]==last(S.detail.observation)[2],"the detail presence text aligns with its sibling values")
+    -- A narrow list stacks the label under the name, 22 from the row start.
+    local width,height=S.list:GetWidth(),S.list:GetHeight()
+    S.list:SetSize(500,height); S.ArrangeRoster()
+    local narrow=row.status.points[#row.status.points-1]
+    check(narrow[1]=="LEFT" and narrow[2]==22 and narrow[3]==-24,"the narrow row presence text sits at x 22, y -24")
+    S.list:SetSize(width,height); S.ArrangeRoster()
     check(#row.statusHover.points==2 and row.statusHover.points[1][1]=="TOPLEFT" and last(row.statusHover)[2]==row.status and last(S.detail.statusHover)[2]==S.detail.current,"hover covers the label")
 end
 config.time=130

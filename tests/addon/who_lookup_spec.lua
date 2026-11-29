@@ -672,6 +672,14 @@ do
     assert(S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes."))
     attemptColor(p.colors.body)
     connected=false
+    -- The Seen-nearby result must not start the Who cooldown: a disconnected sighting right after still sends.
+    count=#sends
+    target={fullName="Ornek Val",guid="different-source"}
+    S.checkStatus:Click(); target=nil
+    assert(#sends==count and S.selected.seenConnected==false)
+    S.checkStatus:Click()
+    assert(#sends==count+1 and filter and S.detail.attempt:GetText()~=p.L(A.whoLookup.cooldownMessage),"Seen nearby leaves the Who cooldown untouched")
+    timers[#timers].callback()
     count=sight()
     assert(S.selected.seenConnected==false and #sends==count+1 and filter,
         "a disconnected sighting falls through to Who")
