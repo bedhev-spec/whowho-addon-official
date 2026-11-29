@@ -3700,4 +3700,106 @@ for _,change in ipairs({"deleted","reasons","swapped"}) do
     check(not live.more:IsShown() and sounds()==1,"a match whose entry was "..change.." before joining is not counted")
 end
 
+-- F1: a displayed entry deleted or edited before a join hides the banner; the joiner gets its own.
+for _,change in ipairs({"deleted","reasons"}) do
+    local s,e,A,list,live,sounds=gathering({"First Person","Second Person"})
+    s:tick(2)
+    s:set("target",nil,nil,true)
+    if change=="deleted" then assert(A.delete(A.store.get(list[1].id)))
+    else assert(A.store.edit(list[1].id,{reasonIds={"ninja_looting"}},101)); A.refresh() end
+    spot(s,list[2])
+    s:tick(.25)
+    s:tick(.4)
+    check(shown(live) and live.character:GetText()=="Second Person" and not live.more:IsShown() and sounds()==2,
+        "a join never lands on a banner whose entry was "..change)
+end
+
+-- F2: a joiner whose unit changes silently during the scan is neither counted nor put on cooldown.
+do
+    local s,e,A,list,live,sounds=gathering({"First Person","Second Person"})
+    s:tick(2)
+    s:set("target",nil,nil,true)
+    spot(s,list[2])
+    local reasonText,calls=A.reasonText,0
+    A.reasonText=function(...)
+        calls=calls+1
+        -- the third read is the joiner's own saved-entry lookup, after the scan accepted its unit
+        if calls==3 then s.units.mouseover={name="Other Person",guid="other"} end
+        return reasonText(...)
+    end
+    s:tick(.25)
+    A.reasonText=reasonText
+    s:tick(.4)
+    check(not live.more:IsShown() and sounds()==1,"a joiner whose unit changed during the scan is not counted")
+    s:set("mouseover",nil,nil,true)
+    s:tick(9)
+    s:tick(6)
+    spot(s,list[2])
+    s:tick(.5)
+    check(shown(live) and live.character:GetText()=="Second Person" and sounds()==2,
+        "an uncounted joiner spends no cooldown and alerts on its own")
+end
+
+-- F3: the join window is the first hold; a match spotted as the fade starts waits.
+do
+    local s,e,A,list,live,sounds=gathering({"First Person","Second Person"})
+    s:tick(7.9)
+    spot(s,list[2])
+    s:tick(.25)
+    check(not live.more:IsShown() and sounds()==1,"a match spotted as the fade starts does not join")
+    s:tick(.5)
+    check(shown(live) and live.character:GetText()=="Second Person" and sounds()==2,
+        "a match that missed the hold gets its own banner")
+end
+
+-- F4: no join onto a Guild banner while guild membership is unsettled.
+do
+    local p,s,e=fresh()
+    local unavailable=false
+    p.GuildBlacklist.bannerLookup=function()
+        if unavailable then return nil,nil,true end
+        return function(name) if name=="Guild Person" then return "guild:1","" end end
+    end
+    local sounds=0
+    e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+    local second=s:add("Second Person","second")
+    s:set("target","Guild Person","guild",true)
+    local live=e.WhowhoBlacklistLiveBanner
+    check(shown(live) and live.character:GetText()=="Guild Person" and sounds==1,"the guild match alerts")
+    s:tick(2)
+    s:set("target",nil,nil,true)
+    unavailable=true
+    spot(s,second)
+    s:tick(.25)
+    s:tick(.4)
+    check(not live.more:IsShown() and sounds==1,"a match does not join a Guild banner while membership is unsettled")
+    s:tick(9)
+    check(shown(live) and live.character:GetText()=="Second Person" and sounds==2,
+        "the match alerts on its own after the Guild banner")
+end
+
+-- F5: joins count from the first opening; each join restarts the hold, so the banner stays bounded.
+do
+    local s,e,A,list,live,sounds=gathering({"First Person","Second Person","Third Person","Fourth Person"})
+    s:tick(3)
+    spot(s,list[2])
+    s:tick(.25)
+    s:tick(.4)
+    s:tick(3.6)
+    spot(s,list[3])
+    s:tick(.25)
+    s:tick(.4)
+    check(live.more:GetText()=="+2 more" and sounds()==1,"matches at +3 s and +7.5 s join")
+    s:tick(.85)
+    spot(s,list[4])
+    s:tick(.25)
+    check(live.more:GetText()=="+2 more" and sounds()==1,"a match after the first eight seconds does not join")
+    s:tick(6)
+    check(live.character:GetText()=="First Person" and live.more:GetText()=="+2 more",
+        "the last join keeps the banner for a full hold")
+    s:tick(1.25)
+    check(shown(live) and live.character:GetText()=="Fourth Person" and not live.more:IsShown() and sounds()==2,
+        "the late match gets its own banner once the joined banner ends, about 16 seconds in")
+end
+
 print("RESULT blacklist-banner and encounters simulated "..count.." passed; no client capability established")

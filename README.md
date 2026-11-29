@@ -12,7 +12,7 @@ Download `WhoWho-*.zip` from [GitHub Releases](../../releases). With the game cl
 
 Give good company a star in **Friends**. Save a note about how you met and check when you last saw them.
 
-If someone earns a spot on your **Personal Blacklist**, pick one or more reasons. The next time WhoWho spots them, the banner shows their name and reasons. Names from your list spotted while the banner is showing are added to it as a `+N more` count. Ctrl-click the banner to open the encounter, or look it up later in **Encounters**.
+If someone earns a spot on your **Personal Blacklist**, pick one or more reasons. The next time WhoWho spots them, the banner shows their name and reasons. Names from your list spotted during the first 8 seconds of the banner are added to it as a `+N more` count. Ctrl-click the banner to open the encounter, or look it up later in **Encounters**.
 
 Use the **Guild Blacklist** to share selected entries with guildmates who use WhoWho.
 
@@ -68,7 +68,7 @@ You can add players from either faction. WhoWho can spot an opposing player near
 
 ### How long do blacklist alerts last, and when can they repeat?
 
-The banner stays visible for 8 seconds before fading. After an alert, WhoWho waits at least 30 seconds before alerting on the same player again. Adding a player to your Personal Blacklist, or adding one to the Guild Blacklist yourself, starts a 3-minute cooldown for that player. If the player is still in view when the cooldown ends, WhoWho alerts you then; otherwise it alerts you the next time it spots them in a new encounter. One exception: if a blacklisted player joins your group or raid during a cooldown, WhoWho alerts you anyway, at most once every 30 seconds per player.
+The banner stays visible for 8 seconds before fading, and each name added to it restarts that time. After an alert, WhoWho waits at least 30 seconds before alerting on the same player again. Adding a player to your Personal Blacklist, or adding one to the Guild Blacklist yourself, starts a 3-minute cooldown for that player. If the player is still in view when the cooldown ends, WhoWho alerts you then; otherwise it alerts you the next time it spots them in a new encounter. One exception: if a blacklisted player joins your group or raid during a cooldown, WhoWho alerts you anyway, at most once every 30 seconds per player.
 
 ### Do blacklist alerts work in dungeons or raids?
 

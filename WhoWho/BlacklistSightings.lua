@@ -815,10 +815,11 @@ function B.installSightings()
             end
         end
         if not metadata.guildUnavailable then party.dismiss(units) end
-        -- Any new match joins the banner while it is fully visible, even if the shown player is gone.
+        -- Any new match joins within the banner's first hold, even if the shown player is gone.
         local display=visible
         local staged=display and display.stagedGroup
-        if display and #queue>0 and (staged and staged==groupToPaint or not staged and B.alphaAt(clock-shownAt)==1) then
+        if display and #queue>0 and (staged and staged==groupToPaint or not staged and B.alphaAt(clock-display.openedAt)==1)
+            and not (display.guild and metadata.guildUnavailable) then
             local count, batch=display.count or 0,{}
             local shownRow=supported[display.id]
             local needsPaintCheck=display.guild or shownRow and shownRow.roster
@@ -1041,7 +1042,7 @@ function B.installSightings()
         local retryDue=retry.at and clock>=retry.at
         if retryDue then retry.at=nil end
         -- A plate read early does not spend a wait, and can still join the open banner.
-        if retryDue or visible and B.alphaAt(clock-shownAt)==1 and clock>=nextPoll then retryPlates() end
+        if retryDue or visible and B.alphaAt(clock-visible.openedAt)==1 and clock>=nextPoll then retryPlates() end
         if rosterDue or retryDue then party.due=true end
         -- A target alone is never polled: rescan once a quiet episode's new-entry cooldown has ended.
         -- Each episode forces one sample when its cooldown ends; an unreadable unit then follows the retry backoff.

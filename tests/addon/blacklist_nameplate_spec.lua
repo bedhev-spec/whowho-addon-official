@@ -1555,7 +1555,9 @@ do
     s:tick(1)
     check(s.sounds()==0,"the forced sample at the end of the cooldown sees an unreadable unit")
     s.units.target.restricted=false
-    for _=1,12 do s:tick(.25) end
+    for _=1,11 do s:tick(.25) end
+    check(s.sounds()==0,"a readable unit waits for the first retry wait")
+    s:tick(.25)
     check(s.sounds()==1,"a unit readable again alerts at the next retry wait")
     for _=1,400 do s:tick(.25) end
     check(s.sounds()==1,"an episode readable again after the cooldown alerts once through the retry waits")
@@ -1663,10 +1665,29 @@ do
     s=banner(5)
     s.units.nameplate1.restricted=true
     for _=1,18 do s:tick(.25) end
-    check(not s:live(),"the banner has faded")
+    check(not s:live(),"the banner is hidden")
     local checks=s.secretChecks()
     for _=1,8 do s:tick(.25) end
-    check(s.secretChecks()==checks,"a faded banner does not poll plates early")
+    check(s.secretChecks()==checks,"a hidden banner does not poll plates early")
+
+    -- A join restarts the hold but not the early polling window.
+    s=fresh({guildRows={},guildLive=true})
+    s:add(ally,allyGuid)
+    s:add(hostile,hostileGuid)
+    s:add("Cara Dale","Player-701-00000003")
+    s:unit("target",ally,allyGuid,"Alliance")
+    s:tick(.25)
+    s:plate("nameplate1",hostile,hostileGuid,"Horde",{restricted=true})
+    for _=1,27 do s:tick(.25) end
+    s:unit("mouseover","Cara Dale","Player-701-00000003","Alliance")
+    for _=1,3 do s:tick(.25) end
+    check(s.e.WhowhoBlacklistLiveBanner.more:GetText()=="+1 more","a late listed player joins the banner")
+    s:unit("mouseover")
+    for _=1,10 do s:tick(.25) end
+    s.units.nameplate1.restricted=false
+    for _=1,3 do s:tick(.25) end
+    check(s:live() and s.e.WhowhoBlacklistLiveBanner.more:GetText()=="+1 more" and s.sounds()==1,
+        "a plate readable after the first hold does not join through the early poll")
 end
 
 print(("RESULT simulated Blacklist nameplate %d checks passed"):format(count))
