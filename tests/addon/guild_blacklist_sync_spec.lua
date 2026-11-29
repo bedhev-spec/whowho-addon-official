@@ -2706,6 +2706,9 @@ do
     local id,text,ids=lookup("lookup only")
     check(id and text~="" and ids and ids[1]=="fraud" and ids[2]=="spam" and #ids==2,
         "a listed name returns its reason ids with the text")
+    ids[1]="other"
+    local _,_,again=lookup("lookup only")
+    check(again[1]=="fraud","the returned reason ids are detached from the store")
     check(lookup("Other Name")==nil,"an unlisted name returns nothing")
 end
 

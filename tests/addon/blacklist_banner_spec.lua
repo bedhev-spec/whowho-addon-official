@@ -4669,13 +4669,19 @@ do
     p.GuildBlacklist.bannerLookup=function()
         if state.status~="ready" then return nil,nil,true end
         return function(name)
+            if state.hidden then return end
             for _,entry in ipairs(entries) do
                 if key(entry.name)==key(name) then return "guild:1","x",entry.reasonIds end
             end
         end
     end
     world.meet("Guild Person","gp")
-    local row=assert(e.WhowhoEncounterDB.regions[3][1])
+    world.meet("Guild Person","gp2")
+    local row,row2
+    for _,saved in ipairs(e.WhowhoEncounterDB.regions[3]) do
+        if saved.guid=="gp" then row=saved elseif saved.guid=="gp2" then row2=saved end
+    end
+    assert(row and row2)
     check(row.playerId>=1e9,"the encounter is from the guild range")
     p.Toggle()
     p.Shell.SetSection("encounters")
@@ -4728,19 +4734,71 @@ do
     pane:Refresh(row.id)
     check(not view:IsEnabled() and reasonShown("Unknown"),"a removed Guild row shows Unknown and disables View")
 
-    -- A region that moved under the row, or a row removed while the page opens, opens nothing.
+    -- A live row without reasons (an older peer shares name and class only) still opens.
+    entries[2]={name="Guild Person",class="MAGE"}
+    pane:Refresh(row.id)
+    check(view:IsEnabled() and reasonShown("Unknown"),"a Guild row without reasons keeps View enabled and shows Unknown")
     entries[2]={name="Guild Person",class="MAGE",reasonIds=state.ids}
+    local bare=p.GuildBlacklist.bannerLookup
+    p.GuildBlacklist.bannerLookup=function()
+        return function() return "guild:1","x",nil end
+    end
+    pane:Refresh(row.id)
+    check(view:IsEnabled() and reasonShown("Unknown"),"a lookup that returns no reason ids still counts as a live row")
+    p.GuildBlacklist.bannerLookup=bare
+
     local region=e.GetCurrentRegion
     e.GetCurrentRegion=function() return 4 end
     check(ledger.guildReasonIds(row)==nil,"a changed native region hides the Guild row")
     e.GetCurrentRegion=region
+
+    -- Something changes while SetSection opens the Guild page: nothing may be selected on a wrong page, row or modal.
+    local function guildSelected() return p.Shell.selected and p.Shell.selected.membership=="guildBlacklist" end
+    local function press(hook)
+        p.Shell.SetSection("guildBlacklist")
+        p.Shell.Select(nil)
+        p.Shell.SetSection("encounters")
+        pane:Refresh(row.id)
+        s:fire(view,"OnMouseDown","LeftButton")
+        p.GuildBlacklist.requestSync=function()
+            p.GuildBlacklist.requestSync=function() end
+            hook()
+        end
+        view:Click()
+        p.GuildBlacklist.requestSync=function() end
+    end
+    press(function() p.Shell.SetSection("friend") end)
+    check(p.Shell.section=="friend" and not guildSelected(),"a page switch during the open selects nothing")
+    press(function() p.Shell.scrim:Show() end)
+    check(not guildSelected(),"a modal raised during the open selects nothing")
+    p.Shell.scrim:Hide()
+    press(function() assert(pane:Refresh(row2.id)) end)
+    check(not guildSelected(),"another encounter selected during the open selects nothing")
+    press(function() e.GetCurrentRegion=function() return 4 end end)
+    e.GetCurrentRegion=region
+    check(not guildSelected(),"a native region change during the open selects nothing")
+    press(function() state.hidden=true end)
+    state.hidden=false
+    check(not guildSelected(),"a Guild row that stops matching while the page opens is not selected")
+
+    -- The reveal: compact detail, and a filtered-out row stays outside the results with the query kept.
+    p.Shell.SetSection("guildBlacklist")
+    p.Shell.searchBox:SetText("zed")
+    p.Shell.Select(nil)
     p.Shell.SetSection("encounters")
-    select()
-    s:fire(view,"OnMouseDown","LeftButton")
-    p.GuildBlacklist.requestSync=function() entries[2]=nil end
-    view:Click()
-    check(not (p.Shell.selected and p.Shell.selected.membership=="guildBlacklist"),
-        "a Guild row removed while the page opens is not selected")
+    pane:Refresh(row.id)
+    s:fire(view,"OnMouseDown","LeftButton"); view:Click()
+    check(p.Shell.section=="guildBlacklist" and guildSelected() and p.Shell.searchBox:GetText()=="zed"
+        and p.Shell.savedOutside==true and p.Shell.compactDetail==true and p.Shell.revealSaved==true
+        and p.Shell.savedNotice:IsShown() and p.Shell.savedNotice:GetText()=="Entry outside current results"
+        and p.Shell.details:IsShown() and not p.Shell.list:IsShown(),
+        "a filtered-out Guild row is revealed outside the results with its query kept")
+    p.Shell.searchBox:SetText("")
+    p.Shell.SetSection("encounters")
+    pane:Refresh(row.id)
+    s:fire(view,"OnMouseDown","LeftButton"); view:Click()
+    check(guildSelected() and p.Shell.compactDetail==true and p.Shell.details:IsShown() and not p.Shell.list:IsShown(),
+        "the Guild entry opens as a compact detail at the narrow width")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..count.." passed; no client capability established")

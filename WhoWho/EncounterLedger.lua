@@ -464,8 +464,8 @@ function E.guildReasonIds(row)
     if not key or db.guildIds[key]~=row.playerId then return end
     local lookup=G.bannerLookup(row.region)
     if not lookup or read(GetCurrentRegion)~=row.region then return end
-    local _,_,ids=lookup(row.name)
-    return ids
+    local id,_,ids=lookup(row.name)
+    if id then return ids or {} end
 end
 
 -- Class and faction of a row: the saved player's lastKnown first, else the row's own copy.
