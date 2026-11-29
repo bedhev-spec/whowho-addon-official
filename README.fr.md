@@ -12,7 +12,7 @@ Téléchargez `WhoWho-*.zip` depuis les [versions publiées sur GitHub](https://
 
 Retrouvez les joueurs avec qui vous avez aimé jouer dans **Amis**. Vous pouvez les mettre en favoris, noter comment vous les avez rencontrés et voir quand vous les avez croisés pour la dernière fois.
 
-Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Les joueurs de la liste repérés pendant les 8 premières secondes de la bannière s’y ajoutent sous la forme `+N de plus`. Faites un Ctrl-clic sur la bannière pour ouvrir la rencontre, ou retrouvez-la plus tard dans **Rencontres**.
+Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Les joueurs de la liste repérés pendant les 8 premières secondes de la bannière s’y ajoutent sous la forme `+N de plus`. Faites glisser la bannière pour la déplacer, ou faites un Ctrl-clic dessus pour ouvrir la rencontre. Vous pouvez aussi la retrouver plus tard dans **Rencontres**.
 
 La **Liste noire de guilde** permet de partager les entrées de votre choix avec les membres de votre guilde qui utilisent WhoWho.
 
@@ -30,7 +30,7 @@ Vous pouvez aussi cibler un joueur et cliquer sur **Ajouter** dans la liste noir
 
 ## Personnalisation
 
-Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes.
+Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée, et le Ctrl-clic ouvre toujours sa rencontre.
 
 ## Captures d’écran
 

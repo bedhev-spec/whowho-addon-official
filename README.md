@@ -12,7 +12,7 @@ Download `WhoWho-*.zip` from [GitHub Releases](../../releases). With the game cl
 
 Give good company a star in **Friends**. Save a note about how you met and check when you last saw them.
 
-If someone earns a spot on your **Personal Blacklist**, pick one or more reasons. The next time WhoWho spots them, the banner shows their name and reasons. Names from your list spotted during the first 8 seconds of the banner are added to it as a `+N more` count. Ctrl-click the banner to open the encounter, or look it up later in **Encounters**.
+If someone earns a spot on your **Personal Blacklist**, pick one or more reasons. The next time WhoWho spots them, the banner shows their name and reasons. Names from your list spotted during the first 8 seconds of the banner are added to it as a `+N more` count. Drag the banner to move it, or Ctrl-click it to open the encounter. You can also look it up later in **Encounters**.
 
 Use the **Guild Blacklist** to share selected entries with guildmates who use WhoWho.
 
@@ -30,7 +30,7 @@ You can also target a player and click **Add entry** in **Personal Blacklist** t
 
 ## Make it yours
 
-Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber under **Settings → General**. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear.
+Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber under **Settings → General**. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too, and Ctrl-click still opens its encounter.
 
 ## Screenshots
 

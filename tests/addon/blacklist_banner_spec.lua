@@ -558,8 +558,8 @@ do
     s:event("MODIFIER_STATE_CHANGED","LCTRL",0)
     s:routePointer({live},"OnMouseDown","LeftButton")
     s:routePointer({live},"OnMouseUp","LeftButton")
-    check(#selected==1 and live.EnableMouseArgs[1]==false,
-        "a grouped banner remains click-through without Ctrl")
+    check(#selected==1 and live.EnableMouseArgs[1]==true,
+        "a grouped banner click without Ctrl opens nothing")
 
     s:set("mouseover",third.fullName,third.guid,true)
     s:tick(.25)
@@ -1093,8 +1093,8 @@ do
     check(shown(live) and live.character:GetText()=="Veyra Ashfall","real default binding shows an exact target match")
     check(live.reasons:GetText()=="Griefing · Ninja looting","only catalog reason labels are rendered")
     check(live.character.justifyH=="CENTER" and live.reasons.justifyH=="CENTER","both lines are centered")
-    check(live.parent==e.UIParent and live.EnableMouseArgs[1]==false and not live.RegisterForDragArgs,
-        "the live frame is click-through without Ctrl")
+    check(live.parent==e.UIParent and live.EnableMouseArgs[1]==true and live.RegisterForDragArgs[1]=="LeftButton",
+        "the live frame takes the mouse and drags with the left button")
     s:tick(8)
     check(live.SetAlphaArgs[1]==1,"live banner stays fully opaque for eight seconds")
     s:tick(.25)
@@ -2399,8 +2399,9 @@ do
     s:set("target",second.fullName,second.guid,true)
     s:tick(2.5)
     local live=e.WhowhoBlacklistLiveBanner
-    check(shown(live) and live.character:GetText()==second.fullName
-        and not s:routePointer({live},"OnMouseDown","LeftButton"),
+    s:routePointer({live},"OnMouseDown","LeftButton")
+    s:routePointer({live},"OnMouseUp","LeftButton")
+    check(shown(live) and live.character:GetText()==second.fullName and not p.Shell.window,
         "an unrecorded queued warning still displays without borrowing a later episode's navigation")
 end
 
@@ -2430,8 +2431,10 @@ for _,isRepeat in ipairs({false,true}) do
     check((isRepeat and not byId[episode.id]) or (not isRepeat and byId[episode.id].row.zone==zone),
         "the short repeat either loses the old alias or remaps the counted ID to the new place")
     s:fire(live,"OnMouseUp","LeftButton")
-    check(shown(live) and not p.Shell.window and not s:routePointer({live},"OnMouseDown","LeftButton"),
-        "the old warning remains visible while its invalidated click passes through")
+    s:routePointer({live},"OnMouseDown","LeftButton")
+    s:routePointer({live},"OnMouseUp","LeftButton")
+    check(shown(live) and not p.Shell.window,
+        "the old warning remains visible while its invalidated click opens nothing")
     s:set("target",nil,nil,true)
     s:tick(5)
     s:set("target",player.fullName,player.guid,true)
@@ -2839,9 +2842,11 @@ do
     local function press(widgetEvent,button)
         return s:routePointer({live},widgetEvent,button or "LeftButton")
     end
-    check(not press("OnMouseDown"),"ordinary pointer input passes through a visible alert")
+    check(press("OnMouseDown")==live,"a visible alert takes the mouse without Ctrl")
+    press("OnMouseUp")
+    check(not p.Shell.window,"a left click without Ctrl opens nothing")
     modifier(true)
-    check(press("OnMouseDown")==live,"holding Ctrl enables the live alert hit target")
+    check(press("OnMouseDown")==live,"holding Ctrl keeps the live alert hit target")
     modifier(false)
     modifier(true)
     press("OnMouseUp")
@@ -3824,6 +3829,109 @@ do
     s:tick(1.25)
     check(shown(live) and live.character:GetText()=="Fourth Person" and not live.more:IsShown() and sounds()==2,
         "the late match gets its own banner once the joined banner ends, about 16 seconds in")
+end
+
+-- Live banner: always draggable, Ctrl + click without a drag still opens the encounter.
+do
+    local function setup()
+        local p,s,e,A=fresh()
+        s:add("First Person","first")
+        s:add("Second Person","second")
+        local ctrl=false
+        e.IsControlKeyDown=function() return ctrl end
+        s:set("target","First Person","first",true)
+        local live=e.WhowhoBlacklistLiveBanner
+        live.GetCenter=function() return 440,260 end
+        e.UIParent.GetCenter=function() return 242,400 end
+        return p,s,e,live,function(value) ctrl=value end
+    end
+    local function click(s,live) s:routePointer({live},"OnMouseDown","LeftButton"); s:routePointer({live},"OnMouseUp","LeftButton") end
+
+    local p,s,e,live,control=setup()
+    check(shown(live) and live.EnableMouseArgs[1]==true and live.SetMovableArgs[1]==true
+        and live.RegisterForDragArgs[1]=="LeftButton","a visible live banner takes the mouse and drags with the left button")
+    s:fire(live,"OnDragStart")
+    check(live.moving,"a live banner drag starts without Ctrl")
+    s:fire(live,"OnDragStop")
+    local position=p.db.bannerPosition
+    check(not live.moving and position and position.x==198 and position.y==-140,
+        "releasing a live drag saves the same center-relative position as the test banner")
+    local _,_,_,liveX,liveY=live:GetPoint()
+    check(liveX==79 and liveY==-140,"the dragged live banner settles at the clamped position")
+    s:tick(9)
+    check(not shown(live) and live.EnableMouseArgs[1]==false,"a hidden live banner releases the mouse")
+    p.BlacklistBanner.toggleTest()
+    local test=e.WhowhoBlacklistTestBanner
+    local _,_,_,testX,testY=test:GetPoint()
+    check(shown(test) and testX==79 and testY==-140,"the test banner opens where the live banner was dropped")
+    p.BlacklistBanner.hideTest()
+    s:set("target",nil,nil,true)
+    s:set("target","Second Person","second",true)
+    local _,_,_,againX,againY=live:GetPoint()
+    check(shown(live) and againX==79 and againY==-140,"a new live banner keeps the saved position")
+
+    p,s,e,live,control=setup()
+    control(true)
+    click(s,live)
+    check(p.Shell.window and p.Shell.window:IsShown() and p.Shell.section=="encounters",
+        "Ctrl + left click without a drag opens the encounter")
+
+    p,s,e,live,control=setup()
+    control(true)
+    s:routePointer({live},"OnMouseDown","LeftButton")
+    s:fire(live,"OnDragStart")
+    s:fire(live,"OnDragStop")
+    s:routePointer({live},"OnMouseUp","LeftButton")
+    check(not p.Shell.window and p.db.bannerPosition,"a drag with Ctrl held moves the banner and never opens the encounter")
+
+    p,s,e,live,control=setup()
+    click(s,live)
+    check(not p.Shell.window and not p.db.bannerPosition,"a plain click does nothing")
+
+    p,s,e,live,control=setup()
+    s.combat(true)
+    s:fire(live,"OnDragStart")
+    s:fire(live,"OnDragStop")
+    check(not live.moving and not p.db.bannerPosition,"combat refuses a live drag")
+    s.combat(false)
+
+    p,s,e,live,control=setup()
+    s:fire(live,"OnDragStart")
+    s.combat(true)
+    s:fire(live,"OnDragStop")
+    check(not live.moving and p.db.bannerPosition.x==198,"a drag already started finishes and saves when combat begins")
+    s.combat(false)
+
+    p,s,e,live,control=setup()
+    s:tick(2)
+    s:fire(live,"OnDragStart")
+    live:ClearAllPoints()
+    live:SetPoint("CENTER",e.UIParent,"CENTER",30,-20)
+    local before={live:GetPoint()}
+    s:set("target",nil,nil,true)
+    s:set("mouseover","Second Person","second",true)
+    s:tick(.25)
+    s:tick(.4)
+    local after={live:GetPoint()}
+    check(live.moving and live.more:GetText()=="+1 more" and after[4]==30 and after[5]==-20,
+        "a +N more repaint does not move the banner under the pointer")
+    s:fire(live,"OnDragStop")
+    check(not live.moving and p.db.bannerPosition.x==198,"the drag still saves after a repaint")
+
+    p,s,e,live,control=setup()
+    s:fire(live,"OnDragStart")
+    s:tick(9)
+    check(not shown(live) and not live.moving and not p.db.bannerPosition,
+        "a banner that fades mid-drag stops the drag without saving")
+    s:fire(live,"OnDragStop")
+    s:set("target",nil,nil,true)
+    s:set("target","First Person","first",true)
+    s:tick(40)
+    s:set("target","Second Person","second",true)
+    check(shown(live),"a later live banner shows")
+    s:fire(live,"OnDragStart")
+    check(live.moving,"a later live banner can be dragged after an interrupted drag")
+    s:fire(live,"OnDragStop")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..count.." passed; no client capability established")
