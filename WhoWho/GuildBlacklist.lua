@@ -1110,96 +1110,83 @@ local function queueAck(current, sender, nonce, at)
     schedule(current)
 end
 
-local function receive(prefix, message, channel, sender)
-    if not readable(prefix) or prefix ~= PREFIX or not readable(channel) or channel ~= CHANNEL or not readable(message)
-        or type(message) ~= "string" or #message > MAX_PACKET or not readable(sender) or type(sender) ~= "string"
-        or sender == "" or #sender > 256 or sender:find("\000",1,true) then return end
-    local command, key, payload=message:match("^([HQEDAX])|([^|]+)|(.+)$")
-    if not command then return end
-    local current, _, changed=currentState()
-    local token=current and current.token
-    if changed then notify() end
-    if not current or not ownsReady(current,token) or key ~= current.key then return end
-    if command == "A" then
-        receiveAck(current,token,payload,sender)
-        return
+local function receiveDetails(current, token, payload, sender)
+    local at=clock()
+    local _, last=revisionWindow()
+    if not at or not last or currentState() ~= current or not ownsReady(current,token) then return end
+    local name, ids, note, rev=D.receive(current.detailPending,sender,payload,at,last,validName)
+    if not name then return end
+    local identity=N.Key(name)
+    local queued=current.snapshotDetails[identity]
+    if queued and N.PreferDisplay(name,queued.row.name) == name
+        and D.mergeReasons(ids,queued.row.reasonIds) == ids
+        and not D.newerNote(queued.row.note,queued.row.noteRev,note,rev) then
+        current.snapshotDetails[identity]=nil
     end
-    if command == "D" then
-        local at=clock()
-        local _, last=revisionWindow()
-        if not at or not last or currentState() ~= current or not ownsReady(current,token) then return end
-        local name, ids, note, rev=D.receive(current.detailPending,sender,payload,at,last,validName)
-        if not name then return end
-        local identity=N.Key(name)
-        local queued=current.snapshotDetails[identity]
-        if queued and N.PreferDisplay(name,queued.row.name) == name
-            and D.mergeReasons(ids,queued.row.reasonIds) == ids
-            and not D.newerNote(queued.row.note,queued.row.noteRev,note,rev) then
-            current.snapshotDetails[identity]=nil
-        end
-        if merge(current,identity,name,nil,ids,note,rev) == "shared" then
-            publish(current)
-            notify()
-        end
-        if current.followupAt then schedule(current) end
-        return
+    if merge(current,identity,name,nil,ids,note,rev) == "shared" then
+        publish(current)
+        notify()
     end
-    if command == "X" then
-        local _, last=revisionWindow()
-        local records=last and readRecords(payload,last)
-        if not records or currentState() ~= current or not ownsReady(current,token) then return end
-        local updated=false
-        for identity, record in pairs(records) do
-            for _, queue in ipairs({current.pushRemoved,current.snapshotRemoved}) do
-                if queue[identity] and not supersedes(queue[identity],record) then queue[identity]=nil end
-            end
-            if supersedes(record,current.data.removed[identity]) then
-                putRecord(current.data,identity,record)
-                -- At the cap an older record is evicted at once and must not drop the row, or a stale E restores it.
-                if current.data.removed[identity] == record then
-                    if record.gone then
-                        dropRow(current.data,identity)
-                        forgetQueuedRow(current,identity)
-                    end
-                    updated=true
+    if current.followupAt then schedule(current) end
+end
+
+local function receiveRemovals(current, token, payload)
+    local _, last=revisionWindow()
+    local records=last and readRecords(payload,last)
+    if not records or currentState() ~= current or not ownsReady(current,token) then return end
+    local updated=false
+    for identity, record in pairs(records) do
+        for _, queue in ipairs({current.pushRemoved,current.snapshotRemoved}) do
+            if queue[identity] and not supersedes(queue[identity],record) then queue[identity]=nil end
+        end
+        if supersedes(record,current.data.removed[identity]) then
+            putRecord(current.data,identity,record)
+            -- At the cap an older record is evicted at once and must not drop the row, or a stale E restores it.
+            if current.data.removed[identity] == record then
+                if record.gone then
+                    dropRow(current.data,identity)
+                    forgetQueuedRow(current,identity)
                 end
+                updated=true
             end
         end
-        if updated then
-            -- A removal alone never takes a slot.
-            -- shortcut: an unsaved list holds removals in memory only, so a reload or loading screen drops them until the next sync.
-            if db[current.key] or scopeCount < MAX_SCOPES then publish(current) end
-            notify()
-        end
-        if current.followupAt then schedule(current) end
-        return
     end
-    if command ~= "E" then
-        if #payload > 24 or not payload:match("^%d+%.%d+$") or payload == current.nonce then return end
-        for _, nonce in ipairs(current.requests) do if nonce == payload then return end end
-        local at=clock()
-        if not at or currentState() ~= current or not ownsReady(current,token) then return end
-        rememberRequest(current,payload)
-        if command == "Q" and payload:sub(1,1) == "0" then
-            queueAck(current,sender,payload,at)
-        end
-        -- A late cache holder triggers a query once per cooldown. Queries never announce or trigger other queries.
-        if command == "H" and not current.pullAt then
-            current.pullAt=math.max(at,(current.lastPull or 0)+SYNC_INTERVAL)
-            current.pullKind="query"
-            schedule(current)
-        end
-        if current.data.count == 0 and not next(current.data.removed) or not ownsReady(current,token) then return end
-        local stagger=0.5+math.random()*3
-        if hasSnapshot(current) or current.lastReply and at-current.lastReply < REPLY_INTERVAL then
-            current.followupAt=current.followupAt or current.lastReply+REPLY_INTERVAL+stagger
-        else
-            startSnapshot(current,at)
-            current.replyAt=at+stagger
-        end
+    if updated then
+        -- A removal alone never takes a slot.
+        -- shortcut: an unsaved list holds removals in memory only, so a reload or loading screen drops them until the next sync.
+        if db[current.key] or scopeCount < MAX_SCOPES then publish(current) end
+        notify()
+    end
+    if current.followupAt then schedule(current) end
+end
+
+local function receiveRequest(command, current, token, payload, sender)
+    if #payload > 24 or not payload:match("^%d+%.%d+$") or payload == current.nonce then return end
+    for _, nonce in ipairs(current.requests) do if nonce == payload then return end end
+    local at=clock()
+    if not at or currentState() ~= current or not ownsReady(current,token) then return end
+    rememberRequest(current,payload)
+    if command == "Q" and payload:sub(1,1) == "0" then
+        queueAck(current,sender,payload,at)
+    end
+    -- A late cache holder triggers a query once per cooldown. Queries never announce or trigger other queries.
+    if command == "H" and not current.pullAt then
+        current.pullAt=math.max(at,(current.lastPull or 0)+SYNC_INTERVAL)
+        current.pullKind="query"
         schedule(current)
-        return
     end
+    if current.data.count == 0 and not next(current.data.removed) or not ownsReady(current,token) then return end
+    local stagger=0.5+math.random()*3
+    if hasSnapshot(current) or current.lastReply and at-current.lastReply < REPLY_INTERVAL then
+        current.followupAt=current.followupAt or current.lastReply+REPLY_INTERVAL+stagger
+    else
+        startSnapshot(current,at)
+        current.replyAt=at+stagger
+    end
+    schedule(current)
+end
+
+local function receiveEntries(current, token, payload)
     local _, last=revisionWindow()
     local entries=last and readEntries(payload,last)
     if not entries or currentState() ~= current or not ownsReady(current,token) then return end
@@ -1215,6 +1202,31 @@ local function receive(prefix, message, channel, sender)
         notify()
     end
     if current.followupAt then schedule(current) end
+end
+
+local function receive(prefix, message, channel, sender)
+    if not readable(prefix) or prefix ~= PREFIX or not readable(channel) or channel ~= CHANNEL or not readable(message)
+        or type(message) ~= "string" or #message > MAX_PACKET or not readable(sender) or type(sender) ~= "string"
+        or sender == "" or #sender > 256 or sender:find("\000",1,true) then return end
+    local command, key, payload=message:match("^([HQEDAX])|([^|]+)|(.+)$")
+    if not command then return end
+    local current, _, changed=currentState()
+    local token=current and current.token
+    if changed then notify() end
+    if not current or not ownsReady(current,token) or key ~= current.key then return end
+    if command == "A" then
+        receiveAck(current,token,payload,sender)
+        return
+    end
+    if command == "D" then
+        receiveDetails(current,token,payload,sender)
+    elseif command == "X" then
+        receiveRemovals(current,token,payload)
+    elseif command == "E" then
+        receiveEntries(current,token,payload)
+    else
+        receiveRequest(command,current,token,payload,sender)
+    end
 end
 
 local function confirmMembership(ticket, requireNewScope)
