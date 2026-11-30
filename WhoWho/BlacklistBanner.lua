@@ -54,7 +54,8 @@ end
 
 -- Both native banners and the Settings sample reserve real, wrapped text boxes.
 local function sizeBanner(frame,width,owns)
-    local textWidth=math.max(1,width-32)
+    -- 20 px rim plus a 4 px gap on each side.
+    local textWidth=math.max(1,width-48)
     frame.character:SetWidth(textWidth)
     frame.reasons:SetWidth(textWidth)
     local nameHeight=math.ceil(frame.character:GetStringHeight())

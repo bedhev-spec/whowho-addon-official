@@ -17,6 +17,7 @@ local function sameLook(p,frame,label)
         label.." name is white serif")
     check(same(frame.reasons.textColor,{0xB0/255,0xBC/255,0xBC/255}),label.." reasons use B0BCBC")
     check(#frame.labels==(frame.more and 3 or 2),label.." has no caption")
+    check(rim.layer=="BORDER" and frame.interior.layer=="BACKGROUND",label.." draws the rim above the interior")
 end
 
 do
@@ -29,6 +30,20 @@ do
     local first=s:add("First Person","first")
     s:set("target",first.fullName,first.guid,true)
     sameLook(p,e.WhowhoBlacklistLiveBanner,"the live banner")
+end
+
+do
+    local p,_,e=fresh()
+    local B=p.BlacklistBanner
+    B.toggleTest()
+    local frame=e.WhowhoBlacklistTestBanner
+    frame.character:SetText("A very long character name that wraps across several lines of the banner")
+    frame.reasons:SetText("Griefing, Ninja looting, Harassment, Boosting, Scamming and more")
+    frame:GetScript("OnUpdate")(frame,2.4)
+    B.resize()
+    check(frame:GetHeight()>=80 and frame.character:GetWidth()==frame:GetWidth()-48
+        and frame.reasons:GetWidth()==frame:GetWidth()-48,"long text keeps the 80 px minimum and a clear inset from the rim")
+    B.hideTest()
 end
 
 do
