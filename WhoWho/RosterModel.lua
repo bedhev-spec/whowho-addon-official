@@ -31,6 +31,7 @@ function M.Presence(record)
         if type(proof)=="number" and type(at)=="number" and not (at>proof or at==proof and report.online==true) then
             return lastOnline(record)
         end
+        if report.absent then return "Unknown","Unknown" end
         if report.online==true or report.online==false then
             return report.kind=="listed" and "Listed" or "Checked",report.online and seenOnline or "Offline"
         end

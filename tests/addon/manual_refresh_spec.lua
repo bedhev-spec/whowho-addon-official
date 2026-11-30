@@ -72,7 +72,7 @@ assert(t.group>=1 and t.group<=3 and t.guild==1 and t.recent==1 and table.concat
 assert(row(p,ids[1]).presenceReport.source=="Party" and row(p,ids[1]).presenceReport.online==true)
 assert(row(p,ids[2]).presenceReport.source=="Guild" and row(p,ids[2]).presenceReport.online==false)
 assert(row(p,ids[3]).presenceReport.source=="Recent Allies" and row(p,ids[3]).presenceReport.online==true)
-assert(not row(p,ids[4]).presenceReport)
+do local r4=row(p,ids[4]).presenceReport; assert(r4 and r4.absent and r4.online==nil) end -- a readable roster listing nobody: absence marker only
 -- A manual report outranks a recent sighting; an explicit check is never replaced.
 local raw=p.manual.store.get(ids[1])
 do
@@ -188,7 +188,7 @@ assert(rs.forbiddenCalls==0)
 local failed,di=seed(1); local d,ds,de,dt=setup(failed)
 de.UnitIsPlayer=function() return false end
 d.manual.targetCheck.check(d.manual.store.get(di[1]))
-assert(row(d,di[1]).attempt and not row(d,di[1]).presenceReport)
+assert(row(d,di[1]).attempt and row(d,di[1]).presenceReport and row(d,di[1]).presenceReport.absent and row(d,di[1]).presenceReport.online==nil)
 dt.allies={ally("Person1 North","g1",true)}; d.manual.batchRefresh.run()
 assert(row(d,di[1]).attempt and row(d,di[1]).presenceReport.source=="Recent Allies" and row(d,di[1]).presenceReport.online==true)
 assert(ds.forbiddenCalls==0)
@@ -378,11 +378,11 @@ do
     clock.time=101
     data.rows={}
     check()
-    assert(A.relogRefresh.reports[ids[1]].manual==prior and row(app,ids[1]).presenceReport.online)
+    assert(A.relogRefresh.reports[ids[1]].manual==prior and row(app,ids[1]).presenceReport.absent)
     data.rows={guild("Other North","other",true)}
     assert(check():find("no longer lists",1,true))
     assert(A.store.get(ids[1]).lastKnown.sources.guild.absentAt==101)
-    assert(not row(app,ids[1]).presenceReport)
+    assert(row(app,ids[1]).presenceReport and row(app,ids[1]).presenceReport.absent)
     assert(row(app,ids[2]).presenceReport.source=="Recent Allies")
     -- A batch match after the absence is fresh evidence, even while the hint is inactive.
     data.rows={guild("Person1 North","g1",false)}
@@ -390,7 +390,7 @@ do
     assert(row(app,ids[1]).presenceReport.online==false)
     data.rows={guild("Other North","other",true)}
     assert(check():find("no longer lists",1,true))
-    assert(not row(app,ids[1]).presenceReport and sim.forbiddenCalls==0)
+    assert(row(app,ids[1]).presenceReport and row(app,ids[1]).presenceReport.absent and sim.forbiddenCalls==0)
     -- The absence's own view rebuild can publish a newer batch match for the same Friend.
     clock.time=102
     data.rows={guild("Person1 North","g1",true)}
@@ -467,12 +467,12 @@ do
     for _,map in ipairs(maps) do assert(next(map)==nil) end
     assert(sim.forbiddenCalls==0)
 end
--- A later empty snapshot retains the earlier report.
+-- A later empty readable snapshot keeps the earlier report in memory but shows the Friend as unlisted.
 local preserve,pi=seed(1); local b,bs,be,bt,bc=setup(preserve)
 bt.allies={ally("Person1 North","g1",true)}; b.manual.batchRefresh.run()
 assert(row(b,pi[1]).presenceReport.online==true)
 bc.time=131; bt.allies={}; b.manual.batchRefresh.run()
-assert(row(b,pi[1]).presenceReport.online==true and bs.forbiddenCalls==0)
+assert(b.manual.relogRefresh.reports[pi[1]].manual.online==true and row(b,pi[1]).presenceReport.absent and bs.forbiddenCalls==0)
 -- An unavailable clock or combat rejects the batch before any native snapshot.
 local guards=seed(1); local g,gs,ge,gt=setup(guards)
 ge.GetServerTime=function() error("unavailable") end

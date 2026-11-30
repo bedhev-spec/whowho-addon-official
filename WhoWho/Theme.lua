@@ -257,8 +257,8 @@ function P.FontSize(label,size,weight)
     local ok,result=pcall(label.SetFont,label,preferred,size,"")
     if (not ok or result==false) and path then pcall(label.SetFont,label,path,size,"") end
     if ok and result~=false then
-        -- A font swapped after SetText can leave the caption undrawn until the file is loaded.
-        local text=label:GetText(); if text then label:SetText(text) end
+        -- The client skips SetText when the text is unchanged: clear first so a font change redraws.
+        local text=label:GetText(); if text then label:SetText(""); label:SetText(text) end
     end
     label:SetShadowColor(0,0,0,0); label:SetShadowOffset(0,0)
 end
