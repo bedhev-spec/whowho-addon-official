@@ -208,8 +208,9 @@ function P.Init()
             ledger.eachStored(region,function(fact) facts[#facts+1]=fact end)
         end
         P.Achievements.reportAll(facts)
-        A.friendGroup.install()
     end)
+    -- Apart from the sweep: a failing sweep step must not disable The Fellowship.
+    pcall(P.manual.friendGroup.install)
 end
 function P.Toggle()
     -- A user-invoked slash command can expose the read-only error even when

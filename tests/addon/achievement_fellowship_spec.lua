@@ -194,4 +194,69 @@ do
     A.region=saved
 end
 
+-- GUIDs: a known Friend GUID must match; a reused name or a renamed player gives nothing.
+do
+    local p,A,_,w,_,fire=boot()
+    for i=1,3 do friend(A,NAMES[i]) end
+    assert(A.store.add({fullName=NAMES[4],region=3,identityState="resolved",membership="friend",guid="Player-1-0000000F"},100))
+    party(w,four()); fire()
+    check(not earned(p),"same name, different GUID gives nothing")
+    w.units.party4.guid="Player-1-0000000F"; fire()
+    check(earned(p),"the saved GUID matches")
+end
+do
+    local p,A,_,w,_,fire=boot()
+    for i=1,3 do friend(A,NAMES[i]) end
+    assert(A.store.add({fullName=NAMES[4],region=3,identityState="resolved",membership="friend",guid="Player-1-0000000F"},100))
+    party(w,four()); w.units.party4.name="Dax Renamed"; w.units.party4.guid="Player-1-0000000F"; fire()
+    check(not earned(p),"a renamed player (same GUID, new name) gives nothing")
+end
+-- Unreadable reads give no credit and start no retry.
+do
+    local p,A,e,w,_,fire,pending=boot()
+    for i=1,4 do friend(A,NAMES[i]) end
+    party(w,four())
+    e.InCombatLockdown=function() return nil end
+    fire()
+    check(not earned(p) and pending()==0,"unreadable combat state: no credit, no retry")
+    e.InCombatLockdown=function() return false end
+    e.IsInRaid=function() return nil end
+    fire()
+    check(not earned(p) and pending()==0,"unreadable roster: no credit, no retry")
+end
+-- Once earned, events read nothing more; installing twice keeps one handler.
+do
+    local p,A,e,w,_,fire=boot()
+    for i=1,4 do friend(A,NAMES[i]) end
+    party(w,four())
+    local reads=0
+    local identity=A.unitReader.playerIdentity
+    A.unitReader.playerIdentity=function(token,...)
+        if token:match("^party") then reads=reads+1 end
+        return identity(token,...)
+    end
+    party(w,{NAMES[1],NAMES[2],NAMES[3],"Zed North"})
+    fire()
+    local once=reads
+    check(once==4 and not earned(p),"the handler reads the four members once, got "..once)
+    A.friendGroup.install()
+    reads=0
+    fire()
+    check(reads==once,"a second install adds no handler, got "..reads)
+    party(w,four())
+    fire()
+    check(earned(p),"credited")
+    reads=0
+    fire()
+    check(reads==0,"after the unlock events read nothing")
+end
+-- Entering the world inside a formed group credits it.
+do
+    local p,A,_,w,_,_,_,_,s=boot()
+    for i=1,4 do friend(A,NAMES[i]) end
+    party(w,four())
+    s:event("PLAYER_ENTERING_WORLD",true,false)
+    check(earned(p),"a login or reload inside a group is evaluated")
+end
+
 print(string.format("RESULT achievement-fellowship %d passed 0 failed",count))
