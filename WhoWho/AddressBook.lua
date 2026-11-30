@@ -87,6 +87,14 @@ local function member(value) return value == "friend" or value == "blacklist" en
 local function integer(value) return type(value) == "number" and value > 0 and value < 9007199254740991 and value % 1 == 0 end
 local function timestamp(value) return type(value) == "number" and value >= 0 and value < math.huge end
 
+-- Membership history: entered[membership] counts entries from the version that added it on.
+-- Records saved earlier have none, so the past earns nothing.
+local function bump(record, membership)
+    local entered = type(record.entered) == "table" and record.entered or {}
+    entered[membership] = (integer(entered[membership]) and entered[membership] or 0) + 1
+    record.entered = entered
+end
+
 -- Exact names are intentionally not parsed or normalized. Completeness is an adapter decision.
 local function validRecord(record, id, bucket)
     if type(record) ~= "table" or record.id ~= id or record.schemaVersion ~= 1
@@ -285,6 +293,19 @@ function AddressBook.open(input)
         -- Caller cannot choose IDs or record schema.
         if not integer(data.nextId + 1) then return nil, "id_exhausted" end
         record.id, record.schemaVersion, record.createdAt, record.updatedAt = data.nextId, 1, at, at
+        record.entered = nil -- The caller cannot choose the history either.
+        if record.identityState == "resolved" then
+            -- A re-added player continues the history of its single matching tombstone, which hands it over.
+            local found, matches = nil, 0
+            for _, old in pairs(data.archived or {}) do
+                if type(old.entered) == "table" and old.region == record.region and old.fullName == record.fullName
+                    and (old.guid == nil or record.guid == nil or old.guid == record.guid) then
+                    found, matches = old, matches + 1
+                end
+            end
+            if matches == 1 then record.entered, found.entered = found.entered, nil end
+        end
+        bump(record, record.membership)
         data.nextId = data.nextId + 1
         if record.identityState == "unresolved" then data.drafts[record.id] = record
         else
@@ -486,6 +507,7 @@ function AddressBook.open(input)
                 end
             end
         end
+        if membership ~= record.membership then bump(record, membership) end
         record.membership, record.updatedAt = membership, at
         return clone(record)
     end
@@ -500,7 +522,8 @@ function AddressBook.open(input)
         if not record or record.identityState ~= "resolved" or record.region ~= scope
             or record.fullName ~= name or record.guid ~= guid then return nil, "stale_identity" end
         local archived = { id=id, region=scope, fullName=name, guid=guid,
-            reasonIds=record.reasonIds, incidentRefs=record.incidentRefs, encounterRefs=record.encounterRefs }
+            reasonIds=record.reasonIds, incidentRefs=record.incidentRefs, encounterRefs=record.encounterRefs,
+            entered=record.entered }
         data.archived = data.archived or {}
         data.archived[id] = archived
         data.regions[scope][id] = nil
