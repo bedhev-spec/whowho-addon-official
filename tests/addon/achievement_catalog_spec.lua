@@ -20,8 +20,7 @@ local FROZEN={
     "blacklist.complicated","blacklist.fool-me-twice",
 }
 local PENDING={["friend.small-world"]=true,["friend.fellowship"]=true,["friend.around-azeroth"]=true,
-    ["friend.what-are-the-odds"]=true,["blacklist.nothing-personal"]=true,["blacklist.complicated"]=true,
-    ["blacklist.fool-me-twice"]=true}
+    ["friend.what-are-the-odds"]=true,["blacklist.nothing-personal"]=true}
 
 check(#FROZEN==34 and #C.list==34,"34 rows")
 local lookups=0
@@ -59,8 +58,7 @@ end
 
 -- Pending rows: signal and target.
 local SIGNAL={["friend.small-world"]="friendZones",["friend.fellowship"]="groupRoster",["friend.around-azeroth"]="friendZones",
-    ["friend.what-are-the-odds"]="friendZones",["blacklist.nothing-personal"]="duels",["blacklist.complicated"]="history",
-    ["blacklist.fool-me-twice"]="history"}
+    ["friend.what-are-the-odds"]="friendZones",["blacklist.nothing-personal"]="duels"}
 for id in pairs(PENDING) do
     check(C.byId[id].pending==SIGNAL[id],id.." signal "..SIGNAL[id])
     check(C.byId[id].target==(id=="friend.around-azeroth" and 5 or 1),id.." pending target")

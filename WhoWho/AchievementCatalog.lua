@@ -57,6 +57,6 @@ section("blacklist", {
     {"blacklist.most-wanted", "blacklist/around-azeroth", "Most Wanted", "See, target or hover Guild Blacklist players in 5 different zones.", "zone", "guild", 5},
     {"blacklist.nothing-personal", "blacklist/nothing-personal", "Nothing Personal", "Duel a blacklisted player.", nil, nil, 1, "duels"},
     {"blacklist.forgive", "blacklist/forgive-and-forget", "Forgive and Forget", "Remove a player from your Blacklist.", "once", "blacklistRemoved", 1},
-    {"blacklist.complicated", "blacklist/non-eternal-friendship", "It's Complicated", "Blacklist a former friend.", nil, nil, 1, "history"},
-    {"blacklist.fool-me-twice", "blacklist/unforgiveness", "Fool Me Twice", "Blacklist again a player you had removed.", nil, nil, 1, "history"},
+    {"blacklist.complicated", "blacklist/non-eternal-friendship", "It's Complicated", "Blacklist a former friend.", "formerFriend", nil, 1},
+    {"blacklist.fool-me-twice", "blacklist/unforgiveness", "Fool Me Twice", "Blacklist again a player you had removed.", "blacklistedAgain", nil, 1},
 })
