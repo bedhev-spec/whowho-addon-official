@@ -140,11 +140,22 @@ do
     local c=setup({100})
     check(c.rowA.selected and c.button("Last hour").selected,"the selected group starts in the first tab")
     c.down(c.view)
+    c.down(c.copy)
     c.now=c.now+3600
     c.pane:Refresh()
     check(c.button("Recent").selected and c.rowA.selected and c.rowA:IsVisible(),"the group moved to Recent in the same row")
     c.view:Click()
     check(not c.kinds.View.acted(),"a View press does not survive a time tab change")
+    c.copy:Click()
+    check(c.kinds.Copy.acted(),"a Copy press survives a time tab change that keeps the selection")
+end
+do
+    -- Hiding Copy alone (the client hides it with its parent) drops its press.
+    local c=setup()
+    c.down(c.copy)
+    c.copy:Hide(); c.copy:Show()
+    c.copy:Click()
+    check(not c.kinds.Copy.acted(),"a Copy press does not survive Copy hiding")
 end
 
 print(string.format("RESULT encounter-press %d passed",T.count()))
