@@ -146,17 +146,18 @@ local function showDeleteDialog(record, target, issue)
     if guild then r,g,b,a=P.NameColor(nil,true,roster.DisplayClass(record,false))
     else r,g,b,a=P.NameColor(record,nil,blacklist and roster.DisplayClass(record,true) or nil) end
     local title,body=deleteCopy(record.membership)
-    local bodyRole="small"
     if issue then
-        title,body,bodyRole=L("Could not delete entry"),name,"record"
+        title,body=L("Could not delete entry"),name
     else
         -- The name keeps its class color inside the title.
         title=title:format(string.format("|cff%02x%02x%02x%s|r",math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5),name))
     end
+    -- An explicit height clips the wrapped text and the measure with it, so measure unconstrained.
+    S.deleteHeading:SetHeight(0)
     S.deleteHeading:SetText(title)
     local headingHeight=math.max(24,math.ceil(S.deleteHeading:GetStringHeight()))
     S.deleteHeading:SetHeight(headingHeight)
-    P.Type(S.deleteMessage,bodyRole)
+    S.deleteMessage:SetHeight(0)
     S.deleteMessage:SetText(body)
     if issue then S.deleteMessage:SetTextColor(r,g,b,a) else S.deleteMessage:SetTextColor(unpack(C.muted)) end
     local bodyTop=headingHeight+28
@@ -1033,7 +1034,7 @@ function S.Create()
     do
         S.deleteDialog=P.CreateDialog(w,"WhowhoPreviewDeleteDialog",S.scrim); S.deleteDialog:SetSize(384,160)
         S.deleteHeading=P.Label(S.deleteDialog,"","record",C.text); P.FontSize(S.deleteHeading,16); S.deleteHeading:SetPoint("TOP",0,-14); S.deleteHeading:SetSize(284,24); S.deleteHeading:SetJustifyH("CENTER"); S.deleteHeading:SetWordWrap(true); S.deleteHeading:SetNonSpaceWrap(true)
-        S.deleteMessage=P.Label(S.deleteDialog,"","record",C.text); S.deleteMessage:SetPoint("TOP",0,-52); S.deleteMessage:SetSize(336,48); S.deleteMessage:SetJustifyH("CENTER"); S.deleteMessage:SetJustifyV("MIDDLE"); S.deleteMessage:SetWordWrap(true); S.deleteMessage:SetNonSpaceWrap(true)
+        S.deleteMessage=P.Label(S.deleteDialog,"","body",C.text); S.deleteMessage:SetPoint("TOP",0,-52); S.deleteMessage:SetSize(336,48); S.deleteMessage:SetJustifyH("CENTER"); S.deleteMessage:SetJustifyV("MIDDLE"); S.deleteMessage:SetWordWrap(true); S.deleteMessage:SetNonSpaceWrap(true)
         S.deleteError=P.Label(S.deleteDialog,"","action",C.warning); S.deleteError:SetSize(336,25); S.deleteError:SetJustifyH("CENTER"); S.deleteError:SetWordWrap(true)
         S.deleteDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
         S.deleteDialog:SetScript("OnHide",function() S.deleteTarget=nil; if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end)

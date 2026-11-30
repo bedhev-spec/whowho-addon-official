@@ -90,8 +90,49 @@ local function run(locale)
     check(S.deleteCancel.rounded=="quiet",tag.." Cancel is secondary")
     S.deleteCancel:Click()
 
+    -- Editor: the name hint sits under its label, above the field.
+    S.nav.friend:Click(); S.addButton:Click()
+    local function pt(w) local _,x,y=w:GetPoint(); return x,-y end
+    local lx,ly=pt(c.nameLabel); local hx,hy=pt(c.nameHint); local fx,fy=pt(c.formName); local _,ry=pt(c.roleLabel:GetParent())
+    check(c.nameHint:GetText()==p.L("Full name as shown in game") and hx==lx and hy>ly and fy>=hy+math.ceil(c.nameHint:GetStringHeight()) and ry>=fy+c.formName:GetHeight(),
+        tag.." name hint is below the label and above the field")
+    c.formCancel:Click()
+
+    -- Delete dialog text: body size, font set once, long title wraps (client clips a wrapped string to its set height).
+    check(p.manual.save(nil,"friend","Al Bo","",nil),tag.." short friend saved")
+    p.manual.refresh(); S.nav.friend:Click(); S.Refresh()
+    local function rowFor(name) for _,row in ipairs(S.rows) do if row.record and row.record.fullName==name then return row end end end
+    local msg,head=S.deleteMessage,S.deleteHeading
+    local fontSets=0
+    local setFont=msg.SetFont
+    msg.SetFont=function(...) fontSets=fontSets+1; return setFont(...) end
+    for _,w in ipairs({head,msg}) do
+        local measure=w.GetStringHeight
+        w.GetStringHeight=function(self) local h,set=measure(self),self:GetHeight(); return set and set>0 and math.min(h,set) or h end
+    end
+    check(msg.fontStyle[2]==14 and msg.fontStyle[1]:find("NotoSans",1,true),tag.." delete body is created at body size in the sans font")
+    for pass=1,2 do
+        S.nav.friend:Click(); S.Select(rowFor("Al Bo").record); rowFor("Al Bo").deleteButton:Click()
+        check(msg.fontStyle[2]==14 and msg.fontStyle[1]:find("NotoSans",1,true) and fontSets==0,tag.." open "..pass..": body stays 14 px sans, font never reset")
+        check(head:GetHeight()==24 and S.deleteDialog:GetHeight()==160,tag.." open "..pass..": a short title keeps one line")
+        S.deleteCancel:Click()
+    end
+    check(p.manual.save(nil,"friend","Alexandrianna Winterweaverton","",nil),tag.." long friend saved")
+    S.nav.friend:Click()
+    p.manual.refresh(); S.Refresh()
+    S.Select(rowFor("Alexandrianna Winterweaverton").record)
+    rowFor("Alexandrianna Winterweaverton").deleteButton:Click()
+    local headingH=head:GetHeight()
+    check(S.deleteDialog:IsShown() and headingH>24,tag.." a long title wraps instead of clipping, got "..headingH)
+    local _,_,msgY=msg:GetPoint()
+    check(-msgY>=14+headingH and S.deleteDialog:GetHeight()==60+(-msgY)+msg:GetHeight() and fontSets==0,tag.." wrapped title clears the body and the dialog grows")
+    S.deleteCancel:Click()
+    S.Select(rowFor("Al Bo").record); rowFor("Al Bo").deleteButton:Click()
+    check(head:GetHeight()==24 and S.deleteDialog:GetHeight()==160,tag.." a short title after a long one returns to one line")
+    S.deleteCancel:Click()
+
     -- Copy: name pre-selected, Close only.
-    S.rows[1].copyButton:Click()
+    S.Select(rowFor("Elan Amber").record); rowFor("Elan Amber").copyButton:Click()
     check(S.copyDialog:IsShown() and S.copyBox:GetText()=="Elan Amber" and S.copyBox.highlight and S.copyBox.highlight[1]==0 and S.copyBox.highlight[2]==-1,tag.." copy name is pre-selected")
     local buttons={}
     for _,node in ipairs(s.nodes) do

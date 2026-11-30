@@ -45,6 +45,7 @@ end
 -- Owns the draft and widgets; the shell coordinates the dialog and its selection.
 function P.EditorDialog.Create(parent, options)
     local editor={controls={}}
+    local D=16 -- room for the name hint under its label
     local controls=editor.controls
     local draft={}
     local savingGuild=false
@@ -119,12 +120,12 @@ function P.EditorDialog.Create(parent, options)
         if controls.formSave then controls.formSave.label:SetText(L("Save")); P.FitButton(controls.formSave) end
         if controls.formCancel then placeCancel() end
     end
-    controls.form=P.CreateDialog(w,"WhowhoPreviewForm",options.backdrop); controls.form:SetSize(440,570); controls.formTitle=placeLabel(controls.form,"",24,-19,"record",C.text)
-    local actionRule=P.Rule(controls.form,24,497,24)
+    controls.form=P.CreateDialog(w,"WhowhoPreviewForm",options.backdrop); controls.form:SetSize(440,570+D); controls.formTitle=placeLabel(controls.form,"",24,-19,"record",C.text)
+    local actionRule=P.Rule(controls.form,24,497+D,24)
     controls.formHint=placeLabel(controls.form,"Flags this character in tooltips and alerts.",24,-52,"small",C.muted)
     controls.nameLabel=placeLabel(controls.form,"Character name",24,-80,"section",C.text)
-    choiceHelp(controls.form,controls.nameLabel,"Full name as shown in game")
-    controls.formName=edit(controls.form,392,38); controls.formName:SetPoint("TOPLEFT",24,-104)
+    controls.nameHint=placeLabel(controls.form,"Full name as shown in game",24,-100,"small",C.muted)
+    controls.formName=edit(controls.form,392,38); controls.formName:SetPoint("TOPLEFT",24,-(104+D))
     controls.formName:SetScript("OnTextChanged",function()
         formRevision=formRevision+1
         if draft.nameLoading then return end
@@ -133,7 +134,7 @@ function P.EditorDialog.Create(parent, options)
     end)
     local roleGroup=CreateFrame("Frame",nil,controls.form)
     roleGroup:SetSize(392,70)
-    roleGroup:SetPoint("TOPLEFT",24,-154)
+    roleGroup:SetPoint("TOPLEFT",24,-(154+D))
     controls.roleLabel=placeLabel(roleGroup,"Role",0,0,"section")
     choiceHelp(roleGroup,controls.roleLabel,"optional")
     controls.roleOptions={}
@@ -167,7 +168,7 @@ function P.EditorDialog.Create(parent, options)
     do
         reasonGroup=CreateFrame("Frame",nil,controls.form)
         reasonGroup:SetSize(392,128)
-        reasonGroup:SetPoint("TOPLEFT",24,-154)
+        reasonGroup:SetPoint("TOPLEFT",24,-(154+D))
         controls.reasonLabel=placeLabel(reasonGroup,"Reasons",0,0,"section")
         controls.reasonHelp=choiceHelp(reasonGroup,controls.reasonLabel,reasonPrompt)
         controls.reasonOptions={}
@@ -188,11 +189,11 @@ function P.EditorDialog.Create(parent, options)
             controls.reasonOptions[reason.id]=button
         end
     end
-    local noteLabel=placeLabel(controls.form,"Personal note",24,-222,"section")
+    local noteLabel=placeLabel(controls.form,"Personal note",24,-(222+D),"section")
     choiceHelp(controls.form,noteLabel,"optional")
     controls.formCounter=P.Label(controls.form,"0 / 256","meta",C.muted)
     controls.formNote,controls.noteView=noteField(controls.form,392,196)
-    controls.formError=placeLabel(controls.form,"",24,-453,"action",C.warning); controls.formError:SetWidth(392); controls.formError:SetWordWrap(true)
+    controls.formError=placeLabel(controls.form,"",24,-(453+D),"action",C.warning); controls.formError:SetWidth(392); controls.formError:SetWordWrap(true)
     local guildChoice,guildHelp,guildNoteHelp
     local function guildContext()
         if not P.GuildBlacklist then return end
@@ -210,16 +211,16 @@ function P.EditorDialog.Create(parent, options)
         local unavailable=draft.shareGuild and note:find("%S")~=nil and not noteShareable(note)
         local helpHeight=visible and math.ceil(guildHelp:GetStringHeight()) or 0
         guildNoteHelp:ClearAllPoints()
-        guildNoteHelp:SetPoint("TOPLEFT",47,-(483+helpHeight))
+        guildNoteHelp:SetPoint("TOPLEFT",47,-(483+D+helpHeight))
         guildNoteHelp:SetShown(unavailable==true)
         local extra=visible and 34+helpHeight or 0
         if unavailable then extra=extra+math.ceil(guildNoteHelp:GetStringHeight())+4 end
-        controls.form:SetHeight(570+extra)
+        controls.form:SetHeight(570+D+extra)
         controls.formError:ClearAllPoints()
-        controls.formError:SetPoint("TOPLEFT",24,-453-extra)
+        controls.formError:SetPoint("TOPLEFT",24,-(453+D)-extra)
         actionRule:ClearAllPoints()
-        actionRule:SetPoint("TOPLEFT",24,-497-extra)
-        actionRule:SetPoint("TOPRIGHT",-24,-497-extra)
+        actionRule:SetPoint("TOPLEFT",24,-(497+D)-extra)
+        actionRule:SetPoint("TOPRIGHT",-24,-(497+D)-extra)
     end
     local function setGuildShare(scope,checked)
         if not guildChoice then return end
@@ -248,10 +249,10 @@ function P.EditorDialog.Create(parent, options)
             P.BindChoice(choice)
             return choice
         end
-        guildChoice=checkbox("Also add to Guild Blacklist",24,-453,392)
+        guildChoice=checkbox("Also add to Guild Blacklist",24,-(453+D),392)
         controls.guildShare=guildChoice
-        guildHelp=placeLabel(controls.form,"",47,-480,"small",C.muted)
-        guildNoteHelp=placeLabel(controls.form,"This note can only be saved privately.",47,-498,"small",C.muted)
+        guildHelp=placeLabel(controls.form,"",47,-(480+D),"small",C.muted)
+        guildNoteHelp=placeLabel(controls.form,"This note can only be saved privately.",47,-(498+D),"small",C.muted)
         for _,label in ipairs({guildHelp,guildNoteHelp}) do label:SetWidth(369); label:SetWordWrap(true) end
         guildChoice:SetScript("OnClick",function(self)
             if not self:IsVisible() or not self:IsEnabled() then return end
@@ -445,11 +446,11 @@ function P.EditorDialog.Create(parent, options)
         roleGroup:SetShown(not blacklist)
         updateRoles()
         local hasReasons=blacklist
-        local noteY=hasReasons and -290 or -222
+        local noteY=-(D+(hasReasons and 290 or 222))
         noteLabel:SetText(L(directGuildScope and "Shared note" or "Personal note"))
         noteLabel:ClearAllPoints(); noteLabel:SetPoint("TOPLEFT",24,noteY)
         controls.formCounter:ClearAllPoints(); controls.formCounter:SetPoint("TOPRIGHT",-24,noteY-3)
-        controls.noteView:ClearAllPoints(); controls.noteView:SetPoint("TOPLEFT",24,hasReasons and -316 or -250)
+        controls.noteView:ClearAllPoints(); controls.noteView:SetPoint("TOPLEFT",24,-(D+(hasReasons and 316 or 250)))
         controls.noteView:SetHeight(hasReasons and 130 or 196)
         do
             reasonGroup:SetShown(blacklist)

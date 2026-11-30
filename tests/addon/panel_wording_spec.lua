@@ -293,13 +293,13 @@ do
     S.Refresh()
     S.rows[1].deleteButton:Click()
     check(S.deleteHeading:GetText():find("|cff55aacc",1,true),"the class color rounds in the title: "..S.deleteHeading:GetText())
-    check(select(2,S.deleteMessage:GetFont())==13 and colored(S.deleteMessage,p.colors.muted),"the confirm body is small and muted")
+    check(select(2,S.deleteMessage:GetFont())==14 and colored(S.deleteMessage,p.colors.muted),"the confirm body is body size and muted")
     S.deleteCancel:Click()
     p.db.skipDeleteConfirmation=true
     A.delete=function() return false,"Record changed." end
     S.rows[1].deleteButton:Click()
     check(S.deleteHeading:GetText()=="Could not delete entry" and S.deleteMessage:GetText()=="Bo Blocked","the error state names the entry")
-    check(select(2,S.deleteMessage:GetFont())==22,"the error state body uses the record role: "..tostring(select(2,S.deleteMessage:GetFont())))
+    check(select(2,S.deleteMessage:GetFont())==14,"the error state body keeps the body role, so the font never changes: "..tostring(select(2,S.deleteMessage:GetFont())))
     check(colored(S.deleteMessage,{.3333,.6666,.7999}),"the error state body keeps the class color")
     check(S.deleteCancel.label:GetText()=="Close" and not S.deleteConfirm:IsShown(),"the error state button reads Close, Delete is hidden")
     S.deleteCancel:Click()
