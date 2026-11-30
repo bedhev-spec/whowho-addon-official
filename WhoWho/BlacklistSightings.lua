@@ -9,12 +9,11 @@ local bannerCooldown=30
 local newEntryCooldown=180
 local rosterSettleTime=1
 local retryWaits={3,6,12,24,48,84}
-local plateLimit=256
 -- One table: installSightings functions are close to the Lua 5.1 limit of 60 upvalues.
 local limits={absenceGrace=5,pollInterval=.25,pendingLifetime=12,pendingLimit=8,blockedLimit=48}
 
 local R=P.BlacklistSightingRead
-local allowsLiveBanner,guildMatch,savedSighting,same,readSighting,settleSample,readGroupContext,hasBlacklist,platesWanted=R.allowsLiveBanner,R.guildMatch,R.savedSighting,R.same,R.readSighting,R.settleSample,R.readGroupContext,R.hasBlacklist,R.platesWanted
+local allowsLiveBanner,savedSighting,same,readSighting,settleSample,readGroupContext,hasBlacklist,platesWanted=R.allowsLiveBanner,R.savedSighting,R.same,R.readSighting,R.settleSample,R.readGroupContext,R.hasBlacklist,R.platesWanted
 
 function B.installSightings()
     if not A.store then return end
@@ -29,7 +28,7 @@ function B.installSightings()
     local mouseover=register("UPDATE_MOUSEOVER_UNIT")
     local roster=register("GROUP_ROSTER_UPDATE")
     local episodes, previous={},{}
-    local plates, plateCount, platesEnabled, plateRevision={},0,false,0
+    local plates={}
     local sampled,requested,metadataRetry={},{},false
     -- Unreadable players are polled; no event is assumed to announce them. One table limits upvalues.
     local retry={plates={},skipped={},units={},pass=0,watching=false,at=nil}
@@ -251,104 +250,9 @@ function B.installSightings()
     local function deferHidden()
         pending=true
     end
-    local function plateRecord(store,region,plate,guildLookup)
-        if not store or region~=plate.region then return end
-        local record=store.find(region,plate.name,plate.guid)
-        if record and record.identityState=="resolved" and record.membership=="blacklist" then return record.id end
-        return guildMatch(store,region,plate.name,plate.guid,guildLookup)
-    end
-    local function forgetPlate(token)
-        retry.plates[token],retry.skipped[token]=nil,nil
-        if not plates[token] then return end
-        plates[token],sampled[token],requested[token]=nil,nil,nil
-        plateCount=plateCount-1
-    end
-    local function clearPlates()
-        for token in pairs(plates) do forgetPlate(token) end
-        for token in pairs(retry.plates) do retry.units[token]=nil end
-        retry.plates,retry.skipped={},{}
-        plateRevision=plateRevision+1
-    end
-    local function rememberPlate(token,expectedFrame,guildLookup)
-        retry.plates[token],retry.skipped[token]=nil,nil
-        if plateCount>=plateLimit then return end
-        local owned,store,region=plateRevision,A.store,A.region
-        if not region or not allowsLiveBanner() or not world or owned~=plateRevision then return end
-        local function owns()
-            return world and platesEnabled and owned==plateRevision and store==A.store and region==A.region
-        end
-        local frame=reader.playerPlate(token,expectedFrame)
-        if not owns() then return end
-        local function unreadable()
-            retry.plates[token]=true
-            -- Plate events arrive outside a scan, when the clock may be stale.
-            advance()
-            retry.mark(token)
-            retry.units[token].plate=true
-        end
-        if not frame then unreadable(); return end
-        local name,guid,state=A.playerAddIdentity(token,store,region,owns)
-        if not name then
-            if state~="absent" and state~="non-player" and state~="self" and owns() then unreadable() end
-            return
-        end
-        if not reader.playerGuid(guid) or not reader.playerPlate(token,frame) or not owns() then return end
-        local plate={frame=frame,name=name,guid=guid,region=region}
-        plate.record=plateRecord(store,region,plate,guildLookup)
-        plates[token],plateCount=plate,plateCount+1
-        retry.units[token]=nil
-        return plate.record~=nil
-    end
-    local function seedPlates()
-        if not world or not platesEnabled or not allowsLiveBanner() then return end
-        local owned=plateRevision
-        local frames=reader.nameplateFrames()
-        if not frames then return end
-        local wanted,guildLookup=platesWanted(A.region)
-        local matched,count=false,0
-        for _,frame in next,frames do
-            if count>=plateLimit or owned~=plateRevision then break end
-            count=count+1
-            local token=reader.nameplateUnit(frame)
-            if owned~=plateRevision then break end
-            if token and not plates[token] then
-                if not wanted then retry.skipped[token]=true
-                elseif rememberPlate(token,frame,guildLookup) then matched=true end
-            end
-        end
-        return matched
-    end
-    local function retryPlates()
-        if not next(retry.plates) then return end
-        local tokens={}
-        for token in pairs(retry.plates) do tokens[#tokens+1]=token end
-        local guildLookup=G.bannerLookup(A.region)
-        for _,token in ipairs(tokens) do
-            if platesEnabled and retry.plates[token] then rememberPlate(token,nil,guildLookup) end
-        end
-    end
-    -- Plates seen while nothing was listed are read once a Blacklist or guild list needs them.
-    local function readSkippedPlates()
-        if not next(retry.skipped) then return end
-        local wanted,guildLookup=platesWanted(A.region)
-        if not wanted then return end
-        local tokens={}
-        for token in pairs(retry.skipped) do tokens[#tokens+1]=token end
-        local matched=false
-        for _,token in ipairs(tokens) do
-            if platesEnabled and retry.skipped[token] and rememberPlate(token,nil,guildLookup) then matched=true end
-        end
-        -- An unreadable one needs its retry timer even when nothing else changed.
-        refreshUpdates()
-        return matched
-    end
-    local function ownsPlate(token,plate)
-        if plates[token]~=plate then return false end
-        local frame,visible=reader.nameplateFrame(token)
-        if plates[token]~=plate then return false end
-        if visible==nil then return nil end
-        return visible and rawequal(frame,plate.frame)
-    end
+    local nameplates=P.BlacklistPlates.new({plates=plates,retry=retry,world=function() return world end,advance=advance,refresh=refreshUpdates,
+        forget=function(token) sampled[token],requested[token]=nil,nil end})
+    local plateRecord,forgetPlate,clearPlates,rememberPlate,seedPlates,retryPlates,readSkippedPlates,ownsPlate=nameplates.record,nameplates.forget,nameplates.clear,nameplates.remember,nameplates.seed,nameplates.retry,nameplates.readSkipped,nameplates.owns
     -- Reads target, mouseover, roster and plate tokens into this scan's units.
     local function collectUnits(run)
         local ownsScan,store,region,metadata,guildLookup=run.ownsScan,run.store,run.region,run.metadata,run.guildLookup
@@ -987,8 +891,8 @@ function B.installSightings()
     end
     function B.sightingsNameplatesChanged(enabled)
         enabled=enabled==true
-        if platesEnabled==enabled then return end
-        platesEnabled=enabled
+        if nameplates.enabled==enabled then return end
+        nameplates.enabled=enabled
         if enabled then
             if seedPlates() or next(retry.plates) then sample() end
         else
@@ -998,11 +902,11 @@ function B.installSightings()
         end
     end
     function B.sightingsNameplateEvent(event,token)
-        if not world or not platesEnabled or not reader.nameplateToken(token)
+        if not world or not nameplates.enabled or not reader.nameplateToken(token)
             or event~="NAME_PLATE_UNIT_ADDED" and event~="NAME_PLATE_UNIT_REMOVED" then return end
         local prior=previous[token]
         local old=plates[token]
-        plateRevision=plateRevision+1
+        nameplates.revision=nameplates.revision+1
         forgetPlate(token)
         retry.units[token]=nil
         local matched
