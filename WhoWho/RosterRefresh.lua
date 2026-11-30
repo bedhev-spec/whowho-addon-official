@@ -1,13 +1,25 @@
--- Session-local positive roster reports. Online ones also feed the Friend's session online time.
+-- Session-local roster reports. Online ones also feed the Friend's session online time; absences are kept apart.
 local A = WhowhoPreview.manual
 local read, safeTable, member, readable = A.nativeRead.read, A.nativeRead.safeTable, A.nativeRead.member, A.nativeRead.readable
 local guildRead = A.guildRosterRead
-local refresh = { reports = {} }
+local refresh = { reports = {}, absent = {} }
 A.relogRefresh = refresh
 local generations = { Guild=0, ["Recent Allies"]=0 }
 
 function refresh.forget(id)
     refresh.reports[id] = nil
+    refresh.absent[id] = nil
+end
+
+-- A readable roster check found this Friend in none of its sources: unknown, never offline.
+function refresh.noteAbsent(record)
+    local store, region = A.store, A.region
+    local at = read(GetServerTime)
+    if not store or type(at) ~= "number" or at ~= at or not record then return end
+    local current = store.get(record.id)
+    if not current or current.membership ~= "friend" or current.identityState ~= "resolved"
+        or current.region ~= region or current.fullName ~= record.fullName then return end
+    refresh.absent[record.id] = {region=region, name=current.fullName, guid=current.guid, at=at}
 end
 
 function refresh.guildRetirement(record, guid, club)
@@ -93,6 +105,7 @@ local function attempt(source, isCurrent, started, manual, staged)
     local count = length(rows)
     if not count then return true, false end
     local names, guids, candidates, ids = {}, {}, {}, {}
+    local incomplete
     for i=1,count do
         local row = member(rows, i)
         if source == "Guild" then
@@ -107,6 +120,7 @@ local function attempt(source, isCurrent, started, manual, staged)
         local validGuid = type(guid) == "string" and guid ~= ""
         if validName then names[name] = (names[name] or 0) + 1 end
         if validGuid then guids[guid] = (guids[guid] or 0) + 1 end
+        if not validName or not validGuid then incomplete = true end
         local online
         if source == "Guild" then online = guildRead.online(row)
         else online = member(member(row, "stateData"), "isOnline") end
@@ -114,6 +128,7 @@ local function attempt(source, isCurrent, started, manual, staged)
             candidates[#candidates + 1] = {name=name, guid=guid, online=online}
         end
     end
+    if not incomplete then started.names, started.generation = names, generation end
     local at = read(GetServerTime)
     if type(at) ~= "number" or at ~= at then at = nil end
     local pending = {}
@@ -201,17 +216,21 @@ local function manualSnapshot(isCurrent)
     end
     if not valid() then return nil end
     local staged, units, names, guids = {}, {}, {}, {}
+    local groupUnclear
     local reader = A.unitReader
     local prefix, count, groupSource = reader.groupRoster()
     if prefix then
         for i=1,count do
             local token = prefix .. i
-            if read(UnitExists, token) == true and read(UnitIsUnit, token, "player") == false and reader.identitySafe(token) then
+            local exists, self = read(UnitExists, token), read(UnitIsUnit, token, "player")
+            if exists ~= true and exists ~= false or exists == true and self ~= true and self ~= false then groupUnclear = true end
+            if exists == true and self == false and not reader.identitySafe(token) then groupUnclear = true end
+            if exists == true and self == false and reader.identitySafe(token) then
                 local name, guid, online = reader.name(token), reader.guid(token), read(UnitIsConnected, token)
                 if type(name) == "string" and name:match("^%S+%s+%S+$") and type(guid) == "string" and guid ~= "" then
                     names[name], guids[guid] = (names[name] or 0) + 1, (guids[guid] or 0) + 1
                     units[#units + 1] = {token=token, name=name, guid=guid, online=online}
-                end
+                else groupUnclear = true end
             end
         end
         for _, row in ipairs(units) do
@@ -224,14 +243,17 @@ local function manualSnapshot(isCurrent)
             end
         end
     end
+    local reads = {}
     for _, source in ipairs({"Guild", "Recent Allies"}) do
         if not valid() then return nil end
-        local ok = attempt(source, isCurrent, {value=false}, true, staged)
+        reads[source] = {value=false}
+        local ok = attempt(source, isCurrent, reads[source], true, staged)
         if not ok then return nil end
     end
     if not valid() then return nil end
     local livePrefix, liveCount = reader.groupRoster()
     local groupReady = #units > 0 and livePrefix == prefix and liveCount == count
+    if prefix and (livePrefix ~= prefix or liveCount ~= count) then groupUnclear = true end
     local guildClub = read(member(C_Club, "GetGuildClubId"))
     local guildReady, recentReady = ready("Guild", guildClub), ready("Recent Allies")
     local groupRead, recheckGuild, recheckRecent = false, false, false
@@ -275,17 +297,40 @@ local function manualSnapshot(isCurrent)
         local existing = refresh.reports[id] or {}
         existing.manual = report
         refresh.reports[id] = existing
+        refresh.absent[id] = nil
         matched = matched + 1
     end
     noteOnline(selected)
-    return matched
+    -- Only a fully read roster can show a Friend missing; a group that could not be read hides who is in it.
+    local listed, anyRead = {}, false
+    for source, ok in pairs({Guild=guildReady, ["Recent Allies"]=recentReady}) do
+        local got = reads[source]
+        if ok and got and got.names and got.generation == generations[source] then
+            anyRead = true
+            for name in pairs(got.names) do listed[name] = true end
+        elseif ok then groupUnclear = true end
+    end
+    for name in pairs(names) do listed[name] = true end
+    local absent = 0
+    if stamp and anyRead and not groupUnclear then
+        store.eachActive(region, function(record)
+            if record.membership ~= "friend" or record.identityState ~= "resolved" or type(record.fullName) ~= "string"
+                or record.region ~= region or selected[record.id] then return end
+            if listed[record.fullName] then refresh.absent[record.id] = nil
+            else
+                refresh.absent[record.id] = {region=region, name=record.fullName, guid=record.guid, at=stamp}
+                absent = absent + 1
+            end
+        end)
+    end
+    return matched, absent
 end
 function refresh.manual(isCurrent)
     if manualBusy then return nil end
     manualBusy = true
-    local ok, matched = pcall(manualSnapshot, isCurrent)
+    local ok, matched, absent = pcall(manualSnapshot, isCurrent)
     manualBusy = false
-    if ok then return matched end
+    if ok then return matched, absent end
 end
 local function renderGuild(context)
     if context and context.guildChecked then return context.guild end
@@ -299,7 +344,7 @@ local function validRelog(report, item, rawRecord, context)
         and hint(rawRecord, report.source, report.club) == report.guid
         and (report.source ~= "Guild" or renderGuild(context) == report.club)
 end
-function refresh.apply(item, rawRecord, context)
+local function applyReports(item, rawRecord, context)
     local reports = refresh.reports[item.id]
     if not reports or item.membership ~= "friend" then return end
     local manual = reports.manual
@@ -329,4 +374,14 @@ function refresh.apply(item, rawRecord, context)
             return
         end
     end
+end
+-- A newer absence turns an online or untimed caption into Unknown; any report or sighting timed after it wins.
+function refresh.apply(item, rawRecord, ...)
+    applyReports(item, rawRecord, ...)
+    local gone = refresh.absent[item.id]
+    if not gone or item.membership ~= "friend" or item.presence or item.region ~= gone.region
+        or item.fullName ~= gone.name or (item.guid and gone.guid and item.guid ~= gone.guid) then return end
+    local held = item.presenceReport
+    if held and not (type(held.at) == "number" and gone.at > held.at) then return end
+    item.presenceReport = {kind="listed", absent=true, source="Roster", at=gone.at}
 end

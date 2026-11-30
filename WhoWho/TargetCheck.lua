@@ -138,6 +138,7 @@ local function recent(record, hintOnly, stronger)
     if not ready() then return unavailable, not hintOnly and "unready" or nil end
     local store = A.store
     local row = read(member(api, "GetRecentAllyByFullName"), record.fullName)
+    if row == nil then return unavailable, not hintOnly and "absent" or nil end
     local character = member(row, "characterData")
     local name, guid = member(character, "fullName"), member(character, "guid")
     if type(name) ~= "string" or name ~= record.fullName or type(guid) ~= "string" or guid == "" then return unavailable end
@@ -499,7 +500,7 @@ function check.check(record)
     if ok and fallback then
         local targetMessage = message
         local failure = type(fallback) == "string" and outcome(fallback, message) or nil
-        local partial, stronger
+        local partial, stronger, absent, found, groupUnclear
         message = nil
         for _, source in ipairs({group, guild, recentOutcome}) do
             local _, issue = checkContext(record.region)
@@ -511,6 +512,9 @@ function check.check(record)
             if source == guild then ok, result = pcall(source, record, false, stronger)
             else ok, result = pcall(source, record, stronger) end
             if not ok then break end
+            if result and source == group and result.kind == "unavailable" then groupUnclear = true end
+            if result and source ~= group and (result.kind == "absent" or result.kind == "guild-absent") then absent = true end
+            if result and (result.kind == "match" or result.kind == "partial") then found = true end
             if result and (result.kind == "match" or result.kind == "conflict" or result.kind == "changed") then
                 message, warning = result.message, result.kind ~= "match"
                 break
@@ -523,6 +527,7 @@ function check.check(record)
             message = partial or (failure and failure.message) or targetMessage
             warning = not partial and failure ~= nil and failure.kind ~= "non-player" and failure.kind ~= "guild-absent"
             remoteEligible = true
+            if absent and not found and not groupUnclear and A.relogRefresh then pcall(A.relogRefresh.noteAbsent, record) end
         end
     end
     if ok and direct then
