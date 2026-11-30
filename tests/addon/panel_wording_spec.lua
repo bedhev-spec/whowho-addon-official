@@ -204,6 +204,67 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(d.attempt:GetText()==p.L("Not checked"),"the Checked value reads Not checked")
 end
 
+-- Editor: no "(required)", a light "optional" tag, a name hint and the add-entry subtitle.
+for _,locale in ipairs({"enUS","frFR"}) do
+    local fr=locale=="frFR"
+    local p=setup(locale)
+    local S=p.Shell
+    local function shown(text,frame)
+        for _,child in ipairs((frame or S.editor.controls.form).children) do
+            if child.kind=="FontString" and child:IsVisible() and child:GetText()==text then return child end
+            local found=shown(text,child); if found then return found end
+        end
+    end
+    local c=S.editor.controls
+    S.addButton:Click()
+    check(c.nameLabel:GetText()==(fr and "Nom du personnage" or "Character name"),locale.." name label: "..c.nameLabel:GetText())
+    check(shown(fr and "Nom complet tel qu'affiché en jeu" or "Full name as shown in game"),locale.." name hint")
+    check(shown(fr and "facultatif" or "optional"),locale.." optional tag on the note")
+    check(not c.nameLabel:GetText():find("required",1,true) and not c.nameLabel:GetText():find("requis",1,true),locale.." no required tag")
+    check(c.formHint:GetText()==p.L("One name part saves an unresolved draft."),locale.." Friends subtitle is unchanged")
+    c.formCancel:Click()
+    S.SetSection("blacklist"); S.addButton:Click()
+    check(c.nameLabel:GetText()==(fr and "Nom du personnage" or "Character name"),locale.." Blacklist name label")
+    check(c.formHint:GetText()==(fr and "Signale ce personnage dans les infobulles et les alertes." or "Flags this character in tooltips and alerts."),
+        locale.." Add entry subtitle: "..c.formHint:GetText())
+    check(shown(fr and "Note personnelle" or "Personal note") and shown(fr and "facultatif" or "optional"),locale.." note label with its tag")
+    c.formCancel:Click()
+end
+
+-- Delete dialog: the name sits in a title that wraps; the body says what happens; the button names the entry.
+for _,locale in ipairs({"enUS","frFR"}) do
+    local fr=locale=="frFR"
+    local p=setup(locale)
+    local S,A=p.Shell,p.manual
+    local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")) end
+    local ari=friend(p,"Al Bo")
+    S.Select(ari); S.rows[1].deleteButton:Click()
+    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Al Bo ?" or "Delete Al Bo?"),locale.." Friends title: "..S.deleteHeading:GetText())
+    check(S.deleteMessage:GetText()==(fr and "Retire cet ami de votre liste." or "Removes this friend from your list."),locale.." Friends body")
+    check(S.deleteConfirm.label:GetText()==(fr and "Supprimer l'entrée" or "Delete entry"),locale.." Friends button")
+    check(S.deleteHeading:GetHeight()==24 and S.deleteDialog:GetHeight()==160,locale.." a short title keeps the one-line dialog")
+    local oneLine=S.deleteDialog:GetHeight()
+    S.deleteCancel:Click()
+    local long=friend(p,"Alexandrianna Winterweaverton"); S.Select(long)
+    for _,row in ipairs(S.rows) do if row.record and row.record.id==long.id then row.deleteButton:Click() end end
+    local heading=S.deleteHeading
+    check(S.deleteDialog:IsShown() and plain(heading:GetText()):find("Alexandrianna Winterweaverton",1,true),locale.." long name in the title")
+    check(heading:GetHeight()>24 and heading:GetHeight()<=2*math.ceil(16*1.3),locale.." a long title wraps to two lines: "..heading:GetHeight())
+    local _,_,bodyY=S.deleteMessage:GetPoint()
+    check(-bodyY>=14+heading:GetHeight() and S.deleteDialog:GetHeight()>oneLine,locale.." the body sits below the wrapped title and the dialog grows")
+    S.deleteCancel:Click()
+    S.SetSection("blacklist")
+    check(A.save(nil,"blacklist","Bo Blocked","",nil,{"spam"}),"saved a Blacklist entry")
+    A.refresh(); S.Refresh()
+    S.rows[1].deleteButton:Click()
+    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Bo Blocked ?" or "Delete Bo Blocked?"),locale.." Personal title")
+    check(S.deleteMessage:GetText()==(fr and "Retire cette entrée de votre liste noire personnelle. Ses rencontres passées restent dans Rencontres jusqu'à 30 jours, sans les motifs."
+        or "Removes this entry from your Personal Blacklist. Its past encounters stay in Encounters for up to 30 days, without reasons."),locale.." Personal body")
+    check(S.deleteConfirm.label:GetText()==(fr and "Supprimer l'entrée" or "Delete entry"),locale.." Personal button")
+    check(S.deleteConfirm:GetWidth()>=S.deleteConfirm.label:GetStringWidth()+32 and S.deleteConfirm:IsShown(),locale.." the confirm button fits its label")
+    S.deleteCancel:Click()
+end
+
 -- Copy dialog hint.
 do
     local p,s=setup("enUS")

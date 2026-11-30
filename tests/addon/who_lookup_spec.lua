@@ -421,7 +421,7 @@ assert(S.rows[1].name.textColor[1]==.15 and not S.checkStatus:IsShown())
 assert(S.selected.blacklistFaction==nil and S.selected.presenceReport==nil and A.store.get(pasted).lastKnown==nil)
 assert(S.footer:GetText()=="Class found through Who." and S.footer.textColor[1]==p.colors.muted[1])
 S.rows[1].deleteButton:Click()
-assert(S.deleteDialog:IsShown() and S.deleteMessage.textColor[1]==.15 and #sends==before+2,
+assert(S.deleteDialog:IsShown() and S.deleteHeading:GetText():find("|cff26",1,true) and #sends==before+2,
     "Delete uses the displayed temporary Who class without starting another lookup")
 S.deleteCancel:Click()
 S.facetLinks.classFilter:Click()
@@ -445,7 +445,7 @@ config.time=1670
 s:fire(S.window,"OnUpdate",1)
 assert(S.selectedId==pasted and S.detail.name.textColor[1]==1 and S.rows[1].name.textColor[1]==1 and not S.checkStatus:IsShown())
 S.rows[1].deleteButton:Click()
-assert(S.deleteDialog:IsShown() and S.deleteMessage.textColor[1]==p.colors.text[1] and #sends==before+2,
+assert(S.deleteDialog:IsShown() and S.deleteHeading:GetText():find(("|cff%02x"):format(math.floor(p.colors.text[1]*255+.5)),1,true) and #sends==before+2,
     "Delete stays neutral after the Who class expires")
 S.deleteCancel:Click()
 

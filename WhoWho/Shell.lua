@@ -124,32 +124,58 @@ function S.RefreshBlacklistMetadata()
 end
 local deleteBusy = false
 local function showDeleteError(issue)
-    S.deleteDialog:SetHeight(137+S.deleteNameHeight)
+    S.deleteDialog:SetHeight(85+S.deleteBodyEnd)
     S.deleteError:ClearAllPoints()
-    S.deleteError:SetPoint("TOP",0,-(55+S.deleteNameHeight))
+    S.deleteError:SetPoint("TOP",0,-(3+S.deleteBodyEnd))
     S.deleteError:SetText(L(issue))
+end
+-- Title format (one %s for the name), body and confirm label for each list.
+local function deleteCopy(membership)
+    if membership=="guildBlacklist" then
+        return L("Delete %s for the guild?"),L("Guildmates lose it when they next sync. Players on older WhoWho versions keep it."),L("Delete for guild")
+    elseif membership=="blacklist" then
+        return L("Delete %s?"),L("Removes this entry from your Personal Blacklist. Its past encounters stay in Encounters for up to 30 days, without reasons."),L("Delete entry")
+    end
+    return L("Delete %s?"),L("Removes this friend from your list."),L("Delete entry")
 end
 local function showDeleteDialog(record, target, issue)
     S.deleteTarget=target
     local guild=record.membership=="guildBlacklist"
-    S.deleteHeading:SetText(L(issue and "Could not delete entry"
-        or guild and "Delete for the whole guild?" or "Are you sure to delete?"))
-    S.deleteMessage:SetText(guild and displayText(record.fullName) or record.fullName)
-    if guild then
-        colorName(S.deleteMessage,nil,true,roster.DisplayClass(record,false))
+    local blacklist=record.membership=="blacklist"
+    local name=guild and displayText(record.fullName) or record.fullName
+    local r,g,b,a
+    if guild then r,g,b,a=P.NameColor(nil,true,roster.DisplayClass(record,false))
+    else r,g,b,a=P.NameColor(record,nil,blacklist and roster.DisplayClass(record,true) or nil) end
+    local title,body,confirm=deleteCopy(record.membership)
+    local bodyRole="small"
+    if issue then
+        title,body,bodyRole=L("Could not delete entry"),name,"record"
     else
-        local blacklist=record.membership=="blacklist"
-        colorName(S.deleteMessage,record,nil,blacklist and roster.DisplayClass(record,true) or nil)
+        -- The name keeps its class color inside the title.
+        title=title:format(string.format("|cff%02x%02x%02x%s|r",math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5),name))
+        S.deleteConfirm.label:SetText(confirm)
+        local width=math.max(100,math.ceil(S.deleteConfirm.label:GetStringWidth())+32)
+        S.deleteConfirm:SetWidth(width)
     end
-    S.deleteNameHeight=math.max(48,math.ceil(S.deleteMessage:GetStringHeight()))
-    S.deleteMessage:SetHeight(S.deleteNameHeight)
-    S.deleteDialog:SetHeight(112+S.deleteNameHeight)
+    S.deleteHeading:SetText(title)
+    local headingHeight=math.max(24,math.ceil(S.deleteHeading:GetStringHeight()))
+    S.deleteHeading:SetHeight(headingHeight)
+    P.Type(S.deleteMessage,bodyRole)
+    S.deleteMessage:SetText(body)
+    if issue then S.deleteMessage:SetTextColor(r,g,b,a) else S.deleteMessage:SetTextColor(unpack(C.muted)) end
+    local bodyTop=headingHeight+28
+    local bodyHeight=math.max(48,math.ceil(S.deleteMessage:GetStringHeight()))
+    S.deleteMessage:ClearAllPoints()
+    S.deleteMessage:SetPoint("TOP",0,-bodyTop)
+    S.deleteMessage:SetHeight(bodyHeight)
+    S.deleteBodyEnd=bodyTop+bodyHeight
+    S.deleteDialog:SetHeight(60+S.deleteBodyEnd)
     S.deleteError:SetText("")
     S.deleteConfirm:SetShown(not issue)
     P.SetEnabled(S.deleteConfirm,not issue)
     S.deleteCancel.label:SetText(L(issue and "Close" or "Cancel"))
     S.deleteCancel:ClearAllPoints()
-    S.deleteCancel:SetPoint("BOTTOM",issue and 0 or -56,12)
+    S.deleteCancel:SetPoint("BOTTOM",issue and 0 or -(S.deleteConfirm:GetWidth()+12)/2,12)
     if issue then showDeleteError(issue) end
     S.deleteDialog:Show()
     S.deleteDialog:Raise()
@@ -1004,12 +1030,12 @@ function S.Create()
     S.copyDialog:SetScript("OnHide",function() S.copyBox:ClearFocus(); if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end); S.copyBox:SetScript("OnEscapePressed",function() S.copyDialog:Hide() end); S.copyBox:SetScript("OnEnterPressed",function() S.copyDialog:Hide() end)
     do
         S.deleteDialog=P.CreateDialog(w,"WhowhoPreviewDeleteDialog",S.scrim); S.deleteDialog:SetSize(384,160)
-        S.deleteHeading=P.Label(S.deleteDialog,L("Are you sure to delete?"),"record",C.text); P.FontSize(S.deleteHeading,16); S.deleteHeading:SetPoint("TOP",0,-14); S.deleteHeading:SetSize(284,24); S.deleteHeading:SetJustifyH("CENTER")
+        S.deleteHeading=P.Label(S.deleteDialog,"","record",C.text); P.FontSize(S.deleteHeading,16); S.deleteHeading:SetPoint("TOP",0,-14); S.deleteHeading:SetSize(284,24); S.deleteHeading:SetJustifyH("CENTER"); S.deleteHeading:SetWordWrap(true); S.deleteHeading:SetNonSpaceWrap(true)
         S.deleteMessage=P.Label(S.deleteDialog,"","record",C.text); S.deleteMessage:SetPoint("TOP",0,-52); S.deleteMessage:SetSize(336,48); S.deleteMessage:SetJustifyH("CENTER"); S.deleteMessage:SetJustifyV("MIDDLE"); S.deleteMessage:SetWordWrap(true); S.deleteMessage:SetNonSpaceWrap(true)
         S.deleteError=P.Label(S.deleteDialog,"","action",C.warning); S.deleteError:SetSize(336,25); S.deleteError:SetJustifyH("CENTER"); S.deleteError:SetWordWrap(true)
         S.deleteDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
         S.deleteDialog:SetScript("OnHide",function() S.deleteTarget=nil; if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end)
-        S.deleteConfirm=P.Button(S.deleteDialog,L("Delete"),100,34,function()
+        S.deleteConfirm=P.Button(S.deleteDialog,L("Delete entry"),100,34,function()
             local target=S.deleteTarget; if not target or deleteBusy then return end
             S.deleteTarget=nil
             P.SetEnabled(S.deleteConfirm,false)

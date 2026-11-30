@@ -908,7 +908,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     button(pane,p.L("Add entry")):Click()
     local c=S.editor.controls
     assert(c.formTitle:GetUnboundedStringWidth()<c.form:GetWidth()-48)
-    assert(visibleText(c.form,p.L("Shared note (optional)")) and not c.guildShare:GetChecked())
+    assert(visibleText(c.form,p.L("Shared note")) and visibleText(c.form,p.L("optional")) and not c.guildShare:GetChecked())
     c.formCancel:Click()
     S.nav.settings:Click(); S.settingsTabs.general:Click()
     assert(top(S.guildBlacklistDefault)+S.guildBlacklistDefault:GetHeight()<top(S.muteBlacklistWhispers))
@@ -1026,8 +1026,9 @@ do
     local footer,pulls=S.footer:GetText(),state.pulls
     delete:Click()
     assert(S.deleteDialog:IsShown() and #state.removes==0,"guild deletion is confirmed even with the skip setting")
-    assert(S.deleteHeading:GetText()=="Delete for the whole guild?" and S.deleteMessage:GetText()=="Alpha||r Stone")
-    assert(S.deleteMessage.textColor[1]==.2 and state.pulls==pulls+1)
+    assert(S.deleteHeading:GetText():find("Alpha||r Stone|r for the guild?",1,true))
+    assert(S.deleteMessage:GetText()=="Guildmates lose it when they next sync. Players on older WhoWho versions keep it.")
+    assert(S.deleteHeading:GetText():find("|cff33",1,true) and state.pulls==pulls+1)
     S.deleteCancel:Click()
     assert(not S.deleteDialog:IsShown() and #state.removes==0 and #state.entries==3)
 
@@ -1113,7 +1114,7 @@ do
         S.RefreshGuildBlacklist()
     end
     delete:Click()
-    assert(row.record.fullName=="Aaron Stone" and S.deleteMessage:GetText()=="Alpha||r Stone")
+    assert(row.record.fullName=="Aaron Stone" and S.deleteHeading:GetText():find("Alpha||r Stone",1,true))
     S.deleteConfirm:Click()
     assert(state.removes[1].name=="Alpha|r Stone" and state.entries[1].name=="Aaron Stone" and #state.entries==3)
 
@@ -1247,7 +1248,10 @@ for _,locale in ipairs({"enUS","frFR"}) do
     state.entries={{name="Lune Stone"}}
     S.nav.guildBlacklist:Click()
     S.rows[1].deleteButton:Click()
-    assert(S.deleteHeading:GetText()==(french and "Supprimer pour toute la guilde ?" or "Delete for the whole guild?"))
+    assert(S.deleteHeading:GetText():find(french and "Lune Stone|r pour la guilde ?" or "Lune Stone|r for the guild?",1,true))
+    assert(S.deleteConfirm.label:GetText()==(french and "Supprimer pour la guilde" or "Delete for guild"))
+    assert(S.deleteMessage:GetText()==(french and "Les membres de la guilde la perdent à leur prochaine synchronisation. Les joueurs d'une ancienne version de WhoWho la conservent."
+        or "Guildmates lose it when they next sync. Players on older WhoWho versions keep it."))
     S.deleteCancel:Click()
 
     state.result="deleted"

@@ -137,8 +137,9 @@ function P.EditorDialog.Create(parent, options)
     end
     controls.form=P.CreateDialog(w,"WhowhoPreviewForm",options.backdrop); controls.form:SetSize(440,570); controls.formTitle=placeLabel(controls.form,"",24,-19,"record",C.text)
     local actionRule=P.Rule(controls.form,24,497,24)
-    controls.formHint=placeLabel(controls.form,"Manual address book.",24,-52,"small",C.muted)
-    controls.nameLabel=placeLabel(controls.form,"Full character name (required)",24,-80,"section",C.text)
+    controls.formHint=placeLabel(controls.form,"Flags this character in tooltips and alerts.",24,-52,"small",C.muted)
+    controls.nameLabel=placeLabel(controls.form,"Character name",24,-80,"section",C.text)
+    choiceHelp(controls.form,controls.nameLabel,"Full name as shown in game")
     controls.formName=edit(controls.form,392,38); controls.formName:SetPoint("TOPLEFT",24,-104)
     controls.formName:SetScript("OnTextChanged",function()
         formRevision=formRevision+1
@@ -220,7 +221,8 @@ function P.EditorDialog.Create(parent, options)
             controls.reasonOptions[reason.id]=button
         end
     end
-    local noteLabel=placeLabel(controls.form,"Personal note (optional)",24,-222,"section")
+    local noteLabel=placeLabel(controls.form,"Personal note",24,-222,"section")
+    choiceHelp(controls.form,noteLabel,"optional")
     controls.formCounter=P.Label(controls.form,"0 / 256","meta",C.muted)
     controls.formNote,controls.noteView=noteField(controls.form,392,196)
     controls.formError=placeLabel(controls.form,"",24,-453,"action",C.warning); controls.formError:SetWidth(392); controls.formError:SetWordWrap(true)
@@ -479,7 +481,7 @@ function P.EditorDialog.Create(parent, options)
         updateRoles()
         local hasReasons=blacklist
         local noteY=hasReasons and -290 or -222
-        noteLabel:SetText(L(directGuildScope and "Shared note (optional)" or "Personal note (optional)"))
+        noteLabel:SetText(L(directGuildScope and "Shared note" or "Personal note"))
         noteLabel:ClearAllPoints(); noteLabel:SetPoint("TOPLEFT",24,noteY)
         controls.formCounter:ClearAllPoints(); controls.formCounter:SetPoint("TOPRIGHT",-24,noteY-3)
         controls.noteView:ClearAllPoints(); controls.noteView:SetPoint("TOPLEFT",24,hasReasons and -316 or -250)
@@ -495,14 +497,13 @@ function P.EditorDialog.Create(parent, options)
             end
             updateReasonHelp(false)
             local editable=not record or record.identityState=="unresolved"
-            controls.nameLabel:SetText(L(blacklist and "Full character name (required)" or "Character name (required)"))
             if not editable then controls.formName:ClearFocus() end
             P.SetFieldEnabled(controls.formName,editable)
             local hint="Name is fixed for this saved character."
             if moving then hint="Choose reasons to move this friend to Blacklist."
             elseif blacklist and record and not P.manual.validReasons(record.reasonIds) then
                 hint="Select reasons to replace missing or unrecognized values."
-            elseif editable then hint=blacklist and "Manual address book." or "One name part saves an unresolved draft." end
+            elseif editable then hint=blacklist and "Flags this character in tooltips and alerts." or "One name part saves an unresolved draft." end
             controls.formHint:SetText(L(hint))
         end
         draft.noteLoading=true
