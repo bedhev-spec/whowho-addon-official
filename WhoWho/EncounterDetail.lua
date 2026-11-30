@@ -97,16 +97,16 @@ function D.Create(pane,copyRecord)
         local w=view:GetWidth()
         name:SetText((row.name:gsub("|","||")))
         local nameWidth=w-copy:GetWidth()-6
-        local y=place(name,0,0,nameWidth)
-        -- The icon centers on the first line's glyphs (baseline ~0.85 em, mid x-height/cap ~0.3 em above),
-        -- not on the line box, which sits lower. Never above the content top.
+        -- Client-measured: caps start at the line top, baseline ~0.77 em below it. The icon art ends 4 px
+        -- above the button bottom and sits on the baseline. If that needs y<0, the name moves down instead.
         local _,fontSize=name:GetFont()
-        local glyphCenter=math.floor(fontSize*0.55+0.5)
+        local copyY=math.floor(fontSize*0.77+0.5)-(copy:GetHeight()-4)
+        local shift=math.max(0,-copyY)
+        local y=place(name,0,shift,nameWidth)
         local single=name:GetUnboundedStringWidth()<=nameWidth
         copy:ClearAllPoints()
-        copy:SetPoint("TOPLEFT",single and math.ceil(name:GetUnboundedStringWidth())+6 or nameWidth+6,
-            -math.max(0,glyphCenter-copy:GetHeight()/2))
-        y=math.max(y,copy:GetHeight())+4
+        copy:SetPoint("TOPLEFT",single and math.ceil(name:GetUnboundedStringWidth())+6 or nameWidth+6,-(copyY+shift))
+        y=math.max(y,copyY+shift+copy:GetHeight())+4
         local parts={}
         if className then parts[#parts+1]=className end
         if affiliation~=L("Unknown") then parts[#parts+1]=affiliation end

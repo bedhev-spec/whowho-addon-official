@@ -180,8 +180,8 @@ for _,case in ipairs({{"short","Aria Stone"},{"long","Élodiemarguerite Pâlemon
     c.s:fire(copy,"OnLeave")
 end
 
--- The icon centers on the name's first line of glyphs (0.55 em under the line top), 1 px tolerance; EN and FR.
--- Old model centered it on the 28 px line box: 14 px, 2 px too low for the 22 px name.
+-- Client-measured at 22 px: baseline 17 px under the name top, icon art ends 4 px above the button bottom,
+-- so the button sits 3 px above the name top (name moves down 3). EN and FR. 08800a6 had it level (3 px low).
 for _,fr in ipairs({false,true}) do
     for _,case in ipairs({{"single","Aria Stone"},{"wrapped","Élodiemarguerite Pâlemontdurandmarguerite"}}) do
         local c=world({case[2]},{100})
@@ -193,10 +193,15 @@ for _,fr in ipairs({false,true}) do
         local _,size=name:GetFont()
         local _,_,nameTop=name:GetPoint()
         local _,_,copyTop=copy:GetPoint()
-        local iconCenter=-copyTop+copy:GetHeight()/2
-        local want=-nameTop+size*0.55
-        check(size==22 and math.abs(iconCenter-want)<=1,
-            case[1]..(fr and " FR" or " EN")..": icon centre "..iconCenter.." vs glyph centre "..want)
+        local artBottom=-copyTop+copy:GetHeight()-4
+        local baseline=-nameTop+17
+        check(size==22 and -copyTop-(-nameTop)==-3 and artBottom==baseline,
+            case[1]..(fr and " FR" or " EN")..": icon art bottom "..artBottom.." vs baseline "..baseline)
+        check(-copyTop>=0,case[1]..(fr and " FR" or " EN")..": the button stays inside the content")
+        local meta=assert(detailField(c,function(t) return t:match("1 encounter$") or t:match("1 rencontre$") end))
+        local _,_,metaTop=meta:GetPoint()
+        check(-metaTop>=-nameTop+name:GetHeight() and -metaTop>=-copyTop+copy:GetHeight(),
+            case[1]..(fr and " FR" or " EN")..": the name and button stay clear of the meta line")
     end
 end
 
