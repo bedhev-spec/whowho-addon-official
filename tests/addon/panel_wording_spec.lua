@@ -304,6 +304,31 @@ do
         if node.parent==S.copyDialog and node.GetText and node:GetText()=="The name is selected. Copy it with your system shortcut." then hint=node end
     end
     check(hint~=nil,"copy dialog hint names no key")
+    local function closeOf(dialog)
+        for _,node in ipairs(dialog.children) do
+            if node.kind=="Button" and node.label and node.label:GetText()==p.L("Close") then return node end
+        end
+    end
+    local close=closeOf(S.copyDialog)
+    check(close~=nil and close:GetHeight()==30,"copy dialog Close button found")
+    local function gap(dialog,hintLabel)
+        local hintBottom=-hintLabel.points[1][3]+hintLabel:GetStringHeight()
+        local closeTop=dialog:GetHeight()-close.points[1][3]-close:GetHeight()
+        return closeTop-hintBottom
+    end
+    check(hint:GetWidth()==408,"copy hint spans the dialog minus its margins: "..tostring(hint:GetWidth()))
+    check(hint.SetWordWrapArgs and hint.SetWordWrapArgs[1]==true,"copy hint wraps")
+    check(hint.justifyH=="LEFT" and hint.justifyV=="TOP","copy hint is left-justified and top-aligned")
+    S.copyDialog:Show()
+    check(S.copyDialog:GetHeight()==184,"a one-line hint keeps the dialog height: "..S.copyDialog:GetHeight())
+    check(gap(S.copyDialog,hint)>=12,"a one-line hint clears Close")
+    S.copyDialog:Hide()
+    local oneLine=hint:GetStringHeight()
+    hint.GetStringHeight=function() return oneLine*2 end
+    S.copyDialog:Show()
+    check(S.copyDialog:GetHeight()==165+oneLine*2,"a two-line hint grows the dialog: "..S.copyDialog:GetHeight())
+    check(gap(S.copyDialog,hint)>=12,"a two-line hint stays above Close")
+    S.copyDialog:Hide()
     local fr=select(1,setup("frFR"))
     check(fr.L("The name is selected. Copy it with your system shortcut.")=="Le nom est sélectionné. Copiez-le avec le raccourci de votre système.","French copy hint")
 end
