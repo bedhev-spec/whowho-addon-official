@@ -282,9 +282,8 @@ do
     S.Select(ari); S.rows[1].deleteButton:Click()
     check(S.deleteHeading:GetText():find("Ab||r Cd||c",1,true),"a Friends name escapes its pipes in the title: "..S.deleteHeading:GetText())
     S.deleteCancel:Click()
-    S.deleteConfirm.label.GetStringWidth=function() return 10 end
     S.rows[1].deleteButton:Click()
-    check(S.deleteConfirm:GetWidth()==100,"a short confirm label keeps the 100 wide floor: "..S.deleteConfirm:GetWidth())
+    check(S.deleteConfirm:GetWidth()==math.max(100,math.ceil(S.deleteConfirm.label:GetUnboundedStringWidth())+32),"the confirm width is its label + 32 with a 100 floor: "..S.deleteConfirm:GetWidth())
     S.deleteCancel:Click()
     e.C_ClassColor={GetClassColor=function() return {r=.3333,g=.6666,b=.7999} end}
     S.SetSection("blacklist")
@@ -302,6 +301,21 @@ do
     check(S.deleteHeading:GetText()=="Could not delete entry" and S.deleteMessage:GetText()=="Bo Blocked","the error state names the entry")
     check(select(2,S.deleteMessage:GetFont())==22,"the error state body uses the record role: "..tostring(select(2,S.deleteMessage:GetFont())))
     check(colored(S.deleteMessage,{.3333,.6666,.7999}),"the error state body keeps the class color")
+    check(S.deleteCancel.label:GetText()=="Close" and not S.deleteConfirm:IsShown(),"the error state button reads Close, Delete is hidden")
+    S.deleteCancel:Click()
+    p.db.skipDeleteConfirmation=false
+    S.rows[1].deleteButton:Click()
+    check(S.deleteCancel.label:GetText()=="Cancel" and S.deleteConfirm:IsShown(),"the next normal open reads Cancel with Delete shown")
+    S.deleteCancel:Click()
+    local fp=setup("frFR")
+    local FS=fp.Shell
+    FS.Select(friend(fp,"Al Bo")); fp.db.skipDeleteConfirmation=true
+    fp.manual.delete=function() return false,"Record changed." end
+    FS.rows[1].deleteButton:Click()
+    check(FS.deleteCancel.label:GetText()=="Fermer","the French error state button reads Fermer")
+    FS.deleteCancel:Click(); fp.db.skipDeleteConfirmation=false
+    FS.rows[1].deleteButton:Click()
+    check(FS.deleteCancel.label:GetText()=="Annuler","the French normal open reads Annuler")
 end
 
 -- Copy dialog hint.
@@ -337,6 +351,10 @@ do
     S.copyDialog:Show()
     check(S.copyDialog:GetHeight()==167+oneLine*2,"a two-line hint grows the dialog: "..S.copyDialog:GetHeight())
     check(gap(S.copyDialog,hint)>=12,"a two-line hint stays above Close")
+    S.copyDialog:Hide()
+    hint.GetStringHeight=function() return 10 end
+    S.copyDialog:Show()
+    check(S.copyDialog:GetHeight()==184,"a short hint keeps the 184 floor: "..S.copyDialog:GetHeight())
     S.copyDialog:Hide()
     hint.GetStringHeight=function() return 26.4 end
     S.copyDialog:Show()

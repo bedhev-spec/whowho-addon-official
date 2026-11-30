@@ -129,13 +129,13 @@ local function showDeleteError(issue)
     S.deleteError:SetPoint("TOP",0,-(3+S.deleteBodyEnd))
     S.deleteError:SetText(L(issue))
 end
--- Title format (one %s for the name), body and confirm label for each list.
+-- Title format (one %s for the name) and body for each list.
 local function deleteCopy(membership)
     local body
     if membership=="guildBlacklist" then body=L("Removed for the whole guild.")
     elseif membership=="blacklist" then body=L("Its encounters stay for 30 days.")
     else body=L("Removed from your friends list.") end
-    return L("Delete %s?"),body,L("Delete")
+    return L("Delete %s?"),body
 end
 local function showDeleteDialog(record, target, issue)
     S.deleteTarget=target
@@ -145,16 +145,13 @@ local function showDeleteDialog(record, target, issue)
     local r,g,b,a
     if guild then r,g,b,a=P.NameColor(nil,true,roster.DisplayClass(record,false))
     else r,g,b,a=P.NameColor(record,nil,blacklist and roster.DisplayClass(record,true) or nil) end
-    local title,body,confirm=deleteCopy(record.membership)
+    local title,body=deleteCopy(record.membership)
     local bodyRole="small"
     if issue then
         title,body,bodyRole=L("Could not delete entry"),name,"record"
     else
         -- The name keeps its class color inside the title.
         title=title:format(string.format("|cff%02x%02x%02x%s|r",math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5),name))
-        S.deleteConfirm.label:SetText(confirm)
-        local width=math.max(100,math.ceil(S.deleteConfirm.label:GetStringWidth())+32)
-        S.deleteConfirm:SetWidth(width)
     end
     S.deleteHeading:SetText(title)
     local headingHeight=math.max(24,math.ceil(S.deleteHeading:GetStringHeight()))

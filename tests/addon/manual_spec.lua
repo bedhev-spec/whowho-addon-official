@@ -138,7 +138,7 @@ check(S.deleteMessage.fontStyle[2]<S.deleteHeading.fontStyle[2] and S.deleteMess
 check(S.deleteMessage.textColor[1]==p.colors.muted[1],"the body is muted")
 check(S.deleteDialog:GetWidth()==384 and S.deleteDialog:GetHeight()==112+S.deleteMessage:GetHeight(), "compact confirmation dimensions")
 local cancelPoint,cancelX,cancelY=S.deleteCancel:GetPoint(); local deletePoint,deleteX,deleteY=S.deleteConfirm:GetPoint()
-check(S.deleteConfirm.label:GetText()=="Delete" and S.deleteConfirm:GetWidth()>=100 and deleteX==56 and cancelX==-(S.deleteConfirm:GetWidth()+12)/2, "the confirm button names the entry")
+check(S.deleteConfirm.label:GetText()=="Delete" and S.deleteConfirm:GetWidth()>=100 and deleteX==56 and cancelX==-(S.deleteConfirm:GetWidth()+12)/2, "the confirm button reads Delete, is at least 100 wide and Cancel sits clear of it")
 check(cancelPoint=="BOTTOM" and deletePoint=="BOTTOM" and cancelY==deleteY and S.deleteCancel:GetWidth()==100, "confirmation actions centered as a group with full targets")
 s:fire(S.deleteConfirm,"OnEnter")
 check(S.deleteConfirm.rounded=="primary" and not S.deleteConfirm.skin:IsShown()
