@@ -87,7 +87,12 @@ function S.RosterRowCount()
         if S.section=="friend" then bottomInset=1
         elseif S.section=="blacklist" then bottomInset=49 end
     end
-    return math.min(#S.rows,math.floor((S.list:GetHeight()-bottomInset-rowTop)/rowPitch))
+    -- The rule closes the row area, so rows and rule share one bottom edge.
+    local ruleY=S.list:GetHeight()-bottomInset
+    S.bottomRule:ClearAllPoints()
+    S.bottomRule:SetPoint("TOPLEFT",24,-ruleY)
+    S.bottomRule:SetPoint("TOPRIGHT",-24,-ruleY)
+    return math.min(#S.rows,math.floor((ruleY-rowTop)/rowPitch))
 end
 
 function S.ArrangeRoster()
