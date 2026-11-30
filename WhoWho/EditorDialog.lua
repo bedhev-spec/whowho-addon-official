@@ -122,6 +122,7 @@ function P.EditorDialog.Create(parent, options)
     end
     controls.form=P.CreateDialog(w,"WhowhoPreviewForm",options.backdrop); controls.form:SetSize(440,570+D); controls.formTitle=placeLabel(controls.form,"",24,-19,"record",C.text)
     local actionRule=P.Rule(controls.form,24,497+D,24)
+    controls.actionRule=actionRule
     controls.formHint=placeLabel(controls.form,"Flags this character in tooltips and alerts.",24,-52,"small",C.muted)
     controls.nameLabel=placeLabel(controls.form,"Character name",24,-80,"section",C.text)
     controls.nameHint=placeLabel(controls.form,"Full name as shown in game",24,-100,"small",C.muted)
@@ -190,6 +191,7 @@ function P.EditorDialog.Create(parent, options)
         end
     end
     local noteLabel=placeLabel(controls.form,"Personal note",24,-(222+D),"section")
+    controls.noteLabel=noteLabel
     choiceHelp(controls.form,noteLabel,"optional")
     controls.formCounter=P.Label(controls.form,"0 / 256","meta",C.muted)
     controls.formNote,controls.noteView=noteField(controls.form,392,196)
@@ -253,6 +255,7 @@ function P.EditorDialog.Create(parent, options)
         controls.guildShare=guildChoice
         guildHelp=placeLabel(controls.form,"",47,-(480+D),"small",C.muted)
         guildNoteHelp=placeLabel(controls.form,"This note can only be saved privately.",47,-(498+D),"small",C.muted)
+        controls.guildHelp,controls.guildNoteHelp=guildHelp,guildNoteHelp
         for _,label in ipairs({guildHelp,guildNoteHelp}) do label:SetWidth(369); label:SetWordWrap(true) end
         guildChoice:SetScript("OnClick",function(self)
             if not self:IsVisible() or not self:IsEnabled() then return end

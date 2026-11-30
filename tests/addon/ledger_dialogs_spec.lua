@@ -94,7 +94,7 @@ local function run(locale)
     S.nav.friend:Click(); S.addButton:Click()
     local function pt(w) local _,x,y=w:GetPoint(); return x,-y end
     local lx,ly=pt(c.nameLabel); local hx,hy=pt(c.nameHint); local fx,fy=pt(c.formName); local _,ry=pt(c.roleLabel:GetParent())
-    check(c.nameHint:GetText()==p.L("Full name as shown in game") and hx==lx and hy>ly and fy>=hy+math.ceil(c.nameHint:GetStringHeight()) and ry>=fy+c.formName:GetHeight(),
+    check(c.nameHint:GetText()==p.L("Full name as shown in game") and hx==lx and hy-ly>=16 and fy>=hy+math.ceil(c.nameHint:GetStringHeight()) and ry>=fy+c.formName:GetHeight(),
         tag.." name hint is below the label and above the field")
     c.formCancel:Click()
 
@@ -131,7 +131,60 @@ local function run(locale)
     check(head:GetHeight()==24 and S.deleteDialog:GetHeight()==160,tag.." a short title after a long one returns to one line")
     S.deleteCancel:Click()
 
+    -- Vertical order in every editor mode: name, role or reasons, note, guild rows, error, rule, Save; nothing overlaps.
+    local function ty(w) local _,_,yy=w:GetPoint(); return -yy end
+    local function order(mode)
+        local formH=c.form:GetHeight()
+        local stack={{"name",ty(c.formName),c.formName:GetHeight()}}
+        local group=c.roleLabel:GetParent():IsShown() and c.roleLabel:GetParent() or c.reasonLabel:GetParent()
+        stack[#stack+1]={"group",ty(group),group==c.reasonLabel:GetParent() and group:GetHeight() or 25+c.roleOptions.TANK:GetHeight()} -- the role frame is taller than its buttons
+        stack[#stack+1]={"noteLabel",ty(c.noteLabel),math.ceil(c.noteLabel:GetStringHeight())}
+        stack[#stack+1]={"noteView",ty(c.noteView),c.noteView:GetHeight()}
+        if c.guildShare:IsShown() then
+            stack[#stack+1]={"guildShare",ty(c.guildShare),c.guildShare:GetHeight()}
+            stack[#stack+1]={"guildHelp",ty(c.guildHelp),math.ceil(c.guildHelp:GetStringHeight())}
+            if c.guildNoteHelp:IsShown() then stack[#stack+1]={"guildNoteHelp",ty(c.guildNoteHelp),math.ceil(c.guildNoteHelp:GetStringHeight())} end
+        end
+        stack[#stack+1]={"error",ty(c.formError),math.ceil(c.formError:GetStringHeight())}
+        stack[#stack+1]={"rule",ty(c.actionRule),1}
+        stack[#stack+1]={"save",formH-24-c.formSave:GetHeight(),c.formSave:GetHeight()}
+        for i=2,#stack do
+            local name=stack[i][1]
+            local gap=name=="rule" and 12 or name=="save" and 8 or (name=="guildHelp" or name=="guildNoteHelp") and 0 or 4 -- the action rule keeps clear air; help sits under its checkbox
+            check(stack[i][2]>=stack[i-1][2]+stack[i-1][3]+gap,tag.." "..mode..": "..stack[i][1].." ("..stack[i][2]..") clears "..stack[i-1][1].." ending at "..(stack[i-1][2]+stack[i-1][3]))
+        end
+        check(stack[#stack][2]+stack[#stack][3]<=formH,tag.." "..mode..": Save stays inside the form")
+    end
+    local relabel=p.GuildBlacklist
+    p.manual.save(nil,"blacklist","Bad Actor","",nil,{"other"})
+    p.manual.refresh()
+    p.GuildBlacklist={canShareNote=function() return false end,context=function() return "guild-a","ready","read:guild-a" end,
+        list=function() return {} end,add=function() return "shared" end,peerCount=function() end,requestSync=function() end}
+    S.nav.friend:Click(); S.Refresh(); S.addButton:Click(); order("Add friend"); c.formCancel:Click()
+    S.Select(rowFor("Elan Amber").record); S.editButton:Click(); order("Edit friend"); c.formCancel:Click()
+    S.moveButton:Click(); order("move to Blacklist"); c.formCancel:Click()
+    S.addButton:Click(); c.formName:SetText("Elan Amber"); c.formSave:Click()
+    check(c.formError:GetText()~="","duplicate name sets an error"); order("duplicate-name error"); c.formCancel:Click()
+    S.nav.blacklist:Click(); S.Refresh(); S.addButton:Click(); order("Add Blacklist entry")
+    c.formNote:SetText("private"); c.guildShare:Click(); check(c.guildNoteHelp:IsShown(),"unshareable note shows its help"); order("Add Blacklist, guild share, private note"); c.formCancel:Click()
+    S.Select(rowFor("Bad Actor").record); S.editButton:Click(); order("Edit Blacklist entry"); c.formCancel:Click()
+    S.nav.guildBlacklist:Click(); S.addButton:Click(); order("guild direct"); c.formCancel:Click()
+    p.GuildBlacklist=relabel
+
+    -- Frames: dialogs wear the thin rim, the main window keeps the full one.
+    for name,dialog in pairs({editor=c.form,delete=S.deleteDialog,copy=S.copyDialog}) do
+        local rim=dialog.rim
+        check(rim and rim.texture==p.media.."LedgerRimThin.tga" and same(rim.sliceMargins,{20,20,20,20}) and rim:GetParent():GetParent()==dialog and rim:GetParent().allPoints==dialog,tag.." "..name.." dialog uses the thin rim over its sheet")
+    end
+    local rims,thin=0,0
+    for _,node in ipairs(s.nodes) do
+        if node.texture==p.media.."LedgerRim.tga" then rims=rims+1; check(node:GetParent():GetParent()==S.window,tag.." the full rim belongs to the window") end
+        if node.texture==p.media.."LedgerRimThin.tga" then thin=thin+1 end
+    end
+    check(rims==1 and thin==3,tag.." one full window rim and three thin dialog rims")
+
     -- Copy: name pre-selected, Close only.
+    S.nav.friend:Click(); S.Refresh()
     S.Select(rowFor("Elan Amber").record); rowFor("Elan Amber").copyButton:Click()
     check(S.copyDialog:IsShown() and S.copyBox:GetText()=="Elan Amber" and S.copyBox.highlight and S.copyBox.highlight[1]==0 and S.copyBox.highlight[2]==-1,tag.." copy name is pre-selected")
     local buttons={}

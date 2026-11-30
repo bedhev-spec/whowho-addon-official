@@ -157,7 +157,6 @@ local function showDeleteDialog(record, target, issue)
     S.deleteHeading:SetText(title)
     local headingHeight=math.max(24,math.ceil(S.deleteHeading:GetStringHeight()))
     S.deleteHeading:SetHeight(headingHeight)
-    S.deleteMessage:SetHeight(0)
     S.deleteMessage:SetText(body)
     if issue then S.deleteMessage:SetTextColor(r,g,b,a) else S.deleteMessage:SetTextColor(unpack(C.muted)) end
     local bodyTop=headingHeight+28

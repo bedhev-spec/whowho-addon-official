@@ -660,7 +660,9 @@ function P.CreateDialog(parent, name, backdrop)
     local f = CreateFrame("Frame", name, parent)
     f:SetSize(460, 260); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG")
     f:SetFrameLevel(backdrop and backdrop:GetFrameLevel()+1 or parent:GetFrameLevel()+10)
-    f:SetToplevel(true); P.PopupMaterial(f); f:Hide()
+    f:SetToplevel(true); P.PopupMaterial(f)
+    local rim=CreateFrame("Frame",nil,f); rim:SetAllPoints(f); rim:SetFrameLevel(f:GetFrameLevel()+3)
+    f.rim=P.Material(rim,"RimThin",{20,20,20,20}); f:Hide()
     table.insert(UISpecialFrames, name)
     return f
 end
