@@ -573,7 +573,7 @@ function P.ShowTooltip(owner, text, anchor)
     GameTooltip:Show()
 end
 function P.Tooltip(frame, text)
-    frame:HookScript("OnEnter", function(self) P.ShowTooltip(self, text) end)
+    frame:HookScript("OnEnter", function(self) P.ShowTooltip(self, type(text)=="function" and text() or text) end)
     frame:HookScript("OnLeave", function(self) P.HideTooltip(self) end)
 end
 
