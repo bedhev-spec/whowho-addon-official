@@ -6,9 +6,11 @@ local function check(value,label) count=count+1; assert(value,label) end
 
 local function audit(S,label)
     S.Refresh()
-    local _,_,ruleV=S.bottomRule:GetPoint()
+    local _,_,ruleV=S.bottomRule:GetPoint(1)
+    local _,_,rightV=S.bottomRule:GetPoint(2)
     local rule=-ruleV
     check(rule>0 and rule<S.list:GetHeight(),label.." rule inside list")
+    check(rightV==ruleV,label.." rule is level")
     local shown=0
     for _,row in ipairs(S.rows) do
         if row.record then
@@ -32,8 +34,9 @@ for _,viewport in ipairs({{1280,800},{1000,800},{700,800}}) do
     end
     S.nav.friend:Click()
     audit(S,viewport[1].." friends")
-    A.store.get(ids[3]).favorite=true; A.store.get(ids[5]).favorite=true
+    A.setFavorite(A.store.get(ids[3]),true); A.setFavorite(A.store.get(ids[5]),true)
     audit(S,viewport[1].." friends favorites")
+    check(S.favoriteHeading:IsShown() and S.otherFriendsHeading:IsShown(),viewport[1].." both headings shown")
     S.nav.blacklist:Click()
     audit(S,viewport[1].." blacklist")
 end
