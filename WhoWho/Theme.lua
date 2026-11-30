@@ -334,7 +334,7 @@ function P.Label(parent,text,role,color)
     P.SetPaletteText(label,color or C.text); label:SetText(text or "")
     return label
 end
-local glyphIndices={friends=0,blacklist=1,encounters=2,settings=3,search=4,filter=5,online=6,unknown=7,tank=11,healer=12,dps=13,copy=14,refresh=15}
+local glyphIndices={friends=0,blacklist=1,encounters=2,settings=3,search=4,filter=5,online=6,unknown=7,tank=11,healer=12,dps=13,copy=14,refresh=15,trash=16,guildBlacklist=17,refreshAll=18,checkStatus=19,trophy=20,lock=21,chevronLeft=22,chevronUp=9,chevronDown=10,chevronRight=23}
 function P.Glyph(parent, name, size, color)
     local icon=parent:CreateTexture(nil,"ARTWORK")
     icon:SetSize(size,size); icon:SetTexture(P.media .. "LedgerGlyphs.tga")
@@ -344,7 +344,7 @@ end
 function P.SetGlyph(icon, name, color)
     local index=glyphIndices[name] or glyphIndices.unknown
     local col=index%4; local row=math.floor(index/4)
-    icon:SetTexCoord((col*32+4)/128,(col*32+28)/128,(row*32+4)/128,(row*32+28)/128)
+    icon:SetTexCoord((col*32+4)/128,(col*32+28)/128,(row*32+4)/256,(row*32+28)/256)
     P.SetPaletteTint(icon,color or C.muted)
 end
 
