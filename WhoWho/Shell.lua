@@ -1021,6 +1021,12 @@ function S.Create()
     S.scrim:SetFrameLevel(S.filterMenu:GetFrameLevel()+2)
     S.scrim:EnableMouse(true); S.scrim:EnableMouseWheel(true)
     S.scrim:SetScript("OnMouseWheel",function() end)
+    -- A click outside the open dialog closes it like Cancel/Close; dialogs are mouse-enabled, so inside clicks never reach here.
+    S.scrim:SetScript("OnMouseDown",function()
+        if S.deleteDialog and S.deleteDialog:IsShown() then S.deleteDialog:Hide() end
+        if S.copyDialog:IsShown() then S.copyDialog:Hide() end
+        if S.editor and S.editor.IsShown() then S.editor.Hide() end
+    end)
     local dim=P.Material(S.scrim,"Case",caseMargins)
     dim:SetVertexColor(0,0,0,.70)
     S.scrim:Hide()
@@ -1035,7 +1041,7 @@ function S.Create()
     S.copyDialog:SetScript("OnHide",function() S.copyBox:ClearFocus(); if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end); S.copyBox:SetScript("OnEscapePressed",function() S.copyDialog:Hide() end); S.copyBox:SetScript("OnEnterPressed",function() S.copyDialog:Hide() end)
     do
         S.deleteDialog=P.CreateDialog(w,"WhowhoPreviewDeleteDialog",S.scrim); S.deleteDialog:SetSize(384,160)
-        S.deleteHeading=P.Label(S.deleteDialog,"","record",C.text); P.FontSize(S.deleteHeading,16); S.deleteHeading:SetPoint("TOP",0,-14); S.deleteHeading:SetSize(284,24); S.deleteHeading:SetJustifyH("CENTER"); S.deleteHeading:SetWordWrap(true); S.deleteHeading:SetNonSpaceWrap(true)
+        S.deleteHeading=P.Label(S.deleteDialog,"","record",C.text); P.FontSize(S.deleteHeading,16); S.deleteHeading:SetPoint("TOP",0,-14); S.deleteHeading:SetSize(336,24); S.deleteHeading:SetJustifyH("CENTER"); S.deleteHeading:SetWordWrap(true); S.deleteHeading:SetNonSpaceWrap(true)
         S.deleteRule=P.Rule(S.deleteDialog,24,44,24)
         S.deleteMessage=P.Label(S.deleteDialog,"","body",C.text); S.deleteMessage:SetPoint("TOP",0,-52); S.deleteMessage:SetSize(336,48); S.deleteMessage:SetJustifyH("CENTER"); S.deleteMessage:SetJustifyV("MIDDLE"); S.deleteMessage:SetWordWrap(true); S.deleteMessage:SetNonSpaceWrap(true)
         S.deleteError=P.Label(S.deleteDialog,"","action",C.warning); S.deleteError:SetSize(336,25); S.deleteError:SetJustifyH("CENTER"); S.deleteError:SetWordWrap(true)
@@ -1053,7 +1059,6 @@ function S.Create()
         S.deleteCancel=P.Button(S.deleteDialog,L("Cancel"),100,34,function() S.deleteDialog:Hide() end); S.deleteCancel:SetPoint("BOTTOM",-56,12)
         P.RoundButton(S.deleteConfirm,true); P.RoundButton(S.deleteCancel)
         P.ButtonIcon(S.deleteConfirm,"trash",16); P.FitButton(S.deleteConfirm)
-        local close=P.Button(S.deleteDialog,"",34,34,function() S.deleteDialog:Hide() end,"action"); close:SetPoint("TOPRIGHT",-10,-10); P.ButtonIcon(close,"close",20)
     end
     local copyClose=P.Button(S.copyDialog,L("Close"),100,30,function() S.copyDialog:Hide() end); copyClose:SetPoint("BOTTOMRIGHT",-24,12)
     P.RoundButton(copyClose)

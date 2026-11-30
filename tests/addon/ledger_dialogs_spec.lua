@@ -131,8 +131,53 @@ local function run(locale)
     check(head:GetHeight()==24 and S.deleteDialog:GetHeight()==160,tag.." a short title after a long one returns to one line")
     S.deleteCancel:Click()
 
-    -- Vertical order in every editor mode: name, role or reasons, note, guild rows, error, rule, Save; nothing overlaps.
     local function ty(w) local _,_,yy=w:GetPoint(); return -yy end
+    -- No x button on any dialog (Cancel/Close, Escape and the scrim dismiss), heading uses the full content width.
+    local closeCoord=p.ActionGlyph(S.window,"close",20,C.muted).texCoord
+    for name,dialog in pairs({editor=c.form,delete=S.deleteDialog,copy=S.copyDialog}) do
+        for _,node in ipairs(s.nodes) do
+            local inside=false; local up=node
+            while up do if up==dialog then inside=true; break end; up=up:GetParent() end
+            check(not(inside and node.kind=="Button" and node.icon and same(node.icon.texCoord,closeCoord)),tag.." "..name.." dialog has no x close button")
+        end
+    end
+    check(head:GetWidth()==S.deleteDialog:GetWidth()-48 and head:GetWidth()==msg:GetWidth(),tag.." delete heading spans the content width, like the body")
+    -- Harness width model: chars*size*.56 per line (16 px heading: 37 chars in 336). Colour escapes are not drawn by the client, so strip them from the count.
+    local counted=head.GetStringHeight
+    head.GetStringHeight=function(self)
+        local t=self.text; self.text=t:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
+        local h=counted(self); self.text=t; return h
+    end
+    check(p.manual.save(nil,"friend","Grimshadow Silentdeath","",nil),tag.." two-part 22-char friend saved")
+    check(p.manual.save(nil,"friend","Alexandriannaxx Winterweavertonxxxx","",nil),tag.." very long friend saved")
+    p.manual.refresh(); S.nav.friend:Click(); S.Refresh()
+    S.Select(rowFor("Grimshadow Silentdeath").record); rowFor("Grimshadow Silentdeath").deleteButton:Click()
+    check(S.deleteDialog:IsShown() and head:GetText():find("Grimshadow Silentdeath",1,true) and head:GetHeight()==24 and S.deleteDialog:GetHeight()==160,tag.." a long two-part name fits the title on one line")
+    check(ty(S.deleteRule)>=14+head:GetHeight()+4 and ty(S.deleteRule)+5<=ty(msg),tag.." rule clears the one-line long-name title")
+    S.deleteCancel:Click()
+    S.Select(rowFor("Alexandriannaxx Winterweavertonxxxx").record); rowFor("Alexandriannaxx Winterweavertonxxxx").deleteButton:Click()
+    check(head:GetHeight()>24 and ty(S.deleteRule)>=14+head:GetHeight()+4 and ty(S.deleteRule)+5<=ty(msg),tag.." a much longer name still wraps and the rule clears it")
+    S.deleteCancel:Click()
+    head.GetStringHeight=counted
+
+    -- Scrim click (outside the dialog) closes the open dialog like Cancel/Close; a dialog is mouse-enabled and has no click handler, so inside clicks stay put.
+    local function outside() s:fire(S.scrim,"OnMouseDown","LeftButton") end
+    outside(); check(not S.scrim:IsShown() or not (S.deleteDialog:IsShown() or S.copyDialog:IsShown() or c.form:IsShown()),tag.." scrim click with no dialog open does nothing")
+    S.nav.friend:Click(); S.Refresh()
+    S.addButton:Click(); c.formName:SetText("Scrim Draft")
+    check(c.form:IsShown() and S.scrim:IsShown(),tag.." editor open for the scrim test")
+    outside(); check(not c.form:IsShown() and not S.scrim:IsShown() and not rowFor("Scrim Draft"),tag.." scrim click closes the editor without saving")
+    S.addButton:Click(); check(c.formName:GetText()=="",tag.." the editor reopens clean after a scrim close"); c.formCancel:Click()
+    rowFor("Al Bo").copyButton:Click(); check(S.copyDialog:IsShown(),tag.." copy open")
+    outside(); check(not S.copyDialog:IsShown() and not S.scrim:IsShown(),tag.." scrim click closes copy")
+    S.Select(rowFor("Al Bo").record); rowFor("Al Bo").deleteButton:Click(); check(S.deleteDialog:IsShown(),tag.." delete open")
+    outside(); check(not S.deleteDialog:IsShown() and S.deleteTarget==nil and not S.scrim:IsShown() and rowFor("Al Bo")~=nil,tag.." scrim click closes delete and keeps the entry")
+    for name,dialog in pairs({editor=c.form,delete=S.deleteDialog,copy=S.copyDialog}) do
+        check(dialog.EnableMouseArgs and dialog.EnableMouseArgs[1] and not dialog.scripts.OnMouseDown and dialog:GetParent()~=S.scrim,tag.." "..name.." dialog swallows its own clicks and never reaches the scrim")
+    end
+    check(S.scrim.scripts.OnMouseWheel~=nil,tag.." scrim still swallows the wheel")
+
+    -- Vertical order in every editor mode: name, role or reasons, note, guild rows, error, rule, Save; nothing overlaps.
     local function order(mode)
         local formH=c.form:GetHeight()
         local stack={{"name",ty(c.formName),c.formName:GetHeight()}}

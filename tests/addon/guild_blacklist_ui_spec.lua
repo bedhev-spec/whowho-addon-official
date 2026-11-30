@@ -1179,13 +1179,8 @@ do
     S.RefreshGuildBlacklist()
     unblocked("leaving the guild closes the dialog")
 
-    local close
-    for _,child in ipairs(S.deleteDialog.children) do
-        if child.kind=="Button" and child~=S.deleteConfirm and child~=S.deleteCancel then close=child end
-    end
     local exits={
         cancel=function() S.deleteCancel:Click() end,
-        close=function() close:Click() end,
         window=function() S.window:Hide() end,
     }
     local conditions={
@@ -1248,7 +1243,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     state.entries={{name="Lune Stone"}}
     S.nav.guildBlacklist:Click()
     S.rows[1].deleteButton:Click()
-    assert(S.deleteHeading:GetText():find(french and "Lune Stone|r ?" or "Lune Stone|r?",1,true))
+    assert(S.deleteHeading:GetText():find(french and "Lune Stone|r\194\160?" or "Lune Stone|r?",1,true))
     assert(S.deleteConfirm.label:GetText()==(french and "Supprimer" or "Delete"))
     assert(S.deleteMessage:GetText()==(french and "Retiré pour toute la guilde." or "Removed for the whole guild."))
     S.deleteCancel:Click()

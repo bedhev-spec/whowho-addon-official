@@ -131,7 +131,7 @@ form.form:Hide(); config.region=3
 S.rows[1].deleteButton:Click(); check(S.deleteDialog:IsShown(),"confirmation opened")
 local function escape(r,g,b) return ("|cff%02x%02x%02x"):format(math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5)) end
 local neutral=escape(p.colors.text[1],p.colors.text[2],p.colors.text[3])
-check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?" and S.deleteHeading.justifyH=="CENTER" and S.deleteHeading.fontStyle[2]==16 and S.deleteHeading:GetWidth()==284 and S.deleteHeading:GetHeight()==24, "centered one-line delete heading has room before close")
+check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?" and S.deleteHeading.justifyH=="CENTER" and S.deleteHeading.fontStyle[2]==16 and S.deleteHeading:GetWidth()==336 and S.deleteHeading:GetHeight()==24, "centered one-line delete heading spans the content width")
 check(S.deleteMessage:GetText()=="Its encounters stay for 30 days." and S.deleteMessage.justifyH=="CENTER", "the Personal Blacklist body says what stays")
 local _,nameX,nameY=S.deleteMessage:GetPoint()
 check(S.deleteMessage.fontStyle[2]<S.deleteHeading.fontStyle[2] and S.deleteMessage.justifyV=="MIDDLE" and nameX==0 and nameY==-52 and S.deleteMessage:GetHeight()>=48, "body sits under the heading and above the actions")

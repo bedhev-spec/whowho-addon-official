@@ -660,7 +660,7 @@ function P.CreateDialog(parent, name, backdrop)
     local f = CreateFrame("Frame", name, parent)
     f:SetSize(460, 260); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG")
     f:SetFrameLevel(backdrop and backdrop:GetFrameLevel()+1 or parent:GetFrameLevel()+10)
-    f:SetToplevel(true)
+    f:SetToplevel(true); f:EnableMouse(true)
     -- White fill cut to the thin rim's outer octagon, tinted like the old sheet (242C30 by default).
     f.fill=P.Material(f,"DialogFill",{20,20,20,20}); P.SetPaletteTint(f.fill,C.raised)
     local rim=CreateFrame("Frame",nil,f); rim:SetAllPoints(f); rim:SetFrameLevel(f:GetFrameLevel()+3)

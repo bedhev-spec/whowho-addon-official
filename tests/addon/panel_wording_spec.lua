@@ -249,7 +249,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")) end
     local ari=friend(p,"Al Bo")
     S.Select(ari); S.rows[1].deleteButton:Click()
-    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Al Bo ?" or "Delete Al Bo?"),locale.." Friends title: "..S.deleteHeading:GetText())
+    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Al Bo\194\160?" or "Delete Al Bo?"),locale.." Friends title: "..S.deleteHeading:GetText())
     check(S.deleteMessage:GetText()==(fr and "Retiré de votre liste d'amis." or "Removed from your friends list."),locale.." Friends body")
     check(S.deleteConfirm.label:GetText()==(fr and "Supprimer" or "Delete"),locale.." Friends button")
     check(S.deleteHeading:GetHeight()==24 and S.deleteDialog:GetHeight()==160,locale.." a short title keeps the one-line dialog")
@@ -267,7 +267,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(A.save(nil,"blacklist","Bo Blocked","",nil,{"spam"}),"saved a Blacklist entry")
     A.refresh(); S.Refresh()
     S.rows[1].deleteButton:Click()
-    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Bo Blocked ?" or "Delete Bo Blocked?"),locale.." Personal title")
+    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Bo Blocked\194\160?" or "Delete Bo Blocked?"),locale.." Personal title")
     check(S.deleteMessage:GetText()==(fr and "Ses rencontres restent 30 jours." or "Its encounters stay for 30 days."),locale.." Personal body")
     check(S.deleteConfirm.label:GetText()==(fr and "Supprimer" or "Delete"),locale.." Personal button")
     check(S.deleteConfirm:GetWidth()>=S.deleteConfirm.label:GetStringWidth()+32 and S.deleteConfirm:IsShown(),locale.." the confirm button fits its label")
