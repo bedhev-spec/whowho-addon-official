@@ -36,10 +36,20 @@ for _,case in ipairs({{"wide",1292},{"intermediate",1054},{"compact",724}}) do
     end
     local g=S.nav.guildBlacklist
     if not compactNav then
-        S.SetSection("guildBlacklist"); S.Layout()
+        -- Layout ends in a Refresh that repaints the nav, so read the role Layout itself applies.
+        local function layoutRole()
+            local role,realType
+            realType=p.Type
+            p.Type=function(label,name) if label==g.label and not role then role=name end; return realType(label,name) end
+            S.Layout(); p.Type=realType
+            return role
+        end
+        S.SetSection("guildBlacklist")
+        check(layoutRole()=="action","Layout gives the selected Guild Blacklist label the action role")
         local selectedHeight=g:GetHeight()
         check(g.label.fontStyle[2]==14 and g.label.fontStyle[1]:find("SemiBold",1,true),"wide Guild Blacklist label is 14 px semibold when selected")
-        S.SetSection("friend"); S.Layout()
+        S.SetSection("friend")
+        check(layoutRole()=="nav","Layout gives the unselected Guild Blacklist label the nav role")
         check(g.label.fontStyle[2]==14 and not g.label.fontStyle[1]:find("SemiBold",1,true),"wide Guild Blacklist label is 14 px regular when not selected")
         check(g:GetHeight()==selectedHeight,"Guild Blacklist nav height does not change with selection")
     end
@@ -81,10 +91,10 @@ for _,vw in ipairs({1292,724}) do
     local p,s,e,S=boot({vw,800})
     local C=p.colors
     S.SetSection("friend")
-    local before={table.unpack(C.raised)}
+    local before,copperBefore={table.unpack(C.raised)},{table.unpack(C.copper)}
     local palette=p.interfaceColors[2]
     p.ApplyInterfaceColor(palette.id)
-    check(not same(before,C.raised) and not same(C.copper,{0xB0/255,0x8A/255,0x68/255,1}),"palette changes raised and copper")
+    check(not same(before,C.raised) and not same(C.copper,copperBefore),"palette changes raised and copper")
     check(same(S.footerBand.color,C.raised) and same(S.footerRule.color,C.copper),"band and rule follow the palette at "..vw)
     check(same(S.nav.friend.icon.vertexColor,C.copper) and same(S.nav.blacklist.icon.vertexColor,C.muted),"nav icons follow the palette at "..vw)
     S.SetSection("blacklist")
@@ -112,7 +122,7 @@ do
             check(-vy>=-node.points[1][3]+(node:GetHeight() or 0)-1,"version line sits below every General row")
         end
     end
-    check(-vy+found:GetHeight()<=content:GetHeight(),"version line fits the General content height")
+    check(-vy+found:GetStringHeight()<=content:GetHeight(),"version line fits the General content height")
     check(same(found.textColor,p.colors.muted),"version line is muted")
 end
 
