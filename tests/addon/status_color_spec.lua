@@ -156,4 +156,94 @@ do
     config.region=3
     check(footerIs(p.colors.warning,"Region"),"a refused move is amber: "..S.footer:GetText())
 end
+
+-- Refresh status and footer share one line: the newest message wins and a superseded refresh status stays hidden.
+do
+    local config={region=3,time=100}
+    local p,s,e=H.fresh(root,nil,{484,800},config)
+    local units,combat={},false
+    e.UnitExists=function(unit) return units[unit]~=nil end
+    e.UnitIsPlayer=function(unit) return units[unit]~=nil end
+    e.GetUnitName=function(unit) return units[unit] and units[unit].name end
+    e.UnitGUID=function(unit) return units[unit] and units[unit].guid end
+    e.UnitClass=function() return "Mage","MAGE" end
+    e.UnitLevel=function() return 22 end
+    e.UnitFactionGroup=function() return "Alliance" end
+    e.IsInRaid=function() return false end
+    e.GetNumSubgroupMembers=function() return 0 end
+    e.InCombatLockdown=function() return combat end
+    e.date=function() return "2026-11-19 12:30" end
+    s:event("ADDON_LOADED","WhoWho"); p.Toggle()
+    local A,S=p.manual,p.Shell
+    assert(A.save(nil,"friend","Ari North","",nil))
+    S.Refresh(); S.Select(S.rows[1].record)
+    units.target={name="Ari North",guid="ari"}
+    local function refreshOnly(text,what)
+        check(S.refreshStatus:IsShown() and not S.footer:IsShown() and S.refreshStatus:GetText():find(text,1,true),
+            what.." shows the refresh status alone")
+    end
+    local function footerOnly(text,what)
+        check(not S.refreshStatus:IsShown() and S.footer:IsShown() and S.footer:GetText():find(text,1,true),
+            what.." shows the footer alone")
+    end
+    local function tick() S.refreshNow:GetScript("OnUpdate")(S.refreshNow,0.3) end
+
+    local function refuse()
+        combat=true
+        S.UpdateBatchRefresh(); S.refreshNow:Click()
+        combat=false
+    end
+    refuse()
+    refreshOnly("paused during combat","a refused refresh")
+    S.checkStatus:Click()
+    footerOnly("Target observed.","a later Check status")
+    check(colored(S.footer,p.colors.muted),"the footer keeps its own color")
+
+    -- Ticks, redraws and a reopened window do not bring the superseded status back.
+    S.UpdateBatchRefresh(); S.UpdateBatchRefresh(); S.Refresh()
+    p.Toggle(); p.Toggle()
+    footerOnly("Target observed.","redraws")
+
+    -- The same refusal asked for again is a new run and shows again.
+    refuse()
+    refreshOnly("paused during combat","a repeated refusal")
+    S.checkStatus:Click()
+    footerOnly("Target observed.","a footer message after the repeated refusal")
+
+    -- A different result arriving without a button press shows again.
+    A.batchRefresh.run()
+    S.UpdateBatchRefresh()
+    refreshOnly("Roster status found","a new result")
+    check(colored(S.refreshStatus,p.colors.muted),"the new result keeps its palette")
+
+    -- A cooling result superseded by the footer stays hidden through cooling ticks until it ends.
+    S.checkStatus:Click()
+    footerOnly("Target observed.","a footer message during cooling")
+    config.time=110
+    S.UpdateBatchRefresh(); tick(); tick()
+    footerOnly("Target observed.","cooling ticks")
+    config.time=140
+    S.UpdateBatchRefresh()
+    check(S.refreshNow:GetScript("OnUpdate")==nil,"the tick stops with the cooldown")
+    footerOnly("Target observed.","the end of cooling")
+
+    -- A new run after cooling shows again.
+    config.time=200
+    S.UpdateBatchRefresh(); S.refreshNow:Click()
+    refreshOnly("Roster status found","a run after cooling")
+
+    -- Leaving Friends shows the footer; coming back keeps the newest message.
+    S.checkStatus:Click()
+    footerOnly("Target observed.","a footer message")
+    S.SetSection("blacklist")
+    check(not S.refreshStatus:IsShown() and S.footer:IsShown(),"leaving Friends shows the footer alone")
+    S.SetSection("friend")
+    footerOnly("Target observed.","returning to Friends")
+    config.time=300
+    S.UpdateBatchRefresh(); S.refreshNow:Click()
+    S.SetSection("blacklist")
+    check(not S.refreshStatus:IsShown() and S.footer:IsShown(),"leaving Friends with a refresh status shows the footer")
+    S.SetSection("friend")
+    refreshOnly("Roster status found","returning to an unsuperseded status")
+end
 print(("RESULT status-color %d passed; simulated, no client capability established"):format(checks))
