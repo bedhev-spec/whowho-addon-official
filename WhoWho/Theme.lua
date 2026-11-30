@@ -137,6 +137,48 @@ function P.NoteInset(parent)
     return edge,fill
 end
 local white={1,1,1,1}
+-- Row fills a name can sit on; the lightest one sets the contrast floor.
+local nameSurfaces={"panel","raised","hover","friendSelected","selectedHover"}
+local function luminance(r,g,b)
+    local function lin(v) return v<=.03928 and v/12.92 or ((v+.055)/1.055)^2.4 end
+    return .2126*lin(r)+.7152*lin(g)+.0722*lin(b)
+end
+local function toHsl(r,g,b)
+    local hi,lo=math.max(r,g,b),math.min(r,g,b)
+    local l,d=(hi+lo)/2,hi-lo
+    if d==0 then return 0,0,l end
+    local s=l>.5 and d/(2-hi-lo) or d/(hi+lo)
+    local h
+    if hi==r then h=(g-b)/d+(g<b and 6 or 0) elseif hi==g then h=(b-r)/d+2 else h=(r-g)/d+4 end
+    return h/6,s,l
+end
+local function fromHsl(h,s,l)
+    local q=l<.5 and l*(1+s) or l+s-l*s
+    local p=2*l-q
+    local function channel(t)
+        t=t%1
+        if t<1/6 then return p+(q-p)*6*t elseif t<.5 then return q elseif t<2/3 then return p+(q-p)*(2/3-t)*6 end
+        return p
+    end
+    return channel(h+1/3),channel(h),channel(h-1/3)
+end
+-- Lifts HSL lightness only, until the color reaches 4.5:1 on the lightest active row surface.
+local function readableOnRows(r,g,b)
+    local surface=0
+    for _,role in ipairs(nameSurfaces) do
+        local c=C[role]
+        surface=math.max(surface,luminance(c[1],c[2],c[3]))
+    end
+    local function ok(cr,cg,cb) return (luminance(cr,cg,cb)+.05)/(surface+.05)>=4.5 end
+    if ok(r,g,b) then return r,g,b end
+    local h,s,lo=toHsl(r,g,b)
+    local hi=1
+    for _=1,24 do
+        local mid=(lo+hi)/2
+        if ok(fromHsl(h,s,mid)) then hi=mid else lo=mid end
+    end
+    return fromHsl(h,s,hi)
+end
 function P.NameColor(record, whiteRosterName, verifiedClass)
     local class=verifiedClass or (record and record.class)
     local trusted=verifiedClass~=nil or (record and record.evidenceName==record.fullName)
@@ -163,7 +205,7 @@ function P.NameColor(record, whiteRosterName, verifiedClass)
             local read,cr,cg,cb=pcall(function() return color.r,color.g,color.b end)
             if read then
                 local a,ar=pcall(issecretvalue,cr); local b2,br=pcall(issecretvalue,cg); local c,cr2=pcall(issecretvalue,cb)
-                if a and b2 and c and ar==false and br==false and cr2==false and type(cr)=="number" and type(cg)=="number" and type(cb)=="number" then r,g,b=cr,cg,cb end
+                if a and b2 and c and ar==false and br==false and cr2==false and type(cr)=="number" and type(cg)=="number" and type(cb)=="number" then r,g,b=readableOnRows(cr,cg,cb) end
             end
         end
     end

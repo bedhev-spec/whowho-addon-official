@@ -145,7 +145,7 @@ assert(form.form:IsShown() and form.formName:GetText() == "Search Candidate" and
 form.formCancel:Click()
 
 e.C_ClassColor = {GetClassColor=function(class)
-    return class=="MAGE" and {r=.2,g=.6,b=.9} or nil
+    return class=="MAGE" and {r=.4,g=.8,b=1} or nil
 end}
 e.UnitClassBase = function() return "MAGE" end
 e.UnitFactionGroup = function() return "Alliance" end
@@ -170,14 +170,14 @@ shell.searchBox:SetText("")
 unit.name, unit.guid = "Panel Person","panel"
 shell.addButton:Click()
 assert(form.formName:GetText()==unit.name)
-assert(form.formName.textColor[1]==.2,"Blacklist Add colors an exact captured target")
+assert(form.formName.textColor[1]==.4,"Blacklist Add colors an exact captured target")
 assert(p.manual.save(nil,"blacklist","Toolbar Background","",nil,{"other"}))
 shell.Refresh()
-assert(form.formName.textColor[1]==.2,"toolbar class survives an unrelated store replacement")
+assert(form.formName.textColor[1]==.4,"toolbar class survives an unrelated store replacement")
 unit.exists = false
 local panel = finishBlacklistAdd()
 assert(panel.blacklistSavedClass=="MAGE" and panel.blacklistFaction=="Alliance")
-checkColor(panel,.2)
+checkColor(panel,.4)
 
 unit.exists, unit.name, unit.guid = true,"Menu Person","menu"
 e.GetUnitName = function(token, includeSurname)
@@ -189,7 +189,7 @@ assert(form.formName:GetText()==unit.name)
 unit.exists = false
 local menu = finishBlacklistAdd()
 assert(menu.blacklistSavedClass=="MAGE" and menu.blacklistFaction=="Alliance")
-checkColor(menu,.2)
+checkColor(menu,.4)
 
 unit.exists, unit.name, unit.guid = true,"Different Character","different"
 build({unit="mouseover"}).Blacklist()
@@ -201,10 +201,10 @@ assert(not edited.blacklistSavedClass and not edited.blacklistFaction)
 unit.exists,unit.name,unit.guid=true,"Pending Character","pending"
 build({unit="mouseover"}).Blacklist()
 assert(form.formName:GetText()==unit.name)
-assert(form.formName.textColor[1]==.2)
+assert(form.formName.textColor[1]==.4)
 assert(p.manual.save(nil,"blacklist","Other Character","",nil,{"other"}))
 shell.Refresh()
-assert(form.formName.textColor[1]==.2,"an unrelated store snapshot preserves verified target metadata")
+assert(form.formName.textColor[1]==.4,"an unrelated store snapshot preserves verified target metadata")
 unit.exists = false
 local pending=finishBlacklistAdd()
 assert(pending.blacklistSavedClass=="MAGE" and pending.blacklistFaction=="Alliance")
@@ -278,10 +278,10 @@ assert(friend.fullName=="Party Friend" and friend.class=="MAGE" and friend.level
     and friend.note=="keep my note" and friend.role=="HEALER")
 assert(known.guid=="party-friend" and known.class.source=="Player menu" and known.level.value==42
     and friend.onlineAt==100, "a Player menu sighting proves the Friend was online")
-assert(shell.detail.name.textColor[1]==.2 and shell.detail.affiliation:GetText()=="Horde")
+assert(shell.detail.name.textColor[1]==.4 and shell.detail.affiliation:GetText()=="Horde")
 assert(not friend.presence and not friend.presenceReport and not friend.localChecksOnly and whoRequests==0)
 shell.searchBox:SetText("Party Friend")
-assert(shell.rows[1].record.id==friend.id and shell.rows[1].name.textColor[1]==.2)
+assert(shell.rows[1].record.id==friend.id and shell.rows[1].name.textColor[1]==.4)
 shell.searchBox:SetText("")
 local reloaded,reloadState=H.fresh(root,nil,nil,{region=3,db=e.WhowhoAddressBookDB})
 reloadState:event("ADDON_LOADED","WhoWho")
@@ -449,11 +449,11 @@ do
     db=e.WhowhoAddressBookDB
     buildChat(chatContext(nativeName)).Friends()
     assert(form.form:IsShown() and form.formName:GetText()==nativeName and playerCalls==1 and guidCalls==2)
-    assert(form.formName.textColor[1]==.2,"Chat Quick Add colors an exact captured sender")
+    assert(form.formName.textColor[1]==.4,"Chat Quick Add colors an exact captured sender")
     form.formName:SetText("Another Person")
     assert(form.formName.textColor[1]==p.colors.text[1])
     form.formName:SetText(nativeName)
-    assert(form.formName.textColor[1]==.2 and playerCalls==1 and guidCalls==2,"coloring never rereads chat evidence")
+    assert(form.formName.textColor[1]==.4 and playerCalls==1 and guidCalls==2,"coloring never rereads chat evidence")
     local color=e.C_ClassColor.GetClassColor
     e.C_ClassColor.GetClassColor=function(class)
         shell.editor.RefreshNameColor()
@@ -474,7 +474,7 @@ do
         assert(known.guid==guid and known.class.value=="MAGE" and known.class.source==source)
         local level = source=="Guild" and record.membership=="friend" and 57 or nil
         assert((known.level and known.level.value)==level and not known.faction and not record.presence)
-        checkColor(record,.2)
+        checkColor(record,.4)
     end
     assert(knownFriend.class=="MAGE" and knownFriend.membership=="friend")
     assertClass(knownFriend,nativeGuid,"Chat menu")
@@ -495,7 +495,7 @@ do
             nativeClass = "MAGE"
             local actions=buildChat(chatContext(sender))
             if membership=="friend" then actions.Friends() else actions.Blacklist() end
-            assert(form.form:IsShown() and form.formName.textColor[1]==.2)
+            assert(form.form:IsShown() and form.formName.textColor[1]==.4)
             speak()
             if membership=="friend" then form.formSave:Click() else finishBlacklistAdd() end
             local saved=assert(p.manual.store.find(3,sender))
@@ -506,7 +506,7 @@ do
         nativeGuid="Player-1-00000093"
         s:event("CHAT_MSG_SAY", s.secret,sender,nil,nil,nil,nil,nil,nil,nil,nil,nil,nativeGuid)
         buildChat(chatContext(sender)).Friends()
-        assert(form.formName.textColor[1]==.2)
+        assert(form.formName.textColor[1]==.4)
         nativeGuid="Player-1-00000094"
         s:event("CHAT_MSG_SAY", s.secret,sender,nil,nil,nil,nil,nil,nil,nil,nil,nil,nativeGuid)
         form.formSave:Click()
@@ -518,19 +518,19 @@ do
     shell.section="friend"
     shell.Select(knownFriend)
     shell.editButton:Click()
-    assert(form.form:IsShown() and form.formName.textColor[1]==.2,"Edit uses evidence saved after Shell creation")
+    assert(form.form:IsShown() and form.formName.textColor[1]==.4,"Edit uses evidence saved after Shell creation")
     local store=p.manual.store
     p.manual.store=setmetatable({},{__index=store})
     shell.editor.RefreshNameColor()
     assert(form.formName.textColor[1]==p.colors.text[1],"an Edit cannot color from the previous store's roster during rebuild")
     p.manual.refresh()
     shell.editor.RefreshNameColor()
-    assert(form.formName.textColor[1]==.2,"rebuilt exact records can color the current Edit")
+    assert(form.formName.textColor[1]==.4,"rebuilt exact records can color the current Edit")
     p.manual.store=store
     p.manual.refresh()
     form.formCancel:Click()
     shell.moveButton:Click()
-    assert(form.form:IsShown() and form.formName.textColor[1]==.2,"Move uses class evidence from the current Friend")
+    assert(form.form:IsShown() and form.formName.textColor[1]==.4,"Move uses class evidence from the current Friend")
     form.formCancel:Click()
 
     -- A saved exact name retains its membership and metadata when the other menu choice is used.
@@ -612,11 +612,11 @@ do
     guildRows(guildFriend)
     rows[22].guid=nil -- An unrelated offline member need not expose a GUID.
     buildChat(chatContext(guildFriend)).Friends()
-    assert(form.form:IsShown() and form.formName.textColor[1]==.2)
+    assert(form.form:IsShown() and form.formName.textColor[1]==.4)
     form.formName:SetText("Other Name")
     assert(form.formName.textColor[1]==p.colors.text[1])
     form.formName:SetText(guildFriend)
-    assert(form.formName.textColor[1]==.2)
+    assert(form.formName.textColor[1]==.4)
     form.formSave:Click()
     assert(shell.selected.fullName==guildFriend and shell.selected.class=="MAGE")
     assertClass(shell.selected,guildGuid,"Guild")
@@ -625,7 +625,7 @@ do
     guildGuid="Player-1-00000008"
     guildRows(guildBlacklisted)
     buildChat(chatContext(guildBlacklisted)).Blacklist()
-    assert(form.formName.textColor[1]==.2)
+    assert(form.formName.textColor[1]==.4)
     local guildBlacklistRecord=finishBlacklistAdd()
     assert(guildBlacklistRecord.blacklistSavedClass=="MAGE")
     assertClass(guildBlacklistRecord,guildGuid,"Guild")
@@ -636,7 +636,7 @@ do
     p.manual.playerAddIdentity=playerAddIdentity
     units.focus={name="Unit Guildmember",guid=guildGuid}
     build({unit="focus"},"MENU_UNIT_FOCUS").Blacklist()
-    assert(form.form:IsShown() and form.formName.textColor[1]==.2)
+    assert(form.form:IsShown() and form.formName.textColor[1]==.4)
     units.focus=nil
     local unitWithGuild=finishBlacklistAdd()
     assertClass(unitWithGuild,guildGuid,"Guild")
@@ -672,7 +672,7 @@ do
 
     guildRows("Stale Guild")
     buildChat(chatContext("Stale Guild")).Friends()
-    assert(form.formName.textColor[1]==.2)
+    assert(form.formName.textColor[1]==.4)
     club=9
     shell.editor.RefreshNameColor()
     assert(form.formName.textColor[1]==p.colors.text[1])
@@ -682,14 +682,14 @@ do
     guildGuid="Player-1-00000095"
     guildRows("Roster Changed")
     buildChat(chatContext("Roster Changed")).Blacklist()
-    assert(form.formName.textColor[1]==.2)
+    assert(form.formName.textColor[1]==.4)
     rows[22].name=rows[11].name
     local changed=finishBlacklistAdd()
     assert(changed.fullName=="Roster Changed" and not p.manual.store.get(changed.id).lastKnown)
 
     guildRows("Late Guildchange")
     buildChat(chatContext("Late Guildchange")).Friends()
-    assert(form.formName.textColor[1]==.2)
+    assert(form.formName.textColor[1]==.4)
     local playerName=e.UnitNameUnmodified
     e.UnitNameUnmodified=function(...)
         rows[11].guid="Player-1-00000011"
@@ -702,7 +702,7 @@ do
 
     guildRows("Region Switch")
     buildChat(chatContext("Region Switch")).Friends()
-    assert(form.formName.textColor[1]==.2)
+    assert(form.formName.textColor[1]==.4)
     local nativeRegion, guildMembers=e.GetCurrentRegion,e.C_Club.GetClubMembers
     local regionDuringSave=3
     e.GetCurrentRegion=function() return regionDuringSave end
@@ -732,7 +732,7 @@ do
     end
     guildRows("Late Blacklist")
     buildChat(chatContext("Late Blacklist")).Blacklist()
-    assert(form.formName.textColor[1]==.2)
+    assert(form.formName.textColor[1]==.4)
     reenterDuringDeferral(function() rows[11].guid="Player-1-00000012" end)
     local lateBlacklist=finishBlacklistAdd()
     p.BlacklistBanner.deferNewBlacklist=defer
@@ -741,7 +741,7 @@ do
 
     guildRows("Canceled Blacklist")
     buildChat(chatContext("Canceled Blacklist")).Blacklist()
-    assert(form.formName.textColor[1]==.2)
+    assert(form.formName.textColor[1]==.4)
     form.reasonOptions.other:Click()
     reenterDuringDeferral(function() form.formName:SetText("New Blacklist") end)
     form.formSave:Click()
@@ -872,10 +872,10 @@ do
         local target="Snapshot Direct"..index
         nativeName,nativeGuid=target,"Player-71-"..index
         buildChat(chatContext(target))[membership=="friend" and "Friends" or "Blacklist"]()
-        assert(form.formName.textColor[1]==.2)
+        assert(form.formName.textColor[1]==.4)
         assert(p.manual.save(nil,"blacklist","Snapshot Other"..index,"",nil,{"other"}))
         shell.editor.RefreshNameColor()
-        assert(form.formName.textColor[1]==.2,"direct chat color survives unrelated publication on either page")
+        assert(form.formName.textColor[1]==.4,"direct chat color survives unrelated publication on either page")
         if membership=="blacklist" then form.reasonOptions.other:Click() end
         form.formSave:Click()
         assert(not form.form:IsShown())
@@ -888,13 +888,13 @@ do
         nativeName,nativeGuid=nil,guid
         s:event("CHAT_MSG_SAY","message",target,nil,nil,nil,nil,nil,nil,nil,nil,nil,guid)
         buildChat(chatContext(target))[membership=="friend" and "Friends" or "Blacklist"]()
-        assert(form.formName.textColor[1]==.2)
+        assert(form.formName.textColor[1]==.4)
         s:event("CHAT_MSG_SAY","repeat",target,nil,nil,nil,nil,nil,nil,nil,nil,nil,guid)
         shell.editor.RefreshNameColor()
-        assert(form.formName.textColor[1]==.2,"harmless repeat keeps the exact cached class")
+        assert(form.formName.textColor[1]==.4,"harmless repeat keeps the exact cached class")
         assert(p.manual.save(nil,"blacklist","Passive Other"..index,"",nil,{"other"}))
         shell.editor.RefreshNameColor()
-        assert(form.formName.textColor[1]==.2,"passive class rebinds after unrelated publication")
+        assert(form.formName.textColor[1]==.4,"passive class rebinds after unrelated publication")
         if membership=="blacklist" then form.reasonOptions.other:Click() end
         form.formSave:Click()
         assert(not form.form:IsShown())
@@ -903,7 +903,7 @@ do
         nativeGuid="Player-73-"..index
         s:event("CHAT_MSG_SAY","message",conflict,nil,nil,nil,nil,nil,nil,nil,nil,nil,nativeGuid)
         buildChat(chatContext(conflict))[membership=="friend" and "Friends" or "Blacklist"]()
-        assert(form.formName.textColor[1]==.2)
+        assert(form.formName.textColor[1]==.4)
         nativeGuid="Player-74-"..index
         s:event("CHAT_MSG_SAY","conflict",conflict,nil,nil,nil,nil,nil,nil,nil,nil,nil,nativeGuid)
         shell.editor.RefreshNameColor()
@@ -989,7 +989,7 @@ do
     env.UnitExists=function(token) return token=="player" end
     env.UnitIsPlayer=env.UnitExists
     env.GetPlayerInfoByGUID=function() return "Mage","MAGE" end
-    env.RAID_CLASS_COLORS={MAGE={r=.2,g=.6,b=.9}}
+    env.RAID_CLASS_COLORS={MAGE={r=.4,g=.8,b=1}}
     sim:event("ADDON_LOADED","WhoWho")
     local A, S = P.manual, P.Shell
     S.Open()

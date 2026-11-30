@@ -9,7 +9,7 @@ do
     local p,s,e,A=fresh()
     local now=100000
     e.GetServerTime=function() return now end
-    e.C_ClassColor={GetClassColor=function() return {r=.2,g=.6,b=.9} end}
+    e.C_ClassColor={GetClassColor=function() return {r=.4,g=.8,b=1} end}
     local ledger=A.encounterLedger
     local function encounter(player,at,class,faction)
         local id=assert(ledger.start(player,3,at))
@@ -39,7 +39,7 @@ do
     assert(A.store.delete(deleted.id,3,deleted.fullName,"gd"))
     A.refresh()
     local slot=paneSlot(id)
-    check(slot.name.textColor[1]==.2 and slot.faction:GetText()=="Alliance",
+    check(slot.name.textColor[1]==.4 and slot.faction:GetText()=="Alliance",
         "a deleted entry's encounter keeps its class color and faction")
 
     local moved=s:add("Move Me","gm")
