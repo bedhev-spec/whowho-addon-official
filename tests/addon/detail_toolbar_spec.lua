@@ -11,7 +11,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         e.GetLocale=function() return locale end
         s:event("ADDON_LOADED","WhoWho"); p.Toggle()
         local S,A=p.Shell,p.manual
-        assert(A.save(nil,"friend","Fenris Kozo","",nil))
+        assert(A.save(nil,"friend","Fenris Kozo","Remember me",nil))
         assert(A.save(nil,"blacklist","Villain Kin","",nil,{"other"}))
         S.Refresh()
         local d=S.detail
@@ -81,7 +81,7 @@ do -- rules: guild hides, draft and no store disable, clicks still work
     S.addButton:Click(); form.formName:SetText("Elan Amber"); form.formSave:Click()
     check(S.savedOutside and S.detail.rule2:IsShown() and S.detail.rule2.points[1][3]==-479,"saved outside keeps the rule at 479")
     check(S.returnResults.points[1][3]==70 and S.details:GetHeight()+S.savedNotice.points[1][3]==608-485,"return button and notice keep their places")
-    check(-S.detail.noteEdge.points[1][3]+S.detail.noteEdge:GetHeight()<=479,"note stays above the saved-outside rule")
+    check(S.addNote:IsShown() and -S.addNote.points[1][3]+S.addNote:GetHeight()<=479,"the empty-note prompt stays above the saved-outside rule")
 end
 
 print("RESULT detail-toolbar "..count.." passed; simulated, no client look established")

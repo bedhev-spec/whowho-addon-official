@@ -188,13 +188,44 @@ local function arrangeToolbar(x,y)
     return y+12+edit:GetHeight()+8
 end
 
-local function arrangeManualDetail(d,width,nameY,nameHeight,nameWidth,nameInset)
+-- Friends row: muted label left, value right, dotted leader across the gap. The value keeps `reserve` px free for a button.
+local leaderPad,leaderMin=6,8
+local function leaderRow(d,label,value,y,width,reserve)
+    local right=25+width-reserve
+    local labelWidth=math.ceil(label:GetUnboundedStringWidth())
+    value:SetWordWrap(true); value:SetJustifyH("RIGHT"); value:SetWidth(0)
+    local valueWidth=math.max(1,math.min(math.ceil(value:GetUnboundedStringWidth()),right-25-labelWidth-leaderPad*2-leaderMin))
+    value:SetWidth(valueWidth)
+    local valueHeight=math.ceil(value:GetStringHeight())
+    local labelHeight=math.ceil(label:GetStringHeight())
+    at(label,25,y+math.floor((20-labelHeight)/2))
+    at(value,right-valueWidth,y+math.max(0,math.floor((20-valueHeight)/2)))
+    local from,to=25+labelWidth+leaderPad,right-valueWidth-leaderPad
+    if S.selected and to-from>=leaderMin then d.leaders.Add(from,y+math.floor((20+labelHeight)/2)-2,to-from,false) end
+    return math.max(20,valueHeight)
+end
+
+-- Friends note, no text: a dashed box with its prompt and Add note.
+local function arrangeEmptyNote(d,width,top,height)
+    local dashes=d.boxDashes
+    dashes.Add(25,top,width,false); dashes.Add(25,top+height-1,width,false)
+    dashes.Add(25,top,height,true); dashes.Add(25+width-1,top,height,true)
+    d.emptyNote:SetWidth(width); d.emptyNote:Show()
+    local labelHeight=math.ceil(d.emptyNote:GetStringHeight())
+    local start=top+math.max(4,math.floor((height-labelHeight-8-S.addNote:GetHeight())/2))
+    at(d.emptyNote,25,start)
+    at(S.addNote,25+math.floor((width-S.addNote:GetWidth())/2),start+labelHeight+8); S.addNote:Show()
+end
+
+local function arrangeManualDetail(d,width,nameY,nameHeight)
     local friends=S.section=="friend"
     local guild=S.section=="guildBlacklist"
     local y=nameY+nameHeight+6
+    d.leaders.Begin(); d.boxDashes.Begin()
+    d.emptyNote:Hide(); S.addNote:Hide(); d.noteCount:Hide()
     at(d.meta,25,y)
     y=y+math.max(d.meta:GetStringHeight(),friends and d.role:GetStringHeight() or 0)
-    y=arrangeToolbar(nameInset,y)
+    y=arrangeToolbar(25,y)
     if friends and d.affiliation:IsShown() then
         d.affiliation:SetWidth(width); d.affiliation:SetWordWrap(true)
         at(d.affiliation,25,y)
@@ -203,27 +234,12 @@ local function arrangeManualDetail(d,width,nameY,nameHeight,nameWidth,nameInset)
     detailRule(d.rule1,y+5)
     y=y+18
     if friends then
-        S.checkStatus:ClearAllPoints()
-        -- Keep the action centered beside the first line, including names with descenders.
-        if d.name:GetUnboundedStringWidth()<=nameWidth then
-            d.name:SetWidth(0)
-            S.checkStatus:SetPoint("LEFT",d.name,"RIGHT",1,0)
-        else
-            local _,fontSize=d.name:GetFont()
-            at(S.checkStatus,26+nameWidth+1,nameY+(fontSize-S.checkStatus:GetHeight())/2+2)
-        end
-        local valueX=25+math.max(72,math.ceil(d.observationLabel:GetUnboundedStringWidth())+10,
-            math.ceil(d.attemptLabel:GetUnboundedStringWidth())+10,math.ceil(d.heading:GetUnboundedStringWidth())+10)
-        local valueWidth=width-valueX+25
-        at(d.heading,25,y+4)
-        at(d.current,valueX,y-2)
-        y=y+26
-        d.observation:SetWidth(valueWidth); d.observation:SetWordWrap(true)
-        at(d.observationLabel,25,y+1); at(d.observation,valueX,y)
-        y=y+math.max(21,math.ceil(d.observation:GetStringHeight()))+4
-        d.attempt:SetWidth(valueWidth); d.attempt:SetWordWrap(true)
-        at(d.attemptLabel,25,y+1); at(d.attempt,valueX,y)
-        y=y+math.ceil(d.attempt:GetStringHeight())+14
+        -- Check status sits 6 px after the Status value, at the right edge.
+        local rowHeight=leaderRow(d,d.heading,d.current,y,width,26)
+        at(S.checkStatus,25+width-S.checkStatus:GetWidth(),y+math.floor((rowHeight-S.checkStatus:GetHeight())/2))
+        y=y+rowHeight+8
+        y=y+leaderRow(d,d.observationLabel,d.observation,y,width,0)+8
+        y=y+leaderRow(d,d.attemptLabel,d.attempt,y,width,0)+14
     else
         at(d.reasonLabel,25,y)
         y=y+d.reasonLabel:GetStringHeight()+5
@@ -243,21 +259,40 @@ local function arrangeManualDetail(d,width,nameY,nameHeight,nameWidth,nameInset)
     if not inset then d.noteLabel:Hide(); d.noteView:Hide(); bar:Hide(); return end
     d.noteLabel:Show(); d.noteView:Show()
     local noteWidth=width-26
-    local noteY=y+12+d.noteLabel:GetStringHeight()+7
-    local remaining=footer-noteY-17
-    if not friends then
+    local noteY,height,boxTop,boxHeight
+    if friends then
+        -- Caption and count above a box that runs to the footer.
+        local has=S.selected.note and S.selected.note~=""
+        at(d.noteLabel,25,y)
+        if has then
+            d.noteCount:ClearAllPoints(); d.noteCount:SetPoint("TOPRIGHT",S.details,"TOPLEFT",25+width,-y); d.noteCount:Show()
+        end
+        boxTop=y+math.ceil(d.noteLabel:GetStringHeight())+5
+        boxHeight=footer-8-boxTop
+        noteY,height=boxTop+7,math.max(20,boxHeight-14)
+        if not has then
+            d.noteEdge:Hide(); d.noteFill:Hide(); d.noteView:Hide(); bar:Hide()
+            arrangeEmptyNote(d,width,boxTop,boxHeight)
+            return
+        end
+        d.note:SetWidth(noteWidth)
+    else
+        noteY=y+12+d.noteLabel:GetStringHeight()+7
+        local remaining=footer-noteY-17
         d.affiliation:SetWidth(width); d.affiliation:SetWordWrap(true)
         d.observation:SetWidth(width); d.observation:SetWordWrap(true)
         if d.observation:IsShown() then remaining=remaining-d.observation:GetStringHeight()-d.observationLabel:GetStringHeight()-18 end
         if d.affiliation:IsShown() then remaining=remaining-d.affiliation:GetStringHeight()-d.factionLabel:GetStringHeight()-18 end
+        d.note:SetWidth(noteWidth)
+        height=math.max(20,math.min(remaining,math.ceil(d.note:GetStringHeight())+2))
+        at(d.noteLabel,38,y+12)
+        boxTop,boxHeight=y,noteY-y+height+10
     end
-    d.note:SetWidth(noteWidth)
-    local height=math.max(20,math.min(remaining,math.ceil(d.note:GetStringHeight())+2))
     local overflow=math.ceil(d.note:GetStringHeight())>height
     if overflow then noteWidth=noteWidth-14; d.note:SetWidth(noteWidth) end
-    at(d.noteLabel,38,y+12); at(d.noteView,38,noteY)
+    at(d.noteView,38,noteY)
     textViewport(d.noteView,d.note,noteWidth,height)
-    at(d.noteEdge,25,y); d.noteEdge:SetSize(width,noteY-y+height+10)
+    at(d.noteEdge,25,boxTop); d.noteEdge:SetSize(width,boxHeight)
     if overflow then
         local contentHeight=math.ceil(d.note:GetStringHeight())
         at(bar,25+width-17,noteY); bar:SetHeight(height)
@@ -282,10 +317,7 @@ function S.ArrangeRecordText()
     local d=S.detail
     local width=S.details:GetWidth()-50
     local shift=S.layoutMode=="compact" and 53 or 0
-    local friends=S.section=="friend"
-    local nameWidth=friends and width-38 or width
-    local nameInset=friends and 26 or 25
-    nameWidth=nameWidth-(nameInset-25)
+    local nameWidth=width
     d.name:SetWidth(nameWidth)
     d.prompt:SetWidth(width); at(d.prompt,25,23+shift) -- its first line centres on the title
     local nameHeight=math.max(1,math.min(57,math.ceil(d.name:GetStringHeight())))
@@ -293,9 +325,9 @@ function S.ArrangeRecordText()
     -- The first line centres like the title, then drops by the baseline gap of the smaller font (about .3 em).
     local _,titleSize=S.pageTitle:GetFont(); local _,nameSize=d.name:GetFont()
     local nameY=headerTop+shift+math.max(0,(headerHeight-lineHeight)/2)+(titleSize-nameSize)*.3
-    at(d.nameView,nameInset,nameY); textViewport(d.nameView,d.name,nameWidth,nameHeight)
+    at(d.nameView,25,nameY); textViewport(d.nameView,d.name,nameWidth,nameHeight)
     S.blacklistDetailsBackground:SetShown(true); S.detailsPaper:SetShown(false)
-    arrangeManualDetail(d,width,nameY,nameHeight,nameWidth,nameInset)
+    arrangeManualDetail(d,width,nameY,nameHeight)
 end
 
 function S.Layout()

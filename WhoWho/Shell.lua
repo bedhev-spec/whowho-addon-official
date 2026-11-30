@@ -230,7 +230,7 @@ local function renderRecord(record, resetScroll)
     S.checkStatus:SetShown(not blacklist and record~=nil)
     do
         P.SetEnabled(S.checkStatus,P.manual.store~=nil and record~=nil and record.membership=="friend" and not draft)
-        S.checkStatus.icon:SetVertexColor(unpack(S.checkStatus:IsEnabled() and C.muted or C.disabled))
+        P.SetGlyph(S.checkStatus.icon,"checkStatus",S.checkStatus:IsEnabled() and C.muted or C.disabled)
     end
     if S.moveButton then
         P.SetEnabled(S.moveButton,not guild and record~=nil and not draft and P.manual.store~=nil)
@@ -253,7 +253,10 @@ local function renderRecord(record, resetScroll)
     d.reasonLabel:SetText(L(guild and "Shared reasons" or "Reasons"))
     d.noteLabel:SetShown(not blacklist or record~=nil)
     d.noteView:SetShown(not blacklist or record~=nil)
-    d.noteLabel:SetText(L(guild and "Shared note" or "Personal note"))
+    d.noteLabel:SetText(L(guild and "Shared note" or blacklist and "Personal note" or "Note"))
+    local hasNote=record and record.note and record.note~=""
+    d.noteCount:SetText(hasNote and not blacklist and (P.CharacterName.CountScalars(record.note) or #record.note).." / 256" or "")
+    P.SetEnabled(S.addNote,S.editButton:IsEnabled())
     d.reasons:SetText("")
     if d.affiliation then
         local affiliation=not blacklist and record and (record.faction or record.quickAddFaction) or nil
@@ -974,6 +977,11 @@ function S.Create()
     d.attemptHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     d.noteLabel=placeLabel(details,"Personal note",25,-336,"small",C.muted)
     d.rule1=P.Rule(details,25,160,25); d.rule2=P.Rule(details,25,319,25)
+    -- Friends detail: dotted leaders, note count and the empty-note box.
+    d.leaders=P.Dashes(details,1,3,C.line); d.boxDashes=P.Dashes(details,4,3,C.line)
+    d.noteCount=placeLabel(details,"",0,0,"small",C.muted); d.noteCount:SetJustifyH("RIGHT")
+    d.emptyNote=placeLabel(details,"No note yet",0,0,"body",C.muted); d.emptyNote:SetJustifyH("CENTER"); d.emptyNote:Hide()
+    S.addNote=P.Button(details,L("Add note"),90,32,function() S.EditSelected() end); P.RoundButton(S.addNote); S.addNote:Hide()
     -- Detail toolbar: 24 px icon-only buttons; .tip names the action and follows the record.
     local function toolbarButton(glyph,click)
         local button=P.Button(details,"",24,24,click,"action")
@@ -982,7 +990,8 @@ function S.Create()
         button:HookScript("OnLeave",function(self) P.HideTooltip(self) end)
         return button
     end
-    S.editButton=toolbarButton("edit",function() if S.selected and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end)
+    function S.EditSelected() if S.selected and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end
+    S.editButton=toolbarButton("edit",S.EditSelected)
     do
         S.moveButton=toolbarButton("blacklist",function()
             if not S.selected or guildPage() or rosterPointerBlocked() then return end
@@ -994,7 +1003,7 @@ function S.Create()
         P.SetEnabled(S.addButton,P.manual.store~=nil)
     end
     do
-        S.checkStatus=P.Button(details,L("Check status"),32,32,function()
+        S.checkStatus=P.Button(details,L("Check status"),20,20,function()
             local record=S.selected
             if not record or record.membership~="friend" then return end
             local message=P.manual.checkFriend(record)
@@ -1003,11 +1012,7 @@ function S.Create()
             local text,hint=rows.CheckResult(message)
             showFooter(hint or text,not hint and shown and shown.attempt==message and shown.attemptWarning)
         end,"action")
-        S.checkStatus.label:Hide()
-        local icon=S.checkStatus:CreateTexture(nil,"ARTWORK")
-        icon:SetTexture(P.media.."LedgerStatusRefresh.tga","CLAMP","CLAMP","LINEAR")
-        icon:SetSize(22,22); icon:SetPoint("CENTER")
-        S.checkStatus.icon=icon
+        S.checkStatus.label:Hide(); P.ButtonIcon(S.checkStatus,"checkStatus",14)
         S.checkStatus:HookScript("OnEnter",function(self)
             if S.selected and S.selected.localChecksOnly then
                 P.ShowTooltip(self,L("Who can't look up this player from your faction. Target them to check what's visible."))

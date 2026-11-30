@@ -35,12 +35,12 @@ for _,locale in ipairs({"enUS","frFR"}) do
                 S.Select(record); if not wrapped then short=record end
                 local tag=base..(wrapped and " wrapped" or "")
                 local lineHeight=math.ceil(select(2,d.name:GetFont())*1.3)
-                -- Wide and compact panes fit the long name on one line; the 1000 px pane and wide friends wrap it.
+                -- Wide and compact panes fit the long name on one line; the 1000 px pane wraps it.
                 local wraps=d.nameView:GetHeight()>lineHeight
                 check(not wraps or wrapped,tag.." short name stays on one line")
-                check(not wrapped or wraps==(viewport[1]==1000 or (viewport[1]==1280 and section=="friend")),tag.." long name wrap")
-                if wrapped then -- a one-line friend name is left unbounded so the check button follows it
-                    check(section=="friend" and not wraps or d.name:GetWidth()>0 and d.name:GetWidth()==d.nameView:GetWidth(),tag.." name width restored after the one-line measure")
+                check(not wrapped or wraps==(viewport[1]==1000),tag.." long name wrap")
+                if wrapped then -- the name keeps its restored width after the one-line measure
+                    check(d.name:GetWidth()>0 and d.name:GetWidth()==d.nameView:GetWidth(),tag.." name width restored after the one-line measure")
                     check(not wraps or math.ceil(d.name:GetStringHeight())>lineHeight,tag.." wrapped name still wraps at the restored width")
                 end
                 if shift==0 then
@@ -55,10 +55,6 @@ for _,locale in ipairs({"enUS","frFR"}) do
             S.Select(nil)
             check(top(d.prompt)==23+shift,base.." empty prompt top "..top(d.prompt))
             S.Select(short)
-            if section=="friend" then
-                local point,relative=S.checkStatus:GetPoint()
-                check(point=="LEFT" and relative==d.name,base.." check button follows the name line")
-            end
         end
     end
 end

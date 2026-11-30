@@ -293,6 +293,25 @@ function P.RosterRowChrome(row)
     edge:SetWidth(3); P.SetPaletteFill(edge,C.selectedRule); edge:Hide()
     row.leadingEdge=edge
 end
+-- Pooled 1 px dashes along horizontal or vertical runs; Begin hides the last set, the pool only grows.
+function P.Dashes(parent,dash,gap,color)
+    local pool,used,set={},0,{}
+    set.pool=pool
+    function set.Begin() for i=1,used do pool[i]:Hide() end used=0 end
+    function set.Add(x,y,length,vertical)
+        local pos=0
+        while pos<length do
+            used=used+1
+            local t=pool[used]
+            if not t then t=parent:CreateTexture(nil,"BORDER"); P.SetPaletteFill(t,color); pool[used]=t end
+            local size=math.min(dash,length-pos)
+            t:ClearAllPoints(); t:SetPoint("TOPLEFT",vertical and x or x+pos,-(vertical and y+pos or y))
+            t:SetSize(vertical and 1 or size,vertical and size or 1); t:Show()
+            pos=pos+dash+gap
+        end
+    end
+    return set
+end
 function P.PaneEdge(frame,side)
     local line=frame:CreateTexture(nil,"BORDER")
     line:SetWidth(1); line:SetPoint("TOP"..side); line:SetPoint("BOTTOM"..side)
