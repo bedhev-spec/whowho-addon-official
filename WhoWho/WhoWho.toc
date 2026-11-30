@@ -23,6 +23,7 @@ EditorDialog.lua
 Shell.lua
 Layout.lua
 Launcher.lua
+NewLookNotice.lua
 AddressBook.lua
 ManualAddressBook.lua
 NativeRead.lua

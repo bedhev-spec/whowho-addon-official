@@ -463,4 +463,7 @@ WhowhoPreview.localeFr = {
     ["Blacklist a former friend."] = "Mettre un ancien ami en Liste noire.",
     ["Fool Me Twice"] = "On ne m’y reprendra plus",
     ["Blacklist again a player you had removed."] = "Remettre en Liste noire un joueur que vous aviez retiré.",
+    ["WhoWho has gained some personality"] = "WhoWho a pris du caractère",
+    ["Have a look around the new design."] = "Jetez un œil au nouveau design.",
+    ["Got it"] = "Compris",
 }
