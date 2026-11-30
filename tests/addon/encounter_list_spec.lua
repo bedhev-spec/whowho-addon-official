@@ -138,4 +138,95 @@ do
     check(label:GetText()=="3 of 3","the wheel still pages forwards")
 end
 
+-- A minute roll-over keeps a wide tooltip (it never quotes the age) but dismisses a stacked one.
+for _,stackedCase in ipairs({false,true}) do
+    local c=world({"Élodiemarguerite Pâlemontdurand"},{100},"Durotar")
+    c.open()
+    resize(c,stackedCase and 380 or 1064)
+    local row=c.rows()[1]
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(c.e.GameTooltip:IsShown(),"the clipped name shows a tooltip")
+    local before=row.time:GetText()
+    c.now=c.now+120
+    c.pane:Refresh()
+    check(row.time:GetText()~=before,"the age text rolls over")
+    check(c.e.GameTooltip:IsShown()==not stackedCase,stackedCase and "a stacked tooltip quoting the age is dismissed"
+        or "a wide tooltip survives the roll-over")
+end
+
+-- A long fallback in the 96 px Last seen cell ellipsizes and shows its full text on hover.
+do
+    local c=world({"Aria Stone"},{100})
+    c.e.GetServerTime=function() return nil end
+    c.open()
+    resize(c,1064)
+    local row=c.rows()[1]
+    check(row.time:GetText():match("^%d%d/%d%d/%d%d%d%d") and row.time:GetUnboundedStringWidth()>row.time:GetWidth(),
+        "the date fallback does not fit the Last seen cell")
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText():find(row.time:GetText(),1,true),"hover shows the full fallback")
+end
+
+-- A group type is not a zone.
+do
+    local c=world({"Aria Stone"})
+    local person=c.people[1]
+    local id=assert(c.ledger.start({id=person.id,name=person.fullName,guid=person.guid},3,c.now-100))
+    c.ledger.observe(id,true,false,0,nil,"Raid")
+    c.ledger.stop(id,0)
+    c.open()
+    resize(c,1064)
+    check(c.rows()[1].zone:GetText()=="Unknown","a raid context is shown as an unknown zone")
+end
+
+-- Layout constants.
+do
+    local c=world({"Aria Stone"},{100},"Durotar")
+    c.open()
+    resize(c,1064)
+    local row=c.rows()[1]
+    check(row:GetHeight()==50 and row:GetWidth()==1064-48-385-16,"wide rows are 50 px high")
+    check(x(row.faction)+row.faction:GetWidth()==row:GetWidth()-12,"the last wide column ends 12 px inside the row")
+    local search=assert(c.find(function(f) return f.kind=="EditBox" end))
+    check(search:GetWidth()==260,"the search field is 260 px wide")
+    resize(c,829)
+    row=c.rows()[1]
+    check(row:GetHeight()==62 and row.count:GetWidth()==122,"stacked rows are 62 px high with a 122 px count")
+    -- Hover reads the detail line, not the hidden zone label.
+    row.time.IsTruncated=function() return true end
+    row.zone.IsTruncated=function() return false end
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText()==row.time:GetText(),"a clipped stacked line shows itself")
+    c.s:fire(row,"OnLeave")
+    row.time.IsTruncated=function() return false end
+    row.zone.IsTruncated=function() return true end
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(not c.e.GameTooltip:IsShown(),"the hidden zone label never drives a stacked tooltip")
+end
+
+-- Pager tooltips: shown on hover, hidden on leave and hide, never while a dialog blocks the pointer.
+do
+    local names={}
+    for i=1,7 do names[i]=string.char(64+i).." Person" end
+    local c=world(names)
+    for i=1,7 do c.record(c.people[i],2*day+i*100) end
+    c.open()
+    local next=c.button("Next")
+    c.s:fire(next,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetOwner()==next and c.e.GameTooltip:GetText()=="Next","hover names the button")
+    c.s:fire(next,"OnLeave")
+    check(not c.e.GameTooltip:IsShown(),"leaving hides the pager tooltip")
+    c.s:fire(next,"OnEnter")
+    c.s:fire(next,"OnHide")
+    check(not c.e.GameTooltip:IsShown(),"hiding hides the pager tooltip")
+    c.p.Shell.scrim:Show()
+    c.s:fire(next,"OnEnter")
+    check(not c.e.GameTooltip:IsShown(),"a blocking dialog suppresses the pager tooltip")
+    c.p.Shell.scrim:Hide()
+end
+
 print(string.format("RESULT encounter-list %d passed",T.count()))

@@ -23,8 +23,9 @@ local function placeName(row)
     return (place:gsub("|","||"))
 end
 
-local function lastSeen(row)
-    return dateText(row.lastObservedAt).." · "..placeName(row)
+-- The list's Zone cell: the zone only; a group type is not a zone.
+local function zoneName(row)
+    return ((row.zone or L("Unknown")):gsub("|","||"))
 end
 
 -- "5 min ago" against the server clock; the full date when the clock is missing.
@@ -42,7 +43,7 @@ M.relativeTime=relativeTime
 local function factionName(known)
     return L(known and known.faction and known.faction.value or "Unknown")
 end
-M.dateText,M.placeName,M.lastSeen,M.factionName=dateText,placeName,lastSeen,factionName
+M.dateText,M.placeName,M.zoneName,M.factionName=dateText,placeName,zoneName,factionName
 
 function M.classOf(known)
     return known and known.class and known.class.value
@@ -52,8 +53,7 @@ end
 function M.matches(group,query)
     if query=="" then return true end
     local row=group.row
-    local place=row.zone or L(row.groupContext or "Unknown")
-    return row.name:lower():find(query,1,true) or place:lower():find(query,1,true)
+    return row.name:lower():find(query,1,true) or (row.zone or L("Unknown")):lower():find(query,1,true)
 end
 
 -- Matching groups split into the three tab lists, in group order.

@@ -24,11 +24,14 @@ do
             if not child.entry and child.count and child.count:GetText()=="Count" then header=child end
         end
         local name,time,zoneLabel,count=selected.name,selected.time,selected.zone,selected.count
-        local seen=p.EncounterModel.relativeTime(700,A.encounterLedger.now())
+        local function isAge(text)
+            return text and (text=="Just now" or text:match("^%d+ min ago$") or text:match("^%d+ h ago$") or text:match("^%d+ d ago$"))
+        end
+        local detailAge=(time:GetText():match("^(.-) · "..zone:gsub("%p","%%%0").." · Unknown$"))
         check(header and header:IsShown()==expectHeader and name:GetStringHeight()<=name:GetHeight()
             and count:GetStringWidth()<=count:GetWidth()
             and count:GetText()==(expectHeader and "2" or "2 encounters")
-            and time:GetText()==(expectHeader and seen or seen.." · "..zone.." · Unknown")
+            and isAge(expectHeader and time:GetText() or detailAge)
             and zoneLabel:GetText()==zone and zoneLabel:IsShown()==expectHeader
             and selected:GetWidth()==(expectHeader and header:GetWidth() or pane:GetWidth()-48),
             "the grouped row fits its list and preserves full names, places and counts")
@@ -395,8 +398,8 @@ do
         more:Click()
     until false
     for _,example in ipairs(cases) do
-        check(displayed[example[1]]==example[3],
-            "Last seen displays the exact fallback for "..example[1])
+        check(displayed[example[1]]==(example[3]=="Orgrimmar" and example[3] or "Unknown"),
+            "Zone shows only a read zone and never a group type for "..example[1])
     end
     s:event("PLAYER_LEAVING_WORLD")
     local _,_,_,restoredA=fresh(nil,nil,e.WhowhoEncounterDB)

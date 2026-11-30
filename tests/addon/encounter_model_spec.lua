@@ -90,4 +90,35 @@ do
     check(#c.rows()==0 and not header:IsShown(),"an empty tab shows no headers")
 end
 
+-- relativeTime boundaries, English and French.
+for _,french in ipairs({false,true}) do
+    local c=world({"First Person"})
+    if french then c.e.GetLocale=function() return "frFR" end; c.p.InitLanguage() end
+    local relative=c.p.EncounterModel.relativeTime
+    local now=1000000
+    local table_={
+        {0,"Just now","À l’instant"},{59,"Just now","À l’instant"},{60,"1 min ago","il y a 1 min"},
+        {119,"1 min ago","il y a 1 min"},{3599,"59 min ago","il y a 59 min"},{3600,"1 h ago","il y a 1 h"},
+        {7199,"1 h ago","il y a 1 h"},{86399,"23 h ago","il y a 23 h"},{86400,"1 d ago","il y a 1 j"},
+        {172799,"1 d ago","il y a 1 j"},{172800,"2 d ago","il y a 2 j"},{-5,"Just now","À l’instant"},
+    }
+    for _,case in ipairs(table_) do
+        local want=case[french and 3 or 2]
+        check(relative(now-case[1],now)==want,"relativeTime "..case[1].." s gives "..want)
+    end
+    check(relative(nil,now)==c.p.L("Time unavailable") and relative("x",now)==c.p.L("Time unavailable"),
+        "a missing or non-number time reads as unavailable")
+    check(relative(700,nil)==c.p.EncounterModel.dateText(700),"a missing clock falls back to the full date")
+end
+
+-- The Zone cell never shows a group type; unknown zones read Unknown and search follows what is shown.
+do
+    local c=world({"First Person"},{100})
+    local M=c.p.EncounterModel
+    check(M.zoneName({zone="Dun|cffMorogh"})=="Dun||cffMorogh" and M.zoneName({groupContext="Raid"})=="Unknown"
+        and M.zoneName({})=="Unknown","zoneName escapes pipes and never returns a group type")
+    check(not M.matches({row={name="Aria Stone",groupContext="Raid"}},"raid")
+        and M.matches({row={name="Aria Stone",groupContext="Raid"}},"unknown"),"search matches the shown zone")
+end
+
 print(string.format("RESULT encounter-model %d passed",T.count()))

@@ -6,7 +6,7 @@ local E=A.encounterLedger
 local C=P.colors
 local M=P.EncounterModel
 local tabsBySection,tabLabels,tabHelp,tabEmpty,endedHelp=M.tabsBySection,M.tabLabels,M.tabHelp,M.tabEmpty,M.endedHelp
-local relativeTime,placeName,factionName=M.relativeTime,M.placeName,M.factionName
+local relativeTime,zoneName,factionName=M.relativeTime,M.zoneName,M.factionName
 local inset=24
 local cellInset,cellRight=22,12
 local pagerHeight,footerGap=32,8
@@ -234,9 +234,12 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         row:HookScript("OnHide",clearRowInput)
         row:HookScript("OnEnter",function(button)
             if button.entry and not blocked() then
-                local name=clipped(button.name,true) and button.name:GetText()
-                local place=clipped(stacked and button.time or button.zone,true) and (stacked and button.time:GetText() or button.place)
-                if name or place then P.ShowTooltip(button,name and place and (name.."\n"..place) or name or place) end
+                local parts={}
+                -- Wide rows clip the name, age and zone; stacked rows clip the name and the detail line.
+                for _,field in ipairs(stacked and {button.name,button.time} or {button.name,button.time,button.zone}) do
+                    if clipped(field,true) then parts[#parts+1]=field==button.zone and button.place or field:GetText() end
+                end
+                if #parts>0 then P.ShowTooltip(button,table.concat(parts,"\n")) end
             end
         end)
         row.label:Hide()
@@ -285,7 +288,8 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
                 slot.faction:SetText(faction)
                 local time=seenText(slot,faction)
                 if slot.time:GetText()~=time then
-                    P.HideTooltip(slot)
+                    -- Only a tooltip that quotes the age goes stale.
+                    if stacked or clipped(slot.time,true) then P.HideTooltip(slot) end
                     slot.time:SetText(time)
                 end
             end
@@ -323,7 +327,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
                 local name=entry.row.name:gsub("|","||")
                 if not rebound and row.name:GetText()~=name then P.HideTooltip(row) end
                 row.name:SetText(name)
-                row.place=placeName(entry.row)
+                row.place=zoneName(entry.row)
                 row.zone:SetText(row.place)
                 if rebound then row.time:SetText(seenText(row,L("Unknown"))) end
                 row.count:SetText(stacked and L(entry.count==1 and "%d encounter" or "%d encounters",entry.count)

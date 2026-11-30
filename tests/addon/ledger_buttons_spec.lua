@@ -285,10 +285,9 @@ do
     FS.deleteCancel:Click()
     FS.SetSection("encounters")
     local fprev,fnext=frNamed(fp.L("Previous")),frNamed(fp.L("Next"))
-    check(fprev.label:GetText()=="Précédent" and fprev:GetWidth()==math.ceil(fprev.label:GetUnboundedStringWidth())+32 and fprev:GetWidth()>91,
-        "French Previous grows past its 91 px minimum")
-    local _,prevX=fprev:GetPoint(); local _,nextX=fnext:GetPoint()
-    check(nextX-(prevX+fprev:GetWidth())==6,"French Next stays 6 px right of the wider Previous, got "..(nextX-(prevX+fprev:GetWidth())))
+    check(fprev.label:GetText()=="Précédent" and not fprev.label:IsShown() and fprev:GetWidth()==32 and fprev:GetHeight()==32
+        and fnext:GetWidth()==32 and fnext:GetHeight()==32,"French pager buttons stay 32 px squares")
+    check(fprev.icon and fnext.icon and not fprev:IsEnabled(),"French pager buttons keep their chevrons and Previous starts disabled")
 end
 
 -- Detail footer at 1000 px (300 px pane): Edit and Move stay inside the pane, Move stacks under Edit only when needed.
@@ -431,7 +430,7 @@ do
     pane:SetSize(1040,574); pane:Arrange(1040)
     local prev=c.button(c.p.L("Previous"))
     check(prev:GetHeight()==32,"pager buttons are 32 px high")
-    -- 574 - 16 - 32 - 8 - 120 = 398 px of rows, 50 px each.
+    -- 574 - 16 - 32 - 8 - 150 = 368 px of rows, 50 px each.
     check(#c.rows()==7,"encounter page holds 7 rows above the 32 px pager, got "..#c.rows())
 end
 
