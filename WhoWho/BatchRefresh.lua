@@ -56,9 +56,9 @@ local function refresh()
     if read(GetCurrentRegion) ~= region or not isCurrent() then return "Character region unavailable. Try again shortly." end
 
     settings.refreshReadyAt = now + cooldown
-    local matched = A.relogRefresh.manual(isCurrent)
+    local matched, absent = A.relogRefresh.manual(isCurrent)
     if not matched then return "The roster changed. Try refreshing again." end
-    if matched > 0 then A.refresh() end
+    if matched > 0 or (absent or 0) > 0 then A.refresh() end
     return P.L(total==1 and "Roster status found for %d of %d Friend." or "Roster status found for %d of %d Friends.",matched,total)
 end
 
