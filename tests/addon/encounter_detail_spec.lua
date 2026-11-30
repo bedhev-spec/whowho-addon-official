@@ -180,6 +180,26 @@ for _,case in ipairs({{"short","Aria Stone"},{"long","Élodiemarguerite Pâlemon
     c.s:fire(copy,"OnLeave")
 end
 
+-- The icon centers on the name's first line of glyphs (0.55 em under the line top), 1 px tolerance; EN and FR.
+-- Old model centered it on the 28 px line box: 14 px, 2 px too low for the 22 px name.
+for _,fr in ipairs({false,true}) do
+    for _,case in ipairs({{"single","Aria Stone"},{"wrapped","Élodiemarguerite Pâlemontdurandmarguerite"}}) do
+        local c=world({case[2]},{100})
+        if fr then french(c) end
+        c.open()
+        assert(c.pane:Refresh(1))
+        local copy=assert(c.button(c.p.L("Copy name")))
+        local name=assert(detailField(c,function(t) return t==case[2] end))
+        local _,size=name:GetFont()
+        local _,_,nameTop=name:GetPoint()
+        local _,_,copyTop=copy:GetPoint()
+        local iconCenter=-copyTop+copy:GetHeight()/2
+        local want=-nameTop+size*0.55
+        check(size==22 and math.abs(iconCenter-want)<=1,
+            case[1]..(fr and " FR" or " EN")..": icon centre "..iconCenter.." vs glyph centre "..want)
+    end
+end
+
 -- Copy x for a long wrapped name: at the box's right edge, inside the view.
 do
     local c=world({"Élodiemarguerite Pâlemontdurandmarguerite"},{100})

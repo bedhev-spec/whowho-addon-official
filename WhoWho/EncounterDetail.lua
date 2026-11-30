@@ -98,13 +98,14 @@ function D.Create(pane,copyRecord)
         name:SetText((row.name:gsub("|","||")))
         local nameWidth=w-copy:GetWidth()-6
         local y=place(name,0,0,nameWidth)
-        -- Keep the whole button inside the scroll area: it starts at or below the content top.
+        -- The icon centers on the first line's glyphs (baseline ~0.85 em, mid x-height/cap ~0.3 em above),
+        -- not on the line box, which sits lower. Never above the content top.
         local _,fontSize=name:GetFont()
-        local lineHeight=math.ceil(fontSize*1.25)
+        local glyphCenter=math.floor(fontSize*0.55+0.5)
         local single=name:GetUnboundedStringWidth()<=nameWidth
         copy:ClearAllPoints()
         copy:SetPoint("TOPLEFT",single and math.ceil(name:GetUnboundedStringWidth())+6 or nameWidth+6,
-            -math.max(0,math.floor((lineHeight-copy:GetHeight())/2)))
+            -math.max(0,glyphCenter-copy:GetHeight()/2))
         y=math.max(y,copy:GetHeight())+4
         local parts={}
         if className then parts[#parts+1]=className end
