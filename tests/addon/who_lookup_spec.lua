@@ -117,7 +117,7 @@ assert(S.selected.class == "SHAMAN" and S.selected.level == 41 and A.store.get(i
 e.IsInRaid=function() return false end
 e.GetNumSubgroupMembers=function() return 0 end
 S.refreshNow:Click()
-assert(S.refreshStatus:GetText()=="Roster status found for 0 of 1 Friend.")
+assert(S.refreshStatus:GetText()=="Roster status found for 0 of 1 Friend." and S.refreshStatus.textColor[1]==p.colors.muted[1])
 assert(#sends==1 and S.selectedId==id and S.detail.current:GetText()=="Seen online" and S.selected.presenceReport.source=="Who",
     "a roster miss keeps the Who result and sends no additional Who request")
 
@@ -394,7 +394,8 @@ local before=#sends
 addBlacklist("Pasted Character")
 local pasted=S.selectedId
 assert(#sends==before+1 and sends[#sends].name=="Pasted Character" and S.selected.blacklistWhoClass==nil)
-assert(S.footer:GetText()=="Checking Who…" and S.footer.textColor[1]==p.colors.warning[1])
+-- Progress is not an issue, so it stays muted.
+assert(S.footer:GetText()=="Checking Who…" and S.footer.textColor[1]==p.colors.muted[1])
 assert(S.checkStatus.label:GetText()=="Check status" and not S.checkStatus:IsShown() and not S.checkStatus:IsEnabled())
 assert(S.detail.name.textColor[1]==1)
 S.editButton:Click()
@@ -418,7 +419,7 @@ flush()
 assert(S.selectedId==pasted and S.selected.blacklistWhoClass=="SHAMAN" and S.detail.name.textColor[1]==.5)
 assert(S.rows[1].name.textColor[1]==.5 and not S.checkStatus:IsShown())
 assert(S.selected.blacklistFaction==nil and S.selected.presenceReport==nil and A.store.get(pasted).lastKnown==nil)
-assert(S.footer:GetText()=="Class found through Who.")
+assert(S.footer:GetText()=="Class found through Who." and S.footer.textColor[1]==p.colors.muted[1])
 S.rows[1].deleteButton:Click()
 assert(S.deleteDialog:IsShown() and S.deleteMessage.textColor[1]==.5 and #sends==before+2,
     "Delete uses the displayed temporary Who class without starting another lookup")
@@ -453,6 +454,7 @@ assert(#sends==before+3 and filter)
 exactBlacklist("Pasted Character",nil)
 flush()
 assert(not S.selected.blacklistWhoClass and S.footer:GetText()=="Who result has no class.")
+assert(S.footer.textColor[1]==p.colors.muted[1])
 
 config.time=1690
 saveBlacklistEdit()
@@ -462,6 +464,7 @@ e.C_FriendList.SendWho("Native Search",2)
 flush()
 assert(#sends==before+5 and not filter and not S.selected.blacklistWhoClass)
 assert(S.footer:GetText()=="Who check yielded to another search.")
+assert(S.footer.textColor[1]==p.colors.warning[1])
 
 config.time=1710
 saveBlacklistEdit()
@@ -533,12 +536,21 @@ saveBlacklistEdit()
 assert(#sends==before+2 and not filter)
 
 config.time=1830
-target={fullName="Seen Locally",guid="seen-locally",faction="Alliance"}
 e.UnitClass=function() return "Priest","PRIEST" end
-addBlacklist("Seen Locally")
+-- Typed name, then the target appears: the post-save lookup finds the class locally.
+S.SetSection("blacklist"); S.addButton:Click()
+form.formName:SetText("Seen Locally"); form.reasonOptions.other:Click()
+target={fullName="Seen Locally",guid="seen-locally",faction="Alliance"}
+form.formSave:Click()
 assert(#sends==before+2 and S.selected.blacklistSavedClass=="PRIEST" and not S.checkStatus:IsShown())
-assert(S.footer:GetText()=="Class found locally." or S.footer.textColor[1]==p.colors.muted[1])
+assert(S.footer:GetText()=="Class found locally." and S.footer.textColor[1]==p.colors.muted[1])
 target=nil
+-- A real double request cannot reach the footer (edits forget the record), so stub the seam.
+local requestBlacklist=A.whoLookup.requestBlacklist
+A.whoLookup.requestBlacklist=function() return "Who check already running." end
+addBlacklist("Running Twin")
+A.whoLookup.requestBlacklist=requestBlacklist
+assert(S.footer:GetText()=="Who check already running." and S.footer.textColor[1]==p.colors.muted[1])
 
 local function refusedBeforeSend(owner, key, replacement, message)
     local original, sent = owner[key], #sends
