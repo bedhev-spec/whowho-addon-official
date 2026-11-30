@@ -621,8 +621,8 @@ do
     s:set("mouseover",nil,nil,true)
     s:tick(8.25)
     local live=e.WhowhoBlacklistLiveBanner
-    check(live.rim.texture==p.media.."LedgerRim.tga" and table.concat(live.rim.sliceMargins,",")=="20,20,20,20"
-        and live.rim:GetParent()==live.character:GetParent(),"live banner wears the window rim material")
+    check(live.rim.texture==p.media.."LedgerRimThin.tga" and table.concat(live.rim.sliceMargins,",")=="20,20,20,20"
+        and live.rim:GetParent()==live.character:GetParent(),"live banner wears the thin rim material")
     check(shown(live) and live.character:GetText()=="Second Person","transient distinct sighting displays after the first banner")
     s:tick(8.5)
     check(not shown(live),"transient sighting is displayed only once")

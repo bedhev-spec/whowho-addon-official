@@ -1,5 +1,5 @@
 -- Simulated widgets. Real rendering, contrast and wording fit need client validation.
--- Banner look: window rim material, white serif name, muted reasons, no caption, "others nearby" count.
+-- Banner look: thin rim material, white serif name, muted reasons, no caption, "others nearby" count.
 local root=arg[1] or "."
 local T=dofile(root.."/tests/addon/banner_support.lua")(root)
 local check,fresh=T.check,T.fresh
@@ -11,8 +11,8 @@ end
 
 local function sameLook(p,frame,label)
     local rim=frame.rim
-    check(rim.texture==p.media.."LedgerRim.tga" and table.concat(rim.sliceMargins,",")=="20,20,20,20",
-        label.." wears the window rim material with its 20 px margins")
+    check(rim.texture==p.media.."LedgerRimThin.tga" and table.concat(rim.sliceMargins,",")=="20,20,20,20",
+        label.." wears the thin rim material with its 20 px margins")
     check(frame.character:GetFont()==p.media.."Gelasio-Regular.ttf" and same(frame.character.textColor,p.colors.text),
         label.." name is white serif")
     check(same(frame.reasons.textColor,{0xB0/255,0xBC/255,0xBC/255}),label.." reasons use B0BCBC")

@@ -297,7 +297,7 @@ local function styleBanner(frame,allowGroup)
     -- The window's bronze rim over a palette-tinted interior; only the interior follows the opacity setting.
     frame.interior=P.Material(content,"BannerInterior",bannerMargins)
     P.TintMaterial(frame.interior,C.teal)
-    frame.rim=P.Material(content,"Rim",bannerMargins,"BORDER")
+    frame.rim=P.Material(content,"RimThin",bannerMargins,"BORDER")
     frame.character=P.Label(content,"","record",C.text)
     frame.reasons=P.Label(content,"","body",C.muted)
     frame.labels={frame.character,frame.reasons}

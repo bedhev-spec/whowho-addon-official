@@ -39,8 +39,8 @@ do
         and test:GetFrameStrata()=="FULLSCREEN_DIALOG" and p.Shell.window:GetFrameStrata()=="DIALOG",
         "Settings opens a draggable full-size test above the addon window")
     check(test.character:GetText()=="Chromie" and test.reasons:GetText()=="Griefing · Ninja looting","test uses its fixed sample")
-    check(test.rim.texture==p.media.."LedgerRim.tga" and table.concat(test.rim.sliceMargins,",")=="20,20,20,20"
-        and test.rim:GetParent()==test.character:GetParent(),"test banner wears the window rim material")
+    check(test.rim.texture==p.media.."LedgerRimThin.tga" and table.concat(test.rim.sliceMargins,",")=="20,20,20,20"
+        and test.rim:GetParent()==test.character:GetParent(),"test banner wears the thin rim material")
     local dismissedUpdate=test:GetScript("OnUpdate")
     button:Click()
     check(not test:GetScript("OnUpdate"),"manual dismissal relinquishes the test timer")
@@ -388,7 +388,7 @@ do
     local function adjusted(frame,alpha)
         return frame.interior:IsShown() and frame.rim:IsShown()
             and frame.interior.texture==p.media.."LedgerBannerInterior.tga"
-            and frame.rim.texture==p.media.."LedgerRim.tga"
+            and frame.rim.texture==p.media.."LedgerRimThin.tga"
             and frame.interior.SetAlphaArgs[1]==alpha and not frame.rim.SetAlphaArgs
             and not frame.character.SetAlphaArgs and not frame.reasons.SetAlphaArgs
             and table.concat(frame.interior.sliceMargins,",")=="20,20,20,20"
