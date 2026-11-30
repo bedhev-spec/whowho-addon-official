@@ -4,16 +4,18 @@ local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
 local function check(value,label) count=count+1; assert(value,label) end
 
-local function audit(S,label)
+local function audit(S,label,section)
     S.Refresh()
     check(S.bottomRule==nil,label.." has no bottom rule")
-    local rule=S.list:GetHeight()
+    local rule=S.rowsBottom
+    local inset=S.facetLinks and ({friend=1,blacklist=49})[section] or 52
+    check(rule==S.list:GetHeight()-inset,label.." rows area ends "..inset.." px above the list bottom")
     local shown=0
     for _,row in ipairs(S.rows) do
         if row.record then
             shown=shown+1
             local _,_,v=row:GetPoint()
-            check(-v+row:GetHeight()<=rule,label.." row "..shown.." ends inside the list")
+            check(-v+row:GetHeight()<=rule,label.." row "..shown.." ends inside the row area")
         end
     end
     check(shown>0,label.." rows shown")
@@ -30,11 +32,11 @@ for _,viewport in ipairs({{1280,800},{1000,800},{700,800}}) do
         assert(A.save(nil,"blacklist","Villain"..string.char(64+i).." Kin","",nil,{"other"}))
     end
     S.nav.friend:Click()
-    audit(S,viewport[1].." friends")
+    audit(S,viewport[1].." friends","friend")
     A.setFavorite(A.store.get(ids[3]),true); A.setFavorite(A.store.get(ids[5]),true)
-    audit(S,viewport[1].." friends favorites")
+    audit(S,viewport[1].." friends favorites","friend")
     check(S.favoriteHeading:IsShown() and S.otherFriendsHeading:IsShown(),viewport[1].." both headings shown")
     S.nav.blacklist:Click()
-    audit(S,viewport[1].." blacklist")
+    audit(S,viewport[1].." blacklist","blacklist")
 end
 print("RESULT roster_bottom_rule "..count.." passed")
