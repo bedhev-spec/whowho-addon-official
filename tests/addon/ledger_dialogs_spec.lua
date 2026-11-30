@@ -169,6 +169,30 @@ local function run(locale)
     c.formNote:SetText("private"); c.guildShare:Click(); check(c.guildNoteHelp:IsShown(),"unshareable note shows its help"); order("Add Blacklist, guild share, private note"); c.formCancel:Click()
     S.Select(rowFor("Bad Actor").record); S.editButton:Click(); order("Edit Blacklist entry"); c.formCancel:Click()
     S.nav.guildBlacklist:Click(); S.addButton:Click(); order("guild direct"); c.formCancel:Click()
+    -- Title rule: shown only when no hint sits under the title; clear of the title and of the next element.
+    local function titleRule(mode,shown)
+        local r=c.titleRule
+        local y=ty(r); local top=19+math.ceil(c.formTitle:GetStringHeight())
+        check(r:IsShown()==shown and (c.formHint:GetText()=="")==shown,tag.." "..mode..": title rule "..(shown and "shown" or "hidden"))
+        check(y>=top+4 and y+1+4<=ty(c.nameLabel),tag.." "..mode..": title rule ("..y..") sits between the title (ends "..top..") and the name label ("..ty(c.nameLabel)..")")
+    end
+    S.nav.friend:Click(); S.Refresh(); S.addButton:Click(); titleRule("Add friend",true); c.formCancel:Click()
+    S.Select(rowFor("Elan Amber").record); S.editButton:Click(); titleRule("Edit friend",false); c.formCancel:Click()
+    S.moveButton:Click(); titleRule("move to Blacklist",false); c.formCancel:Click()
+    S.nav.blacklist:Click(); S.Refresh(); S.addButton:Click(); titleRule("Add Blacklist entry",false); c.formCancel:Click()
+    S.Select(rowFor("Bad Actor").record); S.editButton:Click(); titleRule("Edit Blacklist entry",false); c.formCancel:Click()
+    S.nav.guildBlacklist:Click(); S.addButton:Click(); titleRule("guild direct",false); c.formCancel:Click()
+    S.nav.friend:Click(); S.Refresh()
+    S.Select(rowFor("Elan Amber").record); rowFor("Elan Amber").copyButton:Click()
+    local cr=S.copyRule
+    check(cr:IsShown() and ty(cr)>=16+22+4 and ty(cr)+5<=ty(S.copyBox),tag.." copy rule sits under the title and above the name field")
+    S.copyDialog:Hide()
+    rowFor("Elan Amber").deleteButton:Click()
+    check(S.deleteRule:IsShown() and ty(S.deleteRule)>=14+head:GetHeight()+4 and ty(S.deleteRule)+5<=ty(msg),tag.." delete rule clears a one-line heading and the body")
+    S.deleteCancel:Click()
+    rowFor("Alexandrianna Winterweaverton").deleteButton:Click()
+    check(head:GetHeight()>24 and ty(S.deleteRule)>=14+head:GetHeight()+4 and ty(S.deleteRule)+5<=ty(msg),tag.." delete rule clears a wrapped heading and the body")
+    S.deleteCancel:Click()
     p.GuildBlacklist=relabel
 
     -- Frames: dialogs wear the thin rim, the main window keeps the full one.

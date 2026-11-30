@@ -123,6 +123,7 @@ function P.EditorDialog.Create(parent, options)
     controls.form=P.CreateDialog(w,"WhowhoPreviewForm",options.backdrop); controls.form:SetSize(440,570+D); controls.formTitle=placeLabel(controls.form,"",24,-19,"record",C.text)
     local actionRule=P.Rule(controls.form,24,497+D,24)
     controls.actionRule=actionRule
+    controls.titleRule=P.Rule(controls.form,24,54,24) -- shown only when no hint sits under the title
     controls.formHint=placeLabel(controls.form,"Flags this character in tooltips and alerts.",24,-52,"small",C.muted)
     controls.nameLabel=placeLabel(controls.form,"Character name",24,-80,"section",C.text)
     controls.nameHint=placeLabel(controls.form,"Full name as shown in game",24,-100,"small",C.muted)
@@ -474,6 +475,7 @@ function P.EditorDialog.Create(parent, options)
                 hint="Select reasons to replace missing or unrecognized values."
             elseif editable then hint=blacklist and "Flags this character in tooltips and alerts." or "" end
             controls.formHint:SetText(hint=="" and "" or L(hint))
+            controls.titleRule:SetShown(hint=="")
         end
         draft.noteLoading=true
         controls.formTitle:SetText(L(directGuildScope and "Add Guild Blacklist entry" or moving and "Move to Blacklist" or (section=="blacklist" and (record and "Edit entry" or "Add entry") or (record and "Edit friend" or "Add friend"))))
