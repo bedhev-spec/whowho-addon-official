@@ -1,0 +1,79 @@
+-- Nav states and tooltips, header without build string, version line in Settings, footer band. Simulated.
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local count=0
+local function check(cond,msg)
+    count=count+1
+    if not cond then print("FAIL "..msg); os.exit(1) end
+end
+local function same(a,b)
+    if not a or not b then return false end
+    for i=1,4 do if math.abs((a[i] or 1)-(b[i] or 1))>1e-6 then return false end end
+    return true
+end
+local function boot(viewport)
+    local p,s,e=H.fresh(root,nil,viewport,{region=3,time=100})
+    s:event("ADDON_LOADED","WhoWho"); p.Toggle()
+    return p,s,e,p.Shell
+end
+
+for _,case in ipairs({{"wide",1292},{"intermediate",1054},{"compact",724}}) do
+    local mode,vw=case[1],case[2]
+    local p,s,e,S=boot({vw,800})
+    local C=p.colors
+    check(S.layoutMode==mode,mode.." layout mode")
+    local compactNav=S.navFrame:GetWidth()==p.LayoutMetrics.compactNavWidth
+    for _,section in ipairs({"friend","blacklist","guildBlacklist","encounters","settings"}) do
+        S.SetSection(section)
+        for key,button in pairs(S.nav) do
+            local on=key==section
+            local tag=key.." in "..section.." ("..mode..")"
+            check(same(button.icon.vertexColor,on and C.copper or C.muted),"icon colour "..tag)
+            check(same(button.label.textColor,on and C.text or C.body),"label colour "..tag)
+            check((button.label.fontStyle[1]:find("SemiBold",1,true)~=nil)==on,"label weight "..tag)
+            check(same(button.background.color,on and C.selected or button.baseColor),"fill "..tag)
+        end
+    end
+    check(S.nav.guildBlacklist.icon.texCoord[3]==132/256,"Guild Blacklist keeps its own glyph")
+
+    -- Compact nav is icons plus tooltips; wide nav shows labels and no tooltip.
+    for key,button in pairs(S.nav) do
+        e.GameTooltip:Hide()
+        s:fire(button,"OnEnter")
+        local shown=e.GameTooltip:IsShown()
+        check(shown==compactNav,"nav tooltip only when compact: "..key.." ("..mode..")")
+        if shown then check(e.GameTooltip:GetText()==p.L(button.caption),"tooltip names "..key) end
+        s:fire(button,"OnLeave")
+    end
+
+    -- Header: no build string anywhere under the window title.
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="FontString" and node:GetParent()==S.window then
+            check(not tostring(node:GetText()):find(p.version,1,true),"no build string in the window header")
+        end
+    end
+
+    -- Footer band: neutral fill under the panes, 1 px bronze rule on top, text inside.
+    local band,rule=S.footerBand,S.footerRule
+    check(same(band.color,C.raised) and same(rule.color,C.copper) and rule:GetHeight()==1,"footer band and rule colours ("..mode..")")
+    local p1,p2=band.points[1],band.points[2]
+    check(p1[1]=="TOPLEFT" and p1[2]==10 and p1[3]==-680 and p2[1]=="BOTTOMRIGHT" and p2[2]==-10 and p2[3]==10,
+        "footer band spans the window under the panes ("..mode..")")
+    check(rule.points[1][2]==band and rule.points[2][2]==band and rule.points[1][1]=="TOPLEFT" and rule.points[2][1]=="TOPRIGHT",
+        "rule rides the band top edge ("..mode..")")
+    local _,fx,fy=S.footer:GetPoint()
+    check(fx==24 and -fy>=680+1 and -fy+S.footer:GetHeight()<=720-10,"footer text sits inside the band ("..mode..")")
+end
+
+do
+    local p,s,e,S=boot({1292,800})
+    S.SetSection("settings")
+    local found
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="FontString" and node:GetText()==p.L("Version %s",p.version) then found=node end
+    end
+    check(found,"Settings General shows the version line")
+    check(found:GetText():find(p.version,1,true),"version line carries the build string")
+end
+
+print(("RESULT ledger-chrome %d passed"):format(count))

@@ -327,7 +327,7 @@ function S.Layout()
         guildNav.label:SetWidth(narrow and 72 or 105)
         guildNav.label:SetWordWrap(true)
         local role=narrow and (guildNav.selected and "compactSelected" or "compactNav")
-            or (guildNav.selected and "section" or "nav")
+            or (guildNav.selected and "action" or "nav")
         P.Type(guildNav.label,role)
         local padding=narrow and 27 or 4
         guildHeight=math.max(narrow and 60 or defaultHeight,padding+math.ceil(guildNav.label:GetStringHeight()))
