@@ -44,9 +44,14 @@ for _,locale in ipairs({"enUS","frFR"}) do
             -- LedgerGlyphs cells: friends 0, blacklist 1, 32 px wide in a 128 px sheet.
             check(math.abs(move.icon.texCoord[1]-((friend and 1 or 0)*32+4)/128)<1e-9,tag.." move glyph is "..(friend and "blacklist" or "friends"))
             s:fire(edit,"OnEnter"); check(e.GameTooltip:GetText()==p.L(friend and "Edit friend" or "Edit entry"),tag.." edit tooltip")
-            s:fire(edit,"OnLeave")
+            s:fire(edit,"OnLeave"); check(not e.GameTooltip:IsShown(),tag.." edit tooltip hides on leave")
             s:fire(move,"OnEnter"); check(e.GameTooltip:GetText()==p.L(friend and "Move to Blacklist" or "Make friend"),tag.." move tooltip")
-            s:fire(move,"OnLeave")
+            s:fire(move,"OnLeave"); check(not e.GameTooltip:IsShown(),tag.." move tooltip hides on leave")
+            local tip=move.tip; move.tip=nil; s:fire(move,"OnEnter")
+            check(not e.GameTooltip:IsShown(),tag.." no tip, no tooltip"); move.tip=tip; s:fire(move,"OnLeave")
+            check(edit.icon.vertexColor[1]==p.colors.body[1] and move.icon.vertexColor[1]==p.colors.body[1],tag.." enabled icons use the body tint")
+            -- Friends note box ends 8 px above the footer line (pane height - 12).
+            if friend then check(-d.noteEdge.points[1][3]+d.noteEdge:GetHeight()==S.details:GetHeight()-12-8,tag.." note box runs to the footer") end
             check(edit:IsEnabled() and move:IsEnabled(),tag.." enabled")
             check(not d.rule2:IsShown(),tag.." no footer rule without footer buttons")
         end
@@ -73,8 +78,30 @@ do -- rules: guild hides, draft and no store disable, clicks still work
     A.store=nil; S.Select(S.selected)
     check(not S.editButton:IsEnabled() and not S.moveButton:IsEnabled(),"no store disables both")
     A.store=real; S.Select(S.selected)
-    S.nav.guildBlacklist:Click()
-    check(not S.editButton:IsShown() and not S.moveButton:IsShown(),"guild pages hide the toolbar")
+    -- Disabled icons dim; no store disables Move on a real (non-draft) record too.
+    local nonDraft
+    for _,record in ipairs(S.filtered) do if record.identityState~="unresolved" then nonDraft=record end end
+    S.Select(nonDraft)
+    check(S.moveButton:IsEnabled(),"a resolved friend enables Move")
+    A.store=nil; S.Select(nonDraft)
+    check(not S.moveButton:IsEnabled() and not S.editButton:IsEnabled(),"no store disables Move without a draft")
+    check(S.editButton.icon.vertexColor[1]==p.colors.disabled[1] and S.moveButton.icon.vertexColor[1]==p.colors.disabled[1],"disabled icons use the disabled tint")
+    A.store=real; S.Select(nonDraft)
+    check(S.editButton.icon.vertexColor[1]==p.colors.body[1] and S.moveButton.icon.vertexColor[1]==p.colors.body[1],"re-enabled icons use the body tint")
+    -- A modal scrim blocks both clicks.
+    S.scrim:Show()
+    S.editButton:Click()
+    check(not S.editor.IsShown(),"a scrim blocks the Edit click"); form.formCancel:Click(); S.scrim:Show()
+    S.moveButton:Click()
+    check(not S.editor.IsShown(),"a scrim blocks the Move click"); form.formCancel:Click()
+    S.scrim:Hide()
+    local entries={{name="Guild Foe",class="MAGE",reasonIds={"other"}}}
+    p.GuildBlacklist={canShareNote=p.GuildBlacklist.canShareNote,context=function() return "guild-a","ready","read:guild-a" end,
+        list=function() return entries end,peerCount=function() end,requestSync=function() end}
+    S.nav.guildBlacklist:Click(); S.RefreshGuildBlacklist(); S.Select(S.filtered[1])
+    check(S.selected and S.selected.membership=="guildBlacklist" and not S.editButton:IsShown() and not S.moveButton:IsShown(),"guild pages hide the toolbar")
+    -- With no toolbar the rule sits 6 px lower than the meta bottom, plus its own 5 px offset.
+    check(math.abs(-S.detail.rule1.points[1][3]-(-S.detail.meta.points[1][3]+S.detail.meta:GetStringHeight()+6+5))<1e-6,"guild page keeps a 6 px pad where the toolbar was")
     S.nav.blacklist:Click()
     -- A friend saved outside the search keeps the notice, return button and rule where they were.
     S.nav.friend:Click(); S.searchBox:SetText("zzz")
