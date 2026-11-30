@@ -265,6 +265,36 @@ for _,locale in ipairs({"enUS","frFR"}) do
     S.deleteCancel:Click()
 end
 
+-- Delete dialog: a pipe in a name shows literally, the class color rounds, the button keeps a 100 floor, and the error state reads in the class color.
+do
+    local p,_,e=setup("enUS")
+    local S,A=p.Shell,p.manual
+    local ari=friend(p,"Ab|r Cd|c")
+    S.Select(ari); S.rows[1].deleteButton:Click()
+    check(S.deleteHeading:GetText():find("Ab||r Cd||c",1,true),"a Friends name escapes its pipes in the title: "..S.deleteHeading:GetText())
+    S.deleteCancel:Click()
+    S.deleteConfirm.label.GetStringWidth=function() return 10 end
+    S.rows[1].deleteButton:Click()
+    check(S.deleteConfirm:GetWidth()==100,"a short confirm label keeps the 100 wide floor: "..S.deleteConfirm:GetWidth())
+    S.deleteCancel:Click()
+    e.C_ClassColor={GetClassColor=function() return {r=.3333,g=.6666,b=.7999} end}
+    S.SetSection("blacklist")
+    check(A.save(nil,"blacklist","Bo Blocked","",nil,{"spam"}),"saved a Blacklist entry")
+    A.refresh()
+    for _,record in ipairs(A.records) do if record.fullName=="Bo Blocked" then record.blacklistSavedClass="MAGE" end end
+    S.Refresh()
+    S.rows[1].deleteButton:Click()
+    check(S.deleteHeading:GetText():find("|cff55aacc",1,true),"the class color rounds in the title: "..S.deleteHeading:GetText())
+    check(select(2,S.deleteMessage:GetFont())==13 and colored(S.deleteMessage,p.colors.muted),"the confirm body is small and muted")
+    S.deleteCancel:Click()
+    p.db.skipDeleteConfirmation=true
+    A.delete=function() return false,"Record changed." end
+    S.rows[1].deleteButton:Click()
+    check(S.deleteHeading:GetText()=="Could not delete entry" and S.deleteMessage:GetText()=="Bo Blocked","the error state names the entry")
+    check(select(2,S.deleteMessage:GetFont())==22,"the error state body uses the record role: "..tostring(select(2,S.deleteMessage:GetFont())))
+    check(colored(S.deleteMessage,{.3333,.6666,.7999}),"the error state body keeps the class color")
+end
+
 -- Copy dialog hint.
 do
     local p,s=setup("enUS")

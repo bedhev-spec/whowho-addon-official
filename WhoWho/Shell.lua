@@ -142,7 +142,7 @@ local function showDeleteDialog(record, target, issue)
     S.deleteTarget=target
     local guild=record.membership=="guildBlacklist"
     local blacklist=record.membership=="blacklist"
-    local name=guild and displayText(record.fullName) or record.fullName
+    local name=displayText(record.fullName)
     local r,g,b,a
     if guild then r,g,b,a=P.NameColor(nil,true,roster.DisplayClass(record,false))
     else r,g,b,a=P.NameColor(record,nil,blacklist and roster.DisplayClass(record,true) or nil) end
