@@ -134,6 +134,29 @@ do
     check(earned(e)["blacklist.forgive"]==nil,"draft delete: no Forgive and Forget")
 end
 
+-- Editing a Friend (favorite, note) is not a move: no Forgive and Forget, nothing new.
+do
+    local _,A,e,_,got=login()
+    local record=save(A,"friend",{role="TANK"})
+    clear(got)
+    local fav=A.setFavorite(item(A,record.id),true)
+    check(fav and fav.favorite==true,"favorited")
+    check(earned(e)["blacklist.forgive"]==nil and #got==0,"favorite: no Forgive and Forget, got "..list(got))
+    local old=item(A,record.id)
+    local edited=A.save(old,"friend",old.fullName,"other note","TANK")
+    check(edited and edited.note=="other note","friend edited")
+    check(earned(e)["blacklist.forgive"]==nil and #got==0,"friend edit: no Forgive and Forget, got "..list(got))
+end
+
+-- The engine is read at report time, not cached when the file loads.
+do
+    local p,A=login()
+    local kinds={}
+    p.Achievements={report=function(fact) kinds[#kinds+1]=fact.kind end}
+    save(A,"friend")
+    check(list(kinds)=="roster","a replaced engine receives the roster fact, got "..list(kinds))
+end
+
 -- An unresolved Blacklist entry (a draft) is not a resolved personal entry.
 do
     local seed=login()
