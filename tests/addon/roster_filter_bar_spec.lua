@@ -67,7 +67,7 @@ do
     p.Toggle()
     local S=p.Shell
     local C=p.colors
-    check(p.manual.save(nil,"friend","Alpha Kin",""),"saved")
+    for i=1,14 do check(p.manual.save(nil,"friend","Person"..string.char(64+i).." Kin",""),"saved") end
     S.Refresh()
     local role,class,status=S.facetLinks.roleFilter,S.facetLinks.classFilter,S.facetLinks.statusFilter
     local function linkInside(label)
@@ -92,12 +92,17 @@ do
     choice:Click()
     check(S.statusFilter~=nil and S.resetFacets:IsVisible(),"presence alone shows the link")
     linkInside("presence")
+    do
+        local _,sx,sy=status:GetPoint(); local _,lx,ly=S.resetFacets:GetPoint()
+        check(sy~=ly or lx==sx+status:GetWidth()+6,"link sits 6 px after the last facet")
+    end
     S.statusFilter=nil; S.Refresh()
 
     -- x details: offset reset, menu closed, tooltip gone, level above the shield, flush with its facet.
     role:Click(); S.filterChoices.roleFilter.UNASSIGNED:Click()
     local x=role.clear
-    check(x:GetFrameLevel()>S.filterShield:GetFrameLevel() and select(2,x:GetPoint())==0,"x sits inside its facet above the shield")
+    check(x:GetFrameLevel()>S.filterShield:GetFrameLevel() and x:GetFrameLevel()>role:GetFrameLevel()
+        and x:GetWidth()==16 and select(2,x:GetPoint())==0,"x sits inside its facet above the shield")
     check(S.filterChoices.roleFilter.UNASSIGNED.indicator.vertexColor[1]==C.copper[1]
         and S.filterChoices.roleFilter.UNASSIGNED.indicator.vertexColor[2]==C.copper[2],"selected check is bronze")
     check(S.resetFacets.label.textColor[1]==C.muted[1] and S.resetFacets.label.textColor[2]==C.muted[2],"link is muted")
@@ -109,6 +114,9 @@ do
     check(not S.filterMenu:IsShown() and S.offset==0 and S.roleFilter==nil and not e.GameTooltip:IsShown(),"x closes the menu, resets the page, hides its tooltip")
     s:fire(role,"OnEnter")
     check(not S.filterMenu:IsShown(),"no hover-open right after x")
+    role:Click()
+    check(S.filterMenu:IsShown(),"a click still opens inside the window")
+    S.filterMenu:Hide()
     clock.time=clock.time+1
     s:fire(role,"OnEnter")
     check(S.filterMenu:IsShown(),"hover works again later")

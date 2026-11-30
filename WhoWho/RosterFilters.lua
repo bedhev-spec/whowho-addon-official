@@ -92,7 +92,8 @@ function P.CreateRosterFilters(list,S)
     local function clearFilters(key,fromX)
         S.filterMenu:Hide()
         -- The caption shrinks under a parked pointer; skip the hover-open that would fire.
-        if fromX then S.hoverBlockUntil=(P.manual.nativeRead.read(GetTime) or 0)+.5 end
+        local now=fromX and P.manual.nativeRead.read(GetTime)
+        if type(now)=="number" then S.hoverBlockUntil=now+.5 end
         if key then S[key]=nil else S.roleFilter,S.classFilter,S.statusFilter=nil,nil,nil end
         S.revealSaved,S.savedOutside,S.offset=false,false,0
         S.Refresh()
@@ -106,7 +107,7 @@ function P.CreateRosterFilters(list,S)
             P.ButtonContent(link,7,15,"LEFT")
             link.caret=P.ActionGlyph(link,"down",12,C.muted); link.caret:SetPoint("RIGHT",-1,0)
             -- Clears just this facet; replaces the caret while the facet is active.
-            link.clear=P.Button(link,L("Clear filter"),16,26,function() P.ClearTooltip(); clearFilters(key,true) end,"action")
+            link.clear=P.Button(link,L("Clear filter"),16,26,function() clearFilters(key,true) end,"action")
             link.clear:SetPoint("RIGHT",0,0); link.clear:SetFrameLevel(link:GetFrameLevel()+1)
             link.clear.label:Hide(); P.ButtonIcon(link.clear,"close",11); P.Tooltip(link.clear,L("Clear filter")); link.clear:Hide()
             link:HookScript("OnEnter",function(self) openFacet(self,key,true) end)
