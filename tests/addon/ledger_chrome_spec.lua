@@ -17,7 +17,7 @@ local function boot(viewport)
     return p,s,e,p.Shell
 end
 
-for _,case in ipairs({{"wide",1292},{"intermediate",1054},{"compact",724}}) do
+for _,case in ipairs({{"wide",1300},{"intermediate",1054},{"compact",724}}) do
     local mode,vw=case[1],case[2]
     local p,s,e,S=boot({vw,800})
     local C=p.colors
@@ -77,17 +77,19 @@ for _,case in ipairs({{"wide",1292},{"intermediate",1054},{"compact",724}}) do
     local band,rule=S.footerBand,S.footerRule
     check(same(band.color,C.raised) and same(rule.color,C.copper) and rule:GetHeight()==1,"footer band and rule colours ("..mode..")")
     local p1,p2=band.points[1],band.points[2]
-    check(p1[1]=="TOPLEFT" and p1[2]==10 and p1[3]==-680 and p2[1]=="BOTTOMRIGHT" and p2[2]==-10 and p2[3]==10,
+    check(p1[1]=="TOPLEFT" and p1[2]==14 and p1[3]==-680 and p2[1]=="BOTTOMRIGHT" and p2[2]==-14 and p2[3]==14,
         "footer band spans the window under the panes ("..mode..")")
     check(rule.points[1][2]==band and rule.points[2][2]==band and rule.points[1][1]=="TOPLEFT" and rule.points[2][1]=="TOPRIGHT",
         "rule rides the band top edge ("..mode..")")
+    -- The rim chamfer ends near x+y=21 in a corner; the band corner must clear it by a few px.
+    check(p1[2]+p2[3]>=26,"footer band corners clear the rim chamfer ("..mode..")")
     check(rule.layer=="ARTWORK" and band.layer=="BORDER","rule draws above the band ("..mode..")")
     local _,fx,fy=S.footer:GetPoint()
-    check(fx==24 and -fy>=680+1 and -fy+S.footer:GetHeight()<=720-10,"footer text sits inside the band ("..mode..")")
+    check(fx==24 and -fy>=680+1 and -fy+S.footer:GetHeight()<=720-14,"footer text sits inside the band ("..mode..")")
 end
 
 -- A palette swap recolours the band, rule and selected nav icon in wide and compact nav.
-for _,vw in ipairs({1292,724}) do
+for _,vw in ipairs({1300,724}) do
     local p,s,e,S=boot({vw,800})
     local C=p.colors
     S.SetSection("friend")
@@ -102,7 +104,7 @@ for _,vw in ipairs({1292,724}) do
 end
 
 do
-    local p,s,e,S=boot({1292,800})
+    local p,s,e,S=boot({1300,800})
     S.SetSection("settings")
     S.settings:Arrange(S.settings:GetWidth())
     local found

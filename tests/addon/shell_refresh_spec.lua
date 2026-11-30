@@ -35,7 +35,7 @@ local function search(S,text) S.searchBox:SetText(text); S.Refresh() end
 
 -- Count text: friend and entry wording, "N of M" only while narrowed, overflow range, in English then French.
 for _,locale in ipairs({"enUS","frFR"}) do
-    local p,s,S,state=fresh({1292,800},locale)
+    local p,s,S,state=fresh({1300,800},locale)
     local function expect(format,...)
         local want=p.L(format,...)
         check(S.count:GetText()==want,locale.." count "..S.count:GetText().." ~= "..want)

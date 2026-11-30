@@ -914,7 +914,7 @@ function S.Create()
     S.columnCopy=P.Label(list,L("Copy"),"column",C.muted); S.columnCopy:SetPoint("TOP",list,"TOPRIGHT",-87,-123)
     S.columnInvite=P.Label(list,L("Invite"),"column",C.muted); S.columnInvite:SetPoint("TOP",list,"TOPRIGHT",-43,-123)
     S.columnCopy:Hide(); S.columnInvite:Hide()
-    S.rosterRule=P.Rule(list,24,149,24); S.bottomRule=P.Rule(list,24,556,24)
+    S.rosterRule=P.Rule(list,24,149,24)
     do
         S.favoriteHeading=P.Label(list,L("Favorites"),"section",C.gold)
         S.otherFriendsHeading=P.Label(list,L("Other Friends"),"section",C.muted)

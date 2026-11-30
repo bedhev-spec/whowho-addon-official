@@ -1,4 +1,4 @@
--- Roster rows never cross or sit below the list's bottom rule, in every section and width.
+-- Roster rows stay inside the list and no bottom rule is drawn, in every section and width.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
@@ -6,17 +6,14 @@ local function check(value,label) count=count+1; assert(value,label) end
 
 local function audit(S,label)
     S.Refresh()
-    local _,_,ruleV=S.bottomRule:GetPoint(1)
-    local _,_,rightV=S.bottomRule:GetPoint(2)
-    local rule=-ruleV
-    check(rule>0 and rule<S.list:GetHeight(),label.." rule inside list")
-    check(rightV==ruleV,label.." rule is level")
+    check(S.bottomRule==nil,label.." has no bottom rule")
+    local rule=S.list:GetHeight()
     local shown=0
     for _,row in ipairs(S.rows) do
         if row.record then
             shown=shown+1
             local _,_,v=row:GetPoint()
-            check(-v+row:GetHeight()<=rule,label.." row "..shown.." ends above rule")
+            check(-v+row:GetHeight()<=rule,label.." row "..shown.." ends inside the list")
         end
     end
     check(shown>0,label.." rows shown")
