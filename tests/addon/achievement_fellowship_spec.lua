@@ -194,6 +194,19 @@ do
     A.region=saved
 end
 
+-- No address book: a 5-player group gives no error, no credit and no timer.
+do
+    local p,A,_,w,_,fire,pending=boot()
+    for i=1,4 do friend(A,NAMES[i]) end
+    party(w,four())
+    local store=A.store
+    A.store=nil
+    fire()
+    check(not earned(p) and pending()==0,"no store: no credit, no timer")
+    A.store=store
+    fire()
+    check(earned(p),"the store back: credited")
+end
 -- GUIDs: a known Friend GUID must match; a reused name or a renamed player gives nothing.
 do
     local p,A,_,w,_,fire=boot()

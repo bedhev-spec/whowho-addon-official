@@ -102,7 +102,8 @@ do
     local store=assert(Book.open())
     local a=add(store,"Jon North","friend")
     store.delete(a.id,3,"Jon North",nil)
-    check(counts(add(store,"Jon North","blacklist",{guid="gj"}))=="1/1","a guid-less tombstone matches a guid add, got ")
+    local readded=counts(add(store,"Jon North","blacklist",{guid="gj"}))
+    check(readded=="1/1","a guid-less tombstone matches a guid add, got "..readded)
 end
 -- Corrupt history values never throw and count from 1.
 do
