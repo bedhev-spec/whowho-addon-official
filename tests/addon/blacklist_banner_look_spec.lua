@@ -52,6 +52,10 @@ do
     local frame=e.WhowhoBlacklistTestBanner
     check(24+frame.character:GetHeight()+6+frame.reasons:GetHeight()<80 and frame:GetHeight()==88 and frame.content:GetHeight()==80,
         "short text keeps the banner at exactly 80 px")
+    local textHeight=frame.character:GetHeight()+6+frame.reasons:GetHeight()
+    local point,relative,anchor,x,y=frame.character:GetPoint()
+    check(point=="TOP" and relative==frame.content and anchor=="TOP" and x==0 and y==-(80-textHeight)/2,
+        "the text block is centered in the 80 px layout")
     frame:GetScript("OnUpdate")(frame,2.4)
     local text=24+frame.character:GetHeight()+6+frame.reasons:GetHeight()
     local height=text+6+frame.more:GetHeight()
@@ -100,8 +104,28 @@ end
 
 do
     local p,_,e=fresh()
+    local B=p.BlacklistBanner
+    e.UIParent:SetSize(484,400)
+    p.db.bannerPosition={x=0,y=1000}
+    B.toggleTest()
+    local frame=e.WhowhoBlacklistTestBanner
+    frame.character:SetText(("Long name "):rep(12))
+    frame.reasons:SetText(("Griefing, Ninja looting, "):rep(8))
+    B.resize()
+    local _,_,_,_,y=frame:GetPoint()
+    local limit=(400-2*math.abs(y))/frame:GetHeight()
+    check(limit<(484/341) and limit>1,"a tall banner at the top edge is limited by height")
+    frame:GetScript("OnUpdate")(frame,2.18)
+    _,_,_,_,y=frame:GetPoint()
+    limit=(400-2*math.abs(y))/frame:GetHeight()
+    check(limit<1.15 and math.abs(frame.content:GetScale()-1.1*limit)<.0001,"the vertical limit caps the pulse")
+    B.hideTest()
+end
+
+do
+    local p,_,e=fresh()
     local sample=p.BlacklistBanner.createPreview(e.UIParent)
-    check(sample:SizeForWidth(341)==88 and sample:GetWidth()==341 and sample.content:GetScale()==1.1
+    check(sample:SizeForWidth(341)==88 and sample:GetHeight()==88 and sample:GetWidth()==341 and sample.content:GetScale()==1.1
         and sample:SizeForWidth(200)>=88 and sample:GetWidth()==200,
         "the Settings sample uses the new size and shrinks to fit a narrow pane")
 end

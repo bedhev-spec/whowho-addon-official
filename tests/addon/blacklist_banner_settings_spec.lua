@@ -524,6 +524,20 @@ do
     faction=s.secret
     S.settingsTabs.general:Click(); S.settingsTabs.alerts:Click()
     check(previewName()=="Chromie","a secret faction falls back to the neutral preview name")
+    local found
+    for viewport=400,760,4 do
+        e.UIParent:SetSize(viewport,800)
+        S.Layout()
+        local sample=assert(visibleField(S.settings,function(t) return t=="Chromie" end)):GetParent():GetParent()
+        local room=sample:GetParent():GetWidth()-24
+        if room>310 and room<341 then
+            found=true
+            check(sample:GetWidth()==room,"a pane between 310 and 341 px wide gives the sample its full width")
+            break
+        end
+    end
+    check(found,"a viewport leaves the sample between 310 and 341 px of room")
+    e.UIParent:SetSize(484,800); p.SetScale(1)
     local arranged,arrange,width=0,S.settings.Arrange,0
     S.settings.Arrange=function(...) arranged=arranged+1; return arrange(...) end
     S.settings.GetWidth=function() return width end
