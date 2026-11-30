@@ -39,6 +39,10 @@ for _,locale in ipairs({"enUS","frFR"}) do
                 local wraps=d.nameView:GetHeight()>lineHeight
                 check(not wraps or wrapped,tag.." short name stays on one line")
                 check(not wrapped or wraps==(viewport[1]==1000 or (viewport[1]==1280 and section=="friend")),tag.." long name wrap")
+                if wrapped then -- a one-line friend name is left unbounded so the check button follows it
+                    check(section=="friend" and not wraps or d.name:GetWidth()>0 and d.name:GetWidth()==d.nameView:GetWidth(),tag.." name width restored after the one-line measure")
+                    check(not wraps or math.ceil(d.name:GetStringHeight())>lineHeight,tag.." wrapped name still wraps at the restored width")
+                end
                 if shift==0 then
                     local title=baseline(S.pageTitle,top(S.pageTitle),S.pageTitle:GetHeight())
                     local line=baseline(d.name,top(d.nameView),lineHeight)
@@ -57,5 +61,15 @@ for _,locale in ipairs({"enUS","frFR"}) do
             end
         end
     end
+end
+do -- a name past two lines clamps its view to 57
+    local p,s,e=H.fresh(root,nil,{700,800},{region=3,time=100})
+    s:event("ADDON_LOADED","WhoWho"); p.Toggle()
+    local S=p.Shell
+    local long=string.rep("Abcdefghij",8).." "..string.rep("Klmnopqrst",8)
+    assert(p.manual.save(nil,"blacklist",long,"",nil,{"other"}))
+    S.Refresh(); S.nav.blacklist:Click(); S.Select(S.filtered[1])
+    check(math.ceil(S.detail.name:GetStringHeight())>57,"long name overflows two lines "..S.detail.name:GetStringHeight())
+    check(S.detail.nameView:GetHeight()==57,"long name view clamped to 57, got "..S.detail.nameView:GetHeight())
 end
 print("RESULT detail-name-align "..count.." passed; simulated, no client look established")
