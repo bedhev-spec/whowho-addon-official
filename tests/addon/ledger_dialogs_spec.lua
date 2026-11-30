@@ -175,6 +175,9 @@ local function run(locale)
     for name,dialog in pairs({editor=c.form,delete=S.deleteDialog,copy=S.copyDialog}) do
         local rim=dialog.rim
         local fill=dialog.fill
+        for _,node in ipairs(s.nodes) do
+            check(not(node:GetParent()==dialog and node.texture==p.media.."LedgerSheet.tga"),tag.." "..name.." dialog has no Sheet texture under the fill")
+        end
         check(fill and fill.texture==p.media.."LedgerDialogFill.tga" and same(fill.sliceMargins,{20,20,20,20}) and fill.allPoints==dialog and same(fill.vertexColor,hex("242C30")),tag.." "..name.." dialog sits on the tinted DialogFill")
         check(rim:GetParent():GetFrameLevel()>dialog:GetFrameLevel()+2 and not (rim:GetParent().EnableMouseArgs and rim:GetParent().EnableMouseArgs[1]),tag.." "..name.." rim frame is above the dialog children and not mouse-enabled")
         check(rim and rim.texture==p.media.."LedgerRimThin.tga" and same(rim.sliceMargins,{20,20,20,20}) and rim:GetParent():GetParent()==dialog and rim:GetParent().allPoints==dialog,tag.." "..name.." dialog uses the thin rim over its sheet")
