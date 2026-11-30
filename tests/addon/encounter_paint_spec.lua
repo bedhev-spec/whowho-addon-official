@@ -9,7 +9,7 @@ local function setup()
     local c=world({"First Person","Second Person"})
     c.record(c.people[1],100,"Durotar","MAGE")
     c.record(c.people[2],4000,"Durotar")
-    c.colors={MAGE={r=.2,g=.6,b=.9}}
+    c.colors={MAGE={r=.4,g=.8,b=1}}
     c.e.C_ClassColor={GetClassColor=function(class) return c.colors[class] end}
     c.open()
     c.neutral=c.p.colors.text[1]
@@ -24,7 +24,7 @@ end
 -- A color read that starts a newer pass ends the older one before it reads the row again.
 do
     local c=setup()
-    check(c.slot.name.textColor[1]==.2,"the Mage's name is class colored")
+    check(c.slot.name.textColor[1]==.4,"the Mage's name is class colored")
     c.pane:Refresh()
     local quiet=c.reads
     check(quiet==2,"a pass reads a known row twice")

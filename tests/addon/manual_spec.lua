@@ -146,11 +146,11 @@ check(S.deleteConfirm.rounded=="primary" and not S.deleteConfirm.skin:IsShown()
     and S.deleteConfirm.label.textColor[1]==p.colors.text[1],"destructive capsule keeps readable hover feedback")
 s:fire(S.deleteConfirm,"OnLeave"); check(S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.danger[1],"destructive capsule restores its resting color")
 S.deleteCancel:Click(); check(e.WhowhoAddressBookDB.regions[3][id]~=nil,"cancel preserves record")
-e.C_ClassColor={GetClassColor=function() return {r=0.2,g=0.3,b=0.4} end}
+e.C_ClassColor={GetClassColor=function() return {r=0.7,g=0.8,b=0.9} end}
 S.rows[1].record.class="MAGE"; S.rows[1].record.evidenceName="Élan Amber"
-S.rows[1].deleteButton:Click(); check(S.deleteHeading:GetText()=="Delete "..escape(0.2,0.3,0.4).."Élan Amber|r?","matching verified class uses class color")
+S.rows[1].deleteButton:Click(); check(S.deleteHeading:GetText()=="Delete "..escape(0.7,0.8,0.9).."Élan Amber|r?","matching verified class uses class color")
 S.rows[1].record={id=999,fullName="Other Person",class="MAGE",evidenceName="Other Person"}
-check(S.deleteHeading:GetText()=="Delete "..escape(0.2,0.3,0.4).."Élan Amber|r?","rebinding cannot change displayed identity or color")
+check(S.deleteHeading:GetText()=="Delete "..escape(0.7,0.8,0.9).."Élan Amber|r?","rebinding cannot change displayed identity or color")
 S.deleteCancel:Click(); S.Refresh()
 S.rows[1].record.evidenceName="Different Person"; S.rows[1].deleteButton:Click()
 check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?","mismatched class evidence stays neutral"); S.deleteCancel:Click()

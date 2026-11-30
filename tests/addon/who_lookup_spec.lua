@@ -386,7 +386,7 @@ S.SetSection("blacklist")
 S.ResetFooter()
 assert(S.footer.textColor[1]==p.colors.muted[1])
 e.C_ClassColor={GetClassColor=function(token)
-    return token=="SHAMAN" and {r=.15,g=.25,b=.95} or {r=.35,g=.65,b=.95}
+    return token=="SHAMAN" and {r=.5,g=.7,b=1} or {r=.65,g=.8,b=.95}
 end}
 playerFaction="Alliance"
 config.time=1350
@@ -416,12 +416,12 @@ saveBlacklistEdit()
 assert(#sends==before+2 and sends[#sends].name=="Pasted Character")
 exactBlacklist("Pasted Character","SHAMAN")
 flush()
-assert(S.selectedId==pasted and S.selected.blacklistWhoClass=="SHAMAN" and S.detail.name.textColor[1]==.15)
-assert(S.rows[1].name.textColor[1]==.15 and not S.checkStatus:IsShown())
+assert(S.selectedId==pasted and S.selected.blacklistWhoClass=="SHAMAN" and S.detail.name.textColor[1]==.5)
+assert(S.rows[1].name.textColor[1]==.5 and not S.checkStatus:IsShown())
 assert(S.selected.blacklistFaction==nil and S.selected.presenceReport==nil and A.store.get(pasted).lastKnown==nil)
 assert(S.footer:GetText()=="Class found through Who." and S.footer.textColor[1]==p.colors.muted[1])
 S.rows[1].deleteButton:Click()
-assert(S.deleteDialog:IsShown() and S.deleteHeading:GetText():find("|cff26",1,true) and #sends==before+2,
+assert(S.deleteDialog:IsShown() and S.deleteHeading:GetText():find("|cff80",1,true) and #sends==before+2,
     "Delete uses the displayed temporary Who class without starting another lookup")
 S.deleteCancel:Click()
 S.facetLinks.classFilter:Click()
@@ -430,7 +430,7 @@ assert(not S.filterToggle:IsVisible() and classes.ALL:IsVisible() and S.sortButt
 assert(not S.filters.roleFilter:IsVisible() and not S.filters.statusFilter:IsVisible())
 assert(not S.filterChoices.roleFilter.TANK:IsVisible() and not S.filterChoices.statusFilter["Seen online"]:IsVisible())
 classes.SHAMAN:Click()
-assert(S.filtered[1].id==pasted and S.rows[1].name.textColor[1]==.15)
+assert(S.filtered[1].id==pasted and S.rows[1].name.textColor[1]==.5)
 assert(not S.filterMenu:IsShown() and S.facetLinks.classFilter.label:GetText()=="Shaman")
 S.facetLinks.classFilter:Click()
 classes.UNASSIGNED:Click()
@@ -621,7 +621,7 @@ S.editButton:Click()
 assert(S.editor.IsShown())
 exactBlacklist("New Friend","SHAMAN")
 flush()
-assert(S.editor.IsShown() and S.selected.blacklistWhoClass=="SHAMAN" and form.formName.textColor[1]==.15,
+assert(S.editor.IsShown() and S.selected.blacklistWhoClass=="SHAMAN" and form.formName.textColor[1]==.5,
     "an exact Who result received after opening Edit updates the name color")
 config.time=1970
 form.formNote:SetText("Who completed while editing")

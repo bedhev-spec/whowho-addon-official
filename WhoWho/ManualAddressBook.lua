@@ -21,6 +21,7 @@ local function currentRegion()
     local value = nativeNumber(GetCurrentRegion)
     if value and value > 0 and value % 1 == 0 then return value end
 end
+A.currentRegion = currentRegion
 function A.playerFaction(region)
     if region == nil or A.region ~= region or currentRegion() ~= region then return nil end
     local faction = A.unitReader.faction("player")
@@ -134,9 +135,15 @@ local function prepare(record)
     if not candidate then return nil, "Address book unavailable; no changes saved." end
     return candidate, at
 end
+-- Facts go to the engine looked up now; it is optional and a failure never reaches the save.
+local function report(fact)
+    local engine = P.Achievements
+    if engine then pcall(engine.report, fact) end
+end
 local function publish(candidate, metadataOnly)
     A.store = candidate
     WhowhoAddressBookDB = candidate.export()
+    report({kind="roster", region=A.region, store=candidate})
     refresh(nil, metadataOnly)
 end
 local function publishObservation(record, validate, update, commitSession)
@@ -285,6 +292,7 @@ local function commit(candidate,record,transition,beforePublish)
         A.relogRefresh.forget(record.id)
     end
     publish(candidate)
+    if transition=="move" and record.membership=="friend" then report({kind="blacklistRemoved", region=A.region}) end
     for _, item in ipairs(A.records) do if item.id == record.id then return item end end
 end
 function A.setFavorite(old, favorite)
@@ -612,11 +620,13 @@ function A.delete(target)
     if not current or current.region ~= target.region or current.fullName ~= target.fullName or current.guid ~= target.guid then
         return nil, "Record changed; nothing deleted."
     end
+    local forgiven = current.membership == "blacklist" and current.identityState == "resolved"
     local ok, reason = candidate.delete(target.id, target.region, target.fullName, target.guid)
     if not ok then return nil, P.L("Not deleted (%s).",reason) end
     A.targetCheck.forget(target.id)
     A.relogRefresh.forget(target.id)
     A.whoLookup.forget(target.id)
     publish(candidate)
+    if forgiven then report({kind="blacklistRemoved", region=A.region}) end
     return true
 end

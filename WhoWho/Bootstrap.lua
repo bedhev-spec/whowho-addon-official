@@ -153,6 +153,8 @@ function P.Init()
         P.db.tooltipMembership=old.tooltipMembership~=false
         P.manual.alertSound.setVolume(old.alertSoundVolume==nil and 100 or old.alertSoundVolume)
         P.manual.alertSound.setEnabled(old.alertSoundEnabled==nil or old.alertSoundEnabled==true)
+        P.manual.achievementSound.setVolume(old.achievementSoundVolume==nil and 100 or old.achievementSoundVolume)
+        P.manual.achievementSound.setEnabled(old.achievementSoundEnabled==nil or old.achievementSoundEnabled==true)
         P.manual.batchRefresh.restore(old.refreshReadyAt)
         P.manual.init()
         P.manual.encounterLedger.init(WhowhoEncounterDB)
@@ -190,6 +192,23 @@ function P.Init()
         relogCycle={pending={Guild=true,["Recent Allies"]=true}, revision={Guild=0,["Recent Allies"]=0}}
     end
     P.Launcher.Create()
+    -- Last, in one pcall: nothing in the achievement sweep can break boot.
+    pcall(function()
+        local A=P.manual
+        local region=A.region
+        local read=A.nativeRead.read
+        WhowhoAchievementDB=P.Achievements.init{saved=WhowhoAchievementDB,region=region,regionNow=A.currentRegion,
+            now=function() return read(GetServerTime) end}
+        local facts={{kind="load",region=region}}
+        local color=P.db.interfaceColor
+        if color~=P.defaultInterfaceColor then facts[#facts+1]={kind="palette",region=region} end
+        if A.store then facts[#facts+1]={kind="roster",region=region,store=A.store} end
+        local ledger=A.encounterLedger
+        if ledger and ledger.available() then
+            ledger.eachStored(region,function(fact) facts[#facts+1]=fact end)
+        end
+        P.Achievements.reportAll(facts)
+    end)
 end
 function P.Toggle()
     -- A user-invoked slash command can expose the read-only error even when

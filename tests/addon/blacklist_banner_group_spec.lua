@@ -600,7 +600,7 @@ do
     end
     local good=record("g1",nil,now-10)
     local wrong=record("other-guid",nil,now-5000)
-    e.C_ClassColor={GetClassColor=function() return {r=.2,g=.6,b=.9} end}
+    e.C_ClassColor={GetClassColor=function() return {r=.4,g=.8,b=1} end}
     p.Toggle()
     p.Shell.SetSection("encounters")
     local pane=p.Shell.encounters
@@ -617,7 +617,7 @@ do
     local view=button("View Blacklist entry")
     assert(pane:Refresh(good))
     local slot=row(good)
-    check(slot.name.textColor[1]==.2 and slot.faction:GetText()=="Alliance" and view:IsEnabled()
+    check(slot.name.textColor[1]==.4 and slot.faction:GetText()=="Alliance" and view:IsEnabled()
         and visibleField(pane,function(t) return t=="Other" end),
         "a Blacklist entry still shows class color, faction, reasons and View entry")
     local goodRow=slot.entry.row
@@ -633,7 +633,7 @@ do
     pane:Refresh()
     slot=row(good)
     check(not ledger.findBlacklist(A.store,3,saved.fullName,"g1"),"findBlacklist stays Blacklist-only after the move")
-    check(slot.name.textColor[1]==.2 and slot.faction:GetText()=="Alliance"
+    check(slot.name.textColor[1]==.4 and slot.faction:GetText()=="Alliance"
         and ledger.knownFor(slot.entry.row).class.value=="SHAMAN"
         and visibleField(pane,function(t) return t:find("Faction: Alliance",1,true) end),
         "a Friend keeps the class color and faction saved before the move")

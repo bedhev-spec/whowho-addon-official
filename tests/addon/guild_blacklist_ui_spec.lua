@@ -18,7 +18,7 @@ local function fresh(preferences,viewport,locale)
     e.InCombatLockdown=function() return false end
     e.UnitFactionGroup=function() return "Alliance" end
     e.C_ClassColor={GetClassColor=function(token)
-        if token=="MAGE" then return {r=.2,g=.6,b=.9} end
+        if token=="MAGE" then return {r=.4,g=.8,b=1} end
     end}
     local menu
     e.Menu={ModifyMenu=function(tag,handler) if tag=="MENU_UNIT_PLAYER" then menu=handler end end}
@@ -445,7 +445,7 @@ do
     S.RefreshGuildBlacklist()
     assert(pane.children and visibleText(pane,"Bad||r Style"))
     local guildRow=assert(visibleText(pane,"Élodie Brisevent")):GetParent()
-    assert(guildRow.name.textColor[1]==.2 and visibleText(pane,"Lune Pâle").textColor[1]==p.colors.text[1])
+    assert(guildRow.name.textColor[1]==.4 and visibleText(pane,"Lune Pâle").textColor[1]==p.colors.text[1])
     assert(not guildRow.copyButton:IsVisible() and not guildRow.inviteButton:IsVisible()
         and guildRow.deleteButton:IsVisible() and guildRow.deleteButton:IsEnabled()
         and not guildRow.favoriteButton:IsVisible())
@@ -1028,7 +1028,7 @@ do
     assert(S.deleteDialog:IsShown() and #state.removes==0,"guild deletion is confirmed even with the skip setting")
     assert(S.deleteHeading:GetText():find("Alpha||r Stone|r for the guild?",1,true))
     assert(S.deleteMessage:GetText()=="Guildmates lose it when they next sync. Players on older WhoWho versions keep it.")
-    assert(S.deleteHeading:GetText():find("|cff33",1,true) and state.pulls==pulls+1)
+    assert(S.deleteHeading:GetText():find("|cff66",1,true) and state.pulls==pulls+1)
     S.deleteCancel:Click()
     assert(not S.deleteDialog:IsShown() and #state.removes==0 and #state.entries==3)
 
