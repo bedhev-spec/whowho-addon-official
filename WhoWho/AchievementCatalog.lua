@@ -39,7 +39,7 @@ section("classes", {
 section("friends", {
     {"friend.hello-stranger", "friend/hello-stranger", "Hello, Stranger!", "Add your first friend.", "friendCount", nil, 1},
     {"friend.small-world", "friend/small-world", "Small World", "Meet a friend again in another zone.", nil, nil, 1, "friendZones"},
-    {"friend.fellowship", "friend/fellowship", "The Fellowship", "Form a full group of friends.", nil, nil, 1, "groupRoster"},
+    {"friend.fellowship", "friend/fellowship", "The Fellowship", "Form a full group of friends.", "once", "friendGroup", 1},
     {"friend.booked-solid", "friend/booked-solid", "Booked Solid", "Have 25 friends.", "friendCount", nil, 25},
     {"friend.around-azeroth", "friend/around-azeroth", "Around Azeroth", "Meet friends in 5 different zones.", nil, nil, 5, "friendZones"},
     {"friend.what-are-the-odds", "friend/what-are-the-odds", "What Are the Odds?", "Meet the same friend in three zones in one day.", nil, nil, 1, "friendZones"},

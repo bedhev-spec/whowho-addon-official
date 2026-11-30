@@ -19,7 +19,7 @@ local FROZEN={
     "blacklist.everywhere","blacklist.most-wanted","blacklist.nothing-personal","blacklist.forgive",
     "blacklist.complicated","blacklist.fool-me-twice",
 }
-local PENDING={["friend.small-world"]=true,["friend.fellowship"]=true,["friend.around-azeroth"]=true,
+local PENDING={["friend.small-world"]=true,["friend.around-azeroth"]=true,
     ["friend.what-are-the-odds"]=true,["blacklist.nothing-personal"]=true}
 
 check(#FROZEN==34 and #C.list==34,"34 rows")
@@ -57,7 +57,7 @@ for i,row in ipairs(C.list) do
 end
 
 -- Pending rows: signal and target.
-local SIGNAL={["friend.small-world"]="friendZones",["friend.fellowship"]="groupRoster",["friend.around-azeroth"]="friendZones",
+local SIGNAL={["friend.small-world"]="friendZones",["friend.around-azeroth"]="friendZones",
     ["friend.what-are-the-odds"]="friendZones",["blacklist.nothing-personal"]="duels"}
 for id in pairs(PENDING) do
     check(C.byId[id].pending==SIGNAL[id],id.." signal "..SIGNAL[id])

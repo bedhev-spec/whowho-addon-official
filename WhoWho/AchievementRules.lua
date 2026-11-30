@@ -42,7 +42,7 @@ end
 
 local ROSTER = {roster=true}
 local ENCOUNTER = {encounter=true}
-local ONCE = {load=true, testBanner=true, testSound=true, palette=true, blacklistRemoved=true}
+local ONCE = {load=true, testBanner=true, testSound=true, palette=true, blacklistRemoved=true, friendGroup=true}
 
 -- Personal and guild progress never mix.
 local function scoped(fact, arg)

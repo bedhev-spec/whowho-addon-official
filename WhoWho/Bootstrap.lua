@@ -208,6 +208,7 @@ function P.Init()
             ledger.eachStored(region,function(fact) facts[#facts+1]=fact end)
         end
         P.Achievements.reportAll(facts)
+        A.friendGroup.install()
     end)
 end
 function P.Toggle()
