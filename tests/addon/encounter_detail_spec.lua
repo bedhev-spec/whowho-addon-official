@@ -65,6 +65,24 @@ do
     check(detailField(c,function(t) return t=="Mage · Horde · 1 encounter" end),"the meta line shows the learned class and faction")
 end
 
+-- A class learned after the faction repaints the meta line (the repaint key carries the class).
+do
+    local c=world({"First Person"},{100})
+    c.open()
+    assert(c.pane:Refresh(1))
+    local person=c.people[1]
+    local function observe(class)
+        assert(c.A.store.observeBlacklist(person.id,{region=3,name=person.fullName,guid=person.guid,class=class,faction="Horde",
+            source="Target",at=c.now}))
+        c.A.refresh()
+        c.pane:Refresh()
+    end
+    observe(nil)
+    check(detailField(c,function(t) return t=="Horde · 1 encounter" end),"the meta line shows the faction alone first")
+    observe("MAGE")
+    check(detailField(c,function(t) return t=="Mage · Horde · 1 encounter" end),"a later class repaints the meta line, faction unchanged")
+end
+
 -- Reasons are small chips, once, between the meta line and the history.
 for _,fr in ipairs({false,true}) do
     local c=world({})
