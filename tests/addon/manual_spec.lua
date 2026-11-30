@@ -467,11 +467,11 @@ do
     shell.settingsTabs.general:Click()
     local toggle=shell.skipDeleteConfirmation
     local _,x,y=toggle:GetPoint()
-    check(toggle:IsVisible() and not toggle:GetChecked() and toggle.state:GetText()=="Off","skip confirmation defaults Off")
+    check(toggle:IsVisible() and not toggle:GetChecked() and not toggle.selected,"skip confirmation defaults Off")
     check(x+toggle:GetWidth()<shell.settings:GetWidth() and -y+toggle:GetHeight()<shell.settings:GetHeight(),
         "delete toggle fits the minimum-width Settings panel")
     toggle:Click()
-    check(toggle:GetChecked() and toggle.state:GetText()=="On" and env.WhowhoPreviewDB.skipDeleteConfirmation==true,
+    check(toggle:GetChecked() and toggle.selected and env.WhowhoPreviewDB.skipDeleteConfirmation==true,
         "Skip delete confirmation saves the explicit opt-in")
     shell.nav.friend:Click()
     sim:fire(button,"OnMouseDown","LeftButton")

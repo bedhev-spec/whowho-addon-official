@@ -275,7 +275,7 @@ local function checkMuteSettings(addon,simulator,client,muteTitle,descriptions,t
                 assert(top(setting)>=bottom and top(setting)+setting:GetHeight()<=page:GetHeight()-8,
                     string.format("%s setting %d at scale %.2f starts at %d, previous ends at %d, content ends at %.0f",
                         muteTitle,i,scale,top(setting),bottom,page:GetHeight()))
-                assert(setting.state:IsVisible()==(scale<=0.7))
+                assert(setting.box:IsVisible())
                 if roomy then
                     assert(setting:GetHeight()>=50 and (i==1 or top(setting)-bottom>=4))
                 end
@@ -296,7 +296,7 @@ local function checkMuteSettings(addon,simulator,client,muteTitle,descriptions,t
     addon.GuildBlacklist.context=guildContext
     client.UIParent:SetSize(viewportWidth,viewportHeight)
     addon.SetScale(1)
-    assert(not controls[4].state:IsShown())
+    assert(controls[4].box:IsShown())
     simulator:fire(controls[4],"OnEnter")
     assert(client.GameTooltip:GetOwner()==controls[4] and client.GameTooltip:IsShown() and client.GameTooltip:GetText()==tip)
     simulator:fire(controls[4],"OnLeave")
@@ -304,9 +304,9 @@ local function checkMuteSettings(addon,simulator,client,muteTitle,descriptions,t
     controls[4]:Click()
     assert(controls[4]:GetChecked())
     addon.SetScale(0.5)
-    assert(controls[4]:GetChecked() and controls[4].state:IsVisible() and controls[4].state:GetText()==addon.L("On"))
+    assert(controls[4]:GetChecked() and controls[4].box:IsVisible() and controls[4].selected)
     controls[4]:Click()
-    assert(not controls[4]:GetChecked() and controls[4].state:IsVisible() and controls[4].state:GetText()==addon.L("Off"))
+    assert(not controls[4]:GetChecked() and controls[4].box:IsVisible() and not controls[4].selected)
 end
 checkMuteSettings(q,sim,env,"Masquage des messages",{
     {"Masquer par défaut les messages de la liste noire","Chuchoter, Dire et Crier. Priorité aux choix individuels."},

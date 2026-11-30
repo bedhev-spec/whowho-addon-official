@@ -19,8 +19,16 @@ local function scrollPage(parent)
     view:SetClipsChildren(true)
     local content=CreateFrame("Frame",nil,view)
     view:SetScrollChild(content)
+    -- Thin Ledger scrollbar, shown only while the page overflows; the wheel keeps it in sync.
+    local bar=CreateFrame("Slider",nil,parent)
+    bar:SetOrientation("VERTICAL"); bar:SetWidth(12)
+    bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
+    P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
+    bar:SetScript("OnValueChanged",function(_,value) view:SetVerticalScroll(value) end)
+    bar:Hide(); view.scrollbar=bar
     view:SetScript("OnMouseWheel",function(self,delta)
-        self:SetVerticalScroll(math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-32*delta)))
+        local offset=math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-32*delta))
+        self:SetVerticalScroll(offset); bar:SetValue(offset)
     end)
     return view,content
 end
@@ -31,6 +39,13 @@ local function arrangeScroll(view,content,width,viewHeight,bodyHeight)
     local limit=math.max(0,bodyHeight-viewHeight)
     view:EnableMouseWheel(limit>0)
     view:SetVerticalScroll(math.min(view:GetVerticalScroll(),limit))
+    local bar=view.scrollbar
+    bar:SetShown(limit>0)
+    if limit>0 then
+        bar:ClearAllPoints(); bar:SetPoint("TOPRIGHT",view,"TOPRIGHT",-6,0); bar:SetHeight(viewHeight)
+        bar:GetThumbTexture():SetSize(6,math.max(12,viewHeight*viewHeight/bodyHeight))
+        bar:SetMinMaxValues(0,limit); bar:SetValue(view:GetVerticalScroll())
+    end
 end
 
 local function paintSwatch(button)
@@ -143,32 +158,21 @@ function P.CreateSettings(window,S)
         surface:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
         P.SetPaletteFill(surface,C.raised)
         control:SetScript("OnEnter",function(self)
-            if self:IsEnabled() then P.SetPaletteFill(surface,C.hover) end
+            if self:IsEnabled() then P.SetPaletteFill(surface,C.hover); self.hovered=true; P.PaintChoice(self) end
         end)
-        local function clearHover() P.SetPaletteFill(surface,C.raised) end
+        local function clearHover() P.SetPaletteFill(surface,C.raised); control.hovered=false; P.PaintChoice(control) end
         control:SetScript("OnLeave",clearHover)
         control:SetScript("OnHide",clearHover)
         local heading=label(caption,"body",C.text,control)
         local help=label("","small",C.muted,control)
-        local checkBox=CreateFrame("Frame",nil,control)
-        checkBox:SetSize(20,20)
-        P.Paint(checkBox,C.controlTrack)
-        local inset=checkBox:CreateTexture(nil,"BACKGROUND",nil,1)
-        inset:SetPoint("TOPLEFT",1,-1); inset:SetPoint("BOTTOMRIGHT",-1,1); P.SetPaletteFill(inset,C.panel)
-        local mark=P.Glyph(checkBox,"online",16,C.teal); mark:SetPoint("CENTER")
-        control.state=label("Off","body",C.body,control); control.state:SetPoint("RIGHT",-14,0)
-        local offWidth=control.state:GetUnboundedStringWidth()
-        control.state:SetText(L("On"))
-        local stateWidth=math.max(22,math.ceil(math.max(offWidth,control.state:GetUnboundedStringWidth())))
+        control.label=heading
+        P.Choice(control,"check")
         local function sync(canToggle)
             canToggle=canToggle==true
-            local on=get()
-            control:SetChecked(canToggle and on)
-            checkBox:SetShown(canToggle)
-            mark:SetShown(canToggle and on)
-            control.state:SetShown(canToggle)
-            control.state:SetText(L(on and "On" or "Off"))
-            P.SetPaletteText(control.state,on and C.teal or C.body)
+            local on=canToggle and get()
+            control:SetChecked(on)
+            control.box:SetShown(canToggle)
+            P.SetChoice(control,on)
             local detail
             if canToggle then detail=description else detail=unavailable end
             help:SetText(detail and L(detail) or "")
@@ -184,7 +188,7 @@ function P.CreateSettings(window,S)
         end)
         control:SetEnabled(available)
         sync(available)
-        return {control=control,heading=heading,help=help,checkBox=checkBox,stateWidth=stateWidth}
+        return {control=control,heading=heading,help=help}
     end
 
     local function arrangeSlider(x,caption,control,percent,y,limit,maxWidth)
@@ -202,11 +206,7 @@ function P.CreateSettings(window,S)
 
     local function arrangeToggle(x,content,row,y,layout)
         layout=layout or defaultRow
-        local showState=not layout.compact or content>=450
-        local textWidth=content-(showState and 74+row.stateWidth or 54)
-        row.checkBox:ClearAllPoints()
-        row.checkBox:SetPoint("RIGHT",showState and -26-row.stateWidth or -14,0)
-        row.control.state:SetShown(row.checkBox:IsShown() and showState)
+        local textWidth=content-54
         row.heading:SetWidth(textWidth); row.heading:SetWordWrap(true)
         row.help:SetWidth(textWidth); row.help:SetWordWrap(true)
         local headingHeight=math.ceil(row.heading:GetStringHeight())
@@ -217,6 +217,9 @@ function P.CreateSettings(window,S)
         local height=math.max(minHeight,textHeight+2*layout.padding)
         local headingY=(layout.center or not hasHelp) and math.floor((height-textHeight)/2) or layout.padding
         position(row.control,x,y); row.control:SetSize(content,height)
+        -- Whole-pixel y: a centred anchor lands on a half pixel in odd-height rows.
+        row.control.box:ClearAllPoints()
+        row.control.box:SetPoint("TOPRIGHT",row.control,"TOPRIGHT",-14,-math.floor((height-row.control.box:GetHeight())/2))
         position(row.heading,14,headingY)
         position(row.help,14,headingY+helpOffset)
         return y+height
@@ -235,19 +238,12 @@ function P.CreateSettings(window,S)
         return control
     end
 
-    -- Test sound button with the play mark; earns the testSound fact only when the sound played.
+    -- Flat Test sound button; earns the testSound fact only when the sound played.
     local function testSoundButton(parent,channel,available)
-        local button=P.Button(parent,L("Test sound"),108,32,function()
+        local button=P.Button(parent,L("Test sound"),1,32,function()
             if channel.preview() then report("testSound") end
-        end,"action")
-        local playMark=button:CreateTexture(nil,"ARTWORK")
-        playMark:SetSize(12,12); playMark:SetTexture(P.media.."LedgerPlay.tga","CLAMP","CLAMP","LINEAR")
-        playMark:SetVertexColor(unpack(available and C.body or C.disabled))
-        button.label:ClearAllPoints()
-        button.label:SetPoint("CENTER",8,0)
-        playMark:SetPoint("RIGHT",button.label,"LEFT",-6,0)
-        button.label:SetTextColor(unpack(available and C.body or C.disabled))
-        button:SetWidth(math.max(108,math.ceil(button.label:GetUnboundedStringWidth())+16))
+        end)
+        P.RoundButton(button)
         P.SetEnabled(button,available)
         return button
     end

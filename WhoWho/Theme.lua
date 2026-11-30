@@ -549,7 +549,7 @@ end
 function P.PaintChoice(button)
     local enabled=button:IsEnabled()
     local active=enabled and button.hovered
-    button.background:SetColorTexture(unpack(C.clear))
+    if button.background then button.background:SetColorTexture(unpack(C.clear)) end
     button.label:SetTextColor(unpack(active and C.text or enabled and C.body or C.muted))
     local box=button.box
     if not box then return end
