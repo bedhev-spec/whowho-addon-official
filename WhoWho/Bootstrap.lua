@@ -153,6 +153,8 @@ function P.Init()
         P.db.tooltipMembership=old.tooltipMembership~=false
         P.manual.alertSound.setVolume(old.alertSoundVolume==nil and 100 or old.alertSoundVolume)
         P.manual.alertSound.setEnabled(old.alertSoundEnabled==nil or old.alertSoundEnabled==true)
+        P.manual.achievementSound.setVolume(old.achievementSoundVolume==nil and 100 or old.achievementSoundVolume)
+        P.manual.achievementSound.setEnabled(old.achievementSoundEnabled==nil or old.achievementSoundEnabled==true)
         P.manual.batchRefresh.restore(old.refreshReadyAt)
         P.manual.init()
         P.manual.encounterLedger.init(WhowhoEncounterDB)
