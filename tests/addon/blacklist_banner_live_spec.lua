@@ -14,30 +14,30 @@ do
     local _,_,_,x,y=frame:GetPoint()
     local update=frame:GetScript("OnUpdate")
     update(frame,1.99)
-    check(frame.character:GetText()=="Chromie" and not frame.more:IsShown() and frame.content:GetScale()==1,
+    check(frame.character:GetText()=="Chromie" and not frame.more:IsShown() and frame.content:GetScale()==1.1,
         "the test starts with the original single-player sample")
     update(frame,.19)
     local _,_,_,groupX,groupY=frame:GetPoint()
     check(frame.more:IsShown() and frame.more:GetText()=="+1 other nearby" and frame.more.SetAlphaArgs[1]>.45
-        and frame.more.SetAlphaArgs[1]<.55 and math.abs(frame.content:GetScale()-1.10)<.0001
+        and frame.more.SetAlphaArgs[1]<.55 and math.abs(frame.content:GetScale()-1.1*(484-100)/341)<.0001
         and frame:GetScale()==1 and x==50 and y==-100 and x==groupX and y==groupY,
         "the count fades in as the banner reaches a 10% pulse centered on its saved anchor")
     check(frame.character:GetText()=="Chromie" and frame.reasons:GetText()=="Griefing · Ninja looting"
         and not frame.content.SetAlphaArgs and frame.SetAlphaArgs[1]==1,
         "the primary name and reasons remain fully readable while the count appears")
     update(frame,.19)
-    check(frame.content:GetScale()==1 and frame.more.SetAlphaArgs[1]==1 and sounds==1,
+    check(frame.content:GetScale()==1.1 and frame.more.SetAlphaArgs[1]==1 and sounds==1,
         "the test group settles at full opacity without a second cue")
     B.hideTest()
     update(frame,1)
-    check(not frame:IsShown() and not frame.transition and frame.content:GetScale()==1,
+    check(not frame:IsShown() and not frame.transition and frame.content:GetScale()==1.1,
         "a stale test timer cannot animate after dismissal")
     B.toggleTest()
     local reopen=frame:GetScript("OnUpdate")
     reopen(frame,2.06)
     B.hideTest()
     reopen(frame,.18)
-    check(not frame.more:IsVisible() and frame.content:GetScale()==1 and not frame.transition,
+    check(not frame.more:IsVisible() and frame.content:GetScale()==1.1 and not frame.transition,
         "dismissing mid-transition cancels the pulse and count reveal")
     B.toggleTest()
     check(frame:IsShown() and not frame.more:IsShown() and sounds==3,
@@ -64,21 +64,21 @@ do
     e.UIParent.GetCenter=function() return 242,400 end
     s:fire(frame,"OnDragStart")
     update(frame,1)
-    check(frame.moving and frame.content:GetScale()==1 and frame.transition==change and change.age==age,
+    check(frame.moving and frame.content:GetScale()==1.1 and frame.transition==change and change.age==age,
         "dragging restores full-size bounds and pauses the active pulse")
     s:fire(frame,"OnDragStop")
     update(frame,0)
     local _,_,_,x,y=frame:GetPoint()
     local scale=frame.content:GetScale()
-    check(p.db.bannerPosition.x==198 and p.db.bannerPosition.y==140 and x==79 and y==140
-        and frame:GetWidth()==310 and scale>1 and scale<1.10
+    check(p.db.bannerPosition.x==198 and p.db.bannerPosition.y==140 and x==63.5 and y==140
+        and frame:GetWidth()==341 and scale>1.1 and scale<1.265
         and math.abs(x+frame.content:GetWidth()*scale/2-e.UIParent:GetWidth()/2)<.0001,
         "a near-edge drag keeps the saved position and caps the resumed pulse at the viewport")
     update(frame,.09)
-    check(frame.content:GetScale()>1 and frame.content:GetScale()<scale,
+    check(frame.content:GetScale()>1.1 and frame.content:GetScale()<scale,
         "the constrained pulse eases away from its reduced peak")
     update(frame,.10)
-    check(frame.content:GetScale()==1 and not frame.transition,"the constrained pulse settles at the original scale")
+    check(frame.content:GetScale()==1.1 and not frame.transition,"the constrained pulse settles at the original scale")
     B.hideTest()
     B.toggleTest()
     update=frame:GetScript("OnUpdate")
@@ -91,7 +91,7 @@ do
     end
     B.resize()
     update(frame,.1)
-    check(not frame:IsShown() and not frame.transition and frame.content:GetScale()==1,
+    check(not frame:IsShown() and not frame.transition and frame.content:GetScale()==1.1,
         "a banner hidden during resize cannot reapply its old pulse")
 end
 
@@ -120,10 +120,10 @@ do
     s:tick(.18)
     check(live.character:GetText()==first.fullName and live.reasons:GetText()=="Griefing" and live.more:GetText()=="+1 other nearby"
         and live.more.SetAlphaArgs[1]>.45 and live.more.SetAlphaArgs[1]<.55 and not live.content.SetAlphaArgs
-        and math.abs(live.content:GetScale()-1.10)<.0001 and live:GetScale()==1,
+        and math.abs(live.content:GetScale()-1.265)<.0001 and live:GetScale()==1,
         "the live 10% pulse and count fade keep primary text fully readable")
     s:tick(.19)
-    check(live.content:GetScale()==1 and live.more.SetAlphaArgs[1]==1 and not live.transition,
+    check(live.content:GetScale()==1.1 and live.more.SetAlphaArgs[1]==1 and not live.transition,
         "live motion settles without repeating")
 
     local episodes=A.encounterLedger.snapshot(3,101).Now
@@ -185,7 +185,7 @@ do
     check(live.more:GetText()=="+2 others nearby" and live.transition==pulse and live.more.SetAlphaArgs[1]>.9,
         "a new arrival retargets the visible count and continues the same easing")
     s:tick(.06)
-    check(live.more:GetText()=="+2 others nearby" and not live.transition and live.content:GetScale()==1,
+    check(live.more:GetText()=="+2 others nearby" and not live.transition and live.content:GetScale()==1.1,
         "the existing pulse settles with the newest count")
 end
 
@@ -236,7 +236,7 @@ for _,interruption in ipairs({"new-target","test","instance","render-reentry","a
             s:event("ZONE_CHANGED_NEW_AREA")
         end
         s:tick(.1)
-        check(not live:IsShown() and not live.more:IsVisible() and not live.transition and live.content:GetScale()==1,
+        check(not live:IsShown() and not live.more:IsVisible() and not live.transition and live.content:GetScale()==1.1,
             "a live motion cancelled by "..interruption.." cannot swap or pulse later")
     end
 end

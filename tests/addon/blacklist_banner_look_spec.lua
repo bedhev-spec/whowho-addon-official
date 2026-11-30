@@ -41,8 +41,8 @@ do
     frame.reasons:SetText("Griefing, Ninja looting, Harassment, Boosting, Scamming and more")
     B.resize()
     local height=24+frame.character:GetHeight()+6+frame.reasons:GetHeight()
-    check(frame:GetHeight()==height and height>80 and frame.character:GetWidth()==frame:GetWidth()-48
-        and frame.reasons:GetWidth()==frame:GetWidth()-48,"long wrapped text grows the banner by 24 + name + 6 + reasons, inset clear of the rim")
+    check(frame:GetHeight()==height*11/10 and height>80 and frame.character:GetWidth()==frame.content:GetWidth()-48
+        and frame.reasons:GetWidth()==frame.content:GetWidth()-48,"long wrapped text grows the banner by 24 + name + 6 + reasons, inset clear of the rim")
     B.hideTest()
 end
 
@@ -50,12 +50,12 @@ do
     local p,_,e=fresh()
     p.BlacklistBanner.toggleTest()
     local frame=e.WhowhoBlacklistTestBanner
-    check(24+frame.character:GetHeight()+6+frame.reasons:GetHeight()<80 and frame:GetHeight()==80,
+    check(24+frame.character:GetHeight()+6+frame.reasons:GetHeight()<80 and frame:GetHeight()==88 and frame.content:GetHeight()==80,
         "short text keeps the banner at exactly 80 px")
     frame:GetScript("OnUpdate")(frame,2.4)
     local text=24+frame.character:GetHeight()+6+frame.reasons:GetHeight()
     local height=text+6+frame.more:GetHeight()
-    check(frame.groupProgress==1 and height>80 and frame:GetHeight()==height,
+    check(frame.groupProgress==1 and height>80 and frame:GetHeight()==height*11/10,
         "the shown count line adds 6 + its height to the banner")
     check(frame.more:GetText()=="+1 other nearby","one waiting player reads singular")
 end
@@ -68,6 +68,42 @@ do
         s:tick(.4)
     end
     check(live.more:GetText()=="+2 others nearby","several waiting players read plural")
+end
+
+do
+    local p,_,e=fresh()
+    local B=p.BlacklistBanner
+    B.toggleTest()
+    local frame=e.WhowhoBlacklistTestBanner
+    check(frame:GetWidth()==341 and frame:GetHeight()==88 and frame.content:GetScale()==1.1
+        and frame.content:GetWidth()==310 and frame.content:GetHeight()==80,
+        "the banner rests at 110 % of 310 x 80 and its input frame has the final size")
+    frame:GetScript("OnUpdate")(frame,2.18)
+    check(math.abs(frame.content:GetScale()-1.1*1.15)<.0001,"the pulse peaks at 115 % of the new size")
+    B.hideTest()
+    e.UIParent:SetSize(360,800)
+    B.resize()
+    B.toggleTest()
+    frame=e.WhowhoBlacklistTestBanner
+    frame:GetScript("OnUpdate")(frame,2.18)
+    check(frame:GetWidth()==341 and math.abs(frame.content:GetScale()-1.1*360/341)<.0001,
+        "near a screen edge the pulse is limited to the viewport")
+    B.hideTest()
+    e.UIParent:SetSize(484,800)
+    B.resize()
+    p.db.bannerPosition={x=900,y=0}
+    B.toggleTest()
+    local _,_,_,x=e.WhowhoBlacklistTestBanner:GetPoint()
+    check(x==(484-341)/2-8,"a saved position beyond the screen is pulled back for the larger banner")
+    B.hideTest()
+end
+
+do
+    local p,_,e=fresh()
+    local sample=p.BlacklistBanner.createPreview(e.UIParent)
+    check(sample:SizeForWidth(341)==88 and sample:GetWidth()==341 and sample.content:GetScale()==1.1
+        and sample:SizeForWidth(200)>=88 and sample:GetWidth()==200,
+        "the Settings sample uses the new size and shrinks to fit a narrow pane")
 end
 
 print("RESULT blacklist-banner look simulated "..T.count().." passed")

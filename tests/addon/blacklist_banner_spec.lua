@@ -308,7 +308,7 @@ do
         "staging a count never calls widget hooks while it owns the eligible queue")
     s:tick(.18)
     check(hooks==1 and not live:IsShown() and not live.more:IsShown()
-        and not live.transition and live.content:GetScale()==1,
+        and not live.transition and live.content:GetScale()==1.1,
         "leaving the world from a count text hook stops the old paint immediately")
 end
 

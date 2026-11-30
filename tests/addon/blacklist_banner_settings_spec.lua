@@ -76,7 +76,7 @@ do
     local position=p.db.bannerPosition
     check(position.x==198 and position.y==-140 and not test.moving,"drag release saves a center-relative position")
     local _,_,_,clampedX,clampedY=test:GetPoint()
-    check(clampedX==79 and clampedY==-140,"saved position is clamped to the viewport")
+    check(clampedX==63.5 and clampedY==-140,"saved position is clamped to the viewport")
     s:fire(test,"OnDragStart")
     button:Click()
     check(not test.moving and p.db.bannerPosition==position,"hiding the test cancels an unfinished drag")
@@ -333,7 +333,7 @@ do
         e.UIParent:SetSize(bounds[1],bounds[2])
         p.Shell.Layout()
         local title=assert(visibleField(pane,function(t) return t=="Alert preview" end))
-        local sample=assert(visibleField(title:GetParent(),function(t) return t=="Chromie" end)):GetParent()
+        local sample=assert(visibleField(title:GetParent(),function(t) return t=="Chromie" end)):GetParent():GetParent()
         local _,_,_,_,sampleY=sample:GetPoint()
         local _,_,titleY=title:GetPoint()
         local _,relative,anchor,_,gap=sample.reasons:GetPoint()
@@ -368,7 +368,7 @@ do
     local S,B=p.Shell,p.BlacklistBanner
     S.SetSection("settings")
     local slider,percent=S.bannerOpacitySlider,S.bannerOpacityLabel
-    local sample=assert(visibleField(S.settings,function(t) return t=="Chromie" end)):GetParent()
+    local sample=assert(visibleField(S.settings,function(t) return t=="Chromie" end)):GetParent():GetParent()
     B.showLive("Example Person","Griefing")
     local live=e.WhowhoBlacklistLiveBanner
     local first,last=table.unpack(slider.SetMinMaxValuesArgs)
@@ -429,7 +429,7 @@ do
     reloaded.Toggle()
     local restored=reloaded.Shell
     restored.SetSection("settings")
-    local restoredSample=assert(visibleField(restored.settings,function(t) return t=="Chromie" end)):GetParent()
+    local restoredSample=assert(visibleField(restored.settings,function(t) return t=="Chromie" end)):GetParent():GetParent()
     check(reloaded.db.bannerOpacity==85 and reloaded.db.interfaceColor=="forestGreen"
         and restored.bannerOpacitySlider:GetValue()==85 and restored.bannerOpacityLabel:GetText()=="85%"
         and adjusted(restoredSample,.85) and restoredSample.interior.desaturated,
@@ -511,7 +511,7 @@ do
     end
     S.SetSection("settings")
     check(previewName()=="Chromie","the preview starts with the neutral name while the faction is unreadable")
-    local sample=assert(visibleField(S.settings,function(t) return t=="Chromie" end)):GetParent()
+    local sample=assert(visibleField(S.settings,function(t) return t=="Chromie" end)):GetParent():GetParent()
     local sizings,size=0,sample.SizeForWidth
     sample.SizeForWidth=function(...) sizings=sizings+1; return size(...) end
     faction="Horde"

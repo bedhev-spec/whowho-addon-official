@@ -263,18 +263,18 @@ do
     check(not live.moving and position and position.x==198 and position.y==-140,
         "releasing a live drag saves the same center-relative position as the test banner")
     local _,_,_,liveX,liveY=live:GetPoint()
-    check(liveX==79 and liveY==-140,"the dragged live banner settles at the clamped position")
+    check(liveX==63.5 and liveY==-140,"the dragged live banner settles at the clamped position")
     s:tick(9)
     check(not shown(live) and live.EnableMouseArgs[1]==false,"a hidden live banner releases the mouse")
     p.BlacklistBanner.toggleTest()
     local test=e.WhowhoBlacklistTestBanner
     local _,_,_,testX,testY=test:GetPoint()
-    check(shown(test) and testX==79 and testY==-140,"the test banner opens where the live banner was dropped")
+    check(shown(test) and testX==63.5 and testY==-140,"the test banner opens where the live banner was dropped")
     p.BlacklistBanner.hideTest()
     s:set("target",nil,nil,true)
     s:set("target","Second Person","second",true)
     local _,_,_,againX,againY=live:GetPoint()
-    check(shown(live) and againX==79 and againY==-140,"a new live banner keeps the saved position")
+    check(shown(live) and againX==63.5 and againY==-140,"a new live banner keeps the saved position")
 
     p,s,e,live,control=setup()
     control(true)
