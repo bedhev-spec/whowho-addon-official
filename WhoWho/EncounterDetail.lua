@@ -97,8 +97,8 @@ function D.Create(pane,copyRecord)
         local w=view:GetWidth()
         name:SetText((row.name:gsub("|","||")))
         local nameWidth=w-copy:GetWidth()-6
-        -- Client-measured: caps start at the line top, baseline ~0.77 em below it. The icon art ends 4 px
-        -- above the button bottom and sits on the baseline. If that needs y<0, the name moves down instead.
+        -- The 0.77 em baseline and the 4 px art offset were calibrated together in-game (rc.37, 22 px) to put
+        -- the icon art on the baseline; only their difference matters. If y<0, the name moves down instead.
         local _,fontSize=name:GetFont()
         local copyY=math.floor(fontSize*0.77+0.5)-(copy:GetHeight()-4)
         local shift=math.max(0,-copyY)

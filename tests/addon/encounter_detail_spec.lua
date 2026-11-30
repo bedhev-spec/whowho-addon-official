@@ -202,6 +202,11 @@ for _,fr in ipairs({false,true}) do
         local _,_,metaTop=meta:GetPoint()
         check(-metaTop>=-nameTop+name:GetHeight() and -metaTop>=-copyTop+copy:GetHeight(),
             case[1]..(fr and " FR" or " EN")..": the name and button stay clear of the meta line")
+        if case[1]=="single" then
+            check(-metaTop==36,case[1]..(fr and " FR" or " EN")..": the meta line top is 36, got "..-metaTop)
+            local _,left=copy:GetPoint()
+            check(left==math.ceil(name:GetUnboundedStringWidth())+6,case[1]..(fr and " FR" or " EN")..": Copy sits 6 px after the name")
+        end
     end
 end
 
