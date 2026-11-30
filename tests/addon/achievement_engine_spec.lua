@@ -242,6 +242,20 @@ do
     check(E.listen(function() end)==true,"listen works again outside the loop")
 end
 
+-- A refused init with no table to keep gives back nil and does not throw.
+do
+    local _,E,_,_,_,got=boot()
+    local bare={}
+    E.listen(function(id)
+        got[#got+1]=id
+        bare[#bare+1]={pcall(E.init,nil)}
+        bare[#bare+1]={pcall(E.init,5)}
+    end)
+    E.report(fact("load"))
+    check(#bare==2 and bare[1][1]==true and bare[1][2]==nil and bare[2][1]==true and bare[2][2]==nil,
+        "a refused init without options returns nil and does not throw")
+end
+
 -- init rebinds everything: a later init with an unusable save leaves the engine off.
 do
     local _,E,saved,_,store,got=boot()
