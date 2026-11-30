@@ -131,12 +131,11 @@ local function showDeleteError(issue)
 end
 -- Title format (one %s for the name), body and confirm label for each list.
 local function deleteCopy(membership)
-    if membership=="guildBlacklist" then
-        return L("Delete %s for the guild?"),L("Guildmates lose it when they next sync. Players on older WhoWho versions keep it."),L("Delete for guild")
-    elseif membership=="blacklist" then
-        return L("Delete %s?"),L("Removes this entry from your Personal Blacklist. Its past encounters stay in Encounters for up to 30 days, without reasons."),L("Delete entry")
-    end
-    return L("Delete %s?"),L("Removes this friend from your list."),L("Delete entry")
+    local body
+    if membership=="guildBlacklist" then body=L("Removed for the whole guild.")
+    elseif membership=="blacklist" then body=L("Its encounters stay for 30 days.")
+    else body=L("Removed from your friends list.") end
+    return L("Delete %s?"),body,L("Delete")
 end
 local function showDeleteDialog(record, target, issue)
     S.deleteTarget=target
@@ -1041,7 +1040,7 @@ function S.Create()
         S.deleteError=P.Label(S.deleteDialog,"","action",C.warning); S.deleteError:SetSize(336,25); S.deleteError:SetJustifyH("CENTER"); S.deleteError:SetWordWrap(true)
         S.deleteDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
         S.deleteDialog:SetScript("OnHide",function() S.deleteTarget=nil; if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end)
-        S.deleteConfirm=P.Button(S.deleteDialog,L("Delete entry"),100,34,function()
+        S.deleteConfirm=P.Button(S.deleteDialog,L("Delete"),100,34,function()
             local target=S.deleteTarget; if not target or deleteBusy then return end
             S.deleteTarget=nil
             P.SetEnabled(S.deleteConfirm,false)

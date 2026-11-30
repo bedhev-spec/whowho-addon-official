@@ -250,8 +250,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local ari=friend(p,"Al Bo")
     S.Select(ari); S.rows[1].deleteButton:Click()
     check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Al Bo ?" or "Delete Al Bo?"),locale.." Friends title: "..S.deleteHeading:GetText())
-    check(S.deleteMessage:GetText()==(fr and "Retire cet ami de votre liste." or "Removes this friend from your list."),locale.." Friends body")
-    check(S.deleteConfirm.label:GetText()==(fr and "Supprimer l'entrée" or "Delete entry"),locale.." Friends button")
+    check(S.deleteMessage:GetText()==(fr and "Retiré de votre liste d'amis." or "Removed from your friends list."),locale.." Friends body")
+    check(S.deleteConfirm.label:GetText()==(fr and "Supprimer" or "Delete"),locale.." Friends button")
     check(S.deleteHeading:GetHeight()==24 and S.deleteDialog:GetHeight()==160,locale.." a short title keeps the one-line dialog")
     local oneLine=S.deleteDialog:GetHeight()
     S.deleteCancel:Click()
@@ -268,9 +268,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
     A.refresh(); S.Refresh()
     S.rows[1].deleteButton:Click()
     check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Bo Blocked ?" or "Delete Bo Blocked?"),locale.." Personal title")
-    check(S.deleteMessage:GetText()==(fr and "Retire cette entrée de votre liste noire personnelle. Ses rencontres passées restent dans Rencontres jusqu'à 30 jours, sans les motifs."
-        or "Removes this entry from your Personal Blacklist. Its past encounters stay in Encounters for up to 30 days, without reasons."),locale.." Personal body")
-    check(S.deleteConfirm.label:GetText()==(fr and "Supprimer l'entrée" or "Delete entry"),locale.." Personal button")
+    check(S.deleteMessage:GetText()==(fr and "Ses rencontres restent 30 jours." or "Its encounters stay for 30 days."),locale.." Personal body")
+    check(S.deleteConfirm.label:GetText()==(fr and "Supprimer" or "Delete"),locale.." Personal button")
     check(S.deleteConfirm:GetWidth()>=S.deleteConfirm.label:GetStringWidth()+32 and S.deleteConfirm:IsShown(),locale.." the confirm button fits its label")
     S.deleteCancel:Click()
 end

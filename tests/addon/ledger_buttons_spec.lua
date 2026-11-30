@@ -271,7 +271,7 @@ do
     FS.rows[1].deleteButton:Click()
     local confirm,cancel=FS.deleteConfirm,FS.deleteCancel
     local want=math.ceil(confirm.label:GetUnboundedStringWidth())+32
-    check(confirm.label:GetText()==fp.L("Delete entry") and confirm.label:GetText()~="Delete entry",
+    check(confirm.label:GetText()=="Supprimer",
         "French Delete shows the localized label, got "..tostring(confirm.label:GetText()))
     check(confirm:GetWidth()>=100 and confirm:GetWidth()==math.max(100,want) and confirm:GetWidth()>100,
         "French Delete grows past its 100 px minimum to label + 32, got "..confirm:GetWidth())

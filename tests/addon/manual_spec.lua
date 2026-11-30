@@ -132,13 +132,13 @@ S.rows[1].deleteButton:Click(); check(S.deleteDialog:IsShown(),"confirmation ope
 local function escape(r,g,b) return ("|cff%02x%02x%02x"):format(math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5)) end
 local neutral=escape(p.colors.text[1],p.colors.text[2],p.colors.text[3])
 check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?" and S.deleteHeading.justifyH=="CENTER" and S.deleteHeading.fontStyle[2]==16 and S.deleteHeading:GetWidth()==284 and S.deleteHeading:GetHeight()==24, "centered one-line delete heading has room before close")
-check(S.deleteMessage:GetText()=="Removes this entry from your Personal Blacklist. Its past encounters stay in Encounters for up to 30 days, without reasons." and S.deleteMessage.justifyH=="CENTER", "the Personal Blacklist body says what stays")
+check(S.deleteMessage:GetText()=="Its encounters stay for 30 days." and S.deleteMessage.justifyH=="CENTER", "the Personal Blacklist body says what stays")
 local _,nameX,nameY=S.deleteMessage:GetPoint()
 check(S.deleteMessage.fontStyle[2]<S.deleteHeading.fontStyle[2] and S.deleteMessage.justifyV=="MIDDLE" and nameX==0 and nameY==-52 and S.deleteMessage:GetHeight()>=48, "body sits under the heading and above the actions")
 check(S.deleteMessage.textColor[1]==p.colors.muted[1],"the body is muted")
 check(S.deleteDialog:GetWidth()==384 and S.deleteDialog:GetHeight()==112+S.deleteMessage:GetHeight(), "compact confirmation dimensions")
 local cancelPoint,cancelX,cancelY=S.deleteCancel:GetPoint(); local deletePoint,deleteX,deleteY=S.deleteConfirm:GetPoint()
-check(S.deleteConfirm.label:GetText()=="Delete entry" and S.deleteConfirm:GetWidth()>=100 and deleteX==56 and cancelX==-(S.deleteConfirm:GetWidth()+12)/2, "the confirm button names the entry")
+check(S.deleteConfirm.label:GetText()=="Delete" and S.deleteConfirm:GetWidth()>=100 and deleteX==56 and cancelX==-(S.deleteConfirm:GetWidth()+12)/2, "the confirm button names the entry")
 check(cancelPoint=="BOTTOM" and deletePoint=="BOTTOM" and cancelY==deleteY and S.deleteCancel:GetWidth()==100, "confirmation actions centered as a group with full targets")
 s:fire(S.deleteConfirm,"OnEnter")
 check(S.deleteConfirm.rounded=="primary" and not S.deleteConfirm.skin:IsShown()
@@ -161,7 +161,7 @@ S.rows[1].deleteButton:Click(); S.deleteDialog:Hide(); check(e.WhowhoAddressBook
 S.rows[1].deleteButton:Click(); S.deleteTarget.fullName="Changed Name"; S.deleteConfirm:Click()
 check(not S.deleteConfirm:IsEnabled() and e.WhowhoAddressBookDB.regions[3][id]~=nil,"failed confirmation disables retry and preserves record")
 local _,errorX,errorY=S.deleteError:GetPoint()
-check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?" and S.deleteDialog:GetHeight()==137+S.deleteMessage:GetHeight() and errorX==0 and errorY==-(55+S.deleteMessage:GetHeight()) and S.deleteMessage:GetText()=="Removes this entry from your Personal Blacklist. Its past encounters stay in Encounters for up to 30 days, without reasons.", "failure has separate room for heading, body, message and actions")
+check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?" and S.deleteDialog:GetHeight()==137+S.deleteMessage:GetHeight() and errorX==0 and errorY==-(55+S.deleteMessage:GetHeight()) and S.deleteMessage:GetText()=="Its encounters stay for 30 days.", "failure has separate room for heading, body, message and actions")
 check(S.deleteError.textColor[1]==p.colors.warning[1] and S.deleteError.fontStyle[1]:find("SemiBold",1,true)~=nil
     and not S.deleteConfirm:IsEnabled() and S.deleteConfirm.flatEdge[1].vertexColor[1]==p.colors.line[1] and S.deleteConfirm.flatFill.vertexColor[4]==0
     and S.deleteConfirm.label.textColor[1]==p.colors.muted[1], "failure copy uses warm gold and keeps the destructive action visibly disabled")
