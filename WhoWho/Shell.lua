@@ -444,7 +444,7 @@ function S.Refresh(resetSelectionScroll)
         rows.Bind(row,record,S.section,S.selectedId,available,inviteIssue,muted)
     end
     local total,all=#S.filtered,pageCount(records)
-    S.count:SetText(countText(total,visibleRows,false,false,all))
+    S.count:SetText(countText(total,visibleRows,false,guild,all))
     local _,compactCount=S.ArrangeRoster(S.count:GetStringWidth())
     S.ArrangeFavoriteRows(favoriteCount,visibleRows)
     for _,row in ipairs(S.rows) do
