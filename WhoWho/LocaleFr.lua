@@ -105,7 +105,6 @@ WhowhoPreview.localeFr = {
     ["Saved to your Blacklist. Guild sharing unavailable."] = "Entrée ajoutée. Partage en guilde indisponible.",
     ["Blacklisted"] = "Sur liste noire",
     ["Make friend"] = "Vers les amis",
-    ["Move"] = "Déplacer",
     ["Personal note"] = "Note personnelle",
     ["No role"] = "Aucun rôle",
     ["No note"] = "Aucune note",
