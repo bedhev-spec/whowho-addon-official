@@ -114,6 +114,7 @@ function P.CreateSettings(window,S)
             pages[id]:SetShown(button.selected)
         end
         if key=="general" and pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
+        if key=="alerts" and pane.RefreshAlerts then pane:RefreshAlerts() end
     end
     for _,tab in ipairs(tabs) do
         local key,caption=unpack(tab)
@@ -391,6 +392,7 @@ function P.CreateSettings(window,S)
             cancelled=false
             syncBannerButton()
             if pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
+            if pane.RefreshAlerts then pane:RefreshAlerts() end
         end)
         ui.colorTitle=label("Interface color","section",nil,general)
         S.interfaceColorChoices={}
@@ -462,6 +464,12 @@ function P.CreateSettings(window,S)
     end
 
     local alertsUi,friendsUi,generalUi=buildAlerts(),buildFriends(),buildGeneral()
+
+    -- Re-reads the sample name, then re-sizes through the usual layout.
+    function pane:RefreshAlerts()
+        B.refreshPreview(alertsUi.sample)
+        if self:GetWidth()>0 then self:Arrange(self:GetWidth()) end
+    end
 
     local function arrangeAlerts(ui,x,content,right,width,groupY,rowY,viewHeight)
         local splitPreview=width>=780

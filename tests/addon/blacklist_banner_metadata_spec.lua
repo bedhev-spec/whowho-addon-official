@@ -55,7 +55,7 @@ do
         "Blacklist restores color and faction without retargeting after reload")
     local shell=restored.Shell
     restoredRow.deleteButton:Click()
-    check(shell.deleteDialog:IsShown() and shell.deleteMessage.textColor[1]==.4,
+    check(shell.deleteDialog:IsShown() and shell.deleteHeading:GetText():find("|cff66",1,true),
         "the delete confirmation also restores the exact saved class color")
     shell.deleteCancel:Click()
     shell.SetSection("encounters")

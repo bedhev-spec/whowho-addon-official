@@ -1,4 +1,4 @@
--- Amber marks only a failure or refusal; success and progress text in the refresh status and footer stay muted.
+-- Amber marks only a failure or refusal; success, progress and a check that found nothing stay muted.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local checks=0
@@ -115,13 +115,20 @@ do
     combat=false
     check(#invites==1 and S.footer:GetText()~="" and colored(S.footer,p.colors.warning),"a refused invitation is amber")
 
-    -- Check status: an observed target is muted, a mismatch is amber.
+    -- Check status: an observed target and a check that found nothing are muted, an identity conflict is amber.
     units.target={name="Ari North",guid="ari"}
     S.checkStatus:Click()
-    check(S.footer:GetText()=="Target observed." and colored(S.footer,p.colors.muted),"an observed target is muted")
+    check(S.footer:GetText()=="You targeted them." and colored(S.footer,p.colors.muted),"an observed target is muted")
     units.target={name="Other North",guid="other"}
     S.checkStatus:Click()
-    check(S.footer:GetText()~="Target observed." and colored(S.footer,p.colors.warning),"a failed check is amber: "..S.footer:GetText())
+    local record=S.selected
+    check(S.footer:GetText()~="You targeted them." and colored(S.footer,p.colors.muted),"a check that found nothing is muted: "..S.footer:GetText())
+    check(record.attemptWarning==true and S.detail.attempt:GetText()=="Not checked" and colored(S.detail.attempt,p.colors.body),
+        "a check that found nothing is not amber in the detail")
+    units.target={name="Ari North",guid="other"}
+    S.checkStatus:Click()
+    check(S.footer:GetText()=="Identity conflict. Nothing was saved." and colored(S.footer,p.colors.warning),"an identity conflict is amber: "..S.footer:GetText())
+    check(colored(S.detail.attempt,p.colors.warning),"an identity conflict is amber in the detail")
 
     -- Footer failures: each refusal stays amber; the stale-attempt guard keeps an unrelated message muted.
     local function footerIs(color,text) return S.footer:GetText():find(text,1,true) and colored(S.footer,color) end
@@ -196,19 +203,19 @@ do
     refuse()
     refreshOnly("paused during combat","a refused refresh")
     S.checkStatus:Click()
-    footerOnly("Target observed.","a later Check status")
+    footerOnly("You targeted them.","a later Check status")
     check(colored(S.footer,p.colors.muted),"the footer keeps its own color")
 
     -- Ticks, redraws and a reopened window do not bring the superseded status back.
     S.UpdateBatchRefresh(); S.UpdateBatchRefresh(); S.Refresh()
     p.Toggle(); p.Toggle()
-    footerOnly("Target observed.","redraws")
+    footerOnly("You targeted them.","redraws")
 
     -- The same refusal asked for again is a new run and shows again.
     refuse()
     refreshOnly("paused during combat","a repeated refusal")
     S.checkStatus:Click()
-    footerOnly("Target observed.","a footer message after the repeated refusal")
+    footerOnly("You targeted them.","a footer message after the repeated refusal")
 
     -- A different result arriving without a button press shows again.
     A.batchRefresh.run()
@@ -218,14 +225,14 @@ do
 
     -- A cooling result superseded by the footer stays hidden through cooling ticks until it ends.
     S.checkStatus:Click()
-    footerOnly("Target observed.","a footer message during cooling")
+    footerOnly("You targeted them.","a footer message during cooling")
     config.time=110
     S.UpdateBatchRefresh(); tick(); tick()
-    footerOnly("Target observed.","cooling ticks")
+    footerOnly("You targeted them.","cooling ticks")
     config.time=140
     S.UpdateBatchRefresh()
     check(S.refreshNow:GetScript("OnUpdate")==nil,"the tick stops with the cooldown")
-    footerOnly("Target observed.","the end of cooling")
+    footerOnly("You targeted them.","the end of cooling")
 
     -- A new run after cooling shows again.
     config.time=200
@@ -234,11 +241,11 @@ do
 
     -- Leaving Friends shows the footer; coming back keeps the newest message.
     S.checkStatus:Click()
-    footerOnly("Target observed.","a footer message")
+    footerOnly("You targeted them.","a footer message")
     S.SetSection("blacklist")
     check(not S.refreshStatus:IsShown() and S.footer:IsShown(),"leaving Friends shows the footer alone")
     S.SetSection("friend")
-    footerOnly("Target observed.","returning to Friends")
+    footerOnly("You targeted them.","returning to Friends")
     config.time=300
     S.UpdateBatchRefresh(); S.refreshNow:Click()
     S.SetSection("blacklist")

@@ -296,6 +296,7 @@ function S.ArrangeRecordText()
     local nameInset=friends and 26 or 25
     nameWidth=nameWidth-(nameInset-25)
     d.name:SetWidth(nameWidth)
+    d.prompt:SetWidth(width); at(d.prompt,25,headerTop+shift)
     local nameHeight=math.max(1,math.min(57,math.ceil(d.name:GetStringHeight())))
     local nameY=headerTop+shift+math.max(0,(headerHeight-nameHeight)/2)
     at(d.nameView,nameInset,nameY); textViewport(d.nameView,d.name,nameWidth,nameHeight)

@@ -129,14 +129,17 @@ config.region=4; S.editButton:Click(); form.formNote:SetText("must not save"); f
 check(form.form:IsShown() and e.WhowhoAddressBookDB==old and old.regions[3][id].note=="edited","region failure atomic and draft retained")
 form.form:Hide(); config.region=3
 S.rows[1].deleteButton:Click(); check(S.deleteDialog:IsShown(),"confirmation opened")
-check(S.deleteHeading:GetText()=="Are you sure to delete?" and S.deleteHeading.justifyH=="CENTER" and S.deleteHeading.fontStyle[2]==16 and S.deleteHeading:GetWidth()==284, "centered delete confirmation heading has room before close")
-check(S.deleteMessage:GetText()=="Élan Amber" and S.deleteMessage.justifyH=="CENTER", "centered exact recipient")
+local function escape(r,g,b) return ("|cff%02x%02x%02x"):format(math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5)) end
+local neutral=escape(p.colors.text[1],p.colors.text[2],p.colors.text[3])
+check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?" and S.deleteHeading.justifyH=="CENTER" and S.deleteHeading.fontStyle[2]==16 and S.deleteHeading:GetWidth()==284 and S.deleteHeading:GetHeight()==24, "centered one-line delete heading has room before close")
+check(S.deleteMessage:GetText()=="Removes this entry from your Personal Blacklist. Its past encounters stay in Encounters for up to 30 days, without reasons." and S.deleteMessage.justifyH=="CENTER", "the Personal Blacklist body says what stays")
 local _,nameX,nameY=S.deleteMessage:GetPoint()
-check(S.deleteMessage.fontStyle[2]>S.deleteHeading.fontStyle[2] and S.deleteMessage.justifyV=="MIDDLE" and nameX==0 and nameY==-52 and S.deleteMessage:GetHeight()==48, "name leads and is centered between heading and actions")
-check(S.deleteMessage.textColor[1]==p.colors.text[1],"unknown class remains neutral")
-check(S.deleteDialog:GetWidth()==384 and S.deleteDialog:GetHeight()==160, "compact confirmation dimensions")
+check(S.deleteMessage.fontStyle[2]<S.deleteHeading.fontStyle[2] and S.deleteMessage.justifyV=="MIDDLE" and nameX==0 and nameY==-52 and S.deleteMessage:GetHeight()>=48, "body sits under the heading and above the actions")
+check(S.deleteMessage.textColor[1]==p.colors.muted[1],"the body is muted")
+check(S.deleteDialog:GetWidth()==384 and S.deleteDialog:GetHeight()==112+S.deleteMessage:GetHeight(), "compact confirmation dimensions")
 local cancelPoint,cancelX,cancelY=S.deleteCancel:GetPoint(); local deletePoint,deleteX,deleteY=S.deleteConfirm:GetPoint()
-check(cancelPoint=="BOTTOM" and deletePoint=="BOTTOM" and cancelX==-56 and deleteX==56 and cancelY==deleteY and S.deleteCancel:GetWidth()==100 and S.deleteConfirm:GetWidth()==100, "confirmation actions centered as a group with full targets")
+check(S.deleteConfirm.label:GetText()=="Delete entry" and S.deleteConfirm:GetWidth()>=100 and deleteX==56 and cancelX==-(S.deleteConfirm:GetWidth()+12)/2, "the confirm button names the entry")
+check(cancelPoint=="BOTTOM" and deletePoint=="BOTTOM" and cancelY==deleteY and S.deleteCancel:GetWidth()==100, "confirmation actions centered as a group with full targets")
 s:fire(S.deleteConfirm,"OnEnter")
 check(S.deleteConfirm.rounded=="primary" and not S.deleteConfirm.skin:IsShown()
     and S.deleteConfirm.flatFill.vertexColor[1]==p.colors.dangerHover[1]
@@ -145,20 +148,20 @@ s:fire(S.deleteConfirm,"OnLeave"); check(S.deleteConfirm.flatFill.vertexColor[1]
 S.deleteCancel:Click(); check(e.WhowhoAddressBookDB.regions[3][id]~=nil,"cancel preserves record")
 e.C_ClassColor={GetClassColor=function() return {r=0.7,g=0.8,b=0.9} end}
 S.rows[1].record.class="MAGE"; S.rows[1].record.evidenceName="Élan Amber"
-S.rows[1].deleteButton:Click(); check(S.deleteMessage.textColor[1]==0.7,"matching verified class uses class color")
+S.rows[1].deleteButton:Click(); check(S.deleteHeading:GetText()=="Delete "..escape(0.7,0.8,0.9).."Élan Amber|r?","matching verified class uses class color")
 S.rows[1].record={id=999,fullName="Other Person",class="MAGE",evidenceName="Other Person"}
-check(S.deleteMessage.textColor[1]==0.7 and S.deleteMessage:GetText()=="Élan Amber","rebinding cannot change displayed identity or color")
+check(S.deleteHeading:GetText()=="Delete "..escape(0.7,0.8,0.9).."Élan Amber|r?","rebinding cannot change displayed identity or color")
 S.deleteCancel:Click(); S.Refresh()
 S.rows[1].record.evidenceName="Different Person"; S.rows[1].deleteButton:Click()
-check(S.deleteMessage.textColor[1]==p.colors.text[1],"mismatched class evidence stays neutral"); S.deleteCancel:Click()
+check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?","mismatched class evidence stays neutral"); S.deleteCancel:Click()
 S.rows[1].record.evidenceName="Élan Amber"; e.C_ClassColor.GetClassColor=function() return s.secret end
-S.rows[1].deleteButton:Click(); check(S.deleteMessage.textColor[1]==p.colors.text[1],"unreadable class color stays neutral"); S.deleteCancel:Click()
+S.rows[1].deleteButton:Click(); check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?","unreadable class color stays neutral"); S.deleteCancel:Click()
 S.rows[1].record.class=nil; S.rows[1].record.evidenceName=nil
 S.rows[1].deleteButton:Click(); S.deleteDialog:Hide(); check(e.WhowhoAddressBookDB.regions[3][id]~=nil,"escape/close preserves record")
 S.rows[1].deleteButton:Click(); S.deleteTarget.fullName="Changed Name"; S.deleteConfirm:Click()
 check(not S.deleteConfirm:IsEnabled() and e.WhowhoAddressBookDB.regions[3][id]~=nil,"failed confirmation disables retry and preserves record")
 local _,errorX,errorY=S.deleteError:GetPoint()
-check(S.deleteDialog:GetHeight()==185 and errorX==0 and errorY==-103 and S.deleteMessage:GetText()=="Élan Amber", "failure has separate room for name, message and actions")
+check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?" and S.deleteDialog:GetHeight()==137+S.deleteMessage:GetHeight() and errorX==0 and errorY==-(55+S.deleteMessage:GetHeight()) and S.deleteMessage:GetText()=="Removes this entry from your Personal Blacklist. Its past encounters stay in Encounters for up to 30 days, without reasons.", "failure has separate room for heading, body, message and actions")
 check(S.deleteError.textColor[1]==p.colors.warning[1] and S.deleteError.fontStyle[1]:find("SemiBold",1,true)~=nil
     and not S.deleteConfirm:IsEnabled() and S.deleteConfirm.flatEdge[1].vertexColor[1]==p.colors.line[1] and S.deleteConfirm.flatFill.vertexColor[4]==0
     and S.deleteConfirm.label.textColor[1]==p.colors.muted[1], "failure copy uses warm gold and keeps the destructive action visibly disabled")
@@ -328,12 +331,12 @@ check(copyX-inviteX==36 and deleteX-copyX==36 and row.copyButton:GetWidth()==34 
 local _,statusAnchor,statusEdge,statusGap=row.status:GetPoint(2)
 check(statusAnchor==row.inviteButton and statusEdge=="LEFT" and statusGap==-16,"presence clears leftmost action")
 row.copyButton:Click(); check(S9.copyBox:GetText()=="Élan Amber","compact Copy retains exact recipient"); S9.copyDialog:Hide()
-row.deleteButton:Click(); check(S9.deleteMessage:GetText()=="Élan Amber" and S9.deleteTarget.id==row.record.id,"compact Delete retains exact recipient"); S9.deleteCancel:Click()
+row.deleteButton:Click(); check(S9.deleteHeading:GetText():find("Élan Amber|r?",1,true) and S9.deleteTarget.id==row.record.id,"compact Delete retains exact recipient"); S9.deleteCancel:Click()
 row.record.fullName="Alexandrianna Winterweaverton"; row.deleteButton:Click()
-check(S9.deleteMessage:GetText()==row.record.fullName and S9.deleteMessage:GetHeight()>48 and S9.deleteDialog:GetHeight()==112+S9.deleteMessage:GetHeight(),"wrapped name receives its full measured height")
+check(S9.deleteHeading:GetText():find(row.record.fullName.."|r?",1,true) and S9.deleteHeading:GetHeight()>24 and S9.deleteMessage:GetHeight()>=48 and S9.deleteDialog:GetHeight()==60+(S9.deleteHeading:GetHeight()+28)+S9.deleteMessage:GetHeight(),"a wrapped heading gets its full measured height")
 S9.deleteTarget.fullName="Stale Name"; S9.deleteConfirm:Click()
 local _,_,wrappedErrorY=S9.deleteError:GetPoint()
-check(S9.deleteDialog:GetHeight()==137+S9.deleteMessage:GetHeight() and wrappedErrorY==-(55+S9.deleteMessage:GetHeight()),"wrapped name and failure occupy separate space"); S9.deleteCancel:Click()
+check(S9.deleteDialog:GetHeight()==85+(S9.deleteHeading:GetHeight()+28)+S9.deleteMessage:GetHeight() and wrappedErrorY==-(3+(S9.deleteHeading:GetHeight()+28)+S9.deleteMessage:GetHeight()),"wrapped heading and failure occupy separate space"); S9.deleteCancel:Click()
 assert(p9.manual.save(nil,"blacklist","Joan North","Private note",nil,{"spam","other"}))
 S9.SetSection("blacklist"); row=S9.rows[1]
 check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising, Other" and row.meta:GetText()=="",

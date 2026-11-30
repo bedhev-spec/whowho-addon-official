@@ -38,7 +38,7 @@ do
     check(shown(test) and button.label:GetText()=="Hide test banner" and test.EnableMouseArgs[1]
         and test:GetFrameStrata()=="FULLSCREEN_DIALOG" and p.Shell.window:GetFrameStrata()=="DIALOG",
         "Settings opens a draggable full-size test above the addon window")
-    check(test.character:GetText()=="Veyra Ashfall" and test.reasons:GetText()=="Griefing · Ninja looting","test uses its fixed sample")
+    check(test.character:GetText()=="Chromie" and test.reasons:GetText()=="Griefing · Ninja looting","test uses its fixed sample")
     check(test.backing.texture==p.media.."LedgerBanner.tga" and table.concat(test.backing.sliceMargins,",")=="16,10,8,8"
         and test.backing:GetParent()==test.character:GetParent(),"test banner uses one sliced texture for the rim and backing")
     local dismissedUpdate=test:GetScript("OnUpdate")
@@ -333,7 +333,7 @@ do
         e.UIParent:SetSize(bounds[1],bounds[2])
         p.Shell.Layout()
         local title=assert(visibleField(pane,function(t) return t=="Alert preview" end))
-        local sample=assert(visibleField(title:GetParent(),function(t) return t=="Veyra Ashfall" end)):GetParent()
+        local sample=assert(visibleField(title:GetParent(),function(t) return t=="Chromie" end)):GetParent()
         local _,_,_,_,sampleY=sample:GetPoint()
         local _,_,titleY=title:GetPoint()
         local _,relative,anchor,_,gap=sample.reasons:GetPoint()
@@ -368,7 +368,7 @@ do
     local S,B=p.Shell,p.BlacklistBanner
     S.SetSection("settings")
     local slider,percent=S.bannerOpacitySlider,S.bannerOpacityLabel
-    local sample=assert(visibleField(S.settings,function(t) return t=="Veyra Ashfall" end)):GetParent()
+    local sample=assert(visibleField(S.settings,function(t) return t=="Chromie" end)):GetParent()
     B.showLive("Example Person","Griefing")
     local live=e.WhowhoBlacklistLiveBanner
     local first,last=table.unpack(slider.SetMinMaxValuesArgs)
@@ -430,7 +430,7 @@ do
     reloaded.Toggle()
     local restored=reloaded.Shell
     restored.SetSection("settings")
-    local restoredSample=assert(visibleField(restored.settings,function(t) return t=="Veyra Ashfall" end)):GetParent()
+    local restoredSample=assert(visibleField(restored.settings,function(t) return t=="Chromie" end)):GetParent()
     check(reloaded.db.bannerOpacity==85 and reloaded.db.interfaceColor=="forestGreen"
         and restored.bannerOpacitySlider:GetValue()==85 and restored.bannerOpacityLabel:GetText()=="85%"
         and adjusted(restoredSample,.85) and restoredSample.rim.desaturated,
@@ -496,6 +496,43 @@ do
     A.refresh()
     s:tick(.25)
     check(not shown(live),"removing an active Blacklist member cancels the live alert")
+end
+
+do
+    local p,s,e=fresh()
+    local faction
+    e.UnitFactionGroup=function() return faction end
+    p.Toggle()
+    local S=p.Shell
+    local function previewName()
+        local title=assert(visibleField(S.settings,function(t) return t=="Alert preview" end))
+        for _,name in ipairs({"Chromie","Anduin Wrynn","Warchief Thrall"}) do
+            if visibleField(title:GetParent(),function(t) return t==name end) then return name end
+        end
+    end
+    S.SetSection("settings")
+    check(previewName()=="Chromie","the preview starts with the neutral name while the faction is unreadable")
+    local sample=assert(visibleField(S.settings,function(t) return t=="Chromie" end)):GetParent()
+    local sizings,size=0,sample.SizeForWidth
+    sample.SizeForWidth=function(...) sizings=sizings+1; return size(...) end
+    faction="Horde"
+    S.settingsTabs.general:Click(); S.settingsTabs.alerts:Click()
+    check(previewName()=="Anduin Wrynn" and sizings>0,
+        "the preview follows a Horde player once Alerts is shown again, then is sized for the new name")
+    faction="Alliance"
+    S.SetSection("blacklist"); S.SetSection("settings")
+    check(previewName()=="Warchief Thrall","the preview follows an Alliance player when Settings opens")
+    faction=s.secret
+    S.settingsTabs.general:Click(); S.settingsTabs.alerts:Click()
+    check(previewName()=="Chromie","a secret faction falls back to the neutral preview name")
+    local arranged,arrange,width=0,S.settings.Arrange,0
+    S.settings.Arrange=function(...) arranged=arranged+1; return arrange(...) end
+    S.settings.GetWidth=function() return width end
+    S.settings:RefreshAlerts()
+    check(arranged==0,"refreshing Alerts while the pane has no width does not lay it out")
+    width=640
+    S.settings:RefreshAlerts()
+    check(arranged==1,"refreshing Alerts lays the pane out once it has a width")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")

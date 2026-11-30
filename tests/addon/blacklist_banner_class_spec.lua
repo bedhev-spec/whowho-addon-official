@@ -258,7 +258,7 @@ do
         return faction
     end
     for _,example in ipairs({{"Alliance","Warchief Thrall"},{"Horde","Anduin Wrynn"},
-        {s.secret,"Veyra Ashfall"}}) do
+        {s.secret,"Chromie"}}) do
         faction=example[1]
         p.BlacklistBanner.toggleTest()
         local test=e.WhowhoBlacklistTestBanner

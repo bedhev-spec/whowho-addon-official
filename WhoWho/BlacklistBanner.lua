@@ -7,7 +7,7 @@ local margin=8
 local holdSeconds, fadeSeconds=8,.5
 local minOpacity, maxOpacity, defaultOpacity=50,100,72
 local bannerMargins={16,10,8,8}
-local sampleName, sampleReasons="Veyra Ashfall", "Griefing · Ninja looting"
+local sampleName, sampleReasons="Chromie", "Griefing · Ninja looting"
 local sampleSwapAt, transitionTime, pulseZoom=2,.36,.10
 local factionSample={Alliance="Warchief Thrall",Horde="Anduin Wrynn"}
 local live, livePaint, test, dragging, openingTest
@@ -326,6 +326,18 @@ local function styleBanner(frame,allowGroup)
     applyOpacity(frame,P.db.bannerOpacity)
 end
 
+-- Proper nouns, never localized; the neutral name covers an unreadable faction.
+local function sampleFor()
+    local A=P.manual
+    local faction=A.playerFaction(A.region)
+    return faction and factionSample[faction] or sampleName
+end
+
+-- Created with the neutral name; Settings applies the faction name when the page is shown, not at load.
+function B.refreshPreview(frame)
+    frame.character:SetText(sampleFor())
+end
+
 function B.createPreview(parent)
     local frame=CreateFrame("Frame",nil,parent)
     styleBanner(frame)
@@ -376,8 +388,7 @@ function B.toggleTest()
     if B.testShown() then B.hideTest(); return end
     openingTest=true
     local A=P.manual
-    local faction=A.playerFaction(A.region)
-    local name=faction and factionSample[faction] or sampleName
+    local name=sampleFor()
     if not test then test=frameForTest(true) end
     if dragAllowed() and not test.dragReady then
         test.dragReady=pcall(function()

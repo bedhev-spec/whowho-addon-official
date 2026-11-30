@@ -124,32 +124,58 @@ function S.RefreshBlacklistMetadata()
 end
 local deleteBusy = false
 local function showDeleteError(issue)
-    S.deleteDialog:SetHeight(137+S.deleteNameHeight)
+    S.deleteDialog:SetHeight(85+S.deleteBodyEnd)
     S.deleteError:ClearAllPoints()
-    S.deleteError:SetPoint("TOP",0,-(55+S.deleteNameHeight))
+    S.deleteError:SetPoint("TOP",0,-(3+S.deleteBodyEnd))
     S.deleteError:SetText(L(issue))
+end
+-- Title format (one %s for the name), body and confirm label for each list.
+local function deleteCopy(membership)
+    if membership=="guildBlacklist" then
+        return L("Delete %s for the guild?"),L("Guildmates lose it when they next sync. Players on older WhoWho versions keep it."),L("Delete for guild")
+    elseif membership=="blacklist" then
+        return L("Delete %s?"),L("Removes this entry from your Personal Blacklist. Its past encounters stay in Encounters for up to 30 days, without reasons."),L("Delete entry")
+    end
+    return L("Delete %s?"),L("Removes this friend from your list."),L("Delete entry")
 end
 local function showDeleteDialog(record, target, issue)
     S.deleteTarget=target
     local guild=record.membership=="guildBlacklist"
-    S.deleteHeading:SetText(L(issue and "Could not delete entry"
-        or guild and "Delete for the whole guild?" or "Are you sure to delete?"))
-    S.deleteMessage:SetText(guild and displayText(record.fullName) or record.fullName)
-    if guild then
-        colorName(S.deleteMessage,nil,true,roster.DisplayClass(record,false))
+    local blacklist=record.membership=="blacklist"
+    local name=displayText(record.fullName)
+    local r,g,b,a
+    if guild then r,g,b,a=P.NameColor(nil,true,roster.DisplayClass(record,false))
+    else r,g,b,a=P.NameColor(record,nil,blacklist and roster.DisplayClass(record,true) or nil) end
+    local title,body,confirm=deleteCopy(record.membership)
+    local bodyRole="small"
+    if issue then
+        title,body,bodyRole=L("Could not delete entry"),name,"record"
     else
-        local blacklist=record.membership=="blacklist"
-        colorName(S.deleteMessage,record,nil,blacklist and roster.DisplayClass(record,true) or nil)
+        -- The name keeps its class color inside the title.
+        title=title:format(string.format("|cff%02x%02x%02x%s|r",math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5),name))
+        S.deleteConfirm.label:SetText(confirm)
+        local width=math.max(100,math.ceil(S.deleteConfirm.label:GetStringWidth())+32)
+        S.deleteConfirm:SetWidth(width)
     end
-    S.deleteNameHeight=math.max(48,math.ceil(S.deleteMessage:GetStringHeight()))
-    S.deleteMessage:SetHeight(S.deleteNameHeight)
-    S.deleteDialog:SetHeight(112+S.deleteNameHeight)
+    S.deleteHeading:SetText(title)
+    local headingHeight=math.max(24,math.ceil(S.deleteHeading:GetStringHeight()))
+    S.deleteHeading:SetHeight(headingHeight)
+    P.Type(S.deleteMessage,bodyRole)
+    S.deleteMessage:SetText(body)
+    if issue then S.deleteMessage:SetTextColor(r,g,b,a) else S.deleteMessage:SetTextColor(unpack(C.muted)) end
+    local bodyTop=headingHeight+28
+    local bodyHeight=math.max(48,math.ceil(S.deleteMessage:GetStringHeight()))
+    S.deleteMessage:ClearAllPoints()
+    S.deleteMessage:SetPoint("TOP",0,-bodyTop)
+    S.deleteMessage:SetHeight(bodyHeight)
+    S.deleteBodyEnd=bodyTop+bodyHeight
+    S.deleteDialog:SetHeight(60+S.deleteBodyEnd)
     S.deleteError:SetText("")
     S.deleteConfirm:SetShown(not issue)
     P.SetEnabled(S.deleteConfirm,not issue)
     S.deleteCancel.label:SetText(L(issue and "Close" or "Cancel"))
     S.deleteCancel:ClearAllPoints()
-    S.deleteCancel:SetPoint("BOTTOM",issue and 0 or -56,12)
+    S.deleteCancel:SetPoint("BOTTOM",issue and 0 or -(S.deleteConfirm:GetWidth()+12)/2,12)
     if issue then showDeleteError(issue) end
     S.deleteDialog:Show()
     S.deleteDialog:Raise()
@@ -202,7 +228,7 @@ local function renderRecord(record, resetScroll)
     end
     local guild,blacklist=guildPage(),blacklistPage()
     P.SetEnabled(S.editButton,not guild and record~=nil and P.manual.store~=nil)
-    S.editButton:SetShown(not guild)
+    S.editButton:SetShown(not guild and record~=nil)
     local draft=record and record.identityState=="unresolved"
     S.checkStatus:SetShown(not blacklist and record~=nil)
     do
@@ -211,18 +237,18 @@ local function renderRecord(record, resetScroll)
     end
     if S.moveButton then
         P.SetEnabled(S.moveButton,not guild and record~=nil and not draft and P.manual.store~=nil)
-        S.moveButton:SetShown(not guild)
+        S.moveButton:SetShown(not guild and record~=nil)
         S.moveButton.label:SetText(L(record and (record.membership=="friend" and "Blacklist" or "Make friend") or "Move"))
     end
-    local attemptWarning=record and record.membership=="friend" and not draft and record.attemptWarning
-    d.attempt:SetTextColor(unpack(attemptWarning and C.warning or C.body))
-    for _,field in ipairs({d.role,d.heading,d.current,d.attemptLabel,d.attempt}) do
-        field:SetShown(not blacklist)
+    d.attempt:SetTextColor(unpack(C.body))
+    -- With nothing selected the pane shows only its one-line prompt.
+    for _,field in ipairs({d.role,d.heading,d.current,d.attemptLabel,d.attempt,d.observationLabel,d.observation}) do
+        field:SetShown(not blacklist and record~=nil)
     end
-    d.meta:SetShown(not blacklist or record~=nil)
+    d.meta:SetShown(record~=nil)
+    d.nameView:SetShown(record~=nil); d.prompt:SetShown(record==nil)
+    d.rule1:SetShown(record~=nil)
     d.rule2:SetShown(not blacklist or record~=nil)
-    d.observationLabel:SetShown(not blacklist)
-    d.observation:SetShown(not blacklist)
     d.reasonLabel:SetShown(blacklist and record~=nil or false)
     d.reasonView:SetShown(blacklist and record~=nil or false)
     d.reasonLabel:SetText(L(guild and "Shared reasons" or "Reasons"))
@@ -243,8 +269,8 @@ local function renderRecord(record, resetScroll)
         d.affiliation:SetShown(affiliation~=nil)
     end
     if not record then
-        rows.BindPresenceHover(d.statusHover,d.current,nil)
-        d.name:SetText(L("Select a record")); colorName(d.name,nil); d.meta:SetText(""); d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
+        rows.BindPresenceHover(d.statusHover,d.current,nil); rows.BindCheckHover(d.attemptHover,d.attempt,nil)
+        d.name:SetText(""); d.prompt:SetText(L(guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details")); d.meta:SetText(""); d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
         if blacklist and not guild then renderBlacklistLastSeen(nil) end
     else
         local class=roster.DisplayClass(record,blacklist and not guild)
@@ -265,19 +291,23 @@ local function renderRecord(record, resetScroll)
             end
             d.reasons:SetText(reasons)
             d.icon:Hide()
-            rows.BindPresenceHover(d.statusHover,d.current,nil)
+            rows.BindPresenceHover(d.statusHover,d.current,nil); rows.BindCheckHover(d.attemptHover,d.attempt,nil)
             if not guild then renderBlacklistLastSeen(record) end
             return
         end
         local state,caption=roster.Presence(record)
         -- Last seen shows the online time when the status rests on it, else the sighting.
         local observation=record.onlineAt or record.observed
-        observation=observation and P.FormatDate(observation) or L("No observation")
+        observation=observation and rows.RecentDate(observation) or L("Never")
         d.observationLabel:SetText(L("Last seen"))
-        local attempt=P.FormatDate(L(record.attempt or "Not checked"))
+        local checked,checkHint=rows.CheckResult(record.attempt or "Not checked")
+        local attempt=P.FormatDate(L(checked))
+        -- A check that found nothing is "Not checked", not a failure: only real failures stay amber.
+        if record.membership=="friend" and not draft and not checkHint and record.attemptWarning then d.attempt:SetTextColor(unpack(C.warning)) end
         local color=rows.PresenceColor(state,caption)
         d.current:SetText(L(caption))
         d.current:SetTextColor(unpack(color)); d.observation:SetText(observation); d.attempt:SetText(draft and L("Edit to add the full name.") or attempt)
+        rows.BindCheckHover(d.attemptHover,d.attempt,not draft and checkHint and L(checkHint) or nil)
         rows.BindPresenceHover(d.statusHover,d.current,record)
         P.ShowRoleIcon(d.icon,record.role)
     end
@@ -298,23 +328,32 @@ local function refreshAgedRecords()
         S.RefreshBlacklistMetadata()
     end
 end
-local function countText(total,visibleRows,compactCount,guild,records)
+-- Entries on this page before search and filters.
+local function pageCount(records)
+    local all=0
+    for _,record in ipairs(records) do if record.membership==S.section then all=all+1 end end
+    return all
+end
+local function countText(total,visibleRows,compactCount,guild,all)
     if (compactCount or guild) and total>visibleRows then
         return L("%d–%d of %d",S.offset+1,math.min(S.offset+visibleRows,total),total)
-    elseif S.section=="friend" then
-        local all=0
-        for _,record in ipairs(records) do if record.membership=="friend" then all=all+1 end end
-        return L(all==1 and "%d of %d friend" or "%d of %d friends",total,all)
     end
-    return L(total==1 and "%d character" or "%d characters",total)
+    local friends=S.section=="friend"
+    if total<all then
+        if friends then return L(all==1 and "%d of %d friend" or "%d of %d friends",total,all) end
+        return L(all==1 and "%d of %d entry" or "%d of %d entries",total,all)
+    end
+    if friends then return L(total==1 and "%d friend" or "%d friends",total) end
+    return L(total==1 and "%d entry" or "%d entries",total)
 end
-local function emptyText(guild,status,scope,records)
+local function emptyText(guild,status,scope,records,all)
     if guild then
         if status=="no_guild" then return "You’re not in a guild. Guild sync is unavailable."
         elseif not scope then return "Guild Blacklist is unavailable."
         elseif #records==0 then return "No shared entries from your guild yet." end
     end
-    return "No matching records"
+    if all==0 then return S.section=="friend" and "No friends yet" or "No entries yet" end
+    return S.section=="friend" and "No friends match" or "No entries match"
 end
 local function paintNav()
     for key,button in pairs(S.nav) do
@@ -413,22 +452,26 @@ function S.Refresh(resetSelectionScroll)
     for _,row in ipairs(S.rows) do
         rows.FitName(row,row.note:GetWidth(),not blacklist)
     end
-    local total=#S.filtered
-    S.count:SetText(countText(total,visibleRows,compactCount,guild,records))
+    local total,all=#S.filtered,pageCount(records)
+    S.count:SetText(countText(total,visibleRows,compactCount,guild,all))
     local rosterPage=S.section=="friend" or S.section=="blacklist" or guild
     local noResults=total==0 and rosterPage
-    S.emptyLabel:SetText(L(emptyText(guild,status,scope,records))); S.emptyLabel:SetShown(noResults)
+    S.emptyLabel:SetText(L(emptyText(guild,status,scope,records,all))); S.emptyLabel:SetShown(noResults)
+    -- Clearing search or filters only helps when the page holds entries they hide.
+    local hidden=noResults and all>0
     local canSearch=not guild or scope~=nil
     S.searchBox:SetShown(canSearch); S.filterToggle:SetShown(not guild and not inline); S.sortButton:SetShown(canSearch)
     if S.resetFacets then S.resetFacets:SetShown(inline and active>0 or false) end
     if not canSearch then S.filterMenu:Hide() end
-    S.clearSearch:SetShown(noResults and canSearch and query~="")
+    S.clearSearch:SetShown(hidden and canSearch and query~="")
     S.searchClear:SetShown(blacklist and canSearch and not noResults and query~="" or false)
-    S.clearFilters:SetShown(noResults and canSearch and active>0)
+    S.clearFilters:SetShown(hidden and canSearch and active>0)
     if S.guildPeers then
         P.SetEnabled(S.addButton,guild and writeToken~=nil and type(P.GuildBlacklist.add)=="function"
             or (not guild and P.manual.store~=nil))
     end
+    S.emptyAdd.label:SetText(L(anyBlacklist and "Add entry" or "Add friend")); S.emptyAdd:SetWidth(S.addButton:GetWidth())
+    P.SetEnabled(S.emptyAdd,S.addButton:IsEnabled()); S.emptyAdd:SetShown(noResults and all==0 and not guild)
     S.savedNotice:SetText(L(S.revealReason or "Saved outside current results")); S.savedNotice:SetShown(S.savedOutside==true); S.returnResults:SetShown(S.savedOutside==true)
     S.editButton.label:SetText(L(anyBlacklist and "Edit entry" or "Edit friend"))
     P.FitButton(S.editButton,0)
@@ -441,7 +484,7 @@ function S.Refresh(resetSelectionScroll)
     S.backButton:SetShown(rosterPage and compact and S.compactDetail)
     S.addButton:SetShown(rosterPage)
     if S.UpdateBatchRefresh then S.UpdateBatchRefresh() end
-    S.searchLabel:SetText(L(anyBlacklist and "Search blacklist" or "Search friends"))
+    S.searchLabel:SetText(L(guild and "Search guild blacklist" or anyBlacklist and "Search blacklist" or "Search friends"))
     S.columnInvite:SetText(L(anyBlacklist and "Mute" or "Invite"))
     S.backButton.label:SetText(L(guild and "Back to list" or anyBlacklist and "Back to blacklist" or "Back to friends"))
     S.sortButton.label:SetText(L(S.sortByName and "Character · A–Z" or "Character · Z–A"))
@@ -848,8 +891,11 @@ function S.Create()
         S.editor.Open(nil,S.section,fieldText(S.searchBox),#S.filtered==0)
     end,"Primary"); S.addButton:SetPoint("TOPRIGHT",-24,-25); P.ButtonIcon(S.addButton,"plus")
     P.CreateRosterFilters(list,S)
-    S.emptyLabel=placeLabel(list,"No matching records",40,-175,"body",C.muted)
+    S.emptyLabel=placeLabel(list,"No friends yet",40,-175,"body",C.muted)
     S.clearSearch=P.Button(list,L("Clear search"),120,30,function() S.searchBox:SetText("") end); S.clearSearch:SetPoint("TOPLEFT",40,-205)
+    -- Anchored to Clear search so Layout's empty-state offset moves both.
+    S.emptyAdd=P.Button(list,L("Add friend"),136,34,function() S.addButton:Click() end,"Primary")
+    S.emptyAdd:SetPoint("TOPLEFT",S.clearSearch,"TOPLEFT"); P.ButtonIcon(S.emptyAdd,"plus"); S.emptyAdd:Hide()
     S.sortButton=P.Button(list,L("Character · A–Z"),190,30,function()
         if S.scrim:IsShown() or S.filterMenu:IsShown() then return end
         S.sortByName=not S.sortByName
@@ -889,6 +935,7 @@ function S.Create()
     d.noteEdge,d.noteFill=P.NoteInset(details)
     d.nameView,d.name=readable(details,"record",C.text)
     d.meta=placeLabel(details,"",25,-64,"body",C.body)
+    d.prompt=placeLabel(details,"",25,-64,"body",C.muted); d.prompt:SetWordWrap(true); d.prompt:SetJustifyV("TOP")
     do
         d.affiliation=placeLabel(details,"",25,-88,"small",C.muted)
         d.affiliation:Hide()
@@ -907,7 +954,7 @@ function S.Create()
         bar:SetScript("OnValueChanged",function(_,value) d.noteView:SetVerticalScroll(value) end)
         bar:Hide(); d.noteView.scrollbar=bar
     end
-    d.heading=placeLabel(details,"Presence",25,-177,"small",C.muted)
+    d.heading=placeLabel(details,"Status",25,-177,"small",C.muted)
     do
         d.statusHover=CreateFrame("Frame",nil,details); d.statusHover:EnableMouse(true)
         d.statusHover:SetScript("OnEnter",function(self) local hint=S.selected and rows.PresenceHint(S.selected); if hint and not rosterPointerBlocked() then P.ShowTooltip(self,hint) end end)
@@ -917,8 +964,11 @@ function S.Create()
     d.current:SetHeight(24); d.current:SetJustifyV("MIDDLE")
     d.observationLabel=placeLabel(details,"Last seen",25,-248,"small",C.muted)
     d.observation=placeLabel(details,"",116,-247,"body",C.body)
-    d.attemptLabel=placeLabel(details,"Last check",25,-274,"small",C.muted)
+    d.attemptLabel=placeLabel(details,"Checked",25,-274,"small",C.muted)
     d.attempt=placeLabel(details,"",116,-273,"body",C.body)
+    d.attemptHover=CreateFrame("Frame",nil,details); d.attemptHover:EnableMouse(true); d.attemptHover:Hide()
+    d.attemptHover:SetScript("OnEnter",function(self) if self.checkHint and not rosterPointerBlocked() then P.ShowTooltip(self,self.checkHint) end end)
+    d.attemptHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     d.noteLabel=placeLabel(details,"Personal note",25,-336,"small",C.muted)
     d.rule1=P.Rule(details,25,160,25); d.rule2=P.Rule(details,25,319,25)
     S.editButton=P.Button(details,L("Edit friend"),126,34,function() if S.selected and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end)
@@ -941,7 +991,8 @@ function S.Create()
             local message=P.manual.checkFriend(record)
             S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText()
             local shown=S.selected
-            showFooter(message,shown and shown.attempt==message and shown.attemptWarning)
+            local text,hint=rows.CheckResult(message)
+            showFooter(hint or text,not hint and shown and shown.attempt==message and shown.attemptWarning)
         end,"action")
         S.checkStatus.label:Hide()
         local icon=S.checkStatus:CreateTexture(nil,"ARTWORK")
@@ -959,6 +1010,7 @@ function S.Create()
     end
     do
         P.RoundButton(S.addButton,true)
+        P.RoundButton(S.emptyAdd,true)
         P.RoundButton(S.refreshButton)
         P.RoundButton(S.editButton)
         P.RoundButton(S.moveButton)
@@ -978,17 +1030,18 @@ function S.Create()
     placeLabel(S.copyDialog,"Copy name",24,-16,"record",C.text)
     S.copyBox=edit(S.copyDialog,408,36); S.copyBox:SetPoint("TOPLEFT",24,-58)
     P.BindPalette(S.copyBox,function(box) box:SetHighlightColor(unpack(C.selection)) end)
-    placeLabel(S.copyDialog,"Press Ctrl+C to copy the selected name.",24,-111,"small",C.muted)
-    S.copyDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
+    S.copyHint=placeLabel(S.copyDialog,"The name is selected. Copy it with your system shortcut.",24,-111,"small",C.muted); S.copyHint:SetWidth(408); S.copyHint:SetWordWrap(true); S.copyHint:SetJustifyV("TOP")
+    -- Grow past 184 so a wrapped hint stays 12px above Close (hint top 111, Close 30 + 12 from the bottom).
+    S.copyDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show(); S.copyDialog:SetHeight(math.max(184,165+math.ceil(S.copyHint:GetStringHeight()))) end)
     S.copyDialog:SetScript("OnHide",function() S.copyBox:ClearFocus(); if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end); S.copyBox:SetScript("OnEscapePressed",function() S.copyDialog:Hide() end); S.copyBox:SetScript("OnEnterPressed",function() S.copyDialog:Hide() end)
     do
         S.deleteDialog=P.CreateDialog(w,"WhowhoPreviewDeleteDialog",S.scrim); S.deleteDialog:SetSize(384,160)
-        S.deleteHeading=P.Label(S.deleteDialog,L("Are you sure to delete?"),"record",C.text); P.FontSize(S.deleteHeading,16); S.deleteHeading:SetPoint("TOP",0,-14); S.deleteHeading:SetSize(284,24); S.deleteHeading:SetJustifyH("CENTER")
+        S.deleteHeading=P.Label(S.deleteDialog,"","record",C.text); P.FontSize(S.deleteHeading,16); S.deleteHeading:SetPoint("TOP",0,-14); S.deleteHeading:SetSize(284,24); S.deleteHeading:SetJustifyH("CENTER"); S.deleteHeading:SetWordWrap(true); S.deleteHeading:SetNonSpaceWrap(true)
         S.deleteMessage=P.Label(S.deleteDialog,"","record",C.text); S.deleteMessage:SetPoint("TOP",0,-52); S.deleteMessage:SetSize(336,48); S.deleteMessage:SetJustifyH("CENTER"); S.deleteMessage:SetJustifyV("MIDDLE"); S.deleteMessage:SetWordWrap(true); S.deleteMessage:SetNonSpaceWrap(true)
         S.deleteError=P.Label(S.deleteDialog,"","action",C.warning); S.deleteError:SetSize(336,25); S.deleteError:SetJustifyH("CENTER"); S.deleteError:SetWordWrap(true)
         S.deleteDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
         S.deleteDialog:SetScript("OnHide",function() S.deleteTarget=nil; if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end)
-        S.deleteConfirm=P.Button(S.deleteDialog,L("Delete"),100,34,function()
+        S.deleteConfirm=P.Button(S.deleteDialog,L("Delete entry"),100,34,function()
             local target=S.deleteTarget; if not target or deleteBusy then return end
             S.deleteTarget=nil
             P.SetEnabled(S.deleteConfirm,false)

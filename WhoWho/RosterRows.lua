@@ -62,6 +62,74 @@ function R.BindPresenceHover(hover,label,record)
     hover:SetPoint("TOPLEFT",label,"TOPLEFT"); hover:SetPoint("BOTTOMRIGHT",label,"BOTTOMRIGHT")
     hover:SetShown(hint~=nil)
 end
+-- Technical check messages in plain words. Found/failed results get a short text; results with no data
+-- read "Not checked" and keep the how-to for a tooltip. Anything not listed passes through unchanged.
+local checkText,checkHint={}, {}
+local function plain(table,text,keys) for _,key in ipairs(keys) do table[key]=text end end
+plain(checkText,"You targeted them.",{"Target observed."})
+plain(checkText,"Found in your party.",{"Party report found."})
+plain(checkText,"Found in your raid.",{"Raid report found."})
+plain(checkText,"Found in your guild.",{"Guild report found."})
+plain(checkText,"Found in Recent Allies.",{"Recent Allies report."})
+plain(checkText,"Found through Who.",{"Exact Who result found."})
+plain(checkText,"No longer in your guild roster.",{"Guild roster no longer lists the selected Friend."})
+plain(checkText,"Who found no exact match.",{"No exact Who result."})
+plain(checkText,"Who gave no clear answer.",{"No fresh exact Who result."})
+plain(checkText,"Another search took over. Try again.",{"Who check yielded to another search."})
+plain(checkText,"Changed during the check. Try again.",{"Target changed during the check; try again.",
+    "Party changed during the check; try again.","Raid changed during the check; try again.",
+    "Guild changed during the check; try again.","Recent Allies changed during the check; try again."})
+plain(checkText,"More than one player has this name. Nothing was saved.",{"Group identity is ambiguous.","Guild identity is ambiguous."})
+plain(checkText,"Identity conflict. Nothing was saved.",{"Target identity conflicts with a saved Friend.",
+    "Target identity conflicts with the saved Friend.","Target identity conflicts with an earlier observation.",
+    "Guild identity conflicts with the saved Friend.","Recent Allies identity conflicts with the saved Friend.",
+    "Party identity conflicts with the saved Friend.","Raid identity conflicts with the saved Friend."})
+plain(checkHint,"Target this friend, then check again.",{"No target selected.","Non-player target skipped.",
+    "Target the selected saved Friend and check again."})
+plain(checkHint,"Close the Who tab, then check again.",{"Close the Who tab before checking this Friend."})
+plain(checkHint,"Checks pause during combat. Try again after combat.",{"Checks paused during combat."})
+plain(checkHint,"The game gave no readable answer. Try again in a moment, or target this friend.",{
+    "Group data unavailable for this Friend.","Party data unavailable for this Friend.","Raid data unavailable for this Friend.",
+    "Guild data not ready for this Friend.","Group identity unavailable.","Guild identity unavailable.",
+    "Target unavailable or unreadable.","Target identity safety unavailable.","Target identity unavailable.",
+    "Combat status unavailable.","Region changed or unavailable.","Target check unavailable: time unreadable.",
+    "Target check unavailable; try again.","Who check unavailable.","Who could not register its chat filter.",
+    "Who could not start its timer."})
+-- These two also come back when the read worked but the Friend is not listed or the player has no guild.
+plain(checkHint,"Could not confirm this Friend in your group, guild or Recent Allies. Target this friend, then check again.",{
+    "Guild data unavailable for this Friend.","Recent Allies data unavailable for this Friend."})
+-- Returns the English key for the Checked value and, when nothing was checked, the how-to key for its tooltip.
+function R.CheckResult(message)
+    if checkHint[message] then return "Not checked",checkHint[message] end
+    return checkText[message] or message
+end
+function R.BindCheckHover(hover,label,hint)
+    if hover.checkHint~=hint then P.HideTooltip(hover) end
+    hover.checkHint=hint
+    hover:ClearAllPoints()
+    hover:SetPoint("TOPLEFT",label,"TOPLEFT"); hover:SetPoint("BOTTOMRIGHT",label,"BOTTOMRIGHT")
+    hover:SetShown(hint~=nil)
+end
+-- Noon-ish yesterday from the clock fields: now-86400 lands two days back in the hour after a 23 hour day.
+local function yesterdayOf(now)
+    local t=P.manual.nativeRead.read(date,"*t",now)
+    if type(t)=="table" and type(t.hour)=="number" and type(t.min)=="number" and type(t.sec)=="number" then
+        return now-t.hour*3600-t.min*60-t.sec-43200
+    end
+    return now-86400
+end
+-- Recent times read "Today 13:28" or "Yesterday 13:28"; older or time-less values keep the date format.
+function R.RecentDate(value)
+    local text=P.FormatDate(value)
+    if type(text)~="string" then return text end
+    local day,clock=text:match("^(%d%d/%d%d/%d%d%d%d) (%d%d:%d%d)$")
+    local now=day and P.manual.encounterLedger.now()
+    if not now then return text end
+    local function dayOf(at) return (P.FormatDate(at) or ""):match("^%S+") end
+    if day==dayOf(now) then return L("Today %s",clock) end
+    if day==dayOf(yesterdayOf(now)) then return L("Yesterday %s",clock) end
+    return text
+end
 function R.FitName(row, width, showClass)
     local unknown=showClass and row.record~=nil and not row.record.class
     row.classMarker:SetShown(unknown)
