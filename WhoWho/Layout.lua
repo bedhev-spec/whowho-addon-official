@@ -182,10 +182,12 @@ local function detailRule(line,y)
 end
 
 -- Edit and Move share the footer row; when they outgrow the pane, Move drops under Edit. Returns the extra height.
+-- A hidden button adds no width.
 -- shortcut: one button wider than the pane still overflows, shrink labels if a language needs it.
 local function arrangeFooterButtons()
     local edit,move=S.editButton,S.moveButton
-    local stacked=move~=nil and 25+edit:GetWidth()+6+move:GetWidth()>S.details:GetWidth()
+    local function width(button) return button:IsShown() and button:GetWidth() or 0 end
+    local stacked=move~=nil and 25+width(edit)+6+width(move)>S.details:GetWidth()
     local extra=stacked and move:GetHeight()+6 or 0
     edit:ClearAllPoints(); edit:SetPoint("BOTTOMLEFT",25,actionInset+extra)
     if move then
@@ -242,7 +244,10 @@ local function arrangeManualDetail(d,width,nameY,nameHeight,nameWidth)
     d.noteEdge:SetShown(inset); d.noteFill:SetShown(inset)
     local bar=d.noteView.scrollbar
     local buttonsExtra=arrangeFooterButtons()
-    local footer=S.savedOutside and 479 or D.paneHeight-actionInset-10-S.editButton:GetHeight()-buttonsExtra
+    local footer=(S.savedOutside and 479 or D.paneHeight-actionInset-10-S.editButton:GetHeight())-buttonsExtra
+    -- The saved-outside notice and return button ride above the stacked buttons.
+    at(S.savedNotice,24,485-buttonsExtra)
+    S.returnResults:ClearAllPoints(); S.returnResults:SetPoint("BOTTOMLEFT",24,70+buttonsExtra)
     detailRule(d.rule2,footer); d.rule2:SetShown(inset and not guild)
     if not inset then d.noteLabel:Hide(); d.noteView:Hide(); bar:Hide(); return end
     d.noteLabel:Show(); d.noteView:Show()

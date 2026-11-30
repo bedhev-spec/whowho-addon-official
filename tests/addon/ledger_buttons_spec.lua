@@ -290,7 +290,7 @@ do
         end
         return a,a+button:GetWidth(),b
     end
-    local function probe(locale,stubEdit,stubMove)
+    local function probe(locale,stubEdit,stubMove,outside)
         local ep,es,ee=H.fresh(root,nil,nil,{region=3,time=100})
         if locale then ee.GetLocale=function() return locale end end
         es:event("ADDON_LOADED","WhoWho")
@@ -299,6 +299,8 @@ do
         ee.UIParent:SetSize(1000,800); E.Layout()
         E.nav.friend:Click()
         E.addButton:Click()
+        -- A search that hides the new friend leaves it saved outside the results.
+        if outside then E.searchBox:SetText("zzz") end
         E.editor.controls.formName:SetText("Elan Amber"); E.editor.controls.formSave:Click()
         if stubEdit then
             E.editButton.label:SetText(stubEdit); ep.FitButton(E.editButton,0)
@@ -313,7 +315,10 @@ do
         local noteBottom=-E.detail.noteEdge.points[1][3]+E.detail.noteEdge:GetHeight()
         return {width=paneWidth,editLeft=editLeft,editRight=editRight,editBottom=editBottom,moveLeft=moveLeft,moveRight=moveRight,
             moveBottom=moveBottom,gap=E.details:GetHeight()-top-ruleTop,noteBottom=noteBottom,ruleTop=ruleTop,mode=E.layoutMode,
-            editH=E.editButton:GetHeight()}
+            editH=E.editButton:GetHeight(),outside=E.savedOutside,
+            returnBottom=E.returnResults.points[1][3],returnH=E.returnResults:GetHeight(),
+            noticeTop=E.details:GetHeight()+E.savedNotice.points[1][3],noticeH=E.savedNotice:GetStringHeight(),
+            paneHeight=E.details:GetHeight()}
     end
     local function inside(r,id)
         check(r.mode=="intermediate" and r.width==300,id.." runs in the 300 px intermediate pane")
@@ -332,6 +337,77 @@ do
     local long=probe(nil,"Edit this friend entry")
     inside(long,"A long label")
     check(long.moveLeft==25 and long.editBottom==12+long.editH+6,"A long label stacks Move under Edit")
+    -- A saved friend outside the results: the return button, notice and rule rise with the stack and keep their gaps.
+    local function savedGaps(r)
+        return {r.returnBottom-(math.max(r.editBottom,r.moveBottom)+r.editH),
+            r.noticeTop-(r.returnBottom+r.returnH),
+            (r.paneHeight-r.ruleTop)-r.noticeTop}
+    end
+    local enOut,frOut=probe(nil,nil,nil,true),probe("frFR",nil,nil,true)
+    check(enOut.outside and frOut.outside,"a search that hides the saved friend marks it saved outside the results")
+    check(enOut.editBottom==12 and enOut.returnBottom==70 and enOut.noticeTop==608-485 and enOut.ruleTop==479,
+        "English saved outside keeps the return button, notice and rule where they were")
+    check(frOut.moveBottom==12 and frOut.editBottom==12+frOut.editH+6,"French saved outside stacks Move under Edit")
+    local enGap,frGap=savedGaps(enOut),savedGaps(frOut)
+    check(frOut.returnBottom>=frOut.editBottom+frOut.editH+enGap[1],
+        "French return button clears the stacked Edit by "..enGap[1].." px, bottom "..frOut.returnBottom.." edit top "..(frOut.editBottom+frOut.editH))
+    check(frGap[1]==enGap[1] and frGap[2]==enGap[2] and frGap[3]==enGap[3],
+        "French stacked footer keeps the one-row gaps: "..table.concat(frGap,",").." vs "..table.concat(enGap,","))
+    check(frOut.noticeTop-frOut.noticeH>=frOut.returnBottom+frOut.returnH,"French notice sits above the return button")
+    check(frOut.noteBottom<=frOut.ruleTop,"French saved outside keeps the note above the rule")
+    -- A hidden footer button adds no width to the stack decision.
+    local function hiddenProbe(hide)
+        local hp,hs,he=H.fresh(root,nil,nil,{region=3,time=100})
+        he.GetLocale=function() return "frFR" end
+        hs:event("ADDON_LOADED","WhoWho")
+        hp.Toggle()
+        local E=hp.Shell
+        he.UIParent:SetSize(1000,800); E.Layout()
+        E.nav.friend:Click()
+        E.addButton:Click()
+        E.editor.controls.formName:SetText("Elan Amber"); E.editor.controls.formSave:Click()
+        check(E.moveButton:GetPoint()=="BOTTOMLEFT","French friend starts stacked")
+        E[hide]:Hide(); E.ArrangeRecordText()
+        local _,_,editY=E.editButton:GetPoint()
+        return E,editY
+    end
+    -- The Edit caption is refit before the stack decision: Friend, Blacklist, Friend each re-decide on the current width.
+    do
+        local sp,ss,se=H.fresh(root,nil,nil,{region=3,time=100})
+        se.GetLocale=function() return "frFR" end
+        ss:event("ADDON_LOADED","WhoWho")
+        sp.Toggle()
+        local E=sp.Shell
+        se.UIParent:SetSize(1000,800); E.Layout()
+        local function save(section,name)
+            E.nav[section]:Click()
+            E.addButton:Click()
+            local c=E.editor.controls
+            c.formName:SetText(name)
+            if section=="blacklist" then c.reasonOptions[sp.manual.reasons[1].id]:Click() end
+            c.formSave:Click()
+            return E.selected
+        end
+        local function stacked() return E.moveButton:GetPoint()=="BOTTOMLEFT" end
+        -- Every arrangement must see Edit already fitted to its current caption.
+        local arranged,stale,arrange=0,0,E.ArrangeRecordText
+        E.ArrangeRecordText=function(...)
+            arranged=arranged+1
+            if E.editButton:GetWidth()~=fitWidth(E.editButton,0) then stale=stale+1 end
+            return arrange(...)
+        end
+        local friend=save("friend","Elan Amber")
+        check(stacked() and E.editButton.label:GetText()==sp.L("Edit friend"),"French friend stacks with the long Edit caption")
+        check(save("blacklist","Bram Stone")~=nil,"a blacklist entry is saved and selected")
+        check(E.editButton.label:GetText()==sp.L("Edit entry") and not stacked(),"French blacklist entry fits one row with its shorter Edit caption")
+        E.SetSection("friend"); E.Select(friend)
+        check(E.editButton.label:GetText()==sp.L("Edit friend") and stacked(),"French friend stacks again after the blacklist entry")
+        check(arranged>0 and stale==0,"Edit is fitted to its caption before every arrangement, "..stale.." of "..arranged.." were stale")
+    end
+    local E,editY=hiddenProbe("moveButton")
+    check(editY==12 and E.moveButton:GetPoint()=="LEFT","a hidden Move leaves the shown Edit on one row")
+    E,editY=hiddenProbe("editButton")
+    check(E.moveButton:GetPoint()=="LEFT" and editY==12,"a hidden Edit leaves the shown Move on one row")
 end
 
 -- Encounters pager: the list leaves the footer gap above the 32 px Previous and Next buttons.
