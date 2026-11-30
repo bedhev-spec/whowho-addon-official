@@ -151,7 +151,7 @@ function P.EditorDialog.Create(parent, options)
     roleGroup:SetSize(392,70)
     roleGroup:SetPoint("TOPLEFT",24,-154)
     controls.roleLabel=placeLabel(roleGroup,"Role",0,0,"section")
-    choiceHelp(roleGroup,controls.roleLabel,"Optional. Select again to clear.")
+    choiceHelp(roleGroup,controls.roleLabel,"optional")
     controls.roleOptions={}
     local function updateRoles()
         for role, button in pairs(controls.roleOptions) do
@@ -503,8 +503,8 @@ function P.EditorDialog.Create(parent, options)
             if moving then hint="Choose reasons to move this friend to Blacklist."
             elseif blacklist and record and not P.manual.validReasons(record.reasonIds) then
                 hint="Select reasons to replace missing or unrecognized values."
-            elseif editable then hint=blacklist and "Flags this character in tooltips and alerts." or "One name part saves an unresolved draft." end
-            controls.formHint:SetText(L(hint))
+            elseif editable then hint=blacklist and "Flags this character in tooltips and alerts." or "" end
+            controls.formHint:SetText(hint=="" and "" or L(hint))
         end
         draft.noteLoading=true
         controls.formTitle:SetText(L(directGuildScope and "Add Guild Blacklist entry" or moving and "Move to Blacklist" or (section=="blacklist" and (record and "Edit entry" or "Add entry") or (record and "Edit friend" or "Add friend"))))

@@ -221,13 +221,23 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(shown(fr and "Nom complet tel qu'affiché en jeu" or "Full name as shown in game"),locale.." name hint")
     check(shown(fr and "facultatif" or "optional"),locale.." optional tag on the note")
     check(not c.nameLabel:GetText():find("required",1,true) and not c.nameLabel:GetText():find("requis",1,true),locale.." no required tag")
-    check(c.formHint:GetText()==p.L("One name part saves an unresolved draft."),locale.." Friends subtitle is unchanged")
+    check(c.formHint:GetText()=="",locale.." Friends editor has no subtitle: "..c.formHint:GetText())
+    local tags=0
+    local function count(frame) for _,child in ipairs(frame.children) do if child.kind=="FontString" and child:IsVisible() and child:GetText()==(fr and "facultatif" or "optional") then tags=tags+1 end; count(child) end end
+    count(c.form)
+    check(tags==2,locale.." Role and Note both carry the optional tag: "..tags)
+    check(not shown(fr and "Facultatif. Sélectionnez à nouveau pour effacer." or "Optional. Select again to clear."),locale.." old Role help is gone")
+    c.roleOptions.HEALER:Click(); check(c.roleOptions.HEALER.selected,locale.." Role selects")
+    c.roleOptions.HEALER:Click(); check(not c.roleOptions.HEALER.selected,locale.." selecting again still clears the Role")
     c.formCancel:Click()
     S.SetSection("blacklist"); S.addButton:Click()
     check(c.nameLabel:GetText()==(fr and "Nom du personnage" or "Character name"),locale.." Blacklist name label")
     check(c.formHint:GetText()==(fr and "Signale ce personnage dans les infobulles et les alertes." or "Flags this character in tooltips and alerts."),
         locale.." Add entry subtitle: "..c.formHint:GetText())
     check(shown(fr and "Note personnelle" or "Personal note") and shown(fr and "facultatif" or "optional"),locale.." note label with its tag")
+    c.formCancel:Click()
+    S.SetSection("friend"); S.addButton:Click()
+    check(c.formHint:GetText()=="",locale.." no stale Blacklist subtitle after switching to the Friends editor: "..c.formHint:GetText())
     c.formCancel:Click()
 end
 
