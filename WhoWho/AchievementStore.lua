@@ -15,6 +15,8 @@ end
 
 S.validTime = timestamp
 
+local SEEN_CAP = 1000
+
 local function count(set)
     local n = 0
     for _ in pairs(set) do n = n + 1 end
@@ -93,6 +95,30 @@ function S.open(saved)
         local b = bucket(region)
         local set = b and b.keys and b.keys[id]
         return type(set) == "table" and count(set) or 0
+    end
+    -- Records where a friend was met: seen[guid] = {zone=last zone, day=calendar day, zones=today's zones, max 3}.
+    -- Returns moved (last zone differed) and the zones met today, or nil when unusable.
+    -- Rows stop at SEEN_CAP friends: a new friend beyond it is judged without being stored.
+    function store.noteSeen(region, guid, zone, day)
+        if type(guid) ~= "string" or guid == "" or type(zone) ~= "string" or zone == "" or #zone > 100
+            or type(day) ~= "string" or not day:match("^%d%d%d%d%-%d%d%-%d%d$") then return nil end
+        local b = bucket(region, true)
+        if not b then return nil end
+        if b.seen == nil then b.seen = {} end
+        local seen = b.seen
+        if type(seen) ~= "table" then return nil end
+        local row = seen[guid]
+        if row == nil then
+            row = {}
+            if count(seen) < SEEN_CAP then seen[guid] = row end
+        end
+        if type(row) ~= "table" or (row.zones ~= nil and type(row.zones) ~= "table") then return nil end
+        local moved = type(row.zone) == "string" and row.zone ~= zone
+        if row.day ~= day or row.zones == nil then row.day, row.zones = day, {} end
+        local zones = row.zones
+        if zones[zone] == nil and count(zones) < 3 then zones[zone] = true end
+        row.zone = zone
+        return moved, count(zones)
     end
     -- Earned ids that still wait for their announcement, in the order given.
     function store.unannounced(region, ids)
