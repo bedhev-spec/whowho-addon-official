@@ -53,7 +53,7 @@ function S.RosterRowCount()
         local inline=S.facetLinks and (S.section=="friend" or S.section=="blacklist")
         if inline and S.section=="friend" then
             S.refreshButton:ClearAllPoints()
-            if width>=590 then
+            if width>=470 then
                 S.refreshButton:SetPoint("RIGHT",S.addButton,"LEFT",-8,0)
             else
                 at(S.refreshButton,24,rowInset+titleHeight+6)
@@ -127,7 +127,7 @@ function S.ArrangeRoster(countWidth)
     at(S.columnPresence,presenceX,rowTop-27); S.columnPresence:SetShown(not cramped and not blacklist)
     S.count:ClearAllPoints()
     if compactCount and not (S.facetLinks and S.section=="friend") then S.count:SetPoint("BOTTOMLEFT",24,actionInset)
-    elseif S.facetLinks and S.section=="friend" and width<590 then S.count:SetPoint("LEFT",S.refreshButton,"RIGHT",10,0)
+    elseif S.facetLinks and S.section=="friend" and width<470 then S.count:SetPoint("LEFT",S.refreshButton,"RIGHT",10,0)
     else S.count:SetPoint("LEFT",S.pageTitle,"RIGHT",16,0) end
     for _,row in ipairs(S.rows) do
         row:SetSize(width-36,rowPitch)
