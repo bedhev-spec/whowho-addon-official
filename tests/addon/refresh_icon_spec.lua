@@ -37,13 +37,13 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(b.icon and b.icon.texCoord[1]==(col*32+4)/128 and b.icon.texCoord[3]==(row*32+4)/256,locale.." glyph is refreshAll (18)")
     local point,_,_,x,y=b.icon:GetPoint()
     check(point=="CENTER" and x==0 and y==0,locale.." glyph centered on the button")
-    check(b.icon:GetWidth()<=24,locale.." glyph fits inside the 32 px button")
+    check(b.icon:GetWidth()==22 and b.icon:GetHeight()==22,locale.." glyph is 22 px in the 32 px button")
 end
 
 -- Tooltip: title, help and a state line for ready, cooldown, running and blocked, in both languages.
 for _,case in ipairs({
     {"enUS","Refresh rosters","Ready in 30 s","Refreshing…","Refresh is unavailable right now."},
-    {"frFR","Actualiser","Dans 30 s",nil,nil},
+    {"frFR","Actualiser","Prêt dans 30 s",nil,"Actualisation indisponible pour l'instant."},
 }) do
     local locale,title,cooling,busyLine,blockedLine=case[1],case[2],case[3],case[4],case[5]
     local p,s,e,S,config=fresh(nil,locale)
@@ -77,7 +77,7 @@ for _,case in ipairs({
 end
 do
     local p=fresh(nil,"frFR")
-    check(p.L("Ready in %d s",16)=="Dans 16 s","French countdown reads Dans 16 s")
+    check(p.L("Ready in %d s",16)=="Prêt dans 16 s","French countdown reads Prêt dans 16 s")
 end
 
 -- Disabled look: outline, faint edge and muted glyph; the click does nothing.
@@ -124,6 +124,36 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(addBox[1]>=24,tag.."Add stays inside the list")
         check(S.refreshButton:IsVisible(),tag.."Refresh is visible")
     end
+end
+
+-- Tick guards: a left or foreign tooltip is not reshown by the countdown.
+do
+    local p,s,e,S,config=fresh()
+    local b=S.refreshButton
+    addFriend(p,"A"); b:Click()
+    s:fire(b,"OnEnter"); s:fire(b,"OnLeave")
+    config.time=config.time+5; s:fire(b,"OnUpdate",.25)
+    check(not e.GameTooltip:IsShown(),"a tick after the mouse left keeps the tooltip hidden")
+    p.ShowTooltip(S.addButton,"other")
+    config.time=config.time+5; s:fire(b,"OnUpdate",.25)
+    check(e.GameTooltip:IsShown() and e.GameTooltip:GetOwner()==S.addButton and tipLines(e)=="other","a tick leaves another frame's tooltip alone")
+    -- A function with no text shows nothing.
+    local frame=e.CreateFrame("Frame",nil,S.list)
+    p.Tooltip(frame,function() end)
+    p.ClearTooltip(); s:fire(frame,"OnEnter")
+    check(not e.GameTooltip:IsShown(),"a tooltip function returning nil shows nothing")
+end
+
+-- Threshold: Refresh sits inline from list width 470, stacked below it.
+for _,case in ipairs({{504,"stacked"},{540,"stacked"},{600,"RIGHT"}}) do
+    local p,s,e,S=fresh({case[1],800})
+    addFriend(p,"A"); S.nav.friend:Click(); S.Refresh()
+    local point=S.refreshButton:GetPoint()
+    check(point==(case[2]=="stacked" and "TOPLEFT" or "RIGHT"),"viewport "..case[1].." (list "..S.list:GetWidth().."): Refresh is "..case[2])
+    local cp=S.count:GetPoint()
+    check(cp=="LEFT","count anchors LEFT at viewport "..case[1])
+    local _,rel=S.count:GetPoint()
+    check((rel==S.refreshButton)==(case[2]=="stacked"),"count follows Refresh only when stacked at viewport "..case[1])
 end
 
 print("RESULT refresh-icon "..count.." passed")
