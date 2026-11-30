@@ -22,7 +22,7 @@ local realSet=label.SetText
 label.SetText=function(self,text,...) sets[#sets+1]=text; return realSet(self,text,...) end
 realSet(label,"Recent")
 p.FontSize(label,13,"semi")
-check(#sets==1 and sets[1]=="Recent","FontSize re-sets the current text after a font change")
+check(#sets==2 and sets[1]=="" and sets[2]=="Recent","FontSize clears then re-sets the current text after a font change")
 
 local bare={GetFont=function() return "x" end,SetFont=function() return true end,
     GetText=function() return nil end,SetText=function() error("no text set") end,
@@ -40,23 +40,30 @@ local tab=p.TextTab(p.fontPreload,"Recent",24,function() end,"Last hour")
 methods.SetFont,methods.SetText=rf,rt
 local last
 for i=#log,1,-1 do if log[i]=="font" then last=i break end end
-check(last and log[last+1]=="text:Recent","TextTab caption re-set after its final font change")
+check(last and log[last+1]=="text:" and log[last+2]=="text:Recent","TextTab caption cleared then re-set after its final font change")
 check(tab.label:GetText()=="Recent","TextTab keeps its caption")
 
--- Selecting, reselecting and switching tabs must never re-font a drawn tab label.
+-- Every font change on a tab label is followed by a clear and a re-set, so selection redraws it.
 local other=p.TextTab(p.fontPreload,"Other",24,function() end)
-local fonts=0
-methods.SetFont=function(f,...) if f==tab.label or f==other.label then fonts=fonts+1 end return rf(f,...) end
+local tlog={}
+methods.SetFont=function(f,...) if f==tab.label or f==other.label then tlog[#tlog+1]={f,"font"} end return rf(f,...) end
+methods.SetText=function(f,t,...) if f==tab.label or f==other.label then tlog[#tlog+1]={f,"text",t} end return rt(f,t,...) end
 local function pick(a,b)
     for _=1,2 do a.selected=true; b.selected=false; p.UpdateButton(a); p.UpdateButton(b) end
 end
 pick(tab,other); pick(other,tab); pick(tab,other)
-methods.SetFont=rf
-check(fonts==0,"tab selection never calls SetFont on a tab label")
-check(tab.label:GetText()=="Recent" and other.label:GetText()=="Other","tab text intact after selection changes")
-for _,t in ipairs({tab,other}) do
-    check(t.label:GetFont()==p.media.."NotoSans-Regular.ttf" and select(2,t.label:GetFont())==13,"tab label keeps Regular 13")
+methods.SetFont,methods.SetText=rf,rt
+local fonts,paired=0,true
+for i,e in ipairs(tlog) do
+    if e[2]=="font" then
+        fonts=fonts+1
+        local c,r=tlog[i+1],tlog[i+2]
+        local text=e[1]==tab.label and "Recent" or "Other"
+        if not(c and c[1]==e[1] and c[2]=="text" and c[3]=="" and r and r[1]==e[1] and r[3]==text) then paired=false end
+    end
 end
+check(fonts>0 and paired,"each tab font change is followed by a clear then a re-set")
+check(tab.label:GetText()=="Recent" and other.label:GetText()=="Other","tab text intact after selection changes")
 
 -- The alternate caption sets the hit-box width; the tab keeps its own text.
 local wide=p.TextTab(p.fontPreload,"Hi",24,function() end,"A much longer alternate caption")

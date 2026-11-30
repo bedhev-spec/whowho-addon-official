@@ -257,8 +257,8 @@ function P.FontSize(label,size,weight)
     local ok,result=pcall(label.SetFont,label,preferred,size,"")
     if (not ok or result==false) and path then pcall(label.SetFont,label,path,size,"") end
     if ok and result~=false then
-        -- A font swapped after SetText can leave the caption undrawn until the file is loaded.
-        local text=label:GetText(); if text then label:SetText(text) end
+        -- The client skips SetText when the text is unchanged: clear first so a font change redraws.
+        local text=label:GetText(); if text then label:SetText(""); label:SetText(text) end
     end
     label:SetShadowColor(0,0,0,0); label:SetShadowOffset(0,0)
 end
@@ -306,8 +306,11 @@ local function updateButton(b)
     local hovered=enabled and b.hovered
     local pressed=hovered and b.pressed
     if b.underline then
-        -- No font swap here: re-fonting a drawn label blanked the caption in the client.
         local selected=b.selected==true
+        if b.tabSelected~=selected then
+            b.tabSelected=selected
+            P.FontSize(b.label,13,selected and "semi" or nil)
+        end
         b.underline:SetShown(selected)
         b.label:SetTextColor(unpack(pressed and C.teal or (hovered or selected) and C.text or C.body))
         return
@@ -445,8 +448,8 @@ function P.TextTab(parent,caption,height,onClick,alternate)
     local label=b.label
     -- Keep the centered caption at its native size. Only the hit box and underline are sized.
     label:ClearAllPoints(); label:SetPoint("CENTER",b,"CENTER")
-    local function measure()
-        P.FontSize(label,13)
+    local function measure(weight)
+        P.FontSize(label,13,weight)
         local width=label:GetUnboundedStringWidth()
         if alternate then
             label:SetText(alternate)
@@ -455,7 +458,8 @@ function P.TextTab(parent,caption,height,onClick,alternate)
         end
         return width
     end
-    b:SetWidth(math.ceil(measure())+16)
+    local normalWidth=measure()
+    b:SetWidth(math.ceil(math.max(normalWidth,measure("semi")))+16)
     b.underline=b:CreateTexture(nil,"ARTWORK")
     b.underline:SetPoint("BOTTOMLEFT"); b.underline:SetPoint("BOTTOMRIGHT")
     b.underline:SetHeight(2); P.SetPaletteFill(b.underline,C.teal)
