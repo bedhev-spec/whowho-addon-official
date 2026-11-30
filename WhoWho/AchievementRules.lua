@@ -42,6 +42,7 @@ end
 
 local ROSTER = {roster=true}
 local ENCOUNTER = {encounter=true}
+local SEEN = {friendSeen=true}
 local ONCE = {load=true, testBanner=true, testSound=true, palette=true, blacklistRemoved=true, friendGroup=true}
 
 -- Personal and guild progress never mix.
@@ -65,6 +66,14 @@ R.rules = {
     -- History counters count from the version that added them on (AddressBook entered).
     formerFriend = {kinds=ROSTER, measure=function(sum) return sum.former end},
     blacklistedAgain = {kinds=ROSTER, measure=function(sum) return sum.again end},
+    -- friendSeen carries the derived fields of AchievementStore.noteSeen.
+    friendZone = {kinds=SEEN, key=function(fact)
+        if type(fact.zone) == "string" and fact.zone ~= "" then return fact.zone end
+    end},
+    friendMoved = {kinds=SEEN, key=function(fact) if fact.moved == true then return "moved" end end},
+    friendDay = {kinds=SEEN, key=function(fact)
+        if type(fact.dayZones) == "number" and fact.dayZones >= 3 then return "day" end
+    end},
     -- near: the stored row has a target, mouseover or nameplate flag (not roster only).
     zone = {kinds=ENCOUNTER, key=function(fact, entry)
         if fact.near == true and scoped(fact, entry.arg) and type(fact.zone) == "string" and fact.zone ~= "" then

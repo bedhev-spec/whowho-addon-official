@@ -85,6 +85,8 @@ globals:
     any: true
   UnitIsUnit:
     any: true
+  UnitIsVisible:
+    any: true
   UnitLevel:
     any: true
   UnitPhaseReason:

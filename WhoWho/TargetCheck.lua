@@ -481,6 +481,7 @@ local function sample(record, automaticValid, snapshot, unit)
             faction=faction or (same(record, previous) and previous.guid == guid and previous.faction or nil),
             otherRuleset=otherRuleset, observed=observed, source=source, at=stamp, connected=connected }
         check.latest[record.id] = "target"
+        pcall(A.friendZones.seen, region, guid, observed, unit)
     end
     local rebuilt
     if class or level then
@@ -618,6 +619,7 @@ function check.observeNameplate(unit, expectedFrame, owns)
         source=reader.worldSource(unit), observed=observed, at=stamp, connected=connected,
         priorReport=check.reportToken(record.id)}
     if connected then A.noteOnline(record.id, region, name, guid, stamp) end
+    pcall(A.friendZones.seen, region, guid, observed, unit)
     A.refresh()
     return true
 end

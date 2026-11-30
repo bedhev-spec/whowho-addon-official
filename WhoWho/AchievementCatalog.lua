@@ -38,11 +38,11 @@ section("classes", {
 })
 section("friends", {
     {"friend.hello-stranger", "friend/hello-stranger", "Hello, Stranger!", "Add your first friend.", "friendCount", nil, 1},
-    {"friend.small-world", "friend/small-world", "Small World", "Meet a friend again in another zone.", nil, nil, 1, "friendZones"},
+    {"friend.small-world", "friend/small-world", "Small World", "Meet a friend again in another zone.", "friendMoved", nil, 1},
     {"friend.fellowship", "friend/fellowship", "The Fellowship", "Form a full group of friends.", "once", "friendGroup", 1},
     {"friend.booked-solid", "friend/booked-solid", "Booked Solid", "Have 25 friends.", "friendCount", nil, 25},
-    {"friend.around-azeroth", "friend/around-azeroth", "Around Azeroth", "Meet friends in 5 different zones.", nil, nil, 5, "friendZones"},
-    {"friend.what-are-the-odds", "friend/what-are-the-odds", "What Are the Odds?", "Meet the same friend in three zones in one day.", nil, nil, 1, "friendZones"},
+    {"friend.around-azeroth", "friend/around-azeroth", "Around Azeroth", "Meet friends in 5 different zones.", "friendZone", nil, 5},
+    {"friend.what-are-the-odds", "friend/what-are-the-odds", "What Are the Odds?", "Meet the same friend in three zones on the same calendar day.", "friendDay", nil, 1},
     {"friend.tank", "friend/tank", "Decoy for Rent", "Have a Tank friend.", "friendRole", "TANK", 1},
     {"friend.healer", "friend/heal", "Never Sick Again", "Have a Healer friend.", "friendRole", "HEALER", 1},
     {"friend.dps", "friend/dps", "Pulls Before the Tank", "Have a DPS friend.", "friendRole", "DAMAGER", 1},
