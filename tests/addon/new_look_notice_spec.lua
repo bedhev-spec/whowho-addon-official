@@ -24,9 +24,19 @@ local function login(o)
 end
 local function notice(e) return e.WhowhoPreviewNewLookNotice end
 local function shown(e) local f=notice(e); return f~=nil and f:IsShown() end
+-- Other modules (Fellowship, invites) also listen on unnamed frames: a notice waiter is one more than a login with the notice already seen.
+local baseline
+local function regenFrames(s)
+    local n=0
+    for _,f in ipairs(s.nodes) do if f.events.PLAYER_REGEN_ENABLED and f.kind=="Frame" and not f.name then n=n+1 end end
+    return n
+end
 local function waiting(s)
-    for _,n in ipairs(s.nodes) do if n.events.PLAYER_REGEN_ENABLED and n.kind=="Frame" and not n.name then return true end end
-    return false
+    if not baseline then
+        local _,s0=login{prefs={scale=1,newLookNoticeSeen=true}}
+        baseline=regenFrames(s0)
+    end
+    return regenFrames(s)>baseline
 end
 local function find(f,kind,text)
     for _,n in ipairs(f.children) do

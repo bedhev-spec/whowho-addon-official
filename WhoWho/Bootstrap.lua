@@ -212,6 +212,8 @@ function P.Init()
         end
         P.Achievements.reportAll(facts)
     end)
+    -- Apart from the sweep: a failing sweep step must not disable The Fellowship.
+    pcall(P.manual.friendGroup.install)
     pcall(P.NewLookNotice.start,existing)
 end
 function P.Toggle()

@@ -102,7 +102,7 @@ do
     check(earned(e)["blacklist.taking-names"]~=nil and p.Achievements.state("blacklist.forgive")=="earned","earlier unlock kept")
 end
 
--- Blacklist to Friends earns Forgive and Forget; Friend to Blacklist earns Taking Names only.
+-- Blacklist to Friends earns Forgive and Forget; Friend to Blacklist earns Taking Names and It's Complicated.
 do
     local _,A,_,_,got=login()
     local record=save(A,"blacklist")
@@ -118,7 +118,7 @@ do
     local old=item(A,record.id)
     local moved=A.save(old,"blacklist",old.fullName,"note",nil,{"griefing"},true)
     check(moved and moved.membership=="blacklist","moved to Blacklist")
-    check(list(got)=="blacklist.taking-names","Friend to Blacklist earns Taking Names, got "..list(got))
+    check(list(got)=="blacklist.taking-names,blacklist.complicated","Friend to Blacklist earns Taking Names and It's Complicated, got "..list(got))
 end
 
 -- A Friend delete and a draft delete give no Forgive and Forget; the unlock of the friend stays.

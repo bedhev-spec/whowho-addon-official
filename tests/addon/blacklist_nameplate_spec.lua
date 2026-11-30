@@ -132,7 +132,7 @@ do
     check(live.transition and not live.more:IsShown(),
         "same-poll plate arrivals are accepted together before painting")
     s:tick(.18)
-    check(live.more:GetText()=="+2 more" and live.character:GetText()==ally and s.sounds()==1,
+    check(live.more:GetText()=="+2 others nearby" and live.character:GetText()==ally and s.sounds()==1,
         "the first painted count includes both new plates and skips the duplicate target plate")
     local found={}
     for _,group in ipairs(s:groups()) do found[group.row.playerId]=group.row end

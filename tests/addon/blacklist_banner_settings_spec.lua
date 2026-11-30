@@ -39,8 +39,8 @@ do
         and test:GetFrameStrata()=="FULLSCREEN_DIALOG" and p.Shell.window:GetFrameStrata()=="DIALOG",
         "Settings opens a draggable full-size test above the addon window")
     check(test.character:GetText()=="Chromie" and test.reasons:GetText()=="Griefing · Ninja looting","test uses its fixed sample")
-    check(test.backing.texture==p.media.."LedgerBanner.tga" and table.concat(test.backing.sliceMargins,",")=="16,10,8,8"
-        and test.backing:GetParent()==test.character:GetParent(),"test banner uses one sliced texture for the rim and backing")
+    check(test.rim.texture==p.media.."LedgerRimThin.tga" and table.concat(test.rim.sliceMargins,",")=="20,20,20,20"
+        and test.rim:GetParent()==test.character:GetParent(),"test banner wears the thin rim material")
     local dismissedUpdate=test:GetScript("OnUpdate")
     button:Click()
     check(not test:GetScript("OnUpdate"),"manual dismissal relinquishes the test timer")
@@ -76,7 +76,7 @@ do
     local position=p.db.bannerPosition
     check(position.x==198 and position.y==-140 and not test.moving,"drag release saves a center-relative position")
     local _,_,_,clampedX,clampedY=test:GetPoint()
-    check(clampedX==79 and clampedY==-140,"saved position is clamped to the viewport")
+    check(clampedX==63.5 and clampedY==-140,"saved position is clamped to the viewport")
     s:fire(test,"OnDragStart")
     button:Click()
     check(not test.moving and p.db.bannerPosition==position,"hiding the test cancels an unfinished drag")
@@ -333,7 +333,7 @@ do
         e.UIParent:SetSize(bounds[1],bounds[2])
         p.Shell.Layout()
         local title=assert(visibleField(pane,function(t) return t=="Alert preview" end))
-        local sample=assert(visibleField(title:GetParent(),function(t) return t=="Chromie" end)):GetParent()
+        local sample=assert(visibleField(title:GetParent(),function(t) return t=="Chromie" end)):GetParent():GetParent()
         local _,_,_,_,sampleY=sample:GetPoint()
         local _,_,titleY=title:GetPoint()
         local _,relative,anchor,_,gap=sample.reasons:GetPoint()
@@ -368,7 +368,7 @@ do
     local S,B=p.Shell,p.BlacklistBanner
     S.SetSection("settings")
     local slider,percent=S.bannerOpacitySlider,S.bannerOpacityLabel
-    local sample=assert(visibleField(S.settings,function(t) return t=="Chromie" end)):GetParent()
+    local sample=assert(visibleField(S.settings,function(t) return t=="Chromie" end)):GetParent():GetParent()
     B.showLive("Example Person","Griefing")
     local live=e.WhowhoBlacklistLiveBanner
     local first,last=table.unpack(slider.SetMinMaxValuesArgs)
@@ -383,17 +383,16 @@ do
         end
         return true
     end
-    check(sample.backing:IsShown() and live.backing:IsShown() and not sample.interior and not live.interior
-        and sample.backing.texture==p.media.."LedgerBanner.tga" and shadow(sample,0,0,0),
-        "the default uses the original artwork and lettering")
+    check(sample.interior:IsShown() and sample.rim:IsShown() and sample.interior.SetAlphaArgs[1]==.72
+        and shadow(sample,0,0,0),"the default draws the interior at 72% with plain lettering")
     local function adjusted(frame,alpha)
-        return not frame.backing:IsShown() and frame.interior:IsShown() and frame.rim:IsShown()
+        return frame.interior:IsShown() and frame.rim:IsShown()
             and frame.interior.texture==p.media.."LedgerBannerInterior.tga"
-            and frame.rim.texture==p.media.."LedgerBannerRim.tga"
+            and frame.rim.texture==p.media.."LedgerRimThin.tga"
             and frame.interior.SetAlphaArgs[1]==alpha and not frame.rim.SetAlphaArgs
             and not frame.character.SetAlphaArgs and not frame.reasons.SetAlphaArgs
-            and table.concat(frame.interior.sliceMargins,",")=="16,10,8,8"
-            and table.concat(frame.rim.sliceMargins,",")=="16,10,8,8"
+            and table.concat(frame.interior.sliceMargins,",")=="20,20,20,20"
+            and table.concat(frame.rim.sliceMargins,",")=="20,20,20,20"
     end
     slider:SetValue(50)
     check(adjusted(sample,.5) and adjusted(live,.5) and live.SetAlphaArgs[1]==1
@@ -411,9 +410,9 @@ do
         "the movable test opens with the current setting and starts its own hold")
     p.SetInterfaceColor("forestGreen")
     for _,frame in ipairs({sample,live,test}) do
-        check(adjusted(frame,1) and frame.interior.desaturated and frame.rim.desaturated
-            and frame.interior.vertexColor[2]==p.colors.teal[2] and frame.rim.vertexColor[2]==p.colors.teal[2],
-            "changing interface color repaints both visible materials without affecting opacity")
+        check(adjusted(frame,1) and frame.interior.desaturated and not frame.rim.desaturated
+            and frame.interior.vertexColor[2]==p.colors.teal[2],
+            "changing interface color tints the interior, keeps the bronze rim, and leaves opacity alone")
     end
     s:fire(test,"OnUpdate",8.25)
     slider:SetValue(50)
@@ -422,18 +421,18 @@ do
     s:fire(test,"OnUpdate",.25)
     check(not test:IsShown(),"the test expires on schedule after an opacity change")
     slider:SetValue(72)
-    check(sample.backing:IsShown() and not sample.interior:IsShown() and not sample.rim:IsShown()
-        and sample.backing.desaturated and shadow(sample,0,0,0),
-        "returning to the default restores original artwork with the selected tint and clears the shadow")
+    check(sample.interior:IsShown() and sample.interior.SetAlphaArgs[1]==.72
+        and sample.interior.desaturated and shadow(sample,0,0,0),
+        "returning to the default restores 72% with the selected tint and clears the shadow")
     slider:SetValue(85)
     local reloaded=fresh(e.WhowhoPreviewDB)
     reloaded.Toggle()
     local restored=reloaded.Shell
     restored.SetSection("settings")
-    local restoredSample=assert(visibleField(restored.settings,function(t) return t=="Chromie" end)):GetParent()
+    local restoredSample=assert(visibleField(restored.settings,function(t) return t=="Chromie" end)):GetParent():GetParent()
     check(reloaded.db.bannerOpacity==85 and reloaded.db.interfaceColor=="forestGreen"
         and restored.bannerOpacitySlider:GetValue()==85 and restored.bannerOpacityLabel:GetText()=="85%"
-        and adjusted(restoredSample,.85) and restoredSample.rim.desaturated,
+        and adjusted(restoredSample,.85) and restoredSample.interior.desaturated,
         "reload applies both saved preferences to the control and sample")
     check(fresh({bannerOpacity=math.huge}).db.bannerOpacity==72,"invalid saved opacity falls back to the legacy default")
     check(fresh({bannerOpacity=5}).db.bannerOpacity==50,"saved opacity below the range clamps to 50%")
@@ -512,7 +511,7 @@ do
     end
     S.SetSection("settings")
     check(previewName()=="Chromie","the preview starts with the neutral name while the faction is unreadable")
-    local sample=assert(visibleField(S.settings,function(t) return t=="Chromie" end)):GetParent()
+    local sample=assert(visibleField(S.settings,function(t) return t=="Chromie" end)):GetParent():GetParent()
     local sizings,size=0,sample.SizeForWidth
     sample.SizeForWidth=function(...) sizings=sizings+1; return size(...) end
     faction="Horde"
@@ -525,6 +524,20 @@ do
     faction=s.secret
     S.settingsTabs.general:Click(); S.settingsTabs.alerts:Click()
     check(previewName()=="Chromie","a secret faction falls back to the neutral preview name")
+    local found
+    for viewport=400,760,4 do
+        e.UIParent:SetSize(viewport,800)
+        S.Layout()
+        local sample=assert(visibleField(S.settings,function(t) return t=="Chromie" end)):GetParent():GetParent()
+        local room=sample:GetParent():GetWidth()-24
+        if room>310 and room<341 then
+            found=true
+            check(sample:GetWidth()==room,"a pane between 310 and 341 px wide gives the sample its full width")
+            break
+        end
+    end
+    check(found,"a viewport leaves the sample between 310 and 341 px of room")
+    e.UIParent:SetSize(484,800); p.SetScale(1)
     local arranged,arrange,width=0,S.settings.Arrange,0
     S.settings.Arrange=function(...) arranged=arranged+1; return arrange(...) end
     S.settings.GetWidth=function() return width end

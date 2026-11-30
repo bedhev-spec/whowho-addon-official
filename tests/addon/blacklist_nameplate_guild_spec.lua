@@ -344,7 +344,7 @@ do
     local s=banner(5)
     local live=s.e.WhowhoBlacklistLiveBanner
     for _=1,4 do s:tick(.25) end
-    check(s.sounds()==1 and live.more:GetText()=="+1 more",
+    check(s.sounds()==1 and live.more:GetText()=="+1 other nearby",
         "a plate that becomes readable after three seconds joins the visible banner")
     s:tick(12)
     check(s.sounds()==1,"a plate that joined the banner never alerts on its own")
@@ -368,12 +368,12 @@ do
     for _=1,27 do s:tick(.25) end
     s:unit("mouseover","Cara Dale","Player-701-00000003","Alliance")
     for _=1,3 do s:tick(.25) end
-    check(s.e.WhowhoBlacklistLiveBanner.more:GetText()=="+1 more","a late listed player joins the banner")
+    check(s.e.WhowhoBlacklistLiveBanner.more:GetText()=="+1 other nearby","a late listed player joins the banner")
     s:unit("mouseover")
     for _=1,10 do s:tick(.25) end
     s.units.nameplate1.restricted=false
     for _=1,3 do s:tick(.25) end
-    check(s:live() and s.e.WhowhoBlacklistLiveBanner.more:GetText()=="+1 more" and s.sounds()==1,
+    check(s:live() and s.e.WhowhoBlacklistLiveBanner.more:GetText()=="+1 other nearby" and s.sounds()==1,
         "a plate readable after the first hold is refused by the join gate")
 end
 
