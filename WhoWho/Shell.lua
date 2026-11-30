@@ -523,7 +523,7 @@ local function createBatchRefreshControls(w,list)
     local help="Checks your group, guild, and Recent Allies. Check status can also try Who for an eligible Friend."
     do
         local batch=P.manual.batchRefresh
-        S.refreshStatus=placeLabel(w,"",24,-689,"meta",C.warning)
+        S.refreshStatus=placeLabel(w,"",24,-689,"meta",C.muted)
         S.refreshStatus:SetWordWrap(false)
         S.refreshButton=P.Button(list,L("Refresh rosters"),152,34,function(button)
             if S.section~="friend" or not button:IsVisible() or rosterPointerBlocked() then return end
@@ -551,7 +551,7 @@ local function createBatchRefreshControls(w,list)
                 S.footer:Show()
                 return
             end
-            local busy,seconds,message=batch.state()
+            local busy,seconds,message,issue=batch.state()
             local cooling=seconds and seconds>0
             local caption=busy and L("Refreshing…") or cooling and L("Refresh in %ds",seconds) or L("Refresh rosters")
             if button.label:GetText()~=caption then button.label:SetText(caption) end
@@ -561,6 +561,7 @@ local function createBatchRefreshControls(w,list)
             button:SetScript("OnUpdate",cooling and tick or nil)
             local status=L(message or "")
             if S.refreshStatus:GetText()~=status then S.refreshStatus:SetText(status) end
+            P.SetPaletteText(S.refreshStatus,issue and C.warning or C.muted)
             S.refreshStatus:SetShown(message~=nil)
             S.footer:SetShown(message==nil)
         end
@@ -581,9 +582,10 @@ function S.ResetFooter()
     S.footer:SetTextColor(unpack(P.manual.error and C.warning or C.muted))
     guildShareNotice=nil
 end
-local function showFooter(message)
+-- Amber is for a failure or refusal; pass issue=true for those only.
+local function showFooter(message,issue)
     local text=L(message)
-    S.footer:SetText(text); S.footer:SetTextColor(unpack(C.warning)); S.footer:Show()
+    S.footer:SetText(text); S.footer:SetTextColor(unpack(issue and C.warning or C.muted)); S.footer:Show()
     return text
 end
 local function copyRosterRow(row)
@@ -598,7 +600,7 @@ local function favoriteRosterRow(row,_,_,press)
     local saved,issue=P.manual.setFavorite(record,not record.favorite)
     favoriting=false
     if saved then S.Refresh()
-    else showFooter(issue) end
+    else showFooter(issue,true) end
 end
 local function inviteOrMuteRosterRow(row,button,key,press)
     local record=row.record
@@ -614,12 +616,12 @@ local function inviteOrMuteRosterRow(row,button,key,press)
         end)
         muting=false
         if saved then S.Refresh(); return end
-        showFooter(issue)
+        showFooter(issue,true)
         return
     end
     if rosterPointerBlocked() then return end
-    local _,message=P.manual.invite.request(record)
-    showFooter(message)
+    local sent,message=P.manual.invite.request(record)
+    showFooter(message,not sent)
 end
 local function requestGuildDelete(row,record)
     local owner=row.inputOwner
@@ -665,11 +667,13 @@ end
 local function lookupSavedBlacklistClass(record)
     if not P.manual.whoLookup.canCheckBlacklist(record) then return end
     local notified, previousText
+    local progress={["Class found locally."]=true,["Class found through Who."]=true,["Checking Who…"]=true,
+        ["Who check already running."]=true,["Who result has no class."]=true}
     local function notify(subject,message)
         notified=true
         if S.window:IsVisible() and S.section=="blacklist" and S.selected and roster.SameIdentity(S.selected,subject)
             and S.selected.updatedAt==subject.updatedAt and (not previousText or S.footer:GetText()==previousText) then
-            previousText=showFooter(message)
+            previousText=showFooter(message,not progress[message])
         end
     end
     local message=P.manual.whoLookup.requestBlacklist(record,notify)
@@ -919,7 +923,7 @@ function S.Create()
             if not S.selected or guildPage() or rosterPointerBlocked() then return end
             if S.selected.membership=="friend" then S.editor.Open(S.selected,"blacklist",fieldText(S.searchBox),false,true); return end
             local moved, issue=P.manual.move(S.selected)
-            if not moved then showFooter(issue); return end
+            if not moved then showFooter(issue,true); return end
             S.SetSection(moved.membership); S.revealSaved=true; S.Select(moved)
         end)
         S.moveButton:SetPoint("BOTTOMRIGHT",-25,23)
@@ -930,7 +934,9 @@ function S.Create()
             local record=S.selected
             if not record or record.membership~="friend" then return end
             local message=P.manual.checkFriend(record)
-            S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText(); showFooter(message)
+            S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText()
+            local shown=S.selected
+            showFooter(message,shown and shown.attempt==message and shown.attemptWarning)
         end,"action")
         S.checkStatus.label:Hide()
         local icon=S.checkStatus:CreateTexture(nil,"ARTWORK")
@@ -1007,7 +1013,7 @@ function S.Create()
             S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(record)
             if lookupClass then S.ResetFooter(); lookupSavedBlacklistClass(record) end
             if result and result~="shared" and result~="unchanged" then
-                guildShareNotice=showFooter(personalSaveMessage(result))
+                guildShareNotice=showFooter(personalSaveMessage(result),true)
             end
         end,
         onOpenDuplicate=function(target)
