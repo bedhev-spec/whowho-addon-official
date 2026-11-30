@@ -162,6 +162,104 @@ for _,case in ipairs({{"short","Aria Stone"},{"long","Élodiemarguerite Pâlemon
     c.s:fire(copy,"OnLeave")
 end
 
+-- Copy x for a long wrapped name: at the box's right edge, inside the view.
+do
+    local c=world({"Élodiemarguerite Pâlemontdurandmarguerite"},{100})
+    c.open()
+    assert(c.pane:Refresh(1))
+    local copy=assert(c.button("Copy name"))
+    local width=copy:GetParent():GetWidth()
+    local nameWidth=width-24-6
+    local _,left=copy:GetPoint()
+    check(left==nameWidth+6 and left+24<=width,"a long name puts Copy at the box's right edge, inside the view")
+end
+
+-- Chip geometry: padding, gaps, rule and caption spacing, and stale chips after a smaller group.
+do
+    local c=world({})
+    local big=c.s:add("Aria Stone","gx",{"griefing","spam","fraud","camping","harassment"})
+    local small=c.s:add("Bram Stone","gy",{"other"})
+    local bigId=c.record(big,100)
+    local smallId=c.record(small,200)
+    c.open()
+    assert(c.pane:Refresh(bigId))
+    local content=c.field("Last 3 Encounters"):GetParent()
+    local chips=frames(content,function(f) return type(f.text)=="table" and f:IsShown() end)
+    table.sort(chips,function(a,b)
+        local _,ax,ay=a:GetPoint(); local _,bx,by=b:GetPoint()
+        if ay~=by then return ay>by end
+        return ax<bx
+    end)
+    local rowsSeen,lastY={},nil
+    for i,chip in ipairs(chips) do
+        check(chip:GetWidth()==math.ceil(chip.text:GetUnboundedStringWidth())+16,"chip "..i.." has 8 px of padding each side")
+        local _,x,y=chip:GetPoint()
+        local _,px,py
+        if i>1 then _,px,py=chips[i-1]:GetPoint() end
+        if i>1 and py==y then
+            check(x==px+chips[i-1]:GetWidth()+6,"chips on one row are 6 px apart")
+        elseif i>1 then
+            check(py-y==24 and x==0,"a new chip row starts 24 px lower at the left edge")
+        end
+        lastY=y
+    end
+    local rule=frames(content,function(f) return f.kind=="Texture" and f:GetHeight()==1 and select(2,f:GetPoint())==0 end)[1]
+    local caption=c.field("Last 3 Encounters")
+    check(rule and select(3,rule:GetPoint())==lastY-18-12,"the rule sits 12 px under the last chip row")
+    check(select(3,caption:GetPoint())==select(3,rule:GetPoint())-14-12,"the history caption sits 26 px under the rule")
+    check(#chips==5,"five chips for the big group")
+    assert(c.pane:Refresh(smallId))
+    chips=frames(c.field("Last 3 Encounters"):GetParent(),function(f) return type(f.text)=="table" and f:IsShown() end)
+    check(#chips==1 and chips[1].text:GetText()=="Other","stale chips are hidden after switching to a one-reason group")
+end
+
+-- An encounter that ends after midnight shows its end date; the end column is right-aligned at the edge.
+do
+    local c=world({"First Person"})
+    -- Find a clock whose local date changes inside the 20 minutes.
+    c.now=40*86400
+    while c.e.date("%d",c.now-1200)==c.e.date("%d",c.now) do c.now=c.now+600 end
+    local person=c.people[1]
+    local id=assert(c.ledger.start({id=person.id,name=person.fullName,guid=person.guid},3,c.now-1200))
+    c.ledger.observe(id,true,false,0,"Durotar")
+    c.ledger.stop(id,1200)
+    c.open()
+    assert(c.pane:Refresh(id))
+    local content=c.field("Last 3 Encounters"):GetParent()
+    local endText=c.e.date("%H:%M",c.now)..NL..c.e.date("%d/%m/%Y",c.now)
+    local ended=T.visibleField(content,function(t) return t==endText end)
+    check(ended,"an end on another day shows its date under the time")
+    local width=content:GetWidth()
+    local endWidth=math.min(70,math.floor(width*.25))
+    local _,x=ended:GetPoint()
+    check(ended.justifyH=="RIGHT" and ended:GetWidth()==endWidth and x==width-12-endWidth,
+        "the end column is right-aligned 12 px inside the edge")
+end
+
+-- Pinned constants: chip border color and the roster Copy icon size.
+do
+    local c=world({"First Person"},{100})
+    c.open()
+    local border=c.p.colors.chipBorder
+    check(border[1]==0x4A/255 and border[2]==0x55/255 and border[3]==0x59/255 and border[4]==1,"the chip border is 4A5559")
+    local roster=c.p.Shell.rows[1].copyButton
+    check(roster:GetWidth()==34 and roster.icon:GetWidth()==22,"the roster Copy button keeps its 34 px button and 22 px icon")
+end
+
+-- All nine Forever class names, English and French; other tokens read nothing.
+for _,fr in ipairs({false,true}) do
+    local c=world({"First Person"})
+    if fr then french(c) end
+    local names=fr and {WARRIOR="Guerrier",PALADIN="Paladin",HUNTER="Chasseur",ROGUE="Voleur",PRIEST="Prêtre",
+        SHAMAN="Chaman",MAGE="Mage",WARLOCK="Démoniste",DRUID="Druide"}
+        or {WARRIOR="Warrior",PALADIN="Paladin",HUNTER="Hunter",ROGUE="Rogue",PRIEST="Priest",SHAMAN="Shaman",
+        MAGE="Mage",WARLOCK="Warlock",DRUID="Druid"}
+    for token,want in pairs(names) do
+        check(c.p.EncounterModel.className(token)==want,token.." reads "..want)
+    end
+    check(c.p.EncounterModel.className("DEATHKNIGHT")==nil and c.p.EncounterModel.className(nil)==nil,"unknown classes read nothing")
+end
+
 -- View Blacklist entry: a flat button, enabled with a saved entry.
 do
     local c=world({"Aria Stone"},{100})

@@ -18,11 +18,6 @@ local function dateText(at)
     return P.FormatDate(at) or L("Time unavailable")
 end
 
-local function placeName(row)
-    local place=row.zone or L(row.groupContext or "Unknown")
-    return (place:gsub("|","||"))
-end
-
 -- The list's Zone cell: the zone only; a group type is not a zone.
 local function zoneName(row)
     return ((row.zone or L("Unknown")):gsub("|","||"))
@@ -51,7 +46,7 @@ end
 local function factionName(known)
     return L(known and known.faction and known.faction.value or "Unknown")
 end
-M.dateText,M.placeName,M.zoneName,M.factionName=dateText,placeName,zoneName,factionName
+M.dateText,M.zoneName,M.factionName=dateText,zoneName,factionName
 
 function M.classOf(known)
     return known and known.class and known.class.value

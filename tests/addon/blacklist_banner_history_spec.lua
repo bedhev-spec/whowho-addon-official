@@ -156,8 +156,23 @@ do
     check(displayed and fact(e.date("%H:%M",174)..string.char(10)..e.date("%d/%m/%Y",174)) and fact("Caverns of Time")
         and fact(e.date("%H:%M",240)),
         "the last-encounter line distinguishes observed time, place, and end time")
-    check(p.Shell.encounters:GetWidth()==380 and displayed:GetStringHeight()<=displayed:GetHeight(),
-        "the selected detail fits all timestamps at the minimum pane width")
+    local content=caption:GetParent()
+    local viewWidth=content:GetWidth()
+    local fits=true
+    local lines={}
+    for _,child in ipairs(content.children) do
+        if child.kind=="FontString" and child:IsShown() and child:GetText():match("%d%d:%d%d") then
+            lines[#lines+1]=child
+            local _,size=child:GetFont()
+            for part in (child:GetText()..string.char(10)):gmatch("([^"..string.char(10).."]*)"..string.char(10)) do
+                if #part*size*.56>child:GetWidth() then fits=false end
+            end
+            local _,x=child:GetPoint()
+            if x+child:GetWidth()>viewWidth then fits=false end
+        end
+    end
+    check(p.Shell.encounters:GetWidth()==380 and #lines>=2 and fits and displayed:GetStringHeight()<=displayed:GetHeight(),
+        "every timestamp line fits its column inside the detail at the minimum pane width")
 end
 
 do
