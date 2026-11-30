@@ -40,6 +40,12 @@ local function paintSwatch(button)
     button.ring:SetVertexColor(unpack(checked and C.text or C.muted))
 end
 
+-- Achievement fact for a Settings action; the engine is optional and never breaks the handler.
+local function report(kind)
+    local engine=P.Achievements
+    if engine then pcall(function() engine.report({kind=kind,region=P.manual.region}) end) end
+end
+
 local swatchHitSize,swatchGap=30,8
 local function interfaceSwatch(parent,preset)
     local button=CreateFrame("CheckButton",nil,parent)
@@ -54,8 +60,10 @@ local function interfaceSwatch(parent,preset)
     button.mark=P.Glyph(circle,"online",12,preset.swatchInk)
     button.mark:SetPoint("CENTER")
     button:SetScript("OnClick",function(self)
+        local before=P.db.interfaceColor
         P.SetInterfaceColor(preset.id)
         self:SetChecked(true)
+        if P.db.interfaceColor~=before then report("palette") end
     end)
     P.BindButtonFeedback(button,paintSwatch)
     P.Tooltip(button,L(preset.label))
@@ -224,7 +232,11 @@ function P.CreateSettings(window,S)
         ui.bannerTitle=label("Blacklist banner","section",nil,content)
         ui.bannerHelp=label("Drag the test banner or a live alert to set its position.","small",C.muted,content)
         ui.bannerHelp:SetWordWrap(true)
-        S.testBannerButton=P.Button(content,L("Hide test banner"),140,34,B.toggleTest)
+        S.testBannerButton=P.Button(content,L("Hide test banner"),140,34,function()
+            local was=B.testShown()
+            B.toggleTest()
+            if not was and B.testShown() then report("testBanner") end
+        end)
         P.RoundButton(S.testBannerButton)
         local hideBannerWidth=S.testBannerButton.label:GetUnboundedStringWidth()
         syncBannerButton()
@@ -259,7 +271,9 @@ function P.CreateSettings(window,S)
         S.volumeSlider:SetScript("OnValueChanged",function(_,value)
             S.volumeLabel:SetText(sound.setVolume(value).."%")
         end)
-        S.testSoundButton=P.Button(content,L("Test sound"),108,32,sound.preview,"action")
+        S.testSoundButton=P.Button(content,L("Test sound"),108,32,function()
+            if sound.preview() then report("testSound") end
+        end,"action")
         local playMark=S.testSoundButton:CreateTexture(nil,"ARTWORK")
         playMark:SetSize(12,12); playMark:SetTexture(P.media.."LedgerPlay.tga","CLAMP","CLAMP","LINEAR")
         playMark:SetVertexColor(unpack(soundAvailable and C.body or C.disabled))

@@ -39,25 +39,29 @@ local function bannerReady(ownsBanner)
     return ok and owns==true and S.enabled()
 end
 
+-- True only when the client accepted a play request (the call did not error and did not answer false).
 local function play(ownsBanner)
-    if playing or S.volume()==0 or ownsBanner and not S.enabled() then return end
+    if playing or S.volume()==0 or ownsBanner and not S.enabled() then return false end
     playing=true
+    local played=false
     local fn=playFunction()
     if fn and (not ownsBanner or bannerReady(ownsBanner)) then
         local volume=S.volume()
         if volume>0 then
-            pcall(fn,{
+            local ok,result=pcall(fn,{
                 soundKitID=murlocAggro,
                 forceNoDuplicates=true,
                 volumeOverride=volume*1.2/100,
             })
+            played=ok and result~=false
         end
     end
     playing=false
+    return played
 end
 
 function S.preview()
-    play()
+    return play()
 end
 
 function S.playBanner(ownsBanner)
