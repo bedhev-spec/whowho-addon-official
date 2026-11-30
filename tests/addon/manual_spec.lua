@@ -28,7 +28,7 @@ do
 end
 local p,s,e,S=fresh(config)
 local tocVersion=assert(os.getenv("WHOWHO_PREVIEW_TOC"):match("## Version:%s*(%S+)"))
-check(p.version==tocVersion and S.revision:GetText()==tocVersion,"runtime and window versions match the manual TOC")
+check(p.version==tocVersion and not S.revision,"runtime version matches the manual TOC and the header carries no build string")
 local recordsReference=p.manual.records
 S.nav.encounters:Click()
 local empty=false
@@ -374,8 +374,6 @@ e9.UIParent:SetSize(484,800); S9.Layout(); S9.SetSection("friend"); row=S9.rows[
 check(row.meta:GetText()=="Class unknown" and row.meta:GetWidth()==0, "recycled Friends row keeps its original metadata")
 local p10,s10,e10,S10=fresh({region=3,time=100})
 e10.UIParent:SetSize(484,800); S10.Layout()
-local _,brand,_,gap=S10.revision:GetPoint()
-check(24+58+12+brand:GetStringWidth()+gap+S10.revision:GetStringWidth()<=S10.window:GetWidth()-48,"compact header title and revision clear the close button in simulated metrics")
 e10.UIParent:SetSize(1920,1200); S10.Layout()
 local c=S10.editor.controls
 S10.addButton:Click()
