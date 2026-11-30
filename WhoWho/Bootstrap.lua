@@ -123,6 +123,8 @@ function P.Init()
     if not P.addonLoaded then return end
     if type(WhowhoPreviewDB) ~= "table" then WhowhoPreviewDB={} end
     local old=WhowhoPreviewDB
+    -- An older save, with settings or address book data, gets the new-look notice once.
+    local existing=next(old)~=nil or type(WhowhoAddressBookDB)=="table" and next(WhowhoAddressBookDB)~=nil
     local scale=clampScale(old.scale)
     local angle=finite(old.minimapAngle) and old.minimapAngle % 360 or 225
     local automaticTarget=old.automaticTarget~=false
@@ -151,6 +153,7 @@ function P.Init()
         P.db.muteBlacklistCityTrade=old.muteBlacklistCityTrade==true
         P.db.muteBlacklistGuild=old.muteBlacklistGuild==true
         P.db.tooltipMembership=old.tooltipMembership~=false
+        if old.newLookNoticeSeen==true then P.db.newLookNoticeSeen=true end
         P.manual.alertSound.setVolume(old.alertSoundVolume==nil and 100 or old.alertSoundVolume)
         P.manual.alertSound.setEnabled(old.alertSoundEnabled==nil or old.alertSoundEnabled==true)
         P.manual.achievementSound.setVolume(old.achievementSoundVolume==nil and 100 or old.achievementSoundVolume)
@@ -211,6 +214,7 @@ function P.Init()
     end)
     -- Apart from the sweep: a failing sweep step must not disable The Fellowship.
     pcall(P.manual.friendGroup.install)
+    pcall(P.NewLookNotice.start,existing)
 end
 function P.Toggle()
     -- A user-invoked slash command can expose the read-only error even when
