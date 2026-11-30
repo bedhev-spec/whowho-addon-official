@@ -158,6 +158,22 @@ for _,case in ipairs({{"wide name only",1064,false},{"wide clipped age",1064,tru
     check(c.e.GameTooltip:IsShown()==not case[3],case[1]..(case[3] and ": the stale tooltip is dismissed" or ": the tooltip stays"))
 end
 
+-- Only the OLD age text reads as clipped: the stale tooltip still goes, so the check runs before SetText.
+do
+    local c=world({"Élodiemarguerite Pâlemontdurand"},{70},"Durotar")
+    c.open()
+    resize(c,1064)
+    local row=c.rows()[1]
+    row.time.IsTruncated=function(field) return field:GetText()=="1 min ago" end
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(row.time:GetText()=="1 min ago" and c.e.GameTooltip:IsShown(),"the old age is clipped and quoted in the tooltip")
+    c.now=c.now+60
+    c.pane:Refresh()
+    check(row.time:GetText()=="2 min ago" and not c.e.GameTooltip:IsShown(),
+        "the tooltip that quoted the old age is dismissed although the new age fits")
+end
+
 -- Several clipped fields share one tooltip, one per line; a zone with a pipe is escaped like the cell.
 do
     local c=world({"Élodiemarguerite Pâlemontdurand"},{100},"Dun|cffMorogh Wide Zone Name")
