@@ -74,4 +74,19 @@ check(altWidth>wide.label:GetUnboundedStringWidth(),"alternate caption is wider 
 check(wide:GetWidth()>=math.ceil(altWidth)+16,"TextTab width fits the alternate caption")
 check(wide.label:GetText()=="Hi","TextTab keeps its own caption after measuring")
 
+-- Weight-dependent width: the hit box must fit the SemiBold caption too (harness width ignores weight).
+local rw=methods.GetUnboundedStringWidth
+methods.GetUnboundedStringWidth=function(f,...)
+    local w=rw(f,...)
+    if (f:GetFont() or ""):find("SemiBold",1,true) then w=w*1.2 end
+    return w
+end
+local heavy=p.TextTab(p.fontPreload,"Recent",24,function() end)
+heavy.label:SetFont(p.media.."NotoSans-SemiBold.ttf",13,"")
+local semiWidth=heavy.label:GetUnboundedStringWidth()
+methods.GetUnboundedStringWidth=rw
+heavy.label:SetFont(p.media.."NotoSans-Regular.ttf",13,"")
+check(semiWidth>heavy.label:GetUnboundedStringWidth(),"SemiBold caption measures wider")
+check(heavy:GetWidth()>=math.ceil(semiWidth)+16,"TextTab width fits the SemiBold caption")
+
 print(("RESULT tab-font %d passed 0 failed"):format(count))
