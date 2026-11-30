@@ -94,7 +94,7 @@ do
     linkInside("presence")
     do
         local _,sx,sy=status:GetPoint(); local _,lx,ly=S.resetFacets:GetPoint()
-        check(sy~=ly or lx==sx+status:GetWidth()+6,"link sits 6 px after the last facet")
+        check(sy==ly and lx==sx+status:GetWidth()+6,"link sits 6 px after the last facet")
     end
     S.statusFilter=nil; S.Refresh()
 
@@ -121,6 +121,15 @@ do
     s:fire(role,"OnEnter")
     check(S.filterMenu:IsShown(),"hover works again later")
     S.filterMenu:Hide()
+    -- Without a readable clock the x sets no block.
+    local getTime=e.GetTime
+    role:Click(); S.filterChoices.roleFilter.UNASSIGNED:Click()
+    e.GetTime=function() return nil end
+    S.hoverBlockUntil=nil
+    role.clear:Click()
+    s:fire(role,"OnEnter")
+    check(S.filterMenu:IsShown(),"hover opens when the clock is unreadable")
+    S.filterMenu:Hide(); e.GetTime=getTime
 
     -- Blacklist x.
     S.nav.blacklist:Click()
