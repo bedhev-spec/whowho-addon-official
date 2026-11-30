@@ -43,7 +43,7 @@ local function login(o)
     if o.time==false then cfg.time=nil end
     local p,s,e=H.fresh(root,o.prefs,nil,cfg)
     e.WhowhoAchievementDB=o.ach
-    if o.hook then o.hook(p,e,cfg) end
+    if o.hook then o.hook(p,e,cfg,s) end
     s:event("ADDON_LOADED","WhoWho")
     return p,s,e,cfg
 end
@@ -199,6 +199,10 @@ do
     local _,_,e3=login{db=deepCopy(emptyBook),time=false}
     check(ids(earned(e3))=="","an unreadable server time earns nothing")
     check(e3.WhowhoAchievementDB.version==1,"the table is still created")
+    -- A secret server time is never read: nothing is earned or written.
+    local ach={version=1,regions={}}
+    local _,_,e4=login{ach=ach,db=deepCopy(fullBook),time=1234,hook=function(_,_,_,s) s.secret=1234 end}
+    check(e4.WhowhoAchievementDB==ach and next(ach.regions)==nil,"a secret server time earns and writes nothing")
 end
 
 -- No region: the engine stays off and the saved table is untouched.
