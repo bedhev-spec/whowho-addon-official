@@ -88,6 +88,46 @@ do
     check(counts(assert(loaded.move(old.id,"friend",200)))=="1/0","an old record counts from its next change on")
 end
 
+-- A tombstone of another player is never inherited, and its history stays.
+do
+    local store=assert(Book.open())
+    local a=add(store,"Hal North","friend")
+    store.delete(a.id,3,"Hal North",nil)
+    check(counts(add(store,"Ivy North","blacklist"))=="0/1","another name inherits nothing")
+    local tomb=store.export().archived[a.id]
+    check(tomb.entered and tomb.entered.friend==1,"the other tombstone keeps its history")
+end
+-- A Friend saved without a guid and re-added with one (target or menu pick) continues its history.
+do
+    local store=assert(Book.open())
+    local a=add(store,"Jon North","friend")
+    store.delete(a.id,3,"Jon North",nil)
+    check(counts(add(store,"Jon North","blacklist",{guid="gj"}))=="1/1","a guid-less tombstone matches a guid add, got ")
+end
+-- Corrupt history values never throw and count from 1.
+do
+    local store=assert(Book.open())
+    local x=add(store,"Kim North","friend")
+    local y=add(store,"Lou North","blacklist")
+    local z=add(store,"Max North","friend")
+    store.delete(z.id,3,"Max North",nil)
+    local data=store.export()
+    data.regions[3][x.id].entered=5
+    data.regions[3][y.id].entered={friend="x",blacklist=true}
+    data.archived[z.id].entered=5
+    local s=assert(Book.open(data))
+    local ok,m=pcall(s.move,x.id,"blacklist",200,{"spam"})
+    check(ok and counts(m)=="0/1","a non-table history restarts on move, got "..tostring(m))
+    ok,m=pcall(s.move,y.id,"friend",200)
+    check(ok and m.entered.friend==1,"a text count restarts on move")
+    ok,m=pcall(s.move,y.id,"blacklist",300,{"spam"})
+    check(ok and m.entered.blacklist==1,"the boolean count restarts at 1")
+    local added
+    ok,added=pcall(add,s,"Max North","friend")
+    check(ok and counts(added)=="1/0","a corrupt tombstone history is not inherited")
+    check(Book.open(s.export())~=nil,"the book still opens")
+end
+
 -- Engine level, through the real address book and boot.
 local serial=0
 local function login(db)
@@ -177,6 +217,17 @@ do -- Old Blacklist entry at boot: no credit either.
     local p,_,e=login(data)
     check(p.Achievements.state(COMPLICATED)=="locked" and p.Achievements.state(TWICE)=="locked","old entry: locked")
     check(e.WhowhoAchievementDB.regions[3].earned[COMPLICATED]==nil,"nothing stored")
+end
+do -- Corrupt counters on a saved Blacklist entry: boot and sweep survive, no credit.
+    for _,bad in ipairs({5,{friend="x",blacklist=true},{friend=0.5,blacklist=-2}}) do
+        local store=assert(Book.open())
+        local r=add(store,"Odd Entry","blacklist")
+        local data=store.export()
+        data.regions[3][r.id].entered=bad
+        local p=login(data)
+        check(p.Achievements.state(COMPLICATED)=="locked" and p.Achievements.state(TWICE)=="locked","corrupt counters give no credit")
+        check(p.Achievements.state("blacklist.taking-names")=="earned","the roster still counts")
+    end
 end
 do -- The login sweep credits a saved history.
     local store=assert(Book.open())
