@@ -129,14 +129,13 @@ local function showDeleteError(issue)
     S.deleteError:SetPoint("TOP",0,-(3+S.deleteBodyEnd))
     S.deleteError:SetText(L(issue))
 end
--- Title format (one %s for the name), body and confirm label for each list.
+-- Title format (one %s for the name) and body for each list.
 local function deleteCopy(membership)
-    if membership=="guildBlacklist" then
-        return L("Delete %s for the guild?"),L("Guildmates lose it when they next sync. Players on older WhoWho versions keep it."),L("Delete for guild")
-    elseif membership=="blacklist" then
-        return L("Delete %s?"),L("Removes this entry from your Personal Blacklist. Its past encounters stay in Encounters for up to 30 days, without reasons."),L("Delete entry")
-    end
-    return L("Delete %s?"),L("Removes this friend from your list."),L("Delete entry")
+    local body
+    if membership=="guildBlacklist" then body=L("Removed for the whole guild.")
+    elseif membership=="blacklist" then body=L("Its encounters stay for 30 days.")
+    else body=L("Removed from your friends list.") end
+    return L("Delete %s?"),body
 end
 local function showDeleteDialog(record, target, issue)
     S.deleteTarget=target
@@ -146,16 +145,13 @@ local function showDeleteDialog(record, target, issue)
     local r,g,b,a
     if guild then r,g,b,a=P.NameColor(nil,true,roster.DisplayClass(record,false))
     else r,g,b,a=P.NameColor(record,nil,blacklist and roster.DisplayClass(record,true) or nil) end
-    local title,body,confirm=deleteCopy(record.membership)
+    local title,body=deleteCopy(record.membership)
     local bodyRole="small"
     if issue then
         title,body,bodyRole=L("Could not delete entry"),name,"record"
     else
         -- The name keeps its class color inside the title.
         title=title:format(string.format("|cff%02x%02x%02x%s|r",math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5),name))
-        S.deleteConfirm.label:SetText(confirm)
-        local width=math.max(100,math.ceil(S.deleteConfirm.label:GetStringWidth())+32)
-        S.deleteConfirm:SetWidth(width)
     end
     S.deleteHeading:SetText(title)
     local headingHeight=math.max(24,math.ceil(S.deleteHeading:GetStringHeight()))
@@ -1031,8 +1027,8 @@ function S.Create()
     S.copyBox=edit(S.copyDialog,408,36); S.copyBox:SetPoint("TOPLEFT",24,-58)
     P.BindPalette(S.copyBox,function(box) box:SetHighlightColor(unpack(C.selection)) end)
     S.copyHint=placeLabel(S.copyDialog,"The name is selected. Copy it with your system shortcut.",24,-111,"small",C.muted); S.copyHint:SetWidth(408); S.copyHint:SetWordWrap(true); S.copyHint:SetJustifyV("TOP")
-    -- Grow past 184 so a wrapped hint stays 12px above Close (hint top 111, Close 30 + 12 from the bottom).
-    S.copyDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show(); S.copyDialog:SetHeight(math.max(184,165+math.ceil(S.copyHint:GetStringHeight()))) end)
+    -- Grow past 184 so a wrapped hint stays 12px above Close (hint top 111, Close 32 + 12 from the bottom).
+    S.copyDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show(); S.copyDialog:SetHeight(math.max(184,167+math.ceil(S.copyHint:GetStringHeight()))) end)
     S.copyDialog:SetScript("OnHide",function() S.copyBox:ClearFocus(); if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end); S.copyBox:SetScript("OnEscapePressed",function() S.copyDialog:Hide() end); S.copyBox:SetScript("OnEnterPressed",function() S.copyDialog:Hide() end)
     do
         S.deleteDialog=P.CreateDialog(w,"WhowhoPreviewDeleteDialog",S.scrim); S.deleteDialog:SetSize(384,160)
@@ -1041,7 +1037,7 @@ function S.Create()
         S.deleteError=P.Label(S.deleteDialog,"","action",C.warning); S.deleteError:SetSize(336,25); S.deleteError:SetJustifyH("CENTER"); S.deleteError:SetWordWrap(true)
         S.deleteDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
         S.deleteDialog:SetScript("OnHide",function() S.deleteTarget=nil; if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end)
-        S.deleteConfirm=P.Button(S.deleteDialog,L("Delete entry"),100,34,function()
+        S.deleteConfirm=P.Button(S.deleteDialog,L("Delete"),100,34,function()
             local target=S.deleteTarget; if not target or deleteBusy then return end
             S.deleteTarget=nil
             P.SetEnabled(S.deleteConfirm,false)
