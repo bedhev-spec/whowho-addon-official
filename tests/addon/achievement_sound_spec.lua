@@ -225,6 +225,31 @@ for _,width in ipairs({1000,780,779,640,484,420}) do
     check(S.achievementSoundToggle:GetWidth()<=width-48,tag.."the row fits the pane")
 end
 
+-- Section title and button: title aligned with the alert "Sound" title, 58px below the alert button, same width rule.
+local function titled(content,text)
+    for _,child in ipairs(content.children) do
+        if child.kind=="FontString" and child:GetText()==text then return child end
+    end
+end
+for _,locale in ipairs({"enUS","frFR"}) do
+    for _,width in ipairs({1000,484}) do
+        local p,_,S=login(nil,nil,false,locale)
+        S.settings:Arrange(width)
+        local tag=locale.." at "..width..": "
+        local content=S.achievementSoundToggle:GetParent()
+        local sound,unlock=titled(content,p.L("Sound")),titled(content,p.L("Achievement sound"))
+        check(sound and unlock,tag.."both section titles exist")
+        local _,soundX=sound:GetPoint()
+        local _,unlockX,unlockY=unlock:GetPoint()
+        local _,_,alertY=S.testSoundButton:GetPoint()
+        check(unlockX==soundX,tag.."the achievement title aligns with the alert Sound title")
+        check(unlockY==alertY-58,tag.."the achievement title sits 58px below the alert sound row")
+        local button,alert=S.achievementTestSoundButton,S.testSoundButton
+        check(button:GetWidth()>=button.label:GetUnboundedStringWidth()+16 and button:GetWidth()>=108,tag.."the achievement button fits its label")
+        check(button:GetWidth()==alert:GetWidth(),tag.."the achievement button width follows the alert button rule")
+    end
+end
+
 -- The scrolled body reaches the new row.
 do
     local _,_,S=login()
