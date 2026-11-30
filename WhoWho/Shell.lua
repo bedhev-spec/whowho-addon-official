@@ -565,15 +565,21 @@ local function createBatchRefreshControls(w,list)
         local batch=P.manual.batchRefresh
         S.refreshStatus=placeLabel(w,"",24,-689,"meta",C.muted)
         S.refreshStatus:SetWordWrap(false)
-        S.refreshButton=P.Button(list,L("Refresh rosters"),152,34,function(button)
+        -- Icon-only: the name, help and countdown live in the tooltip.
+        S.refreshButton=P.Button(list,"",32,32,function(button)
             if S.section~="friend" or not button:IsVisible() or rosterPointerBlocked() then return end
-            P.SetEnabled(button,false)
             supersededBatch=nil
             batch.run()
             S.Refresh()
         end)
         S.refreshNow=S.refreshButton
-        P.Tooltip(S.refreshButton,L(help))
+        local function tip()
+            local busy,seconds=batch.state()
+            local line=busy and L("Refreshing…") or seconds==nil and L("Refresh is unavailable right now.")
+                or seconds>0 and L("Ready in %d s",seconds)
+            return L("Refresh rosters").."\n"..L(help)..(line and "\n"..line or "")
+        end
+        P.Tooltip(S.refreshButton,tip)
         local elapsed=0
         local function tick(_,delta)
             elapsed=elapsed+delta
@@ -594,9 +600,7 @@ local function createBatchRefreshControls(w,list)
             end
             local busy,seconds,message,issue=batch.state()
             local cooling=seconds and seconds>0
-            local caption=busy and L("Refreshing…") or cooling and L("Refresh in %ds",seconds) or L("Refresh rosters")
-            if button.label:GetText()~=caption then button.label:SetText(caption) end
-            button:SetWidth(math.max(128,math.ceil(button.label:GetUnboundedStringWidth())+42))
+            if GameTooltip:GetOwner()==button and GameTooltip:IsShown() then P.ShowTooltip(button,tip()) end
             local enabled=seconds~=nil and not busy and not cooling
             if button:IsEnabled()~=enabled then P.SetEnabled(button,enabled) end
             button:SetScript("OnUpdate",cooling and tick or nil)
@@ -618,7 +622,8 @@ local function createBatchRefreshControls(w,list)
         end)
         w:HookScript("OnHide",S.UpdateBatchRefresh)
     end
-    P.ButtonIcon(S.refreshButton,"refresh")
+    S.refreshButton.iconOnly=true; S.refreshButton.label:Hide()
+    P.ButtonIcon(S.refreshButton,"refreshAll",22)
 end
 local guildShareNotice
 function S.ResetFooter()
