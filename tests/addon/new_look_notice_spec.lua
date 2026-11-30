@@ -50,10 +50,10 @@ local got=find(f,"Button","Got it")
 check(got and got.rounded=="primary","Got it is the primary button")
 local rim,case
 for _,n in ipairs(s.nodes) do
-    if n.texture==p.media.."LedgerRim.tga" and n.parent.parent==f then rim=n end
+    if n.texture==p.media.."LedgerRimThin.tga" and n.parent.parent==f then rim=n end
     if n.texture==p.media.."LedgerCase.tga" and n.parent==f then case=n end
 end
-check(rim and table.concat(rim.sliceMargins,",")=="20,20,20,20","frame uses the Rim material")
+check(rim and table.concat(rim.sliceMargins,",")=="20,20,20,20","frame uses the RimThin material")
 check(case,"frame uses the Case interior")
 check(not waiting(s),"no combat wait when out of combat")
 got:Click()
