@@ -245,5 +245,22 @@ do
     check(not S.refreshStatus:IsShown() and S.footer:IsShown(),"leaving Friends with a refresh status shows the footer")
     S.SetSection("friend")
     refreshOnly("Roster status found","returning to an unsuperseded status")
+
+    -- A reset footer leaves a visible refresh status alone.
+    S.ResetFooter()
+    refreshOnly("Roster status found","a footer reset")
+    S.UpdateBatchRefresh()
+    refreshOnly("Roster status found","a redraw after a footer reset")
+
+    -- A footer shown in another section does not supersede a status that was not on screen.
+    assert(A.save(nil,"blacklist","Bad North","",nil,{"other"}))
+    S.SetSection("blacklist")
+    S.Select(S.rows[1].record)
+    config.region=4
+    S.moveButton:Click()
+    config.region=3
+    check(S.footer:GetText():find("Region",1,true),"the other section shows its own footer")
+    S.SetSection("friend")
+    refreshOnly("Roster status found","returning after a footer in another section")
 end
 print(("RESULT status-color %d passed; simulated, no client capability established"):format(checks))

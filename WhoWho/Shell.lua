@@ -550,7 +550,7 @@ local function createBatchRefreshControls(w,list)
             if not button:IsVisible() then
                 button:SetScript("OnUpdate",nil)
                 elapsed=0
-                S.refreshStatus:Hide()
+                S.refreshStatus:Hide(); shownBatch=nil
                 S.footer:Show()
                 return
             end
