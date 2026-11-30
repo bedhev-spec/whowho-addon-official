@@ -1021,11 +1021,10 @@ function S.Create()
     S.scrim:SetFrameLevel(S.filterMenu:GetFrameLevel()+2)
     S.scrim:EnableMouse(true); S.scrim:EnableMouseWheel(true)
     S.scrim:SetScript("OnMouseWheel",function() end)
-    -- A click outside the open dialog closes it like Cancel/Close; dialogs are mouse-enabled, so inside clicks never reach here.
+    -- A click outside closes the delete and copy dialogs, not the editor (typed text would be lost); dialogs are mouse-enabled, so inside clicks never reach here.
     S.scrim:SetScript("OnMouseDown",function()
         if S.deleteDialog and S.deleteDialog:IsShown() then S.deleteDialog:Hide() end
         if S.copyDialog:IsShown() then S.copyDialog:Hide() end
-        if S.editor and S.editor.IsShown() then S.editor.Hide() end
     end)
     local dim=P.Material(S.scrim,"Case",caseMargins)
     dim:SetVertexColor(0,0,0,.70)
