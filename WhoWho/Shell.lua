@@ -362,7 +362,7 @@ function S.Refresh(resetSelectionScroll)
     local anyBlacklist=S.section=="blacklist" or guild
     S.pageTitle:SetText(L(guild and "Guild Blacklist" or personal and "Personal Blacklist" or anyBlacklist and "Blacklist" or "Friends"))
     S.addButton.label:SetText(L(anyBlacklist and "Add entry" or "Add friend"))
-    S.addButton:SetSize(math.max(112,math.ceil(S.addButton.label:GetUnboundedStringWidth())+45),34)
+    P.FitButton(S.addButton,112)
     if S.guildPeers then
         local showPeers=guild and scope~=nil
         if S.guildPeers:IsShown()~=showPeers then S.facetLayoutDirty=true end
@@ -430,6 +430,9 @@ function S.Refresh(resetSelectionScroll)
             or (not guild and P.manual.store~=nil))
     end
     S.savedNotice:SetText(L(S.revealReason or "Saved outside current results")); S.savedNotice:SetShown(S.savedOutside==true); S.returnResults:SetShown(S.savedOutside==true)
+    S.editButton.label:SetText(L(anyBlacklist and "Edit entry" or "Edit friend"))
+    P.FitButton(S.editButton,0)
+    P.FitButton(S.moveButton,0)
     S.ArrangeRecordText()
     local compact=S.layoutMode=="compact"
     S.list:SetShown(rosterPage and not (compact and S.compactDetail))
@@ -441,11 +444,6 @@ function S.Refresh(resetSelectionScroll)
     S.searchLabel:SetText(L(anyBlacklist and "Search blacklist" or "Search friends"))
     S.columnInvite:SetText(L(anyBlacklist and "Mute" or "Invite"))
     S.backButton.label:SetText(L(guild and "Back to list" or anyBlacklist and "Back to blacklist" or "Back to friends"))
-    S.editButton.label:SetText(L(anyBlacklist and "Edit entry" or "Edit friend"))
-    do
-        S.editButton:SetWidth(math.ceil(S.editButton.label:GetUnboundedStringWidth())+44)
-        S.moveButton:SetWidth(math.ceil(S.moveButton.label:GetUnboundedStringWidth())+26)
-    end
     S.sortButton.label:SetText(L(S.sortByName and "Character · A–Z" or "Character · Z–A"))
     paintNav()
     if S.editor then S.editor.RefreshNameColor() end

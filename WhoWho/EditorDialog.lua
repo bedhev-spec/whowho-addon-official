@@ -130,10 +130,14 @@ function P.EditorDialog.Create(parent, options)
         paintingName=wasPainting
         if nameColorRevision==pass then field:SetTextColor(r,g,b,a) end
     end
+    -- Cancel sits 12 px left of Save, whatever width Save has.
+    local function placeCancel()
+        controls.formCancel:ClearAllPoints(); controls.formCancel:SetPoint("BOTTOMRIGHT",-(controls.formSave:GetWidth()+36),24)
+    end
     local function clearDuplicate()
         draft.duplicateTarget=nil
-        if controls.formSave then controls.formSave.label:SetText(L("Save")); controls.formSave:SetWidth(94) end
-        if controls.formCancel then controls.formCancel:ClearAllPoints(); controls.formCancel:SetPoint("BOTTOMRIGHT",-130,24) end
+        if controls.formSave then controls.formSave.label:SetText(L("Save")); P.FitButton(controls.formSave) end
+        if controls.formCancel then placeCancel() end
     end
     controls.form=P.CreateDialog(w,"WhowhoPreviewForm",options.backdrop); controls.form:SetSize(440,570); controls.formTitle=placeLabel(controls.form,"",24,-19,"record",C.text)
     local actionRule=P.Rule(controls.form,24,497,24)
@@ -367,9 +371,8 @@ function P.EditorDialog.Create(parent, options)
             draft.nameError=true; draft.duplicateTarget={id=existing.id,fullName=existing.fullName,region=existing.region,guid=existing.guid}
             controls.formError:SetText(L(existing.membership=="blacklist" and "Already in Blacklist: %s" or "Already in Friends: %s",existing.fullName))
             controls.formSave.label:SetText(L("Open existing"))
-            local actionWidth=math.max(112,math.ceil(controls.formSave.label:GetUnboundedStringWidth())+16)
-            controls.formSave:SetWidth(actionWidth)
-            controls.formCancel:ClearAllPoints(); controls.formCancel:SetPoint("BOTTOMRIGHT",-(actionWidth+36),24)
+            P.FitButton(controls.formSave,112)
+            placeCancel()
             controls.formName:SetFocus(); return true
         end end
         return false
@@ -462,7 +465,7 @@ function P.EditorDialog.Create(parent, options)
         if draft.formSection~="blacklist" then controls.formSave:Click() end
     end)
     controls.formCancel=P.Button(controls.form,L("Cancel"),86,34,function() controls.form:Hide() end); controls.formCancel:SetPoint("BOTTOMRIGHT",-130,24)
-    P.RoundButton(controls.formSave,true); P.RoundButton(controls.formCancel)
+    P.RoundButton(controls.formSave,true); P.RoundButton(controls.formCancel); placeCancel()
 
     local function open(record, section, query, noResults, moving, directGuildScope, name, evidence, fromPlayerMenu)
         if savingGuild then return end

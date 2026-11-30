@@ -9,7 +9,7 @@ local tabsBySection,tabLabels,tabHelp,tabEmpty,endedHelp=M.tabsBySection,M.tabLa
 local lastSeen,factionName=M.lastSeen,M.factionName
 local inset=24
 local cellInset,cellRight=22,12
-local pagerHeight,footerGap=30,8
+local pagerHeight,footerGap=32,8
 
 local D=P.EncounterDetail
 local label,clipped=D.label,D.clipped
@@ -438,9 +438,9 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         prev:ClearAllPoints()
         prev:SetPoint("BOTTOMLEFT",inset,pagerBottom)
         nextPage:ClearAllPoints()
-        nextPage:SetPoint("BOTTOMLEFT",121,pagerBottom)
+        nextPage:SetPoint("BOTTOMLEFT",inset+prev:GetWidth()+6,pagerBottom)
         pageLabel:ClearAllPoints()
-        pageLabel:SetPoint("BOTTOMLEFT",220,pagerBottom+6)
+        pageLabel:SetPoint("LEFT",nextPage,"RIGHT",8,0)
         empty:SetWidth(width)
         header:ClearAllPoints()
         header:SetPoint("TOPLEFT",inset,-94)

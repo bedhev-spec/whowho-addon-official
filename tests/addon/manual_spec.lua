@@ -139,9 +139,9 @@ local cancelPoint,cancelX,cancelY=S.deleteCancel:GetPoint(); local deletePoint,d
 check(cancelPoint=="BOTTOM" and deletePoint=="BOTTOM" and cancelX==-56 and deleteX==56 and cancelY==deleteY and S.deleteCancel:GetWidth()==100 and S.deleteConfirm:GetWidth()==100, "confirmation actions centered as a group with full targets")
 s:fire(S.deleteConfirm,"OnEnter")
 check(S.deleteConfirm.rounded=="primary" and not S.deleteConfirm.skin:IsShown()
-    and S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.dangerHover[1]
-    and S.deleteConfirm.label.textColor[1]==p.colors.text[1],"destructive capsule keeps readable hover feedback")
-s:fire(S.deleteConfirm,"OnLeave"); check(S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.danger[1],"destructive capsule restores its resting color")
+    and S.deleteConfirm.flatFill.vertexColor[1]==p.colors.dangerHover[1]
+    and S.deleteConfirm.label.textColor[1]==p.colors.text[1],"destructive flat button keeps readable hover feedback")
+s:fire(S.deleteConfirm,"OnLeave"); check(S.deleteConfirm.flatFill.vertexColor[1]==p.colors.danger[1],"destructive flat button restores its resting color")
 S.deleteCancel:Click(); check(e.WhowhoAddressBookDB.regions[3][id]~=nil,"cancel preserves record")
 e.C_ClassColor={GetClassColor=function() return {r=0.7,g=0.8,b=0.9} end}
 S.rows[1].record.class="MAGE"; S.rows[1].record.evidenceName="Élan Amber"
@@ -160,7 +160,7 @@ check(not S.deleteConfirm:IsEnabled() and e.WhowhoAddressBookDB.regions[3][id]~=
 local _,errorX,errorY=S.deleteError:GetPoint()
 check(S.deleteDialog:GetHeight()==185 and errorX==0 and errorY==-103 and S.deleteMessage:GetText()=="Élan Amber", "failure has separate room for name, message and actions")
 check(S.deleteError.textColor[1]==p.colors.warning[1] and S.deleteError.fontStyle[1]:find("SemiBold",1,true)~=nil
-    and not S.deleteConfirm:IsEnabled() and S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.line[1]
+    and not S.deleteConfirm:IsEnabled() and S.deleteConfirm.flatEdge[1].vertexColor[1]==p.colors.line[1] and S.deleteConfirm.flatFill.vertexColor[4]==0
     and S.deleteConfirm.label.textColor[1]==p.colors.muted[1], "failure copy uses warm gold and keeps the destructive action visibly disabled")
 S.deleteDialog:Hide()
 S.rows[1].deleteButton:Click(); local captured=S.deleteTarget; S.rows[1].record={id=999,fullName="Other Person"}

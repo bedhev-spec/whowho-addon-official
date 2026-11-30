@@ -12,8 +12,9 @@ P.colors = {
     selected=rgb("18292D"), friendSelected=rgb("23363A"), hover=rgb("2A3439"), pressed=rgb("121C20"),
     selectedHover=rgb("21383E"), selectedPressed=rgb("142226"),
     line=rgb("465055"), rowRule=rgb("343F44"), selectedRule=rgb("79BCC1"),
-    bronze=rgb("9E7860"), copper=rgb("E7AB75"), copperHover=rgb("EFBB8C"), copperPressed=rgb("C99367"),
-    danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"),
+    bronze=rgb("9E7860"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
+    danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"), dangerEdge=rgb("6E2F2A"), copperEdge=rgb("8E6C50"),
+    secondary=rgb("263033"), secondaryHover=rgb("2E393D"), secondaryPressed=rgb("1E272A"), secondaryEdge=rgb("5C6B71"), secondaryText=rgb("E4E8E6"),
     noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), gold=rgb("F2EEE5"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
     text=rgb("F2EEE5"), priest=rgb("FFF1CE"), body=rgb("D5DBD9"), muted=rgb("B0BCBC"), disabled=rgb("889396"),
     selection=rgb("345863"), teal=rgb("9CDCE0"), online=rgb("B7D58D"), listedOffline=rgb("B0BCBC"), deleteGlyph=rgb("C98279"),
@@ -65,12 +66,24 @@ P.interfaceColors = {
 }
 local retiredPresets={copper=cyanSlate,copperTheme=cyanSlate}
 local defaults,presets,themeColors={},{},{}
+-- Button roles a preset does not set follow its own surfaces; the primary edge is a shade of its accent.
+local buttonRoles={secondary="raised",secondaryHover="hover",secondaryPressed="pressed",secondaryEdge="controlBorder"}
 for _,preset in ipairs(P.interfaceColors) do
     local colors={}
     for role,hex in pairs(preset.colors or {}) do
         colors[role]=rgb(hex)
         defaults[role]={unpack(C[role])}
         themeColors[C[role]]=true
+    end
+    if preset.colors then
+        local copper=colors.copper
+        local derived={copperEdge={copper[1]*.79,copper[2]*.79,copper[3]*.79,1}}
+        for role,from in pairs(buttonRoles) do derived[role]=colors[from] end
+        for role,color in pairs(derived) do
+            colors[role]=color
+            defaults[role]={unpack(C[role])}
+            themeColors[C[role]]=true
+        end
     end
     presets[preset.id]=colors
     preset.swatch=preset.swatch or colors.copper
@@ -359,20 +372,16 @@ local function updateButton(b)
         return
     end
     if b.rounded then
-        local fill=C.line
-        if enabled then
-            if b.rounded=="primary" then
-                if b.destructive then fill=pressed and C.dangerPressed or hovered and C.dangerHover or C.danger
-                else fill=pressed and C.copperPressed or hovered and C.copperHover or C.copper end
-            else fill=pressed and C.body or hovered and C.teal or C.controlBorder end
+        -- Disabled reads as an outline for every kind: no fill, a faint edge, a muted label.
+        local fill,edge,ink=C.clear,C.line,C.muted
+        if enabled and b.rounded=="primary" then
+            if b.destructive then fill,edge,ink=pressed and C.dangerPressed or hovered and C.dangerHover or C.danger,C.dangerEdge,C.text
+            else fill,edge,ink=pressed and C.copperPressed or hovered and C.copperHover or C.copper,C.copperEdge,C.ink end
+        elseif enabled then
+            fill,edge,ink=pressed and C.secondaryPressed or hovered and C.secondaryHover or C.secondary,C.secondaryEdge,C.secondaryText
         end
-        local surface=fill
-        if b.roundEdge then
-            surface=pressed and C.pressed or hovered and C.hover or {.615,.753,.761,.07}
-            for _,part in ipairs(b.roundEdge) do part:SetVertexColor(unpack(fill)) end
-        end
-        for _,part in ipairs(b.roundFill) do part:SetVertexColor(unpack(surface)) end
-        local ink=not enabled and C.muted or b.destructive and C.text or b.rounded=="primary" and C.ink or C.body
+        b.flatFill:SetVertexColor(unpack(fill))
+        for _,part in ipairs(b.flatEdge) do part:SetVertexColor(unpack(edge)) end
         b.label:SetTextColor(unpack(ink))
         if b.icon then b.icon:SetVertexColor(unpack(ink)) end
         return
@@ -397,39 +406,24 @@ local function updateButton(b)
     b.pressEdge:SetShown(pressed==true)
 end
 P.UpdateButton=updateButton
--- Only the middle strip stretches horizontally. Each cap is a semicircle whose
--- radius follows the widget height, independent of the client's texture slicing.
-local function capsuleParts(button,file,layer)
-    local parts={}
-    for index=1,3 do
-        local part=button:CreateTexture(nil,layer)
-        part:SetTexture(P.media..file)
-        parts[index]=part
-    end
-    local left,middle,right=unpack(parts)
-    left:SetTexCoord(0,.5,0,1); right:SetTexCoord(.5,1,0,1)
-    middle:SetTexCoord(.49,.51,0,1)
-    left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT")
-    right:SetPoint("TOPRIGHT"); right:SetPoint("BOTTOMRIGHT")
-    middle:SetPoint("TOPLEFT",left,"TOPRIGHT"); middle:SetPoint("BOTTOMRIGHT",right,"BOTTOMLEFT")
-    return parts
+-- Flat skin: a white 4 px rounded fill and a 1 px edge ring, both tinted by updateButton.
+local flatHeight,flatPad,iconGap=32,16,7
+-- Width = icon group + label + 2 x padding, never below the width the caller asked for.
+function P.FitButton(button,min)
+    local width=button.label:GetUnboundedStringWidth()
+    if button.icon and not button.iconOnly then width=width+button.icon:GetWidth()+iconGap end
+    button:SetWidth(math.max(min or button.minWidth or 0,math.ceil(width)+2*flatPad))
 end
 function P.RoundButton(button,primary)
     button.rounded=primary and "primary" or "quiet"
     P.FontSize(button.label,14,primary and "semi" or nil)
     button.skin:Hide()
-    button.roundFill=capsuleParts(button,"LedgerRoundFill.tga","BACKGROUND")
-    if not primary then button.roundEdge=capsuleParts(button,"LedgerRoundEdge.tga","BORDER") end
-    local function sizeCaps(self)
-        local radius=self:GetHeight()/2
-        self.roundFill[1]:SetWidth(radius); self.roundFill[3]:SetWidth(radius)
-        if self.roundEdge then
-            self.roundEdge[1]:SetWidth(radius); self.roundEdge[3]:SetWidth(radius)
-        end
-    end
-    sizeCaps(button)
-    button:HookScript("OnSizeChanged",sizeCaps)
+    button:SetHeight(flatHeight)
+    button.flatFill=P.Material(button,"FlatFill",{5,5,5,5},"BACKGROUND")
+    button.flatEdge={P.Material(button,"FlatEdge",{5,5,5,5},"BORDER")}
     button.pressEdge:Hide()
+    button.minWidth=button:GetWidth()
+    P.FitButton(button)
     P.BindPalette(button,updateButton)
 end
 function P.ResetButtonFeedback(button)
@@ -516,10 +510,9 @@ function P.ButtonIcon(button,glyph,size)
     else
         -- One natural-width caption anchor centers the whole icon + gap + text group.
         -- Its native width follows later caption changes, including Filters (3) and Mute chat.
-        local gap=7
         button.label:ClearAllPoints()
-        button.label:SetPoint("CENTER",button,"CENTER",(button.icon:GetWidth()+gap)/2,0)
-        button.icon:SetPoint("RIGHT",button.label,"LEFT",-gap,0)
+        button.label:SetPoint("CENTER",button,"CENTER",(button.icon:GetWidth()+iconGap)/2,0)
+        button.icon:SetPoint("RIGHT",button.label,"LEFT",-iconGap,0)
     end
     updateButton(button)
     return button.icon
@@ -542,10 +535,7 @@ local function setFieldSkin(box,focused)
     if enabled then
         local color,reference=C.controlBorder,fieldReference
         if focused then color,reference=C.teal,focusReference end
-        P.BindPalette(skin,function(self,id)
-            if id==defaultPalette then clearTint(self)
-            else tintToReference(self,color,reference) end
-        end)
+        P.BindPalette(skin,function(self) tintToReference(self,color,reference) end)
     else
         repaint[skin]=nil
         clearTint(skin)

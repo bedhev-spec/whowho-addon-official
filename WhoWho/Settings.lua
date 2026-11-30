@@ -270,7 +270,7 @@ function P.CreateSettings(window,S)
         P.RoundButton(S.testBannerButton)
         local hideBannerWidth=S.testBannerButton.label:GetUnboundedStringWidth()
         syncBannerButton()
-        S.testBannerButton:SetWidth(math.max(140,math.ceil(math.max(hideBannerWidth,S.testBannerButton.label:GetUnboundedStringWidth()))+16))
+        S.testBannerButton:SetWidth(math.max(140,math.ceil(math.max(hideBannerWidth,S.testBannerButton.label:GetUnboundedStringWidth()))+32))
         B.settingsTestChanged=syncBannerButton
         ui.opacityTitle=label("Banner opacity","body",C.body,content)
         S.bannerOpacitySlider=slider(content,true)
