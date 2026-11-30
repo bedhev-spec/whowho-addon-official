@@ -44,5 +44,6 @@ EncounterDetail.lua
 EncounterPane.lua
 BlacklistSightingRead.lua
 BlacklistParty.lua
+BlacklistPlates.lua
 BlacklistSightings.lua
 Bootstrap.lua

@@ -168,6 +168,19 @@ local function guilded()
     return s
 end
 
-return {check=check,count=function() return count end,fresh=fresh,polling=polling,grouped=grouped,party=party,guilded=guilded,
+-- A BlacklistPlates object over the live fake client; ctx holds the Sightings state it is handed.
+local function plates(options)
+    local s=fresh(options)
+    local state={world=true,clock=0,forgotten={},refreshed=0}
+    local ctx={plates={},retry={plates={},skipped={},units={},pass=0},
+        world=function() return state.world end,now=function() return state.clock end,
+        advance=function() end,refresh=function() state.refreshed=state.refreshed+1 end,
+        forget=function(token) state.forgotten[#state.forgotten+1]=token end}
+    local n=s.e.WhowhoPreview.BlacklistPlates.new(ctx)
+    n.enabled=true
+    return s,n,ctx,state
+end
+
+return {check=check,count=function() return count end,fresh=fresh,polling=polling,grouped=grouped,party=party,guilded=guilded,plates=plates,
     ally=ally,hostile=hostile,allyGuid=allyGuid,hostileGuid=hostileGuid,addEvent=addEvent,removeEvent=removeEvent,unpack=unpack}
 end
