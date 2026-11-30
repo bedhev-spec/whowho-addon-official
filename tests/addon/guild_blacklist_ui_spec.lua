@@ -363,13 +363,13 @@ do
     for _,palette in ipairs(p.interfaceColors) do
         p.SetInterfaceColor(palette.id)
         s:fire(S.deleteConfirm,"OnEnter")
-        assert(S.deleteConfirm.flatFill.color[1]==p.colors.dangerHover[1]
+        assert(S.deleteConfirm.flatFill.vertexColor[1]==p.colors.dangerHover[1]
             and S.deleteConfirm.label.textColor[1]==p.colors.text[1],
             "Delete keeps its destructive color and readable text in every palette")
         s:fire(S.deleteConfirm,"OnMouseDown","LeftButton")
-        assert(S.deleteConfirm.flatFill.color[1]==p.colors.dangerPressed[1])
+        assert(S.deleteConfirm.flatFill.vertexColor[1]==p.colors.dangerPressed[1])
         s:fire(S.deleteConfirm,"OnMouseUp","LeftButton"); s:fire(S.deleteConfirm,"OnLeave")
-        assert(S.deleteConfirm.flatFill.color[1]==p.colors.danger[1])
+        assert(S.deleteConfirm.flatFill.vertexColor[1]==p.colors.danger[1])
     end
     S.deleteCancel:Click()
     assert(not S.scrim:IsShown())
@@ -406,8 +406,8 @@ do
     local pane=S.list
     checkHeader(S)
     assert(S.addButton.skin:IsShown()==false and S.addButton.flatFill)
-    assert(S.addButton:GetHeight()==24)
-    assert(S.refreshButton.flatFill and #S.refreshButton.flatEdge==4)
+    assert(S.addButton:GetHeight()==32)
+    assert(S.refreshButton.flatFill and #S.refreshButton.flatEdge==1)
     assert(pane:IsVisible() and S.details:IsVisible() and not S.searchBox:HasFocus() and not S.selected)
     assert(not S.filterToggle:IsVisible() and not S.editButton:IsVisible() and not S.moveButton:IsVisible())
     assert(visibleText(pane,"Guild Blacklist") and visibleText(pane,"No shared entries from your guild yet."))

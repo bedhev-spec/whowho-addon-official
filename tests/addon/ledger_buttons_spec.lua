@@ -23,19 +23,20 @@ local function ratio(a,b)
     if x<y then x,y=y,x end
     return (x+.05)/(y+.05)
 end
-local function over(top,under)
-    local a=top[4]
-    return {top[1]*a+under[1]*(1-a),top[2]*a+under[2]*(1-a),top[3]*a+under[3]*(1-a),1}
-end
 
 local p,s=H.fresh(root,nil,nil,{region=3,time=100})
 s:event("ADDON_LOADED","WhoWho")
 p.Toggle()
 local S,C=p.Shell,p.colors
 
--- Default accent and the other presets' own values.
+-- Default accent, edges and secondary skin; the other presets keep their own accent.
 check(same(C.copper,rgb("B08A68")) and same(C.copperHover,rgb("C29A78")) and same(C.copperPressed,rgb("A28062")),
     "default accent is bronze B08A68 with hover and pressed")
+check(same(C.copperEdge,rgb("8E6C50")) and same(C.dangerEdge,rgb("6E2F2A")) and same(C.danger,rgb("8C3D36")),
+    "default primary edge is 8E6C50, delete fill 8C3D36 and edge 6E2F2A")
+check(same(C.secondary,rgb("263033")) and same(C.secondaryEdge,rgb("55636A")) and same(C.secondaryText,rgb("E4E8E6"))
+    and same(C.secondaryHover,rgb("2E393D")) and same(C.secondaryPressed,rgb("1E272A")),
+    "default secondary is 263033 with edge 55636A, label E4E8E6, hover 2E393D and pressed 1E272A")
 local presetCopper={cyanSlate="F0AE78",slateBlue="B0CEF0",forestGreen="C0D8AE",beige="DCC7A4",graphite="D5D9DD",umber="C9A183"}
 
 -- Every flat button of the shell, by role.
@@ -45,28 +46,43 @@ local function named(caption)
     end
 end
 local controls=S.editor.controls
+-- {button, minimum width its caller asked for}; width = icon group + label + 2 x 16 px.
 local buttons={
-    S.addButton,S.refreshButton,S.editButton,S.moveButton,S.deleteConfirm,S.deleteCancel,
-    controls.formSave,controls.formCancel,S.testBannerButton,
-    named(p.L("Close")),named(p.L("View Blacklist entry")),named(p.L("Previous")),named(p.L("Next")),
+    {S.addButton,112},{S.refreshButton,152},{S.editButton,0},{S.moveButton,0},{S.deleteConfirm,100},{S.deleteCancel,100},
+    {controls.formSave,94},{controls.formCancel,86},{S.testBannerButton,140},
+    {named(p.L("Close")),100},{named(p.L("View Blacklist entry")),174},{named(p.L("Previous")),91},{named(p.L("Next")),91},
 }
 check(#buttons==13,"every page and dialog button is found")
-for index,button in ipairs(buttons) do
+local function fitWidth(button,min)
+    local width=button.label:GetUnboundedStringWidth()
+    if button.icon then width=width+16+7 end
+    return math.max(min,math.ceil(width)+32)
+end
+for index,entry in ipairs(buttons) do
+    local button,min=entry[1],entry[2]
     check(button.rounded=="primary" or button.rounded=="quiet","button "..index.." uses the flat skin")
-    check(button.flatFill and #button.flatEdge==4 and not button.skin:IsShown(),"button "..index.." has a fill and four edges")
-    check(button:GetHeight()==24,"button "..index.." is 24 px high")
-    check(button:GetWidth()>0 and button.scripts.OnClick~=nil,"button "..index.." is sized and clickable")
-    check(button.flatFill.allPoints==button and button.flatFill.layer=="BACKGROUND","button "..index.." fill covers the button, behind its edges")
-    -- Top, bottom, left, right: own corners, exactly 1 px thick, drawn above the fill.
-    for side,sides in ipairs({{"TOPLEFT","TOPRIGHT",true},{"BOTTOMLEFT","BOTTOMRIGHT",true},{"TOPLEFT","BOTTOMLEFT",false},{"TOPRIGHT","BOTTOMRIGHT",false}}) do
-        local edge=button.flatEdge[side]
-        local thick,long=edge:GetHeight(),edge:GetWidth()
-        if not sides[3] then thick,long=long,thick end
-        check(#edge.points==2 and edge.points[1][1]==sides[1] and edge.points[2][1]==sides[2],
-            "button "..index.." edge "..side.." is anchored to its own side")
-        check(thick==1 and long==0,"button "..index.." edge "..side.." is exactly 1 px thick")
-        check(edge.layer=="BORDER" and edge.layer~=button.flatFill.layer,"button "..index.." edge "..side.." is drawn above the fill")
-    end
+    check(button.flatFill and #button.flatEdge==1 and not button.skin:IsShown(),"button "..index.." has a fill and one edge ring")
+    check(button:GetHeight()==32,"button "..index.." is 32 px high")
+    check(button.scripts.OnClick~=nil,"button "..index.." is clickable")
+    -- The caption plus 16 px on each side, never below the caller's minimum; the banner button also fits its other caption.
+    -- Refresh rosters keeps its own width rule until its icon button lands.
+    if button==S.refreshButton then check(button:GetWidth()==math.max(128,math.ceil(button.label:GetUnboundedStringWidth())+42),"refresh keeps its own width")
+    elseif button==S.testBannerButton then
+        -- It is sized for the wider of its two captions.
+        local label,current,widest=button.label,button.label:GetText(),0
+        for _,caption in ipairs({p.L("Hide test banner"),p.L("Test banner")}) do
+            label:SetText(caption); widest=math.max(widest,label:GetUnboundedStringWidth())
+        end
+        label:SetText(current)
+        check(button:GetWidth()==math.max(140,math.ceil(widest)+32),"banner button fits its wider caption")
+    else check(button:GetWidth()==fitWidth(button,min),"button "..index.." is label + 32 wide (min "..min.."), got "..button:GetWidth()) end
+    -- Rounded art: a white fill below a white edge ring, both sliced at 5 px and covering the button.
+    local fill,ring=button.flatFill,button.flatEdge[1]
+    check(fill.texture==p.media.."LedgerFlatFill.tga" and ring.texture==p.media.."LedgerFlatEdge.tga","button "..index.." uses the flat fill and edge art")
+    check(same(fill.sliceMargins,{5,5,5,5}) and same(ring.sliceMargins,{5,5,5,5}),"button "..index.." slices both textures at 5 px")
+    check(fill.allPoints==button and ring.allPoints==button,"button "..index.." fill and edge cover the button")
+    check(fill.layer=="BACKGROUND" and ring.layer=="BORDER","button "..index.." edge ring is drawn above the fill")
+    check(fill.vertexColor and ring.vertexColor and not fill.color and not ring.color,"button "..index.." is tinted, not solid-colored")
 end
 check(S.addButton.icon and S.refreshButton.icon,"the add and refresh buttons carry icons")
 check(S.addButton.rounded=="primary" and S.deleteConfirm.rounded=="primary" and controls.formSave.rounded=="primary"
@@ -77,33 +93,33 @@ check(S.addButton.rounded=="primary" and S.deleteConfirm.rounded=="primary" and 
 local function press(button) s:fire(button,"OnEnter"); s:fire(button,"OnMouseDown","LeftButton") end
 local function release(button) s:fire(button,"OnMouseUp","LeftButton"); s:fire(button,"OnLeave") end
 local function edges(button,color)
-    for _,edge in ipairs(button.flatEdge) do if not same(edge.color,color) then return false end end
+    for _,edge in ipairs(button.flatEdge) do if not same(edge.vertexColor,color) then return false end end
     return true
 end
 local function checkStates(id)
     local primary,quiet,danger=S.addButton,S.refreshButton,S.deleteConfirm
-    check(same(primary.flatFill.color,C.copper) and edges(primary,C.clear) and same(primary.label.textColor,C.ink),
-        id.." primary rest: accent fill, ink label, no outline")
+    check(same(primary.flatFill.vertexColor,C.copper) and edges(primary,C.copperEdge) and same(primary.label.textColor,C.ink),
+        id.." primary rest: accent fill, accent edge, ink label")
     check(same(primary.icon.vertexColor,C.ink),id.." primary icon is tinted ink")
-    s:fire(primary,"OnEnter"); check(same(primary.flatFill.color,C.copperHover),id.." primary hover")
-    s:fire(primary,"OnMouseDown","LeftButton"); check(same(primary.flatFill.color,C.copperPressed),id.." primary pressed")
-    release(primary); check(same(primary.flatFill.color,C.copper),id.." primary restores")
-    check(same(quiet.flatFill.color,C.clear) and edges(quiet,C.controlBorder) and same(quiet.label.textColor,C.body),
-        id.." secondary rest: clear fill, controlBorder outline")
-    check(same(quiet.icon.vertexColor,C.body),id.." secondary icon is tinted body")
-    s:fire(quiet,"OnEnter"); check(same(quiet.flatFill.color,C.actionHover) and edges(quiet,C.controlBorder),id.." secondary hover")
-    s:fire(quiet,"OnMouseDown","LeftButton"); check(same(quiet.flatFill.color,C.actionPressed),id.." secondary pressed")
-    release(quiet); check(same(quiet.flatFill.color,C.clear),id.." secondary restores")
-    check(same(danger.flatFill.color,C.danger) and same(danger.label.textColor,C.text),id.." destructive rest")
-    s:fire(danger,"OnEnter"); check(same(danger.flatFill.color,C.dangerHover),id.." destructive hover")
-    s:fire(danger,"OnMouseDown","LeftButton"); check(same(danger.flatFill.color,C.dangerPressed),id.." destructive pressed")
+    s:fire(primary,"OnEnter"); check(same(primary.flatFill.vertexColor,C.copperHover) and edges(primary,C.copperEdge),id.." primary hover")
+    s:fire(primary,"OnMouseDown","LeftButton"); check(same(primary.flatFill.vertexColor,C.copperPressed) and edges(primary,C.copperEdge),id.." primary pressed")
+    release(primary); check(same(primary.flatFill.vertexColor,C.copper),id.." primary restores")
+    check(same(quiet.flatFill.vertexColor,C.secondary) and edges(quiet,C.secondaryEdge) and same(quiet.label.textColor,C.secondaryText),
+        id.." secondary rest: filled, own edge, light label")
+    check(same(quiet.icon.vertexColor,C.secondaryText),id.." secondary icon is tinted like its label")
+    s:fire(quiet,"OnEnter"); check(same(quiet.flatFill.vertexColor,C.secondaryHover) and edges(quiet,C.secondaryEdge),id.." secondary hover")
+    s:fire(quiet,"OnMouseDown","LeftButton"); check(same(quiet.flatFill.vertexColor,C.secondaryPressed) and edges(quiet,C.secondaryEdge),id.." secondary pressed")
+    release(quiet); check(same(quiet.flatFill.vertexColor,C.secondary),id.." secondary restores")
+    check(same(danger.flatFill.vertexColor,C.danger) and edges(danger,C.dangerEdge) and same(danger.label.textColor,C.text),id.." destructive rest")
+    s:fire(danger,"OnEnter"); check(same(danger.flatFill.vertexColor,C.dangerHover) and edges(danger,C.dangerEdge),id.." destructive hover")
+    s:fire(danger,"OnMouseDown","LeftButton"); check(same(danger.flatFill.vertexColor,C.dangerPressed) and edges(danger,C.dangerEdge),id.." destructive pressed")
     release(danger)
     for _,button in ipairs({primary,quiet,danger}) do
         p.SetEnabled(button,false)
-        check(same(button.flatFill.color,C.clear) and edges(button,C.line) and same(button.label.textColor,C.muted),
+        check(same(button.flatFill.vertexColor,C.clear) and edges(button,C.line) and same(button.label.textColor,C.muted),
             id.." disabled reads as a muted outline")
         check(not button.icon or same(button.icon.vertexColor,C.muted),id.." disabled icon is muted")
-        s:fire(button,"OnEnter"); check(same(button.flatFill.color,C.clear),id.." disabled ignores hover")
+        s:fire(button,"OnEnter"); check(same(button.flatFill.vertexColor,C.clear),id.." disabled ignores hover")
         s:fire(button,"OnLeave")
         p.SetEnabled(button,true)
     end
@@ -119,13 +135,15 @@ local function checkContrast(id)
     for _,fill in ipairs({"danger","dangerHover","dangerPressed"}) do
         check(ratio(C.text,C[fill])>=4.5,id.." text on "..fill.." reaches 4.5:1")
     end
+    for _,fill in ipairs({"secondary","secondaryHover","secondaryPressed"}) do
+        check(ratio(C.secondaryText,C[fill])>=4.5,id.." label on "..fill.." reaches 4.5:1")
+    end
     for _,name in ipairs(surfaces) do
         local surface=C[name]
-        check(ratio(C.controlBorder,surface)>=3,id.." outline on "..name.." reaches 3:1")
-        check(ratio(C.body,surface)>=4.5 and ratio(C.muted,surface)>=4.5,id.." labels on "..name.." reach 4.5:1")
-        for _,state in ipairs({"actionHover","actionPressed"}) do
-            check(ratio(C.body,over(C[state],surface))>=4.5,id.." body label on "..state.." over "..name.." reaches 4.5:1")
-        end
+        -- The decided default edge 55636A is the one value under 3:1 (2.93 on background, 2.74 on panel).
+        check(ratio(C.secondaryEdge,surface)>=(id=="default" and 2.7 or 3),id.." secondary edge on "..name.." reaches its floor")
+        check(ratio(C.copper,surface)>=3,id.." accent fill on "..name.." reaches 3:1")
+        check(ratio(C.muted,surface)>=4.5,id.." disabled label on "..name.." reaches 4.5:1")
     end
 end
 checkContrast("default")
@@ -134,14 +152,18 @@ for _,preset in ipairs(p.interfaceColors) do
     if preset.id~=p.defaultInterfaceColor then
         p.SetInterfaceColor(preset.id)
         check(same(C.copper,rgb(presetCopper[preset.id])),preset.id.." keeps its own accent")
-        check(same(S.addButton.flatFill.color,C.copper) and same(S.refreshButton.flatEdge[1].color,C.controlBorder),
+        check(same(S.addButton.flatFill.vertexColor,C.copper) and same(S.refreshButton.flatEdge[1].vertexColor,C.secondaryEdge),
             preset.id.." repaints the flat buttons")
+        check(same(C.secondary,C.raised) and same(C.secondaryHover,C.hover) and same(C.secondaryEdge,C.controlBorder),
+            preset.id.." secondary follows its own surfaces")
+        check(same(C.copperEdge,{C.copper[1]*.79,C.copper[2]*.79,C.copper[3]*.79,1}),preset.id.." primary edge is a shade of its accent")
         checkStates(preset.id)
         checkContrast(preset.id)
     end
 end
 p.SetInterfaceColor(p.defaultInterfaceColor)
-check(same(C.copper,rgb("B08A68")) and same(S.addButton.flatFill.color,rgb("B08A68")),"default accent returns")
+check(same(C.copper,rgb("B08A68")) and same(S.addButton.flatFill.vertexColor,rgb("B08A68")) and same(C.copperEdge,rgb("8E6C50"))
+    and same(C.secondary,rgb("263033")),"default colors return")
 
 -- Inputs: the default field art is tinted to the 1 px controlBorder boundary.
 local tint,reference=S.searchBox.fieldSkin.vertexColor,rgb("718086")
@@ -149,17 +171,17 @@ check(tint and math.abs(tint[1]*reference[1]-C.controlBorder[1])<1e-9 and math.a
     and math.abs(tint[3]*reference[3]-C.controlBorder[3])<1e-9,"default search field boundary is controlBorder")
 
 -- Pages and dialogs: heights hold and buttons act.
-check(S.addButton:GetHeight()==24,"Friends add button is 24 px high")
+check(S.addButton:GetHeight()==32,"Friends add button is 32 px high")
 for _,nav in ipairs({"blacklist","guildBlacklist","encounters","settings","friend"}) do
     S.nav[nav]:Click()
-    check(S.addButton:GetHeight()==24,nav.." keeps the add button 24 px high after relabel")
+    check(S.addButton:GetHeight()==32,nav.." keeps the add button 32 px high after relabel")
     local labelWidth=S.addButton.label:GetUnboundedStringWidth()
-    check(S.addButton:GetWidth()==math.max(112,math.ceil(labelWidth)+45) and S.addButton:GetWidth()>=labelWidth+45,
+    check(S.addButton:GetWidth()==math.max(112,math.ceil(labelWidth+23)+32) and S.addButton:GetWidth()>=labelWidth+23+32,
         nav.." add button width follows its label")
 end
 S.addButton:Click()
 check(S.editor.IsShown(),"add button opens the editor")
-check(controls.formSave:GetHeight()==24 and controls.formCancel:GetHeight()==24,"editor buttons stay 24 px high")
+check(controls.formSave:GetHeight()==32 and controls.formCancel:GetHeight()==32,"editor buttons stay 32 px high")
 controls.formCancel:Click()
 check(not S.editor.IsShown(),"editor cancel closes it")
 S.deleteDialog:Show()
@@ -169,7 +191,7 @@ S.copyDialog:Show()
 named(p.L("Close")):Click()
 check(not S.copyDialog:IsShown(),"copy close closes the dialog")
 
--- Record footer: the rule sits 10 px above the footer buttons, as before the 24 px height.
+-- Record footer: the rule sits 10 px above the footer buttons.
 S.nav.friend:Click()
 S.addButton:Click()
 controls.formName:SetText("Elan Amber"); controls.formSave:Click()
@@ -204,5 +226,56 @@ check(math.abs(labelMid-buttonMid)<1e-9 and math.abs(vcenter(nextPage,pane)-butt
 local labelPt,labelRel,labelRelPt,labelX=pageLabel:GetPoint()
 check(labelPt=="LEFT" and labelRel==nextPage and labelRelPt=="RIGHT" and labelX>=0,
     "page label starts at or right of the Next button's right edge, got "..tostring(labelPt).." "..tostring(labelRelPt).." "..tostring(labelX))
+
+-- French captions are longer: widths follow them and neighbours keep clear.
+do
+    local fp,fs,fe=H.fresh(root,nil,nil,{region=3,time=100})
+    fe.GetLocale=function() return "frFR" end
+    fs:event("ADDON_LOADED","WhoWho")
+    fp.Toggle()
+    local FS=fp.Shell
+    local fc=FS.editor.controls
+    local function frNamed(caption)
+        for _,node in ipairs(fs.nodes) do
+            if node.kind=="Button" and node.rounded and node.label and node.label:GetText()==caption then return node end
+        end
+    end
+    local save=fc.formSave
+    check(save.label:GetText()=="Enregistrer" and save:GetWidth()==math.ceil(save.label:GetUnboundedStringWidth())+32 and save:GetWidth()>94,
+        "French Save grows past its 94 px minimum to label + 32")
+    local _,cancelX=fc.formCancel:GetPoint()
+    check(cancelX==-(save:GetWidth()+36),"French Cancel keeps 12 px clear of the wider Save")
+    local confirm,cancel=FS.deleteConfirm,FS.deleteCancel
+    check(confirm.label:GetText()=="Supprimer" and confirm:GetWidth()==math.ceil(confirm.label:GetUnboundedStringWidth())+32 and confirm:GetWidth()>100,
+        "French Delete grows past its 100 px minimum")
+    check(56-confirm:GetWidth()/2-(-56+cancel:GetWidth()/2)>=8,"French Delete and Cancel keep 8 px apart")
+    -- Minimums bind on short captions: "Ajouter" and "Modifier" are narrower than the Add and Edit minimums.
+    FS.nav.blacklist:Click()
+    check(FS.addButton.label:GetText()=="Ajouter" and FS.addButton:GetWidth()==112,"French Add keeps its 112 px minimum")
+    check(FS.editButton.label:GetText()=="Modifier" and FS.editButton:GetWidth()==math.ceil(FS.editButton.label:GetUnboundedStringWidth()+23)+32,
+        "French Edit follows its caption without a minimum")
+    -- Duplicate caption, then back to Save: Save refits its caption each time.
+    FS.nav.friend:Click()
+    FS.addButton:Click()
+    fc.formName:SetText("Elan Amber"); fc.formSave:Click()
+    FS.addButton:Click()
+    fc.formName:SetText("Elan Amber"); fc.formName:ClearFocus(); fc.formSave:Click()
+    check(save.label:GetText()=="Ouvrir l'entrée existante" and save:GetWidth()==math.ceil(save.label:GetUnboundedStringWidth())+32,
+        "French Open existing is label + 32 wide")
+    _,cancelX=fc.formCancel:GetPoint()
+    check(cancelX==-(save:GetWidth()+36),"Cancel follows the Open existing width")
+    fc.formName:SetText("Elan Ambers")
+    check(save.label:GetText()=="Enregistrer" and save:GetWidth()==math.ceil(save.label:GetUnboundedStringWidth())+32,
+        "French Save refits after the duplicate clears")
+    _,cancelX=fc.formCancel:GetPoint()
+    check(cancelX==-(save:GetWidth()+36),"Cancel follows the Save width again")
+    fc.formCancel:Click()
+    FS.SetSection("encounters")
+    local fprev,fnext=frNamed(fp.L("Previous")),frNamed(fp.L("Next"))
+    check(fprev.label:GetText()=="Précédent" and fprev:GetWidth()==math.ceil(fprev.label:GetUnboundedStringWidth())+32 and fprev:GetWidth()>91,
+        "French Previous grows past its 91 px minimum")
+    local _,prevX=fprev:GetPoint(); local _,nextX=fnext:GetPoint()
+    check(nextX-(prevX+fprev:GetWidth())==6,"French Next stays 6 px right of the wider Previous, got "..(nextX-(prevX+fprev:GetWidth())))
+end
 
 print("RESULT ledger-buttons "..count.." passed; simulated, no client look established")

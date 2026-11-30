@@ -13,7 +13,8 @@ P.colors = {
     selectedHover=rgb("21383E"), selectedPressed=rgb("142226"),
     line=rgb("465055"), rowRule=rgb("343F44"), selectedRule=rgb("79BCC1"),
     bronze=rgb("9E7860"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
-    danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"),
+    danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"), dangerEdge=rgb("6E2F2A"), copperEdge=rgb("8E6C50"),
+    secondary=rgb("263033"), secondaryHover=rgb("2E393D"), secondaryPressed=rgb("1E272A"), secondaryEdge=rgb("55636A"), secondaryText=rgb("E4E8E6"),
     noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), gold=rgb("F2EEE5"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
     text=rgb("F2EEE5"), priest=rgb("FFF1CE"), body=rgb("D5DBD9"), muted=rgb("B0BCBC"), disabled=rgb("889396"),
     selection=rgb("345863"), teal=rgb("9CDCE0"), online=rgb("B7D58D"), listedOffline=rgb("B0BCBC"), deleteGlyph=rgb("C98279"),
@@ -65,12 +66,24 @@ P.interfaceColors = {
 }
 local retiredPresets={copper=cyanSlate,copperTheme=cyanSlate}
 local defaults,presets,themeColors={},{},{}
+-- Button roles a preset does not set follow its own surfaces; the primary edge is a shade of its accent.
+local buttonRoles={secondary="raised",secondaryHover="hover",secondaryPressed="pressed",secondaryEdge="controlBorder"}
 for _,preset in ipairs(P.interfaceColors) do
     local colors={}
     for role,hex in pairs(preset.colors or {}) do
         colors[role]=rgb(hex)
         defaults[role]={unpack(C[role])}
         themeColors[C[role]]=true
+    end
+    if preset.colors then
+        local copper=colors.copper
+        local derived={copperEdge={copper[1]*.79,copper[2]*.79,copper[3]*.79,1}}
+        for role,from in pairs(buttonRoles) do derived[role]=colors[from] end
+        for role,color in pairs(derived) do
+            colors[role]=color
+            defaults[role]={unpack(C[role])}
+            themeColors[C[role]]=true
+        end
     end
     presets[preset.id]=colors
     preset.swatch=preset.swatch or colors.copper
@@ -359,17 +372,16 @@ local function updateButton(b)
         return
     end
     if b.rounded then
-        -- Disabled reads as an outline for both kinds; primary is a solid fill, quiet a 1 px outline.
+        -- Disabled reads as an outline for every kind: no fill, a faint edge, a muted label.
         local fill,edge,ink=C.clear,C.line,C.muted
         if enabled and b.rounded=="primary" then
-            edge,ink=C.clear,b.destructive and C.text or C.ink
-            if b.destructive then fill=pressed and C.dangerPressed or hovered and C.dangerHover or C.danger
-            else fill=pressed and C.copperPressed or hovered and C.copperHover or C.copper end
+            if b.destructive then fill,edge,ink=pressed and C.dangerPressed or hovered and C.dangerHover or C.danger,C.dangerEdge,C.text
+            else fill,edge,ink=pressed and C.copperPressed or hovered and C.copperHover or C.copper,C.copperEdge,C.ink end
         elseif enabled then
-            fill,edge,ink=pressed and C.actionPressed or hovered and C.actionHover or C.clear,C.controlBorder,C.body
+            fill,edge,ink=pressed and C.secondaryPressed or hovered and C.secondaryHover or C.secondary,C.secondaryEdge,C.secondaryText
         end
-        b.flatFill:SetColorTexture(unpack(fill))
-        for _,part in ipairs(b.flatEdge) do part:SetColorTexture(unpack(edge)) end
+        b.flatFill:SetVertexColor(unpack(fill))
+        for _,part in ipairs(b.flatEdge) do part:SetVertexColor(unpack(edge)) end
         b.label:SetTextColor(unpack(ink))
         if b.icon then b.icon:SetVertexColor(unpack(ink)) end
         return
@@ -394,24 +406,24 @@ local function updateButton(b)
     b.pressEdge:SetShown(pressed==true)
 end
 P.UpdateButton=updateButton
--- Flat skin from solid textures: square corners until a 2 px radius has art.
-local flatHeight=24
+-- Flat skin: a white 4 px rounded fill and a 1 px edge ring, both tinted by updateButton.
+local flatHeight,flatPad,iconGap=32,16,7
+-- Width = icon group + label + 2 x padding, never below the width the caller asked for.
+function P.FitButton(button,min)
+    local width=button.label:GetUnboundedStringWidth()
+    if button.icon and not button.iconOnly then width=width+button.icon:GetWidth()+iconGap end
+    button:SetWidth(math.max(min or button.minWidth,math.ceil(width)+2*flatPad))
+end
 function P.RoundButton(button,primary)
     button.rounded=primary and "primary" or "quiet"
     P.FontSize(button.label,14,primary and "semi" or nil)
     button.skin:Hide()
     button:SetHeight(flatHeight)
-    button.flatFill=button:CreateTexture(nil,"BACKGROUND")
-    button.flatFill:SetAllPoints(button)
-    local edges={}
-    for index,corner in ipairs({{"TOPLEFT","TOPRIGHT"},{"BOTTOMLEFT","BOTTOMRIGHT"},{"TOPLEFT","BOTTOMLEFT"},{"TOPRIGHT","BOTTOMRIGHT"}}) do
-        local edge=button:CreateTexture(nil,"BORDER")
-        edge:SetPoint(corner[1]); edge:SetPoint(corner[2])
-        if index<3 then edge:SetHeight(1) else edge:SetWidth(1) end
-        edges[index]=edge
-    end
-    button.flatEdge=edges
+    button.flatFill=P.Material(button,"FlatFill",{5,5,5,5},"BACKGROUND")
+    button.flatEdge={P.Material(button,"FlatEdge",{5,5,5,5},"BORDER")}
     button.pressEdge:Hide()
+    button.minWidth=button:GetWidth()
+    P.FitButton(button)
     P.BindPalette(button,updateButton)
 end
 function P.ResetButtonFeedback(button)
@@ -498,10 +510,9 @@ function P.ButtonIcon(button,glyph,size)
     else
         -- One natural-width caption anchor centers the whole icon + gap + text group.
         -- Its native width follows later caption changes, including Filters (3) and Mute chat.
-        local gap=7
         button.label:ClearAllPoints()
-        button.label:SetPoint("CENTER",button,"CENTER",(button.icon:GetWidth()+gap)/2,0)
-        button.icon:SetPoint("RIGHT",button.label,"LEFT",-gap,0)
+        button.label:SetPoint("CENTER",button,"CENTER",(button.icon:GetWidth()+iconGap)/2,0)
+        button.icon:SetPoint("RIGHT",button.label,"LEFT",-iconGap,0)
     end
     updateButton(button)
     return button.icon

@@ -362,7 +362,7 @@ function S.Refresh(resetSelectionScroll)
     local anyBlacklist=S.section=="blacklist" or guild
     S.pageTitle:SetText(L(guild and "Guild Blacklist" or personal and "Personal Blacklist" or anyBlacklist and "Blacklist" or "Friends"))
     S.addButton.label:SetText(L(anyBlacklist and "Add entry" or "Add friend"))
-    S.addButton:SetWidth(math.max(112,math.ceil(S.addButton.label:GetUnboundedStringWidth())+45))
+    P.FitButton(S.addButton,112)
     if S.guildPeers then
         local showPeers=guild and scope~=nil
         if S.guildPeers:IsShown()~=showPeers then S.facetLayoutDirty=true end
@@ -443,8 +443,8 @@ function S.Refresh(resetSelectionScroll)
     S.backButton.label:SetText(L(guild and "Back to list" or anyBlacklist and "Back to blacklist" or "Back to friends"))
     S.editButton.label:SetText(L(anyBlacklist and "Edit entry" or "Edit friend"))
     do
-        S.editButton:SetWidth(math.ceil(S.editButton.label:GetUnboundedStringWidth())+44)
-        S.moveButton:SetWidth(math.ceil(S.moveButton.label:GetUnboundedStringWidth())+26)
+        P.FitButton(S.editButton,0)
+        P.FitButton(S.moveButton,0)
     end
     S.sortButton.label:SetText(L(S.sortByName and "Character · A–Z" or "Character · Z–A"))
     paintNav()
