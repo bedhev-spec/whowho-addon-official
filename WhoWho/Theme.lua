@@ -22,6 +22,7 @@ P.colors = {
 }
 local C = P.colors
 local defaultPalette="default"
+P.defaultInterfaceColor=defaultPalette
 local cyanSlate="cyanSlate"
 P.interfaceColors = {
     {id=defaultPalette,label="Default",swatch=rgb("7C9A9E")},

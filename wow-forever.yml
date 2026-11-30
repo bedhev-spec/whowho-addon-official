@@ -91,6 +91,8 @@ globals:
     any: true
   WHO_NUM_RESULTS:
     any: true
+  WhowhoAchievementDB:
+    property: full-write
   WhowhoEncounterDB:
     property: full-write
   WhowhoPreview:

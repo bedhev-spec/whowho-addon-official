@@ -40,6 +40,12 @@ local function paintSwatch(button)
     button.ring:SetVertexColor(unpack(checked and C.text or C.muted))
 end
 
+-- Achievement fact for a Settings action; the engine is optional and never breaks the handler.
+local function report(kind)
+    local engine=P.Achievements
+    if engine then pcall(function() engine.report({kind=kind,region=P.manual.region}) end) end
+end
+
 local swatchHitSize,swatchGap=30,8
 local function interfaceSwatch(parent,preset)
     local button=CreateFrame("CheckButton",nil,parent)
@@ -54,8 +60,10 @@ local function interfaceSwatch(parent,preset)
     button.mark=P.Glyph(circle,"online",12,preset.swatchInk)
     button.mark:SetPoint("CENTER")
     button:SetScript("OnClick",function(self)
+        local before=P.db.interfaceColor
         P.SetInterfaceColor(preset.id)
         self:SetChecked(true)
+        if P.db.interfaceColor~=before then report("palette") end
     end)
     P.BindButtonFeedback(button,paintSwatch)
     P.Tooltip(button,L(preset.label))
@@ -213,6 +221,36 @@ function P.CreateSettings(window,S)
         return y+height
     end
 
+    -- Volume slider with its % label (control.percent) for one sound channel.
+    local function soundSlider(parent,channel,available)
+        local control=slider(parent,available)
+        control:SetMinMaxValues(0,100)
+        control:SetValueStep(1); control:SetObeyStepOnDrag(true)
+        control:SetValue(channel.volume())
+        control.percent=label(channel.volume().."%","body",C.body,parent)
+        control:SetScript("OnValueChanged",function(_,value)
+            control.percent:SetText(channel.setVolume(value).."%")
+        end)
+        return control
+    end
+
+    -- Test sound button with the play mark; earns the testSound fact only when the sound played.
+    local function testSoundButton(parent,channel,available)
+        local button=P.Button(parent,L("Test sound"),108,32,function()
+            if channel.preview() then report("testSound") end
+        end,"action")
+        local playMark=button:CreateTexture(nil,"ARTWORK")
+        playMark:SetSize(12,12); playMark:SetTexture(P.media.."LedgerPlay.tga","CLAMP","CLAMP","LINEAR")
+        playMark:SetVertexColor(unpack(available and C.body or C.disabled))
+        button.label:ClearAllPoints()
+        button.label:SetPoint("CENTER",8,0)
+        playMark:SetPoint("RIGHT",button.label,"LEFT",-6,0)
+        button.label:SetTextColor(unpack(available and C.body or C.disabled))
+        button:SetWidth(math.max(108,math.ceil(button.label:GetUnboundedStringWidth())+16))
+        P.SetEnabled(button,available)
+        return button
+    end
+
     local function buildAlerts()
         local A=P.manual
         local view,content=scrollPage(pages.alerts)
@@ -224,7 +262,11 @@ function P.CreateSettings(window,S)
         ui.bannerTitle=label("Blacklist banner","section",nil,content)
         ui.bannerHelp=label("Drag the test banner or a live alert to set its position.","small",C.muted,content)
         ui.bannerHelp:SetWordWrap(true)
-        S.testBannerButton=P.Button(content,L("Hide test banner"),140,34,B.toggleTest)
+        S.testBannerButton=P.Button(content,L("Hide test banner"),140,34,function()
+            local was=B.testShown()
+            B.toggleTest()
+            if not was and B.testShown() then report("testBanner") end
+        end)
         P.RoundButton(S.testBannerButton)
         local hideBannerWidth=S.testBannerButton.label:GetUnboundedStringWidth()
         syncBannerButton()
@@ -251,24 +293,19 @@ function P.CreateSettings(window,S)
         ui.audioRow=toggleRow(content,soundAvailable and "Play sound with alerts" or "Alert sound is unavailable.",
             nil,nil,sound.enabled,sound.setEnabled,soundAvailable)
         S.liveSoundToggle=ui.audioRow.control
-        S.volumeSlider=slider(content,soundAvailable)
-        S.volumeSlider:SetMinMaxValues(0,100)
-        S.volumeSlider:SetValueStep(1); S.volumeSlider:SetObeyStepOnDrag(true)
-        S.volumeSlider:SetValue(sound.volume())
-        S.volumeLabel=label(sound.volume().."%","body",C.body,content)
-        S.volumeSlider:SetScript("OnValueChanged",function(_,value)
-            S.volumeLabel:SetText(sound.setVolume(value).."%")
-        end)
-        S.testSoundButton=P.Button(content,L("Test sound"),108,32,sound.preview,"action")
-        local playMark=S.testSoundButton:CreateTexture(nil,"ARTWORK")
-        playMark:SetSize(12,12); playMark:SetTexture(P.media.."LedgerPlay.tga","CLAMP","CLAMP","LINEAR")
-        playMark:SetVertexColor(unpack(soundAvailable and C.body or C.disabled))
-        S.testSoundButton.label:ClearAllPoints()
-        S.testSoundButton.label:SetPoint("CENTER",8,0)
-        playMark:SetPoint("RIGHT",S.testSoundButton.label,"LEFT",-6,0)
-        S.testSoundButton.label:SetTextColor(unpack(soundAvailable and C.body or C.disabled))
-        S.testSoundButton:SetWidth(math.max(108,math.ceil(S.testSoundButton.label:GetUnboundedStringWidth())+16))
-        P.SetEnabled(S.testSoundButton,soundAvailable)
+        S.volumeSlider=soundSlider(content,sound,soundAvailable)
+        S.volumeLabel=S.volumeSlider.percent
+        S.testSoundButton=testSoundButton(content,sound,soundAvailable)
+        local unlock=A.achievementSound
+        local unlockAvailable=unlock.available()
+        ui.unlockTitle=label("Achievement sound","section",nil,content)
+        ui.unlockVolume=label("Volume","body",C.body,content)
+        ui.unlockRow=toggleRow(content,unlockAvailable and "Play sound with achievements" or "Achievement sound is unavailable.",
+            nil,nil,unlock.enabled,unlock.setEnabled,unlockAvailable)
+        S.achievementSoundToggle=ui.unlockRow.control
+        S.achievementVolumeSlider=soundSlider(content,unlock,unlockAvailable)
+        S.achievementVolumeLabel=S.achievementVolumeSlider.percent
+        S.achievementTestSoundButton=testSoundButton(content,unlock,unlockAvailable)
         return ui
     end
 
@@ -452,7 +489,13 @@ function P.CreateSettings(window,S)
         local buttonX=right-S.testSoundButton:GetWidth()
         local volumeEnd=arrangeSlider(x,ui.volume,S.volumeSlider,S.volumeLabel,volumeY,buttonX-8)
         position(S.testSoundButton,volumeEnd+8,volumeY)
-        local audioBottom=volumeY+34
+        local unlockY=volumeY+34+24
+        position(ui.unlockTitle,x,unlockY)
+        local unlockVolumeY=arrangeToggle(x,content,ui.unlockRow,unlockY+30)+8
+        local unlockButtonX=right-S.achievementTestSoundButton:GetWidth()
+        local unlockEnd=arrangeSlider(x,ui.unlockVolume,S.achievementVolumeSlider,S.achievementVolumeLabel,unlockVolumeY,unlockButtonX-8)
+        position(S.achievementTestSoundButton,unlockEnd+8,unlockVolumeY)
+        local audioBottom=unlockVolumeY+34
 
         local previewX=splitPreview and right+20 or x
         local previewY=splitPreview and alertStart or audioBottom+10
