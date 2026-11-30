@@ -12,7 +12,7 @@ P.colors = {
     selected=rgb("18292D"), friendSelected=rgb("23363A"), hover=rgb("2A3439"), pressed=rgb("121C20"),
     selectedHover=rgb("21383E"), selectedPressed=rgb("142226"),
     line=rgb("465055"), rowRule=rgb("343F44"), selectedRule=rgb("79BCC1"),
-    bronze=rgb("9E7860"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
+    bronze=rgb("9E7860"), chipBorder=rgb("4A5559"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
     danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"), dangerEdge=rgb("6E2F2A"), copperEdge=rgb("8E6C50"),
     secondary=rgb("263033"), secondaryHover=rgb("2E393D"), secondaryPressed=rgb("1E272A"), secondaryEdge=rgb("5C6B71"), secondaryText=rgb("E4E8E6"),
     noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), gold=rgb("F2EEE5"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
@@ -522,10 +522,10 @@ function P.SetEnabled(button,enabled)
     button:SetEnabled(enabled)
     if enabled then updateButton(button) else P.ResetButtonFeedback(button) end
 end
-function P.CopyNameButton(parent,caption,onClick)
-    local button=P.Button(parent,caption,34,34,onClick,"action")
+function P.CopyNameButton(parent,caption,onClick,size,iconSize)
+    local button=P.Button(parent,caption,size or 34,size or 34,onClick,"action")
     button.label:Hide()
-    P.ButtonIcon(button,"copy",22)
+    P.ButtonIcon(button,"copy",iconSize or 22)
     return button
 end
 local fieldReference,focusReference=rgb("718086"),rgb("9CDCE0")

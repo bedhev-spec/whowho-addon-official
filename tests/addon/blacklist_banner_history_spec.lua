@@ -152,10 +152,10 @@ do
         return visibleField(caption:GetParent(),function(value) return value==text end)
     end
     check(not fact("Sources") and not fact("Mouseover") and not fact("Target"),"detection methods stay out of encounter details")
-    local displayed=fact(e.date("%d/%m/%Y %H:%M",100).." · Physical encounter")
-    check(displayed and fact(e.date("%H:%M",174)) and fact("Caverns of Time")
-        and fact("Ended "..e.date("%d/%m/%Y %H:%M",240).." · Faction: Unknown"),
-        "the detail grid and footer distinguish observed time, place, and end time")
+    local displayed=fact("1 encounter")
+    check(displayed and fact(e.date("%H:%M",174)..string.char(10)..e.date("%d/%m/%Y",174)) and fact("Caverns of Time")
+        and fact(e.date("%H:%M",240)),
+        "the last-encounter line distinguishes observed time, place, and end time")
     check(p.Shell.encounters:GetWidth()==380 and displayed:GetStringHeight()<=displayed:GetHeight(),
         "the selected detail fits all timestamps at the minimum pane width")
 end

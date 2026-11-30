@@ -40,6 +40,14 @@ local function relativeTime(at,now)
 end
 M.relativeTime=relativeTime
 
+local classNames={WARRIOR="Warrior",PALADIN="Paladin",HUNTER="Hunter",ROGUE="Rogue",PRIEST="Priest",
+    SHAMAN="Shaman",MAGE="Mage",WARLOCK="Warlock",DRUID="Druid"}
+-- Localized class name for a saved class token; nil when unknown.
+function M.className(token)
+    local name=classNames[token]
+    return name and L(name)
+end
+
 local function factionName(known)
     return L(known and known.faction and known.faction.value or "Unknown")
 end

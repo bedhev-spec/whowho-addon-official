@@ -168,7 +168,11 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         local ids=record and record.reasonIds or E.guildReasonIds(row)
         local known=E.knownFor(row)
         if selected~=group or selectedSlot~=slot or not pane:IsVisible() or A.store~=store then return end
-        detail:Display(group,ids and A.reasonText(ids) or "",factionName(known))
+        local labels={}
+        if ids and A.validReasons(ids) then
+            for index,id in ipairs(ids) do labels[index]=A.reasonLabel(id) end
+        end
+        detail:Display(group,labels,factionName(known),M.className(M.classOf(known)))
         P.SetEnabled(viewEntry,ids~=nil)
     end
 
