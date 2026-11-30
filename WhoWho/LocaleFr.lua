@@ -3,7 +3,6 @@
 WhowhoPreview = WhowhoPreview or {}
 WhowhoPreview.localeFr = {
     ["Settings"] = "Paramètres",
-    ["Version %s"] = "Version %s",
     ["Alerts"] = "Alertes",
     ["Friends"] = "Amis",
     ["General"] = "Général",

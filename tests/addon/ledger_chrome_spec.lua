@@ -34,6 +34,15 @@ for _,case in ipairs({{"wide",1292},{"intermediate",1054},{"compact",724}}) do
             check(same(button.background.color,on and C.selected or button.baseColor),"fill "..tag)
         end
     end
+    local g=S.nav.guildBlacklist
+    if not compactNav then
+        S.SetSection("guildBlacklist"); S.Layout()
+        local selectedHeight=g:GetHeight()
+        check(g.label.fontStyle[2]==14 and g.label.fontStyle[1]:find("SemiBold",1,true),"wide Guild Blacklist label is 14 px semibold when selected")
+        S.SetSection("friend"); S.Layout()
+        check(g.label.fontStyle[2]==14 and not g.label.fontStyle[1]:find("SemiBold",1,true),"wide Guild Blacklist label is 14 px regular when not selected")
+        check(g:GetHeight()==selectedHeight,"Guild Blacklist nav height does not change with selection")
+    end
     check(S.nav.guildBlacklist.icon.texCoord[3]==132/256,"Guild Blacklist keeps its own glyph")
 
     -- Compact nav is icons plus tooltips; wide nav shows labels and no tooltip.
@@ -44,6 +53,7 @@ for _,case in ipairs({{"wide",1292},{"intermediate",1054},{"compact",724}}) do
         check(shown==compactNav,"nav tooltip only when compact: "..key.." ("..mode..")")
         if shown then check(e.GameTooltip:GetText()==p.L(button.caption),"tooltip names "..key) end
         s:fire(button,"OnLeave")
+        check(not e.GameTooltip:IsShown(),"nav tooltip hides on leave: "..key.." ("..mode..")")
     end
 
     -- Header: no build string anywhere under the window title.
@@ -61,19 +71,49 @@ for _,case in ipairs({{"wide",1292},{"intermediate",1054},{"compact",724}}) do
         "footer band spans the window under the panes ("..mode..")")
     check(rule.points[1][2]==band and rule.points[2][2]==band and rule.points[1][1]=="TOPLEFT" and rule.points[2][1]=="TOPRIGHT",
         "rule rides the band top edge ("..mode..")")
+    check(rule.layer=="ARTWORK" and band.layer=="BORDER","rule draws above the band ("..mode..")")
     local _,fx,fy=S.footer:GetPoint()
     check(fx==24 and -fy>=680+1 and -fy+S.footer:GetHeight()<=720-10,"footer text sits inside the band ("..mode..")")
+end
+
+-- A palette swap recolours the band, rule and selected nav icon in wide and compact nav.
+for _,vw in ipairs({1292,724}) do
+    local p,s,e,S=boot({vw,800})
+    local C=p.colors
+    S.SetSection("friend")
+    local before={table.unpack(C.raised)}
+    local palette=p.interfaceColors[2]
+    p.ApplyInterfaceColor(palette.id)
+    check(not same(before,C.raised) and not same(C.copper,{0xB0/255,0x8A/255,0x68/255,1}),"palette changes raised and copper")
+    check(same(S.footerBand.color,C.raised) and same(S.footerRule.color,C.copper),"band and rule follow the palette at "..vw)
+    check(same(S.nav.friend.icon.vertexColor,C.copper) and same(S.nav.blacklist.icon.vertexColor,C.muted),"nav icons follow the palette at "..vw)
+    S.SetSection("blacklist")
+    check(same(S.nav.friend.icon.vertexColor,C.muted) and same(S.nav.blacklist.icon.vertexColor,C.copper),"selection moves the copper icon at "..vw)
 end
 
 do
     local p,s,e,S=boot({1292,800})
     S.SetSection("settings")
+    S.settings:Arrange(S.settings:GetWidth())
     local found
     for _,node in ipairs(s.nodes) do
         if node.kind=="FontString" and node:GetText()==p.L("Version %s",p.version) then found=node end
     end
     check(found,"Settings General shows the version line")
     check(found:GetText():find(p.version,1,true),"version line carries the build string")
+    local content,title=found:GetParent()
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="FontString" and node:GetText()==p.L("Window") and node:GetParent()==content then title=node end
+    end
+    check(title,"version line shares its parent with the General section titles")
+    local _,_,vy=found:GetPoint()
+    for _,node in ipairs(s.nodes) do
+        if node~=found and node:GetParent()==content and node.points[1] and node.points[1][1]=="TOPLEFT" and type(node.points[1][3])=="number" then
+            check(-vy>=-node.points[1][3]+(node:GetHeight() or 0)-1,"version line sits below every General row")
+        end
+    end
+    check(-vy+found:GetHeight()<=content:GetHeight(),"version line fits the General content height")
+    check(same(found.textColor,p.colors.muted),"version line is muted")
 end
 
 print(("RESULT ledger-chrome %d passed"):format(count))
