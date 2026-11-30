@@ -5,7 +5,8 @@ local D=P.LayoutMetrics
 local function at(widget,x,y)
     widget:ClearAllPoints(); widget:SetPoint("TOPLEFT",x,-y)
 end
-local headerTop,headerHeight,actionInset=23,36,12
+-- headerTop is the list header's row inset, so the detail name shares the page title's band.
+local headerTop,headerHeight,actionInset=15,36,12
 local rowTop,rowPitch=150,D.rowHeight
 local arrangedWidth,arrangedStacked,arrangedFavoriteInset,arrangedSection
 local headerWidth,headerSection
@@ -39,7 +40,7 @@ function S.RosterRowCount()
         local titleHeight=math.max(headerHeight,math.ceil(S.pageTitle:GetStringHeight()))
         S.pageTitle:SetHeight(titleHeight)
         S.pageTitle:SetJustifyV("MIDDLE")
-        local rowInset=15
+        local rowInset=headerTop
         at(S.pageTitle,24,rowInset)
         S.addButton:ClearAllPoints()
         S.addButton:SetPoint("TOPRIGHT",-24,-rowInset-(titleHeight-S.addButton:GetHeight())/2)
@@ -293,9 +294,11 @@ function S.ArrangeRecordText()
     local nameInset=friends and 26 or 25
     nameWidth=nameWidth-(nameInset-25)
     d.name:SetWidth(nameWidth)
-    d.prompt:SetWidth(width); at(d.prompt,25,headerTop+shift)
+    d.prompt:SetWidth(width); at(d.prompt,25,23+shift) -- its first line centres on the title
     local nameHeight=math.max(1,math.min(57,math.ceil(d.name:GetStringHeight())))
-    local nameY=headerTop+shift+math.max(0,(headerHeight-nameHeight)/2)
+    -- Centred like the title, then lowered by the baseline gap of the smaller font (about .3 em).
+    local _,titleSize=S.pageTitle:GetFont(); local _,nameSize=d.name:GetFont()
+    local nameY=headerTop+shift+math.max(0,(headerHeight-nameHeight)/2)+(titleSize-nameSize)*.3
     at(d.nameView,nameInset,nameY); textViewport(d.nameView,d.name,nameWidth,nameHeight)
     S.blacklistDetailsBackground:SetShown(true); S.detailsPaper:SetShown(false)
     arrangeManualDetail(d,width,nameY,nameHeight,nameWidth)
