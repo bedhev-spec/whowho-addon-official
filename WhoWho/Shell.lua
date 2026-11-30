@@ -443,12 +443,13 @@ function S.Refresh(resetSelectionScroll)
         if revision~=paintRevision then return end
         rows.Bind(row,record,S.section,S.selectedId,available,inviteIssue,muted)
     end
-    local _,compactCount=S.ArrangeRoster()
+    local total,all=#S.filtered,pageCount(records)
+    S.count:SetText(countText(total,visibleRows,false,guild,all))
+    local _,compactCount=S.ArrangeRoster(S.count:GetStringWidth())
     S.ArrangeFavoriteRows(favoriteCount,visibleRows)
     for _,row in ipairs(S.rows) do
         rows.FitName(row,row.note:GetWidth(),not blacklist)
     end
-    local total,all=#S.filtered,pageCount(records)
     S.count:SetText(countText(total,visibleRows,compactCount,guild,all))
     local rosterPage=S.section=="friend" or S.section=="blacklist" or guild
     local noResults=total==0 and rosterPage
