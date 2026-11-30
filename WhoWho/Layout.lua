@@ -13,14 +13,16 @@ local function arrangeFacetLinks(top)
     S.facetLayoutHidden=not S.list:IsVisible()
     local x=0
     local available=S.list:GetWidth()-48
-    S.resetFacets:SetWidth(math.ceil(S.resetFacets.label:GetUnboundedStringWidth())+10)
     local active=S.classFilter or S.section~="blacklist" and (S.roleFilter or S.statusFilter)
+    -- Shown before measuring: a hidden label may report no width.
+    S.resetFacets:SetShown(active~=nil and active~=false)
+    S.resetFacets:SetWidth(math.ceil(S.resetFacets.label:GetUnboundedStringWidth())+10)
     local reserve=active and S.resetFacets:GetWidth()+6 or 0
     local keys=S.section=="blacklist" and {"classFilter"} or {"roleFilter","classFilter","statusFilter"}
     for _,key in ipairs(keys) do
         local link=S.facetLinks[key]
         local width=math.min(available-30,math.ceil(link.label:GetUnboundedStringWidth())+25)
-        if x+width+(key=="statusFilter" and reserve or 0)>available then x=0; top=top+26 end
+        if x+width+(key==keys[#keys] and reserve or 0)>available then x=0; top=top+26 end
         link:SetWidth(width); link.facetOffset=x
         at(link,24+x,top); x=x+width
     end

@@ -42,4 +42,84 @@ for _,locale in ipairs({"enUS","frFR"}) do
     S.sortButton:Click()
     check(S.sortByName and S.sortButton.label:GetText()==before,locale.." sort toggles back")
 end
+
+-- French at the narrowest window, hidden labels measuring 0 (as the guild strip spec models).
+do
+    local clock={region=3,time=100}
+    local p,s,e=H.fresh(root,nil,{440,740},clock)
+    e.GetLocale=function() return "frFR" end
+    local create=e.CreateFrame
+    e.CreateFrame=function(...)
+        local frame=create(...)
+        local createLabel=frame.CreateFontString
+        function frame:CreateFontString(...)
+            local label=createLabel(self,...)
+            local measure=label.GetUnboundedStringWidth
+            function label:GetUnboundedStringWidth()
+                if not self:IsVisible() then return 0 end
+                return measure(self)
+            end
+            return label
+        end
+        return frame
+    end
+    s:event("ADDON_LOADED","WhoWho")
+    p.Toggle()
+    local S=p.Shell
+    local C=p.colors
+    check(p.manual.save(nil,"friend","Alpha Kin",""),"saved")
+    S.Refresh()
+    local role,class,status=S.facetLinks.roleFilter,S.facetLinks.classFilter,S.facetLinks.statusFilter
+    local function linkInside(label)
+        local _,x=S.resetFacets:GetPoint()
+        check(S.resetFacets:IsVisible() and S.resetFacets:GetWidth()>=math.ceil(S.resetFacets.label:GetUnboundedStringWidth())+10
+            and x+S.resetFacets:GetWidth()<=S.list:GetWidth()-24,label.." link is sized and stays inside the list")
+    end
+    status:Click(); S.filterChoices.statusFilter.ALL:Click()
+    S.statusFilter=nil
+    S.Refresh()
+    role:Click(); S.filterChoices.roleFilter.UNASSIGNED:Click()
+    linkInside("first pick")
+    S.roleFilter=nil; S.Refresh()
+    class:Click(); S.filterChoices.classFilter.UNASSIGNED:Click()
+    S.statusFilter=nil
+    S.nav.blacklist:Click(); S.nav.friend:Click()
+    check(S.classFilter=="UNASSIGNED" and S.resetFacets:IsVisible(),"class alone shows the link")
+    S.classFilter=nil; S.Refresh()
+    status:Click()
+    local choice
+    for key,button in pairs(S.filterChoices.statusFilter) do if key~="ALL" then choice=button break end end
+    choice:Click()
+    check(S.statusFilter~=nil and S.resetFacets:IsVisible(),"presence alone shows the link")
+    linkInside("presence")
+    S.statusFilter=nil; S.Refresh()
+
+    -- x details: offset reset, menu closed, tooltip gone, level above the shield, flush with its facet.
+    role:Click(); S.filterChoices.roleFilter.UNASSIGNED:Click()
+    local x=role.clear
+    check(x:GetFrameLevel()>S.filterShield:GetFrameLevel() and select(2,x:GetPoint())==0,"x sits inside its facet above the shield")
+    check(S.filterChoices.roleFilter.UNASSIGNED.indicator.vertexColor[1]==C.copper[1]
+        and S.filterChoices.roleFilter.UNASSIGNED.indicator.vertexColor[2]==C.copper[2],"selected check is bronze")
+    check(S.resetFacets.label.textColor[1]==C.muted[1] and S.resetFacets.label.textColor[2]==C.muted[2],"link is muted")
+    S.offset=3
+    s:fire(class,"OnEnter")
+    check(S.filterMenu:IsShown(),"hover opens a menu")
+    s:fire(x,"OnEnter"); check(e.GameTooltip:IsShown(),"x shows its tooltip")
+    x:Click()
+    check(not S.filterMenu:IsShown() and S.offset==0 and S.roleFilter==nil and not e.GameTooltip:IsShown(),"x closes the menu, resets the page, hides its tooltip")
+    s:fire(role,"OnEnter")
+    check(not S.filterMenu:IsShown(),"no hover-open right after x")
+    clock.time=clock.time+1
+    s:fire(role,"OnEnter")
+    check(S.filterMenu:IsShown(),"hover works again later")
+    S.filterMenu:Hide()
+
+    -- Blacklist x.
+    S.nav.blacklist:Click()
+    class:Click(); S.filterChoices.classFilter.WARLOCK:Click()
+    check(S.classFilter=="WARLOCK" and class.clear:IsShown() and S.resetFacets:IsVisible(),"blacklist class active")
+    linkInside("blacklist")
+    class.clear:Click()
+    check(S.classFilter==nil and not S.resetFacets:IsShown(),"blacklist x clears the class")
+end
 print("RESULT roster_filter_bar "..count.." passed")
