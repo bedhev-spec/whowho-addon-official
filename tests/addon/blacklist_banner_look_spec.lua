@@ -50,7 +50,13 @@ do
     local p,_,e=fresh()
     p.BlacklistBanner.toggleTest()
     local frame=e.WhowhoBlacklistTestBanner
+    check(24+frame.character:GetHeight()+6+frame.reasons:GetHeight()<80 and frame:GetHeight()==80,
+        "short text keeps the banner at exactly 80 px")
     frame:GetScript("OnUpdate")(frame,2.4)
+    local text=24+frame.character:GetHeight()+6+frame.reasons:GetHeight()
+    local height=text+6+frame.more:GetHeight()
+    check(frame.groupProgress==1 and height>80 and frame:GetHeight()==height,
+        "the shown count line adds 6 + its height to the banner")
     check(frame.more:GetText()=="+1 other nearby","one waiting player reads singular")
 end
 
