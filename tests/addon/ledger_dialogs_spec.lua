@@ -182,6 +182,30 @@ local function run(locale)
     S.nav.blacklist:Click(); S.Refresh(); S.addButton:Click(); titleRule("Add Blacklist entry",false); c.formCancel:Click()
     S.Select(rowFor("Bad Actor").record); S.editButton:Click(); titleRule("Edit Blacklist entry",false); c.formCancel:Click()
     S.nav.guildBlacklist:Click(); S.addButton:Click(); titleRule("guild direct",false); c.formCancel:Click()
+    assert(p.manual.store.add({fullName="Draft Pal",membership="friend",identityState="unresolved",note="",role="TANK"},100)); p.manual.refresh()
+    S.nav.friend:Click(); S.Refresh()
+    local draftRec=rowFor("Draft Pal").record
+    check(draftRec.identityState=="unresolved","unresolved friend fixture")
+    S.Select(draftRec); S.editButton:Click(); titleRule("Edit unresolved friend",true); c.formCancel:Click()
+    -- Title rules wear the action rule colour (C.line is not a themed role, so it holds across presets).
+    local function ruleColours(when)
+        S.addButton:Click()
+        check(same(c.titleRule.color,c.actionRule.color) and same(c.titleRule.color,C.line),tag.." editor title rule is the line colour "..when)
+        c.formCancel:Click()
+        rowFor("Elan Amber").copyButton:Click()
+        check(same(S.copyRule.color,C.line),tag.." copy rule is the line colour "..when); S.copyDialog:Hide()
+        rowFor("Elan Amber").deleteButton:Click()
+        check(same(S.deleteRule.color,C.line),tag.." delete rule is the line colour "..when)
+        S.deleteCancel:Click()
+    end
+    ruleColours("by default")
+    p.SetInterfaceColor("umber"); ruleColours("on umber"); p.SetInterfaceColor("default")
+    rowFor("Elan Amber").deleteButton:Click()
+    local realDelete=p.manual.delete
+    p.manual.delete=function() return false,"Deleting is unavailable." end
+    S.deleteConfirm:Click(); p.manual.delete=realDelete
+    check(S.deleteDialog:IsShown() and S.deleteError:GetText()~="" and S.deleteRule:IsShown(),tag.." delete rule stays shown in the delete error state")
+    S.deleteCancel:Click()
     S.nav.friend:Click(); S.Refresh()
     S.Select(rowFor("Elan Amber").record); rowFor("Elan Amber").copyButton:Click()
     local cr=S.copyRule
