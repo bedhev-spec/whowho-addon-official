@@ -178,17 +178,65 @@ do
     E.report({kind="friendSeen",region=4,guid="g",zone="Z",day="2026-11-20"})
     check(e.WhowhoAchievementDB.regions[3].seen==nil or next(e.WhowhoAchievementDB.regions[3].seen)==nil,"malformed or foreign facts store nothing")
     for i=1,12 do see("one","Zone"..i) end
-    local row=e.WhowhoAchievementDB.regions[3].seen.one
+    check(has(got,ODDS) and has(got,SMALL) and has(got,AROUND),"all three zone rules earned from facts, got "..list(got))
+    -- Bounds live in the store, whatever the rules still need.
+    local saved,st=p.AchievementStore.open(nil)
+    for i=1,12 do st.noteSeen(3,"one","Zone"..i,"2026-11-20") end
+    local row=saved.regions[3].seen.one
     local n=0
     for _ in pairs(row.zones) do n=n+1 end
     check(n==3 and row.zone=="Zone12","a friend keeps at most three zones per day")
-    check(has(got,ODDS) and has(got,SMALL) and has(got,AROUND),"all three zone rules earned from facts, got "..list(got))
-    for i=1,1100 do see("friend"..i,"Zone") end
+    for i=1,1100 do st.noteSeen(3,"friend"..i,"Zone","2026-11-20") end
     local rows=0
-    for _ in pairs(e.WhowhoAchievementDB.regions[3].seen) do rows=rows+1 end
+    for _ in pairs(saved.regions[3].seen) do rows=rows+1 end
     check(rows==1000,"rows stop at 1000 friends, got "..rows)
-    see("friend1","Elsewhere")
-    check(e.WhowhoAchievementDB.regions[3].seen.friend1.zone=="Elsewhere","a stored friend still updates at the cap")
+    st.noteSeen(3,"friend1","Elsewhere","2026-11-20")
+    check(saved.regions[3].seen.friend1.zone=="Elsewhere","a stored friend still updates at the cap")
+end
+
+-- Junk rows earn nothing; a row with a day but no zones is rebuilt; a 100-character zone is the longest accepted.
+do
+    local p,_,e,_,_,got=boot({version=1,regions={[3]={earned={},keys={},seen={g="junk",h={zones=7},
+        i={zone="A",day="2026-11-20"}}}}})
+    local E=p.Achievements
+    E.report({kind="friendSeen",region=3,guid="g",zone="Z",day="2026-11-20"})
+    E.report({kind="friendSeen",region=3,guid="h",zone="Z",day="2026-11-20"})
+    check(not has(got,SMALL) and not has(got,ODDS) and not has(got,AROUND) and next(e.WhowhoAchievementDB.regions[3].keys)==nil,"junk rows earn and count nothing, got "..list(got))
+    E.report({kind="friendSeen",region=3,guid="i",zone="B",day="2026-11-20"})
+    local row=e.WhowhoAchievementDB.regions[3].seen.i
+    check(row.zone=="B" and row.zones.B==true and has(got,SMALL),"a row with a day but no zones is rebuilt and moved, got "..list(got))
+    local long=string.rep("x",100)
+    E.report({kind="friendSeen",region=3,guid="j",zone=long,day="2026-11-20"})
+    check(e.WhowhoAchievementDB.regions[3].seen.j and e.WhowhoAchievementDB.regions[3].seen.j.zone==long,"100 characters are accepted")
+    E.report({kind="friendSeen",region=3,guid="k",zone=long.."x",day="2026-11-20"})
+    check(e.WhowhoAchievementDB.regions[3].seen.k==nil,"101 characters are refused")
+end
+-- The visibility read gets the sighted unit.
+do
+    local _,A,e,_,w=boot()
+    addFriend(A,"Ari")
+    e.UnitIsVisible=function(unit) return unit=="target" end
+    meet(A,w,"Ari","Elwynn")
+    check(seen(e,"Ari") and seen(e,"Ari").zone=="Elwynn","UnitIsVisible is asked about the target")
+    e.UnitIsVisible=function(unit) return unit=="mouseover" end
+    meet(A,w,"Ari","Duskwood")
+    check(seen(e,"Ari").zone=="Elwynn","a visible mouseover does not vouch for the target")
+end
+-- Once all three zone rules are earned, no more rows are written.
+do
+    local p,_,e=boot()
+    local E=p.Achievements
+    for i,z in ipairs({"A","B","C","D","E"}) do E.report({kind="friendSeen",region=3,guid="g",zone=z,day="2026-11-20"}) end
+    check(E.state(SMALL)=="earned" and E.state(AROUND)=="earned" and E.state(ODDS)=="earned","all three earned")
+    E.report({kind="friendSeen",region=3,guid="late",zone="F",day="2026-11-20"})
+    check(e.WhowhoAchievementDB.regions[3].seen.late==nil,"no row is written once the rules are earned")
+end
+-- A missing zone module cannot break the sighting.
+do
+    local _,A,e,_,w=boot()
+    addFriend(A,"Ari")
+    A.friendZones=nil
+    check(meet(A,w,"Ari","Elwynn")=="Target observed." and seen(e,"Ari")==nil,"a missing module does not throw")
 end
 
 -- Concurrency: zone facts interleave with roster facts without disturbing either.

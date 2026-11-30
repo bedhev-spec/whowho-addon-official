@@ -62,15 +62,21 @@ local function keyed(row, rule, fact, at)
     if row.target <= 1 or store.addKey(region, row.id, key, row.target) >= row.target then earn(row.id, at) end
 end
 
--- Runs one fact through the rules that listen to its kind; a throwing matcher skips that row.
--- A friendSeen fact gains moved and dayZones from the stored rows; nil when they cannot be read.
+-- A friendSeen fact gains moved and dayZones from the stored rows; nil when they cannot be read,
+-- or when every zone rule is earned (nothing left to learn, so no more rows are written).
 local function derive(fact)
     if fact.kind ~= "friendSeen" then return fact end
+    local open = false
+    for _, row in ipairs(index.friendSeen or {}) do
+        if not store.isEarned(region, row.id) then open = true end
+    end
+    if not open then return nil end
     local moved, dayZones = store.noteSeen(region, fact.guid, fact.zone, fact.day)
     if moved == nil then return nil end
     return {kind=fact.kind, region=region, zone=fact.zone, moved=moved, dayZones=dayZones}
 end
 
+-- Runs one fact through the rules that listen to its kind; a throwing matcher skips that row.
 local function apply(fact, at)
     if fact.region ~= region then return end
     fact = derive(fact)
