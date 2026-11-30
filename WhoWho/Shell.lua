@@ -221,6 +221,7 @@ local function renderRecord(record, resetScroll)
         field:SetShown(not blacklist and record~=nil)
     end
     d.meta:SetShown(record~=nil)
+    d.nameView:SetShown(record~=nil); d.prompt:SetShown(record==nil)
     d.rule1:SetShown(record~=nil)
     d.rule2:SetShown(not blacklist or record~=nil)
     d.reasonLabel:SetShown(blacklist and record~=nil or false)
@@ -244,7 +245,7 @@ local function renderRecord(record, resetScroll)
     end
     if not record then
         rows.BindPresenceHover(d.statusHover,d.current,nil)
-        d.name:SetText(L(guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details")); colorName(d.name,nil); d.meta:SetText(""); d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
+        d.name:SetText(""); d.prompt:SetText(L(guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details")); d.meta:SetText(""); d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
         if blacklist and not guild then renderBlacklistLastSeen(nil) end
     else
         local class=roster.DisplayClass(record,blacklist and not guild)
@@ -900,6 +901,7 @@ function S.Create()
     d.noteEdge,d.noteFill=P.NoteInset(details)
     d.nameView,d.name=readable(details,"record",C.text)
     d.meta=placeLabel(details,"",25,-64,"body",C.body)
+    d.prompt=placeLabel(details,"",25,-64,"body",C.muted); d.prompt:SetWordWrap(true); d.prompt:SetJustifyV("TOP")
     do
         d.affiliation=placeLabel(details,"",25,-88,"small",C.muted)
         d.affiliation:Hide()

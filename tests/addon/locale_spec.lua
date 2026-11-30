@@ -60,7 +60,7 @@ assert(S.detail.name:GetText()==friend.fullName and S.detail.note:GetText()==fri
 assert(S.detail.role:GetText()=="Soigneur" and S.count:GetText()=="1 ami")
 do
     local shown=S.selected; S.Select(nil)
-    assert(S.detail.name:GetText()=="Sélectionnez un ami pour voir les détails","French empty detail prompt")
+    assert(S.detail.prompt:GetText()=="Sélectionnez un ami pour voir les détails","French empty detail prompt")
     S.Select(shown)
 end
 assert(S.filterChoices.roleFilter.HEALER.label:GetText()=="Soigneur")

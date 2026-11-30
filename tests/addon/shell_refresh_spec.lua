@@ -49,6 +49,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
     expect("%d friends",7)
     search(S,"FriendA")
     expect("%d of %d friends",1,7)
+    -- French agrees on neither number: the narrowed form reads the same whatever the first number is.
+    if locale=="frFR" then check(S.count:GetText()=="1 sur 7 amis","French narrowed friends: "..S.count:GetText()) end
     search(S,"FriendB")
     expect("%d of %d friends",1,7)
     search(S,"Villain")
@@ -60,6 +62,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     S.nav.blacklist:Click(); S.Refresh()
     expect("%d entries",2)
     search(S,"VillainA"); expect("%d of %d entries",1,2)
+    if locale=="frFR" then check(S.count:GetText()=="1 sur 2 entrées","French narrowed entries: "..S.count:GetText()) end
     search(S,"")
     -- The wide blacklist count stays plain beyond the row count.
     addBlacklist(p,3,12); S.Refresh()
@@ -183,6 +186,17 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(S.scrim:IsShown(),"the empty-state Add opens the editor"); S.editor.controls.formCancel:Click()
     search(S,"nobody"); expect("No friends yet","empty Friends with search"); onlyAdd("empty Friends with search","Add friend")
     search(S,"")
+    -- A filter on a page with no entries has nothing to clear: the text offers Add instead.
+    S.roleFilter="TANK"; S.Refresh(); expect("No friends yet","empty Friends with filter"); onlyAdd("empty Friends with filter","Add friend")
+    S.roleFilter=nil; S.Refresh()
+    -- The empty-state Add mirrors the header Add: same width, and disabled while Add is.
+    check(S.emptyAdd:IsEnabled() and S.addButton:IsEnabled(),locale.." Add is enabled with a store")
+    check(S.emptyAdd:GetWidth()==S.addButton:GetWidth() and S.addButton:GetWidth()~=136,
+        locale.." empty Add follows the header Add width: "..S.emptyAdd:GetWidth().." vs "..S.addButton:GetWidth())
+    local store=p.manual.store; p.manual.store=nil; S.Refresh()
+    check(not S.addButton:IsEnabled() and not S.emptyAdd:IsEnabled(),locale.." empty Add is disabled with Add")
+    p.manual.store=store; S.Refresh()
+    check(S.emptyAdd:IsEnabled(),locale.." empty Add is enabled again with Add")
     S.nav.blacklist:Click(); expect("No entries yet","empty Blacklist"); onlyAdd("empty Blacklist","Add entry")
     -- Records exist but search or a filter hides them: offer to clear, not to add.
     addFriends(p,1,2); addBlacklist(p,1,2)
@@ -217,19 +231,24 @@ end
 for _,locale in ipairs({"enUS","frFR"}) do
     local p,s,S,state=fresh({1280,800},locale)
     addFriends(p,1,1); addBlacklist(p,1,1); setGuild(state,1)
-    local d=S.detail
+    local d,C=S.detail,p.colors
     local hidden={"meta","role","heading","current","observationLabel","observation","attemptLabel","attempt",
         "noteLabel","noteView","reasonLabel","reasonView","affiliation","factionLabel","rule1","rule2","icon"}
     local function page(nav,english)
         S.nav[nav]:Click(); S.Select(nil)
-        check(S.selected==nil and d.name:GetText()==p.L(english),locale.." "..nav.." prompt: "..d.name:GetText())
-        if locale=="frFR" then check(d.name:GetText()~=english,nav.." prompt is translated") end
+        check(S.selected==nil and d.prompt:GetText()==p.L(english),locale.." "..nav.." prompt: "..d.prompt:GetText())
+        if locale=="frFR" then check(d.prompt:GetText()~=english,nav.." prompt is translated") end
+        check(d.prompt:IsShown() and d.prompt.textColor[1]==C.muted[1] and d.prompt.textColor[3]==C.muted[3],
+            locale.." "..nav.." prompt is a muted wrapping label")
+        check(d.prompt:GetWidth()==S.details:GetWidth()-50,locale.." "..nav.." prompt spans the pane")
+        check(not d.nameView:IsShown() and not d.name:IsVisible(),locale.." "..nav.." empty pane hides the record name")
         for _,key in ipairs(hidden) do check(not d[key]:IsShown(),locale.." "..nav.." empty pane hides "..key) end
         for _,button in ipairs({S.editButton,S.moveButton,S.checkStatus}) do
             check(not button:IsShown(),locale.." "..nav.." empty pane hides its buttons")
         end
         S.Select(S.filtered[1])
         check(d.name:GetText()==S.filtered[1].fullName and d.rule1:IsShown(),locale.." "..nav.." selection restores the pane")
+        check(d.name:IsVisible() and not d.prompt:IsShown(),locale.." "..nav.." selection restores the name and hides the prompt")
     end
     page("friend","Select a friend to see details")
     check(d.heading:IsShown() and S.editButton:IsShown() and S.moveButton:IsShown(),"a selected friend shows its labels and buttons")
