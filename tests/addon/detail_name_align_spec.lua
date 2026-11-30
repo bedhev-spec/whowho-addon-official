@@ -15,22 +15,45 @@ for _,locale in ipairs({"enUS","frFR"}) do
         e.GetLocale=function() return locale end
         s:event("ADDON_LOADED","WhoWho"); p.Toggle()
         local S,A=p.Shell,p.manual
-        local friend=assert(A.save(nil,"friend","Fenris Kozo","",nil))
+        assert(A.save(nil,"friend","Fenris Kozo","",nil))
         assert(A.save(nil,"blacklist","Villain Kin","",nil,{"other"}))
+        assert(A.save(nil,"friend","Abcdefghijkl Mnopqrstuvwx","",nil))
+        assert(A.save(nil,"blacklist","Bcdefghijkl Mnopqrstuvwx","",nil,{"other"}))
+        S.Refresh()
         for _,section in ipairs({"friend","blacklist"}) do
             S.nav[section]:Click()
-            S.Select(S.rows[1].record)
             local d=S.detail
-            local tag=locale.." "..viewport[1].." "..section
-            local title=baseline(S.pageTitle,top(S.pageTitle),S.pageTitle:GetHeight())
-            if S.layoutMode~="compact" then
-                local name=baseline(d.name,top(d.nameView),d.nameView:GetHeight())
-                check(math.abs(title-name)<=1,tag.." name baseline "..name.." vs title "..title)
+            local shift=S.layoutMode=="compact" and 53 or 0
+            local short
+            local base=locale.." "..viewport[1].." "..section
+            for _,wrapped in ipairs({false,true}) do
+                local record
+                for _,item in ipairs(S.filtered) do
+                    if (#item.fullName>20)==wrapped then record=item; break end
+                end
+                if not record then error(base.." no record") end
+                S.Select(record); if not wrapped then short=record end
+                local tag=base..(wrapped and " wrapped" or "")
+                local lineHeight=math.ceil(select(2,d.name:GetFont())*1.3)
+                -- Wide and compact panes fit the long name on one line; the 1000 px pane and wide friends wrap it.
+                local wraps=d.nameView:GetHeight()>lineHeight
+                check(not wraps or wrapped,tag.." short name stays on one line")
+                check(not wrapped or wraps==(viewport[1]==1000 or (viewport[1]==1280 and section=="friend")),tag.." long name wrap")
+                if shift==0 then
+                    local title=baseline(S.pageTitle,top(S.pageTitle),S.pageTitle:GetHeight())
+                    local line=baseline(d.name,top(d.nameView),lineHeight)
+                    check(math.abs(title-line)<=.1,tag.." first-line baseline "..line.." vs title "..title)
+                else
+                    check(top(d.nameView)>=top(S.backButton)+S.backButton:GetHeight(),tag.." name box below the Back button")
+                end
+                check(top(d.meta)>=top(d.nameView)+d.nameView:GetHeight(),tag.." meta stays below the name")
             end
-            check(top(d.meta)>=top(d.nameView)+d.nameView:GetHeight(),tag.." meta stays below the name")
+            S.Select(nil)
+            check(top(d.prompt)==23+shift,base.." empty prompt top "..top(d.prompt))
+            S.Select(short)
             if section=="friend" then
                 local point,relative=S.checkStatus:GetPoint()
-                check(point=="LEFT" and relative==d.name,tag.." check button follows the name line")
+                check(point=="LEFT" and relative==d.name,base.." check button follows the name line")
             end
         end
     end

@@ -296,9 +296,10 @@ function S.ArrangeRecordText()
     d.name:SetWidth(nameWidth)
     d.prompt:SetWidth(width); at(d.prompt,25,23+shift) -- its first line centres on the title
     local nameHeight=math.max(1,math.min(57,math.ceil(d.name:GetStringHeight())))
-    -- Centred like the title, then lowered by the baseline gap of the smaller font (about .3 em).
+    d.name:SetWidth(0); local lineHeight=math.ceil(d.name:GetStringHeight()); d.name:SetWidth(nameWidth)
+    -- The first line centres like the title, then drops by the baseline gap of the smaller font (about .3 em).
     local _,titleSize=S.pageTitle:GetFont(); local _,nameSize=d.name:GetFont()
-    local nameY=headerTop+shift+math.max(0,(headerHeight-nameHeight)/2)+(titleSize-nameSize)*.3
+    local nameY=headerTop+shift+math.max(0,(headerHeight-lineHeight)/2)+(titleSize-nameSize)*.3
     at(d.nameView,nameInset,nameY); textViewport(d.nameView,d.name,nameWidth,nameHeight)
     S.blacklistDetailsBackground:SetShown(true); S.detailsPaper:SetShown(false)
     arrangeManualDetail(d,width,nameY,nameHeight,nameWidth)
