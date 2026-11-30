@@ -248,10 +248,6 @@ do
         "French Save grows past its 94 px minimum to label + 32")
     local _,cancelX=fc.formCancel:GetPoint()
     check(cancelX==-(save:GetWidth()+36),"French Cancel keeps 12 px clear of the wider Save")
-    local confirm,cancel=FS.deleteConfirm,FS.deleteCancel
-    check(confirm.label:GetText()=="Supprimer" and confirm:GetWidth()==math.ceil(confirm.label:GetUnboundedStringWidth())+32 and confirm:GetWidth()>100,
-        "French Delete grows past its 100 px minimum")
-    check(56-confirm:GetWidth()/2-(-56+cancel:GetWidth()/2)>=8,"French Delete and Cancel keep 8 px apart")
     -- Minimums bind on short captions: "Ajouter" and "Modifier" are narrower than the Add and Edit minimums.
     FS.nav.blacklist:Click()
     check(FS.addButton.label:GetText()=="Ajouter" and FS.addButton:GetWidth()==112,"French Add keeps its 112 px minimum")
@@ -273,6 +269,20 @@ do
     _,cancelX=fc.formCancel:GetPoint()
     check(cancelX==-(save:GetWidth()+36),"Cancel follows the Save width again")
     fc.formCancel:Click()
+    -- The confirm label follows the list; open it for the saved friend.
+    FS.rows[1].deleteButton:Click()
+    local confirm,cancel=FS.deleteConfirm,FS.deleteCancel
+    local want=math.ceil(confirm.label:GetUnboundedStringWidth())+32
+    check(confirm.label:GetText()=="Supprimer",
+        "French Delete shows the localized label, got "..tostring(confirm.label:GetText()))
+    check(confirm:GetWidth()>=100 and confirm:GetWidth()==math.max(100,want) and confirm:GetWidth()>100,
+        "French Delete grows past its 100 px minimum to label + 32, got "..confirm:GetWidth())
+    local _,cancelOffset=cancel:GetPoint()
+    check(cancelOffset==-(confirm:GetWidth()+12)/2,"French Cancel is anchored clear of the wider Delete")
+    local _,confirmX=confirm:GetPoint()
+    local gapBetween=(confirmX-confirm:GetWidth()/2)-(cancelOffset+cancel:GetWidth()/2)
+    check(gapBetween>=8,"French Delete and Cancel keep 8 px apart and do not overlap, got "..gapBetween)
+    FS.deleteCancel:Click()
     FS.SetSection("encounters")
     local fprev,fnext=frNamed(fp.L("Previous")),frNamed(fp.L("Next"))
     check(fprev.label:GetText()=="Précédent" and fprev:GetWidth()==math.ceil(fprev.label:GetUnboundedStringWidth())+32 and fprev:GetWidth()>91,
