@@ -13,15 +13,20 @@ local function arrangeFacetLinks(top)
     S.facetLayoutHidden=not S.list:IsVisible()
     local x=0
     local available=S.list:GetWidth()-48
+    local active=S.classFilter or S.section~="blacklist" and (S.roleFilter or S.statusFilter)
+    -- Shown before measuring: a hidden label may report no width.
+    S.resetFacets:SetShown(active~=nil and active~=false)
+    S.resetFacets:SetWidth(math.ceil(S.resetFacets.label:GetUnboundedStringWidth())+10)
+    local reserve=active and S.resetFacets:GetWidth()+6 or 0
     local keys=S.section=="blacklist" and {"classFilter"} or {"roleFilter","classFilter","statusFilter"}
     for _,key in ipairs(keys) do
         local link=S.facetLinks[key]
         local width=math.min(available-30,math.ceil(link.label:GetUnboundedStringWidth())+25)
-        if x+width+(key=="statusFilter" and 30 or 0)>available then x=0; top=top+26 end
+        if x+width+(key==keys[#keys] and reserve or 0)>available then x=0; top=top+26 end
         link:SetWidth(width); link.facetOffset=x
         at(link,24+x,top); x=x+width
     end
-    at(S.resetFacets,24+x,top)
+    at(S.resetFacets,24+x+6,top)
     return top+28
 end
 function S.RosterRowCount()
@@ -308,11 +313,12 @@ function S.Layout()
     if not S.window then return end
     S.layoutViewportWidth,S.layoutViewportHeight=UIParent:GetWidth(),UIParent:GetHeight()
     local width=math.max(D.minimumWidth,math.min(D.windowWidth,(UIParent:GetWidth()-D.viewportMargin)/(P.db.scale or 1)))
-    local navWidth=width<1120 and D.compactNavWidth or D.wideNavWidth
-    local available=width-navWidth
-    S.layoutMode=width<940 and "compact" or width<1120 and "intermediate" or "wide"
+    local navWidth=width<1140 and D.compactNavWidth or D.wideNavWidth
+    local inset=D.frameInset
+    local available=width-navWidth-2*inset
+    S.layoutMode=width<960 and "compact" or width<1140 and "intermediate" or "wide"
     local compact=S.layoutMode=="compact"
-    S.window:SetSize(width,D.windowHeight); at(S.navFrame,0,D.headerHeight); S.navFrame:SetSize(navWidth,D.paneHeight)
+    S.window:SetSize(width,D.windowHeight); at(S.navFrame,inset,D.headerHeight); S.navFrame:SetSize(navWidth,D.paneHeight)
     S.ResetFooter()
     S.footer:SetWidth(width-48); S.footer:SetWordWrap(false)
     at(S.footer,24,689)
@@ -349,16 +355,16 @@ function S.Layout()
     end
     local detailWidth=S.layoutMode=="wide" and D.wideDetailWidth or 300
     local listWidth=compact and available or available-detailWidth
-    at(S.list,navWidth,D.headerHeight); S.list:SetSize(listWidth,D.paneHeight)
+    at(S.list,inset+navWidth,D.headerHeight); S.list:SetSize(listWidth,D.paneHeight)
 
     if not S.facetLinks then
         S.refreshButton:ClearAllPoints(); S.refreshButton:SetPoint("BOTTOMRIGHT",-24,actionInset)
     end
-    at(S.details,compact and navWidth or navWidth+listWidth,D.headerHeight)
+    at(S.details,inset+(compact and navWidth or navWidth+listWidth),D.headerHeight)
     S.details:SetSize(compact and available or detailWidth,D.paneHeight); S.ArrangeRecordText()
     at(S.backButton,24,24); S.backButton:SetSize(154,34)
     for _,pane in ipairs({S.settings,S.encounters}) do
-        at(pane,navWidth,D.headerHeight); pane:SetSize(available,D.paneHeight); pane:Arrange(available)
+        at(pane,inset+navWidth,D.headerHeight); pane:SetSize(available,D.paneHeight); pane:Arrange(available)
     end
     if S.filtered then S.Refresh() end
 end
