@@ -58,4 +58,13 @@ for _,t in ipairs({tab,other}) do
     check(t.label:GetFont()==p.media.."NotoSans-Regular.ttf" and select(2,t.label:GetFont())==13,"tab label keeps Regular 13")
 end
 
+-- The alternate caption sets the hit-box width; the tab keeps its own text.
+local wide=p.TextTab(p.fontPreload,"Hi",24,function() end,"A much longer alternate caption")
+wide.label:SetText("A much longer alternate caption")
+local altWidth=wide.label:GetUnboundedStringWidth()
+wide.label:SetText("Hi")
+check(altWidth>wide.label:GetUnboundedStringWidth(),"alternate caption is wider than the caption")
+check(wide:GetWidth()>=math.ceil(altWidth)+16,"TextTab width fits the alternate caption")
+check(wide.label:GetText()=="Hi","TextTab keeps its own caption after measuring")
+
 print(("RESULT tab-font %d passed 0 failed"):format(count))
