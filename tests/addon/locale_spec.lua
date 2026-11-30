@@ -69,7 +69,7 @@ s:fire(S.facetLinks.roleFilter,"OnEnter")
 assert(S.filterMenu:IsVisible() and S.filterShield:IsVisible())
 S.filterChoices.roleFilter.HEALER:Click()
 assert(S.roleFilter=="HEALER" and S.rows[1].record.id==friend.id and not S.filterMenu:IsShown())
-assert(S.facetLinks.roleFilter.label:GetText()=="Soigneur" and S.resetFacets:IsVisible())
+assert(S.facetLinks.roleFilter.label:GetText()=="Rôle : Soigneur" and S.resetFacets:IsVisible())
 local choices=S.filterChoices.statusFilter
 local record=S.rows[1].record
 local cases={
@@ -90,7 +90,7 @@ for _,case in ipairs(cases) do
     local bucket=case[2] and (caption=="Online" and "Seen online" or caption)
         or case[3] and (case[4] and "Seen online" or "Offline") or caption=="Seen" and "Seen online" or "Unknown"
     choices[bucket]:Click()
-    assert(S.rows[1].record==record and S.facetLinks.statusFilter.label:GetText()==choices[bucket].label:GetText())
+    assert(S.rows[1].record==record and S.facetLinks.statusFilter.label:GetText()==p.L("%s: %s",p.L("Presence"),choices[bucket].label:GetText()))
     assert(not S.filterMenu:IsShown())
     local rowCaption=p.L(bucket)
     assert(S.rows[1].status:GetText()==rowCaption)

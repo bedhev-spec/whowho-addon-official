@@ -454,6 +454,7 @@ function P.CreateSettings(window,S)
         P.Tooltip(guildRow.control,L("If you feel comfortable, consider talking with the player or a guild officer first."))
         guildRow.control:HookScript("OnHide",P.HideTooltip)
         ui.muteRows={muteRow,partyRaidRow,cityTradeRow,guildRow}
+        ui.version=P.Label(general,L("Version %s",P.version),"meta",C.muted); ui.version:SetJustifyH("LEFT")
         ui.deleteRow=toggleRow(general,"Skip delete confirmation","Applies to Friends and Personal Blacklist.",
             "Deleting is unavailable.",function() return P.db.skipDeleteConfirmation end,
             function(value) P.db.skipDeleteConfirmation=value; return true end,storeReady)
@@ -558,6 +559,7 @@ function P.CreateSettings(window,S)
         position(ui.muteTitle,x,muteY)
         local y=muteY+layout.titleGap
         for _,row in ipairs(ui.muteRows) do y=arrangeToggle(x,content,row,y,layout)+layout.rowGap end
+        position(ui.version,x,y+4); y=y+24
         position(ui.windowTitle,x,windowY)
         arrangeSlider(x,ui.scaleTitle,S.scaleSlider,S.scaleLabel,scaleY,right,math.min(480,math.floor(content*.70)))
         arrangeScroll(ui.view,ui.content,width,viewHeight,y-layout.rowGap+8)

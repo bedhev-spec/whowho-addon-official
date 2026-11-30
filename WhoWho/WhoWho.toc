@@ -33,6 +33,8 @@ GuildRosterRead.lua
 UnitReader.lua
 PlayerEvidence.lua
 FriendInvite.lua
+FriendZones.lua
+FriendGroup.lua
 TargetCheck.lua
 NameplateCheck.lua
 RosterRefresh.lua
