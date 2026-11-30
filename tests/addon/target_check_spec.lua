@@ -48,7 +48,7 @@ local dbBefore=e.WhowhoAddressBookDB; S.checkStatus:Click(); assert(reads>before
 target.level=nil; target.class=nil; S.checkStatus:Click(); assert(S.selected.level==44 and S.selected.class=="MAGE")
 -- A fresh sighting would answer "Seen nearby" instead of the check message.
 config.time=1000
-target={name="Ari South",guid="B"}; S.checkStatus:Click(); assert(S.selected.level==44 and S.footer:GetText()==p.L("Not found in your group, guild or Recent Allies. Target this friend, then check again."))
+target={name="Ari South",guid="B"}; S.checkStatus:Click(); assert(S.selected.level==44 and S.footer:GetText()==p.L("Could not confirm this Friend in your group, guild or Recent Allies. Target this friend, then check again."))
 target={name="Ari North",guid="X"}; S.checkStatus:Click(); assert(S.selected.level==44)
 e.C_Secrets.ShouldUnitIdentityBeSecret=function() return s.secret end
 local protectedReads=0

@@ -96,7 +96,7 @@ plain(checkHint,"The game gave no readable answer. Try again in a moment, or tar
     "Target check unavailable; try again.","Who check unavailable.","Who could not register its chat filter.",
     "Who could not start its timer."})
 -- These two also come back when the read worked but the Friend is not listed or the player has no guild.
-plain(checkHint,"Not found in your group, guild or Recent Allies. Target this friend, then check again.",{
+plain(checkHint,"Could not confirm this Friend in your group, guild or Recent Allies. Target this friend, then check again.",{
     "Guild data unavailable for this Friend.","Recent Allies data unavailable for this Friend."})
 -- Returns the English key for the Checked value and, when nothing was checked, the how-to key for its tooltip.
 function R.CheckResult(message)

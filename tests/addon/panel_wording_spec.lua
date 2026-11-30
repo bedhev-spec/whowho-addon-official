@@ -118,7 +118,7 @@ for _,message in ipairs({"Group data unavailable for this Friend.","Party data u
 end
 -- These two also come back when the read worked but the Friend is not listed or the player has no guild.
 for _,message in ipairs({"Guild data unavailable for this Friend.","Recent Allies data unavailable for this Friend."}) do
-    hints[#hints+1]={message,"Not found in your group, guild or Recent Allies. Target this friend, then check again."}
+    hints[#hints+1]={message,"Could not confirm this Friend in your group, guild or Recent Allies. Target this friend, then check again."}
 end
 local plainAlready={"Checking Who…","Who is cooling down. Try again shortly.","Who unavailable for the other faction.",
     "Who is unavailable during combat.","Seen nearby in the last 5 minutes.","Who check ended on world exit.",
