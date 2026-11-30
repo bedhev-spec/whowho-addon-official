@@ -214,8 +214,7 @@ local function renderRecord(record, resetScroll)
         S.moveButton:SetShown(not guild and record~=nil)
         S.moveButton.label:SetText(L(record and (record.membership=="friend" and "Blacklist" or "Make friend") or "Move"))
     end
-    local attemptWarning=record and record.membership=="friend" and not draft and record.attemptWarning
-    d.attempt:SetTextColor(unpack(attemptWarning and C.warning or C.body))
+    d.attempt:SetTextColor(unpack(C.body))
     -- With nothing selected the pane shows only its one-line prompt.
     for _,field in ipairs({d.role,d.heading,d.current,d.attemptLabel,d.attempt,d.observationLabel,d.observation}) do
         field:SetShown(not blacklist and record~=nil)
@@ -277,6 +276,8 @@ local function renderRecord(record, resetScroll)
         d.observationLabel:SetText(L("Last seen"))
         local checked,checkHint=rows.CheckResult(record.attempt or "Not checked")
         local attempt=P.FormatDate(L(checked))
+        -- A check that found nothing is "Not checked", not a failure: only real failures stay amber.
+        if record.membership=="friend" and not draft and not checkHint and record.attemptWarning then d.attempt:SetTextColor(unpack(C.warning)) end
         local color=rows.PresenceColor(state,caption)
         d.current:SetText(L(caption))
         d.current:SetTextColor(unpack(color)); d.observation:SetText(observation); d.attempt:SetText(draft and L("Edit to add the full name.") or attempt)
@@ -960,7 +961,7 @@ function S.Create()
             S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText()
             local shown=S.selected
             local text,hint=rows.CheckResult(message)
-            showFooter(hint or text,shown and shown.attempt==message and shown.attemptWarning)
+            showFooter(hint or text,not hint and shown and shown.attempt==message and shown.attemptWarning)
         end,"action")
         S.checkStatus.label:Hide()
         local icon=S.checkStatus:CreateTexture(nil,"ARTWORK")

@@ -140,9 +140,9 @@ e.GetNumSubgroupMembers=function() return 0 end
 e.C_Club.GetClubMembers=function() return {9} end
 e.C_Club.GetMemberInfo=function() return {name="Other North"} end
 e.C_RecentAllies.IsRecentAllyDataReady=function() return false end
-S.checkStatus:Click(); assert(S.footer:GetText()==p.L("The game gave no readable answer. Try again in a moment, or target this friend."))
+S.checkStatus:Click(); assert(S.footer:GetText()==p.L("Not found in your group, guild or Recent Allies. Target this friend, then check again."))
 e.C_Club.GetMemberInfo=function() return nil end
-S.checkStatus:Click(); assert(S.footer:GetText()==p.L("The game gave no readable answer. Try again in a moment, or target this friend."))
+S.checkStatus:Click(); assert(S.footer:GetText()==p.L("Not found in your group, guild or Recent Allies. Target this friend, then check again."))
 -- A changed guild identity is retained if the later source fails.
 local reads=0
 e.C_Club.GetMemberInfo=function() reads=reads+1; return {name="Hint North",guid=reads==1 and "h9" or "changed",presence=1} end
@@ -158,7 +158,7 @@ e.C_Club.AreMembersReady=function() return false end
 e.C_RecentAllies.IsRecentAllyDataReady=function() return false end
 S.checkStatus:Click(); assert(S.footer:GetText()==p.L("The game gave no readable answer. Try again in a moment, or target this friend."))
 e.C_Club.AreMembersReady=function() return true end
-S.checkStatus:Click(); assert(S.footer:GetText()==p.L("The game gave no readable answer. Try again in a moment, or target this friend."))
+S.checkStatus:Click(); assert(S.footer:GetText()==p.L("Not found in your group, guild or Recent Allies. Target this friend, then check again."))
 -- An exact guild match with metadata and no readable status stays unknown.
 e.C_Club.GetMemberInfo=function() return {name="Hint North",guid="h9",classID=8,level=33} end
 S.checkStatus:Click(); assert(S.selected.presenceReport and S.selected.presenceReport.source=="Guild" and S.selected.presenceReport.online==nil and S.selected.level==33)

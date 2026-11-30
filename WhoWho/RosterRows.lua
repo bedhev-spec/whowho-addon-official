@@ -90,12 +90,14 @@ plain(checkHint,"Close the Who tab, then check again.",{"Close the Who tab befor
 plain(checkHint,"Checks pause during combat. Try again after combat.",{"Checks paused during combat."})
 plain(checkHint,"The game gave no readable answer. Try again in a moment, or target this friend.",{
     "Group data unavailable for this Friend.","Party data unavailable for this Friend.","Raid data unavailable for this Friend.",
-    "Guild data unavailable for this Friend.","Guild data not ready for this Friend.",
-    "Recent Allies data unavailable for this Friend.","Group identity unavailable.","Guild identity unavailable.",
+    "Guild data not ready for this Friend.","Group identity unavailable.","Guild identity unavailable.",
     "Target unavailable or unreadable.","Target identity safety unavailable.","Target identity unavailable.",
     "Combat status unavailable.","Region changed or unavailable.","Target check unavailable: time unreadable.",
     "Target check unavailable; try again.","Who check unavailable.","Who could not register its chat filter.",
     "Who could not start its timer."})
+-- These two also come back when the read worked but the Friend is not listed or the player has no guild.
+plain(checkHint,"Not found in your group, guild or Recent Allies. Target this friend, then check again.",{
+    "Guild data unavailable for this Friend.","Recent Allies data unavailable for this Friend."})
 -- Returns the English key for the Checked value and, when nothing was checked, the how-to key for its tooltip.
 function R.CheckResult(message)
     if checkHint[message] then return "Not checked",checkHint[message] end
@@ -108,6 +110,14 @@ function R.BindCheckHover(hover,label,hint)
     hover:SetPoint("TOPLEFT",label,"TOPLEFT"); hover:SetPoint("BOTTOMRIGHT",label,"BOTTOMRIGHT")
     hover:SetShown(hint~=nil)
 end
+-- Noon-ish yesterday from the clock fields: now-86400 lands two days back in the hour after a 23 hour day.
+local function yesterdayOf(now)
+    local t=P.manual.nativeRead.read(date,"*t",now)
+    if type(t)=="table" and type(t.hour)=="number" and type(t.min)=="number" and type(t.sec)=="number" then
+        return now-t.hour*3600-t.min*60-t.sec-43200
+    end
+    return now-86400
+end
 -- Recent times read "Today 13:28" or "Yesterday 13:28"; older or time-less values keep the date format.
 function R.RecentDate(value)
     local text=P.FormatDate(value)
@@ -117,8 +127,7 @@ function R.RecentDate(value)
     if not now then return text end
     local function dayOf(at) return (P.FormatDate(at) or ""):match("^%S+") end
     if day==dayOf(now) then return L("Today %s",clock) end
-    -- A 23 or 25 hour day can miss; the plain date then shows.
-    if day==dayOf(now-86400) then return L("Yesterday %s",clock) end
+    if day==dayOf(yesterdayOf(now)) then return L("Yesterday %s",clock) end
     return text
 end
 function R.FitName(row, width, showClass)

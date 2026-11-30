@@ -389,7 +389,8 @@ WhowhoPreview.localeFr = {
     ["Target this friend, then check again."] = "Ciblez cet ami, puis vérifiez à nouveau.",
     ["Close the Who tab, then check again."] = "Fermez l'onglet Who, puis vérifiez à nouveau.",
     ["Checks pause during combat. Try again after combat."] = "Les vérifications sont suspendues en combat. Réessayez après le combat.",
+    ["Not found in your group, guild or Recent Allies. Target this friend, then check again."] = "Introuvable dans votre groupe, votre guilde ou vos Alliés récents. Ciblez cet ami, puis vérifiez à nouveau.",
     ["The game gave no readable answer. Try again in a moment, or target this friend."] = "Le jeu n'a pas donné de réponse lisible. Réessayez dans un instant, ou ciblez cet ami.",
     ["The name is selected. Copy it with your system shortcut."] = "Le nom est sélectionné. Copiez-le avec le raccourci de votre système.",
-    ["Search guild blacklist"] = "Rechercher dans la liste de guilde",
+    ["Search guild blacklist"] = "Rechercher dans la liste noire de guilde",
 }

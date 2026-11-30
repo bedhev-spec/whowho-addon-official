@@ -18,6 +18,10 @@ local function setup(locale)
     s:event("ADDON_LOADED","WhoWho"); p.Toggle()
     return p,s,e,config
 end
+local function colored(label,color)
+    local c=label.textColor
+    return c~=nil and c[1]==color[1] and c[2]==color[2] and c[3]==color[3]
+end
 local function friend(p,name)
     check(p.manual.save(nil,"friend",name,"",nil),"saved "..name)
     for _,record in ipairs(p.manual.records) do if record.fullName==name then return record end end
@@ -54,6 +58,23 @@ for _,locale in ipairs({"enUS","frFR"}) do
     config.time=NOW
 end
 
+-- Yesterday comes from the clock fields: the hour after a 23 hour day is 00:30 on 01/12, and now-86400 is still 29/11.
+do
+    local NOW=500000
+    local p,_,e,config=setup("enUS")
+    config.time=NOW
+    local fields={year=2026,month=12,day=1,hour=0,min=30,sec=0}
+    local days={[NOW]="01/12/2026 00:30",[NOW-86400]="29/11/2026 23:30",[NOW-1800-43200]="30/11/2026 12:30"}
+    e.date=function(format,at)
+        if format=="*t" then return fields end
+        return days[at]
+    end
+    check(p.RosterRows.RecentDate("2026-11-30 23:40")=="Yesterday 23:40","the calendar yesterday reads Yesterday")
+    check(p.RosterRows.RecentDate("2026-11-29 23:40")=="29/11/2026 23:40","the day before yesterday keeps its date")
+    fields=nil
+    check(p.RosterRows.RecentDate("2026-11-29 23:40")=="Yesterday 23:40","unreadable clock fields keep the 24 hour fallback")
+end
+
 -- Check results: each technical message in plain words; no-data results read "Not checked" with a how-to.
 local texts={
     {"Target observed.","You targeted them."},
@@ -79,6 +100,8 @@ for _,message in ipairs({"Target identity conflicts with a saved Friend.","Targe
     "Raid identity conflicts with the saved Friend."}) do
     texts[#texts+1]={message,"Identity conflict. Nothing was saved."}
 end
+local failures={["Changed during the check. Try again."]=true,["More than one player has this name. Nothing was saved."]=true,
+    ["Identity conflict. Nothing was saved."]=true}
 local hints={}
 for _,message in ipairs({"No target selected.","Non-player target skipped.","Target the selected saved Friend and check again."}) do
     hints[#hints+1]={message,"Target this friend, then check again."}
@@ -86,13 +109,16 @@ end
 hints[#hints+1]={"Close the Who tab before checking this Friend.","Close the Who tab, then check again."}
 hints[#hints+1]={"Checks paused during combat.","Checks pause during combat. Try again after combat."}
 for _,message in ipairs({"Group data unavailable for this Friend.","Party data unavailable for this Friend.",
-    "Raid data unavailable for this Friend.","Guild data unavailable for this Friend.","Guild data not ready for this Friend.",
-    "Recent Allies data unavailable for this Friend.","Group identity unavailable.","Guild identity unavailable.",
+    "Raid data unavailable for this Friend.","Guild data not ready for this Friend.","Group identity unavailable.","Guild identity unavailable.",
     "Target unavailable or unreadable.","Target identity safety unavailable.","Target identity unavailable.",
     "Combat status unavailable.","Region changed or unavailable.","Target check unavailable: time unreadable.",
     "Target check unavailable; try again.","Who check unavailable.","Who could not register its chat filter.",
     "Who could not start its timer."}) do
     hints[#hints+1]={message,"The game gave no readable answer. Try again in a moment, or target this friend."}
+end
+-- These two also come back when the read worked but the Friend is not listed or the player has no guild.
+for _,message in ipairs({"Guild data unavailable for this Friend.","Recent Allies data unavailable for this Friend."}) do
+    hints[#hints+1]={message,"Not found in your group, guild or Recent Allies. Target this friend, then check again."}
 end
 local plainAlready={"Checking Who…","Who is cooling down. Try again shortly.","Who unavailable for the other faction.",
     "Who is unavailable during combat.","Seen nearby in the last 5 minutes.","Who check ended on world exit.",
@@ -103,8 +129,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local p,s,e=setup(locale)
     local S,A,d,rows=p.Shell,p.manual,p.Shell.detail,p.RosterRows
     local ari=friend(p,"Ari North")
-    local function attempt(message)
-        A.targetCheck.attempts[ari.id]={id=ari.id,region=3,name="Ari North",guid=ari.guid,message=message,observed=false,warning=false}
+    local function attempt(message,warning)
+        A.targetCheck.attempts[ari.id]={id=ari.id,region=3,name="Ari North",guid=ari.guid,message=message,observed=false,warning=warning==true}
         local record=reselect(p,ari)
         check(record.attempt==message,"the attempt reaches the record: "..message)
     end
@@ -114,6 +140,11 @@ for _,locale in ipairs({"enUS","frFR"}) do
         if fr then check(p.L(pair[2])~=pair[2],"French text for "..pair[2]) end
         attempt(pair[1])
         check(d.attempt:GetText()==p.L(pair[2]) and not d.attemptHover:IsShown(),locale.." detail shows "..pair[2])
+        -- Real failures stay amber when the check flags a warning.
+        if failures[pair[2]] then
+            attempt(pair[1],true)
+            check(colored(d.attempt,p.colors.warning),locale.." a failed check is amber: "..pair[1])
+        end
     end
     for _,pair in ipairs(hints) do
         local text,hint=rows.CheckResult(pair[1])
@@ -126,6 +157,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(e.GameTooltip:IsShown() and e.GameTooltip:GetText()==p.L(pair[2]),locale.." tooltip carries the how-to for "..pair[1])
         s:fire(d.attemptHover,"OnLeave")
         check(not e.GameTooltip:IsShown(),"the Checked tooltip closes")
+        -- A check that found nothing is not a failure, even when the check flags a warning: not amber.
+        attempt(pair[1],true)
+        check(colored(d.attempt,p.colors.body),locale.." a no-data result is not amber: "..pair[1])
     end
     for _,message in ipairs(plainAlready) do
         local text,hint=rows.CheckResult(message)
@@ -136,8 +170,32 @@ for _,locale in ipairs({"enUS","frFR"}) do
     reselect(p,ari)
     check(d.attempt:GetText()==p.L("Not checked") and not d.attemptHover:IsShown(),locale.." never checked has no tooltip")
     check(rows.CheckResult("Not checked")=="Not checked","Not checked passes through")
+    -- An empty pane drops the Checked tooltip of the record that was selected.
+    attempt("No target selected.")
+    S.Select(reselect(p,ari))
+    check(d.attemptHover:IsShown(),"the selected Friend has a Checked tooltip first")
     S.Select(nil)
     check(not d.attemptHover:IsShown(),"an empty pane has no Checked tooltip")
+    -- A Blacklist entry drops it too: no Friend how-to over a Blacklist pane.
+    check(A.save(nil,"blacklist","Vex Kin","",nil,{"other"}),"saved a blacklist entry")
+    S.SetSection("blacklist")
+    for _,item in ipairs(A.records) do if item.fullName=="Vex Kin" then S.Select(item) end end
+    check(d.name:GetText()=="Vex Kin","the blacklist entry is selected")
+    S.SetSection("friend")
+    S.Select(reselect(p,ari))
+    check(d.attemptHover:IsShown(),"the Friend has a Checked tooltip again")
+    S.SetSection("blacklist")
+    check(d.name:GetText()=="Vex Kin" and not d.attemptHover:IsShown(),"a Blacklist entry has no Checked tooltip")
+    S.SetSection("friend")
+    -- An open tooltip closes when its text changes (Refresh clears tooltips first, so bind directly).
+    attempt("No target selected.")
+    S.Select(reselect(p,ari))
+    s:fire(d.attemptHover,"OnEnter")
+    check(e.GameTooltip:IsShown(),"the Checked tooltip is open")
+    rows.BindCheckHover(d.attemptHover,d.attempt,d.attemptHover.checkHint)
+    check(e.GameTooltip:IsShown(),"the same hint keeps the tooltip open")
+    rows.BindCheckHover(d.attemptHover,d.attempt,"Another hint.")
+    check(d.attemptHover:IsShown() and not e.GameTooltip:IsShown(),"an open Checked tooltip closes when its hint changes")
     -- The Check status footer shows the how-to for no-data results and plain text for a found target.
     S.Select(reselect(p,ari))
     S.checkStatus:Click()

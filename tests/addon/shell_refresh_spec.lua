@@ -258,7 +258,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     page("blacklist","Select an entry to see details","Search blacklist")
     check(S.editButton:IsShown() and S.moveButton:IsShown(),"a selected entry shows its buttons")
     page("guildBlacklist","Select a guild entry to see details","Search guild blacklist")
-    if locale=="frFR" then check(S.searchLabel:GetText()=="Rechercher dans la liste de guilde","French guild search placeholder") end
+    if locale=="frFR" then check(S.searchLabel:GetText()=="Rechercher dans la liste noire de guilde","French guild search placeholder") end
 end
 -- The compact layout shifts the empty prompt below the back-button band.
 do

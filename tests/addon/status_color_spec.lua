@@ -1,4 +1,4 @@
--- Amber marks only a failure or refusal; success and progress text in the refresh status and footer stay muted.
+-- Amber marks only a failure or refusal; success, progress and a check that found nothing stay muted.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local checks=0
@@ -69,12 +69,19 @@ do
     combat=false
     check(#invites==1 and S.footer:GetText()~="" and colored(S.footer,p.colors.warning),"a refused invitation is amber")
 
-    -- Check status: an observed target is muted, a mismatch is amber.
+    -- Check status: an observed target and a check that found nothing are muted, an identity conflict is amber.
     units.target={name="Ari North",guid="ari"}
     S.checkStatus:Click()
     check(S.footer:GetText()=="You targeted them." and colored(S.footer,p.colors.muted),"an observed target is muted")
     units.target={name="Other North",guid="other"}
     S.checkStatus:Click()
-    check(S.footer:GetText()~="You targeted them." and colored(S.footer,p.colors.warning),"a failed check is amber: "..S.footer:GetText())
+    local record=S.selected
+    check(S.footer:GetText()~="You targeted them." and colored(S.footer,p.colors.muted),"a check that found nothing is muted: "..S.footer:GetText())
+    check(record.attemptWarning==true and S.detail.attempt:GetText()=="Not checked" and colored(S.detail.attempt,p.colors.body),
+        "a check that found nothing is not amber in the detail")
+    units.target={name="Ari North",guid="other"}
+    S.checkStatus:Click()
+    check(S.footer:GetText()=="Identity conflict. Nothing was saved." and colored(S.footer,p.colors.warning),"an identity conflict is amber: "..S.footer:GetText())
+    check(colored(S.detail.attempt,p.colors.warning),"an identity conflict is amber in the detail")
 end
 print(("RESULT status-color %d passed; simulated, no client capability established"):format(checks))

@@ -182,7 +182,7 @@ config.time=840
 e.LFGWhoListFrame={IsForbidden=function() return false end, IsVisible=function() return true end}
 S.checkStatus:Click(); assert(#sends == 7 and not filter)
 assert(S.detail.attempt:GetText() == "Not checked")
-attemptColor(p.colors.warning)
+attemptColor(p.colors.body) -- a check that found nothing is not amber
 e.LFGWhoListFrame=nil
 S.checkStatus:Click(); assert(#sends == 8 and filter)
 s:event("PLAYER_LEAVING_WORLD")
@@ -306,7 +306,7 @@ for _,completedPair in ipairs({false,true}) do
     assert(#sends==previousSends+1 and not A.whoLookup.hasReports() and S.detail.current:GetText()=="Seen online"
         and S.detail.attempt:GetText()=="Not checked",
         "leaving combat cannot retry a cancelled Who request or publish a previously completed pair")
-    attemptColor(p.colors.warning)
+    attemptColor(p.colors.body) -- a check that found nothing is not amber
 end
 
 local function checkFailure(owner,key,override,caption)
@@ -317,7 +317,7 @@ local function checkFailure(owner,key,override,caption)
     owner[key]=original
     assert(#sends==previousSends and not filter and not A.whoLookup.running(S.selectedId))
     assert(S.detail.attempt:GetText()==caption)
-    attemptColor(p.colors.warning)
+    attemptColor(caption=="Not checked" and p.colors.body or p.colors.warning)
 end
 checkFailure(e.C_FriendList,"SendWho",function() error("simulated rejection") end,"Who gave no clear answer.")
 checkFailure(e.C_FriendList,"SendWho",function() end,"Who gave no clear answer.")
@@ -325,7 +325,7 @@ checkFailure(e.C_Timer,"NewTimer",function() end,"Not checked")
 inCombat=true
 S.checkStatus:Click()
 assert(S.detail.attempt:GetText()=="Not checked")
-attemptColor(p.colors.warning)
+attemptColor(p.colors.body) -- a check that found nothing is not amber
 inCombat=false
 
 for _,unavailableEvent in ipairs({"PLAYER_REGEN_DISABLED","PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD"}) do
@@ -661,7 +661,7 @@ S.checkStatus:Click()
 A.refresh=refresh
 assert(cancelled and #sends==previousSends+1 and not filter and timers[#timers].cancelled)
 assert(S.detail.attempt:GetText()=="Not checked")
-attemptColor(p.colors.warning)
+attemptColor(p.colors.body) -- a check that found nothing is not amber
 
 -- A fresh sighting of a connected player skips Who and says so; a disconnected one still runs it.
 do
