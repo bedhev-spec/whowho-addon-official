@@ -1031,8 +1031,8 @@ function S.Create()
     S.copyBox=edit(S.copyDialog,408,36); S.copyBox:SetPoint("TOPLEFT",24,-58)
     P.BindPalette(S.copyBox,function(box) box:SetHighlightColor(unpack(C.selection)) end)
     S.copyHint=placeLabel(S.copyDialog,"The name is selected. Copy it with your system shortcut.",24,-111,"small",C.muted); S.copyHint:SetWidth(408); S.copyHint:SetWordWrap(true); S.copyHint:SetJustifyV("TOP")
-    -- Grow past 184 so a wrapped hint stays 12px above Close (hint top 111, Close 30 + 12 from the bottom).
-    S.copyDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show(); S.copyDialog:SetHeight(math.max(184,165+math.ceil(S.copyHint:GetStringHeight()))) end)
+    -- Grow past 184 so a wrapped hint stays 12px above Close (hint top 111, Close 32 + 12 from the bottom).
+    S.copyDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show(); S.copyDialog:SetHeight(math.max(184,167+math.ceil(S.copyHint:GetStringHeight()))) end)
     S.copyDialog:SetScript("OnHide",function() S.copyBox:ClearFocus(); if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end); S.copyBox:SetScript("OnEscapePressed",function() S.copyDialog:Hide() end); S.copyBox:SetScript("OnEnterPressed",function() S.copyDialog:Hide() end)
     do
         S.deleteDialog=P.CreateDialog(w,"WhowhoPreviewDeleteDialog",S.scrim); S.deleteDialog:SetSize(384,160)

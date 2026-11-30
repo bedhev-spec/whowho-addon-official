@@ -320,7 +320,7 @@ do
         end
     end
     local close=closeOf(S.copyDialog)
-    check(close~=nil and close:GetHeight()==30,"copy dialog Close button found")
+    check(close~=nil and close:GetHeight()==32,"copy dialog Close button found")
     local function gap(dialog,hintLabel)
         local hintBottom=-hintLabel.points[1][3]+hintLabel:GetStringHeight()
         local closeTop=dialog:GetHeight()-close.points[1][3]-close:GetHeight()
@@ -336,12 +336,12 @@ do
     local oneLine=hint:GetStringHeight()
     hint.GetStringHeight=function() return oneLine*2 end
     S.copyDialog:Show()
-    check(S.copyDialog:GetHeight()==165+oneLine*2,"a two-line hint grows the dialog: "..S.copyDialog:GetHeight())
+    check(S.copyDialog:GetHeight()==167+oneLine*2,"a two-line hint grows the dialog: "..S.copyDialog:GetHeight())
     check(gap(S.copyDialog,hint)>=12,"a two-line hint stays above Close")
     S.copyDialog:Hide()
     hint.GetStringHeight=function() return 26.4 end
     S.copyDialog:Show()
-    check(S.copyDialog:GetHeight()==165+27,"a fractional hint height rounds up to whole pixels: "..S.copyDialog:GetHeight())
+    check(S.copyDialog:GetHeight()==167+27,"a fractional hint height rounds up to whole pixels: "..S.copyDialog:GetHeight())
     S.copyDialog:Hide()
     local fr=select(1,setup("frFR"))
     check(fr.L("The name is selected. Copy it with your system shortcut.")=="Le nom est sélectionné. Copiez-le avec le raccourci de votre système.","French copy hint")
