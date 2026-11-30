@@ -22,12 +22,14 @@ check(case and slices(case.sliceMargins)=="16,72,16,40","window case slices at 1
 local function left(widget) local _,x=widget:GetPoint(); return x end
 check(D.frameInset==10,"body inset is 10 px")
 -- Wide, intermediate and compact: the window is viewport-24 wide (max 1268).
+local expectedMode={[1268]="wide",[1030]="intermediate",[700]="compact"}
 for _,viewport in ipairs({{1292,800},{1054,800},{724,800}}) do
     local q,t=H.fresh(root,nil,viewport,{region=3,time=100})
     t:event("ADDON_LOADED","WhoWho"); q.Toggle()
     local X=q.Shell
     local w,nav=X.window:GetWidth(),X.navFrame:GetWidth()
     local tag=" at "..w
+    check(X.layoutMode==expectedMode[w],"layout mode"..tag)
     check(left(X.navFrame)==10,"nav sits 10 px inside the frame"..tag)
     check(left(X.list)==10+nav,"list follows the inset nav"..tag)
     local compact=X.layoutMode=="compact"
@@ -37,6 +39,17 @@ for _,viewport in ipairs({{1292,800},{1054,800},{724,800}}) do
     for _,pane in ipairs({X.settings,X.encounters}) do
         check(left(pane)==10+nav and left(pane)+pane:GetWidth()==w-10,"settings and encounters panes are inset"..tag)
     end
+end
+
+-- Breakpoints sit 20 px above the old 940/1120 so panes keep their widths: window width -> mode, nav width, list width.
+for _,case in ipairs({{959,"compact",80,859},{960,"intermediate",80,560},{1139,"intermediate",80,739},{1140,"wide",184,558}}) do
+    local width,mode,nav,list=case[1],case[2],case[3],case[4]
+    local q,t=H.fresh(root,nil,{width+24,800},{region=3,time=100})
+    t:event("ADDON_LOADED","WhoWho"); q.Toggle()
+    local X=q.Shell
+    local tag=" at window "..width
+    check(X.window:GetWidth()==width and X.layoutMode==mode,"layout mode "..mode..tag)
+    check(X.navFrame:GetWidth()==nav and X.list:GetWidth()==list,"nav "..nav.." and list "..list..tag)
 end
 
 local function coord(name)
