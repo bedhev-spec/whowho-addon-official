@@ -227,7 +227,7 @@ local function arrangeManualDetail(d,width,nameY,nameHeight,nameWidth)
     local inset=S.selected~=nil
     d.noteEdge:SetShown(inset); d.noteFill:SetShown(inset)
     local bar=d.noteView.scrollbar
-    local footer=S.savedOutside and 479 or D.paneHeight-actionInset-44
+    local footer=S.savedOutside and 479 or D.paneHeight-actionInset-10-S.editButton:GetHeight()
     detailRule(d.rule2,footer); d.rule2:SetShown(inset and not guild)
     if not inset then d.noteLabel:Hide(); d.noteView:Hide(); bar:Hide(); return end
     d.noteLabel:Show(); d.noteView:Show()

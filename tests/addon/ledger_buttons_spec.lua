@@ -56,7 +56,19 @@ for index,button in ipairs(buttons) do
     check(button.flatFill and #button.flatEdge==4 and not button.skin:IsShown(),"button "..index.." has a fill and four edges")
     check(button:GetHeight()==24,"button "..index.." is 24 px high")
     check(button:GetWidth()>0 and button.scripts.OnClick~=nil,"button "..index.." is sized and clickable")
+    check(button.flatFill.allPoints==button and button.flatFill.layer=="BACKGROUND","button "..index.." fill covers the button, behind its edges")
+    -- Top, bottom, left, right: own corners, exactly 1 px thick, drawn above the fill.
+    for side,sides in ipairs({{"TOPLEFT","TOPRIGHT",true},{"BOTTOMLEFT","BOTTOMRIGHT",true},{"TOPLEFT","BOTTOMLEFT",false},{"TOPRIGHT","BOTTOMRIGHT",false}}) do
+        local edge=button.flatEdge[side]
+        local thick,long=edge:GetHeight(),edge:GetWidth()
+        if not sides[3] then thick,long=long,thick end
+        check(#edge.points==2 and edge.points[1][1]==sides[1] and edge.points[2][1]==sides[2],
+            "button "..index.." edge "..side.." is anchored to its own side")
+        check(thick==1 and long==0,"button "..index.." edge "..side.." is exactly 1 px thick")
+        check(edge.layer=="BORDER" and edge.layer~=button.flatFill.layer,"button "..index.." edge "..side.." is drawn above the fill")
+    end
 end
+check(S.addButton.icon and S.refreshButton.icon,"the add and refresh buttons carry icons")
 check(S.addButton.rounded=="primary" and S.deleteConfirm.rounded=="primary" and controls.formSave.rounded=="primary"
     and S.refreshButton.rounded=="quiet" and S.editButton.rounded=="quiet" and controls.formCancel.rounded=="quiet",
     "primary and secondary kinds are kept")
@@ -72,11 +84,13 @@ local function checkStates(id)
     local primary,quiet,danger=S.addButton,S.refreshButton,S.deleteConfirm
     check(same(primary.flatFill.color,C.copper) and edges(primary,C.clear) and same(primary.label.textColor,C.ink),
         id.." primary rest: accent fill, ink label, no outline")
+    check(same(primary.icon.vertexColor,C.ink),id.." primary icon is tinted ink")
     s:fire(primary,"OnEnter"); check(same(primary.flatFill.color,C.copperHover),id.." primary hover")
     s:fire(primary,"OnMouseDown","LeftButton"); check(same(primary.flatFill.color,C.copperPressed),id.." primary pressed")
     release(primary); check(same(primary.flatFill.color,C.copper),id.." primary restores")
     check(same(quiet.flatFill.color,C.clear) and edges(quiet,C.controlBorder) and same(quiet.label.textColor,C.body),
         id.." secondary rest: clear fill, controlBorder outline")
+    check(same(quiet.icon.vertexColor,C.body),id.." secondary icon is tinted body")
     s:fire(quiet,"OnEnter"); check(same(quiet.flatFill.color,C.actionHover) and edges(quiet,C.controlBorder),id.." secondary hover")
     s:fire(quiet,"OnMouseDown","LeftButton"); check(same(quiet.flatFill.color,C.actionPressed),id.." secondary pressed")
     release(quiet); check(same(quiet.flatFill.color,C.clear),id.." secondary restores")
@@ -88,6 +102,7 @@ local function checkStates(id)
         p.SetEnabled(button,false)
         check(same(button.flatFill.color,C.clear) and edges(button,C.line) and same(button.label.textColor,C.muted),
             id.." disabled reads as a muted outline")
+        check(not button.icon or same(button.icon.vertexColor,C.muted),id.." disabled icon is muted")
         s:fire(button,"OnEnter"); check(same(button.flatFill.color,C.clear),id.." disabled ignores hover")
         s:fire(button,"OnLeave")
         p.SetEnabled(button,true)
@@ -138,6 +153,9 @@ check(S.addButton:GetHeight()==24,"Friends add button is 24 px high")
 for _,nav in ipairs({"blacklist","guildBlacklist","encounters","settings","friend"}) do
     S.nav[nav]:Click()
     check(S.addButton:GetHeight()==24,nav.." keeps the add button 24 px high after relabel")
+    local labelWidth=S.addButton.label:GetUnboundedStringWidth()
+    check(S.addButton:GetWidth()==math.max(112,math.ceil(labelWidth)+45) and S.addButton:GetWidth()>=labelWidth+45,
+        nav.." add button width follows its label")
 end
 S.addButton:Click()
 check(S.editor.IsShown(),"add button opens the editor")
@@ -150,5 +168,37 @@ check(not S.deleteDialog:IsShown(),"delete cancel closes the dialog")
 S.copyDialog:Show()
 named(p.L("Close")):Click()
 check(not S.copyDialog:IsShown(),"copy close closes the dialog")
+
+-- Record footer: the rule sits 10 px above the footer buttons, as before the 24 px height.
+S.nav.friend:Click()
+S.addButton:Click()
+controls.formName:SetText("Elan Amber"); controls.formSave:Click()
+check(S.selected and S.detail.rule2:IsShown(),"a saved friend is selected with its footer rule")
+local ruleTop=-S.detail.rule2.points[1][3]
+local buttonTop=S.details:GetHeight()-S.editButton.points[1][3]-S.editButton:GetHeight()
+check(buttonTop-ruleTop==10,"footer rule is 10 px above the footer buttons, got "..(buttonTop-ruleTop))
+
+-- Encounters pager: the page label is centered on the Previous and Next buttons.
+-- Vertical center of a frame above the pane bottom, following its first anchor.
+local function vcenter(frame,pane)
+    if frame==pane then return pane:GetHeight()/2 end
+    local pt,rel,relPt,_,y=frame:GetPoint()
+    if type(rel)~="table" then rel,relPt,y=pane,pt,select(3,frame:GetPoint()) end
+    local half=rel:GetHeight()/2
+    local base=vcenter(rel,pane)+(relPt:find("TOP") and half or relPt:find("BOTTOM") and -half or 0)
+    local own=frame:GetHeight()>0 and frame:GetHeight() or frame:GetStringHeight()
+    return base+y-(pt:find("TOP") and own/2 or pt:find("BOTTOM") and -own/2 or 0)
+end
+S.SetSection("encounters")
+local pane=S.encounters
+local prev,nextPage=named(p.L("Previous")),named(p.L("Next"))
+local pageLabel
+for _,child in ipairs(pane.children) do
+    if child.kind=="FontString" and child:GetText()=="" then pageLabel=child end
+end
+check(prev and nextPage and pageLabel,"the pager buttons and its page label exist")
+local labelMid,buttonMid=vcenter(pageLabel,pane),vcenter(prev,pane)
+check(math.abs(labelMid-buttonMid)<1e-9 and math.abs(vcenter(nextPage,pane)-buttonMid)<1e-9,
+    "page label is centered on the pager buttons, label "..labelMid.." buttons "..buttonMid)
 
 print("RESULT ledger-buttons "..count.." passed; simulated, no client look established")
