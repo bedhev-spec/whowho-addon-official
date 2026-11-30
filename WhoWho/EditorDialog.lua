@@ -42,26 +42,6 @@ local function choiceHelp(parent, heading, text)
     return help
 end
 
-local function paintChoice(button)
-    local active=button:IsEnabled() and button.hovered
-    button.background:SetColorTexture(unpack(C.clear))
-    button.label:SetTextColor(unpack(active and C.text or button:IsEnabled() and C.body or C.muted))
-    if button.indicator then
-        button.indicator:SetVertexColor(unpack(button.selected and C.warning or active and C.body or C.muted))
-    elseif button.box then
-        local tint=active and 1 or button:IsEnabled() and .9 or .6
-        button.box:SetVertexColor(tint,tint,tint,1)
-    end
-end
-
-local function bindChoiceFeedback(button)
-    button.paintFeedback=paintChoice
-    for _, event in ipairs({"OnEnter","OnLeave","OnHide","OnMouseDown","OnMouseUp"}) do
-        button:HookScript(event,paintChoice)
-    end
-    paintChoice(button)
-end
-
 -- Owns the draft and widgets; the shell coordinates the dialog and its selection.
 function P.EditorDialog.Create(parent, options)
     local editor={controls={}}
@@ -160,9 +140,7 @@ function P.EditorDialog.Create(parent, options)
     local function updateRoles()
         for role, button in pairs(controls.roleOptions) do
             local selected=draft.formRoleValue==role
-            button.selected=selected
-            button.indicator:SetTexCoord(selected and .5 or 0,selected and 1 or .5,0,1)
-            paintChoice(button)
+            P.SetChoice(button,selected)
         end
     end
     for i, role in ipairs(roles) do
@@ -175,12 +153,8 @@ function P.EditorDialog.Create(parent, options)
         button:SetPoint("TOPLEFT",(i-1)*122,-25)
         P.ButtonContent(button,26,0,"LEFT")
         P.Type(button.label,"body")
-        local indicator=button:CreateTexture(nil,"ARTWORK")
-        indicator:SetTexture(P.media.."LedgerRadio.tga")
-        indicator:SetSize(19,19)
-        indicator:SetPoint("LEFT",1,0)
-        button.indicator=indicator
-        bindChoiceFeedback(button)
+        P.Choice(button,"radio")
+        P.BindChoice(button)
         controls.roleOptions[role]=button
     end
     local reasonGroup
@@ -189,18 +163,7 @@ function P.EditorDialog.Create(parent, options)
         controls.reasonHelp:SetText(L(missing and "Select at least one reason before saving." or reasonPrompt))
         controls.reasonHelp:SetTextColor(unpack(missing and C.warning or C.muted))
     end
-    local function updateReason(button, selected)
-        button.mark:SetShown(selected)
-        button.box:SetTexture(P.media..(selected and "LedgerPrimary.tga" or "LedgerField.tga"))
-    end
-    local function styleCheckbox(button)
-        local box=CreateFrame("Frame",nil,button)
-        box:SetSize(17,17)
-        box:SetPoint("LEFT",1,0)
-        button.box=P.Material(box,"Field",{4,4,4,4})
-        button.mark=P.Glyph(box,"online",16,C.text)
-        button.mark:SetPoint("CENTER")
-    end
+    local updateReason=P.SetChoice
     do
         reasonGroup=CreateFrame("Frame",nil,controls.form)
         reasonGroup:SetSize(392,128)
@@ -220,8 +183,8 @@ function P.EditorDialog.Create(parent, options)
             button:SetPoint("TOPLEFT",((i-1)%2)*202,-25-math.floor((i-1)/2)*25)
             P.ButtonContent(button,23,1,"LEFT")
             P.Type(button.label,"small")
-            styleCheckbox(button)
-            bindChoiceFeedback(button)
+            P.Choice(button,"check")
+            P.BindChoice(button)
             controls.reasonOptions[reason.id]=button
         end
     end
@@ -271,7 +234,6 @@ function P.EditorDialog.Create(parent, options)
         guildHelp:SetShown(visible)
         guildChoice:SetChecked(selected)
         updateReason(guildChoice,selected)
-        paintChoice(guildChoice)
         arrangeGuildChoice()
     end
     do
@@ -282,8 +244,8 @@ function P.EditorDialog.Create(parent, options)
             choice.label=P.Label(choice,L(caption),"small",C.body)
             choice.background=P.Paint(choice,C.clear)
             P.ButtonContent(choice,23,1,"LEFT")
-            styleCheckbox(choice)
-            P.BindButtonFeedback(choice,paintChoice)
+            P.Choice(choice,"check")
+            P.BindChoice(choice)
             return choice
         end
         guildChoice=checkbox("Also add to Guild Blacklist",24,-453,392)

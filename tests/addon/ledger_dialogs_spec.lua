@@ -1,0 +1,71 @@
+-- Add/Edit, Delete and Copy dialogs in the Ledger skin: shared radio/checkbox, trash button, Close-only copy. Simulated.
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local count=0
+local function check(cond,msg)
+    count=count+1
+    if not cond then print("FAIL "..msg); os.exit(1) end
+end
+local function same(a,b)
+    if not a or #a~=#b then return false end
+    for i,v in ipairs(b) do if math.abs(a[i]-v)>1e-9 then return false end end
+    return true
+end
+local function hex(h) return {tonumber(h:sub(1,2),16)/255,tonumber(h:sub(3,4),16)/255,tonumber(h:sub(5,6),16)/255,1} end
+local function run(locale)
+    local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
+    if locale then e.GetLocale=function() return locale end end
+    s:event("ADDON_LOADED","WhoWho"); p.Toggle()
+    local S,C=p.Shell,p.colors
+    local c=S.editor.controls
+    local tag=locale or "en"
+
+    -- Friend roles: radios, exclusive, clicking the chosen one clears it.
+    S.nav.friend:Click(); S.addButton:Click()
+    local tank,healer=c.roleOptions.TANK,c.roleOptions.HEALER
+    check(not tank.selected and same(tank.box.fill.vertexColor,C.noteInset) and not tank.mark:IsShown(),tag.." role starts off")
+    tank:Click()
+    check(tank.selected and same(tank.box.fill.vertexColor,C.copper) and same(tank.box.edge.vertexColor,C.copperEdge) and tank.mark:IsShown(),tag.." selected role is bronze with a dot")
+    healer:Click()
+    check(not tank.selected and healer.selected and not tank.mark:IsShown() and same(tank.box.fill.vertexColor,C.noteInset),tag.." roles stay exclusive")
+    healer:Click()
+    check(not healer.selected and not healer.mark:IsShown() and same(healer.box.fill.vertexColor,C.noteInset),tag.." clicking the selected role clears it")
+    check(same(C.copper,hex("B08A68")),tag.." accent is bronze B08A68")
+    check(c.roleLabel:IsVisible() and c.formSave.rounded=="primary" and c.formCancel.rounded=="quiet",tag.." Save is primary, Cancel secondary")
+    c.formName:SetText("Elan Amber"); tank:Click(); c.formSave:Click()
+    check(S.records[1] and S.records[1].role=="TANK",tag.." the chosen role is saved")
+
+    -- Blacklist reasons: bronze checkboxes, at least one required.
+    S.nav.blacklist:Click(); S.addButton:Click()
+    local other,spam=c.reasonOptions.other,c.reasonOptions.spam
+    check(not other.mark:IsShown() and same(other.box.fill.vertexColor,C.noteInset) and not other.selected,tag.." reason starts unchecked")
+    c.formName:SetText("Bad Actor"); c.formSave:Click()
+    check(c.form:IsShown() and #S.records==1 and same(c.reasonHelp.textColor,C.warning),tag.." no reason: nothing saved, prompt turns warning")
+    other:Click(); spam:Click()
+    check(other.selected and spam.selected and other.mark:IsShown() and same(other.box.fill.vertexColor,C.copper) and same(other.box.edge.vertexColor,C.copperEdge),tag.." checked reasons are bronze")
+    spam:Click()
+    check(not spam.selected and not spam.mark:IsShown() and same(spam.box.fill.vertexColor,C.noteInset) and other.selected,tag.." unchecking restores the box")
+    check(c.formSave.rounded=="primary",tag.." blacklist Save is primary")
+    c.formCancel:Click()
+
+    -- Delete: dark red primary with the trash glyph, secondary Cancel.
+    S.nav.friend:Click(); S.rows[1]:Click(); S.rows[1].deleteButton:Click()
+    local del=S.deleteConfirm
+    check(S.deleteDialog:IsShown() and del.rounded=="primary" and del.destructive and del.label:GetText()==p.L("Delete"),tag.." delete button is the destructive primary")
+    check(same(del.flatFill.vertexColor,hex("8C3D36")) and same(del.label.textColor,C.text),tag.." delete fill is 8C3D36 with a light label")
+    local want=p.Glyph(S.window,"trash",16,C.muted).texCoord
+    check(del.icon and same(del.icon.texCoord,want) and same(del.icon.vertexColor,C.text),tag.." delete carries the trash glyph in the label colour")
+    check(S.deleteCancel.rounded=="quiet",tag.." Cancel is secondary")
+    S.deleteCancel:Click()
+
+    -- Copy: name pre-selected, Close only.
+    S.rows[1].copyButton:Click()
+    check(S.copyDialog:IsShown() and S.copyBox:GetText()=="Elan Amber" and S.copyBox.highlight and S.copyBox.highlight[1]==0 and S.copyBox.highlight[2]==-1,tag.." copy name is pre-selected")
+    local buttons={}
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="Button" and node:GetParent()==S.copyDialog then buttons[#buttons+1]=node end
+    end
+    check(#buttons==1 and buttons[1].label:GetText()==p.L("Close") and buttons[1].rounded=="quiet",tag.." copy dialog has Close only")
+end
+run(); run("frFR")
+print("RESULT ledger-dialogs "..count.." passed; simulated, no client look established")

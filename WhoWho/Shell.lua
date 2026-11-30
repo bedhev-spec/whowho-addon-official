@@ -1048,6 +1048,7 @@ function S.Create()
         end,"Destructive"); S.deleteConfirm:SetPoint("BOTTOM",56,12)
         S.deleteCancel=P.Button(S.deleteDialog,L("Cancel"),100,34,function() S.deleteDialog:Hide() end); S.deleteCancel:SetPoint("BOTTOM",-56,12)
         P.RoundButton(S.deleteConfirm,true); P.RoundButton(S.deleteCancel)
+        P.ButtonIcon(S.deleteConfirm,"trash",16); P.FitButton(S.deleteConfirm)
         local close=P.Button(S.deleteDialog,"",34,34,function() S.deleteDialog:Hide() end,"action"); close:SetPoint("TOPRIGHT",-10,-10); P.ButtonIcon(close,"close",20)
     end
     local copyClose=P.Button(S.copyDialog,L("Close"),100,30,function() S.copyDialog:Hide() end); copyClose:SetPoint("BOTTOMRIGHT",-24,12)

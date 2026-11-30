@@ -270,11 +270,11 @@ do
     -- The confirm label follows the list; open it for the saved friend.
     FS.rows[1].deleteButton:Click()
     local confirm,cancel=FS.deleteConfirm,FS.deleteCancel
-    local want=math.ceil(confirm.label:GetUnboundedStringWidth())+32
+    local want=math.ceil(confirm.label:GetUnboundedStringWidth())+32+16+7 -- trash icon group
     check(confirm.label:GetText()=="Supprimer",
         "French Delete shows the localized label, got "..tostring(confirm.label:GetText()))
     check(confirm:GetWidth()>=100 and confirm:GetWidth()==math.max(100,want) and confirm:GetWidth()>100,
-        "French Delete grows past its 100 px minimum to label + 32, got "..confirm:GetWidth())
+        "French Delete grows past its 100 px minimum to icon + label + 32, got "..confirm:GetWidth())
     local _,cancelOffset=cancel:GetPoint()
     check(cancelOffset==-(confirm:GetWidth()+12)/2,"French Cancel is anchored clear of the wider Delete")
     local _,confirmX=confirm:GetPoint()

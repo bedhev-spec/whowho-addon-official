@@ -283,7 +283,7 @@ do
     check(S.deleteHeading:GetText():find("Ab||r Cd||c",1,true),"a Friends name escapes its pipes in the title: "..S.deleteHeading:GetText())
     S.deleteCancel:Click()
     S.rows[1].deleteButton:Click()
-    check(S.deleteConfirm:GetWidth()==math.max(100,math.ceil(S.deleteConfirm.label:GetUnboundedStringWidth())+32),"the confirm width is its label + 32 with a 100 floor: "..S.deleteConfirm:GetWidth())
+    check(S.deleteConfirm:GetWidth()==math.max(100,math.ceil(S.deleteConfirm.label:GetUnboundedStringWidth())+32+16+7),"the confirm width is its icon + label + 32 with a 100 floor: "..S.deleteConfirm:GetWidth())
     S.deleteCancel:Click()
     e.C_ClassColor={GetClassColor=function() return {r=.3333,g=.6666,b=.7999} end}
     S.SetSection("blacklist")
