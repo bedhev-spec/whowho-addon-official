@@ -313,11 +313,12 @@ function S.Layout()
     if not S.window then return end
     S.layoutViewportWidth,S.layoutViewportHeight=UIParent:GetWidth(),UIParent:GetHeight()
     local width=math.max(D.minimumWidth,math.min(D.windowWidth,(UIParent:GetWidth()-D.viewportMargin)/(P.db.scale or 1)))
-    local navWidth=width<1120 and D.compactNavWidth or D.wideNavWidth
-    local available=width-navWidth
-    S.layoutMode=width<940 and "compact" or width<1120 and "intermediate" or "wide"
+    local navWidth=width<1140 and D.compactNavWidth or D.wideNavWidth
+    local inset=D.frameInset
+    local available=width-navWidth-2*inset
+    S.layoutMode=width<960 and "compact" or width<1140 and "intermediate" or "wide"
     local compact=S.layoutMode=="compact"
-    S.window:SetSize(width,D.windowHeight); at(S.navFrame,0,D.headerHeight); S.navFrame:SetSize(navWidth,D.paneHeight)
+    S.window:SetSize(width,D.windowHeight); at(S.navFrame,inset,D.headerHeight); S.navFrame:SetSize(navWidth,D.paneHeight)
     S.ResetFooter()
     S.footer:SetWidth(width-48); S.footer:SetWordWrap(false)
     at(S.footer,24,689)
@@ -354,16 +355,16 @@ function S.Layout()
     end
     local detailWidth=S.layoutMode=="wide" and D.wideDetailWidth or 300
     local listWidth=compact and available or available-detailWidth
-    at(S.list,navWidth,D.headerHeight); S.list:SetSize(listWidth,D.paneHeight)
+    at(S.list,inset+navWidth,D.headerHeight); S.list:SetSize(listWidth,D.paneHeight)
 
     if not S.facetLinks then
         S.refreshButton:ClearAllPoints(); S.refreshButton:SetPoint("BOTTOMRIGHT",-24,actionInset)
     end
-    at(S.details,compact and navWidth or navWidth+listWidth,D.headerHeight)
+    at(S.details,inset+(compact and navWidth or navWidth+listWidth),D.headerHeight)
     S.details:SetSize(compact and available or detailWidth,D.paneHeight); S.ArrangeRecordText()
     at(S.backButton,24,24); S.backButton:SetSize(154,34)
     for _,pane in ipairs({S.settings,S.encounters}) do
-        at(pane,navWidth,D.headerHeight); pane:SetSize(available,D.paneHeight); pane:Arrange(available)
+        at(pane,inset+navWidth,D.headerHeight); pane:SetSize(available,D.paneHeight); pane:Arrange(available)
     end
     if S.filtered then S.Refresh() end
 end
