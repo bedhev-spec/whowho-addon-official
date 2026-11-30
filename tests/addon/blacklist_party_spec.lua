@@ -36,4 +36,72 @@ do
     check(s.sounds()==1,"a member who joined while unlisted does not bypass the cooldown once listed")
 end
 
+-- Roster reads straight into one party tracker (grace 5): guid lists per read, one of them optionally hidden.
+local function tracker()
+    local s=party()
+    local size=0
+    s.e.GetNumSubgroupMembers=function() return size end
+    local pt=s.e.WhowhoPreview.BlacklistParty.new({absenceGrace=5})
+    return pt,function(clock,guids,hidden,owns)
+        size=#guids
+        for i=1,4 do s.units["party"..i]=nil end
+        for i,guid in ipairs(guids) do s.units["party"..i]={name="Member "..i,guid=guid,restricted=hidden==i} end
+        pt.track(clock,owns or function() return true end)
+    end
+end
+
+-- A member back exactly when the absence grace ends joins again; one back sooner does not.
+for _,case in ipairs({{14,false},{15,true}}) do
+    local pt,roster=tracker()
+    roster(0,{"A","B"})
+    roster(10,{"B"})
+    roster(case[1],{"A","B"})
+    check((pt.joins.A==true)==case[2],"a member back "..(case[1]-10).." seconds after leaving joins: "..tostring(case[2]))
+end
+
+-- A departure is forgotten once the grace ends, whether or not the member returns.
+do
+    local pt,roster=tracker()
+    roster(0,{"A","B"})
+    roster(10,{"B"})
+    roster(14,{"B"})
+    check(pt.known.A==10,"a departure is kept inside the grace")
+    roster(15,{"B"})
+    check(pt.known.A==nil,"a departure is forgotten when the grace ends")
+end
+
+-- A shown alert and a cooldown bypass are forgotten after their own intervals (grace 5, bypass 30).
+do
+    local pt,roster=tracker()
+    roster(0,{"A"})
+    pt.shown({join=true,sighting={guid="A"}},0,true)
+    roster(4,{"A"})
+    check(pt.alerted.A==0 and pt.bypassed.A==0,"a recent alert and bypass are kept")
+    roster(5,{"A"})
+    check(pt.alerted.A==nil and pt.bypassed.A==0,"an alert is forgotten when the grace ends")
+    roster(29,{"A"})
+    check(pt.bypassed.A==0,"a bypass is kept inside its interval")
+    roster(30,{"A"})
+    check(pt.bypassed.A==nil,"a bypass is forgotten when its interval ends")
+end
+
+-- A read that loses ownership partway through the roster leaves the tracker untouched.
+do
+    local pt,roster=tracker()
+    local calls=0
+    roster(0,{"A","B"},nil,function() calls=calls+1; return calls<2 end)
+    check(pt.due==true and pt.known==nil,"a roster read that lost ownership keeps its baseline pending")
+    roster(0,{"A","B"})
+    check(pt.due==false and pt.known and pt.known.A==false,"the next owned read sets the baseline")
+end
+
+-- A member whose identity is hidden is no baseline, even when its GUID would read.
+do
+    local pt,roster=tracker()
+    roster(0,{"A","B"},2)
+    check(pt.due==false and pt.known==nil,"a hidden identity defers the baseline")
+    roster(0,{"A","B"})
+    check(pt.known and pt.known.B==false,"the baseline is set once every identity reads")
+end
+
 print(("RESULT simulated Blacklist party joins %d checks passed"):format(T.count()))

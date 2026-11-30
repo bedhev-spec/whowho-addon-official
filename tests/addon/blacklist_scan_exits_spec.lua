@@ -260,4 +260,27 @@ do
     check(counted==1,"the next scan paints the staged count")
 end
 
+-- A paint that fails after the count was staged shows the queued joiner at the next scan, not the same one.
+do
+    local s,e,_,list,sounds,members,place=world({"First Person","Party One"})
+    local banner=e.WhowhoPreview.BlacklistBanner
+    local advance,fail=banner.advanceLive,false
+    banner.advanceLive=function(...)
+        if fail then fail=false; return false end
+        return advance(...)
+    end
+    members()
+    s:set("target",list[1].fullName,list[1].guid,true)
+    s:tick(1)
+    place(2)
+    s:event("UPDATE_MOUSEOVER_UNIT")
+    s:tick(.25)
+    fail=true
+    s:tick(.25)
+    local live=e.WhowhoBlacklistLiveBanner
+    check(not fail and sounds()==1 and not live:IsShown(),"a failed paint hides the banner and shows nothing in the same scan")
+    s:tick(.25)
+    check(sounds()==2 and live:IsShown() and live.character:GetText()=="Party One","the next scan shows the queued joiner")
+end
+
 print("RESULT blacklist-scan exits simulated "..T.count().." passed")
