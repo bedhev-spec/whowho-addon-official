@@ -293,7 +293,7 @@ do
     anchor=first.entry.row.id
     s:fire(first,"OnMouseDown","LeftButton")
     p.ShowTooltip(e.UIParent,"Other tooltip")
-    pane:SetSize(380,500)
+    pane:SetSize(380,520)
     pane:Arrange(380)
     first:Click()
     check(not first.selected and e.GameTooltip:GetOwner()==e.UIParent and e.GameTooltip:IsShown()
@@ -302,13 +302,14 @@ do
     prev:Click()
     prev:Click()
     checkFits(2,nextPage)
-    pane:SetSize(380,730)
+    pane:SetSize(380,740)
     pane:Arrange(380)
     checkFits(5,nextPage)
     pane:SetSize(1040,608)
     pane:Arrange(1040)
     checkFits(8,nextPage)
     first=rows()[1]
+    first.zone.IsTruncated=function() return true end
     s:fire(first,"OnEnter")
     s:fire(first,"OnMouseDown","LeftButton")
     pane:Hide()
@@ -377,7 +378,7 @@ do
     check(selectedName().textColor[1]==.4 and colorReads==2,
         "the selected Encounter title uses its row's validated color without another native color read")
     earlier:Click()
-    check(row(unknown)==slot and slot.name.textColor[1]==neutral and slot.time:GetText():match("^Unknown · "),
+    check(row(unknown)==slot and slot.name.textColor[1]==neutral and slot.time:GetText():match(" · Unknown$"),
         "a reused row with the same name but a conflicting GUID cannot inherit class or faction")
     hour:Click()
     assert(pane:Refresh(exact))
@@ -404,7 +405,7 @@ do
     end
     pane:Refresh()
     check(earlier.selected and row(unknown)==slot and slot.name.textColor[1]==neutral
-        and selectedName().textColor[1]==neutral and slot.time:GetText():match("^Unknown · "),
+        and selectedName().textColor[1]==neutral and slot.time:GetText():match(" · Unknown$"),
         "a native color returned after tab navigation cannot repaint a rebound row or title")
     e.C_ClassColor.GetClassColor=function(class) return colors[class] end
     hour:Click()

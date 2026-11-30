@@ -75,6 +75,7 @@ for index,entry in ipairs(buttons) do
         end
         label:SetText(current)
         check(button:GetWidth()==math.max(140,math.ceil(widest)+32),"banner button fits its wider caption")
+    elseif button.iconOnly then check(button:GetWidth()==32 and button.icon and not button.label:IsShown(),"button "..index.." is a 32 px square icon button")
     else check(button:GetWidth()==fitWidth(button,min),"button "..index.." is label + 32 wide (min "..min.."), got "..button:GetWidth()) end
     -- Rounded art: a white fill below a white edge ring, both sliced at 5 px and covering the button.
     local fill,ring=button.flatFill,button.flatEdge[1]
@@ -223,10 +224,11 @@ check(prev and nextPage and pageLabel,"the pager buttons and its page label exis
 local labelMid,buttonMid=vcenter(pageLabel,pane),vcenter(prev,pane)
 check(math.abs(labelMid-buttonMid)<1e-9 and math.abs(vcenter(nextPage,pane)-buttonMid)<1e-9,
     "page label is centered on the pager buttons, label "..labelMid.." buttons "..buttonMid)
--- Label left edge must sit at or right of the Next button's right edge.
+-- The label sits between the buttons: Previous, "1 of 3", Next.
 local labelPt,labelRel,labelRelPt,labelX=pageLabel:GetPoint()
-check(labelPt=="LEFT" and labelRel==nextPage and labelRelPt=="RIGHT" and labelX>=0,
-    "page label starts at or right of the Next button's right edge, got "..tostring(labelPt).." "..tostring(labelRelPt).." "..tostring(labelX))
+check(labelPt=="LEFT" and labelRel==prev and labelRelPt=="RIGHT" and labelX>=0
+    and select(2,nextPage:GetPoint())==select(2,prev:GetPoint())+prev:GetWidth()+pageLabel:GetWidth(),
+    "page label sits between Previous and Next, got "..tostring(labelPt).." "..tostring(labelRelPt).." "..tostring(labelX))
 
 -- French captions are longer: widths follow them and neighbours keep clear.
 do
@@ -283,10 +285,9 @@ do
     FS.deleteCancel:Click()
     FS.SetSection("encounters")
     local fprev,fnext=frNamed(fp.L("Previous")),frNamed(fp.L("Next"))
-    check(fprev.label:GetText()=="Précédent" and fprev:GetWidth()==math.ceil(fprev.label:GetUnboundedStringWidth())+32 and fprev:GetWidth()>91,
-        "French Previous grows past its 91 px minimum")
-    local _,prevX=fprev:GetPoint(); local _,nextX=fnext:GetPoint()
-    check(nextX-(prevX+fprev:GetWidth())==6,"French Next stays 6 px right of the wider Previous, got "..(nextX-(prevX+fprev:GetWidth())))
+    check(fprev.label:GetText()=="Précédent" and not fprev.label:IsShown() and fprev:GetWidth()==32 and fprev:GetHeight()==32
+        and fnext:GetWidth()==32 and fnext:GetHeight()==32,"French pager buttons stay 32 px squares")
+    check(fprev.icon and fnext.icon and not fprev:IsEnabled(),"French pager buttons keep their chevrons and Previous starts disabled")
 end
 
 -- Detail footer at 1000 px (300 px pane): Edit and Move stay inside the pane, Move stacks under Edit only when needed.
@@ -429,7 +430,7 @@ do
     pane:SetSize(1040,574); pane:Arrange(1040)
     local prev=c.button(c.p.L("Previous"))
     check(prev:GetHeight()==32,"pager buttons are 32 px high")
-    -- 574 - 16 - 32 - 8 - 120 = 398 px of rows, 50 px each.
+    -- 574 - 16 - 32 - 8 - 150 = 368 px of rows, 50 px each.
     check(#c.rows()==7,"encounter page holds 7 rows above the 32 px pager, got "..#c.rows())
 end
 

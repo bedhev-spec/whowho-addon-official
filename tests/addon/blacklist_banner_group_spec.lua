@@ -635,7 +635,7 @@ do
     check(not ledger.findBlacklist(A.store,3,saved.fullName,"g1"),"findBlacklist stays Blacklist-only after the move")
     check(slot.name.textColor[1]==.4 and slot.faction:GetText()=="Alliance"
         and ledger.knownFor(slot.entry.row).class.value=="SHAMAN"
-        and visibleField(pane,function(t) return t:find("Faction: Alliance",1,true) end),
+        and visibleField(pane,function(t) return t:find("Shaman · Alliance · ",1,true) end),
         "a Friend keeps the class color and faction saved before the move")
     check(not ledger.blacklistRecord(slot.entry.row) and not view:IsEnabled()
         and not visibleField(pane,function(t) return t=="Other" end),
