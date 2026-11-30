@@ -9,7 +9,7 @@ local tabsBySection,tabLabels,tabHelp,tabEmpty,endedHelp=M.tabsBySection,M.tabLa
 local lastSeen,factionName=M.lastSeen,M.factionName
 local inset=24
 local cellInset,cellRight=22,12
-local pagerHeight,footerGap=30,8
+local pagerHeight,footerGap=32,8
 
 local D=P.EncounterDetail
 local label,clipped=D.label,D.clipped

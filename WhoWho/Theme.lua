@@ -14,7 +14,7 @@ P.colors = {
     line=rgb("465055"), rowRule=rgb("343F44"), selectedRule=rgb("79BCC1"),
     bronze=rgb("9E7860"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
     danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"), dangerEdge=rgb("6E2F2A"), copperEdge=rgb("8E6C50"),
-    secondary=rgb("263033"), secondaryHover=rgb("2E393D"), secondaryPressed=rgb("1E272A"), secondaryEdge=rgb("55636A"), secondaryText=rgb("E4E8E6"),
+    secondary=rgb("263033"), secondaryHover=rgb("2E393D"), secondaryPressed=rgb("1E272A"), secondaryEdge=rgb("5C6B71"), secondaryText=rgb("E4E8E6"),
     noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), gold=rgb("F2EEE5"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
     text=rgb("F2EEE5"), priest=rgb("FFF1CE"), body=rgb("D5DBD9"), muted=rgb("B0BCBC"), disabled=rgb("889396"),
     selection=rgb("345863"), teal=rgb("9CDCE0"), online=rgb("B7D58D"), listedOffline=rgb("B0BCBC"), deleteGlyph=rgb("C98279"),
@@ -412,7 +412,7 @@ local flatHeight,flatPad,iconGap=32,16,7
 function P.FitButton(button,min)
     local width=button.label:GetUnboundedStringWidth()
     if button.icon and not button.iconOnly then width=width+button.icon:GetWidth()+iconGap end
-    button:SetWidth(math.max(min or button.minWidth,math.ceil(width)+2*flatPad))
+    button:SetWidth(math.max(min or button.minWidth or 0,math.ceil(width)+2*flatPad))
 end
 function P.RoundButton(button,primary)
     button.rounded=primary and "primary" or "quiet"

@@ -34,9 +34,9 @@ check(same(C.copper,rgb("B08A68")) and same(C.copperHover,rgb("C29A78")) and sam
     "default accent is bronze B08A68 with hover and pressed")
 check(same(C.copperEdge,rgb("8E6C50")) and same(C.dangerEdge,rgb("6E2F2A")) and same(C.danger,rgb("8C3D36")),
     "default primary edge is 8E6C50, delete fill 8C3D36 and edge 6E2F2A")
-check(same(C.secondary,rgb("263033")) and same(C.secondaryEdge,rgb("55636A")) and same(C.secondaryText,rgb("E4E8E6"))
+check(same(C.secondary,rgb("263033")) and same(C.secondaryEdge,rgb("5C6B71")) and same(C.secondaryText,rgb("E4E8E6"))
     and same(C.secondaryHover,rgb("2E393D")) and same(C.secondaryPressed,rgb("1E272A")),
-    "default secondary is 263033 with edge 55636A, label E4E8E6, hover 2E393D and pressed 1E272A")
+    "default secondary is 263033 with edge 5C6B71, label E4E8E6, hover 2E393D and pressed 1E272A")
 local presetCopper={cyanSlate="F0AE78",slateBlue="B0CEF0",forestGreen="C0D8AE",beige="DCC7A4",graphite="D5D9DD",umber="C9A183"}
 
 -- Every flat button of the shell, by role.
@@ -140,8 +140,7 @@ local function checkContrast(id)
     end
     for _,name in ipairs(surfaces) do
         local surface=C[name]
-        -- The decided default edge 55636A is the one value under 3:1 (2.93 on background, 2.74 on panel).
-        check(ratio(C.secondaryEdge,surface)>=(id=="default" and 2.7 or 3),id.." secondary edge on "..name.." reaches its floor")
+        check(ratio(C.secondaryEdge,surface)>=3,id.." secondary edge on "..name.." reaches 3:1")
         check(ratio(C.copper,surface)>=3,id.." accent fill on "..name.." reaches 3:1")
         check(ratio(C.muted,surface)>=4.5,id.." disabled label on "..name.." reaches 4.5:1")
     end
@@ -156,6 +155,8 @@ for _,preset in ipairs(p.interfaceColors) do
             preset.id.." repaints the flat buttons")
         check(same(C.secondary,C.raised) and same(C.secondaryHover,C.hover) and same(C.secondaryEdge,C.controlBorder),
             preset.id.." secondary follows its own surfaces")
+        check(same(C.secondaryPressed,rgb(preset.colors.pressed or "1E272A")),
+            preset.id.." secondary pressed follows its own pressed role, or the default")
         check(same(C.copperEdge,{C.copper[1]*.79,C.copper[2]*.79,C.copper[3]*.79,1}),preset.id.." primary edge is a shade of its accent")
         checkStates(preset.id)
         checkContrast(preset.id)
@@ -277,5 +278,78 @@ do
     local _,prevX=fprev:GetPoint(); local _,nextX=fnext:GetPoint()
     check(nextX-(prevX+fprev:GetWidth())==6,"French Next stays 6 px right of the wider Previous, got "..(nextX-(prevX+fprev:GetWidth())))
 end
+
+-- Detail footer at 1000 px (300 px pane): Edit and Move stay inside the pane, Move stacks under Edit only when needed.
+do
+    -- left, right and bottom (above the pane bottom) of a footer button, following its first anchor.
+    local function box(button)
+        local _,a,b,c=button:GetPoint()
+        if type(a)=="table" then
+            local _,right,bottom=box(a)
+            return right+c,right+c+button:GetWidth(),bottom
+        end
+        return a,a+button:GetWidth(),b
+    end
+    local function probe(locale,stubEdit,stubMove)
+        local ep,es,ee=H.fresh(root,nil,nil,{region=3,time=100})
+        if locale then ee.GetLocale=function() return locale end end
+        es:event("ADDON_LOADED","WhoWho")
+        ep.Toggle()
+        local E=ep.Shell
+        ee.UIParent:SetSize(1000,800); E.Layout()
+        E.nav.friend:Click()
+        E.addButton:Click()
+        E.editor.controls.formName:SetText("Elan Amber"); E.editor.controls.formSave:Click()
+        if stubEdit then
+            E.editButton.label:SetText(stubEdit); ep.FitButton(E.editButton,0)
+        end
+        if stubMove then E.moveButton.label:SetText(stubMove); ep.FitButton(E.moveButton,0) end
+        if stubEdit or stubMove then E.ArrangeRecordText() end
+        local paneWidth=E.details:GetWidth()
+        local editLeft,editRight,editBottom=box(E.editButton)
+        local moveLeft,moveRight,moveBottom=box(E.moveButton)
+        local top=math.max(editBottom+E.editButton:GetHeight(),moveBottom+E.moveButton:GetHeight())
+        local ruleTop=-E.detail.rule2.points[1][3]
+        local noteBottom=-E.detail.noteEdge.points[1][3]+E.detail.noteEdge:GetHeight()
+        return {width=paneWidth,editLeft=editLeft,editRight=editRight,editBottom=editBottom,moveLeft=moveLeft,moveRight=moveRight,
+            moveBottom=moveBottom,gap=E.details:GetHeight()-top-ruleTop,noteBottom=noteBottom,ruleTop=ruleTop,mode=E.layoutMode,
+            editH=E.editButton:GetHeight()}
+    end
+    local function inside(r,id)
+        check(r.mode=="intermediate" and r.width==300,id.." runs in the 300 px intermediate pane")
+        check(r.editRight<=r.width and r.moveRight<=r.width,id.." edit ends "..r.editRight.." and move "..r.moveRight.." inside "..r.width)
+        check(r.gap==10 and r.noteBottom<=r.ruleTop,id.." footer rule stays 10 px above the buttons and below the note")
+    end
+    local en=probe(nil)
+    inside(en,"English")
+    check(en.editLeft==25 and en.editBottom==12 and en.moveLeft==en.editRight+6 and en.moveBottom==12,"English keeps Edit and Move on one row")
+    local make=probe(nil,nil,"Make friend")
+    inside(make,"English Make friend")
+    check(make.moveLeft==make.editRight+6 and make.moveBottom==12 and make.moveRight>290,"English Make friend still fits on one row")
+    local fr=probe("frFR")
+    inside(fr,"French")
+    check(fr.moveLeft==25 and fr.moveBottom==12 and fr.editBottom==12+fr.editH+6,"French stacks Move under Edit with a 6 px gap")
+    local long=probe(nil,"Edit this friend entry")
+    inside(long,"A long label")
+    check(long.moveLeft==25 and long.editBottom==12+long.editH+6,"A long label stacks Move under Edit")
+end
+
+-- Encounters pager: the list leaves the footer gap above the 32 px Previous and Next buttons.
+do
+    local c=dofile(root.."/tests/addon/encounter_support.lua")(root).world(
+        {"Aria Stone","Bram Stone","Cora Stone","Dara Stone","Eli Stone","Fay Stone","Gus Stone","Hana Stone","Ivo Stone"},
+        {100,200,300,400,500,600,700,800,900})
+    local pane=c.open()
+    pane:SetSize(1040,574); pane:Arrange(1040)
+    local prev=c.button(c.p.L("Previous"))
+    check(prev:GetHeight()==32,"pager buttons are 32 px high")
+    -- 574 - 16 - 32 - 8 - 120 = 398 px of rows, 50 px each.
+    check(#c.rows()==7,"encounter page holds 7 rows above the 32 px pager, got "..#c.rows())
+end
+
+-- A button never sized by RoundButton still fits (no minWidth).
+S.moveButton.minWidth=nil
+p.FitButton(S.moveButton)
+check(S.moveButton:GetWidth()==math.ceil(S.moveButton.label:GetUnboundedStringWidth())+32,"FitButton without a minimum follows the label")
 
 print("RESULT ledger-buttons "..count.." passed; simulated, no client look established")
