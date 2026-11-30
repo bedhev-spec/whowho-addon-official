@@ -68,6 +68,49 @@ local rLighter=p.NameColor(nil,true,"WARLOCK")
 check(rLighter>rDefault,"a lighter row surface lifts the name further")
 p.ApplyInterfaceColor("slateBlue"); p.ApplyInterfaceColor("default")
 
+-- Each row surface counts alone: the lightest one, whichever role it is, sets the floor.
+local roles={"panel","raised","hover","friendSelected","selectedHover"}
+local function reset() p.ApplyInterfaceColor("slateBlue"); p.ApplyInterfaceColor("default") end
+local function setSurfaces(dark,role,light)
+    for _,name in ipairs(roles) do
+        local v=name==role and light or dark
+        p.colors[name][1],p.colors[name][2],p.colors[name][3]=v,v,v
+    end
+end
+for _,role in ipairs(roles) do
+    setSurfaces(.05,role,.3)
+    local r,g,b=p.NameColor(nil,true,"WARLOCK")
+    check((lum(r,g,b)+.05)/(lum(.3,.3,.3)+.05)>=4.5,role.." alone as the lightest surface lifts the name to 4.5:1")
+    check(r>classes.WARLOCK[1],role.." alone as the lightest surface lifts the name")
+    reset()
+end
+
+-- A need above HSL lightness .9 is still reached, short of white.
+setSurfaces(.4,"panel",.4)
+e.C_ClassColor={GetClassColor=function() return {r=0,g=0,b=1} end}
+local r,g,b=p.NameColor(nil,true,"HIGH")
+check((lum(r,g,b)+.05)/(lum(.4,.4,.4)+.05)>=4.5,"a very light need reaches 4.5:1")
+local _,_,lHigh=hsl(r,g,b)
+check(lHigh>.9 and lHigh<1,"the lift passes lightness .9 without reaching white")
+reset()
+
+-- Gray and black have no hue (d==0): the lift stays a finite gray that reads.
+for _,v in ipairs({0,.5}) do
+    e.C_ClassColor={GetClassColor=function() return {r=v,g=v,b=v} end}
+    local gr,gg,gb=p.NameColor(nil,true,"GRAY")
+    check(gr==gr and gg==gg and gb==gb,"gray "..v.." has no NaN channel")
+    check(gr==gg and gg==gb,"gray "..v.." stays gray")
+    check((lum(gr,gg,gb)+.05)/(lightestRow()+.05)>=4.5,"gray "..v.." reaches 4.5:1")
+    if v==0 then check(math.abs(gr-.61)<.01,"black lifts to about .61") end
+end
+
+-- When no color can reach 4.5:1 (surface too light) the lift stops at white without an error.
+setSurfaces(.95,"panel",.95)
+e.C_ClassColor={GetClassColor=function(class) local c=classes[class]; return {r=c[1],g=c[2],b=c[3]} end}
+local okCall,wr,wg,wb=pcall(p.NameColor,nil,true,"WARLOCK")
+check(okCall and math.abs(wr-1)<1e-9 and math.abs(wg-1)<1e-9 and math.abs(wb-1)<1e-9,"an unreachable floor returns white")
+reset()
+
 -- Priest and unknown colors keep their own branches; a hidden channel falls back to the default text.
 local pr=p.NameColor(nil,true,"PRIEST")
 check(pr==1,"Priest stays white")
