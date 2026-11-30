@@ -12,16 +12,20 @@ local function build()
     local rim = CreateFrame("Frame", nil, f); rim:SetAllPoints(f); rim:SetFrameLevel(f:GetFrameLevel() + 3)
     P.Material(rim, "RimThin", {20, 20, 20, 20})
     local title = P.Label(f, P.L("WhoWho has gained some personality"), "section", C.gold)
-    title:SetPoint("TOPLEFT", 28, -26); title:SetPoint("TOPRIGHT", -56, -26); title:SetJustifyH("LEFT"); title:SetWordWrap(true)
+    title:SetPoint("TOPLEFT", 28, -26); title:SetPoint("TOPRIGHT", -28, -26); title:SetJustifyH("LEFT"); title:SetWordWrap(true)
     local body = P.Label(f, P.L("Have a look around the new design."), "body", C.text)
     body:SetPoint("TOPLEFT", 28, -84); body:SetPoint("TOPRIGHT", -28, -84); body:SetJustifyH("LEFT"); body:SetWordWrap(true)
-    local close = P.Button(f, "", 34, 34, function() f:Hide() end, "action")
-    close:SetPoint("TOPRIGHT", -20, -20); P.ButtonIcon(close, "close", 20)
     local ok = P.Button(f, P.L("Got it"), 100, 34, function() f:Hide() end)
     ok:SetPoint("BOTTOMRIGHT", -28, 28); P.RoundButton(ok, true)
     -- Any way of closing the frame, Escape included, counts as seen.
     -- OnHide also fires when a parent hides (Alt+Z); only the frame's own hide counts.
-    f:SetScript("OnHide", function() if not f:IsShown() then P.db.newLookNoticeSeen = true end end)
+    f:SetScript("OnHide", function()
+        pcall(f.UnregisterEvent, f, "GLOBAL_MOUSE_DOWN")
+        if not f:IsShown() then P.db.newLookNoticeSeen = true end
+    end)
+    -- Click outside closes it. Blizzard's ColorPickerFrame does the same: register on show, unregister on hide.
+    f:SetScript("OnShow", function() pcall(f.RegisterEvent, f, "GLOBAL_MOUSE_DOWN") end)
+    f:SetScript("OnEvent", function(self) if not self:IsMouseOver() then self:Hide() end end)
     table.insert(UISpecialFrames, "WhowhoPreviewNewLookNotice")
     frame = f
 end

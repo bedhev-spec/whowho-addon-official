@@ -66,12 +66,28 @@ check(saved.newLookNoticeSeen==true,"fixture keeps the flag")
 check(notice(e2)==nil,"second login shows nothing")
 check(e2.WhowhoPreviewDB.newLookNoticeSeen==true,"the flag survives P.Init")
 
--- The close button also sets the flag.
-local p3,_,e3=login{prefs=copy(existing)}
-local x=find(notice(e3),"Button","")
-check(x and shown(e3),"close button exists")
-x:Click()
-check(not shown(e3) and p3.db.newLookNoticeSeen==true,"the close button hides and sets the flag")
+-- No close button: Got it, Escape and a click outside close the notice.
+local p3,s3,e3=login{prefs=copy(existing)}
+local f3=notice(e3)
+check(find(f3,"Button","")==nil,"no close button")
+local buttons=0
+for _,c in ipairs(f3.children) do if c.kind=="Button" then buttons=buttons+1 end end
+check(buttons==1,"Got it is the only button")
+
+-- A click outside closes the notice and marks it seen; a click on it does not.
+check(f3.events.GLOBAL_MOUSE_DOWN==true,"listens for global clicks while shown")
+f3.pointerOver=true
+s3:event("GLOBAL_MOUSE_DOWN","LeftButton")
+check(shown(e3) and p3.db.newLookNoticeSeen==nil,"a click on the notice keeps it open")
+f3.pointerOver=false
+s3:event("GLOBAL_MOUSE_DOWN","LeftButton")
+check(not shown(e3) and p3.db.newLookNoticeSeen==true,"a click outside hides and sets the flag")
+check(f3.events.GLOBAL_MOUSE_DOWN==nil,"global click listener released after hide")
+p3.db.newLookNoticeSeen=nil
+s3:event("GLOBAL_MOUSE_DOWN","LeftButton")
+check(p3.db.newLookNoticeSeen==nil,"no second close after hide")
+f3.scripts.OnEvent(f3,"GLOBAL_MOUSE_DOWN","LeftButton")
+check(p3.db.newLookNoticeSeen==nil,"a stale event on a hidden notice does nothing")
 
 -- Escape (hide) counts as seen.
 local p4,_,e4=login{prefs=copy(existing)}
