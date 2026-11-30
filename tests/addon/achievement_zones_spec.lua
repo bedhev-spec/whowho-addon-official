@@ -231,6 +231,32 @@ do
     E.report({kind="friendSeen",region=3,guid="late",zone="F",day="2026-11-20"})
     check(e.WhowhoAchievementDB.regions[3].seen.late==nil,"no row is written once the rules are earned")
 end
+-- Around Azeroth first: Small World and What Are the Odds? still unlock afterwards.
+do
+    local p,_,e=boot()
+    local E=p.Achievements
+    for i,z in ipairs({"A","B","C","D","E"}) do E.report({kind="friendSeen",region=3,guid="g"..i,zone=z,day="2026-11-20"}) end
+    check(E.state(AROUND)=="earned" and E.state(SMALL)~="earned","Around Azeroth alone")
+    E.report({kind="friendSeen",region=3,guid="g1",zone="F",day="2026-11-20"})
+    check(E.state(SMALL)=="earned","Small World unlocks after Around Azeroth")
+    E.report({kind="friendSeen",region=3,guid="g1",zone="G",day="2026-11-20"})
+    check(E.state(ODDS)=="earned","What Are the Odds? unlocks after the others")
+end
+-- A missing zone module cannot break the nameplate sighting either.
+do
+    local _,A,e,_,w=boot()
+    addFriend(A,"Ari")
+    local units={nameplate1={name="Ari North",guid=FRIENDS.Ari}}
+    local frame={GetUnit=function() return "nameplate1" end,IsForbidden=function() return false end,IsVisible=function() return true end}
+    e.C_NamePlate={GetNamePlateForUnit=function() return frame end,GetNamePlates=function() return {frame} end}
+    e.UnitExists=function(unit) return units[unit]~=nil end
+    e.GetUnitName=function(unit) return units[unit].name end
+    e.UnitGUID=function(unit) return units[unit].guid end
+    e.GetTime=function() return 50 end
+    A.friendZones=nil
+    check(A.targetCheck.observeNameplate("nameplate1",frame,function() return true end)==true,"the nameplate is still observed")
+    check(seen(e,"Ari")==nil,"and no zone is stored")
+end
 -- A missing zone module cannot break the sighting.
 do
     local _,A,e,_,w=boot()
