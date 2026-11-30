@@ -6,10 +6,11 @@ local reader=A.unitReader
 local R=P.BlacklistSightingRead
 local allowsLiveBanner,guildMatch,platesWanted=R.allowsLiveBanner,R.guildMatch,R.platesWanted
 local plateLimit=256
+local retryWaits={3,6,12,24,48,84}
 
--- ctx: plates, retry, world(), forget(token), advance, refresh. State lives on the returned object.
+-- ctx: plates, retry, world(), now(), forget(token), advance, refresh. State lives on the returned object.
 local function new(ctx)
-    local plates,retry,world,forget,advance,refreshUpdates=ctx.plates,ctx.retry,ctx.world,ctx.forget,ctx.advance,ctx.refresh
+    local plates,retry,world,now,forget,advance,refreshUpdates=ctx.plates,ctx.retry,ctx.world,ctx.now,ctx.forget,ctx.advance,ctx.refresh
     local self={count=0,enabled=false,revision=0}
     local function plateRecord(store,region,plate,guildLookup)
         if not store or region~=plate.region then return end
@@ -110,7 +111,26 @@ local function new(ctx)
         if visible==nil then return nil end
         return visible and rawequal(frame,plate.frame)
     end
-    self.record,self.forget,self.clear,self.remember,self.seed,self.retry,self.readSkipped,self.owns=plateRecord,forgetPlate,clearPlates,rememberPlate,seedPlates,retryPlates,readSkippedPlates,ownsPlate
+    -- Each unreadable unit has its own six waits; a read before its wait has passed does not use one.
+    function retry.mark(token,guid)
+        local unit=retry.units[token]
+        if not unit or guid and unit.guid and unit.guid~=guid then
+            unit={tries=1,at=now()+retryWaits[1]}
+            retry.units[token]=unit
+        elseif unit.at and now()>=unit.at then
+            unit.tries=unit.tries+1
+            local wait=retryWaits[unit.tries]
+            unit.at=wait and now()+wait
+        end
+        unit.guid,unit.pass=guid or unit.guid,retry.pass
+    end
+    -- A unit that was read, or left, gets fresh waits the next time it cannot be read.
+    function retry.sweep()
+        for token,unit in pairs(retry.units) do
+            if not unit.plate and unit.pass~=retry.pass then retry.units[token]=nil end
+        end
+    end
+    self.record,self.forget,self.clear,self.remember,self.seed,self.retryPlates,self.readSkipped,self.owns=plateRecord,forgetPlate,clearPlates,rememberPlate,seedPlates,retryPlates,readSkippedPlates,ownsPlate
     return self
 end
 

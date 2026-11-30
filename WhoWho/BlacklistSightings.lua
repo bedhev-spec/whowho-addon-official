@@ -8,7 +8,6 @@ local reader=A.unitReader
 local bannerCooldown=30
 local newEntryCooldown=180
 local rosterSettleTime=1
-local retryWaits={3,6,12,24,48,84}
 -- One table: installSightings functions are close to the Lua 5.1 limit of 60 upvalues.
 local limits={absenceGrace=5,pollInterval=.25,pendingLifetime=12,pendingLimit=8,blockedLimit=48}
 
@@ -179,25 +178,6 @@ function B.installSightings()
             if previous[token] then return true end
         end
     end
-    -- Each unreadable unit has its own six waits; a read before its wait has passed does not use one.
-    function retry.mark(token,guid)
-        local unit=retry.units[token]
-        if not unit or guid and unit.guid and unit.guid~=guid then
-            unit={tries=1,at=clock+retryWaits[1]}
-            retry.units[token]=unit
-        elseif unit.at and clock>=unit.at then
-            unit.tries=unit.tries+1
-            local wait=retryWaits[unit.tries]
-            unit.at=wait and clock+wait
-        end
-        unit.guid,unit.pass=guid or unit.guid,retry.pass
-    end
-    -- A unit that was read, or left, gets fresh waits the next time it cannot be read.
-    function retry.sweep()
-        for token,unit in pairs(retry.units) do
-            if not unit.plate and unit.pass~=retry.pass then retry.units[token]=nil end
-        end
-    end
     local function refreshUpdates()
         local nextRetry
         if world then
@@ -250,9 +230,9 @@ function B.installSightings()
     local function deferHidden()
         pending=true
     end
-    local nameplates=P.BlacklistPlates.new({plates=plates,retry=retry,world=function() return world end,advance=advance,refresh=refreshUpdates,
+    local nameplates=P.BlacklistPlates.new({plates=plates,retry=retry,world=function() return world end,now=function() return clock end,advance=advance,refresh=refreshUpdates,
         forget=function(token) sampled[token],requested[token]=nil,nil end})
-    local plateRecord,forgetPlate,clearPlates,rememberPlate,seedPlates,retryPlates,readSkippedPlates,ownsPlate=nameplates.record,nameplates.forget,nameplates.clear,nameplates.remember,nameplates.seed,nameplates.retry,nameplates.readSkipped,nameplates.owns
+    local plateRecord,forgetPlate,clearPlates,rememberPlate,seedPlates,retryPlates,readSkippedPlates,ownsPlate=nameplates.record,nameplates.forget,nameplates.clear,nameplates.remember,nameplates.seed,nameplates.retryPlates,nameplates.readSkipped,nameplates.owns
     -- Reads target, mouseover, roster and plate tokens into this scan's units.
     local function collectUnits(run)
         local ownsScan,store,region,metadata,guildLookup=run.ownsScan,run.store,run.region,run.metadata,run.guildLookup
