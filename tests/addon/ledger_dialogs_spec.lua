@@ -206,6 +206,13 @@ local function run(locale)
     S.deleteConfirm:Click(); p.manual.delete=realDelete
     check(S.deleteDialog:IsShown() and S.deleteError:GetText()~="" and S.deleteRule:IsShown(),tag.." delete rule stays shown in the delete error state")
     S.deleteCancel:Click()
+    -- Same rule on the quick-delete failure path (opens straight in the error state).
+    local priorSkip=p.db.skipDeleteConfirmation
+    p.db.skipDeleteConfirmation=true
+    p.manual.delete=function() return false,"Deleting is unavailable." end
+    rowFor("Elan Amber").deleteButton:Click(); p.manual.delete=realDelete; p.db.skipDeleteConfirmation=priorSkip
+    check(S.deleteDialog:IsShown() and S.deleteHeading:GetText()==p.L("Could not delete entry") and S.deleteRule:IsShown(),tag.." delete rule stays shown when quick delete opens the error state")
+    S.deleteCancel:Click()
     S.nav.friend:Click(); S.Refresh()
     S.Select(rowFor("Elan Amber").record); rowFor("Elan Amber").copyButton:Click()
     local cr=S.copyRule
