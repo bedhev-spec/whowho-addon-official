@@ -22,13 +22,16 @@ local function scrollPage(parent)
     -- Thin Ledger scrollbar, shown only while the page overflows; the wheel keeps it in sync.
     local bar=CreateFrame("Slider",nil,parent)
     bar:SetOrientation("VERTICAL"); bar:SetWidth(12)
+    bar:SetValueStep(1); bar:SetObeyStepOnDrag(true)
     bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
     P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
-    bar:SetScript("OnValueChanged",function(_,value) view:SetVerticalScroll(value) end)
+    -- Programmatic range/value syncs must not scroll the view.
+    bar:SetScript("OnValueChanged",function(_,value) if not view.syncing then view:SetVerticalScroll(value) end end)
     bar:Hide(); view.scrollbar=bar
     view:SetScript("OnMouseWheel",function(self,delta)
         local offset=math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-32*delta))
-        self:SetVerticalScroll(offset); bar:SetValue(offset)
+        self:SetVerticalScroll(offset)
+        view.syncing=true; bar:SetValue(offset); view.syncing=false
     end)
     return view,content
 end
@@ -43,9 +46,11 @@ local function arrangeScroll(view,content,width,viewHeight,bodyHeight)
     bar:SetShown(limit>0)
     if limit>0 then
         bar:ClearAllPoints(); bar:SetPoint("TOPRIGHT",view,"TOPRIGHT",-6,0); bar:SetHeight(viewHeight)
-        bar:GetThumbTexture():SetSize(6,math.max(12,viewHeight*viewHeight/bodyHeight))
-        bar:SetMinMaxValues(0,limit); bar:SetValue(view:GetVerticalScroll())
+        bar:GetThumbTexture():SetSize(6,math.max(12,math.floor(viewHeight*viewHeight/bodyHeight)))
     end
+    view.syncing=true
+    bar:SetMinMaxValues(0,limit); bar:SetValue(view:GetVerticalScroll())
+    view.syncing=false
 end
 
 local function paintSwatch(button)
@@ -217,7 +222,7 @@ function P.CreateSettings(window,S)
         local height=math.max(minHeight,textHeight+2*layout.padding)
         local headingY=(layout.center or not hasHelp) and math.floor((height-textHeight)/2) or layout.padding
         position(row.control,x,y); row.control:SetSize(content,height)
-        -- Whole-pixel y: a centred anchor lands on a half pixel in odd-height rows.
+        -- Floor removes the half-unit offset of odd-height rows; the box border is in its .tga, so it cannot vanish.
         row.control.box:ClearAllPoints()
         row.control.box:SetPoint("TOPRIGHT",row.control,"TOPRIGHT",-14,-math.floor((height-row.control.box:GetHeight())/2))
         position(row.heading,14,headingY)

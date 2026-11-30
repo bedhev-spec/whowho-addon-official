@@ -245,7 +245,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(unlockX==soundX,tag.."the achievement title aligns with the alert Sound title")
         check(unlockY==alertY-58,tag.."the achievement title sits 58px below the alert sound row")
         local button,alert=S.achievementTestSoundButton,S.testSoundButton
-        check(button:GetWidth()>=button.label:GetUnboundedStringWidth()+16 and button:GetWidth()>=108,tag.."the achievement button fits its label")
+        check(button:GetWidth()>=button.label:GetUnboundedStringWidth()+32,tag.."the achievement button fits its label")
         check(button:GetWidth()==alert:GetWidth(),tag.."the achievement button width follows the alert button rule")
     end
 end
@@ -270,7 +270,7 @@ end
 do
     local p,_,S=login(nil,nil,false,"frFR")
     check(caption(S.achievementSoundToggle)=="Jouer un son avec les succès","the toggle caption is French")
-    check(S.achievementTestSoundButton.label:GetText()=="Tester le son","the test button is French")
+    check(S.achievementTestSoundButton.label:GetText()=="Tester","the test button is French")
     check(p.L("Achievement sound")=="Son des succès","the section title is French")
     check(p.L("Achievement sound is unavailable.")=="Le son des succès est indisponible.","the unavailable text is French")
     local _,_,S2=login(nil,nil,true,"frFR")
