@@ -22,13 +22,12 @@ local function checkTabs(p,pane,captions,selected)
         local button=field:GetParent()
         local point,anchor,relative=field:GetPoint()
         local _,left=button:GetPoint()
-        local weight=i==selected and "SemiBold" or "Regular"
         check(point=="CENTER" and anchor==button and relative=="CENTER" and not field:GetPoint(2)
             and field:GetWidth()==0 and field:GetHeight()==0 and field.SetWordWrapArgs[1]==false,
             caption.." uses a natural single-line label without a box that can clip its glyphs")
         check(button:GetWidth()>=math.ceil(field:GetUnboundedStringWidth())+16 and left>=right
             and left+button:GetWidth()<=pane:GetWidth()-24
-            and field:GetFont()==p.media.."NotoSans-"..weight..".ttf"
+            and field:GetFont()==p.media.."NotoSans-Regular.ttf"
             and button.underline:IsShown()==(i==selected),caption.." fits and reflects tab selection")
         right=left+button:GetWidth()
     end

@@ -306,11 +306,8 @@ local function updateButton(b)
     local hovered=enabled and b.hovered
     local pressed=hovered and b.pressed
     if b.underline then
+        -- No font swap here: re-fonting a drawn label blanked the caption in the client.
         local selected=b.selected==true
-        if b.tabSelected~=selected then
-            b.tabSelected=selected
-            P.FontSize(b.label,13,selected and "semi" or nil)
-        end
         b.underline:SetShown(selected)
         b.label:SetTextColor(unpack(pressed and C.teal or (hovered or selected) and C.text or C.body))
         return
@@ -448,8 +445,8 @@ function P.TextTab(parent,caption,height,onClick,alternate)
     local label=b.label
     -- Keep the centered caption at its native size. Only the hit box and underline are sized.
     label:ClearAllPoints(); label:SetPoint("CENTER",b,"CENTER")
-    local function measure(weight)
-        P.FontSize(label,13,weight)
+    local function measure()
+        P.FontSize(label,13)
         local width=label:GetUnboundedStringWidth()
         if alternate then
             label:SetText(alternate)
@@ -458,8 +455,7 @@ function P.TextTab(parent,caption,height,onClick,alternate)
         end
         return width
     end
-    local normalWidth=measure()
-    b:SetWidth(math.ceil(math.max(normalWidth,measure("semi")))+16)
+    b:SetWidth(math.ceil(measure())+16)
     b.underline=b:CreateTexture(nil,"ARTWORK")
     b.underline:SetPoint("BOTTOMLEFT"); b.underline:SetPoint("BOTTOMRIGHT")
     b.underline:SetHeight(2); P.SetPaletteFill(b.underline,C.teal)

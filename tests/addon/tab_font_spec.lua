@@ -43,4 +43,19 @@ for i=#log,1,-1 do if log[i]=="font" then last=i break end end
 check(last and log[last+1]=="text:Recent","TextTab caption re-set after its final font change")
 check(tab.label:GetText()=="Recent","TextTab keeps its caption")
 
+-- Selecting, reselecting and switching tabs must never re-font a drawn tab label.
+local other=p.TextTab(p.fontPreload,"Other",24,function() end)
+local fonts=0
+methods.SetFont=function(f,...) if f==tab.label or f==other.label then fonts=fonts+1 end return rf(f,...) end
+local function pick(a,b)
+    for _=1,2 do a.selected=true; b.selected=false; p.UpdateButton(a); p.UpdateButton(b) end
+end
+pick(tab,other); pick(other,tab); pick(tab,other)
+methods.SetFont=rf
+check(fonts==0,"tab selection never calls SetFont on a tab label")
+check(tab.label:GetText()=="Recent" and other.label:GetText()=="Other","tab text intact after selection changes")
+for _,t in ipairs({tab,other}) do
+    check(t.label:GetFont()==p.media.."NotoSans-Regular.ttf" and select(2,t.label:GetFont())==13,"tab label keeps Regular 13")
+end
+
 print(("RESULT tab-font %d passed 0 failed"):format(count))
