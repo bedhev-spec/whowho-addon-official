@@ -146,17 +146,19 @@ local function showDeleteDialog(record, target, issue)
     if guild then r,g,b,a=P.NameColor(nil,true,roster.DisplayClass(record,false))
     else r,g,b,a=P.NameColor(record,nil,blacklist and roster.DisplayClass(record,true) or nil) end
     local title,body=deleteCopy(record.membership)
-    local bodyRole="small"
     if issue then
-        title,body,bodyRole=L("Could not delete entry"),name,"record"
+        title,body=L("Could not delete entry"),name
     else
         -- The name keeps its class color inside the title.
         title=title:format(string.format("|cff%02x%02x%02x%s|r",math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5),name))
     end
+    -- An explicit height clips the wrapped text and the measure with it, so measure unconstrained.
+    S.deleteHeading:SetHeight(0)
     S.deleteHeading:SetText(title)
     local headingHeight=math.max(24,math.ceil(S.deleteHeading:GetStringHeight()))
     S.deleteHeading:SetHeight(headingHeight)
-    P.Type(S.deleteMessage,bodyRole)
+    S.deleteRule:ClearAllPoints()
+    S.deleteRule:SetPoint("TOPLEFT",24,-(headingHeight+20)); S.deleteRule:SetPoint("TOPRIGHT",-24,-(headingHeight+20))
     S.deleteMessage:SetText(body)
     if issue then S.deleteMessage:SetTextColor(r,g,b,a) else S.deleteMessage:SetTextColor(unpack(C.muted)) end
     local bodyTop=headingHeight+28
@@ -1031,11 +1033,17 @@ function S.Create()
     S.scrim:SetFrameLevel(S.filterMenu:GetFrameLevel()+2)
     S.scrim:EnableMouse(true); S.scrim:EnableMouseWheel(true)
     S.scrim:SetScript("OnMouseWheel",function() end)
+    -- A click outside closes the delete and copy dialogs, not the editor (typed text would be lost); dialogs are mouse-enabled, so inside clicks never reach here.
+    S.scrim:SetScript("OnMouseDown",function()
+        if S.deleteDialog and S.deleteDialog:IsShown() then S.deleteDialog:Hide() end
+        if S.copyDialog:IsShown() then S.copyDialog:Hide() end
+    end)
     local dim=P.Material(S.scrim,"Case",caseMargins)
     dim:SetVertexColor(0,0,0,.70)
     S.scrim:Hide()
     S.copyDialog=P.CreateDialog(w,"WhowhoPreviewCopyDialog",S.scrim); S.copyDialog:SetSize(456,184)
     placeLabel(S.copyDialog,"Copy name",24,-16,"record",C.text)
+    S.copyRule=P.Rule(S.copyDialog,24,44,24)
     S.copyBox=edit(S.copyDialog,408,36); S.copyBox:SetPoint("TOPLEFT",24,-58)
     P.BindPalette(S.copyBox,function(box) box:SetHighlightColor(unpack(C.selection)) end)
     S.copyHint=placeLabel(S.copyDialog,"The name is selected. Copy it with your system shortcut.",24,-111,"small",C.muted); S.copyHint:SetWidth(408); S.copyHint:SetWordWrap(true); S.copyHint:SetJustifyV("TOP")
@@ -1044,8 +1052,9 @@ function S.Create()
     S.copyDialog:SetScript("OnHide",function() S.copyBox:ClearFocus(); if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end); S.copyBox:SetScript("OnEscapePressed",function() S.copyDialog:Hide() end); S.copyBox:SetScript("OnEnterPressed",function() S.copyDialog:Hide() end)
     do
         S.deleteDialog=P.CreateDialog(w,"WhowhoPreviewDeleteDialog",S.scrim); S.deleteDialog:SetSize(384,160)
-        S.deleteHeading=P.Label(S.deleteDialog,"","record",C.text); P.FontSize(S.deleteHeading,16); S.deleteHeading:SetPoint("TOP",0,-14); S.deleteHeading:SetSize(284,24); S.deleteHeading:SetJustifyH("CENTER"); S.deleteHeading:SetWordWrap(true); S.deleteHeading:SetNonSpaceWrap(true)
-        S.deleteMessage=P.Label(S.deleteDialog,"","record",C.text); S.deleteMessage:SetPoint("TOP",0,-52); S.deleteMessage:SetSize(336,48); S.deleteMessage:SetJustifyH("CENTER"); S.deleteMessage:SetJustifyV("MIDDLE"); S.deleteMessage:SetWordWrap(true); S.deleteMessage:SetNonSpaceWrap(true)
+        S.deleteHeading=P.Label(S.deleteDialog,"","record",C.text); P.FontSize(S.deleteHeading,16); S.deleteHeading:SetPoint("TOP",0,-14); S.deleteHeading:SetSize(336,24); S.deleteHeading:SetJustifyH("CENTER"); S.deleteHeading:SetWordWrap(true); S.deleteHeading:SetNonSpaceWrap(true)
+        S.deleteRule=P.Rule(S.deleteDialog,24,44,24)
+        S.deleteMessage=P.Label(S.deleteDialog,"","body",C.text); S.deleteMessage:SetPoint("TOP",0,-52); S.deleteMessage:SetSize(336,48); S.deleteMessage:SetJustifyH("CENTER"); S.deleteMessage:SetJustifyV("MIDDLE"); S.deleteMessage:SetWordWrap(true); S.deleteMessage:SetNonSpaceWrap(true)
         S.deleteError=P.Label(S.deleteDialog,"","action",C.warning); S.deleteError:SetSize(336,25); S.deleteError:SetJustifyH("CENTER"); S.deleteError:SetWordWrap(true)
         S.deleteDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
         S.deleteDialog:SetScript("OnHide",function() S.deleteTarget=nil; if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end)
@@ -1060,7 +1069,7 @@ function S.Create()
         end,"Destructive"); S.deleteConfirm:SetPoint("BOTTOM",56,12)
         S.deleteCancel=P.Button(S.deleteDialog,L("Cancel"),100,34,function() S.deleteDialog:Hide() end); S.deleteCancel:SetPoint("BOTTOM",-56,12)
         P.RoundButton(S.deleteConfirm,true); P.RoundButton(S.deleteCancel)
-        local close=P.Button(S.deleteDialog,"",34,34,function() S.deleteDialog:Hide() end,"action"); close:SetPoint("TOPRIGHT",-10,-10); P.ButtonIcon(close,"close",20)
+        P.ButtonIcon(S.deleteConfirm,"trash",16); P.FitButton(S.deleteConfirm)
     end
     local copyClose=P.Button(S.copyDialog,L("Close"),100,30,function() S.copyDialog:Hide() end); copyClose:SetPoint("BOTTOMRIGHT",-24,12)
     P.RoundButton(copyClose)
