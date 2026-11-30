@@ -1,0 +1,92 @@
+-- Simulated widgets only: Encounters tabs, search, dates, paging and labels.
+local root=arg[1] or "."
+local S=dofile(root.."/tests/addon/encounter_support.lua")(root)
+local T,world=S.T,S.world
+local check=T.check
+local day=86400
+
+local function many(count,age)
+    local names={}
+    for i=1,count do names[i]=string.char(64+i).." Person" end
+    local c=world(names)
+    c.ids={}
+    for i=1,count do c.ids[i]=c.record(c.people[i],age+i*100) end
+    return c
+end
+
+-- Page and clamp: retention drops the pages' tail while the viewer is on the last page.
+do
+    local c=many(7,2*day)
+    c.open()
+    local pageLabel=assert(c.field("1 of 3"),"seven groups make three pages")
+    check(c.button("Earlier").selected,"old groups open on Earlier")
+    c.button("Next"):Click(); c.button("Next"):Click()
+    check(pageLabel:GetText()=="3 of 3" and #c.rows()==1,"the last page shows the oldest group")
+    c.now=c.now+28*day-500
+    c.pane:Refresh()
+    check(pageLabel:GetText()=="2 of 2" and #c.rows()==1 and c.rows()[1].entry.row.name=="D Person",
+        "retention keeps the viewer on the last page that remains")
+end
+
+-- The search lowercases its query; names and places match whatever their case.
+do
+    local c=world({"First Person","Second Person"})
+    c.record(c.people[1],100,"Durotar")
+    c.record(c.people[2],200,"Orgrimmar")
+    c.open()
+    local search=assert(c.find(function(f) return f.kind=="EditBox" end))
+    check(#c.rows()==2,"both groups list before searching")
+    search:SetText("FIRST")
+    check(#c.rows()==1 and c.rows()[1].entry.row.name=="First Person","a name matches whatever its case")
+    search:SetText("orgrim")
+    check(#c.rows()==1 and c.rows()[1].entry.row.name=="Second Person","a place matches whatever its case")
+    search:SetText("")
+    check(#c.rows()==2,"an empty search lists every group again")
+end
+
+-- An empty tab says what it is, not what the first tab says.
+do
+    local c=world({"First Person"},{100})
+    c.open()
+    local empty={Recent="No recent encounters.",Earlier="No earlier encounters."}
+    for _,tab in ipairs({"Recent","Earlier"}) do
+        c.button(tab):Click()
+        check(c.field(empty[tab]) and not c.field("No encounters in the last hour."),tab.." names its own empty text")
+    end
+    local old=world({"First Person"},{2*day})
+    old.open()
+    old.button("Last hour"):Click()
+    check(old.field("No encounters in the last hour."),"Last hour names its own empty text")
+end
+
+-- A time the client cannot format still shows text.
+do
+    local c=world({"First Person"})
+    c.record(c.people[1],100,"Durotar")
+    c.e.date=function() return nil end
+    c.open()
+    check(c.rows()[1].time:GetText():match("^Unknown · Time unavailable · Durotar$"),
+        "an unreadable date shows a fallback in the row")
+end
+
+-- A place cannot inject markup into the row.
+do
+    local c=world({"First Person"})
+    c.record(c.people[1],100,"Dun|cffff0000Morogh")
+    c.open()
+    check(c.rows()[1].time:GetText():match(" · Dun||cffff0000Morogh$"),"a place's pipe is escaped in the row")
+end
+
+-- Wide layout shows column headers only above rows.
+do
+    local c=world({"First Person"},{100})
+    c.e.UIParent:SetSize(1280,800)
+    c.open()
+    c.p.Shell.Layout()
+    local header=assert(c.find(function(f) return f.kind=="FontString" and f:GetText()=="Count" end)):GetParent()
+    check(header:IsShown() and #c.rows()==1,"the headers show above a row")
+    c.button("Recent"):Click()
+    check(#c.rows()==0 and not header:IsShown(),"an empty tab shows no headers")
+end
+
+print(string.format("RESULT encounter-model %d passed",T.count()))

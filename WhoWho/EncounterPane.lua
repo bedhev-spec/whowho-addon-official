@@ -4,180 +4,18 @@ local L=P.L
 local A=P.manual
 local E=A.encounterLedger
 local C=P.colors
-local tabsBySection={Now=1,Recent=2,Earlier=3,Ended=3}
-local tabLabels={"Last hour","Recent","Earlier"}
-local tabHelp={
-    "The player is currently targeted or under your cursor, or the encounter ended less than 1 hour ago.",
-    "The encounter ended at least 1 hour ago and less than 24 hours ago.",
-    "The encounter ended at least 24 hours ago.",
-}
-local tabEmpty={"No encounters in the last hour.","No recent encounters.","No earlier encounters."}
-local endedHelp="The current time is unavailable. This tab shows completed encounters of unknown age."
+local M=P.EncounterModel
+local tabsBySection,tabLabels,tabHelp,tabEmpty,endedHelp=M.tabsBySection,M.tabLabels,M.tabHelp,M.tabEmpty,M.endedHelp
+local lastSeen,factionName=M.lastSeen,M.factionName
 local inset=24
 local cellInset,cellRight=22,12
 local pagerHeight,footerGap=30,8
-local read,member=A.nativeRead.read,A.nativeRead.member
 
-local function label(parent,text,role,color)
-    local field=P.Label(parent,L(text),role,color)
-    field:SetJustifyH("LEFT")
-    field:SetWordWrap(false)
-    return field
-end
+local D=P.EncounterDetail
+local label,clipped=D.label,D.clipped
 
-local function dateText(at)
-    return P.FormatDate(at) or L("Time unavailable")
-end
-
-local function placeName(row)
-    local place=row.zone or L(row.groupContext or "Unknown")
-    return (place:gsub("|","||"))
-end
-
-local function lastSeen(row)
-    return dateText(row.lastObservedAt).." · "..placeName(row)
-end
-
-local function factionName(known)
-    return L(known and known.faction and known.faction.value or "Unknown")
-end
-
-local function clipped(field,singleLine)
-    local truncated=read(member(field,"IsTruncated"),field)
-    if type(truncated)=="boolean" then return truncated end
-    if singleLine then return field:GetUnboundedStringWidth()>field:GetWidth() end
-    return field:GetStringHeight()>field:GetHeight()
-end
-
--- The scroll area owns its text; the record action remains accessible below it.
-local function createDetail(pane,copyRecord)
-    local panel=CreateFrame("Frame",nil,pane)
-    P.Paint(panel,C.raised)
-    local view=CreateFrame("ScrollFrame",nil,panel)
-    local content=CreateFrame("Frame",nil,view)
-    view:SetScrollChild(content)
-    view:SetPoint("TOPLEFT",18,-18)
-    view:SetScript("OnMouseWheel",function(self,delta)
-        self:SetVerticalScroll(math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-delta*32)))
-    end)
-    local name=label(content,"","record",C.text)
-    local reasonLabel=label(content,"Blacklist","small",C.muted)
-    local reason=label(content,"","section",C.text)
-    local identityRule=P.Rule(content,0,0,0)
-    local subtitle=label(content,"","small",C.muted)
-    local fields={}
-    for i,key in ipairs({"First seen","Last seen","Zone"}) do
-        fields[i]={title=label(content,key,"meta",C.muted),value=label(content,"","body",C.text)}
-    end
-    local footer=label(content,"","small",C.muted)
-    local edge=P.NoteInset(content)
-    local caption=label(content,"Last 3 Encounters","column",C.muted)
-    local lines,separators={},{}
-    for i=1,3 do
-        lines[i]={when=label(content,"","small",C.muted),where=label(content,"","body",C.text)}
-        if i>1 then separators[i]=P.Rule(content,10,0,10,C.rowRule) end
-    end
-    local copy=P.CopyNameButton(content,L("Copy name"),copyRecord)
-    P.Tooltip(copy,L("Copy name"))
-    local bound,paintedGroup,paintedReason,paintedFaction
-    local function place(field,x,y,w)
-        field:ClearAllPoints(); field:SetPoint("TOPLEFT",x,-y)
-        field:SetWidth(w); field:SetWordWrap(true); field:SetNonSpaceWrap(true)
-        field:SetJustifyV("TOP")
-        local h=math.max(1,math.ceil(field:GetStringHeight()))
-        field:SetHeight(h)
-        return y+h
-    end
-    function panel:Arrange(x,y,w,h)
-        paintedGroup=nil
-        self:ClearAllPoints(); self:SetPoint("TOPLEFT",x,-y); self:SetSize(w,h)
-        view:SetSize(w-36,math.max(1,h-70))
-    end
-    function panel:SetNameColor(r,g,b,a)
-        name:SetTextColor(r,g,b,a)
-    end
-    function panel:Display(group,reasons,affiliation)
-        self:SetShown(group~=nil)
-        if not group then
-            bound,paintedGroup=nil,nil
-            return
-        end
-        if group==paintedGroup and reasons==paintedReason and affiliation==paintedFaction then return end
-        if group~=paintedGroup then name:SetTextColor(unpack(C.text)) end
-        paintedGroup,paintedReason,paintedFaction=group,reasons,affiliation
-        local row=group.row
-        local w=view:GetWidth()
-        name:SetText((group.row.name:gsub("|","||")))
-        local nameWidth=w-copy:GetWidth()-1
-        local y=place(name,0,0,nameWidth)
-        copy:ClearAllPoints()
-        if name:GetUnboundedStringWidth()<=nameWidth then
-            name:SetWidth(0)
-            copy:SetPoint("LEFT",name,"RIGHT",1,4)
-        else
-            local _,fontSize=name:GetFont()
-            copy:SetPoint("LEFT",name,"TOPRIGHT",1,-fontSize/2+2)
-        end
-        y=math.max(y,30)+4
-        local reasonX=math.ceil(reasonLabel:GetUnboundedStringWidth())
-        place(reasonLabel,0,y+2,reasonX)
-        reasonX=reasonX+10
-        reason:SetText(reasons~="" and reasons or L("Unknown"))
-        y=place(reason,reasonX,y,w-reasonX)+6
-        local started=dateText(row.startedAt)
-        subtitle:SetText(started.." · "..L("Physical encounter"))
-        y=place(subtitle,0,y,w)+12
-        identityRule:ClearAllPoints(); identityRule:SetPoint("TOPLEFT",0,-y); identityRule:SetWidth(w)
-        y=y+14
-        -- The heading supplies the date for same-day times.
-        local last=dateText(row.lastObservedAt)
-        local day,firstTime=started:match("^(%S+) (%d%d:%d%d)$")
-        local lastDay,lastTime=last:match("^(%S+) (%d%d:%d%d)$")
-        local function fact(i,value,x,top,width)
-            local cell=fields[i]
-            cell.value:SetText(value)
-            return place(cell.value,x,place(cell.title,x,top,width)+4,width)
-        end
-        local cellWidth=math.floor((w-16)/2)
-        local firstBottom=fact(1,firstTime or started,0,y,cellWidth)
-        local lastBottom=fact(2,day and day==lastDay and lastTime or last,cellWidth+16,y,cellWidth)
-        y=fact(3,placeName(row),0,math.max(firstBottom,lastBottom)+12,w)+12
-        local top=y
-        y=place(caption,12,y+12,w-24)+10
-        local whenWidth=math.min(86,math.floor(w*.35))
-        for i,line in ipairs(lines) do
-            local entry=group.recent[i]
-            line.when:SetShown(entry~=nil)
-            line.where:SetShown(entry~=nil)
-            local rule=separators[i]
-            if rule then
-                rule:SetShown(entry~=nil)
-                rule:ClearAllPoints(); rule:SetPoint("TOPLEFT",10,-y); rule:SetWidth(w-20)
-            end
-            if entry then
-                if rule then y=y+7 end
-                local stamp=dateText(entry.lastObservedAt)
-                local datePart,timePart=stamp:match("^(%S+) (%d%d:%d%d)$")
-                line.when:SetText(timePart and (timePart.."\n"..datePart) or stamp)
-                line.where:SetText(placeName(entry))
-                y=math.max(place(line.when,12,y,whenWidth),place(line.where,24+whenWidth,y,w-36-whenWidth))+9
-            end
-        end
-        edge:ClearAllPoints(); edge:SetPoint("TOPLEFT",0,-top); edge:SetSize(w,y-top+3)
-        footer:SetText((row.endedAt and L("Ended %s",dateText(row.endedAt)).." · " or "")..L("Faction: %s",affiliation))
-        y=place(footer,0,y+15,w)
-        content:SetSize(w,math.max(view:GetHeight(),y+6))
-        local scroll=bound==group.key and view:GetVerticalScroll() or 0
-        local limit=math.max(0,content:GetHeight()-view:GetHeight())
-        view:SetVerticalScroll(math.min(scroll,limit))
-        view:EnableMouseWheel(limit>0)
-        bound=group.key
-    end
-    panel:Hide()
-    return panel,copy
-end
-
-function P.CreateEncounterLedger(parent,openBlacklist,blocked)
+-- Builds the Encounters page: tabs, paged rows, detail and the View/Copy actions.
+function P.CreateEncounterPane(parent,openBlacklist,blocked)
     local pane=CreateFrame("Frame",nil,parent)
     P.Paint(pane,C.panel)
     P.PageHeader(pane,55)
@@ -187,12 +25,6 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
     local hint=label(search,"Search encounters","small",C.muted)
     hint:SetPoint("LEFT",12,0)
     local query=""
-    local function matches(group)
-        if query=="" then return true end
-        local row=group.row
-        local place=row.zone or L(row.groupContext or "Unknown")
-        return row.name:lower():find(query,1,true) or place:lower():find(query,1,true)
-    end
     local empty=label(pane,"","small",C.muted)
     empty:SetPoint("TOPLEFT",inset,-105)
     empty:SetWordWrap(true)
@@ -209,63 +41,64 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
     local lastRevision,lastRegion,lastTime,nextBoundary
     local width,height,stacked,rowTop,rowHeight,paneWidth
     local pageSize=0
-    local viewPress
     local paintPass,colorPass=0,0
+    -- Stores the key under a left press on button.encounterPress so a click acts only on what was pressed.
+    local function trackPress(button,keyAt)
+        button:HookScript("OnMouseDown",function(self,key)
+            if A.text(key)=="LeftButton" then self.encounterPress=keyAt(self) end
+        end)
+    end
+    local function clearPress(button) button.encounterPress=nil end
     local viewEntry=P.Button(pane,L("View Blacklist entry"),174,34,function(button)
-        local key=viewPress
-        viewPress=nil
+        local key=button.encounterPress
+        button.encounterPress=nil
         if key and selected and selected.key==key and button:IsVisible() and not blocked() then
             openBlacklist(selected.row,function() return selected and selected.key==key end)
         end
     end)
     P.RoundButton(viewEntry)
-    viewEntry:HookScript("OnMouseDown",function(button,key)
-        if A.text(key)=="LeftButton" then
-            viewPress=button:IsEnabled() and button:IsVisible() and selectedSlot and selected.key or nil
-        end
+    trackPress(viewEntry,function(button)
+        return button:IsEnabled() and button:IsVisible() and selectedSlot and selected.key or nil
     end)
-    viewEntry:HookScript("OnHide",function() viewPress=nil end)
-    viewEntry:HookScript("OnLeave",function() viewPress=nil end)
-    local copyPress
-    local detail,copy=createDetail(pane,function(button)
-        local key=copyPress
-        copyPress=nil
+    viewEntry:HookScript("OnHide",clearPress)
+    viewEntry:HookScript("OnLeave",clearPress)
+    local detail,copy=D.Create(pane,function(button)
+        local key=button.encounterPress
+        button.encounterPress=nil
         if key and selected and selectedSlot and selected.key==key and button:IsVisible() and not blocked() then
             P.Shell.Copy({fullName=selected.row.name})
         end
     end)
     viewEntry:SetFrameLevel(detail:GetFrameLevel()+2)
     copy:HookScript("OnMouseDown",function(button,key)
-        copyPress=key=="LeftButton" and selectedSlot and selected and selected.key or nil
+        button.encounterPress=A.text(key)=="LeftButton" and selectedSlot and selected and selected.key or nil
     end)
-    copy:HookScript("OnLeave",function() copyPress=nil end)
-    copy:HookScript("OnHide",function() copyPress=nil end)
+    copy:HookScript("OnLeave",clearPress)
+    copy:HookScript("OnHide",clearPress)
     local pageLabel=label(pane,"","small",C.muted)
+
+    local function clearPresses(viewOnly)
+        clearPress(viewEntry)
+        if not viewOnly then clearPress(copy) end
+    end
 
     local function setSelection(group,episode)
         if (selected and selected.key)~=(group and group.key) then
-            viewPress=nil
-            copyPress=nil
+            clearPresses()
         end
         selected,selectedEpisode=group,episode
     end
 
     local function pageCount(tab)
-        return pageSize>0 and math.max(1,math.ceil(#tab.entries/pageSize)) or 1
+        return M.pageCount(#tab.entries,pageSize)
     end
 
     local function reveal(tab,key)
-        if not key or pageSize==0 then return end
-        for index,entry in ipairs(tab.entries) do
-            if entry.key==key then
-                tab.page=math.ceil(index/pageSize)
-                return
-            end
-        end
+        tab.page=M.pageOf(tab.entries,key,pageSize) or tab.page
     end
 
     local function firstVisible(tab)
-        return pageSize>0 and tab.entries[(tab.page-1)*pageSize+1] or nil
+        return M.firstOnPage(tab.entries,tab.page,pageSize)
     end
 
     local function pageBy(pages)
@@ -305,6 +138,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         tabs[index]=button
     end
 
+    -- Shows the selected group's detail and View button once its reason data resolves.
     local function renderSelection()
         local group,slot=selected,selectedSlot
         viewEntry:SetShown(slot~=nil and group~=nil)
@@ -322,7 +156,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
     end
 
     local function clearRowInput(row)
-        row.encounterPress=nil
+        clearPress(row)
         P.ResetButtonFeedback(row)
         P.HideTooltip(row)
     end
@@ -377,11 +211,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
                 pane:PaintPage()
             end
         end,"row")
-        row:HookScript("OnMouseDown",function(button,key)
-            if A.text(key)=="LeftButton" then
-                button.encounterPress=button:IsVisible() and button.entry and button.entry.key or nil
-            end
-        end)
+        trackPress(row,function(button) return button:IsVisible() and button.entry and button.entry.key or nil end)
         row:HookScript("OnLeave",clearRowInput)
         row:HookScript("OnHide",clearRowInput)
         row:HookScript("OnEnter",function(button)
@@ -405,6 +235,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         arrangeRow(row,index)
     end
 
+    -- Class-colors visible rows and the detail name; aborts if the pass, rows or scope changed.
     local function renderMetadata()
         colorPass=colorPass+1
         local pass,store,region=colorPass,A.store,A.region
@@ -412,7 +243,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
             local entry=slot.entry
             if entry and slot:IsVisible() then
                 local known=E.knownFor(entry.row)
-                local class=known and known.class and known.class.value
+                local class=M.classOf(known)
                 local r,g,b,a=P.NameColor(nil,true,class)
                 if colorPass~=pass or slot.entry~=entry or not slot:IsVisible() then return end
                 local checkedKnown
@@ -424,7 +255,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
                     detail:SetNameColor(unpack(C.text))
                     return
                 end
-                local checkedClass=checkedKnown and checkedKnown.class and checkedKnown.class.value
+                local checkedClass=M.classOf(checkedKnown)
                 if not class or checkedClass~=class then r,g,b,a=unpack(C.text) end
                 slot.name:SetTextColor(r,g,b,a)
                 if selectedSlot==slot and selected==entry then detail:SetNameColor(r,g,b,a) end
@@ -440,6 +271,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         end
     end
 
+    -- Binds the current page's entries to rows and refreshes tabs, pager and empty text.
     function pane:PaintPage()
         if not width then return end
         paintPass=paintPass+1
@@ -447,7 +279,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         local tab=tabs[current]
         local pages=pageCount(tab)
         local tabChanged=paintedTab~=tab
-        if tabChanged then viewPress=nil end
+        if tabChanged then clearPresses(true) end
         paintedTab=tab
         tab.page=math.min(tab.page,pages)
         local first=(tab.page-1)*pageSize
@@ -481,7 +313,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
                 P.UpdateButton(row)
             end
         end
-        if selectedSlot~=slot then viewPress=nil;copyPress=nil end
+        if selectedSlot~=slot then clearPresses() end
         selectedSlot=slot
         for _,button in ipairs(tabs) do
             button.selected=button==tab
@@ -505,6 +337,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         if paintPass==pass and colorPass==priorColorPass then renderMetadata() end
     end
 
+    -- Rebuilds groups and tabs when the ledger, region or clock moved, else only recolors; false if id is gone.
     function pane:Refresh(id,episode,owns)
         local now=E.now()
         if owns and not owns() then return end
@@ -523,30 +356,21 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         local group=byId[id]
         if id and (not group or (episode and group.episodeKeys[id]~=episode.key)) then return false end
 
-        if group and not matches(group) then
+        if group and not M.matches(group,query) then
             query=""
             search:SetText("")
         end
         local anchor=not regionChanged and firstVisible(tabs[current])
-        for _,tab in ipairs(tabs) do
-            tab.entries={}
+        local lists=M.bucket(groups,query)
+        for index,tab in ipairs(tabs) do
+            tab.entries=lists[index]
             if regionChanged then tab.page=1 end
         end
-        for _,entry in ipairs(groups) do
-            if matches(entry) then
-                local bucket=tabs[tabsBySection[entry.section]].entries
-                bucket[#bucket+1]=entry
-            end
-        end
         if regionChanged then
-            current=1
-            for index,tab in ipairs(tabs) do
-                if #tab.entries>0 then current=index; break end
-            end
+            current=M.firstFilled(lists)
         elseif not id and selected then
-            group=byKey[selected.key]
+            group=M.reselect(byKey,selected,selectedEpisode)
             episode=selectedEpisode
-            if episode and (not group or group.episodeKeys[episode.id]~=episode.key) then group=nil end
         end
         setSelection(group,group and episode)
         if group then current=tabsBySection[group.section] end
@@ -599,8 +423,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         pageSize=math.max(0,math.floor((height-footerTop-footerGap-rowTop)/rowHeight))
         reveal(tab,selected and selected.key or (anchor and anchor.key))
 
-        viewPress=nil
-        copyPress=nil
+        clearPresses()
         for index,row in ipairs(rows) do
             clearRowInput(row)
             arrangeRow(row,index)
@@ -636,8 +459,7 @@ function P.CreateEncounterLedger(parent,openBlacklist,blocked)
         paintPass=paintPass+1
         colorPass=colorPass+1
         search:ClearFocus()
-        viewPress=nil
-        copyPress=nil
+        clearPresses()
         for _,tab in ipairs(tabs) do P.HideTooltip(tab) end
         for _,row in ipairs(rows) do clearRowInput(row) end
     end)

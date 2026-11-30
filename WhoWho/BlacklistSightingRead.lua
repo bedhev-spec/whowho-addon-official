@@ -1,0 +1,105 @@
+-- Sighting reads: live identity, saved and guild matches, instance gate.
+local P=WhowhoPreview
+local A=P.manual
+local G=P.GuildBlacklist
+local ledger=A.encounterLedger
+local read, readable=A.nativeRead.read, A.nativeRead.readable
+
+local function allowsLiveBanner()
+    if type(IsInInstance)~="function" then return false end
+    local ok, inside, kind=pcall(IsInInstance)
+    if not ok or not readable(inside) then return false end
+    if inside==false then return true end
+    return inside==true and readable(kind) and type(kind)=="string" and kind~=""
+        and kind~="party" and kind~="raid"
+end
+
+local function guildMatch(store,region,name,guid,lookup)
+    if not lookup then return end
+    local personal,issue=store.find(region,name,guid)
+    if issue=="conflict" or personal and personal.membership=="blacklist" then return end
+    return lookup(name)
+end
+
+local function savedSighting(store,region,name,guid,guildLookup)
+    local record=ledger.findBlacklist(store,region,name,guid)
+    if record then
+        local reasons=A.reasonText(record.reasonIds," · ")
+        return {id=record.id,name=record.fullName,guid=guid,reasons=reasons},record.lastKnown
+    end
+    local id,reasons=guildMatch(store,region,name,guid,guildLookup)
+    if not id then return false end
+    local source=P.L("Guild Blacklist")
+    if reasons~="" then source=source.." · "..reasons end
+    return {id=id,name=name,guid=guid,reasons=source,guild=true}
+end
+
+local function same(a,b)
+    return a and b and a.id==b.id and a.name==b.name and a.guid==b.guid
+end
+
+local function readSighting(token, source, store, region, sampled, metadata, owns, plate)
+    local retry=metadata.retried=="incomplete" and sampled and sampled.retry
+    if retry then sampled.retry=nil end
+    local name,guid,state=A.playerAddIdentity(token,store,region,owns)
+    -- A counted group slot that is not yet a player shows nobody now, but is read again.
+    if (source=="Party" or source=="Raid") and (state=="absent" or state=="non-player") then
+        return false,nil,false,false,true
+    end
+    if state=="absent" or state=="non-player" or state=="self" then return false,nil,false end
+    if not name then return nil end
+    if plate and (plate.name~=name or plate.guid~=guid) then return false,nil,false,true end
+    local sighting,known=savedSighting(store,region,name,guid,metadata.guildLookup)
+    if not sighting then
+        local prior=metadata.previous[token]
+        if metadata.guildUnavailable and prior and prior.guild and prior.name==name and prior.guid==guid then return end
+        return false,nil,false
+    end
+    local repeated=same(sighting,sampled)
+    if repeated and (not sampled.incomplete or not (retry or metadata.requested[token])) then return sighting end
+    local ownedFields=repeated and known and known.guid==guid and known or nil
+    if ownedFields and ownedFields.class and ownedFields.faction then return sighting,nil,sighting end
+    local evidence,changed,waitingForClock=A.captureBlacklistMetadata(token,store,region,name,guid,source,owns,ownedFields)
+    if not changed then
+        -- A guild match has no saved entry to settle it: it is complete once both fields are read.
+        sighting.incomplete=not (sighting.guild and evidence and evidence.class and evidence.faction) or nil
+        sighting.retry=sighting.incomplete and not repeated and metadata.retried~="cancelled" and (evidence~=nil or waitingForClock)
+        return sighting,evidence,sighting
+    end
+end
+
+local function settleSample(store,sighting)
+    if sighting and sighting.incomplete then
+        local record=store.get(sighting.id)
+        local known=record and record.lastKnown
+        if known and known.guid==sighting.guid and known.class and known.faction then
+            sighting.incomplete,sighting.retry=nil,nil
+        end
+    end
+    return sighting
+end
+
+local function readGroupContext(token)
+    local raidIndex=read(UnitInRaid,token)
+    if type(raidIndex)=="number" and raidIndex>=1 and raidIndex<math.huge and raidIndex%1==0 then
+        return "Raid"
+    elseif read(UnitInParty,token)==true then
+        return "Group"
+    end
+end
+
+local function hasBlacklist()
+    if A.counts then return A.counts.blacklist>0 end
+    for _,record in ipairs(A.records) do
+        if record.membership=="blacklist" then return true end
+    end
+    return false
+end
+
+-- Unsettled guild membership keeps plates: it can neither alert nor disprove them.
+local function platesWanted(region)
+    local lookup,_,unavailable=G.bannerLookup(region)
+    return hasBlacklist() or lookup~=nil or unavailable==true,lookup
+end
+
+P.BlacklistSightingRead={allowsLiveBanner=allowsLiveBanner,guildMatch=guildMatch,savedSighting=savedSighting,same=same,readSighting=readSighting,settleSample=settleSample,readGroupContext=readGroupContext,hasBlacklist=hasBlacklist,platesWanted=platesWanted}
