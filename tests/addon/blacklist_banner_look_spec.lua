@@ -39,10 +39,10 @@ do
     local frame=e.WhowhoBlacklistTestBanner
     frame.character:SetText("A very long character name that wraps across several lines of the banner")
     frame.reasons:SetText("Griefing, Ninja looting, Harassment, Boosting, Scamming and more")
-    frame:GetScript("OnUpdate")(frame,2.4)
     B.resize()
-    check(frame:GetHeight()>=80 and frame.character:GetWidth()==frame:GetWidth()-48
-        and frame.reasons:GetWidth()==frame:GetWidth()-48,"long text keeps the 80 px minimum and a clear inset from the rim")
+    local height=24+frame.character:GetHeight()+6+frame.reasons:GetHeight()
+    check(frame:GetHeight()==height and height>80 and frame.character:GetWidth()==frame:GetWidth()-48
+        and frame.reasons:GetWidth()==frame:GetWidth()-48,"long wrapped text grows the banner by 24 + name + 6 + reasons, inset clear of the rim")
     B.hideTest()
 end
 
