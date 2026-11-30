@@ -562,6 +562,8 @@ local function openEncounterBlacklist(row,ownsSelection)
     S.revealSaved,S.savedOutside,S.compactDetail=true,false,true
     S.Select(record)
 end
+-- shownBatch: message on refreshStatus now. supersededBatch: message a newer footer text replaced; it stays hidden until the batch message changes.
+local shownBatch,supersededBatch
 local function createBatchRefreshControls(w,list)
     local help="Checks your group, guild, and Recent Allies. Check status can also try Who for an eligible Friend."
     do
@@ -571,6 +573,7 @@ local function createBatchRefreshControls(w,list)
         S.refreshButton=P.Button(list,L("Refresh rosters"),152,34,function(button)
             if S.section~="friend" or not button:IsVisible() or rosterPointerBlocked() then return end
             P.SetEnabled(button,false)
+            supersededBatch=nil
             batch.run()
             S.Refresh()
         end)
@@ -590,7 +593,7 @@ local function createBatchRefreshControls(w,list)
             if not button:IsVisible() then
                 button:SetScript("OnUpdate",nil)
                 elapsed=0
-                S.refreshStatus:Hide()
+                S.refreshStatus:Hide(); shownBatch=nil
                 S.footer:Show()
                 return
             end
@@ -605,8 +608,11 @@ local function createBatchRefreshControls(w,list)
             local status=L(message or "")
             if S.refreshStatus:GetText()~=status then S.refreshStatus:SetText(status) end
             P.SetPaletteText(S.refreshStatus,issue and C.warning or C.muted)
-            S.refreshStatus:SetShown(message~=nil)
-            S.footer:SetShown(message==nil)
+            if message~=supersededBatch then supersededBatch=nil end
+            local show=message~=nil and supersededBatch==nil
+            shownBatch=show and message or nil
+            S.refreshStatus:SetShown(show)
+            S.footer:SetShown(not show)
         end
         w:HookScript("OnShow",S.UpdateBatchRefresh)
         w:HookScript("OnShow",function()
@@ -629,6 +635,7 @@ end
 local function showFooter(message,issue)
     local text=L(message)
     S.footer:SetText(text); S.footer:SetTextColor(unpack(issue and C.warning or C.muted)); S.footer:Show()
+    if shownBatch then supersededBatch,shownBatch=shownBatch,nil; S.refreshStatus:Hide() end
     return text
 end
 local function copyRosterRow(row)

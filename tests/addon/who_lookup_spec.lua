@@ -536,12 +536,21 @@ saveBlacklistEdit()
 assert(#sends==before+2 and not filter)
 
 config.time=1830
-target={fullName="Seen Locally",guid="seen-locally",faction="Alliance"}
 e.UnitClass=function() return "Priest","PRIEST" end
-addBlacklist("Seen Locally")
+-- Typed name, then the target appears: the post-save lookup finds the class locally.
+S.SetSection("blacklist"); S.addButton:Click()
+form.formName:SetText("Seen Locally"); form.reasonOptions.other:Click()
+target={fullName="Seen Locally",guid="seen-locally",faction="Alliance"}
+form.formSave:Click()
 assert(#sends==before+2 and S.selected.blacklistSavedClass=="PRIEST" and not S.checkStatus:IsShown())
-assert(S.footer:GetText()=="Class found locally." or S.footer.textColor[1]==p.colors.muted[1])
+assert(S.footer:GetText()=="Class found locally." and S.footer.textColor[1]==p.colors.muted[1])
 target=nil
+-- A real double request cannot reach the footer (edits forget the record), so stub the seam.
+local requestBlacklist=A.whoLookup.requestBlacklist
+A.whoLookup.requestBlacklist=function() return "Who check already running." end
+addBlacklist("Running Twin")
+A.whoLookup.requestBlacklist=requestBlacklist
+assert(S.footer:GetText()=="Who check already running." and S.footer.textColor[1]==p.colors.muted[1])
 
 local function refusedBeforeSend(owner, key, replacement, message)
     local original, sent = owner[key], #sends

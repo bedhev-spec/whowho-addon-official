@@ -325,6 +325,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         state.result=case[1]
         save("blacklist","Local"..case[1].." Kin")
         check(S.footer:GetText()==p.L(case[2]),locale.." blacklist page "..case[1]..": "..S.footer:GetText())
+        check(S.footer.textColor[1]==p.colors.warning[1] and S.footer.textColor[2]==p.colors.warning[2],locale.." blacklist page "..case[1].." is amber")
         if locale=="frFR" then check(S.footer:GetText()~=case[2],"blacklist page message is translated") end
     end
     state.result=nil
