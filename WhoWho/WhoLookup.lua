@@ -257,7 +257,7 @@ local function request(work)
         return work.blacklist and "Close the Who tab before checking class."
             or "Close the Who tab before checking this Friend.", true
     end
-    if item and item.presenceReport and item.presenceReport.source ~= "Who" then return end
+    if item and item.presenceReport and item.presenceReport.source ~= "Who" and not item.presenceReport.absent then return end
     if not subject.fullName:match("^[^%s\"|%c]+ [^%s\"|%c]+$") then
         return work.blacklist and "Who needs the exact two-part character name." or nil
     end
@@ -437,8 +437,11 @@ function lookup.apply(item, at)
         return
     end
     if item.localChecksOnly then return report.at + lifetime end
-    if not item.presence and not item.presenceReport then
-        item.presenceReport = { kind="listed", online=true, source="Who", checked=report.stamp, at=report.at }
+    local held = item.presenceReport
+    if not item.presence and (not held or held.absent) then
+        if not held or report.at > held.at then
+            item.presenceReport = { kind="listed", online=true, source="Who", checked=report.stamp, at=report.at }
+        end
         item.class, item.level = item.class or report.class, item.level or report.level
         if item.class then item.evidenceName = item.fullName end
     end
