@@ -308,10 +308,10 @@ function S.Layout()
     if not S.window then return end
     S.layoutViewportWidth,S.layoutViewportHeight=UIParent:GetWidth(),UIParent:GetHeight()
     local width=math.max(D.minimumWidth,math.min(D.windowWidth,(UIParent:GetWidth()-D.viewportMargin)/(P.db.scale or 1)))
-    local navWidth=width<1120 and D.compactNavWidth or D.wideNavWidth
+    local navWidth=width<1140 and D.compactNavWidth or D.wideNavWidth
     local inset=D.frameInset
     local available=width-navWidth-2*inset
-    S.layoutMode=width<940 and "compact" or width<1120 and "intermediate" or "wide"
+    S.layoutMode=width<960 and "compact" or width<1140 and "intermediate" or "wide"
     local compact=S.layoutMode=="compact"
     S.window:SetSize(width,D.windowHeight); at(S.navFrame,inset,D.headerHeight); S.navFrame:SetSize(navWidth,D.paneHeight)
     S.ResetFooter()

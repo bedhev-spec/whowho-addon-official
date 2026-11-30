@@ -20,21 +20,37 @@ check(rim and slices(rim.sliceMargins)=="20,20,20,20","window rim is a 20 px nin
 check(case and slices(case.sliceMargins)=="16,72,16,40","window case slices at 16,72,16,40")
 
 local function left(widget) local _,x=widget:GetPoint(); return x end
-check(D.frameInset==10 and left(S.navFrame)==10,"nav sits 10 px inside the frame")
-check(left(S.list)==10+S.navFrame:GetWidth(),"list follows the inset nav")
-check(left(S.details)+S.details:GetWidth()==S.window:GetWidth()-10,"details end 10 px before the right edge")
+check(D.frameInset==10,"body inset is 10 px")
+-- Wide, intermediate and compact: the window is viewport-24 wide (max 1268).
+for _,viewport in ipairs({{1292,800},{1054,800},{724,800}}) do
+    local q,t=H.fresh(root,nil,viewport,{region=3,time=100})
+    t:event("ADDON_LOADED","WhoWho"); q.Toggle()
+    local X=q.Shell
+    local w,nav=X.window:GetWidth(),X.navFrame:GetWidth()
+    local tag=" at "..w
+    check(left(X.navFrame)==10,"nav sits 10 px inside the frame"..tag)
+    check(left(X.list)==10+nav,"list follows the inset nav"..tag)
+    local compact=X.layoutMode=="compact"
+    check(left(X.details)+X.details:GetWidth()==w-10,"details end 10 px before the right edge"..tag)
+    check(compact==(left(X.details)==10+nav),"details overlay the list only when compact"..tag)
+    if compact then check(left(X.list)+X.list:GetWidth()==w-10,"compact list ends at the inset"..tag) end
+    for _,pane in ipairs({X.settings,X.encounters}) do
+        check(left(pane)==10+nav and left(pane)+pane:GetWidth()==w-10,"settings and encounters panes are inset"..tag)
+    end
+end
 
 local function coord(name)
-    local icon=p.Glyph(S.window,name,20,p.colors.muted)
-    return icon.texCoord
+    return p.Glyph(S.window,name,20,p.colors.muted).texCoord
 end
-local old=coord("blacklist") -- cell 1: column 1, row 0
-check(old[1]==36/128 and old[2]==60/128 and old[3]==4/256 and old[4]==28/256,"old glyph keeps its cell under the 256 px atlas")
-local new=coord("guildBlacklist") -- cell 17: column 1, row 4
-check(new[1]==36/128 and new[3]==132/256 and new[4]==156/256,"new glyph reads its cell in the taller atlas")
-local last=coord("chevronRight") -- cell 23: column 3, row 5
-check(last[1]==100/128 and last[3]==164/256,"last new cell is addressable")
-
+-- name -> cell; v is read from the 256 px atlas, u from the 128 px width.
+local cells={blacklist=1,friends=0,chevronUp=9,chevronDown=10,trash=16,guildBlacklist=17,refreshAll=18,checkStatus=19,
+    trophy=20,lock=21,chevronLeft=22,chevronRight=23}
+for name,cell in pairs(cells) do
+    local c=coord(name)
+    local col,row=cell%4,math.floor(cell/4)
+    check(c[1]==(col*32+4)/128 and c[2]==(col*32+28)/128 and c[3]==(row*32+4)/256 and c[4]==(row*32+28)/256,
+        name.." reads cell "..cell)
+end
 check(S.nav.guildBlacklist.icon.texCoord[3]==132/256,"Guild Blacklist nav item uses its own glyph")
 
 print(("RESULT ledger-frame %d passed"):format(count))
