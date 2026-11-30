@@ -147,7 +147,7 @@ local function run(locale)
         end
         stack[#stack+1]={"error",ty(c.formError),math.ceil(c.formError:GetStringHeight())}
         stack[#stack+1]={"rule",ty(c.actionRule),1}
-        stack[#stack+1]={"save",formH-24-c.formSave:GetHeight(),c.formSave:GetHeight()}
+        stack[#stack+1]={"save",formH-select(3,c.formSave:GetPoint())-c.formSave:GetHeight(),c.formSave:GetHeight()} -- read from its BOTTOMRIGHT offset
         for i=2,#stack do
             local name=stack[i][1]
             local gap=name=="rule" and 12 or name=="save" and 8 or (name=="guildHelp" or name=="guildNoteHelp") and 0 or 4 -- the action rule keeps clear air; help sits under its checkbox
@@ -174,6 +174,9 @@ local function run(locale)
     -- Frames: dialogs wear the thin rim, the main window keeps the full one.
     for name,dialog in pairs({editor=c.form,delete=S.deleteDialog,copy=S.copyDialog}) do
         local rim=dialog.rim
+        local fill=dialog.fill
+        check(fill and fill.texture==p.media.."LedgerDialogFill.tga" and same(fill.sliceMargins,{20,20,20,20}) and fill.allPoints==dialog and same(fill.vertexColor,hex("242C30")),tag.." "..name.." dialog sits on the tinted DialogFill")
+        check(rim:GetParent():GetFrameLevel()>dialog:GetFrameLevel()+2 and not (rim:GetParent().EnableMouseArgs and rim:GetParent().EnableMouseArgs[1]),tag.." "..name.." rim frame is above the dialog children and not mouse-enabled")
         check(rim and rim.texture==p.media.."LedgerRimThin.tga" and same(rim.sliceMargins,{20,20,20,20}) and rim:GetParent():GetParent()==dialog and rim:GetParent().allPoints==dialog,tag.." "..name.." dialog uses the thin rim over its sheet")
     end
     local rims,thin=0,0
@@ -181,6 +184,11 @@ local function run(locale)
         if node.texture==p.media.."LedgerRim.tga" then rims=rims+1; check(node:GetParent():GetParent()==S.window,tag.." the full rim belongs to the window") end
         if node.texture==p.media.."LedgerRimThin.tga" then thin=thin+1 end
     end
+    p.SetInterfaceColor("umber")
+    for name,dialog in pairs({editor=c.form,delete=S.deleteDialog,copy=S.copyDialog}) do
+        check(same(dialog.fill.vertexColor,C.raised) and not same(C.raised,hex("242C30")),tag.." "..name.." fill follows the palette")
+    end
+    p.SetInterfaceColor("default")
     check(rims==1 and thin==3,tag.." one full window rim and three thin dialog rims")
 
     -- Copy: name pre-selected, Close only.
