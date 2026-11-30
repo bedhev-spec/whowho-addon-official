@@ -202,7 +202,7 @@ local function renderRecord(record, resetScroll)
     end
     local guild,blacklist=guildPage(),blacklistPage()
     P.SetEnabled(S.editButton,not guild and record~=nil and P.manual.store~=nil)
-    S.editButton:SetShown(not guild)
+    S.editButton:SetShown(not guild and record~=nil)
     local draft=record and record.identityState=="unresolved"
     S.checkStatus:SetShown(not blacklist and record~=nil)
     do
@@ -211,18 +211,18 @@ local function renderRecord(record, resetScroll)
     end
     if S.moveButton then
         P.SetEnabled(S.moveButton,not guild and record~=nil and not draft and P.manual.store~=nil)
-        S.moveButton:SetShown(not guild)
+        S.moveButton:SetShown(not guild and record~=nil)
         S.moveButton.label:SetText(L(record and (record.membership=="friend" and "Blacklist" or "Make friend") or "Move"))
     end
     local attemptWarning=record and record.membership=="friend" and not draft and record.attemptWarning
     d.attempt:SetTextColor(unpack(attemptWarning and C.warning or C.body))
-    for _,field in ipairs({d.role,d.heading,d.current,d.attemptLabel,d.attempt}) do
-        field:SetShown(not blacklist)
+    -- With nothing selected the pane shows only its one-line prompt.
+    for _,field in ipairs({d.role,d.heading,d.current,d.attemptLabel,d.attempt,d.observationLabel,d.observation}) do
+        field:SetShown(not blacklist and record~=nil)
     end
-    d.meta:SetShown(not blacklist or record~=nil)
+    d.meta:SetShown(record~=nil)
+    d.rule1:SetShown(record~=nil)
     d.rule2:SetShown(not blacklist or record~=nil)
-    d.observationLabel:SetShown(not blacklist)
-    d.observation:SetShown(not blacklist)
     d.reasonLabel:SetShown(blacklist and record~=nil or false)
     d.reasonView:SetShown(blacklist and record~=nil or false)
     d.reasonLabel:SetText(L(guild and "Shared reasons" or "Reasons"))
@@ -244,7 +244,7 @@ local function renderRecord(record, resetScroll)
     end
     if not record then
         rows.BindPresenceHover(d.statusHover,d.current,nil)
-        d.name:SetText(L("Select a record")); colorName(d.name,nil); d.meta:SetText(""); d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
+        d.name:SetText(L(guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details")); colorName(d.name,nil); d.meta:SetText(""); d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
         if blacklist and not guild then renderBlacklistLastSeen(nil) end
     else
         local class=roster.DisplayClass(record,blacklist and not guild)
@@ -298,23 +298,32 @@ local function refreshAgedRecords()
         S.RefreshBlacklistMetadata()
     end
 end
-local function countText(total,visibleRows,compactCount,guild,records)
+-- Entries on this page before search and filters.
+local function pageCount(records)
+    local all=0
+    for _,record in ipairs(records) do if record.membership==S.section then all=all+1 end end
+    return all
+end
+local function countText(total,visibleRows,compactCount,guild,all)
     if (compactCount or guild) and total>visibleRows then
         return L("%d–%d of %d",S.offset+1,math.min(S.offset+visibleRows,total),total)
-    elseif S.section=="friend" then
-        local all=0
-        for _,record in ipairs(records) do if record.membership=="friend" then all=all+1 end end
-        return L(all==1 and "%d of %d friend" or "%d of %d friends",total,all)
     end
-    return L(total==1 and "%d character" or "%d characters",total)
+    local friends=S.section=="friend"
+    if total<all then
+        if friends then return L(all==1 and "%d of %d friend" or "%d of %d friends",total,all) end
+        return L(all==1 and "%d of %d entry" or "%d of %d entries",total,all)
+    end
+    if friends then return L(total==1 and "%d friend" or "%d friends",total) end
+    return L(total==1 and "%d entry" or "%d entries",total)
 end
-local function emptyText(guild,status,scope,records)
+local function emptyText(guild,status,scope,records,all)
     if guild then
         if status=="no_guild" then return "You’re not in a guild. Guild sync is unavailable."
         elseif not scope then return "Guild Blacklist is unavailable."
         elseif #records==0 then return "No shared entries from your guild yet." end
     end
-    return "No matching records"
+    if all==0 then return S.section=="friend" and "No friends yet" or "No entries yet" end
+    return S.section=="friend" and "No friends match" or "No entries match"
 end
 local function paintNav()
     for key,button in pairs(S.nav) do
@@ -413,22 +422,26 @@ function S.Refresh(resetSelectionScroll)
     for _,row in ipairs(S.rows) do
         rows.FitName(row,row.note:GetWidth(),not blacklist)
     end
-    local total=#S.filtered
-    S.count:SetText(countText(total,visibleRows,compactCount,guild,records))
+    local total,all=#S.filtered,pageCount(records)
+    S.count:SetText(countText(total,visibleRows,compactCount,guild,all))
     local rosterPage=S.section=="friend" or S.section=="blacklist" or guild
     local noResults=total==0 and rosterPage
-    S.emptyLabel:SetText(L(emptyText(guild,status,scope,records))); S.emptyLabel:SetShown(noResults)
+    S.emptyLabel:SetText(L(emptyText(guild,status,scope,records,all))); S.emptyLabel:SetShown(noResults)
+    -- Clearing search or filters only helps when the page holds entries they hide.
+    local hidden=noResults and all>0
     local canSearch=not guild or scope~=nil
     S.searchBox:SetShown(canSearch); S.filterToggle:SetShown(not guild and not inline); S.sortButton:SetShown(canSearch)
     if S.resetFacets then S.resetFacets:SetShown(inline and active>0 or false) end
     if not canSearch then S.filterMenu:Hide() end
-    S.clearSearch:SetShown(noResults and canSearch and query~="")
+    S.clearSearch:SetShown(hidden and canSearch and query~="")
     S.searchClear:SetShown(blacklist and canSearch and not noResults and query~="" or false)
-    S.clearFilters:SetShown(noResults and canSearch and active>0)
+    S.clearFilters:SetShown(hidden and canSearch and active>0)
     if S.guildPeers then
         P.SetEnabled(S.addButton,guild and writeToken~=nil and type(P.GuildBlacklist.add)=="function"
             or (not guild and P.manual.store~=nil))
     end
+    S.emptyAdd.label:SetText(L(anyBlacklist and "Add entry" or "Add friend")); S.emptyAdd:SetWidth(S.addButton:GetWidth())
+    P.SetEnabled(S.emptyAdd,S.addButton:IsEnabled()); S.emptyAdd:SetShown(noResults and all==0 and not guild)
     S.savedNotice:SetText(L(S.revealReason or "Saved outside current results")); S.savedNotice:SetShown(S.savedOutside==true); S.returnResults:SetShown(S.savedOutside==true)
     S.ArrangeRecordText()
     local compact=S.layoutMode=="compact"
@@ -843,8 +856,11 @@ function S.Create()
         S.editor.Open(nil,S.section,fieldText(S.searchBox),#S.filtered==0)
     end,"Primary"); S.addButton:SetPoint("TOPRIGHT",-24,-25); P.ButtonIcon(S.addButton,"plus")
     P.CreateRosterFilters(list,S)
-    S.emptyLabel=placeLabel(list,"No matching records",40,-175,"body",C.muted)
+    S.emptyLabel=placeLabel(list,"No friends yet",40,-175,"body",C.muted)
     S.clearSearch=P.Button(list,L("Clear search"),120,30,function() S.searchBox:SetText("") end); S.clearSearch:SetPoint("TOPLEFT",40,-205)
+    -- Anchored to Clear search so Layout's empty-state offset moves both.
+    S.emptyAdd=P.Button(list,L("Add friend"),136,34,function() S.addButton:Click() end,"Primary")
+    S.emptyAdd:SetPoint("TOPLEFT",S.clearSearch,"TOPLEFT"); P.ButtonIcon(S.emptyAdd,"plus"); S.emptyAdd:Hide()
     S.sortButton=P.Button(list,L("Character · A–Z"),190,30,function()
         if S.scrim:IsShown() or S.filterMenu:IsShown() then return end
         S.sortByName=not S.sortByName
@@ -954,6 +970,7 @@ function S.Create()
     end
     do
         P.RoundButton(S.addButton,true)
+        P.RoundButton(S.emptyAdd,true)
         P.RoundButton(S.refreshButton)
         P.RoundButton(S.editButton)
         P.RoundButton(S.moveButton)

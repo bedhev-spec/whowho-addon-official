@@ -57,7 +57,12 @@ assert(S.nav.settings.label:GetText()=="Paramètres" and S.pageTitle:GetText()==
 local footer="Manual checks use target, group, guild and Recent Allies."
 assert(S.footer:GetText()==p.L(footer) and S.footer:GetText()~=footer)
 assert(S.detail.name:GetText()==friend.fullName and S.detail.note:GetText()==friend.note)
-assert(S.detail.role:GetText()=="Soigneur" and S.count:GetText()=="1 ami sur 1")
+assert(S.detail.role:GetText()=="Soigneur" and S.count:GetText()=="1 ami")
+do
+    local shown=S.selected; S.Select(nil)
+    assert(S.detail.name:GetText()=="Sélectionnez un ami pour voir les détails","French empty detail prompt")
+    S.Select(shown)
+end
 assert(S.filterChoices.roleFilter.HEALER.label:GetText()=="Soigneur")
 assert(not S.filterToggle:IsVisible() and S.facetLinks.roleFilter:IsVisible())
 s:fire(S.facetLinks.roleFilter,"OnEnter")

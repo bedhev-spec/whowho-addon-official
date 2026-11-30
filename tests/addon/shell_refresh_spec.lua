@@ -33,20 +33,20 @@ local function setGuild(state,n)
 end
 local function search(S,text) S.searchBox:SetText(text); S.Refresh() end
 
--- Count text: friends, overflow range and character wording, in English then French.
+-- Count text: friend and entry wording, "N of M" only while narrowed, overflow range, in English then French.
 for _,locale in ipairs({"enUS","frFR"}) do
     local p,s,S,state=fresh({1280,800},locale)
     local function expect(format,...)
         local want=p.L(format,...)
         check(S.count:GetText()==want,locale.." count "..S.count:GetText().." ~= "..want)
     end
-    expect("%d of %d friends",0,0)
+    expect("%d friends",0)
     addFriends(p,1,1); addBlacklist(p,1,2); S.nav.friend:Click()
-    expect("%d of %d friend",1,1)
+    expect("%d friend",1)
     addFriends(p,2,7); S.Refresh()
     -- Friends overflow keeps the friend wording while the wide count has no compact range.
     check(#S.filtered==7 and S.visibleRows<7,"fixture has more friends than rows")
-    expect("%d of %d friends",7,7)
+    expect("%d friends",7)
     search(S,"FriendA")
     expect("%d of %d friends",1,7)
     search(S,"FriendB")
@@ -54,14 +54,17 @@ for _,locale in ipairs({"enUS","frFR"}) do
     search(S,"Villain")
     expect("%d of %d friends",0,7)
     search(S,"")
+    expect("%d friends",7)
     check(S.emptyLabel:IsShown()==false,"friends list is not empty")
 
     S.nav.blacklist:Click(); S.Refresh()
-    expect("%d characters",2)
+    expect("%d entries",2)
+    search(S,"VillainA"); expect("%d of %d entries",1,2)
+    search(S,"")
     -- The wide blacklist count stays plain beyond the row count.
     addBlacklist(p,3,12); S.Refresh()
     check(#S.filtered==12 and S.visibleRows<12,"fixture has more blacklist entries than rows")
-    expect("%d characters",12)
+    expect("%d entries",12)
     check(s.forbiddenCalls==0,"wide counts perform no forbidden actions")
 end
 
@@ -73,13 +76,13 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local function expect(format,...)
         check(S.count:GetText()==p.L(format,...),"compact count "..S.count:GetText())
     end
-    expect("%d characters",0)
-    addBlacklist(p,1,1); S.Refresh(); expect("%d character",1)
-    addBlacklist(p,2,3); S.Refresh(); expect("%d characters",3)
+    expect("%d entries",0)
+    addBlacklist(p,1,1); S.Refresh(); expect("%d entry",1)
+    addBlacklist(p,2,3); S.Refresh(); expect("%d entries",3)
     local rows=S.visibleRows
     addBlacklist(p,4,rows); S.Refresh()
     check(#S.filtered==rows,"fixture fills every row")
-    expect("%d characters",rows)
+    expect("%d entries",rows)
     addBlacklist(p,rows+1,rows+1); S.Refresh()
     expect("%d–%d of %d",1,rows,rows+1)
     addBlacklist(p,rows+2,rows+8); S.Refresh()
@@ -91,7 +94,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     expect("%d–%d of %d",total-rows+1,total,total)
     addFriends(p,1,7); S.nav.friend:Click(); S.Refresh()
     check(S.visibleRows<7,"friends overflow the rows")
-    check(S.count:GetText()==p.L("%d of %d friends",7,7),"friends keep the friend wording in the intermediate layout")
+    check(S.count:GetText()==p.L("%d friends",7),"friends keep the friend wording in the intermediate layout")
     check(s.forbiddenCalls==0,"compact counts perform no forbidden actions")
 end
 
@@ -150,11 +153,11 @@ do
     local function expect(format,...)
         check(S.count:GetText()==p.L(format,...),"guild count "..S.count:GetText())
     end
-    expect("%d characters",0)
-    setGuild(state,1); S.Refresh(); expect("%d character",1)
-    setGuild(state,2); S.Refresh(); expect("%d characters",2)
+    expect("%d entries",0)
+    setGuild(state,1); S.Refresh(); expect("%d entry",1)
+    setGuild(state,2); S.Refresh(); expect("%d entries",2)
     local rows=S.visibleRows
-    setGuild(state,rows); S.Refresh(); expect("%d characters",rows)
+    setGuild(state,rows); S.Refresh(); expect("%d entries",rows)
     setGuild(state,rows+1); S.Refresh(); expect("%d–%d of %d",1,rows,rows+1)
     setGuild(state,rows+6); S.Refresh()
     expect("%d–%d of %d",1,rows,rows+6)
@@ -170,16 +173,35 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(S.emptyLabel:IsShown() and S.emptyLabel:GetText()==p.L(english),locale.." "..label..": "..S.emptyLabel:GetText())
         if locale=="frFR" then check(S.emptyLabel:GetText()~=english,label.." is translated") end
     end
-    expect("No matching records","empty Friends")
-    S.nav.blacklist:Click(); expect("No matching records","empty Blacklist")
-    addFriends(p,1,2); addBlacklist(p,1,2)
-    S.nav.friend:Click(); search(S,"nobody"); expect("No matching records","Friends search")
-    S.nav.blacklist:Click(); search(S,"nobody"); expect("No matching records","Blacklist search")
+    -- No records at all: the text offers Add; clearing search or filters would not help.
+    local function onlyAdd(label,add)
+        check(S.emptyAdd:IsShown() and S.emptyAdd.label:GetText()==p.L(add),locale.." "..label.." offers "..add)
+        check(not S.clearSearch:IsShown() and not S.clearFilters:IsShown(),locale.." "..label.." has nothing to clear")
+    end
+    expect("No friends yet","empty Friends"); onlyAdd("empty Friends","Add friend")
+    S.emptyAdd:Click()
+    check(S.scrim:IsShown(),"the empty-state Add opens the editor"); S.editor.controls.formCancel:Click()
+    search(S,"nobody"); expect("No friends yet","empty Friends with search"); onlyAdd("empty Friends with search","Add friend")
     search(S,"")
-    check(not S.emptyLabel:IsShown(),"listed Blacklist hides the empty label")
+    S.nav.blacklist:Click(); expect("No entries yet","empty Blacklist"); onlyAdd("empty Blacklist","Add entry")
+    -- Records exist but search or a filter hides them: offer to clear, not to add.
+    addFriends(p,1,2); addBlacklist(p,1,2)
+    S.nav.friend:Click(); search(S,"nobody"); expect("No friends match","Friends search")
+    check(S.clearSearch:IsShown() and not S.emptyAdd:IsShown(),locale.." Friends search offers Clear search")
+    S.clearSearch:Click()
+    check(S.emptyLabel:IsShown()==false and #S.filtered==2,locale.." Clear search restores Friends")
+    S.roleFilter="TANK"; S.Refresh(); expect("No friends match","Friends filter")
+    check(S.clearFilters:IsShown() and not S.emptyAdd:IsShown(),locale.." Friends filter offers Clear filters")
+    S.clearFilters:Click()
+    check(S.roleFilter==nil and #S.filtered==2 and not S.emptyLabel:IsShown(),locale.." Clear filters restores Friends")
+    S.nav.blacklist:Click(); search(S,"nobody"); expect("No entries match","Blacklist search")
+    check(S.clearSearch:IsShown() and not S.emptyAdd:IsShown(),locale.." Blacklist search offers Clear search")
+    search(S,"")
+    check(not S.emptyLabel:IsShown() and not S.emptyAdd:IsShown(),"listed Blacklist hides the empty label")
 
     S.nav.guildBlacklist:Click()
     expect("No shared entries from your guild yet.","guild without entries")
+    check(not S.emptyAdd:IsShown(),"guild empty state keeps its own text without the Add action")
     state.token,state.status,state.scope=nil,"no_guild",nil; S.Refresh()
     expect("You’re not in a guild. Guild sync is unavailable.","no guild")
     state.token,state.status,state.scope=nil,"unavailable",nil; S.Refresh()
@@ -187,8 +209,33 @@ for _,locale in ipairs({"enUS","frFR"}) do
     state.token,state.status,state.scope="guild-a","ready","read:guild-a"
     setGuild(state,3); S.Refresh()
     check(not S.emptyLabel:IsShown(),"listed guild entries hide the empty label")
-    search(S,"nobody"); expect("No matching records","guild search")
+    search(S,"nobody"); expect("No entries match","guild search")
     check(s.forbiddenCalls==0,"empty states perform no forbidden actions")
+end
+
+-- Empty detail pane: one prompt, no labels or buttons, until a record is selected.
+for _,locale in ipairs({"enUS","frFR"}) do
+    local p,s,S,state=fresh({1280,800},locale)
+    addFriends(p,1,1); addBlacklist(p,1,1); setGuild(state,1)
+    local d=S.detail
+    local hidden={"meta","role","heading","current","observationLabel","observation","attemptLabel","attempt",
+        "noteLabel","noteView","reasonLabel","reasonView","affiliation","factionLabel","rule1","rule2","icon"}
+    local function page(nav,english)
+        S.nav[nav]:Click(); S.Select(nil)
+        check(S.selected==nil and d.name:GetText()==p.L(english),locale.." "..nav.." prompt: "..d.name:GetText())
+        if locale=="frFR" then check(d.name:GetText()~=english,nav.." prompt is translated") end
+        for _,key in ipairs(hidden) do check(not d[key]:IsShown(),locale.." "..nav.." empty pane hides "..key) end
+        for _,button in ipairs({S.editButton,S.moveButton,S.checkStatus}) do
+            check(not button:IsShown(),locale.." "..nav.." empty pane hides its buttons")
+        end
+        S.Select(S.filtered[1])
+        check(d.name:GetText()==S.filtered[1].fullName and d.rule1:IsShown(),locale.." "..nav.." selection restores the pane")
+    end
+    page("friend","Select a friend to see details")
+    check(d.heading:IsShown() and S.editButton:IsShown() and S.moveButton:IsShown(),"a selected friend shows its labels and buttons")
+    page("blacklist","Select an entry to see details")
+    check(S.editButton:IsShown() and S.moveButton:IsShown(),"a selected entry shows its buttons")
+    page("guildBlacklist","Select a guild entry to see details")
 end
 
 -- Navigation paint: wide and narrow nav, selected and unselected buttons.
