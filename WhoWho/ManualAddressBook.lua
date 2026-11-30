@@ -21,6 +21,7 @@ local function currentRegion()
     local value = nativeNumber(GetCurrentRegion)
     if value and value > 0 and value % 1 == 0 then return value end
 end
+A.currentRegion = currentRegion
 function A.playerFaction(region)
     if region == nil or A.region ~= region or currentRegion() ~= region then return nil end
     local faction = A.unitReader.faction("player")
