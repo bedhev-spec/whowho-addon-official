@@ -23,11 +23,13 @@ do
             if child.entry and child.selected then selected=child end
             if not child.entry and child.count and child.count:GetText()=="Count" then header=child end
         end
-        local name,time,count=selected.name,selected.time,selected.count
+        local name,time,zoneLabel,count=selected.name,selected.time,selected.zone,selected.count
+        local seen=p.EncounterModel.relativeTime(700,A.encounterLedger.now())
         check(header and header:IsShown()==expectHeader and name:GetStringHeight()<=name:GetHeight()
             and count:GetStringWidth()<=count:GetWidth()
             and count:GetText()==(expectHeader and "2" or "2 encounters")
-            and time:GetText()==(expectHeader and "" or "Unknown · ")..e.date("%d/%m/%Y %H:%M",700).." · "..zone
+            and time:GetText()==(expectHeader and seen or seen.." · "..zone.." · Unknown")
+            and zoneLabel:GetText()==zone and zoneLabel:IsShown()==expectHeader
             and selected:GetWidth()==(expectHeader and header:GetWidth() or pane:GetWidth()-48),
             "the grouped row fits its list and preserves full names, places and counts")
         local rulePoint,ruleLeft=selected.rule:GetPoint()
@@ -49,27 +51,34 @@ do
         local timePoint,timeX,timeY=time:GetPoint()
         local countPoint,countX,countY=count:GetPoint()
         if expectHeader then
+            local zoneX=select(2,zoneLabel:GetPoint())
+            local factionX=select(2,selected.faction:GetPoint())
             check(namePoint=="LEFT" and timePoint=="LEFT" and countPoint=="LEFT" and nameX==22
                 and nameY==0 and timeY==0 and countY==0
-                and timeX==nameX+name:GetWidth()+12 and countX==timeX+time:GetWidth()+12
+                and timeX==nameX+name:GetWidth()+12 and zoneX==timeX+time:GetWidth()+12
+                and countX==zoneX+zoneLabel:GetWidth()+12 and factionX==countX+count:GetWidth()+12
+                and name:GetWidth()>=87 and name:GetWidth()<=157
+                and header.name:GetText()=="Character" and header.zone:GetText()=="Zone"
                 and header.name:GetWidth()==name:GetWidth() and header.time:GetWidth()==time:GetWidth()
-                and header.count:GetWidth()==count:GetWidth() and header.count.justifyH=="CENTER" and count.justifyH=="CENTER"
-                and select(2,header.name:GetPoint())==nameX and select(2,header.time:GetPoint())==timeX
+                and header.zone:GetWidth()==zoneLabel:GetWidth() and header.count:GetWidth()==count:GetWidth()
+                and select(2,header.zone:GetPoint())==zoneX
+                and header.count.justifyH=="RIGHT" and count.justifyH=="RIGHT"
                 and header.faction:GetText()=="Faction" and selected.faction:GetText()=="Unknown"
                 and selected.faction:GetWidth()==header.faction:GetWidth()
-                and select(2,selected.faction:GetPoint())==countX+count:GetWidth()+12
-                and select(2,selected.faction:GetPoint())+selected.faction:GetWidth()<=selected:GetWidth(),
-                "wide headers align four bounded columns and center the count")
+                and factionX+selected.faction:GetWidth()<=selected:GetWidth(),
+                "wide headers align five bounded columns and right-align the count")
         else
             check(namePoint=="TOPLEFT" and timePoint=="TOPLEFT" and countPoint=="TOPRIGHT" and nameX==22 and nameX==timeX and countX==-12
                 and countY==nameY and -timeY>=name:GetHeight() and -timeY+time:GetHeight()<=selected:GetHeight()
                 and name:GetWidth()+count:GetWidth()<selected:GetWidth() and count.justifyH=="RIGHT",
-                "compact Last seen wraps beneath the name and right-aligned count")
+                "stacked rows put the detail line beneath the name and the right-aligned count")
         end
         e.GameTooltip:Hide()
         s:fire(selected,"OnEnter")
-        check(e.GameTooltip:IsShown()==(time:GetStringHeight()>time:GetHeight()),
-            "only overflowing date and place text needs a hover tooltip")
+        local detail=expectHeader and zoneLabel or time
+        check(e.GameTooltip:IsShown()==(detail:GetUnboundedStringWidth()>detail:GetWidth())
+            and (not e.GameTooltip:IsShown() or e.GameTooltip:GetText():find(zone,1,true)),
+            "only a clipped place needs a hover tooltip, and it shows the full place")
         s:fire(selected,"OnLeave")
         name.IsTruncated=function() return true end
         s:fire(selected,"OnEnter")
@@ -167,7 +176,6 @@ do
     assert(e.GameTooltip:IsShown() and e.GameTooltip:GetOwner()==row and e.GameTooltip:GetText()==old)
     s:fire(row,"OnMouseDown","LeftButton")
     s.advance(65)
-    s:event("ZONE_CHANGED_NEW_AREA")
     pane:Refresh()
     check(row.time:GetText()~=old and not e.GameTooltip:IsShown(),
         "a same-place repaint dismisses the owned tooltip when its clipped Last seen changes")
@@ -326,8 +334,8 @@ do
         if child.entry and child.selected then selected=child end
     end
     check(action and action:IsEnabled() and selected.name:GetText()=="Second Person"
-        and selected.time:GetText()=="Unknown · "..e.date("%d/%m/%Y %H:%M",108).." · Orgrimmar"
-        and not selected.source and not selected.zone,
+        and selected.time:GetText():match("^.+ · Orgrimmar · Unknown$") and selected.zone:GetText()=="Orgrimmar"
+        and not selected.source,
         "the pane selection binds to the exact clicked encounter")
     s:fire(action,"OnMouseDown","LeftButton"); action:Click()
     check(p.Shell.section=="blacklist" and p.Shell.selected.id==second.id and #p.Shell.filtered==2,
@@ -342,8 +350,8 @@ do
     check(not action:IsEnabled() and A.store.get(first.id)~=nil,"the stale action visibly disables without altering other entries")
     s:event("PLAYER_LEAVING_WORLD")
     p.Shell.encounters:Refresh()
-    check(selected.time:GetText()=="Unknown · "..e.date("%d/%m/%Y %H:%M",108).." · Orgrimmar",
-        "the completed observation shows its date and zone in the same field")
+    check(selected.time:GetText():match("^.+ · Orgrimmar · Unknown$"),
+        "the completed observation shows its age and zone in the same field")
 end
 
 do
@@ -378,7 +386,7 @@ do
     repeat
         for _,child in ipairs(pane.children) do
             if child.kind=="Button" and child.entry and child:IsShown() then
-                displayed[child.entry.row.name]=child.time:GetText():gsub("^Unknown · ","")
+                displayed[child.entry.row.name]=child.zone:GetText()
             elseif child.label and child.label:GetText()=="Next" then
                 more=child
             end
@@ -387,7 +395,7 @@ do
         more:Click()
     until false
     for _,example in ipairs(cases) do
-        check(displayed[example[1]]==e.date("%d/%m/%Y %H:%M",100).." · "..example[3],
+        check(displayed[example[1]]==example[3],
             "Last seen displays the exact fallback for "..example[1])
     end
     s:event("PLAYER_LEAVING_WORLD")

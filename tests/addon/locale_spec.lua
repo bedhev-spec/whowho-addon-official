@@ -232,7 +232,7 @@ for _,child in ipairs(S.encounters.children) do
     if child.entry then liveRow=child; break end
 end
 assert(liveRow and liveRow.name:GetText()==blocked.fullName and liveRow.name.textColor[1]==.4)
-assert(not liveRow.time:GetText():find("En cours",1,true) and liveRow.time:GetText():match("^Horde · .+Unknown$"))
+assert(not liveRow.time:GetText():find("En cours",1,true) and liveRow.time:GetText():match("^.+ · Unknown · Horde$"))
 assert(p.L("Faction: %s",p.L("Unknown"))=="Faction : Inconnu")
 assert(liveRow.count:GetText()=="1 rencontre")
 ledger.stop(encounterId,0)

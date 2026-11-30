@@ -212,6 +212,10 @@ WhowhoPreview.localeFr = {
     ["Last 3 Encounters"] = "3 dernières rencontres",
     ["First seen"] = "Première rencontre",
     ["Zone"] = "Zone",
+    ["Just now"] = "À l’instant",
+    ["%d min ago"] = "il y a %d min",
+    ["%d h ago"] = "il y a %d h",
+    ["%d d ago"] = "il y a %d j",
 
     ["Physical encounter"] = "Rencontre en personne",
     ["%d of %d"] = "%d sur %d",

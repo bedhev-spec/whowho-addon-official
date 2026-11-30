@@ -368,6 +368,7 @@ local function updateButton(b)
             P.FontSize(b.label,13,selected and "semi" or nil)
         end
         b.underline:SetShown(selected)
+        b.background:SetColorTexture(unpack(selected and C.selected or C.clear))
         b.label:SetTextColor(unpack(pressed and C.teal or (hovered or selected) and C.text or C.body))
         return
     end
@@ -499,7 +500,7 @@ function P.TextTab(parent,caption,height,onClick,alternate)
     b:SetWidth(math.ceil(math.max(normalWidth,measure("semi")))+16)
     b.underline=b:CreateTexture(nil,"ARTWORK")
     b.underline:SetPoint("BOTTOMLEFT"); b.underline:SetPoint("BOTTOMRIGHT")
-    b.underline:SetHeight(2); P.SetPaletteFill(b.underline,C.teal)
+    b.underline:SetHeight(2); P.SetPaletteFill(b.underline,C.copper)
     updateButton(b)
     return b
 end

@@ -63,12 +63,12 @@ do
     local row
     for _,child in ipairs(pane.children) do if child.entry and child.entry.row.playerId==first.id then row=child end end
     check(row and row.name.textColor[1]==.4 and row.count:GetText()=="1 encounter"
-        and row.time:GetText():match("^Horde · .+Durotar$"),
+        and row.time:GetText():match("^.+ · Durotar · Horde$"),
         "compact Encounters shows the same verified class and faction beside the unchanged place and count")
     re.UIParent:SetSize(1280,800)
     shell.Layout()
     check(row.faction:IsShown() and row.faction:GetText()=="Horde" and row.count:GetText()=="1"
-        and row.time:GetText():match("Durotar$"),"wide Encounters shows faction in its own column")
+        and row.zone:GetText()=="Durotar","wide Encounters shows faction in its own column")
     local historyId=row.entry.row.id
     assert(pane:Refresh(historyId))
     local detail=visibleField(pane,function(text) return text:match("Faction: Horde$") end)

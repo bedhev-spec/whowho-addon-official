@@ -75,6 +75,7 @@ for index,entry in ipairs(buttons) do
         end
         label:SetText(current)
         check(button:GetWidth()==math.max(140,math.ceil(widest)+32),"banner button fits its wider caption")
+    elseif button.iconOnly then check(button:GetWidth()==32 and button.icon and not button.label:IsShown(),"button "..index.." is a 32 px square icon button")
     else check(button:GetWidth()==fitWidth(button,min),"button "..index.." is label + 32 wide (min "..min.."), got "..button:GetWidth()) end
     -- Rounded art: a white fill below a white edge ring, both sliced at 5 px and covering the button.
     local fill,ring=button.flatFill,button.flatEdge[1]
@@ -223,10 +224,11 @@ check(prev and nextPage and pageLabel,"the pager buttons and its page label exis
 local labelMid,buttonMid=vcenter(pageLabel,pane),vcenter(prev,pane)
 check(math.abs(labelMid-buttonMid)<1e-9 and math.abs(vcenter(nextPage,pane)-buttonMid)<1e-9,
     "page label is centered on the pager buttons, label "..labelMid.." buttons "..buttonMid)
--- Label left edge must sit at or right of the Next button's right edge.
+-- The label sits between the buttons: Previous, "1 of 3", Next.
 local labelPt,labelRel,labelRelPt,labelX=pageLabel:GetPoint()
-check(labelPt=="LEFT" and labelRel==nextPage and labelRelPt=="RIGHT" and labelX>=0,
-    "page label starts at or right of the Next button's right edge, got "..tostring(labelPt).." "..tostring(labelRelPt).." "..tostring(labelX))
+check(labelPt=="LEFT" and labelRel==prev and labelRelPt=="RIGHT" and labelX>=0
+    and select(2,nextPage:GetPoint())==select(2,prev:GetPoint())+prev:GetWidth()+pageLabel:GetWidth(),
+    "page label sits between Previous and Next, got "..tostring(labelPt).." "..tostring(labelRelPt).." "..tostring(labelX))
 
 -- French captions are longer: widths follow them and neighbours keep clear.
 do

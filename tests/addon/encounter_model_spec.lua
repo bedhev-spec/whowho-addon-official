@@ -64,8 +64,9 @@ do
     local c=world({"First Person"})
     c.record(c.people[1],100,"Durotar")
     c.e.date=function() return nil end
+    c.e.GetServerTime=function() return nil end
     c.open()
-    check(c.rows()[1].time:GetText():match("^Unknown · Time unavailable · Durotar$"),
+    check(c.rows()[1].time:GetText():match("^Time unavailable · Durotar · Unknown$"),
         "an unreadable date shows a fallback in the row")
 end
 
@@ -74,7 +75,7 @@ do
     local c=world({"First Person"})
     c.record(c.people[1],100,"Dun|cffff0000Morogh")
     c.open()
-    check(c.rows()[1].time:GetText():match(" · Dun||cffff0000Morogh$"),"a place's pipe is escaped in the row")
+    check(c.rows()[1].time:GetText():match(" · Dun||cffff0000Morogh · "),"a place's pipe is escaped in the row")
 end
 
 -- Wide layout shows column headers only above rows.

@@ -27,6 +27,18 @@ local function lastSeen(row)
     return dateText(row.lastObservedAt).." · "..placeName(row)
 end
 
+-- "5 min ago" against the server clock; the full date when the clock is missing.
+local function relativeTime(at,now)
+    if type(at)~="number" then return L("Time unavailable") end
+    if type(now)~="number" then return dateText(at) end
+    local age=now-at
+    if age<60 then return L("Just now") end
+    if age<3600 then return L("%d min ago",math.floor(age/60)) end
+    if age<86400 then return L("%d h ago",math.floor(age/3600)) end
+    return L("%d d ago",math.floor(age/86400))
+end
+M.relativeTime=relativeTime
+
 local function factionName(known)
     return L(known and known.faction and known.faction.value or "Unknown")
 end
