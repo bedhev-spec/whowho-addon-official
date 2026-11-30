@@ -354,9 +354,9 @@ end
 local function paintNav()
     for key,button in pairs(S.nav) do
         button.selected=key==S.section; P.UpdateButton(button)
-        P.Type(button.label,S.navFrame:GetWidth()==D.compactNavWidth and (button.selected and "compactSelected" or "compactNav") or (button.selected and "section" or "nav"))
+        P.Type(button.label,S.navFrame:GetWidth()==D.compactNavWidth and (button.selected and "compactSelected" or "compactNav") or (button.selected and "action" or "nav"))
         button.label:SetTextColor(unpack(button.selected and C.text or C.body))
-        P.SetPaletteTint(button.icon,button.selected and C.teal or C.muted)
+        P.SetPaletteTint(button.icon,button.selected and C.copper or C.muted)
     end
 end
 function S.Refresh(resetSelectionScroll)
@@ -443,12 +443,13 @@ function S.Refresh(resetSelectionScroll)
         if revision~=paintRevision then return end
         rows.Bind(row,record,S.section,S.selectedId,available,inviteIssue,muted)
     end
-    local _,compactCount=S.ArrangeRoster()
+    local total,all=#S.filtered,pageCount(records)
+    S.count:SetText(countText(total,visibleRows,false,guild,all))
+    local _,compactCount=S.ArrangeRoster(S.count:GetStringWidth())
     S.ArrangeFavoriteRows(favoriteCount,visibleRows)
     for _,row in ipairs(S.rows) do
         rows.FitName(row,row.note:GetWidth(),not blacklist)
     end
-    local total,all=#S.filtered,pageCount(records)
     S.count:SetText(countText(total,visibleRows,compactCount,guild,all))
     local rosterPage=S.section=="friend" or S.section=="blacklist" or guild
     local noResults=total==0 and rosterPage
@@ -823,7 +824,11 @@ function S.Create()
     table.insert(UISpecialFrames, "WhowhoPreviewWindow")
     local badge = w:CreateTexture(nil, "ARTWORK"); badge:SetSize(58,58); badge:SetPoint("TOPLEFT",24,-7); badge:SetTexture(P.media.."MascotBadge.tga")
     local brand=P.Label(w,"WhoWho","brand",C.gold); brand:SetPoint("LEFT",badge,"RIGHT",12,0)
-    S.revision=P.Label(w,P.version,"meta",C.muted); S.revision:SetPoint("LEFT",brand,"RIGHT",12,0)
+    -- Footer band: neutral fill under the panes with a bronze top rule.
+    S.footerBand=w:CreateTexture(nil,"BORDER"); P.SetPaletteFill(S.footerBand,C.raised)
+    S.footerBand:SetPoint("TOPLEFT",D.frameInset,-(D.headerHeight+D.paneHeight)); S.footerBand:SetPoint("BOTTOMRIGHT",-D.frameInset,D.frameInset)
+    S.footerRule=w:CreateTexture(nil,"ARTWORK"); P.SetPaletteFill(S.footerRule,C.copper); S.footerRule:SetHeight(1)
+    S.footerRule:SetPoint("TOPLEFT",S.footerBand,"TOPLEFT"); S.footerRule:SetPoint("TOPRIGHT",S.footerBand,"TOPRIGHT")
     local headerRule=w:CreateTexture(nil,"BORDER"); headerRule:SetPoint("TOPRIGHT",-57,-21); headerRule:SetSize(1,30); headerRule:SetColorTexture(unpack(C.line))
     S.closeButton=P.Button(w,"",36,36,function() w:Hide() end,"action"); S.closeButton:SetPoint("TOPRIGHT",-12,-18); P.ButtonIcon(S.closeButton,"close",25)
     local nav=CreateFrame("Frame",nil,w); S.navFrame=nav
@@ -839,6 +844,8 @@ function S.Create()
         button.caption=item[2]; button.compactCaption=item[4]
         button.icon=P.Glyph(button,item[3],22,C.muted); button.index=i
         S.nav[item[1]]=button
+        button:HookScript("OnEnter",function(self) if nav:GetWidth()==D.compactNavWidth then P.ShowTooltip(self,L(item[2])) end end)
+        button:HookScript("OnLeave",function(self) P.HideTooltip(self) end)
     end
     local list=CreateFrame("Frame",nil,w); S.list=list; list:SetPoint("TOPLEFT",D.frameInset+D.wideNavWidth,-D.headerHeight); list:SetSize(D.windowWidth-2*D.frameInset-D.wideNavWidth-D.wideDetailWidth,D.paneHeight); P.Paint(list,C.panel)
     S.rosterHeader=P.PageHeader(list,65)
@@ -913,7 +920,7 @@ function S.Create()
     S.columnCopy=P.Label(list,L("Copy"),"column",C.muted); S.columnCopy:SetPoint("TOP",list,"TOPRIGHT",-87,-123)
     S.columnInvite=P.Label(list,L("Invite"),"column",C.muted); S.columnInvite:SetPoint("TOP",list,"TOPRIGHT",-43,-123)
     S.columnCopy:Hide(); S.columnInvite:Hide()
-    S.rosterRule=P.Rule(list,24,149,24); S.bottomRule=P.Rule(list,24,556,24)
+    S.rosterRule=P.Rule(list,24,149,24)
     do
         S.favoriteHeading=P.Label(list,L("Favorites"),"section",C.gold)
         S.otherFriendsHeading=P.Label(list,L("Other Friends"),"section",C.muted)

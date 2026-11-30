@@ -145,7 +145,7 @@ do
 end
 
 -- Threshold: Refresh sits inline from list width 470, stacked below it.
-for _,case in ipairs({{504,"stacked"},{540,"stacked"},{593,"stacked"},{594,"RIGHT"},{600,"RIGHT"}}) do
+for _,case in ipairs({{504,"stacked"},{540,"stacked"},{585,"stacked"},{586,"RIGHT"},{600,"RIGHT"}}) do
     local p,s,e,S=fresh({case[1],800})
     addFriend(p,"A"); S.nav.friend:Click(); S.Refresh()
     local point=S.refreshButton:GetPoint()
