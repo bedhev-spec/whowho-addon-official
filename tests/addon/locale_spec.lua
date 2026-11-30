@@ -286,7 +286,8 @@ local banner=e.WhowhoBlacklistTestBanner
 assert(banner.character:GetText()=="Warchief Thrall" and banner.reasons:GetText()==p.L("Griefing · Ninja looting"))
 assert(banner.reasons:GetText()~="Griefing · Ninja looting")
 s:fire(banner,"OnUpdate",2.4)
-assert(banner.more:IsShown() and banner.more:GetText()=="+1 de plus")
+assert(banner.more:IsShown() and banner.more:GetText()=="+1 autre à proximité")
+assert(p.L("+%d others nearby"):format(2)=="+2 autres à proximité")
 assert(banner.character:GetText()=="Warchief Thrall" and banner.reasons:GetText()==p.L("Griefing · Ninja looting"))
 S.testBannerButton:Click()
 S.settingsTabs.general:Click()
@@ -387,13 +388,13 @@ sameColor(railColors(S,p),{0,0,0,0})
 
 local banners={}
 for _,widget in ipairs(s.nodes) do
-    if widget.texture==p.media.."LedgerBanner.tga" then banners[#banners+1]=widget end
+    if widget.texture==p.media.."LedgerBannerInterior.tga" then banners[#banners+1]=widget end
 end
 assert(#banners==2) -- Existing sample and movable test banner share styling.
 local canvas,rim,mascot,listPanel
 for _,node in ipairs(s.nodes) do
     if node:GetParent()==window and node.texture==p.media.."LedgerCase.tga" then canvas=node end
-    if node.texture==p.media.."LedgerRim.tga" then rim=node end
+    if node.texture==p.media.."LedgerRim.tga" and not rim then rim=node end
     if node.texture==p.media.."MascotBadge.tga" then mascot=node end
     if node.allPoints==S.list and node.color then listPanel=node end
 end

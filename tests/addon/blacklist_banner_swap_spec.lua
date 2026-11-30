@@ -10,7 +10,7 @@ do
     local frame=e.WhowhoBlacklistTestBanner
     local update=frame:GetScript("OnUpdate")
     update(frame,2)
-    check(frame.transition~=nil and frame.more:GetText()=="+1 more","the sample starts its count exactly at the swap time")
+    check(frame.transition~=nil and frame.more:GetText()=="+1 other nearby","the sample starts its count exactly at the swap time")
 end
 
 do

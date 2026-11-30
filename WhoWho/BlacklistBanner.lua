@@ -6,7 +6,7 @@ P.BlacklistBanner=B
 local margin=8
 local holdSeconds, fadeSeconds=8,.5
 local minOpacity, maxOpacity, defaultOpacity=50,100,72
-local bannerMargins={16,10,8,8}
+local bannerMargins={20,20,20,20}
 local sampleName, sampleReasons="Chromie", "Griefing · Ninja looting"
 local sampleSwapAt, transitionTime, pulseZoom=2,.36,.10
 local factionSample={Alliance="Warchief Thrall",Horde="Anduin Wrynn"}
@@ -21,24 +21,8 @@ local function finite(value)
     return type(value)=="number" and value==value and math.abs(value)<math.huge
 end
 
-local function bannerMaterial(frame,name,layer)
-    local texture=P.Material(frame,name,bannerMargins,layer)
-    P.TintMaterial(texture,C.teal)
-    return texture
-end
-
 local function applyOpacity(frame,value)
-    local legacy=value==defaultOpacity
-    frame.backing:SetShown(legacy)
-    if not legacy and not frame.interior then
-        frame.interior=bannerMaterial(frame.content,"BannerInterior")
-        frame.rim=bannerMaterial(frame.content,"BannerRim","BORDER")
-    end
-    if frame.interior then
-        frame.interior:SetAlpha(value/100)
-        frame.interior:SetShown(not legacy)
-        frame.rim:SetShown(not legacy)
-    end
+    frame.interior:SetAlpha(value/100)
     local shadowed=value<defaultOpacity
     if frame.shadowed~=shadowed then
         frame.shadowed=shadowed
@@ -203,7 +187,7 @@ local function advanceTransition(frame,elapsed,stillOwns)
     local eased=progress*progress*(3-2*progress)
     local newText=change.paintedCount~=count
     if newText then
-        frame.more:SetText(P.L("+%d more"):format(count))
+        frame.more:SetText(P.L(count==1 and "+%d other nearby" or "+%d others nearby"):format(count))
         if not owns() then return end
     end
     if frame.groupProgress~=1 then
@@ -306,9 +290,12 @@ local function styleBanner(frame,allowGroup)
     end
     content:SetClipsChildren(true)
     frame.content=content
-    frame.backing=bannerMaterial(content,"Banner")
+    -- The window's bronze rim over a palette-tinted interior; only the interior follows the opacity setting.
+    frame.interior=P.Material(content,"BannerInterior",bannerMargins)
+    P.TintMaterial(frame.interior,C.teal)
+    frame.rim=P.Material(content,"Rim",bannerMargins,"BORDER")
     frame.character=P.Label(content,"","record",C.text)
-    frame.reasons=P.Label(content,"","body",C.gold)
+    frame.reasons=P.Label(content,"","body",C.muted)
     frame.labels={frame.character,frame.reasons}
     frame.reasons:SetPoint("TOP",frame.character,"BOTTOM",0,-6)
     if allowGroup then

@@ -39,8 +39,8 @@ do
         and test:GetFrameStrata()=="FULLSCREEN_DIALOG" and p.Shell.window:GetFrameStrata()=="DIALOG",
         "Settings opens a draggable full-size test above the addon window")
     check(test.character:GetText()=="Chromie" and test.reasons:GetText()=="Griefing · Ninja looting","test uses its fixed sample")
-    check(test.backing.texture==p.media.."LedgerBanner.tga" and table.concat(test.backing.sliceMargins,",")=="16,10,8,8"
-        and test.backing:GetParent()==test.character:GetParent(),"test banner uses one sliced texture for the rim and backing")
+    check(test.rim.texture==p.media.."LedgerRim.tga" and table.concat(test.rim.sliceMargins,",")=="20,20,20,20"
+        and test.rim:GetParent()==test.character:GetParent(),"test banner wears the window rim material")
     local dismissedUpdate=test:GetScript("OnUpdate")
     button:Click()
     check(not test:GetScript("OnUpdate"),"manual dismissal relinquishes the test timer")
@@ -383,17 +383,16 @@ do
         end
         return true
     end
-    check(sample.backing:IsShown() and live.backing:IsShown() and not sample.interior and not live.interior
-        and sample.backing.texture==p.media.."LedgerBanner.tga" and shadow(sample,0,0,0),
-        "the default uses the original artwork and lettering")
+    check(sample.interior:IsShown() and sample.rim:IsShown() and sample.interior.SetAlphaArgs[1]==.72
+        and shadow(sample,0,0,0),"the default draws the interior at 72% with plain lettering")
     local function adjusted(frame,alpha)
-        return not frame.backing:IsShown() and frame.interior:IsShown() and frame.rim:IsShown()
+        return frame.interior:IsShown() and frame.rim:IsShown()
             and frame.interior.texture==p.media.."LedgerBannerInterior.tga"
-            and frame.rim.texture==p.media.."LedgerBannerRim.tga"
+            and frame.rim.texture==p.media.."LedgerRim.tga"
             and frame.interior.SetAlphaArgs[1]==alpha and not frame.rim.SetAlphaArgs
             and not frame.character.SetAlphaArgs and not frame.reasons.SetAlphaArgs
-            and table.concat(frame.interior.sliceMargins,",")=="16,10,8,8"
-            and table.concat(frame.rim.sliceMargins,",")=="16,10,8,8"
+            and table.concat(frame.interior.sliceMargins,",")=="20,20,20,20"
+            and table.concat(frame.rim.sliceMargins,",")=="20,20,20,20"
     end
     slider:SetValue(50)
     check(adjusted(sample,.5) and adjusted(live,.5) and live.SetAlphaArgs[1]==1
@@ -411,9 +410,9 @@ do
         "the movable test opens with the current setting and starts its own hold")
     p.SetInterfaceColor("forestGreen")
     for _,frame in ipairs({sample,live,test}) do
-        check(adjusted(frame,1) and frame.interior.desaturated and frame.rim.desaturated
-            and frame.interior.vertexColor[2]==p.colors.teal[2] and frame.rim.vertexColor[2]==p.colors.teal[2],
-            "changing interface color repaints both visible materials without affecting opacity")
+        check(adjusted(frame,1) and frame.interior.desaturated and not frame.rim.desaturated
+            and frame.interior.vertexColor[2]==p.colors.teal[2],
+            "changing interface color tints the interior, keeps the bronze rim, and leaves opacity alone")
     end
     s:fire(test,"OnUpdate",8.25)
     slider:SetValue(50)
@@ -422,9 +421,9 @@ do
     s:fire(test,"OnUpdate",.25)
     check(not test:IsShown(),"the test expires on schedule after an opacity change")
     slider:SetValue(72)
-    check(sample.backing:IsShown() and not sample.interior:IsShown() and not sample.rim:IsShown()
-        and sample.backing.desaturated and shadow(sample,0,0,0),
-        "returning to the default restores original artwork with the selected tint and clears the shadow")
+    check(sample.interior:IsShown() and sample.interior.SetAlphaArgs[1]==.72
+        and sample.interior.desaturated and shadow(sample,0,0,0),
+        "returning to the default restores 72% with the selected tint and clears the shadow")
     slider:SetValue(85)
     local reloaded=fresh(e.WhowhoPreviewDB)
     reloaded.Toggle()
@@ -433,7 +432,7 @@ do
     local restoredSample=assert(visibleField(restored.settings,function(t) return t=="Chromie" end)):GetParent()
     check(reloaded.db.bannerOpacity==85 and reloaded.db.interfaceColor=="forestGreen"
         and restored.bannerOpacitySlider:GetValue()==85 and restored.bannerOpacityLabel:GetText()=="85%"
-        and adjusted(restoredSample,.85) and restoredSample.rim.desaturated,
+        and adjusted(restoredSample,.85) and restoredSample.interior.desaturated,
         "reload applies both saved preferences to the control and sample")
     check(fresh({bannerOpacity=math.huge}).db.bannerOpacity==72,"invalid saved opacity falls back to the legacy default")
     check(fresh({bannerOpacity=5}).db.bannerOpacity==50,"saved opacity below the range clamps to 50%")

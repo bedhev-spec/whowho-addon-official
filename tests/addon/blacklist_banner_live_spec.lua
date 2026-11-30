@@ -18,7 +18,7 @@ do
         "the test starts with the original single-player sample")
     update(frame,.19)
     local _,_,_,groupX,groupY=frame:GetPoint()
-    check(frame.more:IsShown() and frame.more:GetText()=="+1 more" and frame.more.SetAlphaArgs[1]>.45
+    check(frame.more:IsShown() and frame.more:GetText()=="+1 other nearby" and frame.more.SetAlphaArgs[1]>.45
         and frame.more.SetAlphaArgs[1]<.55 and math.abs(frame.content:GetScale()-1.10)<.0001
         and frame:GetScale()==1 and x==50 and y==-100 and x==groupX and y==groupY,
         "the count fades in as the banner reaches a 10% pulse centered on its saved anchor")
@@ -118,7 +118,7 @@ do
         "a verified overlap stages one silent live transition")
     s:routePointer({live},"OnMouseDown","LeftButton")
     s:tick(.18)
-    check(live.character:GetText()==first.fullName and live.reasons:GetText()=="Griefing" and live.more:GetText()=="+1 more"
+    check(live.character:GetText()==first.fullName and live.reasons:GetText()=="Griefing" and live.more:GetText()=="+1 other nearby"
         and live.more.SetAlphaArgs[1]>.45 and live.more.SetAlphaArgs[1]<.55 and not live.content.SetAlphaArgs
         and math.abs(live.content:GetScale()-1.10)<.0001 and live:GetScale()==1,
         "the live 10% pulse and count fade keep primary text fully readable")
@@ -147,17 +147,17 @@ do
     s:set("mouseover",third.fullName,third.guid,true)
     s:tick(.25)
     s:tick(.36)
-    check(live.more:GetText()=="+2 more" and live.character:GetText()==first.fullName
+    check(live.more:GetText()=="+2 others nearby" and live.character:GetText()==first.fullName
         and live.reasons:GetText()=="Griefing" and sounds==1 and not live.transition,
         "another qualifying distinct sighting increments the count without showing its name or reason")
     s:set("mouseover",third.fullName,third.guid,true)
     s:tick(2)
-    check(live.more:GetText()=="+2 more" and sounds==1 and not live.transition,
+    check(live.more:GetText()=="+2 others nearby" and sounds==1 and not live.transition,
         "repeated detection cannot increment the live count or replay motion")
     s:set("mouseover",fourth.fullName,fourth.guid,true)
     s:tick(.25)
     s:tick(.36)
-    check(live.more:GetText()=="+3 more" and sounds==1,
+    check(live.more:GetText()=="+3 others nearby" and sounds==1,
         "a match spotted past three seconds still joins while the banner is fully visible")
     s:tick(8.5)
     s:set("mouseover",fifth.fullName,fifth.guid,true)
@@ -178,14 +178,14 @@ do
     local live=e.WhowhoBlacklistLiveBanner
     local pulse=live.transition
     local firstAlpha=live.more.SetAlphaArgs[1]
-    check(live.more:GetText()=="+1 more" and pulse and firstAlpha>0 and firstAlpha<.2,
+    check(live.more:GetText()=="+1 other nearby" and pulse and firstAlpha>0 and firstAlpha<.2,
         "the original count has begun one pulse")
     s:set("mouseover","Third Person","third",true)
     s:tick(.25)
-    check(live.more:GetText()=="+2 more" and live.transition==pulse and live.more.SetAlphaArgs[1]>.9,
+    check(live.more:GetText()=="+2 others nearby" and live.transition==pulse and live.more.SetAlphaArgs[1]>.9,
         "a new arrival retargets the visible count and continues the same easing")
     s:tick(.06)
-    check(live.more:GetText()=="+2 more" and not live.transition and live.content:GetScale()==1,
+    check(live.more:GetText()=="+2 others nearby" and not live.transition and live.content:GetScale()==1,
         "the existing pulse settles with the newest count")
 end
 
@@ -621,8 +621,8 @@ do
     s:set("mouseover",nil,nil,true)
     s:tick(8.25)
     local live=e.WhowhoBlacklistLiveBanner
-    check(live.backing.texture==p.media.."LedgerBanner.tga" and table.concat(live.backing.sliceMargins,",")=="16,10,8,8"
-        and live.backing:GetParent()==live.character:GetParent(),"live banner uses one sliced texture for the rim and backing")
+    check(live.rim.texture==p.media.."LedgerRim.tga" and table.concat(live.rim.sliceMargins,",")=="20,20,20,20"
+        and live.rim:GetParent()==live.character:GetParent(),"live banner wears the window rim material")
     check(shown(live) and live.character:GetText()=="Second Person","transient distinct sighting displays after the first banner")
     s:tick(8.5)
     check(not shown(live),"transient sighting is displayed only once")

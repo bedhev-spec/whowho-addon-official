@@ -161,7 +161,7 @@ do
     s:set("party3",nil)
     s:event("GROUP_ROSTER_UPDATE")
     s:tick(.18)
-    check(live.more:IsShown() and live.more:GetText()=="+1 more",
+    check(live.more:IsShown() and live.more:GetText()=="+1 other nearby",
         "a member leaving before grouped paint is dropped while the remaining member counts")
 end
 
