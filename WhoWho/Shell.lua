@@ -5,7 +5,7 @@ local S = {}
 P.Shell = S
 local C = P.colors
 local D = P.LayoutMetrics
-local caseMargins={8,72,8,40}
+local caseMargins={16,72,16,40}
 local roleNames=P.roleNames
 local roster,rows=P.RosterModel,P.RosterRows
 local paintRevision=0
@@ -816,7 +816,7 @@ function S.Create()
     w:SetScript("OnHide", function() P.ClearTooltip(); if S.editor then S.editor.Hide(); S.copyDialog:Hide(); if S.deleteDialog then S.deleteDialog:Hide() end; S.filterMenu:Hide(); S.settings:CancelScale() end end)
     P.TintCaseMaterial(P.Material(w,"Case",caseMargins))
     local rim=CreateFrame("Frame",nil,w); rim:SetAllPoints(w); rim:SetFrameLevel(w:GetFrameLevel()+3)
-    P.Material(rim,"Rim",{16,10,8,8})
+    P.Material(rim,"Rim",{20,20,20,20})
     if P.db.position then local p=P.db.position; w:ClearAllPoints(); w:SetPoint(p.point, UIParent, p.relativePoint, p.x, p.y) end
     w:SetScale(P.db.scale or 1); w:Hide()
     table.insert(UISpecialFrames, "WhowhoPreviewWindow")
@@ -832,14 +832,14 @@ function S.Create()
     P.SetPaletteFill(railTint,C.railTint)
     P.PaneEdge(nav,"RIGHT")
     local sections={{"friend","Friends","friends"},{"blacklist","Blacklist","blacklist"},{"encounters","Encounters","encounters"},{"settings","Settings","settings"}}
-    table.insert(sections,3,{"guildBlacklist","Guild Blacklist","blacklist","Guild\nBlacklist"})
+    table.insert(sections,3,{"guildBlacklist","Guild Blacklist","guildBlacklist","Guild\nBlacklist"})
     for i,item in ipairs(sections) do
         local button=P.Button(nav,L(item[2]),140,38,function() S.SetSection(item[1]) end,"nav")
         button.caption=item[2]; button.compactCaption=item[4]
         button.icon=P.Glyph(button,item[3],22,C.muted); button.index=i
         S.nav[item[1]]=button
     end
-    local list=CreateFrame("Frame",nil,w); S.list=list; list:SetPoint("TOPLEFT",D.wideNavWidth,-D.headerHeight); list:SetSize(D.windowWidth-D.wideNavWidth-D.wideDetailWidth,D.paneHeight); P.Paint(list,C.panel)
+    local list=CreateFrame("Frame",nil,w); S.list=list; list:SetPoint("TOPLEFT",D.frameInset+D.wideNavWidth,-D.headerHeight); list:SetSize(D.windowWidth-2*D.frameInset-D.wideNavWidth-D.wideDetailWidth,D.paneHeight); P.Paint(list,C.panel)
     S.rosterHeader=P.PageHeader(list,65)
     S.pageTitle=placeLabel(list,"Friends",24,-23,"page",C.text)
     S.count=P.Label(list,"","small",C.muted); S.count:SetHeight(34); S.count:SetJustifyV("MIDDLE"); S.count:SetWordWrap(false)
@@ -925,7 +925,7 @@ function S.Create()
     list:EnableMouseWheel(true); list:SetScript("OnMouseWheel",function(_, delta) if not rosterPointerBlocked() then S.offset=S.offset-delta; S.Refresh() end end)
     S.footer=placeLabel(w,"",24,-689,"meta",C.muted)
     createBatchRefreshControls(w,list)
-    local details=CreateFrame("Frame",nil,w); S.details=details; details:SetPoint("TOPLEFT",D.windowWidth-D.wideDetailWidth,-D.headerHeight); details:SetSize(D.wideDetailWidth,D.paneHeight); S.detailsPaper=P.Material(details,"Paper"); S.blacklistDetailsBackground=P.Paint(details,C.raised)
+    local details=CreateFrame("Frame",nil,w); S.details=details; details:SetPoint("TOPLEFT",D.windowWidth-D.frameInset-D.wideDetailWidth,-D.headerHeight); details:SetSize(D.wideDetailWidth,D.paneHeight); S.detailsPaper=P.Material(details,"Paper"); S.blacklistDetailsBackground=P.Paint(details,C.raised)
     S.blacklistDetailsBackground:Hide(); P.PaneEdge(details,"LEFT")
     S.backButton=P.Button(details,L("Back"),90,32,function() S.compactDetail=false; if S.savedOutside then S.revealSaved=false; S.savedOutside=false; S.Select(nil) else S.Refresh() end end)
     P.ButtonIcon(S.backButton,"back"); S.backButton:Hide()
