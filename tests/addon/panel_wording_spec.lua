@@ -250,8 +250,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local ari=friend(p,"Al Bo")
     S.Select(ari); S.rows[1].deleteButton:Click()
     check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Al Bo ?" or "Delete Al Bo?"),locale.." Friends title: "..S.deleteHeading:GetText())
-    check(S.deleteMessage:GetText()==(fr and "Retire cet ami de votre liste." or "Removes this friend from your list."),locale.." Friends body")
-    check(S.deleteConfirm.label:GetText()==(fr and "Supprimer l'entrée" or "Delete entry"),locale.." Friends button")
+    check(S.deleteMessage:GetText()==(fr and "Retiré de votre liste d'amis." or "Removed from your friends list."),locale.." Friends body")
+    check(S.deleteConfirm.label:GetText()==(fr and "Supprimer" or "Delete"),locale.." Friends button")
     check(S.deleteHeading:GetHeight()==24 and S.deleteDialog:GetHeight()==160,locale.." a short title keeps the one-line dialog")
     local oneLine=S.deleteDialog:GetHeight()
     S.deleteCancel:Click()
@@ -268,9 +268,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
     A.refresh(); S.Refresh()
     S.rows[1].deleteButton:Click()
     check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Bo Blocked ?" or "Delete Bo Blocked?"),locale.." Personal title")
-    check(S.deleteMessage:GetText()==(fr and "Retire cette entrée de votre liste noire personnelle. Ses rencontres passées restent dans Rencontres jusqu'à 30 jours, sans les motifs."
-        or "Removes this entry from your Personal Blacklist. Its past encounters stay in Encounters for up to 30 days, without reasons."),locale.." Personal body")
-    check(S.deleteConfirm.label:GetText()==(fr and "Supprimer l'entrée" or "Delete entry"),locale.." Personal button")
+    check(S.deleteMessage:GetText()==(fr and "Ses rencontres restent 30 jours." or "Its encounters stay for 30 days."),locale.." Personal body")
+    check(S.deleteConfirm.label:GetText()==(fr and "Supprimer" or "Delete"),locale.." Personal button")
     check(S.deleteConfirm:GetWidth()>=S.deleteConfirm.label:GetStringWidth()+32 and S.deleteConfirm:IsShown(),locale.." the confirm button fits its label")
     S.deleteCancel:Click()
 end
@@ -283,9 +282,8 @@ do
     S.Select(ari); S.rows[1].deleteButton:Click()
     check(S.deleteHeading:GetText():find("Ab||r Cd||c",1,true),"a Friends name escapes its pipes in the title: "..S.deleteHeading:GetText())
     S.deleteCancel:Click()
-    S.deleteConfirm.label.GetStringWidth=function() return 10 end
     S.rows[1].deleteButton:Click()
-    check(S.deleteConfirm:GetWidth()==100,"a short confirm label keeps the 100 wide floor: "..S.deleteConfirm:GetWidth())
+    check(S.deleteConfirm:GetWidth()==math.max(100,math.ceil(S.deleteConfirm.label:GetUnboundedStringWidth())+32),"the confirm width is its label + 32 with a 100 floor: "..S.deleteConfirm:GetWidth())
     S.deleteCancel:Click()
     e.C_ClassColor={GetClassColor=function() return {r=.3333,g=.6666,b=.7999} end}
     S.SetSection("blacklist")
@@ -303,6 +301,21 @@ do
     check(S.deleteHeading:GetText()=="Could not delete entry" and S.deleteMessage:GetText()=="Bo Blocked","the error state names the entry")
     check(select(2,S.deleteMessage:GetFont())==22,"the error state body uses the record role: "..tostring(select(2,S.deleteMessage:GetFont())))
     check(colored(S.deleteMessage,{.3333,.6666,.7999}),"the error state body keeps the class color")
+    check(S.deleteCancel.label:GetText()=="Close" and not S.deleteConfirm:IsShown(),"the error state button reads Close, Delete is hidden")
+    S.deleteCancel:Click()
+    p.db.skipDeleteConfirmation=false
+    S.rows[1].deleteButton:Click()
+    check(S.deleteCancel.label:GetText()=="Cancel" and S.deleteConfirm:IsShown(),"the next normal open reads Cancel with Delete shown")
+    S.deleteCancel:Click()
+    local fp=setup("frFR")
+    local FS=fp.Shell
+    FS.Select(friend(fp,"Al Bo")); fp.db.skipDeleteConfirmation=true
+    fp.manual.delete=function() return false,"Record changed." end
+    FS.rows[1].deleteButton:Click()
+    check(FS.deleteCancel.label:GetText()=="Fermer","the French error state button reads Fermer")
+    FS.deleteCancel:Click(); fp.db.skipDeleteConfirmation=false
+    FS.rows[1].deleteButton:Click()
+    check(FS.deleteCancel.label:GetText()=="Annuler","the French normal open reads Annuler")
 end
 
 -- Copy dialog hint.
@@ -320,7 +333,7 @@ do
         end
     end
     local close=closeOf(S.copyDialog)
-    check(close~=nil and close:GetHeight()==30,"copy dialog Close button found")
+    check(close~=nil and close:GetHeight()==32,"copy dialog Close button found")
     local function gap(dialog,hintLabel)
         local hintBottom=-hintLabel.points[1][3]+hintLabel:GetStringHeight()
         local closeTop=dialog:GetHeight()-close.points[1][3]-close:GetHeight()
@@ -336,12 +349,16 @@ do
     local oneLine=hint:GetStringHeight()
     hint.GetStringHeight=function() return oneLine*2 end
     S.copyDialog:Show()
-    check(S.copyDialog:GetHeight()==165+oneLine*2,"a two-line hint grows the dialog: "..S.copyDialog:GetHeight())
+    check(S.copyDialog:GetHeight()==167+oneLine*2,"a two-line hint grows the dialog: "..S.copyDialog:GetHeight())
     check(gap(S.copyDialog,hint)>=12,"a two-line hint stays above Close")
+    S.copyDialog:Hide()
+    hint.GetStringHeight=function() return 10 end
+    S.copyDialog:Show()
+    check(S.copyDialog:GetHeight()==184,"a short hint keeps the 184 floor: "..S.copyDialog:GetHeight())
     S.copyDialog:Hide()
     hint.GetStringHeight=function() return 26.4 end
     S.copyDialog:Show()
-    check(S.copyDialog:GetHeight()==165+27,"a fractional hint height rounds up to whole pixels: "..S.copyDialog:GetHeight())
+    check(S.copyDialog:GetHeight()==167+27,"a fractional hint height rounds up to whole pixels: "..S.copyDialog:GetHeight())
     S.copyDialog:Hide()
     local fr=select(1,setup("frFR"))
     check(fr.L("The name is selected. Copy it with your system shortcut.")=="Le nom est sélectionné. Copiez-le avec le raccourci de votre système.","French copy hint")
