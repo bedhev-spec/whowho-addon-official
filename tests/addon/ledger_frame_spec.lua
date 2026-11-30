@@ -8,7 +8,7 @@ local function check(cond,msg)
 end
 local function slices(t) return table.concat(t,",") end
 
-local p,s,e=H.fresh(root,nil,{1292,800},{region=3,time=100})
+local p,s,e=H.fresh(root,nil,{1284,800},{region=3,time=100})
 s:event("ADDON_LOADED","WhoWho"); p.Toggle()
 local S,D=p.Shell,p.LayoutMetrics
 local rim,case
@@ -20,29 +20,30 @@ check(rim and slices(rim.sliceMargins)=="20,20,20,20","window rim is a 20 px nin
 check(case and slices(case.sliceMargins)=="16,72,16,40","window case slices at 16,72,16,40")
 
 local function left(widget) local _,x=widget:GetPoint(); return x end
-check(D.frameInset==10,"body inset is 10 px")
--- Wide, intermediate and compact: the window is viewport-24 wide (max 1268).
-local expectedMode={[1268]="wide",[1030]="intermediate",[700]="compact"}
-for _,viewport in ipairs({{1292,800},{1054,800},{724,800}}) do
+local I=D.frameInset
+check(I==6,"body is flush with the 6 px rim edge")
+-- Wide, intermediate and compact: the window is viewport-24 wide (max 1260).
+local expectedMode={[1260]="wide",[1030]="intermediate",[700]="compact"}
+for _,viewport in ipairs({{1284,800},{1054,800},{724,800}}) do
     local q,t=H.fresh(root,nil,viewport,{region=3,time=100})
     t:event("ADDON_LOADED","WhoWho"); q.Toggle()
     local X=q.Shell
     local w,nav=X.window:GetWidth(),X.navFrame:GetWidth()
     local tag=" at "..w
     check(X.layoutMode==expectedMode[w],"layout mode"..tag)
-    check(left(X.navFrame)==10,"nav sits 10 px inside the frame"..tag)
-    check(left(X.list)==10+nav,"list follows the inset nav"..tag)
+    check(left(X.navFrame)==I,"nav sits flush inside the frame"..tag)
+    check(left(X.list)==I+nav,"list follows the inset nav"..tag)
     local compact=X.layoutMode=="compact"
-    check(left(X.details)+X.details:GetWidth()==w-10,"details end 10 px before the right edge"..tag)
-    check(compact==(left(X.details)==10+nav),"details overlay the list only when compact"..tag)
-    if compact then check(left(X.list)+X.list:GetWidth()==w-10,"compact list ends at the inset"..tag) end
+    check(left(X.details)+X.details:GetWidth()==w-I,"details end flush with the rim before the right edge"..tag)
+    check(compact==(left(X.details)==I+nav),"details overlay the list only when compact"..tag)
+    if compact then check(left(X.list)+X.list:GetWidth()==w-I,"compact list ends at the inset"..tag) end
     for _,pane in ipairs({X.settings,X.encounters}) do
-        check(left(pane)==10+nav and left(pane)+pane:GetWidth()==w-10,"settings and encounters panes are inset"..tag)
+        check(left(pane)==I+nav and left(pane)+pane:GetWidth()==w-I,"settings and encounters panes are inset"..tag)
     end
 end
 
--- Breakpoints sit 20 px above the old 940/1120 so panes keep their widths: window width -> mode, nav width, list width.
-for _,case in ipairs({{959,"compact",80,859},{960,"intermediate",80,560},{1139,"intermediate",80,739},{1140,"wide",184,558}}) do
+-- Breakpoints sit 12 px above the old 940/1120 so panes keep their widths: window width -> mode, nav width, list width.
+for _,case in ipairs({{951,"compact",80,859},{952,"intermediate",80,560},{1131,"intermediate",80,739},{1132,"wide",184,558}}) do
     local width,mode,nav,list=case[1],case[2],case[3],case[4]
     local q,t=H.fresh(root,nil,{width+24,800},{region=3,time=100})
     t:event("ADDON_LOADED","WhoWho"); q.Toggle()
@@ -50,6 +51,14 @@ for _,case in ipairs({{959,"compact",80,859},{960,"intermediate",80,560},{1139,"
     local tag=" at window "..width
     check(X.window:GetWidth()==width and X.layoutMode==mode,"layout mode "..mode..tag)
     check(X.navFrame:GetWidth()==nav and X.list:GetWidth()==list,"nav "..nav.." and list "..list..tag)
+end
+
+-- The scale ceiling follows the minimum window width: (viewport-24)/minimumWidth on a narrow, tall screen.
+do
+    local q,t=H.fresh(root,nil,{724,1200},{region=3,time=100})
+    t:event("ADDON_LOADED","WhoWho")
+    local _,high=q.ScaleLimits()
+    check(math.abs(high-(724-24)/D.minimumWidth)<1e-9 and D.minimumWidth==472,"scale ceiling uses the minimum window width")
 end
 
 local function coord(name)

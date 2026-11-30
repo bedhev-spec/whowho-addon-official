@@ -38,11 +38,11 @@ section("classes", {
 })
 section("friends", {
     {"friend.hello-stranger", "friend/hello-stranger", "Hello, Stranger!", "Add your first friend.", "friendCount", nil, 1},
-    {"friend.small-world", "friend/small-world", "Small World", "Meet a friend again in another zone.", nil, nil, 1, "friendZones"},
-    {"friend.fellowship", "friend/fellowship", "The Fellowship", "Form a full group of friends.", nil, nil, 1, "groupRoster"},
+    {"friend.small-world", "friend/small-world", "Small World", "Meet a friend again in another zone.", "friendMoved", nil, 1},
+    {"friend.fellowship", "friend/fellowship", "The Fellowship", "Form a full group of friends.", "once", "friendGroup", 1},
     {"friend.booked-solid", "friend/booked-solid", "Booked Solid", "Have 25 friends.", "friendCount", nil, 25},
-    {"friend.around-azeroth", "friend/around-azeroth", "Around Azeroth", "Meet friends in 5 different zones.", nil, nil, 5, "friendZones"},
-    {"friend.what-are-the-odds", "friend/what-are-the-odds", "What Are the Odds?", "Meet the same friend in three zones in one day.", nil, nil, 1, "friendZones"},
+    {"friend.around-azeroth", "friend/around-azeroth", "Around Azeroth", "Meet friends in 5 different zones.", "friendZone", nil, 5},
+    {"friend.what-are-the-odds", "friend/what-are-the-odds", "What Are the Odds?", "Meet the same friend in three zones on the same calendar day.", "friendDay", nil, 1},
     {"friend.tank", "friend/tank", "Decoy for Rent", "Have a Tank friend.", "friendRole", "TANK", 1},
     {"friend.healer", "friend/heal", "Never Sick Again", "Have a Healer friend.", "friendRole", "HEALER", 1},
     {"friend.dps", "friend/dps", "Pulls Before the Tank", "Have a DPS friend.", "friendRole", "DAMAGER", 1},
@@ -57,6 +57,6 @@ section("blacklist", {
     {"blacklist.most-wanted", "blacklist/around-azeroth", "Most Wanted", "See, target or hover Guild Blacklist players in 5 different zones.", "zone", "guild", 5},
     {"blacklist.nothing-personal", "blacklist/nothing-personal", "Nothing Personal", "Duel a blacklisted player.", nil, nil, 1, "duels"},
     {"blacklist.forgive", "blacklist/forgive-and-forget", "Forgive and Forget", "Remove a player from your Blacklist.", "once", "blacklistRemoved", 1},
-    {"blacklist.complicated", "blacklist/non-eternal-friendship", "It's Complicated", "Blacklist a former friend.", nil, nil, 1, "history"},
-    {"blacklist.fool-me-twice", "blacklist/unforgiveness", "Fool Me Twice", "Blacklist again a player you had removed.", nil, nil, 1, "history"},
+    {"blacklist.complicated", "blacklist/non-eternal-friendship", "It's Complicated", "Blacklist a former friend.", "formerFriend", nil, 1},
+    {"blacklist.fool-me-twice", "blacklist/unforgiveness", "Fool Me Twice", "Blacklist again a player you had removed.", "blacklistedAgain", nil, 1},
 })
