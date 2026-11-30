@@ -65,8 +65,8 @@ for index,entry in ipairs(buttons) do
     check(button:GetHeight()==32,"button "..index.." is 32 px high")
     check(button.scripts.OnClick~=nil,"button "..index.." is clickable")
     -- The caption plus 16 px on each side, never below the caller's minimum; the banner button also fits its other caption.
-    -- Refresh rosters keeps its own width rule until its icon button lands.
-    if button==S.refreshButton then check(button:GetWidth()==math.max(128,math.ceil(button.label:GetUnboundedStringWidth())+42),"refresh keeps its own width")
+    -- Refresh rosters is a 32 px square icon button.
+    if button==S.refreshButton then check(button:GetWidth()==32,"refresh is a 32 px square")
     elseif button==S.testBannerButton then
         -- It is sized for the wider of its two captions.
         local label,current,widest=button.label,button.label:GetText(),0
@@ -272,11 +272,11 @@ do
     -- The confirm label follows the list; open it for the saved friend.
     FS.rows[1].deleteButton:Click()
     local confirm,cancel=FS.deleteConfirm,FS.deleteCancel
-    local want=math.ceil(confirm.label:GetUnboundedStringWidth())+32
+    local want=math.ceil(confirm.label:GetUnboundedStringWidth())+32+16+7 -- trash icon group
     check(confirm.label:GetText()=="Supprimer",
         "French Delete shows the localized label, got "..tostring(confirm.label:GetText()))
     check(confirm:GetWidth()>=100 and confirm:GetWidth()==math.max(100,want) and confirm:GetWidth()>100,
-        "French Delete grows past its 100 px minimum to label + 32, got "..confirm:GetWidth())
+        "French Delete grows past its 100 px minimum to icon + label + 32, got "..confirm:GetWidth())
     local _,cancelOffset=cancel:GetPoint()
     check(cancelOffset==-(confirm:GetWidth()+12)/2,"French Cancel is anchored clear of the wider Delete")
     local _,confirmX=confirm:GetPoint()

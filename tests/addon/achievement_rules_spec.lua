@@ -204,10 +204,10 @@ check(key(ZONE_P,fact("encounter",{zone=12,near=true}))==nil,"non-text zone give
 for _,row in ipairs(C.list) do
     if row.rule then
         local kinds={}
-        for kind in pairs({roster=1,encounter=1,load=1,testBanner=1,testSound=1,palette=1,blacklistRemoved=1,other=1}) do
+        for kind in pairs({roster=1,encounter=1,load=1,testBanner=1,testSound=1,palette=1,blacklistRemoved=1,friendGroup=1,friendSeen=1,other=1}) do
             if R.listens(row,kind) then kinds[#kinds+1]=kind end
         end
-        local want=(R.rules[row.rule].measure and "roster") or (row.rule=="once" and row.arg) or "encounter"
+        local want=(R.rules[row.rule].measure and "roster") or (row.rule=="once" and row.arg) or (R.rules[row.rule].kinds.friendSeen and "friendSeen") or "encounter"
         check(#kinds==1 and kinds[1]==want,row.id.." listens only to "..want)
     end
 end

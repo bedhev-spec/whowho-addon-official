@@ -13,7 +13,7 @@ do
     spot(s,list[2])
     s:tick(.25)
     s:tick(.4)
-    check(live.more:GetText()=="+1 more" and live.character:GetText()=="First Person" and sounds()==1,
+    check(live.more:GetText()=="+1 other nearby" and live.character:GetText()=="First Person" and sounds()==1,
         "a match spotted after the shown player is gone joins the banner")
     s:tick(9)
     check(not shown(live) and sounds()==1,"the joined player never gets a banner of its own")
@@ -36,12 +36,12 @@ do
     spot(s,list[2])
     s:tick(.25)
     s:tick(.4)
-    check(live.more:GetText()=="+1 more" and sounds()==1,"a match spotted while still fully visible joins")
+    check(live.more:GetText()=="+1 other nearby" and sounds()==1,"a match spotted while still fully visible joins")
     -- The join restarts the hold; fade starts 8 s after it.
     s:tick(7.75)
     spot(s,list[3])
     s:tick(.25)
-    check(live.more:GetText()=="+1 more" and shown(live) and sounds()==1,"a match spotted once fading starts waits")
+    check(live.more:GetText()=="+1 other nearby" and shown(live) and sounds()==1,"a match spotted once fading starts waits")
     s:tick(1)
     check(shown(live) and live.character:GetText()=="Third Person" and not live.more:IsShown() and sounds()==2,
         "a match that missed the visible window gets its own banner")
@@ -57,7 +57,7 @@ do
     end
     s:tick(.25)
     s:tick(.4)
-    check(live.more:GetText()=="+8 more" and sounds()==1,"joins stop at the pending limit")
+    check(live.more:GetText()=="+8 others nearby" and sounds()==1,"joins stop at the pending limit")
     s:tick(9)
     check(shown(live) and live.character:GetText()==list[10].fullName and not live.more:IsShown() and sounds()==2,
         "a match past the limit gets its own banner afterwards")
@@ -82,7 +82,7 @@ do
     s:tick(.25)
     check(not live.more:IsShown(),"a roster join waits for the staged paint check")
     s:tick(.18)
-    check(live.more:GetText()=="+1 more" and sounds==1,"a roster join counts after the staged paint check")
+    check(live.more:GetText()=="+1 other nearby" and sounds==1,"a roster join counts after the staged paint check")
     size=1
     s:set("party1",nil)
     s:event("GROUP_ROSTER_UPDATE")
@@ -92,7 +92,7 @@ do
     s:event("GROUP_ROSTER_UPDATE")
     s:tick(.25)
     s:tick(.4)
-    check(live.more:GetText()=="+1 more" and sounds==1,"a counted player who rejoins is not counted twice")
+    check(live.more:GetText()=="+1 other nearby" and sounds==1,"a counted player who rejoins is not counted twice")
     s:tick(10)
     check(shown(live) and live.character:GetText()=="Party Person" and not live.more:IsShown() and sounds==2,
         "a counted player who rejoins later gets a banner of their own")
@@ -209,7 +209,7 @@ do
     spot(s,second)
     s:tick(.25)
     s:tick(.4)
-    check(live.more:GetText()=="+1 more" and sounds==1,
+    check(live.more:GetText()=="+1 other nearby" and sounds==1,
         "a match joins a personal banner while guild membership is unsettled")
 end
 
@@ -224,13 +224,13 @@ do
     spot(s,list[3])
     s:tick(.25)
     s:tick(.4)
-    check(live.more:GetText()=="+2 more" and sounds()==1,"matches at +3 s and +7.5 s join")
+    check(live.more:GetText()=="+2 others nearby" and sounds()==1,"matches at +3 s and +7.5 s join")
     s:tick(.85)
     spot(s,list[4])
     s:tick(.25)
-    check(live.more:GetText()=="+2 more" and sounds()==1,"a match after the first eight seconds does not join")
+    check(live.more:GetText()=="+2 others nearby" and sounds()==1,"a match after the first eight seconds does not join")
     s:tick(6)
-    check(live.character:GetText()=="First Person" and live.more:GetText()=="+2 more",
+    check(live.character:GetText()=="First Person" and live.more:GetText()=="+2 others nearby",
         "the last join keeps the banner for a full hold")
     s:tick(1.25)
     check(shown(live) and live.character:GetText()=="Fourth Person" and not live.more:IsShown() and sounds()==2,
@@ -263,18 +263,18 @@ do
     check(not live.moving and position and position.x==198 and position.y==-140,
         "releasing a live drag saves the same center-relative position as the test banner")
     local _,_,_,liveX,liveY=live:GetPoint()
-    check(liveX==79 and liveY==-140,"the dragged live banner settles at the clamped position")
+    check(liveX==63.5 and liveY==-140,"the dragged live banner settles at the clamped position")
     s:tick(9)
     check(not shown(live) and live.EnableMouseArgs[1]==false,"a hidden live banner releases the mouse")
     p.BlacklistBanner.toggleTest()
     local test=e.WhowhoBlacklistTestBanner
     local _,_,_,testX,testY=test:GetPoint()
-    check(shown(test) and testX==79 and testY==-140,"the test banner opens where the live banner was dropped")
+    check(shown(test) and testX==63.5 and testY==-140,"the test banner opens where the live banner was dropped")
     p.BlacklistBanner.hideTest()
     s:set("target",nil,nil,true)
     s:set("target","Second Person","second",true)
     local _,_,_,againX,againY=live:GetPoint()
-    check(shown(live) and againX==79 and againY==-140,"a new live banner keeps the saved position")
+    check(shown(live) and againX==63.5 and againY==-140,"a new live banner keeps the saved position")
 
     p,s,e,live,control=setup()
     control(true)
@@ -319,7 +319,7 @@ do
     s:tick(.25)
     s:tick(.4)
     local after={live:GetPoint()}
-    check(live.moving and live.more:GetText()=="+1 more" and after[4]==30 and after[5]==-20,
+    check(live.moving and live.more:GetText()=="+1 other nearby" and after[4]==30 and after[5]==-20,
         "a +N more repaint does not move the banner under the pointer")
     s:fire(live,"OnDragStop")
     check(not live.moving and p.db.bannerPosition.x==198,"the drag still saves after a repaint")
@@ -456,7 +456,7 @@ do
         s:set("mouseover","Second Person","second",true)
         for _=1,6 do s:tick(.25) end
         local live=e.WhowhoBlacklistLiveBanner
-        check(live.more:GetText()=="+1 more" and count==1,"setup: the second player is counted on the first banner")
+        check(live.more:GetText()=="+1 other nearby" and count==1,"setup: the second player is counted on the first banner")
         s:tick(1)
         return {p=p,s=s,e=e,A=A,live=live,first=first,second=second,rows=rows,
             sounds=function() return count end}
@@ -536,7 +536,7 @@ do
         s:event("GROUP_ROSTER_UPDATE")
         for _=1,4 do s:tick(.25) end
         local live=e.WhowhoBlacklistLiveBanner
-        check(sounds==2 and live.more:GetText()=="+1 more","setup: a grouped player joins through the bypass")
+        check(sounds==2 and live.more:GetText()=="+1 other nearby","setup: a grouped player joins through the bypass")
         assert(A.delete(A.store.get(first.id)))
         s:tick(.25)
         check(sounds==2 and not shown(live),"the earlier banner's cooldown still holds the freed player back")

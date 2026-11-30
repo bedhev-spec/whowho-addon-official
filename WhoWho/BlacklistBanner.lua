@@ -6,9 +6,12 @@ P.BlacklistBanner=B
 local margin=8
 local holdSeconds, fadeSeconds=8,.5
 local minOpacity, maxOpacity, defaultOpacity=50,100,72
-local bannerMargins={16,10,8,8}
+local bannerMargins={20,20,20,20}
 local sampleName, sampleReasons="Chromie", "Griefing · Ninja looting"
-local sampleSwapAt, transitionTime, pulseZoom=2,.36,.10
+local sampleSwapAt, transitionTime, pulseZoom=2,.36,.15
+-- Resting size is 110 % of the 310 px layout; the content frame is scaled, the input frame has the final size.
+local restScale, maxWidth=1.1,341
+B.maxWidth=maxWidth
 local factionSample={Alliance="Warchief Thrall",Horde="Anduin Wrynn"}
 local live, livePaint, test, dragging, openingTest
 local banners=setmetatable({}, {__mode="k"})
@@ -21,24 +24,8 @@ local function finite(value)
     return type(value)=="number" and value==value and math.abs(value)<math.huge
 end
 
-local function bannerMaterial(frame,name,layer)
-    local texture=P.Material(frame,name,bannerMargins,layer)
-    P.TintMaterial(texture,C.teal)
-    return texture
-end
-
 local function applyOpacity(frame,value)
-    local legacy=value==defaultOpacity
-    frame.backing:SetShown(legacy)
-    if not legacy and not frame.interior then
-        frame.interior=bannerMaterial(frame.content,"BannerInterior")
-        frame.rim=bannerMaterial(frame.content,"BannerRim","BORDER")
-    end
-    if frame.interior then
-        frame.interior:SetAlpha(value/100)
-        frame.interior:SetShown(not legacy)
-        frame.rim:SetShown(not legacy)
-    end
+    frame.interior:SetAlpha(value/100)
     local shadowed=value<defaultOpacity
     if frame.shadowed~=shadowed then
         frame.shadowed=shadowed
@@ -68,9 +55,11 @@ function B.savedPosition(value)
     end
 end
 
--- Both native banners and the Settings sample reserve real, wrapped text boxes.
+-- Both native banners and the Settings sample reserve real, wrapped text boxes. width is the final on-screen width.
 local function sizeBanner(frame,width,owns)
-    local textWidth=math.max(1,width-32)
+    local layoutWidth=width*10/11
+    -- 20 px rim plus a 4 px gap on each side.
+    local textWidth=math.max(1,layoutWidth-48)
     frame.character:SetWidth(textWidth)
     frame.reasons:SetWidth(textWidth)
     local nameHeight=math.ceil(frame.character:GetStringHeight())
@@ -86,25 +75,26 @@ local function sizeBanner(frame,width,owns)
         textHeight=textHeight+frame.groupProgress*(6+moreHeight)
     end
     local height=math.max(80,24+textHeight)
-    frame:SetSize(width,height)
+    local shownHeight=height*11/10
+    frame:SetSize(width,shownHeight)
     if owns and not owns() then return end
-    if frame.content~=frame then frame.content:SetSize(width,height) end
+    frame.content:SetSize(layoutWidth,height)
     if owns and not owns() then return end
     frame.character:ClearAllPoints()
     frame.character:SetPoint("TOP",frame.content,"TOP",0,-(height-textHeight)/2)
-    return height
+    return shownHeight
 end
 
 local function arrange(frame,owns)
     local width,height=UIParent:GetWidth(),UIParent:GetHeight()
     if not finite(width) or not finite(height) or width<=0 or height<=0 or owns and not owns() then return end
-    local bannerWidth=math.max(1,math.min(310,width-margin*2))
+    local bannerWidth=math.max(1,math.min(maxWidth,width-margin*2))
     local measuredHeight=sizeBanner(frame,bannerWidth,owns)
     if not measuredHeight or owns and not owns() then return end
     local bannerHeight=math.max(1,math.min(height-margin*2,measuredHeight))
     frame:SetHeight(bannerHeight)
     if owns and not owns() then return end
-    frame.content:SetHeight(bannerHeight)
+    frame.content:SetHeight(bannerHeight*10/11)
     if owns and not owns() then return end
     local maxX=math.max(0,(width-bannerWidth)*.5-margin)
     local maxY=math.max(0,(height-bannerHeight)*.5-margin)
@@ -151,7 +141,7 @@ local function startDrag(frame)
     if dragging and dragging~=frame and not dragging:IsVisible() then stopDrag(dragging,false) end
     if dragging or not dragAllowed() or not pcall(frame.StartMoving,frame) then return end
     dragging=frame
-    if frame.transition then frame.content:SetScale(1) end
+    if frame.transition then frame.content:SetScale(restScale) end
 end
 
 local function testChanged()
@@ -161,7 +151,7 @@ end
 
 local function resetTransition(frame)
     frame.transition=nil
-    frame.content:SetScale(1)
+    frame.content:SetScale(restScale)
 end
 
 local function testHidden(frame)
@@ -187,7 +177,7 @@ end
 
 local function applyPulse(frame,progress)
     local zoom=math.min(pulseZoom,(frame.pulseLimit or 1)-1)
-    frame.content:SetScale(1+zoom*math.sin(math.pi*progress))
+    frame.content:SetScale(restScale*(1+zoom*math.sin(math.pi*progress)))
 end
 
 local function advanceTransition(frame,elapsed,stillOwns)
@@ -203,7 +193,7 @@ local function advanceTransition(frame,elapsed,stillOwns)
     local eased=progress*progress*(3-2*progress)
     local newText=change.paintedCount~=count
     if newText then
-        frame.more:SetText(P.L("+%d more"):format(count))
+        frame.more:SetText(P.L(count==1 and "+%d other nearby" or "+%d others nearby"):format(count))
         if not owns() then return end
     end
     if frame.groupProgress~=1 then
@@ -299,16 +289,17 @@ local function installLiveMouse(frame)
 end
 
 local function styleBanner(frame,allowGroup)
-    local content=frame
-    if allowGroup then
-        content=CreateFrame("Frame",nil,frame)
-        content:SetPoint("CENTER",frame,"CENTER")
-    end
+    local content=CreateFrame("Frame",nil,frame)
+    content:SetPoint("CENTER",frame,"CENTER")
+    content:SetScale(restScale)
     content:SetClipsChildren(true)
     frame.content=content
-    frame.backing=bannerMaterial(content,"Banner")
+    -- The window's bronze rim over a palette-tinted interior; only the interior follows the opacity setting.
+    frame.interior=P.Material(content,"BannerInterior",bannerMargins)
+    P.TintMaterial(frame.interior,C.teal)
+    frame.rim=P.Material(content,"RimThin",bannerMargins,"BORDER")
     frame.character=P.Label(content,"","record",C.text)
-    frame.reasons=P.Label(content,"","body",C.gold)
+    frame.reasons=P.Label(content,"","body",C.muted)
     frame.labels={frame.character,frame.reasons}
     frame.reasons:SetPoint("TOP",frame.character,"BOTTOM",0,-6)
     if allowGroup then
