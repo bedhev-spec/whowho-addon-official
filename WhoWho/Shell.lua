@@ -567,7 +567,6 @@ local function createBatchRefreshControls(w,list)
         -- Icon-only: the name, help and countdown live in the tooltip.
         S.refreshButton=P.Button(list,"",32,32,function(button)
             if S.section~="friend" or not button:IsVisible() or rosterPointerBlocked() then return end
-            P.SetEnabled(button,false)
             supersededBatch=nil
             batch.run()
             S.Refresh()
