@@ -43,7 +43,7 @@ local existing={scale=1,minimapAngle=100}
 -- Existing save: one notice with the plan text and a primary button.
 local p,s,e=login{prefs=copy(existing)}
 check(shown(e),"existing save shows the notice")
-check(e.WhowhoPreviewDB.newLookNoticeSeen==nil or e.WhowhoPreviewDB.newLookNoticeSeen==false,"not seen until dismissed")
+check(e.WhowhoPreviewDB.newLookNoticeSeen==nil,"not seen until dismissed")
 local f=notice(e)
 check(texts(f)=="WhoWho has gained some personality|Have a look around the new design.","title and body text")
 local got=find(f,"Button","Got it")
@@ -106,5 +106,37 @@ local _,s9=login{prefs=copy(existing)}
 check(not waiting(s9),"no PLAYER_REGEN_ENABLED registration without a waiting notice")
 local _,s10=login{}
 check(not waiting(s10),"fresh install registers nothing")
+
+-- Frame shape, one Escape registration, parent hide is not a dismissal.
+local p11,_,e11=login{prefs=copy(existing)}
+local f11=notice(e11)
+check(f11:GetWidth()==380 and f11:GetHeight()==190,"frame size 380x190")
+check(f11.strata=="DIALOG","DIALOG strata")
+check(f11.EnableMouseArgs and f11.EnableMouseArgs[1]==true,"frame takes mouse clicks")
+local n=0
+for _,name in ipairs(e11.UISpecialFrames) do if name=="WhowhoPreviewNewLookNotice" then n=n+1 end end
+check(n==1,"UISpecialFrames holds the frame exactly once")
+f11.scripts.OnHide(f11)
+check(f11:IsShown() and p11.db.newLookNoticeSeen==nil,"a parent hide (frame still shown) does not set the flag")
+f11:Hide()
+check(p11.db.newLookNoticeSeen==true,"the frame's own hide sets the flag")
+
+-- Unreadable combat state keeps waiting.
+local _,s13,e13=H.fresh(root,copy(existing),nil,{region=3,time=1000})
+e13.InCombatLockdown=function() return nil end
+s13:event("ADDON_LOADED","WhoWho")
+check(notice(e13)==nil and waiting(s13),"unreadable combat state keeps waiting")
+
+-- A throwing build neither breaks P.Init nor leaves a half-built frame to show.
+local p14,s14,e14=H.fresh(root,copy(existing),nil,{region=3,time=1000})
+e14.InCombatLockdown=function() return false end
+local realCreate=e14.CreateFrame
+e14.CreateFrame=function(kind,name,...)
+    if name=="WhowhoPreviewNewLookNotice" then error("boom") end
+    return realCreate(kind,name,...)
+end
+s14:event("ADDON_LOADED","WhoWho")
+check(p14.initialized==true and p14.db.newLookNoticeSeen==nil,"a throwing notice does not break P.Init or set the flag")
+check(#e14.UISpecialFrames==0 or e14.UISpecialFrames[1]~="WhowhoPreviewNewLookNotice","no Escape entry for a failed build")
 
 print("RESULT new_look_notice "..count.." passed")

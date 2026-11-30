@@ -6,7 +6,6 @@ P.NewLookNotice = N
 local frame, waiter
 local function build()
     local f = CreateFrame("Frame", "WhowhoPreviewNewLookNotice", UIParent)
-    frame = f
     f:SetSize(380, 190); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetToplevel(true); f:EnableMouse(true)
     P.TintCaseMaterial(P.Material(f, "Case", {16, 72, 16, 40}))
     local rim = CreateFrame("Frame", nil, f); rim:SetAllPoints(f); rim:SetFrameLevel(f:GetFrameLevel() + 3)
@@ -20,8 +19,10 @@ local function build()
     local ok = P.Button(f, P.L("Got it"), 100, 34, function() f:Hide() end)
     ok:SetPoint("BOTTOMRIGHT", -28, 28); P.RoundButton(ok, true)
     -- Any way of closing the frame, Escape included, counts as seen.
-    f:SetScript("OnHide", function() P.db.newLookNoticeSeen = true end)
+    -- OnHide also fires when a parent hides (Alt+Z); only the frame's own hide counts.
+    f:SetScript("OnHide", function() if not f:IsShown() then P.db.newLookNoticeSeen = true end end)
     table.insert(UISpecialFrames, "WhowhoPreviewNewLookNotice")
+    frame = f
 end
 local function inCombat()
     return P.manual.nativeRead.read(InCombatLockdown) ~= false
