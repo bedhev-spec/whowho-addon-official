@@ -4,6 +4,7 @@ local S=dofile(root.."/tests/addon/encounter_support.lua")(root)
 local T,world=S.T,S.world
 local check=T.check
 local day=86400
+local CR=string.char(10)
 
 local function resize(c,available)
     c.pane:SetSize(available,608)
@@ -84,6 +85,7 @@ do
         local nameWidth=row.name:GetWidth()
         check(nameWidth>=87 and nameWidth<=157,"the name column stays within 87 to 157 px at "..px.." px")
         if px==830 then check(nameWidth==87,"the narrowest list gets the 87 px name column") end
+        if px==950 then check(nameWidth==131,"the name column grows 0.6 px per list px between 87 and 157, got "..nameWidth) end
         if px==1064 then check(nameWidth==157,"the widest list gets the 157 px name column") end
     end
     check(row.name:GetUnboundedStringWidth()>row.name:GetWidth(),"the long name does not fit its column")
@@ -138,21 +140,36 @@ do
     check(label:GetText()=="3 of 3","the wheel still pages forwards")
 end
 
--- A minute roll-over keeps a wide tooltip (it never quotes the age) but dismisses a stacked one.
-for _,stackedCase in ipairs({false,true}) do
+-- A minute roll-over dismisses a tooltip only when it quotes the old age (the Last seen text was clipped).
+for _,case in ipairs({{"wide name only",1064,false},{"wide clipped age",1064,true},
+    {"stacked name only",380,false},{"stacked clipped age",380,true}}) do
     local c=world({"Élodiemarguerite Pâlemontdurand"},{100},"Durotar")
     c.open()
-    resize(c,stackedCase and 380 or 1064)
+    resize(c,case[2])
     local row=c.rows()[1]
+    if case[3] then row.time.IsTruncated=function() return true end end
     c.e.GameTooltip:Hide()
     c.s:fire(row,"OnEnter")
-    check(c.e.GameTooltip:IsShown(),"the clipped name shows a tooltip")
+    check(c.e.GameTooltip:IsShown(),case[1]..": the clipped name shows a tooltip")
     local before=row.time:GetText()
     c.now=c.now+120
     c.pane:Refresh()
-    check(row.time:GetText()~=before,"the age text rolls over")
-    check(c.e.GameTooltip:IsShown()==not stackedCase,stackedCase and "a stacked tooltip quoting the age is dismissed"
-        or "a wide tooltip survives the roll-over")
+    check(row.time:GetText()~=before,case[1]..": the age text rolls over")
+    check(c.e.GameTooltip:IsShown()==not case[3],case[1]..(case[3] and ": the stale tooltip is dismissed" or ": the tooltip stays"))
+end
+
+-- Several clipped fields share one tooltip, one per line; a zone with a pipe is escaped like the cell.
+do
+    local c=world({"Élodiemarguerite Pâlemontdurand"},{100},"Dun|cffMorogh Wide Zone Name")
+    c.open()
+    resize(c,1064)
+    local row=c.rows()[1]
+    row.time.IsTruncated=function() return true end
+    row.zone.IsTruncated=function() return true end
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(c.e.GameTooltip:GetText()==row.name:GetText()..CR..row.time:GetText()..CR.."Dun||cffMorogh Wide Zone Name",
+        "name, age and zone join with new lines and the zone pipe is doubled")
 end
 
 -- A long fallback in the 96 px Last seen cell ellipsizes and shows its full text on hover.
@@ -189,11 +206,15 @@ do
     local row=c.rows()[1]
     check(row:GetHeight()==50 and row:GetWidth()==1064-48-385-16,"wide rows are 50 px high")
     check(x(row.faction)+row.faction:GetWidth()==row:GetWidth()-12,"the last wide column ends 12 px inside the row")
+    check(row.time:GetWidth()==96 and row.count:GetWidth()==44 and row.faction:GetWidth()==72,
+        "Last seen is 96 px, Count 44 px and Faction 72 px")
+    check(select(3,row:GetPoint())==-150,"wide rows start 30 px under the tab rule")
     local search=assert(c.find(function(f) return f.kind=="EditBox" end))
     check(search:GetWidth()==260,"the search field is 260 px wide")
     resize(c,829)
     row=c.rows()[1]
     check(row:GetHeight()==62 and row.count:GetWidth()==122,"stacked rows are 62 px high with a 122 px count")
+    check(select(3,row.time:GetPoint())==-32 and select(3,row.name:GetPoint())==-9,"the stacked detail line sits 32 px down, the name 9")
     -- Hover reads the detail line, not the hidden zone label.
     row.time.IsTruncated=function() return true end
     row.zone.IsTruncated=function() return false end

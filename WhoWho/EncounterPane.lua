@@ -288,8 +288,8 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
                 slot.faction:SetText(faction)
                 local time=seenText(slot,faction)
                 if slot.time:GetText()~=time then
-                    -- Only a tooltip that quotes the age goes stale.
-                    if stacked or clipped(slot.time,true) then P.HideTooltip(slot) end
+                    -- A tooltip that quotes the old age goes stale; a name-only one stays.
+                    if clipped(slot.time,true) then P.HideTooltip(slot) end
                     slot.time:SetText(time)
                 end
             end
