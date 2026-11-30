@@ -285,7 +285,7 @@ local function run(locale)
     local rims,thin=0,0
     for _,node in ipairs(s.nodes) do
         if node.texture==p.media.."LedgerRim.tga" then rims=rims+1; check(node:GetParent():GetParent()==S.window,tag.." the full rim belongs to the window") end
-        if node.texture==p.media.."LedgerRimThin.tga" then thin=thin+1 end
+        if node.texture==p.media.."LedgerRimThin.tga" and node:GetParent():GetParent():GetParent()==S.window then thin=thin+1 end -- the New Look notice wears one too
     end
     p.SetInterfaceColor("umber")
     for name,dialog in pairs({editor=c.form,delete=S.deleteDialog,copy=S.copyDialog}) do
