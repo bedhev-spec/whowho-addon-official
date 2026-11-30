@@ -201,7 +201,10 @@ function P.Init()
         local color=P.db.interfaceColor
         if color~=P.defaultInterfaceColor then facts[#facts+1]={kind="palette",region=region} end
         if A.store then facts[#facts+1]={kind="roster",region=region,store=A.store} end
-        -- Encounter facts of the stored ledger rows join here (milestone 3d).
+        local ledger=A.encounterLedger
+        if ledger and ledger.available() then
+            ledger.eachStored(region,function(fact) facts[#facts+1]=fact end)
+        end
         P.Achievements.reportAll(facts)
     end)
 end
