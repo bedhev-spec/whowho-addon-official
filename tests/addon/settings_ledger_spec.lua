@@ -83,17 +83,10 @@ do
     check(S.testSoundButton:GetWidth()==math.ceil(S.testSoundButton.label:GetUnboundedStringWidth())+32,"Test sound has no fixed minimum width")
 end
 
-local function scrollView(s,page)
-    for _,node in ipairs(s.nodes) do
-        if node.kind=="ScrollFrame" and node.scrollbar and node:GetParent()==page then return node end
-    end
-end
-
 do
     local _,s,S=setup()
     for _,tab in ipairs({"alerts","general"}) do
         S.settingsTabs[tab]:Click()
-        local page=S.settings.pages and S.settings.pages[tab]
         local view
         for _,node in ipairs(s.nodes) do
             if node.kind=="ScrollFrame" and node.scrollbar and node:IsVisible() then view=node end
@@ -106,6 +99,9 @@ do
         local limit=view:GetVerticalScrollRange()
         check(limit>0 and bar:IsShown(),tab.." scrollbar shows on overflow")
         local thumb=bar:GetThumbTexture()
+        check(bar:GetHeight()==view:GetHeight() and bar.SetMinMaxValuesArgs[1]==0 and bar.SetMinMaxValuesArgs[2]==limit
+            and bar.SetValueStepArgs[1]==1 and bar.SetObeyStepOnDragArgs[1]==true and thumb:GetHeight()==math.floor(thumb:GetHeight()),
+            tab.." scrollbar spans the view, ranges over the overflow and steps by 1")
         check(bar:GetWidth()==12 and thumb:GetWidth()==6 and thumb:GetHeight()>=12 and thumb:GetHeight()<view:GetHeight() and bar:GetValue()==0,
             tab.." scrollbar is a thin thumb sized to the visible share")
         view.scripts.OnMouseWheel(view,-1)
@@ -115,6 +111,66 @@ do
         S.settings:SetSize(900,3000); S.settings:Arrange(900)
         check(not bar:IsShown() and view:GetVerticalScroll()==0,tab.." scrollbar hides again and the page returns to the top")
     end
+end
+
+do
+    -- Client-like slider: SetMinMaxValues clamps the value and fires OnValueChanged on a change.
+    local _,s,S=setup()
+    S.settingsTabs.general:Click()
+    local view,bar
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="ScrollFrame" and node.scrollbar and node:IsVisible() then view=node end
+    end
+    bar=view.scrollbar
+    local raw=bar.SetMinMaxValues
+    bar.SetMinMaxValues=function(self,lo,hi)
+        raw(self,lo,hi)
+        local v=math.max(lo,math.min(hi,self:GetValue()))
+        if v~=self:GetValue() then self:SetValue(v) end
+    end
+    S.settings:SetSize(900,300); S.settings:Arrange(900)
+    local big=view:GetVerticalScrollRange()
+    for _=1,30 do view.scripts.OnMouseWheel(view,-1) end
+    check(view:GetVerticalScroll()==big and bar:GetValue()==big,"a long page scrolls to its end "..view:GetVerticalScroll().." "..bar:GetValue().." "..big)
+    S.settings:SetSize(900,3000); S.settings:Arrange(900)
+    check(view:GetVerticalScroll()==0 and bar:GetValue()==0,"a page that fits returns the view and the bar to the top")
+    S.settings:SetSize(900,300+math.floor(big/2)); S.settings:Arrange(900)
+    local small=view:GetVerticalScrollRange()
+    check(small>0 and small<big and view:GetVerticalScroll()==0 and bar:GetValue()==0,
+        "overflowing again with a smaller limit stays at the top, got view "..view:GetVerticalScroll().." bar "..bar:GetValue())
+    -- A stale bar value clamped by the new range must not scroll the view.
+    S.settings:SetSize(900,3000); S.settings:Arrange(900)
+    bar.value=big
+    S.settings:SetSize(900,300+math.floor(big/2)); S.settings:Arrange(900)
+    check(view:GetVerticalScroll()==0 and bar:GetValue()==0,"a clamped stale bar value does not scroll the view, got "..view:GetVerticalScroll())
+end
+
+do
+    -- Hover paints the box edge and leaving restores it.
+    local p,_,S=setup()
+    S.settingsTabs.general:Click()
+    local row=S.skipDeleteConfirmation
+    local same=function(a,b) for i=1,3 do if math.abs(a[i]-b[i])>1e-6 then return false end end return true end
+    check(same(row.box.edge.vertexColor,p.colors.controlBorder),"idle box edge is the control border")
+    row.scripts.OnEnter(row)
+    check(same(row.box.edge.vertexColor,p.colors.body),"hover paints the box edge")
+    row.scripts.OnLeave(row)
+    check(same(row.box.edge.vertexColor,p.colors.controlBorder),"leaving restores the box edge")
+    -- Box sits 14 from the right, clear of the heading.
+    local point={row.box:GetPoint(#row.box.points)}
+    check(point[1]=="TOPRIGHT" and point[4]==-14,"box is 14 from the row's right edge")
+    local heading=row.label
+    local hx=({heading:GetPoint(#heading.points)})[2]
+    check(hx+heading:GetWidth()<=row:GetWidth()-14-row.box:GetWidth()-8,"heading ends at least 8 before the box")
+end
+
+do
+    -- An unavailable row keeps a true stored value but hides the box.
+    local p,_,S=setup({muteBlacklistGuild=true})
+    S.settingsTabs.general:Click()
+    local row=S.muteBlacklistGuild
+    check(not row:IsEnabled() and not row.box:IsShown() and not row.selected and not row.mark:IsShown(),"unavailable row shows no box or mark")
+    check(p.db.muteBlacklistGuild==true,"unavailable row keeps its stored value")
 end
 
 do
