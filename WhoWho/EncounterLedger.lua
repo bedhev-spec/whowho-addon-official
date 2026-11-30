@@ -230,14 +230,15 @@ local function factOf(row,prevEnd)
         again=prevEnd~=nil and row.startedAt-prevEnd>countInterval}
 end
 
--- End of the same player's previous stored row; rows are newest first.
+-- End of the same player's previous stored row (rows are newest first), and whether row is still stored.
 local function previousEnd(rows,row)
     local found
     for _,saved in ipairs(rows) do
         if found then
-            if samePlayer(saved,row) then return saved.endedAt end
+            if samePlayer(saved,row) then return saved.endedAt,true end
         elseif saved==row then found=true end
     end
+    return nil,found
 end
 
 -- Reports to the engine when present; it never throws into the ledger.
@@ -277,7 +278,10 @@ function E.stop(id,elapsed)
     end
     table.sort(rows,newer)
     trim(rows,row.endedAt)
-    if counted then report(factOf(counted)) else report(factOf(row,previousEnd(rows,row))) end
+    -- Trim can drop the row just stored; only a kept row is credited.
+    local kept=counted or row
+    local prev,found=previousEnd(rows,kept)
+    if found then report(factOf(kept,not counted and prev or nil)) end
 end
 
 -- Calls fn with the achievement fact of each stored row, oldest first. Read-only.

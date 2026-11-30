@@ -340,6 +340,45 @@ do
     check(w2.ledger.eachStored(3,function() error("never") end)==nil,"eachStored does nothing without a ledger")
 end
 
+-- A row trimmed out by the 500 row limit in its own stop is not credited.
+do
+    local function full()
+        local save={version=1,nextId=1,regions={[3]={}}}
+        local function add(n,start,zone)
+            local a,b=string.char(65+n%26),string.char(65+math.floor(n/26)%26)
+            save.regions[3][#save.regions[3]+1]={id=save.nextId,playerId=n,region=3,name="Player"..a..b.." Name",guid="g"..n,
+                startedAt=start,lastObservedAt=start,endedAt=start+10,zone=zone,target=true}
+            save.nextId=save.nextId+1
+        end
+        for n=2,500 do add(n,10000+n,"Newer"..n) end
+        add(1,100,"Old")
+        return save
+    end
+    local w=boot(full())
+    check(stored(w)==500,"the seeded ledger is full")
+    local id=assert(w.ledger.start({id=900,name="Fresh Name",guid="g900"},3,50))
+    w.ledger.observe(id,true,false,0,"ZoneFresh")
+    w.ledger.stop(id,10)
+    check(stored(w)==500 and #w.facts==0,"a new row trimmed out in its own stop reports nothing")
+    local id2=assert(w.ledger.start({id=901,name="Fresher Name",guid="g901"},3,20000))
+    w.ledger.observe(id2,true,false,0,"ZoneKept")
+    w.ledger.stop(id2,10)
+    check(#w.facts==1 and w.facts[1].zone=="ZoneKept","a kept row still reports")
+    -- The merged row is trimmed away by another stop, then merged back and trimmed again.
+    local w2=boot(full())
+    local rows=w2.e.WhowhoEncounterDB.regions[3]
+    local old=rows[#rows]
+    check(old.zone=="Old","the old row is the oldest")
+    local again=assert(w2.ledger.start({id=1,name=old.name,guid=old.guid},3,300))
+    w2.ledger.observe(again,true,false,0,"ZoneMerged")
+    local other=assert(w2.ledger.start({id=901,name="Fresher Name",guid="g901"},3,20000))
+    w2.ledger.observe(other,true,false,0,"ZoneKept")
+    w2.ledger.stop(other,10)
+    check(#w2.facts==1 and stored(w2)==500,"the other stop trimmed the old row away")
+    w2.ledger.stop(again,10)
+    check(#w2.facts==1 and stored(w2)==500,"a merged row trimmed again reports nothing")
+end
+
 -- eachStored is safe before the ledger is initialized.
 do
     local cfg={region=3,time=1000}
