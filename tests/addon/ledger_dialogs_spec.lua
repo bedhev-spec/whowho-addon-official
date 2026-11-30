@@ -31,6 +31,13 @@ local function run(locale)
     healer:Click()
     check(not healer.selected and not healer.mark:IsShown() and same(healer.box.fill.vertexColor,C.noteInset),tag.." clicking the selected role clears it")
     check(same(C.copper,hex("B08A68")),tag.." accent is bronze B08A68")
+    check(same(tank.mark.vertexColor,C.ink) and tank.box:GetWidth()==18 and tank.mark:GetWidth()==8 and tank.mark.texture==p.media.."LedgerRoundFill.tga",
+        tag.." radio is an 18 px round box with an 8 px ink dot")
+    tank:Click(); p.SetInterfaceColor("umber")
+    check(same(tank.box.fill.vertexColor,C.copper) and same(tank.mark.vertexColor,C.ink) and not same(C.copper,hex("B08A68")),tag.." a selected radio follows the palette")
+    p.SetInterfaceColor("default")
+    check(same(tank.box.fill.vertexColor,hex("B08A68")),tag.." and follows it back")
+    tank:Click()
     check(c.roleLabel:IsVisible() and c.formSave.rounded=="primary" and c.formCancel.rounded=="quiet",tag.." Save is primary, Cancel secondary")
     c.formName:SetText("Elan Amber"); tank:Click(); c.formSave:Click()
     check(S.records[1] and S.records[1].role=="TANK",tag.." the chosen role is saved")
@@ -46,7 +53,32 @@ local function run(locale)
     spam:Click()
     check(not spam.selected and not spam.mark:IsShown() and same(spam.box.fill.vertexColor,C.noteInset) and other.selected,tag.." unchecking restores the box")
     check(c.formSave.rounded=="primary",tag.." blacklist Save is primary")
+    check(same(other.mark.vertexColor,C.ink) and other.box:GetWidth()==17,tag.." check mark is ink on a 17 px box")
     c.formCancel:Click()
+
+    -- Guild share checkbox: same look, shared and direct paths, disabled paint.
+    local real=p.GuildBlacklist
+    p.GuildBlacklist={canShareNote=real.canShareNote,context=function() return "guild-a","ready","read:guild-a" end,
+        list=function() return {} end,add=function() return "shared" end,peerCount=function() end,requestSync=function() end}
+    S.addButton:Click()
+    local share=c.guildShare
+    check(share:IsShown() and not share.selected and not share.mark:IsShown() and same(share.box.fill.vertexColor,C.noteInset),tag.." guild share starts off")
+    share:Click()
+    check(share.selected and share.mark:IsShown() and same(share.box.fill.vertexColor,C.copper) and same(share.box.edge.vertexColor,C.copperEdge),tag.." guild share is bronze when on")
+    share:Click()
+    check(not share.selected and not share.mark:IsShown() and same(share.box.fill.vertexColor,C.noteInset),tag.." guild share turns off")
+    share:SetEnabled(false); p.PaintChoice(share)
+    check(same(share.box.edge.vertexColor,C.line) and share.box.SetAlphaArgs[1]==.6 and same(share.label.textColor,C.muted),tag.." disabled choice dims edge, box and label")
+    share:SetEnabled(true)
+    c.formCancel:Click()
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    check(share:IsShown() and not share.selected,tag.." direct personal option starts off")
+    share:Click()
+    check(share.selected and share.mark:IsShown() and same(share.box.fill.vertexColor,C.copper),tag.." direct personal option is bronze when on")
+    share:Click()
+    check(not share.selected and not share.mark:IsShown(),tag.." direct personal option turns off")
+    c.formCancel:Click(); p.GuildBlacklist=real
+    S.nav.friend:Click()
 
     -- Delete: dark red primary with the trash glyph, secondary Cancel.
     S.nav.friend:Click(); S.rows[1]:Click(); S.rows[1].deleteButton:Click()
