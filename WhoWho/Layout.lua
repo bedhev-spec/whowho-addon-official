@@ -92,12 +92,9 @@ function S.RosterRowCount()
         if S.section=="friend" then bottomInset=1
         elseif S.section=="blacklist" then bottomInset=49 end
     end
-    -- The rule closes the row area, so rows and rule share one bottom edge.
-    local ruleY=S.list:GetHeight()-bottomInset
-    S.bottomRule:ClearAllPoints()
-    S.bottomRule:SetPoint("TOPLEFT",24,-ruleY)
-    S.bottomRule:SetPoint("TOPRIGHT",-24,-ruleY)
-    return math.min(#S.rows,math.floor((ruleY-rowTop)/rowPitch))
+    -- Bottom edge of the row area; the count or pager sits below it.
+    S.rowsBottom=S.list:GetHeight()-bottomInset
+    return math.min(#S.rows,math.floor((S.rowsBottom-rowTop)/rowPitch))
 end
 
 function S.ArrangeRoster()
@@ -313,10 +310,10 @@ function S.Layout()
     if not S.window then return end
     S.layoutViewportWidth,S.layoutViewportHeight=UIParent:GetWidth(),UIParent:GetHeight()
     local width=math.max(D.minimumWidth,math.min(D.windowWidth,(UIParent:GetWidth()-D.viewportMargin)/(P.db.scale or 1)))
-    local navWidth=width<1140 and D.compactNavWidth or D.wideNavWidth
+    local navWidth=width<1132 and D.compactNavWidth or D.wideNavWidth
     local inset=D.frameInset
     local available=width-navWidth-2*inset
-    S.layoutMode=width<960 and "compact" or width<1140 and "intermediate" or "wide"
+    S.layoutMode=width<952 and "compact" or width<1132 and "intermediate" or "wide"
     local compact=S.layoutMode=="compact"
     S.window:SetSize(width,D.windowHeight); at(S.navFrame,inset,D.headerHeight); S.navFrame:SetSize(navWidth,D.paneHeight)
     S.ResetFooter()
@@ -332,7 +329,7 @@ function S.Layout()
         guildNav.label:SetWidth(narrow and 72 or 105)
         guildNav.label:SetWordWrap(true)
         local role=narrow and (guildNav.selected and "compactSelected" or "compactNav")
-            or (guildNav.selected and "section" or "nav")
+            or (guildNav.selected and "action" or "nav")
         P.Type(guildNav.label,role)
         local padding=narrow and 27 or 4
         guildHeight=math.max(narrow and 60 or defaultHeight,padding+math.ceil(guildNav.label:GetStringHeight()))

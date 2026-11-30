@@ -35,7 +35,7 @@ local function search(S,text) S.searchBox:SetText(text); S.Refresh() end
 
 -- Count text: friend and entry wording, "N of M" only while narrowed, overflow range, in English then French.
 for _,locale in ipairs({"enUS","frFR"}) do
-    local p,s,S,state=fresh({1292,800},locale)
+    local p,s,S,state=fresh({1284,800},locale)
     local function expect(format,...)
         local want=p.L(format,...)
         check(S.count:GetText()==want,locale.." count "..S.count:GetText().." ~= "..want)
@@ -286,15 +286,15 @@ for _,case in ipairs({{viewport={1280,800},wide=true},{viewport={1000,800},wide=
         check(S.section==section,"nav click selects "..section)
         for key,button in pairs(S.nav) do
             local selected=key==section
-            local label=case.wide and (selected and "section" or "nav") or (selected and "compactSelected" or "compactNav")
-            local size=({section=16,nav=14,compactSelected=12,compactNav=12})[label]
-            local semi=label=="section" or label=="compactSelected"
+            local label=case.wide and (selected and "action" or "nav") or (selected and "compactSelected" or "compactNav")
+            local size=({action=14,nav=14,compactSelected=12,compactNav=12})[label]
+            local semi=label=="action" or label=="compactSelected"
             local what=key.." in "..section.." ("..(case.wide and "wide" or "narrow")..")"
             check(button.selected==selected,"selected flag "..what)
             check(button.label.fontStyle[2]==size,"type size "..what)
             check((button.label.fontStyle[1]:find("SemiBold",1,true)~=nil)==semi,"type weight "..what)
             check(sameColor(button.label.textColor,selected and p.colors.text or p.colors.body),"label color "..what)
-            check(sameColor(button.icon.vertexColor,selected and p.colors.teal or p.colors.muted),"icon tint "..what)
+            check(sameColor(button.icon.vertexColor,selected and p.colors.copper or p.colors.muted),"icon tint "..what)
             check(sameColor(button.background.color,selected and p.colors.selected or button.baseColor),"button fill "..what)
         end
     end
