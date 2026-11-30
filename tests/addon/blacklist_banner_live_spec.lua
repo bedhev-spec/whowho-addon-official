@@ -14,7 +14,7 @@ do
     local _,_,_,x,y=frame:GetPoint()
     local update=frame:GetScript("OnUpdate")
     update(frame,1.99)
-    check(frame.character:GetText()=="Veyra Ashfall" and not frame.more:IsShown() and frame.content:GetScale()==1,
+    check(frame.character:GetText()=="Chromie" and not frame.more:IsShown() and frame.content:GetScale()==1,
         "the test starts with the original single-player sample")
     update(frame,.19)
     local _,_,_,groupX,groupY=frame:GetPoint()
@@ -22,7 +22,7 @@ do
         and frame.more.SetAlphaArgs[1]<.55 and math.abs(frame.content:GetScale()-1.10)<.0001
         and frame:GetScale()==1 and x==50 and y==-100 and x==groupX and y==groupY,
         "the count fades in as the banner reaches a 10% pulse centered on its saved anchor")
-    check(frame.character:GetText()=="Veyra Ashfall" and frame.reasons:GetText()=="Griefing · Ninja looting"
+    check(frame.character:GetText()=="Chromie" and frame.reasons:GetText()=="Griefing · Ninja looting"
         and not frame.content.SetAlphaArgs and frame.SetAlphaArgs[1]==1,
         "the primary name and reasons remain fully readable while the count appears")
     update(frame,.19)
