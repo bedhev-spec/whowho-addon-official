@@ -166,7 +166,9 @@ S.detail.note:SetText(string.rep("Longue note\n",20))
 S.ArrangeRecordText()
 for i=1,30 do s:fire(S.detail.noteView,"OnMouseWheel",-1) end
 assert(S.detail.noteView:GetVerticalScroll()>0 and S.detail.noteView:GetVerticalScroll()==S.detail.noteView:GetVerticalScrollRange())
-assert(S.editButton:IsVisible() and S.moveButton:IsVisible() and S.detail.noteView:GetHeight()<=96)
+assert(S.editButton:IsVisible() and S.moveButton:IsVisible())
+-- No footer buttons: a long note takes the freed bottom area and stays inside the pane.
+assert(S.detail.noteView:GetHeight()>96 and -S.detail.noteView.points[1][3]+S.detail.noteView:GetHeight()<=S.details:GetHeight()-12)
 local bar=S.detail.noteView.scrollbar
 assert(bar:IsVisible() and bar:GetValue()==S.detail.noteView:GetVerticalScroll())
 bar:SetValue(8); assert(S.detail.noteView:GetVerticalScroll()==8)

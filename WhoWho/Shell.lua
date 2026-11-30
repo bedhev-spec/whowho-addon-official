@@ -225,6 +225,7 @@ local function renderRecord(record, resetScroll)
     local guild,blacklist=guildPage(),blacklistPage()
     P.SetEnabled(S.editButton,not guild and record~=nil and P.manual.store~=nil)
     S.editButton:SetShown(not guild and record~=nil)
+    S.editButton.icon:SetVertexColor(unpack(S.editButton:IsEnabled() and C.body or C.disabled))
     local draft=record and record.identityState=="unresolved"
     S.checkStatus:SetShown(not blacklist and record~=nil)
     do
@@ -234,7 +235,9 @@ local function renderRecord(record, resetScroll)
     if S.moveButton then
         P.SetEnabled(S.moveButton,not guild and record~=nil and not draft and P.manual.store~=nil)
         S.moveButton:SetShown(not guild and record~=nil)
-        S.moveButton.label:SetText(L(record and (record.membership=="friend" and "Blacklist" or "Make friend") or "Move"))
+        local toBlacklist=record==nil or record.membership=="friend"
+        S.moveButton.tip=L(toBlacklist and "Move to Blacklist" or "Make friend")
+        P.SetGlyph(S.moveButton.icon,toBlacklist and "blacklist" or "friends",S.moveButton:IsEnabled() and C.body or C.disabled)
     end
     d.attempt:SetTextColor(unpack(C.body))
     -- With nothing selected the pane shows only its one-line prompt.
@@ -469,9 +472,7 @@ function S.Refresh(resetSelectionScroll)
     S.emptyAdd.label:SetText(L(anyBlacklist and "Add entry" or "Add friend")); S.emptyAdd:SetWidth(S.addButton:GetWidth())
     P.SetEnabled(S.emptyAdd,S.addButton:IsEnabled()); S.emptyAdd:SetShown(noResults and all==0 and not guild)
     S.savedNotice:SetText(L(S.revealReason or "Saved outside current results")); S.savedNotice:SetShown(S.savedOutside==true); S.returnResults:SetShown(S.savedOutside==true)
-    S.editButton.label:SetText(L(anyBlacklist and "Edit entry" or "Edit friend"))
-    P.FitButton(S.editButton,0)
-    P.FitButton(S.moveButton,0)
+    S.editButton.tip=L(anyBlacklist and "Edit entry" or "Edit friend")
     S.ArrangeRecordText()
     local compact=S.layoutMode=="compact"
     S.list:SetShown(rosterPage and not (compact and S.compactDetail))
@@ -973,17 +974,23 @@ function S.Create()
     d.attemptHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     d.noteLabel=placeLabel(details,"Personal note",25,-336,"small",C.muted)
     d.rule1=P.Rule(details,25,160,25); d.rule2=P.Rule(details,25,319,25)
-    S.editButton=P.Button(details,L("Edit friend"),126,34,function() if S.selected and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end)
-    S.editButton:SetPoint("BOTTOMLEFT",25,23); P.ButtonIcon(S.editButton,"edit")
+    -- Detail toolbar: 24 px icon-only buttons; .tip names the action and follows the record.
+    local function toolbarButton(glyph,click)
+        local button=P.Button(details,"",24,24,click,"action")
+        button.label:Hide(); P.ButtonIcon(button,glyph,16)
+        button:HookScript("OnEnter",function(self) if self.tip then P.ShowTooltip(self,self.tip) end end)
+        button:HookScript("OnLeave",function(self) P.HideTooltip(self) end)
+        return button
+    end
+    S.editButton=toolbarButton("edit",function() if S.selected and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end)
     do
-        S.moveButton=P.Button(details,L("Move"),112,34,function()
+        S.moveButton=toolbarButton("blacklist",function()
             if not S.selected or guildPage() or rosterPointerBlocked() then return end
             if S.selected.membership=="friend" then S.editor.Open(S.selected,"blacklist",fieldText(S.searchBox),false,true); return end
             local moved, issue=P.manual.move(S.selected)
             if not moved then showFooter(issue,true); return end
             S.SetSection(moved.membership); S.revealSaved=true; S.Select(moved)
         end)
-        S.moveButton:SetPoint("BOTTOMRIGHT",-25,23)
         P.SetEnabled(S.addButton,P.manual.store~=nil)
     end
     do
@@ -1014,8 +1021,6 @@ function S.Create()
         P.RoundButton(S.addButton,true)
         P.RoundButton(S.emptyAdd,true)
         P.RoundButton(S.refreshButton)
-        P.RoundButton(S.editButton)
-        P.RoundButton(S.moveButton)
     end
     S.settings=P.CreateSettings(w,S)
     S.encounters=P.CreateEncounterPane(w,openEncounterBlacklist,rosterPointerBlocked)

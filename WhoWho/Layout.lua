@@ -179,28 +179,22 @@ local function detailRule(line,y)
     line:ClearAllPoints(); line:SetPoint("TOPLEFT",25,-y); line:SetPoint("TOPRIGHT",-25,-y)
 end
 
--- Edit and Move share the footer row; when they outgrow the pane, Move drops under Edit. Returns the extra height.
--- A hidden button adds no width.
--- shortcut: one button wider than the pane still overflows, shrink labels if a language needs it.
-local function arrangeFooterButtons()
+-- Edit and Move: 24 px icons, 4 px apart, 12 px under the meta line and 8 px above what follows. Hidden on guild pages.
+local function arrangeToolbar(x,y)
     local edit,move=S.editButton,S.moveButton
-    local function width(button) return button:IsShown() and button:GetWidth() or 0 end
-    local stacked=move~=nil and 25+width(edit)+6+width(move)>S.details:GetWidth()
-    local extra=stacked and move:GetHeight()+6 or 0
-    edit:ClearAllPoints(); edit:SetPoint("BOTTOMLEFT",25,actionInset+extra)
-    if move then
-        move:ClearAllPoints()
-        if stacked then move:SetPoint("BOTTOMLEFT",25,actionInset) else move:SetPoint("LEFT",edit,"RIGHT",6,0) end
-    end
-    return extra
+    if not edit:IsShown() then return y+6 end
+    at(edit,x,y+12)
+    if move then move:ClearAllPoints(); move:SetPoint("LEFT",edit,"RIGHT",4,0) end
+    return y+12+edit:GetHeight()+8
 end
 
-local function arrangeManualDetail(d,width,nameY,nameHeight,nameWidth)
+local function arrangeManualDetail(d,width,nameY,nameHeight,nameWidth,nameInset)
     local friends=S.section=="friend"
     local guild=S.section=="guildBlacklist"
     local y=nameY+nameHeight+6
     at(d.meta,25,y)
-    y=y+math.max(d.meta:GetStringHeight(),friends and d.role:GetStringHeight() or 0)+6
+    y=y+math.max(d.meta:GetStringHeight(),friends and d.role:GetStringHeight() or 0)
+    y=arrangeToolbar(nameInset,y)
     if friends and d.affiliation:IsShown() then
         d.affiliation:SetWidth(width); d.affiliation:SetWordWrap(true)
         at(d.affiliation,25,y)
@@ -241,12 +235,11 @@ local function arrangeManualDetail(d,width,nameY,nameHeight,nameWidth)
     local inset=S.selected~=nil
     d.noteEdge:SetShown(inset); d.noteFill:SetShown(inset)
     local bar=d.noteView.scrollbar
-    local buttonsExtra=arrangeFooterButtons()
-    local footer=(S.savedOutside and 479 or D.paneHeight-actionInset-10-S.editButton:GetHeight())-buttonsExtra
-    -- The saved-outside notice and return button ride above the stacked buttons.
-    at(S.savedNotice,24,485-buttonsExtra)
-    S.returnResults:ClearAllPoints(); S.returnResults:SetPoint("BOTTOMLEFT",24,70+buttonsExtra)
-    detailRule(d.rule2,footer); d.rule2:SetShown(inset and not guild)
+    -- No footer buttons: the note runs to the pane bottom, or to the saved-outside notice.
+    local footer=S.savedOutside and 479 or D.paneHeight-actionInset
+    at(S.savedNotice,24,485)
+    S.returnResults:ClearAllPoints(); S.returnResults:SetPoint("BOTTOMLEFT",24,70)
+    detailRule(d.rule2,footer); d.rule2:SetShown(inset and not guild and S.savedOutside==true)
     if not inset then d.noteLabel:Hide(); d.noteView:Hide(); bar:Hide(); return end
     d.noteLabel:Show(); d.noteView:Show()
     local noteWidth=width-26
@@ -259,7 +252,7 @@ local function arrangeManualDetail(d,width,nameY,nameHeight,nameWidth)
         if d.affiliation:IsShown() then remaining=remaining-d.affiliation:GetStringHeight()-d.factionLabel:GetStringHeight()-18 end
     end
     d.note:SetWidth(noteWidth)
-    local height=math.max(20,math.min(96,remaining,math.ceil(d.note:GetStringHeight())+2))
+    local height=math.max(20,math.min(remaining,math.ceil(d.note:GetStringHeight())+2))
     local overflow=math.ceil(d.note:GetStringHeight())>height
     if overflow then noteWidth=noteWidth-14; d.note:SetWidth(noteWidth) end
     at(d.noteLabel,38,y+12); at(d.noteView,38,noteY)
@@ -302,7 +295,7 @@ function S.ArrangeRecordText()
     local nameY=headerTop+shift+math.max(0,(headerHeight-lineHeight)/2)+(titleSize-nameSize)*.3
     at(d.nameView,nameInset,nameY); textViewport(d.nameView,d.name,nameWidth,nameHeight)
     S.blacklistDetailsBackground:SetShown(true); S.detailsPaper:SetShown(false)
-    arrangeManualDetail(d,width,nameY,nameHeight,nameWidth)
+    arrangeManualDetail(d,width,nameY,nameHeight,nameWidth,nameInset)
 end
 
 function S.Layout()
