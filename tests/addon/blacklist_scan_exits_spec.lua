@@ -78,7 +78,7 @@ do
     s:tick(.25)
     s:tick(.25)
     local live=e.WhowhoBlacklistLiveBanner
-    check(counted==1 and live.more:IsShown() and live.more:GetText()=="+1 more","the join is counted after it")
+    check(counted==1 and live.more:IsShown() and live.more:GetText()=="+1 other nearby","the join is counted after it")
 end
 
 -- A member counted into the open banner is not announced again when their roster join is read afterwards.
@@ -110,7 +110,7 @@ do
     for _=1,2 do s:tick(.1) end
     for _=1,2 do s:tick(.25) end
     local live=e.WhowhoBlacklistLiveBanner
-    check(live:IsShown() and live.more:IsShown() and live.more:GetText()=="+1 more" and sounds()==1,
+    check(live:IsShown() and live.more:IsShown() and live.more:GetText()=="+1 other nearby" and sounds()==1,
         "a joiner after a stale staged group is counted into the open banner")
 end
 

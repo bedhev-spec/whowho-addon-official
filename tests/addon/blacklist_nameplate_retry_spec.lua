@@ -150,7 +150,7 @@ do
     s.units.nameplate2.name=ally
     for _=1,4 do s:tick(.25) end
     local live=s.e.WhowhoBlacklistLiveBanner
-    check(live.more:IsShown() and live.more:GetText()=="+1 more","a plate read inside the group window joins the banner")
+    check(live.more:IsShown() and live.more:GetText()=="+1 other nearby","a plate read inside the group window joins the banner")
     for _=1,60 do s:tick(.25) end
     check(s.sounds()==1,"a plate read inside the group window does not alert again")
 end
@@ -167,7 +167,7 @@ do
     s:members(ally)
     for _=1,4 do s:tick(.25) end
     local live=s.e.WhowhoBlacklistLiveBanner
-    check(live.more:GetText()=="+1 more","a counted player who joins is not counted twice")
+    check(live.more:GetText()=="+1 other nearby","a counted player who joins is not counted twice")
     for _=1,120 do s:tick(.25) end
     check(s.sounds()==2,"the join of a counted player gets its own banner")
 end
