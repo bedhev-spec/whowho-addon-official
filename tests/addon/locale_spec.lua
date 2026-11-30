@@ -297,7 +297,7 @@ local colors=p.colors
 local window=S.window
 local swatches=S.interfaceColorChoices
 local choices={
-    {"default","Par défaut","Default",{"111619","171D20","20282B","242C30","18292D","23363A","79BCC1","E7AB75","281B14","68777C","465055"}},
+    {"default","Par défaut","Default",{"111619","171D20","20282B","242C30","18292D","23363A","79BCC1","B08A68","281B14","68777C","465055"}},
     {"cyanSlate","Ardoise cyan","Cyan Slate",{"131A1D","131A1D","202A2E","202A2E","1A3035","1A3035","86CCD1","F0AE78","201710","64777D","64777D"}},
     {"slateBlue","Bleu portuaire","Harbor Blue",{"131B25","131B25","1D2938","1D2938","233349","233349","91C2E8","B0CEF0","141E2C","687D97","687D97"},"1D2938"},
     {"forestGreen","Vert mousse","Moss Green",{"171D18","171D18","242D25","242D25","27362C","27362C","ABD2B1","C0D8AE","182218","718275","718275"},"242D25"},
@@ -425,12 +425,11 @@ for _,choice in ipairs(choices) do
     sameColor(listPanel.color,colors.panel)
     sameColor(S.rosterHeader.color,colors.header)
     sameColor(S.blacklistDetailsBackground.color,colors.raised)
-    sameColor(S.addButton.roundFill[2].vertexColor,colors.copper)
+    sameColor(S.addButton.flatFill.color,colors.copper)
     sameColor(S.addButton.label.textColor,colors.ink)
-    sameColor(S.refreshButton.roundEdge[2].vertexColor,colors.controlBorder)
+    sameColor(S.refreshButton.flatEdge[1].color,colors.controlBorder)
     sameColor(scaleTrack.color,colors.controlTrack)
-    if original then sameColor(S.searchBox.fieldSkin.vertexColor,{1,1,1,1})
-    else checkMaterialTint(S.searchBox.fieldSkin,"718086",colors.controlBorder) end
+    checkMaterialTint(S.searchBox.fieldSkin,"718086",colors.controlBorder)
     sameColor(S.scaleSlider:GetThumbTexture().vertexColor,colors.teal)
     assert(not rim.vertexColor and not mascot.vertexColor)
     sameColor(railColors(S,p),choice[5] and rgb(choice[5]) or {0,0,0,0})
@@ -483,7 +482,7 @@ end
 swatches.default:Click()
 sameColor(railColors(S,p),{0,0,0,0})
 sameColor(S.rosterHeader.color,rgb("20282B"))
-sameColor(S.addButton.roundFill[2].vertexColor,rgb("E7AB75"))
+sameColor(S.addButton.flatFill.color,rgb("B08A68"))
 for _,material in ipairs(banners) do
     assert(not material.desaturated)
     sameColor(material.vertexColor,{1,1,1,1})

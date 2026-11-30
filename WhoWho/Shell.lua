@@ -362,7 +362,7 @@ function S.Refresh(resetSelectionScroll)
     local anyBlacklist=S.section=="blacklist" or guild
     S.pageTitle:SetText(L(guild and "Guild Blacklist" or personal and "Personal Blacklist" or anyBlacklist and "Blacklist" or "Friends"))
     S.addButton.label:SetText(L(anyBlacklist and "Add entry" or "Add friend"))
-    S.addButton:SetSize(math.max(112,math.ceil(S.addButton.label:GetUnboundedStringWidth())+45),34)
+    S.addButton:SetWidth(math.max(112,math.ceil(S.addButton.label:GetUnboundedStringWidth())+45))
     if S.guildPeers then
         local showPeers=guild and scope~=nil
         if S.guildPeers:IsShown()~=showPeers then S.facetLayoutDirty=true end

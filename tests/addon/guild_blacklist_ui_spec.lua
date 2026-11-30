@@ -352,24 +352,24 @@ do
         if node.parent==S.copyDialog and node.kind=="Button" and node.label and node.label:GetText()==p.L("Close") then copyClose=node end
     end
     assert(copyClose and copyClose.rounded=="quiet" and not copyClose.skin:IsShown(),
-        "Copy uses the same capsule action as the editor")
+        "Copy uses the same flat action as the editor")
     S.copyDialog:Hide()
     S.rows[1].deleteButton:Click()
     checkModal(S.deleteDialog)
     assert(S.editor.controls.formSave.rounded=="primary" and S.editor.controls.formCancel.rounded=="quiet"
         and S.deleteConfirm.rounded=="primary" and S.deleteCancel.rounded=="quiet"
         and not S.deleteConfirm.skin:IsShown() and not S.deleteCancel.skin:IsShown(),
-        "all modal actions share the capsule style")
+        "all modal actions share the flat style")
     for _,palette in ipairs(p.interfaceColors) do
         p.SetInterfaceColor(palette.id)
         s:fire(S.deleteConfirm,"OnEnter")
-        assert(S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.dangerHover[1]
+        assert(S.deleteConfirm.flatFill.color[1]==p.colors.dangerHover[1]
             and S.deleteConfirm.label.textColor[1]==p.colors.text[1],
             "Delete keeps its destructive color and readable text in every palette")
         s:fire(S.deleteConfirm,"OnMouseDown","LeftButton")
-        assert(S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.dangerPressed[1])
+        assert(S.deleteConfirm.flatFill.color[1]==p.colors.dangerPressed[1])
         s:fire(S.deleteConfirm,"OnMouseUp","LeftButton"); s:fire(S.deleteConfirm,"OnLeave")
-        assert(S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.danger[1])
+        assert(S.deleteConfirm.flatFill.color[1]==p.colors.danger[1])
     end
     S.deleteCancel:Click()
     assert(not S.scrim:IsShown())
@@ -405,9 +405,9 @@ do
     S.nav.guildBlacklist:Click()
     local pane=S.list
     checkHeader(S)
-    assert(S.addButton.skin:IsShown()==false and #S.addButton.roundFill==3)
-    assert(S.addButton.roundFill[1]:GetWidth()==S.addButton:GetHeight()/2)
-    assert(#S.refreshButton.roundFill==3 and #S.refreshButton.roundEdge==3)
+    assert(S.addButton.skin:IsShown()==false and S.addButton.flatFill)
+    assert(S.addButton:GetHeight()==24)
+    assert(S.refreshButton.flatFill and #S.refreshButton.flatEdge==4)
     assert(pane:IsVisible() and S.details:IsVisible() and not S.searchBox:HasFocus() and not S.selected)
     assert(not S.filterToggle:IsVisible() and not S.editButton:IsVisible() and not S.moveButton:IsVisible())
     assert(visibleText(pane,"Guild Blacklist") and visibleText(pane,"No shared entries from your guild yet."))

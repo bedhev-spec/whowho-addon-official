@@ -12,7 +12,7 @@ P.colors = {
     selected=rgb("18292D"), friendSelected=rgb("23363A"), hover=rgb("2A3439"), pressed=rgb("121C20"),
     selectedHover=rgb("21383E"), selectedPressed=rgb("142226"),
     line=rgb("465055"), rowRule=rgb("343F44"), selectedRule=rgb("79BCC1"),
-    bronze=rgb("9E7860"), copper=rgb("E7AB75"), copperHover=rgb("EFBB8C"), copperPressed=rgb("C99367"),
+    bronze=rgb("9E7860"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
     danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"),
     noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), gold=rgb("F2EEE5"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
     text=rgb("F2EEE5"), priest=rgb("FFF1CE"), body=rgb("D5DBD9"), muted=rgb("B0BCBC"), disabled=rgb("889396"),
@@ -359,20 +359,17 @@ local function updateButton(b)
         return
     end
     if b.rounded then
-        local fill=C.line
-        if enabled then
-            if b.rounded=="primary" then
-                if b.destructive then fill=pressed and C.dangerPressed or hovered and C.dangerHover or C.danger
-                else fill=pressed and C.copperPressed or hovered and C.copperHover or C.copper end
-            else fill=pressed and C.body or hovered and C.teal or C.controlBorder end
+        -- Disabled reads as an outline for both kinds; primary is a solid fill, quiet a 1 px outline.
+        local fill,edge,ink=C.clear,C.line,C.muted
+        if enabled and b.rounded=="primary" then
+            edge,ink=C.clear,b.destructive and C.text or C.ink
+            if b.destructive then fill=pressed and C.dangerPressed or hovered and C.dangerHover or C.danger
+            else fill=pressed and C.copperPressed or hovered and C.copperHover or C.copper end
+        elseif enabled then
+            fill,edge,ink=pressed and C.actionPressed or hovered and C.actionHover or C.clear,C.controlBorder,C.body
         end
-        local surface=fill
-        if b.roundEdge then
-            surface=pressed and C.pressed or hovered and C.hover or {.615,.753,.761,.07}
-            for _,part in ipairs(b.roundEdge) do part:SetVertexColor(unpack(fill)) end
-        end
-        for _,part in ipairs(b.roundFill) do part:SetVertexColor(unpack(surface)) end
-        local ink=not enabled and C.muted or b.destructive and C.text or b.rounded=="primary" and C.ink or C.body
+        b.flatFill:SetColorTexture(unpack(fill))
+        for _,part in ipairs(b.flatEdge) do part:SetColorTexture(unpack(edge)) end
         b.label:SetTextColor(unpack(ink))
         if b.icon then b.icon:SetVertexColor(unpack(ink)) end
         return
@@ -397,38 +394,23 @@ local function updateButton(b)
     b.pressEdge:SetShown(pressed==true)
 end
 P.UpdateButton=updateButton
--- Only the middle strip stretches horizontally. Each cap is a semicircle whose
--- radius follows the widget height, independent of the client's texture slicing.
-local function capsuleParts(button,file,layer)
-    local parts={}
-    for index=1,3 do
-        local part=button:CreateTexture(nil,layer)
-        part:SetTexture(P.media..file)
-        parts[index]=part
-    end
-    local left,middle,right=unpack(parts)
-    left:SetTexCoord(0,.5,0,1); right:SetTexCoord(.5,1,0,1)
-    middle:SetTexCoord(.49,.51,0,1)
-    left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT")
-    right:SetPoint("TOPRIGHT"); right:SetPoint("BOTTOMRIGHT")
-    middle:SetPoint("TOPLEFT",left,"TOPRIGHT"); middle:SetPoint("BOTTOMRIGHT",right,"BOTTOMLEFT")
-    return parts
-end
+-- Flat skin from solid textures: square corners until a 2 px radius has art.
+local flatHeight=24
 function P.RoundButton(button,primary)
     button.rounded=primary and "primary" or "quiet"
     P.FontSize(button.label,14,primary and "semi" or nil)
     button.skin:Hide()
-    button.roundFill=capsuleParts(button,"LedgerRoundFill.tga","BACKGROUND")
-    if not primary then button.roundEdge=capsuleParts(button,"LedgerRoundEdge.tga","BORDER") end
-    local function sizeCaps(self)
-        local radius=self:GetHeight()/2
-        self.roundFill[1]:SetWidth(radius); self.roundFill[3]:SetWidth(radius)
-        if self.roundEdge then
-            self.roundEdge[1]:SetWidth(radius); self.roundEdge[3]:SetWidth(radius)
-        end
+    button:SetHeight(flatHeight)
+    button.flatFill=button:CreateTexture(nil,"BACKGROUND")
+    button.flatFill:SetAllPoints(button)
+    local edges={}
+    for index,corner in ipairs({{"TOPLEFT","TOPRIGHT"},{"BOTTOMLEFT","BOTTOMRIGHT"},{"TOPLEFT","BOTTOMLEFT"},{"TOPRIGHT","BOTTOMRIGHT"}}) do
+        local edge=button:CreateTexture(nil,"BORDER")
+        edge:SetPoint(corner[1]); edge:SetPoint(corner[2])
+        if index<3 then edge:SetHeight(1) else edge:SetWidth(1) end
+        edges[index]=edge
     end
-    sizeCaps(button)
-    button:HookScript("OnSizeChanged",sizeCaps)
+    button.flatEdge=edges
     button.pressEdge:Hide()
     P.BindPalette(button,updateButton)
 end
@@ -542,10 +524,7 @@ local function setFieldSkin(box,focused)
     if enabled then
         local color,reference=C.controlBorder,fieldReference
         if focused then color,reference=C.teal,focusReference end
-        P.BindPalette(skin,function(self,id)
-            if id==defaultPalette then clearTint(self)
-            else tintToReference(self,color,reference) end
-        end)
+        P.BindPalette(skin,function(self) tintToReference(self,color,reference) end)
     else
         repaint[skin]=nil
         clearTint(skin)
