@@ -72,9 +72,9 @@ do
     -- Check status: an observed target is muted, a mismatch is amber.
     units.target={name="Ari North",guid="ari"}
     S.checkStatus:Click()
-    check(S.footer:GetText()=="Target observed." and colored(S.footer,p.colors.muted),"an observed target is muted")
+    check(S.footer:GetText()=="You targeted them." and colored(S.footer,p.colors.muted),"an observed target is muted")
     units.target={name="Other North",guid="other"}
     S.checkStatus:Click()
-    check(S.footer:GetText()~="Target observed." and colored(S.footer,p.colors.warning),"a failed check is amber: "..S.footer:GetText())
+    check(S.footer:GetText()~="You targeted them." and colored(S.footer,p.colors.warning),"a failed check is amber: "..S.footer:GetText())
 end
 print(("RESULT status-color %d passed; simulated, no client capability established"):format(checks))

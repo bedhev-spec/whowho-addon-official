@@ -234,8 +234,11 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local d,C=S.detail,p.colors
     local hidden={"meta","role","heading","current","observationLabel","observation","attemptLabel","attempt",
         "noteLabel","noteView","reasonLabel","reasonView","affiliation","factionLabel","rule1","rule2","icon"}
-    local function page(nav,english)
+    local function page(nav,english,placeholder)
         S.nav[nav]:Click(); S.Select(nil)
+        check(S.searchLabel:GetText()==p.L(placeholder),locale.." "..nav.." search placeholder: "..S.searchLabel:GetText())
+        check(d.prompt.SetWordWrapArgs and d.prompt.SetWordWrapArgs[1]==true,locale.." "..nav.." prompt wraps")
+        check(select(3,d.prompt:GetPoint())==-23,locale.." "..nav.." prompt sits at the header top")
         check(S.selected==nil and d.prompt:GetText()==p.L(english),locale.." "..nav.." prompt: "..d.prompt:GetText())
         if locale=="frFR" then check(d.prompt:GetText()~=english,nav.." prompt is translated") end
         check(d.prompt:IsShown() and d.prompt.textColor[1]==C.muted[1] and d.prompt.textColor[3]==C.muted[3],
@@ -250,11 +253,20 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(d.name:GetText()==S.filtered[1].fullName and d.rule1:IsShown(),locale.." "..nav.." selection restores the pane")
         check(d.name:IsVisible() and not d.prompt:IsShown(),locale.." "..nav.." selection restores the name and hides the prompt")
     end
-    page("friend","Select a friend to see details")
+    page("friend","Select a friend to see details","Search friends")
     check(d.heading:IsShown() and S.editButton:IsShown() and S.moveButton:IsShown(),"a selected friend shows its labels and buttons")
-    page("blacklist","Select an entry to see details")
+    page("blacklist","Select an entry to see details","Search blacklist")
     check(S.editButton:IsShown() and S.moveButton:IsShown(),"a selected entry shows its buttons")
-    page("guildBlacklist","Select a guild entry to see details")
+    page("guildBlacklist","Select a guild entry to see details","Search guild blacklist")
+    if locale=="frFR" then check(S.searchLabel:GetText()=="Rechercher dans la liste de guilde","French guild search placeholder") end
+end
+-- The compact layout shifts the empty prompt below the back-button band.
+do
+    local p,_,S=fresh({500,800})
+    addFriends(p,1,1)
+    S.nav.friend:Click(); S.Select(nil)
+    check(S.layoutMode=="compact","a narrow window is compact")
+    check(select(3,S.detail.prompt:GetPoint())==-(23+53),"compact prompt sits below the band")
 end
 
 -- Navigation paint: wide and narrow nav, selected and unselected buttons.

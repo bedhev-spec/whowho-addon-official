@@ -21,7 +21,7 @@ local function add(name)
 end
 target={name="Ari North",guid="A",class="MAGE",level=42}
 add("Ari North"); local one=S.selected; assert(reads>0 and one.fullName=="Ari North" and one.class=="MAGE" and one.level==42)
-assert(S.detail.current:GetText()=="Seen online" and (S.detail.observation:GetText()==((S.selected.onlineAt or S.selected.observed) and p.FormatDate(S.selected.onlineAt or S.selected.observed) or p.L("No observation"))))
+assert(S.detail.current:GetText()=="Seen online" and (S.detail.observation:GetText()==((S.selected.onlineAt or S.selected.observed) and p.FormatDate(S.selected.onlineAt or S.selected.observed) or p.L("Never"))))
 local db=e.WhowhoAddressBookDB; assert(db.regions[3][one.id].guid==nil and db.regions[3][one.id].class==nil)
 local initialReads=reads; target={name="Ari North",guid="A",class="MAGE",level=43}; add("Ari South")
 local two=S.selected; assert(reads>initialReads and two.fullName=="Ari South" and not two.presence)
@@ -48,7 +48,7 @@ local dbBefore=e.WhowhoAddressBookDB; S.checkStatus:Click(); assert(reads>before
 target.level=nil; target.class=nil; S.checkStatus:Click(); assert(S.selected.level==44 and S.selected.class=="MAGE")
 -- A fresh sighting would answer "Seen nearby" instead of the check message.
 config.time=1000
-target={name="Ari South",guid="B"}; S.checkStatus:Click(); assert(S.selected.level==44 and S.footer:GetText():find("Guild data unavailable",1,true))
+target={name="Ari South",guid="B"}; S.checkStatus:Click(); assert(S.selected.level==44 and S.footer:GetText()==p.L("The game gave no readable answer. Try again in a moment, or target this friend."))
 target={name="Ari North",guid="X"}; S.checkStatus:Click(); assert(S.selected.level==44)
 e.C_Secrets.ShouldUnitIdentityBeSecret=function() return s.secret end
 local protectedReads=0
@@ -61,9 +61,9 @@ e.UnitLevel=function() target.guid="X"; return 45 end
 S.checkStatus:Click(); assert(S.selected.level==44)
 e.UnitLevel=function() return target.level end
 e.InCombatLockdown=function() return true end; before=reads; S.checkStatus:Click()
-assert(reads==before and S.selected.level==44 and S.detail.attempt:GetText()=="Checks paused during combat.")
+assert(reads==before and S.selected.level==44 and S.detail.attempt:GetText()=="Not checked")
 e.InCombatLockdown=function() return s.secret end; S.checkStatus:Click()
-assert(reads==before and S.detail.attempt:GetText()=="Combat status unavailable.")
+assert(reads==before and S.detail.attempt:GetText()=="Not checked")
 e.InCombatLockdown=function() return false end
 local stored=assert(A.store.add({fullName="Known North",region=3,identityState="resolved",membership="friend",guid="known",note=""},100))
 A.refresh(); for _,item in ipairs(A.records) do if item.id==stored.id then S.Select(item) end end
@@ -89,7 +89,7 @@ e.UnitIsPlayer=function() return false end
 e.UnitGUID=function() npcIdentityReads=npcIdentityReads+1; return "npc-guid" end
 e.GetUnitName=function() npcIdentityReads=npcIdentityReads+1; return "Training Dummy" end
 S.checkStatus:Click()
-assert(S.detail.attempt:GetText()=="Non-player target skipped." and S.selected.level==44)
+assert(S.detail.attempt:GetText()=="Not checked" and S.selected.level==44)
 assert(npcIdentityReads==0 and e.WhowhoAddressBookDB==oldDB and A.targetCheck.observations[one.id]==oldObservation)
 
 -- The shared guard rejects unsafe namespaces before looking up the predicate.

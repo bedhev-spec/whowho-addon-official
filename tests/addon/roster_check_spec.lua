@@ -15,12 +15,12 @@ s:event("ADDON_LOADED","WhoWho"); p.Toggle(); local S=p.Shell
 S.addButton:Click(); local f=S.editor.controls; f.formName:SetText("Ari North"); f.formSave:Click()
 assert(S.selected.presenceReport and S.selected.presenceReport.online==true and S.selected.level==42)
 assert(S.selected.onlineAt==100, "a Party report that says online records the online time")
-assert((S.detail.observation:GetText()==(S.selected.observed and p.FormatDate(S.selected.observed) or p.L("No observation"))))
+assert((S.detail.observation:GetText()==(S.selected.observed and p.FormatDate(S.selected.observed) or p.L("Never"))))
 local existsWithoutTarget=e.UnitExists
 e.UnitExists=function(unit) return unit=="target" or existsWithoutTarget(unit) end
 e.UnitIsPlayer=function() return false end
 connected=false; S.checkStatus:Click()
-assert(S.selected.presenceReport and S.selected.presenceReport.online==false and S.detail.attempt:GetText():find("Party",1,true))
+assert(S.selected.presenceReport and S.selected.presenceReport.online==false and S.detail.attempt:GetText()=="Found in your party.")
 e.UnitExists=existsWithoutTarget
 local id=S.selected.id; local db=e.WhowhoAddressBookDB
 assert(db.regions[3][id].lastKnown.class.source=="Party")
@@ -52,8 +52,8 @@ e.C_Club={GetGuildClubId=function() return 5 end, AreMembersReady=function() ret
 e.C_CreatureInfo={GetClassInfo=function() return {classFile="MAGE"} end}
 e.Enum={ClubMemberPresence={Online=1,Away=2,Busy=3,Offline=4}}
 S.checkStatus:Click(); assert(S.selected.presenceReport and S.selected.presenceReport.online==true and S.selected.level==42)
-assert((S.detail.observation:GetText()==(S.selected.observed and p.FormatDate(S.selected.observed) or p.L("No observation"))))
-assert(S.detail.attempt:GetText()=="Guild report found." and S.detail.attempt:GetStringWidth()<=S.detail.attempt:GetWidth())
+assert((S.detail.observation:GetText()==(S.selected.observed and p.FormatDate(S.selected.observed) or p.L("Never"))))
+assert(S.detail.attempt:GetText()=="Found in your guild." and S.detail.attempt:GetStringWidth()<=S.detail.attempt:GetWidth())
 e.C_Club.GetMemberInfo=function() return {name="Ari North",guid="wrong",presence=4} end
 S.checkStatus:Click(); assert(S.selected.presenceReport and S.selected.presenceReport.online==true)
 -- Guild also enriches a newly added Friend and ignores unrelated missing GUIDs.
@@ -72,7 +72,7 @@ e.GetUnitName=function(unit) assert(unit=="raid2"); return "Bea North" end
 e.UnitGUID=function(unit) assert(unit=="raid2"); return "g2" end
 e.UnitLevel=function() return 45 end; connected=true
 S.checkStatus:Click(); assert(S.selected.presenceReport and S.selected.presenceReport.online==true and S.selected.level==45)
-assert((S.detail.observation:GetText()==(S.selected.observed and p.FormatDate(S.selected.observed) or p.L("No observation"))))
+assert((S.detail.observation:GetText()==(S.selected.observed and p.FormatDate(S.selected.observed) or p.L("Never"))))
 -- Changed token during metadata is never published.
 local before=e.WhowhoAddressBookDB
 e.UnitLevel=function() e.UnitGUID=function() return "changed" end; return 60 end
@@ -140,13 +140,13 @@ e.GetNumSubgroupMembers=function() return 0 end
 e.C_Club.GetClubMembers=function() return {9} end
 e.C_Club.GetMemberInfo=function() return {name="Other North"} end
 e.C_RecentAllies.IsRecentAllyDataReady=function() return false end
-S.checkStatus:Click(); assert(S.footer:GetText():find("Recent Allies data unavailable",1,true))
+S.checkStatus:Click(); assert(S.footer:GetText()==p.L("The game gave no readable answer. Try again in a moment, or target this friend."))
 e.C_Club.GetMemberInfo=function() return nil end
-S.checkStatus:Click(); assert(S.footer:GetText():find("Guild data unavailable",1,true))
+S.checkStatus:Click(); assert(S.footer:GetText()==p.L("The game gave no readable answer. Try again in a moment, or target this friend."))
 -- A changed guild identity is retained if the later source fails.
 local reads=0
 e.C_Club.GetMemberInfo=function() reads=reads+1; return {name="Hint North",guid=reads==1 and "h9" or "changed",presence=1} end
-S.checkStatus:Click(); assert(S.footer:GetText():find("Guild changed",1,true))
+S.checkStatus:Click(); assert(S.footer:GetText()==p.L("Changed during the check. Try again."))
 -- A usable lower-priority source still wins after an unreadable guild.
 e.C_Club.GetMemberInfo=function() return nil end
 e.C_RecentAllies.IsRecentAllyDataReady=function() return true end
@@ -156,9 +156,9 @@ S.checkStatus:Click(); assert(S.selected.presenceReport and S.selected.presenceR
 e.IsInRaid=nil
 e.C_Club.AreMembersReady=function() return false end
 e.C_RecentAllies.IsRecentAllyDataReady=function() return false end
-S.checkStatus:Click(); assert(S.footer:GetText():find("Guild data not ready",1,true))
+S.checkStatus:Click(); assert(S.footer:GetText()==p.L("The game gave no readable answer. Try again in a moment, or target this friend."))
 e.C_Club.AreMembersReady=function() return true end
-S.checkStatus:Click(); assert(S.footer:GetText():find("Guild data unavailable",1,true))
+S.checkStatus:Click(); assert(S.footer:GetText()==p.L("The game gave no readable answer. Try again in a moment, or target this friend."))
 -- An exact guild match with metadata and no readable status stays unknown.
 e.C_Club.GetMemberInfo=function() return {name="Hint North",guid="h9",classID=8,level=33} end
 S.checkStatus:Click(); assert(S.selected.presenceReport and S.selected.presenceReport.source=="Guild" and S.selected.presenceReport.online==nil and S.selected.level==33)
@@ -202,7 +202,7 @@ U.checkStatus:Click(); assert(recentCount==2 and U.selected.presenceReport.sourc
 v.C_Club.GetMemberInfo=function() return {name="Partial North",guid="partial",classID=1,level=32} end
 v.C_RecentAllies.IsRecentAllyDataReady=function() return false end
 U.checkStatus:Click(); assert(recentCount==2 and U.selected.presenceReport.source=="Guild" and U.selected.presenceReport.online==nil)
-assert(U.selected.class=="WARRIOR" and U.selected.level==32 and U.footer:GetText():find("Guild report",1,true))
+assert(U.selected.class=="WARRIOR" and U.selected.level==32 and U.footer:GetText()=="Found in your guild.")
 -- Without a readable clock, session reports still retain the stronger source's fields.
 v.GetServerTime=function() return nil end
 v.C_RecentAllies.IsRecentAllyDataReady=function() return true end

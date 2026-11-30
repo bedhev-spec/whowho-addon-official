@@ -244,7 +244,7 @@ local function renderRecord(record, resetScroll)
         d.affiliation:SetShown(affiliation~=nil)
     end
     if not record then
-        rows.BindPresenceHover(d.statusHover,d.current,nil)
+        rows.BindPresenceHover(d.statusHover,d.current,nil); rows.BindCheckHover(d.attemptHover,d.attempt,nil)
         d.name:SetText(""); d.prompt:SetText(L(guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details")); d.meta:SetText(""); d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
         if blacklist and not guild then renderBlacklistLastSeen(nil) end
     else
@@ -266,19 +266,21 @@ local function renderRecord(record, resetScroll)
             end
             d.reasons:SetText(reasons)
             d.icon:Hide()
-            rows.BindPresenceHover(d.statusHover,d.current,nil)
+            rows.BindPresenceHover(d.statusHover,d.current,nil); rows.BindCheckHover(d.attemptHover,d.attempt,nil)
             if not guild then renderBlacklistLastSeen(record) end
             return
         end
         local state,caption=roster.Presence(record)
         -- Last seen shows the online time when the status rests on it, else the sighting.
         local observation=record.onlineAt or record.observed
-        observation=observation and P.FormatDate(observation) or L("No observation")
+        observation=observation and rows.RecentDate(observation) or L("Never")
         d.observationLabel:SetText(L("Last seen"))
-        local attempt=P.FormatDate(L(record.attempt or "Not checked"))
+        local checked,checkHint=rows.CheckResult(record.attempt or "Not checked")
+        local attempt=P.FormatDate(L(checked))
         local color=rows.PresenceColor(state,caption)
         d.current:SetText(L(caption))
         d.current:SetTextColor(unpack(color)); d.observation:SetText(observation); d.attempt:SetText(draft and L("Edit to add the full name.") or attempt)
+        rows.BindCheckHover(d.attemptHover,d.attempt,not draft and checkHint and L(checkHint) or nil)
         rows.BindPresenceHover(d.statusHover,d.current,record)
         P.ShowRoleIcon(d.icon,record.role)
     end
@@ -452,7 +454,7 @@ function S.Refresh(resetSelectionScroll)
     S.backButton:SetShown(rosterPage and compact and S.compactDetail)
     S.addButton:SetShown(rosterPage)
     if S.UpdateBatchRefresh then S.UpdateBatchRefresh() end
-    S.searchLabel:SetText(L(anyBlacklist and "Search blacklist" or "Search friends"))
+    S.searchLabel:SetText(L(guild and "Search guild blacklist" or anyBlacklist and "Search blacklist" or "Search friends"))
     S.columnInvite:SetText(L(anyBlacklist and "Mute" or "Invite"))
     S.backButton.label:SetText(L(guild and "Back to list" or anyBlacklist and "Back to blacklist" or "Back to friends"))
     S.editButton.label:SetText(L(anyBlacklist and "Edit entry" or "Edit friend"))
@@ -920,7 +922,7 @@ function S.Create()
         bar:SetScript("OnValueChanged",function(_,value) d.noteView:SetVerticalScroll(value) end)
         bar:Hide(); d.noteView.scrollbar=bar
     end
-    d.heading=placeLabel(details,"Presence",25,-177,"small",C.muted)
+    d.heading=placeLabel(details,"Status",25,-177,"small",C.muted)
     do
         d.statusHover=CreateFrame("Frame",nil,details); d.statusHover:EnableMouse(true)
         d.statusHover:SetScript("OnEnter",function(self) local hint=S.selected and rows.PresenceHint(S.selected); if hint and not rosterPointerBlocked() then P.ShowTooltip(self,hint) end end)
@@ -930,8 +932,11 @@ function S.Create()
     d.current:SetHeight(24); d.current:SetJustifyV("MIDDLE")
     d.observationLabel=placeLabel(details,"Last seen",25,-248,"small",C.muted)
     d.observation=placeLabel(details,"",116,-247,"body",C.body)
-    d.attemptLabel=placeLabel(details,"Last check",25,-274,"small",C.muted)
+    d.attemptLabel=placeLabel(details,"Checked",25,-274,"small",C.muted)
     d.attempt=placeLabel(details,"",116,-273,"body",C.body)
+    d.attemptHover=CreateFrame("Frame",nil,details); d.attemptHover:EnableMouse(true); d.attemptHover:Hide()
+    d.attemptHover:SetScript("OnEnter",function(self) if self.checkHint and not rosterPointerBlocked() then P.ShowTooltip(self,self.checkHint) end end)
+    d.attemptHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     d.noteLabel=placeLabel(details,"Personal note",25,-336,"small",C.muted)
     d.rule1=P.Rule(details,25,160,25); d.rule2=P.Rule(details,25,319,25)
     S.editButton=P.Button(details,L("Edit friend"),126,34,function() if S.selected and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end)
@@ -954,7 +959,8 @@ function S.Create()
             local message=P.manual.checkFriend(record)
             S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText()
             local shown=S.selected
-            showFooter(message,shown and shown.attempt==message and shown.attemptWarning)
+            local text,hint=rows.CheckResult(message)
+            showFooter(hint or text,shown and shown.attempt==message and shown.attemptWarning)
         end,"action")
         S.checkStatus.label:Hide()
         local icon=S.checkStatus:CreateTexture(nil,"ARTWORK")
@@ -992,7 +998,7 @@ function S.Create()
     placeLabel(S.copyDialog,"Copy name",24,-16,"record",C.text)
     S.copyBox=edit(S.copyDialog,408,36); S.copyBox:SetPoint("TOPLEFT",24,-58)
     P.BindPalette(S.copyBox,function(box) box:SetHighlightColor(unpack(C.selection)) end)
-    placeLabel(S.copyDialog,"Press Ctrl+C to copy the selected name.",24,-111,"small",C.muted)
+    placeLabel(S.copyDialog,"The name is selected. Copy it with your system shortcut.",24,-111,"small",C.muted)
     S.copyDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
     S.copyDialog:SetScript("OnHide",function() S.copyBox:ClearFocus(); if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end); S.copyBox:SetScript("OnEscapePressed",function() S.copyDialog:Hide() end); S.copyBox:SetScript("OnEnterPressed",function() S.copyDialog:Hide() end)
     do

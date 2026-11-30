@@ -98,7 +98,7 @@ assert(not chat(firstFrame, "1 players total"))
 flush()
 assert(not filter and timers[1].cancelled and S.selectedId == id)
 assert(S.detail.current:GetText() == "Seen online" and S.selected.presenceReport.source == "Who" and p.RosterModel.Presence(S.selected) == "Listed")
-assert(S.detail.attempt:GetText()=="Exact Who result found.")
+assert(S.detail.attempt:GetText()=="Found through Who.")
 assert(S.selected.onlineAt==100, "an exact Who result that lists the Friend online records the online time")
 do -- The Who report is timed: a later online proof replaces it.
     local at=S.selected.presenceReport.at
@@ -132,7 +132,7 @@ targetUnreadable=false
 -- A previously populated global result and an update event alone establish no new observation.
 s:event("WHO_LIST_UPDATE")
 timers[#timers].callback(); assert(S.detail.current:GetText() == "Seen online" and not filter)
-assert(S.detail.attempt:GetText()=="No fresh exact Who result.")
+assert(S.detail.attempt:GetText()=="Who gave no clear answer.")
 attemptColor(p.colors.warning)
 
 config.time=140
@@ -140,7 +140,7 @@ S.checkStatus:Click(); assert(#sends == 3)
 rows = {}
 assert(chat(firstFrame, "0 players total") and chat(secondFrame, "0 players total"))
 flush()
-assert(not filter and S.detail.current:GetText() == "Seen online" and S.detail.attempt:GetText() == "No exact Who result.")
+assert(not filter and S.detail.current:GetText() == "Seen online" and S.detail.attempt:GetText() == "Who found no exact match.")
 attemptColor(p.colors.body)
 
 config.time=160
@@ -151,7 +151,7 @@ e.C_FriendList.SendWho("Second Person", 2)
 assert(not chat(secondFrame, line) and not chat(secondFrame, "1 players total"))
 flush()
 assert(not filter and S.detail.current:GetText() == "Seen online")
-assert(S.detail.attempt:GetText() == "Who check yielded to another search.")
+assert(S.detail.attempt:GetText() == "Another search took over. Try again.")
 
 config.time=180
 S.checkStatus:Click(); assert(#sends == 6 and filter)
@@ -181,7 +181,7 @@ assert(S.detail.current:GetText() == "Seen online" and S.selected.onlineAt and n
 config.time=840
 e.LFGWhoListFrame={IsForbidden=function() return false end, IsVisible=function() return true end}
 S.checkStatus:Click(); assert(#sends == 7 and not filter)
-assert(S.detail.attempt:GetText() == "Close the Who tab before checking this Friend.")
+assert(S.detail.attempt:GetText() == "Not checked")
 attemptColor(p.colors.warning)
 e.LFGWhoListFrame=nil
 S.checkStatus:Click(); assert(#sends == 8 and filter)
@@ -217,7 +217,7 @@ S.checkStatus:Click()
 flush()
 assert(#sends == 11 and nestedRowHidden == false and nestedTotalHidden == false)
 assert(not filter and S.detail.current:GetText() == "Seen online")
-assert(S.detail.attempt:GetText() == "Who check yielded to another search.")
+assert(S.detail.attempt:GetText() == "Another search took over. Try again.")
 
 config.time=905
 S.addButton:Click(); form.formName:SetText("New Friend"); form.formSave:Click()
@@ -229,7 +229,7 @@ assert(S.detail.attempt:GetText()==p.L(A.whoLookup.cooldownMessage),
 attemptColor(p.colors.warning)
 assert(S.detail.attemptLabel.textColor[1]==p.colors.muted[1])
 S.Select(replacement)
-assert(S.detail.attempt:GetText()=="Who check yielded to another search.")
+assert(S.detail.attempt:GetText()=="Another search took over. Try again.")
 attemptColor(p.colors.warning)
 S.Select(cooldownRecord)
 attemptColor(p.colors.warning)
@@ -304,7 +304,7 @@ for _,completedPair in ipairs({false,true}) do
     flush()
     timer.callback()
     assert(#sends==previousSends+1 and not A.whoLookup.hasReports() and S.detail.current:GetText()=="Seen online"
-        and S.detail.attempt:GetText()=="Who check unavailable.",
+        and S.detail.attempt:GetText()=="Not checked",
         "leaving combat cannot retry a cancelled Who request or publish a previously completed pair")
     attemptColor(p.colors.warning)
 end
@@ -319,12 +319,12 @@ local function checkFailure(owner,key,override,caption)
     assert(S.detail.attempt:GetText()==caption)
     attemptColor(p.colors.warning)
 end
-checkFailure(e.C_FriendList,"SendWho",function() error("simulated rejection") end,"No fresh exact Who result.")
-checkFailure(e.C_FriendList,"SendWho",function() end,"No fresh exact Who result.")
-checkFailure(e.C_Timer,"NewTimer",function() end,"Who could not start its timer.")
+checkFailure(e.C_FriendList,"SendWho",function() error("simulated rejection") end,"Who gave no clear answer.")
+checkFailure(e.C_FriendList,"SendWho",function() end,"Who gave no clear answer.")
+checkFailure(e.C_Timer,"NewTimer",function() end,"Not checked")
 inCombat=true
 S.checkStatus:Click()
-assert(S.detail.attempt:GetText()=="Checks paused during combat.")
+assert(S.detail.attempt:GetText()=="Not checked")
 attemptColor(p.colors.warning)
 inCombat=false
 
@@ -660,7 +660,7 @@ end
 S.checkStatus:Click()
 A.refresh=refresh
 assert(cancelled and #sends==previousSends+1 and not filter and timers[#timers].cancelled)
-assert(S.detail.attempt:GetText()=="Who check unavailable.")
+assert(S.detail.attempt:GetText()=="Not checked")
 attemptColor(p.colors.warning)
 
 -- A fresh sighting of a connected player skips Who and says so; a disconnected one still runs it.

@@ -266,7 +266,7 @@ do
     t3.units.target={name="Person2 North",guid=guid(2),online=false}
     A3.targetCheck.check(A3.store.get(ids3[2]))
     local r4=row(p3,ids3[2]); S.Refresh(); S.Select(r4)
-    check(r4.onlineAt==nil and S.detail.observation:GetText()~="D100" and S.detail.observation:GetText()~=p3.L("No observation"),"no online time keeps the sighting time")
+    check(r4.onlineAt==nil and S.detail.observation:GetText()~="D100" and S.detail.observation:GetText()~=p3.L("Never"),"no online time keeps the sighting time")
     -- A connected sighting keeps showing its own time.
     t3.units.target={name="Person2 North",guid=guid(2),online=true}
     c3.time=600
