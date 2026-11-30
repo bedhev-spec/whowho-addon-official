@@ -137,8 +137,13 @@ local function recent(record, hintOnly, stronger)
     end
     if not ready() then return unavailable, not hintOnly and "unready" or nil end
     local store = A.store
-    local row = read(member(api, "GetRecentAllyByFullName"), record.fullName)
-    if row == nil then return unavailable, not hintOnly and "absent" or nil end
+    -- Only a successful call returning nothing means "not listed"; a missing function, an error or a hidden value is unknown.
+    local lookup, row, listedNone = member(api, "GetRecentAllyByFullName"), nil, false
+    if type(lookup) == "function" then
+        local called, value = pcall(lookup, record.fullName)
+        if called and readable(value) then row, listedNone = value, value == nil end
+    end
+    if row == nil then return unavailable, not hintOnly and listedNone and "absent" or nil end
     local character = member(row, "characterData")
     local name, guid = member(character, "fullName"), member(character, "guid")
     if type(name) ~= "string" or name ~= record.fullName or type(guid) ~= "string" or guid == "" then return unavailable end
@@ -512,7 +517,7 @@ function check.check(record)
             if source == guild then ok, result = pcall(source, record, false, stronger)
             else ok, result = pcall(source, record, stronger) end
             if not ok then break end
-            if result and source == group and result.kind == "unavailable" then groupUnclear = true end
+            if source == group and not (result and result.kind == "absent") then groupUnclear = true end
             if result and source ~= group and (result.kind == "absent" or result.kind == "guild-absent") then absent = true end
             if result and (result.kind == "match" or result.kind == "partial") then found = true end
             if result and (result.kind == "match" or result.kind == "conflict" or result.kind == "changed") then

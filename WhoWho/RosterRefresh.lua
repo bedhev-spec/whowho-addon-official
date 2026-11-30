@@ -242,6 +242,7 @@ local function manualSnapshot(isCurrent)
                 end
             end
         end
+    else groupUnclear = true -- an unreadable group roster is not "no group"
     end
     local reads = {}
     for _, source in ipairs({"Guild", "Recent Allies"}) do
@@ -379,7 +380,7 @@ end
 function refresh.apply(item, rawRecord, ...)
     applyReports(item, rawRecord, ...)
     local gone = refresh.absent[item.id]
-    if not gone or item.membership ~= "friend" or item.presence or item.region ~= gone.region
+    if not gone or item.membership ~= "friend" or item.presence or item.localChecksOnly or item.region ~= gone.region
         or item.fullName ~= gone.name or (item.guid and gone.guid and item.guid ~= gone.guid) then return end
     local held = item.presenceReport
     if held and not (type(held.at) == "number" and gone.at > held.at) then return end

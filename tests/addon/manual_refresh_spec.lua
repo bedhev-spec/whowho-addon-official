@@ -188,7 +188,7 @@ assert(rs.forbiddenCalls==0)
 local failed,di=seed(1); local d,ds,de,dt=setup(failed)
 de.UnitIsPlayer=function() return false end
 d.manual.targetCheck.check(d.manual.store.get(di[1]))
-assert(row(d,di[1]).attempt and (not row(d,di[1]).presenceReport or row(d,di[1]).presenceReport.absent))
+assert(row(d,di[1]).attempt and row(d,di[1]).presenceReport and row(d,di[1]).presenceReport.absent and row(d,di[1]).presenceReport.online==nil)
 dt.allies={ally("Person1 North","g1",true)}; d.manual.batchRefresh.run()
 assert(row(d,di[1]).attempt and row(d,di[1]).presenceReport.source=="Recent Allies" and row(d,di[1]).presenceReport.online==true)
 assert(ds.forbiddenCalls==0)
@@ -382,7 +382,7 @@ do
     data.rows={guild("Other North","other",true)}
     assert(check():find("no longer lists",1,true))
     assert(A.store.get(ids[1]).lastKnown.sources.guild.absentAt==101)
-    assert(not row(app,ids[1]).presenceReport or row(app,ids[1]).presenceReport.absent)
+    assert(row(app,ids[1]).presenceReport and row(app,ids[1]).presenceReport.absent)
     assert(row(app,ids[2]).presenceReport.source=="Recent Allies")
     -- A batch match after the absence is fresh evidence, even while the hint is inactive.
     data.rows={guild("Person1 North","g1",false)}
@@ -390,7 +390,7 @@ do
     assert(row(app,ids[1]).presenceReport.online==false)
     data.rows={guild("Other North","other",true)}
     assert(check():find("no longer lists",1,true))
-    assert((not row(app,ids[1]).presenceReport or row(app,ids[1]).presenceReport.absent) and sim.forbiddenCalls==0)
+    assert(row(app,ids[1]).presenceReport and row(app,ids[1]).presenceReport.absent and sim.forbiddenCalls==0)
     -- The absence's own view rebuild can publish a newer batch match for the same Friend.
     clock.time=102
     data.rows={guild("Person1 North","g1",true)}

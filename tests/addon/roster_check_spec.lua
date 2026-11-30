@@ -350,7 +350,7 @@ assert(scans==3 and unexpected==0)
 ids={1}; ae.C_Club=api; api.GetClubMembers=function() return ids end
 assert(saved.lastKnown.guid=="former" and saved.lastKnown.sources.guild.absentAt==103 and saved.lastKnown.sources.guild.at==102)
 assert(saved.lastKnown.sources.recentAlliesAt==101 and saved.lastKnown.class.value=="WARRIOR" and saved.lastKnown.level.value==32 and saved.note=="keep" and saved.role=="HEALER")
-assert((not W.selected.presenceReport or W.selected.presenceReport.absent and W.selected.presenceReport.online==nil) and W.selected.attempt:find("Guild roster no longer lists",1,true))
+assert((W.selected.presenceReport and W.selected.presenceReport.absent and W.selected.presenceReport.online==nil) and W.selected.attempt:find("Guild roster no longer lists",1,true))
 local reload,rs=H.fresh(root,nil,nil,{region=3,time=104,db=ae.WhowhoAddressBookDB}); rs:event("ADDON_LOADED","WhoWho")
 assert(reload.manual.store.get(W.selected.id).lastKnown.sources.guild.absentAt==103)
 -- A later verified match restores the hint; another absence permits Recent Allies status.
@@ -362,10 +362,10 @@ assert(ae.WhowhoAddressBookDB.regions[3][W.selected.id].lastKnown.sources.guild.
 recentReady=false; members[1]={name="Former North",guid="former",presence=1,classID=1,level=32}
 W.checkStatus:Click(); assert(W.selected.presenceReport.source=="Guild" and not ae.WhowhoAddressBookDB.regions[3][W.selected.id].lastKnown.sources.guild.absentAt)
 members[1]={name="Other North",guid="other"}; cfg.time=106; W.checkStatus:Click()
-assert((not W.selected.presenceReport or W.selected.presenceReport.absent) and ae.WhowhoAddressBookDB.regions[3][W.selected.id].lastKnown.sources.guild.absentAt==106)
+assert((W.selected.presenceReport and W.selected.presenceReport.absent) and ae.WhowhoAddressBookDB.regions[3][W.selected.id].lastKnown.sources.guild.absentAt==106)
 -- A clockless return cannot update the hint, but a fresh same-second absence still clears its session status.
 members[1]={name="Former North",guid="former",presence=1,classID=1,level=32}; cfg.time=nil; W.checkStatus:Click()
 assert(W.selected.presenceReport.source=="Guild" and ae.WhowhoAddressBookDB.regions[3][W.selected.id].lastKnown.sources.guild.absentAt==106)
 members[1]={name="Other North",guid="other"}; cfg.time=106; W.checkStatus:Click()
-assert((not W.selected.presenceReport or W.selected.presenceReport.absent) and ae.WhowhoAddressBookDB.regions[3][W.selected.id].lastKnown.sources.guild.absentAt==106)
+assert((W.selected.presenceReport and W.selected.presenceReport.absent) and ae.WhowhoAddressBookDB.regions[3][W.selected.id].lastKnown.sources.guild.absentAt==106)
 print("RESULT roster simulated passed; no client capability established")
