@@ -7,7 +7,7 @@ local function at(widget,x,y)
 end
 local headerTop,headerHeight,actionInset=23,36,12
 local rowTop,rowPitch=150,D.rowHeight
-local arrangedWidth,arrangedStacked,arrangedFavoriteInset,arrangedSection
+local arrangedWidth,arrangedStacked,arrangedFavoriteInset,arrangedSection,arrangedCompact
 local headerWidth,headerSection
 local function arrangeFacetLinks(top)
     S.facetLayoutHidden=not S.list:IsVisible()
@@ -95,12 +95,13 @@ function S.RosterRowCount()
     return math.min(#S.rows,math.floor((ruleY-rowTop)/rowPitch))
 end
 
-function S.ArrangeRoster()
+-- countWidth is the measured width of the plain count text; the range form replaces it when it cannot sit beside the title.
+function S.ArrangeRoster(countWidth)
     local width=S.list:GetWidth()
     local cramped=width<535
     local guild=S.section=="guildBlacklist"
     local blacklist=guild or S.section=="blacklist"
-    local compactCount=width<490 or (blacklist and width-200-S.pageTitle:GetWidth()<144)
+    local compactCount=width<490 or (blacklist and width-200-S.pageTitle:GetWidth()<(countWidth or 128)+16)
     local favoriteInset=S.section=="friend" and 30 or 0
     local presenceX=math.min(math.floor((width-48)*0.542)+24,width-309)
     if not cramped and not blacklist then
@@ -113,11 +114,11 @@ function S.ArrangeRoster()
         end
     end
     if width==arrangedWidth and cramped==arrangedStacked and favoriteInset==arrangedFavoriteInset
-        and S.section==arrangedSection then
+        and S.section==arrangedSection and compactCount==arrangedCompact then
         return cramped,compactCount
     end
     arrangedWidth,arrangedStacked,arrangedFavoriteInset=width,cramped,favoriteInset
-    arrangedSection=S.section
+    arrangedSection,arrangedCompact=S.section,compactCount
     S.searchBox:SetWidth(width-((guild or S.facetLinks) and 48 or 184))
     S.searchBox:SetTextInsets(36,blacklist and 34 or 12,4,4)
     S.emptyLabel:SetWidth(width-80); S.emptyLabel:SetWordWrap(true)
