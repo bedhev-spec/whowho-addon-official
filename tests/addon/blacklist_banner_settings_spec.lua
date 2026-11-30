@@ -525,6 +525,14 @@ do
     faction=s.secret
     S.settingsTabs.general:Click(); S.settingsTabs.alerts:Click()
     check(previewName()=="Chromie","a secret faction falls back to the neutral preview name")
+    local arranged,arrange,width=0,S.settings.Arrange,0
+    S.settings.Arrange=function(...) arranged=arranged+1; return arrange(...) end
+    S.settings.GetWidth=function() return width end
+    S.settings:RefreshAlerts()
+    check(arranged==0,"refreshing Alerts while the pane has no width does not lay it out")
+    width=640
+    S.settings:RefreshAlerts()
+    check(arranged==1,"refreshing Alerts lays the pane out once it has a width")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")

@@ -329,6 +329,10 @@ do
     check(S.copyDialog:GetHeight()==165+oneLine*2,"a two-line hint grows the dialog: "..S.copyDialog:GetHeight())
     check(gap(S.copyDialog,hint)>=12,"a two-line hint stays above Close")
     S.copyDialog:Hide()
+    hint.GetStringHeight=function() return 26.4 end
+    S.copyDialog:Show()
+    check(S.copyDialog:GetHeight()==165+27,"a fractional hint height rounds up to whole pixels: "..S.copyDialog:GetHeight())
+    S.copyDialog:Hide()
     local fr=select(1,setup("frFR"))
     check(fr.L("The name is selected. Copy it with your system shortcut.")=="Le nom est sélectionné. Copiez-le avec le raccourci de votre système.","French copy hint")
 end
