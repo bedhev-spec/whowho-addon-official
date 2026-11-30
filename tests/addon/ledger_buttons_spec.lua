@@ -200,5 +200,9 @@ check(prev and nextPage and pageLabel,"the pager buttons and its page label exis
 local labelMid,buttonMid=vcenter(pageLabel,pane),vcenter(prev,pane)
 check(math.abs(labelMid-buttonMid)<1e-9 and math.abs(vcenter(nextPage,pane)-buttonMid)<1e-9,
     "page label is centered on the pager buttons, label "..labelMid.." buttons "..buttonMid)
+-- Label left edge must sit at or right of the Next button's right edge.
+local labelPt,labelRel,labelRelPt,labelX=pageLabel:GetPoint()
+check(labelPt=="LEFT" and labelRel==nextPage and labelRelPt=="RIGHT" and labelX>=0,
+    "page label starts at or right of the Next button's right edge, got "..tostring(labelPt).." "..tostring(labelRelPt).." "..tostring(labelX))
 
 print("RESULT ledger-buttons "..count.." passed; simulated, no client look established")
