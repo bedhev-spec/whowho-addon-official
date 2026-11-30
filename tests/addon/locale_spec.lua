@@ -219,14 +219,14 @@ local encounterId=assert(ledger.start({id=blocked.id,name=blocked.fullName,guid=
 assert(p.manual.store.observeBlacklist(blocked.id,{region=3,name=blocked.fullName,guid=blocked.guid,
     source="Target",at=100,faction="Horde",class="MAGE"}))
 p.manual.refresh()
-e.C_ClassColor={GetClassColor=function(class) return class=="MAGE" and {r=.2,g=.6,b=.9} or nil end}
+e.C_ClassColor={GetClassColor=function(class) return class=="MAGE" and {r=.4,g=.8,b=1} or nil end}
 ledger.observe(encounterId,true,false,0,"Unknown")
 assert(S.encounters:Refresh(encounterId))
 local liveRow
 for _,child in ipairs(S.encounters.children) do
     if child.entry then liveRow=child; break end
 end
-assert(liveRow and liveRow.name:GetText()==blocked.fullName and liveRow.name.textColor[1]==.2)
+assert(liveRow and liveRow.name:GetText()==blocked.fullName and liveRow.name.textColor[1]==.4)
 assert(not liveRow.time:GetText():find("En cours",1,true) and liveRow.time:GetText():match("^Horde · .+Unknown$"))
 assert(p.L("Faction: %s",p.L("Unknown"))=="Faction : Inconnu")
 assert(liveRow.count:GetText()=="1 rencontre")
@@ -446,7 +446,13 @@ for _,choice in ipairs(choices) do
     assert(selectedRow:IsVisible() and selectedRow.selected and selectedRow.leadingEdge:IsShown())
     sameColor(selectedRow.background.color,colors.friendSelected)
     sameColor(selectedRow.leadingEdge.color,colors.selectedRule)
-    sameColor(selectedRow.name.textColor,{shaman.r,shaman.g,shaman.b,1})
+    do -- the dark Shaman blue is lifted to 4.5:1 on this palette's lightest row fill
+        local function lum(c) local t={} for i=1,3 do t[i]=c[i]<=.03928 and c[i]/12.92 or ((c[i]+.055)/1.055)^2.4 end return .2126*t[1]+.7152*t[2]+.0722*t[3] end
+        local light=0
+        for _,role in ipairs({"panel","raised","hover","friendSelected","selectedHover"}) do light=math.max(light,lum(colors[role])) end
+        local name=selectedRow.name.textColor
+        assert((lum(name)+.05)/(light+.05)>=4.5 and name[3]>=shaman.b and name[1]>shaman.r)
+    end
     if id=="cyanSlate" then
         s:fire(selectedRow,"OnEnter")
         sameColor(selectedRow.background.color,rgb("223136"))

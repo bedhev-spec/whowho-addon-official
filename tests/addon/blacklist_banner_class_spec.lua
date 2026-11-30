@@ -13,7 +13,7 @@ do
     assert(A.store.move(former.id,"blacklist",100,{"other"}))
     A.refresh()
     e.C_ClassColor={GetClassColor=function(class)
-        return class=="MAGE" and {r=.2,g=.6,b=.9} or class=="WARLOCK" and {r=.6,g=.4,b=.8} or nil
+        return class=="MAGE" and {r=.4,g=.8,b=1} or class=="WARLOCK" and {r=.8,g=.6,b=1} or nil
     end}
     p.Toggle()
     p.Shell.SetSection("blacklist")
@@ -22,7 +22,7 @@ do
             if candidate.record and candidate.record.id==id then return candidate end
         end
     end
-    check(row(former.id).name.textColor[1]==.6,"Blacklist colors a former Friend from existing saved class evidence")
+    check(row(former.id).name.textColor[1]==.8,"Blacklist colors a former Friend from existing saved class evidence")
     local firstRow=row(first.id)
     check(firstRow.name.textColor[1]==1 and not firstRow.classMarker:IsShown(),
         "an unread Blacklist class leaves the name plain without a marker")
@@ -34,20 +34,20 @@ do
         return "Mage","MAGE"
     end
     s:set("mouseover","First Person","first",true)
-    check(firstRow.name.textColor[1]==.2 and firstRow.name.textColor[3]==.9,
+    check(firstRow.name.textColor[1]==.4 and firstRow.name.textColor[3]==1,
         "an exact readable sighting repaints the Blacklist name in its class color")
     s:tick(.5)
     check(calls==1,"polling a known class does not repeat the optional read")
     s:set("mouseover",nil,nil,true)
     p.Shell.Refresh()
-    check(firstRow.name.textColor[1]==.2 and e.WhowhoAddressBookDB.regions[3][first.id].lastKnown.class.value=="MAGE",
+    check(firstRow.name.textColor[1]==.4 and e.WhowhoAddressBookDB.regions[3][first.id].lastKnown.class.value=="MAGE",
         "the verified class is persisted after the unit clears")
     p.Toggle()
     e.UnitClass=function() return "Warlock","WARLOCK" end
     s:set("target","Second Person","second",true)
     check(row(second.id).name.textColor[1]==1,"hidden Blacklist leaves the rendered row alone")
     p.Toggle()
-    check(row(second.id).name.textColor[1]==.6,
+    check(row(second.id).name.textColor[1]==.8,
         "reopening Blacklist paints a verified class learned while the window was hidden")
 end
 

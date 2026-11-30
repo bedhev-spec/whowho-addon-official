@@ -16,7 +16,7 @@ do
     end
     e.UnitClass=function() return "Mage","MAGE" end
     e.GetRealZoneText=function() return "Durotar" end
-    e.C_ClassColor={GetClassColor=function(class) return class=="MAGE" and {r=.2,g=.6,b=.9} end}
+    e.C_ClassColor={GetClassColor=function(class) return class=="MAGE" and {r=.4,g=.8,b=1} end}
     p.Toggle()
     p.Shell.SetSection("blacklist")
     p.Shell.Select(first)
@@ -50,19 +50,19 @@ do
     for _,row in ipairs(restored.Shell.rows) do
         if row.record and row.record.id==first.id then restoredRow=row end
     end
-    check(restoredRow and restoredRow.name.textColor[1]==.2
+    check(restoredRow and restoredRow.name.textColor[1]==.4
         and restored.Shell.detail.factionLabel:IsShown() and restored.Shell.detail.affiliation:GetText()=="Horde",
         "Blacklist restores color and faction without retargeting after reload")
     local shell=restored.Shell
     restoredRow.deleteButton:Click()
-    check(shell.deleteDialog:IsShown() and shell.deleteMessage.textColor[1]==.2,
+    check(shell.deleteDialog:IsShown() and shell.deleteMessage.textColor[1]==.4,
         "the delete confirmation also restores the exact saved class color")
     shell.deleteCancel:Click()
     shell.SetSection("encounters")
     local pane=shell.encounters
     local row
     for _,child in ipairs(pane.children) do if child.entry and child.entry.row.playerId==first.id then row=child end end
-    check(row and row.name.textColor[1]==.2 and row.count:GetText()=="1 encounter"
+    check(row and row.name.textColor[1]==.4 and row.count:GetText()=="1 encounter"
         and row.time:GetText():match("^Horde · .+Durotar$"),
         "compact Encounters shows the same verified class and faction beside the unchanged place and count")
     re.UIParent:SetSize(1280,800)
@@ -76,7 +76,7 @@ do
     assert(A2.delete(assert(A2.store.get(first.id))))
     local replacement=assert(A2.save(nil,"blacklist",first.fullName,"",nil,{"other"}))
     assert(pane:Refresh(historyId))
-    check(replacement.id~=first.id and row.faction:GetText()=="Horde" and row.name.textColor[1]==.2
+    check(replacement.id~=first.id and row.faction:GetText()=="Horde" and row.name.textColor[1]==.4
         and not known(A2,replacement).faction and not known(A2,other).faction,
         "deleted and pooled rows keep their own copy and borrow nothing from a new same-name record")
 end
