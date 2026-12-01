@@ -485,6 +485,8 @@ do
     local pane=S.achievements
     local bands,rows=parts(pane)
     local thanks=rowOf(rows,"whowho.thanks")
+    p.Achievements.hidden=nil
+    pane:Refresh()
     check(thanks:IsShown() and bands[1].count:GetText()=="1 of 4 earned" and pane.count:GetText()=="1 of 33 earned","no hidden function: unchanged")
     p.Achievements.hidden=function(id) return id=="whowho.thanks" end
     pane:Refresh()
@@ -496,6 +498,35 @@ do
     p.Achievements.hidden=function() return false end
     pane:Refresh()
     check(thanks:IsShown() and pane.count:GetText()=="1 of 33 earned","the row returns when no longer hidden")
+end
+
+-- Layout: a hidden row leaves no gap, in an open, a fully hidden and a folded section.
+do
+    local p,_,_,S=boot()
+    S.nav.achievements:Click()
+    local pane=S.achievements
+    local bands,rows,notes=parts(pane)
+    local function topOf(frame) return -select(3,frame:GetPoint()) end
+    local friends={}
+    for _,row in ipairs(rows) do if row.entry.section=="friends" then friends[#friends+1]=row end end
+    local baseHeight=pane.content:GetHeight()
+    local y2,y3,band4,note3=topOf(friends[2]),topOf(friends[3]),topOf(bands[4]),topOf(notes[3])
+    local hide={[friends[2].entry.id]=true}
+    p.Achievements.hidden=function(id) return hide[id]==true end
+    pane:Refresh()
+    check(not friends[2]:IsShown() and friends[3]:IsShown(),"middle row hidden, next shown")
+    check(topOf(friends[3])==y3-80 and topOf(friends[3])==y2,"next row takes the hidden row's slot")
+    check(topOf(notes[3])==note3-80 and topOf(bands[4])==band4-80,"placeholder and next band move up by a row")
+    check(pane.content:GetHeight()==baseHeight-80,"content height drops by a row")
+    for _,row in ipairs(friends) do hide[row.entry.id]=true end
+    pane:Refresh()
+    check(bands[3].count:GetText()=="0 of 0 earned","fully hidden section reads 0 of 0, got "..bands[3].count:GetText())
+    check(notes[3]:IsShown() and topOf(notes[3])==topOf(bands[3])+p.SectionBandHeight,"placeholder sits right under the empty band")
+    check(topOf(bands[4])==band4-10*80 and pane.content:GetHeight()==baseHeight-10*80,"every hidden row frees its slot")
+    bands[3].hit:Click()
+    check(not notes[3]:IsShown() and topOf(bands[4])==band4-10*80-80,"hidden and folded: the placeholder goes too")
+    for _,row in ipairs(friends) do check(not row:IsShown(),"hidden and folded row stays hidden") end
+    check(pane.content:GetHeight()==baseHeight-10*80-80,"hidden and folded height")
 end
 
 print(("RESULT achievement-pane %d passed"):format(count))
