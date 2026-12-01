@@ -303,6 +303,17 @@ local function run(locale)
         if node.kind=="Button" and node:GetParent()==S.copyDialog then buttons[#buttons+1]=node end
     end
     check(#buttons==1 and buttons[1].label:GetText()==p.L("Close") and buttons[1].rounded=="quiet",tag.." copy dialog has Close only")
+    local copyTitle
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="FontString" and node:GetParent()==S.copyDialog and node:GetText()==p.L("Copy name") then copyTitle=node end
+    end
+    check(copyTitle and ty(copyTitle)==19 and ty(S.copyRule)==54 and ty(S.copyHint)==121 and select(3,buttons[1]:GetPoint())==24,
+        tag.." copy dialog: title top 19, rule 54, hint 121, Close bottom 24 (the editor scale)")
+    S.copyDialog:Hide()
+    rowFor("Elan Amber").deleteButton:Click()
+    check(ty(S.deleteHeading)==19 and ty(S.deleteRule)==S.deleteHeading:GetHeight()+30 and select(3,S.deleteCancel:GetPoint())==24
+        and select(3,S.deleteConfirm:GetPoint())==24,tag.." delete dialog: heading top 19, rule 30 under it, buttons bottom 24")
+    S.deleteCancel:Click()
 end
 run(); run("frFR")
 print("RESULT ledger-dialogs "..count.." passed; simulated, no client look established")

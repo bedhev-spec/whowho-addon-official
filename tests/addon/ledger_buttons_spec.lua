@@ -457,6 +457,15 @@ do
     check(#c.rows()==7,"encounter page holds 7 rows above the 32 px pager, got "..#c.rows())
 end
 
+-- The selected filter tab label is copperHover.
+do
+    S.RefreshFilterMenu()
+    local selected
+    for _,tab in pairs(S.filters) do if tab.selected then selected=tab end end
+    check(selected and same(selected.label.textColor,C.copperHover),"the selected filter tab label is copperHover")
+    check(same(S.blacklistFilterTitle.textColor,C.muted),"the Blacklist filter heading is a muted caption")
+end
+
 -- A button never sized by RoundButton still fits (no minWidth).
 S.moveButton.minWidth=nil
 p.FitButton(S.moveButton)

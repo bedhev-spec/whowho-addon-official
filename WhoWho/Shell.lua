@@ -119,7 +119,7 @@ function S.RefreshBlacklistMetadata()
 end
 local deleteBusy = false
 local function showDeleteError(issue)
-    S.deleteDialog:SetHeight(95+S.deleteBodyEnd)
+    S.deleteDialog:SetHeight(97+S.deleteBodyEnd)
     S.deleteError:ClearAllPoints()
     S.deleteError:SetPoint("TOP",0,-(3+S.deleteBodyEnd))
     S.deleteError:SetText(L(issue))

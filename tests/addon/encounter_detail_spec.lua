@@ -204,6 +204,13 @@ for _,fr in ipairs({false,true}) do
             case[1]..(fr and " FR" or " EN")..": the name and button stay clear of the meta line")
         if case[1]=="single" then
             check(-metaTop==38,case[1]..(fr and " FR" or " EN")..": the meta line top is 38, got "..-metaTop)
+            local _,metaSize=meta:GetFont()
+            local want=c.p.colors.body
+            local got=meta.textColor or {}
+            check(metaSize==14 and got[1]==want[1] and got[2]==want[2] and got[3]==want[3] and got[4]==want[4],
+                case[1]..(fr and " FR" or " EN")..": the meta line is body size in the body colour")
+            local _,captionSize=assert(c.field(c.p.L("Last 3 Encounters"))):GetFont()
+            check(captionSize==13,case[1]..(fr and " FR" or " EN")..": the history caption is small (13)")
             local _,left=copy:GetPoint()
             check(left==math.ceil(name:GetUnboundedStringWidth())+6,case[1]..(fr and " FR" or " EN")..": Copy sits 6 px after the name")
         end

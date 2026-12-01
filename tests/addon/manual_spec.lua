@@ -161,7 +161,7 @@ S.rows[1].deleteButton:Click(); S.deleteDialog:Hide(); check(e.WhowhoAddressBook
 S.rows[1].deleteButton:Click(); S.deleteTarget.fullName="Changed Name"; S.deleteConfirm:Click()
 check(not S.deleteConfirm:IsEnabled() and e.WhowhoAddressBookDB.regions[3][id]~=nil,"failed confirmation disables retry and preserves record")
 local _,errorX,errorY=S.deleteError:GetPoint()
-check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?" and S.deleteDialog:GetHeight()==157+S.deleteMessage:GetHeight() and errorX==0 and errorY==-(65+S.deleteMessage:GetHeight()) and S.deleteMessage:GetText()=="Its encounters stay for 30 days.", "failure has separate room for heading, body, message and actions")
+check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?" and S.deleteDialog:GetHeight()==159+S.deleteMessage:GetHeight() and errorX==0 and errorY==-(65+S.deleteMessage:GetHeight()) and S.deleteMessage:GetText()=="Its encounters stay for 30 days.", "failure has separate room for heading, body, message and actions")
 check(S.deleteError.textColor[1]==p.colors.warning[1] and S.deleteError.fontStyle[1]:find("SemiBold",1,true)~=nil
     and not S.deleteConfirm:IsEnabled() and S.deleteConfirm.flatEdge[1].vertexColor[1]==p.colors.line[1] and S.deleteConfirm.flatFill.vertexColor[4]==0
     and S.deleteConfirm.label.textColor[1]==p.colors.muted[1], "failure copy uses warm gold and keeps the destructive action visibly disabled")
@@ -336,7 +336,7 @@ row.record.fullName="Alexandrianna Winterweaverton"; row.deleteButton:Click()
 check(S9.deleteHeading:GetText():find(row.record.fullName.."|r?",1,true) and S9.deleteHeading:GetHeight()>24 and S9.deleteMessage:GetHeight()>=48 and S9.deleteDialog:GetHeight()==70+(S9.deleteHeading:GetHeight()+38)+S9.deleteMessage:GetHeight(),"a wrapped heading gets its full measured height")
 S9.deleteTarget.fullName="Stale Name"; S9.deleteConfirm:Click()
 local _,_,wrappedErrorY=S9.deleteError:GetPoint()
-check(S9.deleteDialog:GetHeight()==95+(S9.deleteHeading:GetHeight()+38)+S9.deleteMessage:GetHeight() and wrappedErrorY==-(3+(S9.deleteHeading:GetHeight()+38)+S9.deleteMessage:GetHeight()),"wrapped heading and failure occupy separate space"); S9.deleteCancel:Click()
+check(S9.deleteDialog:GetHeight()==97+(S9.deleteHeading:GetHeight()+38)+S9.deleteMessage:GetHeight() and wrappedErrorY==-(3+(S9.deleteHeading:GetHeight()+38)+S9.deleteMessage:GetHeight()),"wrapped heading and failure occupy separate space"); S9.deleteCancel:Click()
 assert(p9.manual.save(nil,"blacklist","Joan North","Private note",nil,{"spam","other"}))
 S9.SetSection("blacklist"); row=S9.rows[1]
 check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising, Other" and row.meta:GetText()=="",

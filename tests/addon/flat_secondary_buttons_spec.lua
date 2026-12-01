@@ -23,7 +23,7 @@ for _,language in ipairs({"enUS","frFR"}) do
             check(button.rounded=="quiet" and not button.skin:IsShown(),name.." uses the flat secondary skin"..tag)
             check(button:GetHeight()==32,name.." is 32 px high"..tag)
             local icon=button.icon and not button.iconOnly and (button.icon:GetWidth()+7) or 0
-            check(button:GetWidth()>=labelWidth+icon+32,name.." label fits with padding"..tag)
+            check(button:GetWidth()==math.ceil(labelWidth+icon)+32,name.." is its label plus 32 px padding"..tag)
         end
         check(S.backButton:IsShown() or viewport[1]>900,"Back is shown in the compact detail"..tag)
     end

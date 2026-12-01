@@ -24,6 +24,12 @@ do
         "the active tab has a 2 px bronze underline")
     check(not earlier.underline:IsShown() and not recent.underline:IsShown(),"inactive tabs have no underline")
     check(hour.background.color[1]==fill[1] and earlier.background.color[4]==0,"only the active tab has a fill")
+    c.s:fire(earlier,"OnEnter")
+    check(earlier.label.textColor[1]==c.p.colors.text[1] and earlier.label.textColor[3]==c.p.colors.text[3],"a hovered tab label is the text colour")
+    c.s:fire(earlier,"OnMouseDown","LeftButton")
+    local hoverInk,pressedInk=c.p.colors.copperHover,earlier.label.textColor
+    check(pressedInk[1]==hoverInk[1] and pressedInk[2]==hoverInk[2] and pressedInk[3]==hoverInk[3],"a pressed tab label is copperHover")
+    c.s:fire(earlier,"OnMouseUp","LeftButton"); c.s:fire(earlier,"OnLeave")
     recent:Click()
     check(recent.selected and recent.underline:IsShown() and not hour.underline:IsShown() and hour.background.color[4]==0,
         "selecting another tab moves fill and underline")
@@ -224,11 +230,22 @@ do
     check(x(row.faction)+row.faction:GetWidth()==row:GetWidth()-12,"the last wide column ends 12 px inside the row")
     check(row.time:GetWidth()==96 and row.count:GetWidth()==44 and row.faction:GetWidth()==72,
         "Last seen is 96 px, Count 44 px and Faction 72 px")
-    check(select(3,row:GetPoint())==-161,"wide rows start 30 px under the tab rule")
+    check(select(3,row:GetPoint())==-152,"wide rows start 26 px under the tab rule")
     local search=assert(c.find(function(f) return f.kind=="EditBox" end))
     check(search:GetWidth()==260,"the search field is 260 px wide")
+    local function card() return assert(c.find(function(f) return type(f.Display)=="function" end)) end
+    local function geometry(tag,wide)
+        local _,_,cardY=card():GetPoint()
+        local cardBottom=-cardY+card():GetHeight()
+        check(select(3,search:GetPoint())==-68 and select(3,c.button("Last hour"):GetPoint())==-98,tag.." search top 68, tabs top 98")
+        check(cardBottom+16==c.pane:GetHeight(),tag.." the detail card ends 16 px above the pane bottom")
+        if wide then check(cardY==-98 and card():GetHeight()==c.pane:GetHeight()-98-16,tag.." the split card starts at the tab top")
+        else check(card():GetHeight()==222,tag.." the stacked card is 222 px high") end
+    end
+    geometry("wide",true)
     resize(c,829)
     row=c.rows()[1]
+    geometry("stacked",false)
     check(row:GetHeight()==62 and row.count:GetWidth()==122,"stacked rows are 62 px high with a 122 px count")
     check(select(3,row.time:GetPoint())==-32 and select(3,row.name:GetPoint())==-9,"the stacked detail line sits 32 px down, the name 9")
     -- Hover reads the detail line, not the hidden zone label.

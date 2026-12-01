@@ -64,7 +64,7 @@ function P.CreateRosterFilters(list,S)
         P.SetPaletteFill(fill,C.raised)
     end
     S.filterChoices={}; S.filterChoiceCounts={}; S.filters={}; S.filterFacet="roleFilter"
-    S.blacklistFilterTitle=P.Label(S.filterMenu,L("Class"),"action",C.teal)
+    S.blacklistFilterTitle=P.Label(S.filterMenu,L("Class"),"action",C.muted)
     S.blacklistFilterTitle:SetPoint("TOPLEFT",20,-14); S.blacklistFilterTitle:SetJustifyH("LEFT")
     S.filterMenu:EnableMouse(true); S.filterMenu:EnableMouseWheel(true)
     S.filterMenu:SetPropagateMouseClicks(false); S.filterMenu:SetPropagateMouseMotion(false)

@@ -11,7 +11,7 @@ local inset=24
 local cellInset,cellRight=22,12
 local pagerHeight,footerGap=32,8
 local seenWidth,countWidth,factionWidth,columnGap=96,44,72,12
-local searchTop,tabTop,tabHeight=71,103,28
+local searchTop,tabTop,tabHeight=68,98,28
 
 local D=P.EncounterDetail
 local label,clipped=D.label,D.clipped
@@ -444,7 +444,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         search:ClearAllPoints()
         search:SetPoint("TOPLEFT",inset,-searchTop)
         local listTop=tabTop+tabHeight
-        rowTop,rowHeight=listTop+(stacked and 2 or 30),stacked and 62 or 50
+        rowTop,rowHeight=listTop+(stacked and 2 or 26),stacked and 62 or 50
         local pagerBottom=split and 16 or detailHeight+26
         local footerTop=pagerBottom+pagerHeight
         detail:Arrange(split and available-detailWidth-inset or inset,split and tabTop or height-detailHeight-16,detailWidth,detailHeight)
@@ -474,7 +474,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         empty:ClearAllPoints()
         empty:SetPoint("TOPLEFT",inset,-(listTop+15))
         header:ClearAllPoints()
-        header:SetPoint("TOPLEFT",inset,-(listTop+4))
+        header:SetPoint("TOPLEFT",inset,-(listTop+2))
         header:SetSize(width,22)
         if not stacked then cells(header,true) end
         self:PaintPage()
