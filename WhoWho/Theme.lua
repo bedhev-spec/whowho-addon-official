@@ -13,12 +13,12 @@ P.colors = {
     line=rgb("465055"), rowRule=rgb("343F44"), selectedRule=rgb("79BCC1"),
     chipBorder=rgb("4A5559"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
     danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"), dangerEdge=rgb("6E2F2A"), copperEdge=rgb("8E6C50"),
-    secondary=rgb("263033"), secondaryHover=rgb("2E393D"), secondaryPressed=rgb("1E272A"), secondaryEdge=rgb("5C6B71"), secondaryText=rgb("E4E8E6"),
+    secondary=rgb("263033"), secondaryHover=rgb("2E393D"), secondaryPressed=rgb("1E272A"), secondaryEdge=rgb("66777D"), secondaryText=rgb("E4E8E6"),
     noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), gold=rgb("F2EEE5"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
     text=rgb("F2EEE5"), priest=rgb("FFF1CE"), body=rgb("D5DBD9"), muted=rgb("B0BCBC"), disabled=rgb("889396"),
     selection=rgb("345863"), teal=rgb("9CDCE0"), online=rgb("B7D58D"), listedOffline=rgb("B0BCBC"), deleteGlyph=rgb("C98279"),
     tooltipFriendRim=rgb("8EE69B"), tooltipBlacklistRim=rgb("FF958A"),
-    clear={0,0,0,0}, actionHover={1,1,1,.075}, actionPressed={.61,.86,.88,.24}
+    clear={0,0,0,0}, actionHover={1,1,1,.075}, actionPressed={176/255,138/255,104/255,.24}
 }
 local C = P.colors
 local defaultPalette="default"
@@ -76,7 +76,7 @@ for _,preset in ipairs(P.interfaceColors) do
     end
     if preset.colors then
         local copper=colors.copper
-        local derived={copperEdge={copper[1]*.79,copper[2]*.79,copper[3]*.79,1}}
+        local derived={copperEdge={copper[1]*.79,copper[2]*.79,copper[3]*.79,1},actionPressed={copper[1],copper[2],copper[3],.24}}
         for role,from in pairs(buttonRoles) do derived[role]=colors[from] end
         for role,color in pairs(derived) do
             colors[role]=color
@@ -376,7 +376,7 @@ local function updateButton(b)
         end
         b.underline:SetShown(selected)
         b.background:SetColorTexture(unpack(selected and C.selected or C.clear))
-        b.label:SetTextColor(unpack(pressed and C.teal or (hovered or selected) and C.text or C.body))
+        b.label:SetTextColor(unpack(pressed and C.copperHover or (hovered or selected) and C.text or C.body))
         return
     end
     if b.rounded then
@@ -391,7 +391,7 @@ local function updateButton(b)
         b.flatFill:SetVertexColor(unpack(fill))
         for _,part in ipairs(b.flatEdge) do part:SetVertexColor(unpack(edge)) end
         b.label:SetTextColor(unpack(ink))
-        if b.icon then b.icon:SetVertexColor(unpack(ink)) end
+        if b.icon then b.icon:SetVertexColor(unpack(not enabled and b.iconOnly and C.disabled or ink)) end
         return
     end
     if not b.skin then
@@ -582,7 +582,7 @@ local function setFieldSkin(box,focused)
     skin:SetTexture(P.media..(not enabled and "LedgerDisabled.tga" or focused and "LedgerFocus.tga" or "LedgerField.tga"))
     if enabled then
         local color,reference=C.controlBorder,fieldReference
-        if focused then color,reference=C.teal,focusReference end
+        if focused then color,reference=C.copper,focusReference end
         P.BindPalette(skin,function(self) tintToReference(self,color,reference) end)
     else
         repaint[skin]=nil
