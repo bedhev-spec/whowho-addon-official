@@ -14,7 +14,7 @@ local statusRuler
 local function statusColumnWidth()
     statusRuler=statusRuler or P.Label(S.list,"","body")
     local widest=minStatusWidth
-    for _,caption in ipairs({"Seen online","Offline","Unknown"}) do
+    for _,caption in ipairs(P.RosterModel.presenceChoices) do
         statusRuler:SetText(L(caption))
         widest=math.max(widest,math.ceil(statusRuler:GetUnboundedStringWidth()))
     end

@@ -329,7 +329,7 @@ local function createRow(parent,actions)
         end)
         row.statusHover:SetScript("OnLeave",function(self)
             P.HideTooltip(self)
-            if not row:IsMouseOver() then P.ResetButtonFeedback(row) end
+            P.ResetButtonFeedback(row)
         end)
     end
     row.copyButton=P.CopyNameButton(row,"")

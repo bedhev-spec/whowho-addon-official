@@ -475,7 +475,7 @@ function S.Refresh(resetSelectionScroll)
     -- The label fits the widest range this total can print; the pager moves when its width changes.
     local digits=tonumber(("8"):rep(#tostring(total)))
     S.pager.label:SetText(L("%d–%d of %d",digits,digits,digits))
-    local labelWidth=math.max(72,math.ceil(S.pager.label:GetStringWidth())+8)
+    local labelWidth=math.max(72,math.ceil(S.pager.label:GetUnboundedStringWidth())+8)
     if labelWidth~=S.pager.label:GetWidth() then S.pager.label:SetWidth(labelWidth); S.PlacePager() end
     S.pager:SetPage(S.offset>=total-size and pages or math.floor(S.offset/size)+1,pages,
         L("%d–%d of %d",S.offset+1,math.min(S.offset+size,total),total),S.offset>0,S.offset<total-size)

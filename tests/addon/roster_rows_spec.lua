@@ -112,6 +112,15 @@ for _,french in ipairs({false,true}) do
         tag.."a compact row without role or note: "..V.rows[3].note:GetText())
 end
 
+-- French captions are wider, so its boundary sits at 556 px (the wide Status column).
+do
+    local _,_,_,S,A=start({1280,800},true)
+    friends(A,{"Ari North"})
+    S.list:SetSize(556,S.list:GetHeight()); S.Refresh()
+    check(not S.compactRows,"FR: a 556 px list keeps the columns")
+    S.list:SetSize(555,S.list:GetHeight()); S.Refresh()
+    check(S.compactRows,"FR: a 555 px list folds them")
+end
 -- The compact switch sits where the name column would drop under 120 px: a 542 px list is the last wide one.
 do
     local _,_,_,S,A=start({1280,800})
@@ -279,10 +288,13 @@ do
     s:fire(hover,"OnEnter")
     check(e.GameTooltip:IsShown() and #hover.children==0 and not hover.hovered,"hovering shows the tooltip and paints nothing")
     check(row.hovered and same(row.background.color,p.colors.hover),"the row keeps its hover fill over the Status cell")
-    row.pointerOver=true; s:fire(hover,"OnLeave")
-    check(row.hovered and same(row.background.color,p.colors.hover),"moving to the row keeps the fill")
-    row.pointerOver=false; s:fire(hover,"OnLeave")
-    check(not e.GameTooltip:IsShown() and not row.hovered and same(row.background.color,p.colors.clear),"leaving the row hides tooltip and fill")
+    s:fire(hover,"OnLeave")
+    check(not e.GameTooltip:IsShown() and not row.hovered and same(row.background.color,p.colors.clear),"leaving the cell hides tooltip and fill")
+    s:fire(row,"OnEnter")
+    check(row.hovered and same(row.background.color,p.colors.hover),"landing on the row repaints its fill")
+    -- Pointer jumps Status -> Copy: still inside the row rectangle, and the row itself gets no event.
+    row.pointerOver=true; s:fire(hover,"OnEnter"); s:fire(hover,"OnLeave"); row.pointerOver=false
+    check(not row.hovered and same(row.background.color,p.colors.clear),"Status, then another child of the row, leaves no stuck fill")
     s:fire(hover,"OnMouseDown","LeftButton"); hover:Click()
     check(S.selectedId==row.record.id,"a click on the Status cell selects the row")
 end
