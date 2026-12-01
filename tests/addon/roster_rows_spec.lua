@@ -289,15 +289,48 @@ do
     s:fire(hover,"OnEnter")
     check(e.GameTooltip:IsShown() and #hover.children==0 and not hover.hovered,"hovering shows the tooltip and paints nothing")
     check(row.hovered and same(row.background.color,p.colors.hover),"the row keeps its hover fill over the Status cell")
-    s:fire(hover,"OnLeave")
-    check(not e.GameTooltip:IsShown() and not row.hovered and same(row.background.color,p.colors.clear),"leaving the cell hides tooltip and fill")
+    -- Pointer leaves the row for good: the cell's leave clears tooltip and fill.
+    row.pointerOver=false; s:fire(hover,"OnLeave")
+    check(not e.GameTooltip:IsShown() and not row.hovered and same(row.background.color,p.colors.clear),"leaving the cell and the row hides tooltip and fill")
     s:fire(row,"OnEnter")
     check(row.hovered and same(row.background.color,p.colors.hover),"landing on the row repaints its fill")
-    -- Pointer jumps Status -> Copy: still inside the row rectangle, and the row itself gets no event.
-    row.pointerOver=true; s:fire(hover,"OnEnter"); s:fire(hover,"OnLeave"); row.pointerOver=false
-    check(not row.hovered and same(row.background.color,p.colors.clear),"Status, then another child of the row, leaves no stuck fill")
     s:fire(hover,"OnMouseDown","LeftButton"); hover:Click()
     check(S.selectedId==row.record.id,"a click on the Status cell selects the row")
+end
+
+-- Row hover = pointer anywhere in the row rectangle: child enter/leave never flashes it, only leaving the rectangle clears it.
+do
+    local p,s,e,S,A=start({1280,800})
+    friends(A,{"Ari North"})
+    S.Refresh()
+    local row=S.rows[1]
+    local copy,delete,status=row.copyButton,row.deleteButton,row.statusHover
+    local function filled(label,on)
+        check(row.hovered==on and same(row.background.color,on and p.colors.hover or p.colors.clear),label)
+    end
+    local function at(inside) row.pointerOver=inside end
+    -- Mute / Copy / Delete with gaps between them: the row's own OnEnter/OnLeave fire at the gaps.
+    at(true); s:fire(row,"OnEnter"); filled("row body: fill on",true)
+    s:fire(row,"OnLeave"); s:fire(copy,"OnEnter"); filled("row to Copy: fill stays",true)
+    s:fire(copy,"OnLeave"); filled("Copy leave, pointer still in the row: fill stays",true)
+    s:fire(row,"OnEnter"); filled("the gap: fill stays",true)
+    s:fire(row,"OnLeave"); s:fire(delete,"OnEnter"); filled("gap to Delete: fill stays",true)
+    at(false); s:fire(delete,"OnLeave"); filled("Delete leave, pointer outside: fill off",false)
+    -- Status -> Copy -> out leaves no stuck fill.
+    at(true); s:fire(row,"OnEnter"); s:fire(row,"OnLeave"); s:fire(status,"OnEnter"); filled("Status: fill on",true)
+    s:fire(status,"OnLeave"); s:fire(copy,"OnEnter"); filled("Status to Copy: fill stays",true)
+    at(false); s:fire(copy,"OnLeave"); filled("Copy to outside: no stuck fill",false)
+    -- A selected row hovers to selectedHover and returns to its selected fill.
+    S.selectedId=row.record.id; S.Refresh()
+    check(row.selected and same(row.background.color,p.colors.friendSelected),"selected row paints its selected fill")
+    at(true); s:fire(row,"OnEnter"); s:fire(row,"OnLeave"); s:fire(copy,"OnEnter")
+    check(same(row.background.color,p.colors.selectedHover),"selected row hovered over a child paints selectedHover")
+    at(false); s:fire(copy,"OnLeave")
+    check(not row.hovered and same(row.background.color,p.colors.friendSelected),"selected row returns to its selected fill")
+    -- A disabled row takes no hover.
+    S.selectedId=nil; S.Refresh(); row:Disable()
+    at(true); s:fire(copy,"OnEnter"); s:fire(copy,"OnLeave")
+    check(not row.hovered,"disabled row gets no hover from a child")
 end
 
 print(("RESULT roster_rows %d passed"):format(count))

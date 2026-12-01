@@ -320,17 +320,12 @@ local function createRow(parent,actions)
         -- Hit area only (tooltip and row selection): a P.Button would paint a hover fill.
         row.statusHover=CreateFrame("Button",nil,row); row.statusHover:SetPoint("TOPLEFT",row.status,"TOPLEFT"); row.statusHover:SetPoint("BOTTOMRIGHT",row.status,"BOTTOMRIGHT")
         bindClick(row,row.statusHover,actions.select)
-        -- The cell takes mouse focus from the row, so it keeps the row's hover fill alive.
         row.statusHover:SetScript("OnEnter",function(self)
-            row.hovered=row:IsEnabled(); row.paintFeedback(row)
             local record=row.record
             local hint=record and R.PresenceHint(record)
             if hint and not actions.blocked() then P.ShowTooltip(self,hint) end
         end)
-        row.statusHover:SetScript("OnLeave",function(self)
-            P.HideTooltip(self)
-            P.ResetButtonFeedback(row)
-        end)
+        row.statusHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     end
     row.copyButton=P.CopyNameButton(row,"")
     bindClick(row,row.copyButton,actions.copy)
@@ -376,6 +371,13 @@ local function createRow(parent,actions)
     end)
     row.inviteButton:HookScript("OnLeave",function(self) P.HideTooltip(self) end)
     row:HookScript("OnEnter",function(self) if actions.blocked() then R.ClearHover(self) end end)
+    -- Focus is per frame: a child takes it from the row, so the row fill follows the pointer rectangle instead.
+    local function syncHover() row.hovered=row:IsEnabled() and row:IsMouseOver() and not actions.blocked(); row.paintFeedback(row) end
+    for _,child in ipairs({row.favoriteButton,row.statusHover,row.copyButton,row.inviteButton,row.deleteButton}) do
+        child:HookScript("OnEnter",function() if not actions.blocked() then row.hovered=row:IsEnabled(); row.paintFeedback(row) end end)
+        child:HookScript("OnLeave",syncHover)
+    end
+    row:HookScript("OnLeave",syncHover)
     return row
 end
 
