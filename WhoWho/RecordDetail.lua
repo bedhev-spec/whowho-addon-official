@@ -112,7 +112,7 @@ local function renderRecord(record, resetScroll)
     end
     if not record then
         rows.BindPresenceHover(d.statusHover,d.current,nil); rows.BindCheckHover(d.attemptHover,d.attempt,nil)
-        d.name:SetText(""); d.prompt:SetText(L(guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details")); d.meta:SetText(""); d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
+        d.name:SetText(""); d.prompt:SetText(L(guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details")); d.meta:SetText(""); d.metaLine=nil; d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
         if blacklist and not guild then renderBlacklistLastSeen(nil) end
     else
         local class=roster.DisplayClass(record,blacklist and not guild)
@@ -122,7 +122,8 @@ local function renderRecord(record, resetScroll)
         -- Personal entries add the faction after the class; the guild list shares no faction.
         local meta=rows.ClassName(class)
         if blacklist and not guild then meta=meta.."  ·  "..L(record.blacklistFaction or "Unknown") end
-        d.meta:SetText(blacklist and meta or L("%s  ·  Level %s",rows.ClassName(class),tostring(record.level or "?")).."  ·")
+        d.metaLine=not blacklist and L("%s  ·  Level %s",rows.ClassName(class),tostring(record.level or "?")) or nil
+        d.meta:SetText(blacklist and meta or d.metaLine.."  ·")
         d.role:SetText(blacklist and "" or L(roleNames[record.role] or "No role"))
         local real=record.note and record.note~=""
         local note=real and record.note or L(guild and "No shared note." or "No note")
@@ -225,12 +226,22 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
     d.leaders.Begin(); d.boxDashes.Begin()
     d.emptyNote:Hide(); S.addNote:Hide(); d.noteCount:Hide()
     at(d.meta,25,y)
-    if friends then -- role text truncates at the pane edge; no blank gap without an icon
+    local stacked=false
+    if friends and d.metaLine then -- the role never truncates: it drops under the meta (no trailing dot) when it does not fit
         local gap=d.icon:IsShown() and 24 or 8
-        d.role:ClearAllPoints(); d.role:SetPoint("LEFT",d.meta,"RIGHT",gap,0)
-        d.role:SetWidth(math.max(1,width-d.meta:GetStringWidth()-gap))
+        local roleWidth=d.role:GetUnboundedStringWidth()
+        d.meta:SetText(d.metaLine.."  ·")
+        stacked=d.meta:GetStringWidth()+gap+roleWidth>width
+        d.role:ClearAllPoints()
+        if stacked then
+            d.meta:SetText(d.metaLine)
+            d.role:SetPoint("TOPLEFT",d.meta,"BOTTOMLEFT",d.icon:IsShown() and 22 or 0,0)
+        else
+            d.role:SetPoint("LEFT",d.meta,"RIGHT",gap,0)
+        end
+        d.role:SetWidth(roleWidth)
     end
-    y=y+math.max(d.meta:GetStringHeight(),friends and d.role:GetStringHeight() or 0)
+    y=y+(stacked and d.meta:GetStringHeight()+d.role:GetHeight() or math.max(d.meta:GetStringHeight(),friends and d.role:GetStringHeight() or 0))
     y=arrangeToolbar(25,y)
     if friends and d.affiliation:IsShown() then
         d.affiliation:SetWidth(width); d.affiliation:SetWordWrap(true)

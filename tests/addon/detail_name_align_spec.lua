@@ -10,6 +10,7 @@ local function baseline(label,boxTop,boxHeight)
 end
 
 for _,locale in ipairs({"enUS","frFR"}) do
+    local shared,stacked=0,0
     for _,viewport in ipairs({{1280,800},{1000,800},{700,800}}) do
         local p,s,e=H.fresh(root,nil,viewport,{region=3,time=100})
         e.GetLocale=function() return locale end
@@ -45,17 +46,43 @@ for _,locale in ipairs({"enUS","frFR"}) do
                 if section=="friend" then
                     local _,bx,by=button:GetPoint()
                     check(button:IsShown() and d.nameView:GetWidth()==pane-32 and bx==25+pane-24 and -by==top(d.nameView)+math.floor((lineHeight-24)/2),tag.." Check status stays on the first name line, name 32 px narrower")
-                    -- Longest class, level and role: the meta line ends inside the pane; no gap without an icon.
+                    -- Forever classes and roles: the role is never cut; it shares the meta line when it fits, else sits under it.
                     local keep,level,role=S.selected.class,S.selected.level,S.selected.role
-                    for _,r in ipairs({false,"TANK"}) do
-                        S.selected.class="DEATHKNIGHT"; S.selected.level=60; S.selected.role=r or nil
+                    local paneRight=S.details:GetWidth()-25
+                    local seen={}
+                    local function verify(ttag)
                         S.RenderRecord(S.selected,false); S.ArrangeRecordText()
-                        local _,_,_,gap=d.role:GetPoint(#d.role.points)
-                        local roleWidth=d.role:GetWidth(); if roleWidth==0 then roleWidth=d.role:GetStringWidth() end -- unset width = natural text
-                        local edge=25+d.meta:GetStringWidth()+gap+roleWidth
-                        check(edge<=S.details:GetWidth()-25,tag.." meta line ends inside the pane: "..edge.." role "..tostring(r))
-                        check((r or not d.icon:IsShown()) and (not r or d.icon:IsShown()) and gap==(r and 24 or 8),tag.." role gap follows the icon: "..gap)
+                        local roleW=d.role:GetWidth()
+                        local first=d.role.points[1]
+                        local gap=d.icon:IsShown() and 24 or 8
+                        local text=d.meta:GetText()
+                        d.meta:SetText(d.metaLine.."  ·"); local wide=d.meta:GetStringWidth(); d.meta:SetText(text)
+                        local fits=25+wide+gap+d.role:GetUnboundedStringWidth()<=paneRight
+                        local rx=fits and 25+wide+gap or 25+(d.icon:IsShown() and 22 or 0)
+                        seen[fits]=true
+                        check(roleW==d.role:GetUnboundedStringWidth() and roleW>0,ttag.." role keeps its natural width: "..roleW)
+                        check(#d.role.points==1,ttag.." role has one anchor: "..#d.role.points)
+                        check(rx+roleW<=paneRight,ttag.." role ends inside the pane: "..(rx+roleW))
+                        check(not d.icon:IsShown() or rx-22>=25,ttag.." icon starts inside the pane")
+                        check(fits==(first[1]=="LEFT" and first[3]=="RIGHT" and first[4]==gap),ttag.." role on the meta line only when it fits")
+                        check(fits or (first[1]=="TOPLEFT" and first[3]=="BOTTOMLEFT" and first[4]==(d.icon:IsShown() and 22 or 0)),ttag.." role on its own line under the meta")
+                        check((text:find("  ·$")~=nil)==fits,ttag.." separator only on the shared line: "..text)
+                        local bottom=top(d.meta)+(fits and math.max(d.meta:GetStringHeight(),d.role:GetStringHeight()) or d.meta:GetStringHeight()+d.role:GetHeight())
+                        check(top(S.editButton)>=bottom,ttag.." toolbar below the role line")
                     end
+                    for _,class in ipairs({"WARLOCK","HUNTER","WARRIOR","PALADIN","PRIEST","MAGE"}) do
+                        for _,r in ipairs({"HEALER","TANK","DAMAGER",false}) do
+                            S.selected.class=class; S.selected.level=60; S.selected.role=r or nil
+                            verify(tag.." "..class.." "..tostring(r))
+                        end
+                    end
+                    S.selected.class="WARLOCK"; S.selected.role="HEALER"
+                    local sel=S.selected
+                    S.nav.blacklist:Click(); S.nav.friend:Click(); S.Select(record) -- Friend, Blacklist, Friend
+                    check(S.selected==sel,tag.. " same record after the round trip")
+                    S.selected.class="WARLOCK"; S.selected.level=60; S.selected.role="HEALER"
+                    verify(tag.." after Blacklist and back")
+                    shared=shared+(seen[true] and 1 or 0); stacked=stacked+(seen[false] and 1 or 0)
                     S.selected.class,S.selected.level,S.selected.role=keep,level,role
                     S.RenderRecord(S.selected,false); S.ArrangeRecordText()
                 else
@@ -79,6 +106,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
             S.Select(short)
         end
     end
+    check(shared>0 and stacked>0,locale.." both the shared-line and the second-line layouts were measured")
 end
 do -- a name past two lines clamps its view to 57
     local p,s,e=H.fresh(root,nil,{700,800},{region=3,time=100})

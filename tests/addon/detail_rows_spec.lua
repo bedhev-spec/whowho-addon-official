@@ -88,7 +88,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
                 rules[#rules+1]=ruleY
             end
             check(rules[1]<rules[2] and rules[2]<rules[3] and top(d.noteLabel)>rules[3],tag.." rules fall in row order above the note")
-            check(d.meta:GetText():find("  ·$")~=nil and d.role:GetText()==p.L("No role") and d.role.points[1][3]=="RIGHT",tag.." a separator ends the meta line before the role")
+            -- One line: a separator ends the meta before the role. Second line: no separator, the role sits under the meta.
+            local oneLine=d.role.points[1][3]=="RIGHT"
+            check(d.role:GetText()==p.L("No role") and d.role.points[1][3]==(oneLine and "RIGHT" or "BOTTOMLEFT") and (d.meta:GetText():find("  ·$")~=nil)==oneLine,tag.." separator only when the role shares the meta line")
 
             -- Check status: 24 px refresh glyph at the right edge of the name's first line; the name wraps before it.
             local button=S.checkStatus

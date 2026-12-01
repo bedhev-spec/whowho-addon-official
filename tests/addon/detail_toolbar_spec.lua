@@ -39,7 +39,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
             local nameX=select(2,d.nameView:GetPoint())
             check(select(2,edit:GetPoint())==nameX,tag.." left-aligned with the name")
             -- 12 px under the meta line, 8 px above what follows.
-            local metaBottom=top(d.meta)+math.max(d.meta:GetStringHeight(),section=="friend" and d.role:GetStringHeight() or 0)
+            local stacked=section=="friend" and d.role.points[1][1]=="TOPLEFT" -- the role sits on its own line when it does not fit beside the meta
+            local metaBottom=top(d.meta)+(stacked and d.meta:GetStringHeight()+d.role:GetHeight() or math.max(d.meta:GetStringHeight(),section=="friend" and d.role:GetStringHeight() or 0))
             check(top(edit)==metaBottom+12,tag.." toolbar 12 px under the meta line, got "..(top(edit)-metaBottom))
             check(top(edit)+24+8<=top(d.rule1)-5,tag.." toolbar clears the rule by 8 px")
             if d.affiliation:IsShown() and section=="friend" then check(top(edit)+24+8<=top(d.affiliation),tag.." toolbar clears the affiliation") end
