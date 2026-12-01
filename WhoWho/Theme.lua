@@ -417,7 +417,7 @@ local function updateButton(b)
         end
         b.background:SetColorTexture(unpack(color))
         if b.edges then
-            local edge=not enabled and C.rowRule or pressed and C.bronze or C.line
+            local edge=not enabled and C.rowRule or pressed and C.copper or C.line
             for _,t in ipairs(b.edges) do t:SetColorTexture(unpack(edge)) end
         end
         return
@@ -541,7 +541,7 @@ function P.ButtonIcon(button,glyph,size)
     updateButton(button)
     return button.icon
 end
--- Square icon-only button with a 1 px border (line; bronze pressed, rowRule disabled). The caption is hidden.
+-- Square icon-only button with a 1 px border (line; copper pressed, rowRule disabled). The caption is hidden.
 function P.BorderedIconButton(parent,caption,box,glyph,iconSize,click)
     local b=P.Button(parent,caption,box,box,click,"action")
     b.label:Hide(); P.ButtonIcon(b,glyph,iconSize)

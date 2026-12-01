@@ -63,7 +63,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
             check(edit.icon.vertexColor[1]==p.colors.body[1] and move.icon.vertexColor[1]==p.colors.body[1],tag.." enabled icons use the body tint")
             check(bordered(edit,p.colors.line) and bordered(move,p.colors.line),tag.." buttons have a visible 1 px line-coloured border")
             check(edit.icon:GetWidth()>=14 and move.icon:GetWidth()>=14 and edit.icon:IsShown() and move.icon:IsShown(),tag.." icons are 14-16 px and shown")
-            s:fire(edit,"OnMouseDown","LeftButton"); check(bordered(edit,p.colors.bronze),tag.." pressed border is bronze")
+            s:fire(edit,"OnMouseDown","LeftButton"); check(bordered(edit,p.colors.copper),tag.." pressed border is copper")
             s:fire(edit,"OnMouseUp","LeftButton"); check(bordered(edit,p.colors.line),tag.." border returns after the press")
             if not friend then check(move:IsShown() and move.tip==p.L("Make friend") and left(edit)+24+4+24<=S.details:GetWidth()-25,tag.." Make friend is shown inside the pane with its tooltip text") end
             -- Friends note box ends 8 px above the footer line (pane height - 12).
