@@ -1,5 +1,5 @@
 -- Achievement unlock banner: one session queue, one banner at a time, click-through and fixed.
--- Holds while the world loads, in combat, behind the new-look notice and behind a Blacklist alert.
+-- Holds while the world loads, in combat, behind the new-look notice and behind a Blacklist alert or its test banner.
 local P=WhowhoPreview
 local C=P.colors
 local AB={}
@@ -13,6 +13,7 @@ local width,height,medallion,textLeft=340,96,52,92
 local margins={20,20,20,20}
 
 local pending,current,frame,events={}
+local soundDone,broken,regen={},false,true
 -- busy: showing, in the gap or holding; waiting: holding for a trigger; away: loading screen (true until the first entry).
 local busy,waiting,away,generation,timer=false,false,true,0,nil
 local pump,resume
@@ -24,11 +25,10 @@ local function cancel()
     if old then pcall(function() old:Cancel() end) end
 end
 
--- One timer at a time; a stale callback sees a newer generation and does nothing.
+-- One timer at a time (callers cancel first); a stale callback sees a newer generation and does nothing.
 local function schedule(delay,fn)
     local newTimer=P.manual.nativeRead.member(C_Timer,"NewTimer")
     if type(newTimer)~="function" then return false end
-    cancel()
     local mine=generation
     local ok,handle=pcall(newTimer,delay,function() if mine==generation then timer=nil; fn() end end)
     if not ok then return false end
@@ -92,7 +92,12 @@ end
 
 -- True when the banner is on screen. Without a timer it cannot be hidden again, so it is not shown.
 local function display(id,row)
-    frame=frame or build()
+    -- A build that throws is not retried: each try would create another global-named frame.
+    if not frame and not broken then
+        local ok,built=pcall(build)
+        if ok then frame=built else broken=true end
+    end
+    if not frame then return false end
     if not schedule(holdSeconds,finish) then return false end
     busy=true
     current=id
@@ -100,15 +105,23 @@ local function display(id,row)
     frame:Show()
     -- On screen: from here a reload never replays it.
     pcall(P.Achievements.markAnnounced,id)
+    -- Once per banner: a banner pulled back and shown again stays silent.
     local sound=P.manual.achievementSound
-    if sound then pcall(sound.playUnlock) end
+    if sound and not soundDone[id] then
+        soundDone[id]=true
+        pcall(sound.playUnlock)
+    end
+    local refresh=P.Shell and P.Shell.RefreshAchievements
+    if refresh then pcall(refresh) end
     return true
 end
 
 -- "event": a game event resumes; "poll": another banner or the notice has no event, so a timer rechecks.
 local function blocked()
-    if away or P.manual.nativeRead.read(InCombatLockdown)~=false then return "event" end
-    if not P.db.newLookNoticeSeen or P.BlacklistBanner.liveShown() then return "poll" end
+    if away then return "event" end
+    if P.manual.nativeRead.read(InCombatLockdown)~=false then return regen and "event" or "poll" end
+    local B=P.BlacklistBanner
+    if P.NewLookNotice.waiting() or B.liveShown() or B.testShown() then return "poll" end
 end
 
 function pump()
@@ -132,13 +145,11 @@ function resume()
     pump()
 end
 
--- The engine listener: only queues. Unlocks also refresh the Achievements page when it exists.
+-- The engine listener: only queues.
 function AB.enqueue(id)
-    if type(id)~="string" or id==current then return end
+    if type(id)~="string" then return end
     for _,queued in ipairs(pending) do if queued==id then return end end
     pending[#pending+1]=id
-    local refresh=P.Shell and P.Shell.RefreshAchievements
-    if refresh then pcall(refresh) end
     pump()
 end
 
@@ -163,7 +174,11 @@ function AB.install()
         if waiting then resume() else pump() end
     end)
     for _,event in ipairs({"PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED"}) do
-        pcall(events.RegisterEvent,events,event)
+        local ok,registered=pcall(events.RegisterEvent,events,event)
+        -- Without the event a combat hold has no end signal, so it polls instead.
+        if event=="PLAYER_REGEN_ENABLED" then regen=ok and registered~=false end
     end
+    -- Installed after the world was entered (late Init): no loading screen is coming.
+    if P.manual.nativeRead.read(IsLoggedIn)==true then away=false end
     P.BlacklistBanner.onLiveShown=AB.interrupt
 end

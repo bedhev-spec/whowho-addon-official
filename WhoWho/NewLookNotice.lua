@@ -3,7 +3,7 @@ local P = WhowhoPreview
 local C = P.colors
 local N = {}
 P.NewLookNotice = N
-local frame, waiter
+local frame, waiter, waiterOn
 local function build()
     local f = CreateFrame("Frame", "WhowhoPreviewNewLookNotice", UIParent)
     f:Hide() -- a build that throws midway must leave nothing visible
@@ -27,7 +27,12 @@ local function inCombat()
     return P.manual.nativeRead.read(InCombatLockdown) ~= false
 end
 local function stopWaiting()
+    waiterOn = false
     if waiter then pcall(waiter.UnregisterEvent, waiter, "PLAYER_REGEN_ENABLED") end
+end
+-- True while the notice is up or will come up after combat; false once it is closed or failed to start.
+function N.waiting()
+    return (frame ~= nil and frame:IsShown()) or waiterOn == true
 end
 local function show()
     stopWaiting()
@@ -43,5 +48,6 @@ function N.start(existing)
     -- shortcut: the event is registered only while a notice waits; if it cannot register the notice returns next login.
     waiter = waiter or CreateFrame("Frame")
     waiter:SetScript("OnEvent", function() if not inCombat() then show() end end)
-    pcall(waiter.RegisterEvent, waiter, "PLAYER_REGEN_ENABLED")
+    local ok, registered = pcall(waiter.RegisterEvent, waiter, "PLAYER_REGEN_ENABLED")
+    waiterOn = ok and registered ~= false
 end

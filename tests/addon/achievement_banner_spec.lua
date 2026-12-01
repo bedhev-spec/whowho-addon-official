@@ -8,7 +8,8 @@ local function check(cond,msg)
 end
 local THANKS,BANNER,SOUND="whowho.thanks","whowho.test-banner","whowho.test-sound"
 
--- One login with a virtual clock. o: prefs, ach (saved achievements), combat, noTimer, soundError, noSound, locale.
+-- One login with a virtual clock. o: prefs, ach (saved achievements), combat, noTimer, soundError, noSound, locale,
+-- loggedIn (already in the world), env (hook run on the environment before the addon loads).
 local function login(o)
     o=o or {}
     local p,s,e=H.fresh(root,o.prefs,{484,800},{region=3,time=1000})
@@ -31,6 +32,8 @@ local function login(o)
         end}
     end
     if o.locale then e.GetLocale=function() return o.locale end end
+    if o.loggedIn then e.IsLoggedIn=function() return true end end
+    if o.env then o.env(e) end
     e.WhowhoAchievementDB=o.ach
     s:event("ADDON_LOADED","WhoWho")
     -- Runs timers due within dt, oldest first, at their own time.
@@ -126,6 +129,10 @@ do
     local f=login{soundError=true}
     f.enter()
     check(f.title()=="Thanks for Sticking Around" and #f.sounds==1 and f.announced(THANKS)==true,"a failing sound call still shows and announces")
+    local t=login{prefs=seen()}
+    t.p.manual.achievementSound.playUnlock=function() error("sound module broke") end
+    t.enter()
+    check(t.title()=="Thanks for Sticking Around" and t.announced(THANKS)==true,"a throwing sound module still shows")
     local n=login{noSound=true}
     n.enter()
     check(n.title()=="Thanks for Sticking Around","no sound API: banner still shows")
@@ -164,6 +171,59 @@ do
     c.combat=false
     c.s:event("PLAYER_REGEN_ENABLED")
     check(c.title()=="False Alarm","and shows after combat")
+end
+
+-- An unreadable combat state is treated as combat.
+do
+    local r=login{prefs=seen()}
+    r.e.InCombatLockdown=function() return nil end
+    r.enter()
+    check(r.title()==nil and r.announced(THANKS)==false,"unreadable combat state holds the banner")
+end
+
+-- PLAYER_REGEN_ENABLED cannot be registered: the combat hold polls instead of waiting for it.
+do
+    local r=login{combat=true,env=function(e)
+        local create=e.CreateFrame
+        e.CreateFrame=function(...)
+            local f=create(...)
+            local register=f.RegisterEvent
+            f.RegisterEvent=function(self,event)
+                if event=="PLAYER_REGEN_ENABLED" then error("cannot register") end
+                return register(self,event)
+            end
+            return f
+        end
+    end}
+    r.enter()
+    check(r.title()==nil and r.live()==1,"held in combat behind one poll timer")
+    r.advance(30)
+    check(r.title()==nil and r.live()==1,"still one poll timer")
+    r.combat=false
+    r.advance(.5)
+    check(r.title()=="Thanks for Sticking Around","the poll ends the hold")
+end
+
+-- Already in the world when the addon starts (late init): no loading screen is coming.
+do
+    local r=login{prefs=seen(),loggedIn=true}
+    check(r.title()=="Thanks for Sticking Around","shown without waiting for a loading screen")
+end
+
+-- A frame build that throws is not retried and does not create more frames.
+do
+    local named=0
+    local r=login{prefs=seen(),env=function(e)
+        local create=e.CreateFrame
+        e.CreateFrame=function(kind,name,...)
+            if name=="WhowhoAchievementBanner" then named=named+1; error("build failed") end
+            return create(kind,name,...)
+        end
+    end}
+    r.enter()
+    r.report("testBanner"); r.report("testSound")
+    check(named==1,"one build attempt, not one per unlock")
+    check(r.frame()==nil and r.live()==0 and r.announced(THANKS)==false and #r.sounds==0,"nothing shown, announced or armed")
 end
 
 -- Zoning: nothing starts between leaving and entering; a banner is neither dropped nor repeated.
@@ -206,9 +266,43 @@ do
     B.hideLive()
     r.advance(.5)
     check(r.title()=="False Alarm","the pulled banner returns")
-    check(#r.sounds==3,"sound again on the return")
+    check(#r.sounds==2,"the returning banner stays silent: one sound per banner")
     r.advance(3.5)
     check(r.title()==nil and r.live()==0,"drained")
+end
+
+-- Order after a pull-back: the pulled banner returns first, the queue behind it keeps its order.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.report("testBanner"); r.report("testSound")
+    r.p.BlacklistBanner.showLive("Chromie","Griefing")
+    check(r.title()==nil,"pulled back")
+    r.p.BlacklistBanner.hideLive()
+    r.advance(.5)
+    check(r.title()=="Thanks for Sticking Around","the pulled banner is first again")
+    r.advance(3.5)
+    check(r.title()=="False Alarm","then the next queued")
+    r.advance(3.5)
+    check(r.title()=="Is This Thing On?","then the last")
+    check(#r.sounds==3,"one sound each")
+end
+
+-- The Settings test banner counts as a Blacklist alert: nothing shows or plays over it.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.advance(4)
+    local B=r.p.BlacklistBanner
+    B.toggleTest()
+    check(B.testShown(),"the test banner is up")
+    local before=#r.sounds
+    r.report("testBanner")
+    r.advance(5)
+    check(r.title()==nil and r.announced(BANNER)==false and #r.sounds==before,"held behind the test banner, no sound")
+    B.hideTest()
+    r.advance(.5)
+    check(r.title()=="False Alarm" and r.announced(BANNER)==true,"shown once the test banner is gone")
 end
 
 -- Stale timers: a cancelled hold timer firing late changes nothing.
@@ -250,9 +344,32 @@ do
     check(r.title()==nil and r.announced(THANKS)==false,"no banner behind the notice")
     r.advance(5)
     check(r.title()==nil and r.live()==1,"one poll timer while the notice is up")
+    check(r.p.NewLookNotice.waiting()==true,"the notice is waiting")
+    r.s:event("PLAYER_REGEN_ENABLED")
+    check(r.title()==nil and r.live()==1,"an event during the poll leaves one poll timer")
     notice:Hide()
+    check(r.p.NewLookNotice.waiting()==false,"closed notice is not waiting")
     r.advance(.5)
     check(r.title()=="Thanks for Sticking Around","the banner follows once the notice closes")
+end
+
+-- An event that ends a poll but finds a combat hold leaves no timer behind.
+do
+    local r=login{prefs={scale=1,minimapAngle=100}}
+    r.enter()
+    check(r.live()==1,"poll timer behind the notice")
+    r.combat=true
+    r.s:event("PLAYER_REGEN_ENABLED")
+    check(r.title()==nil and r.live()==0,"the old poll is cancelled when the event finds a combat hold")
+end
+
+-- A notice that cannot be built never blocks banners.
+do
+    local r=login{prefs={scale=1,minimapAngle=100},env=function(e) e.UISpecialFrames=nil end}
+    local notice=r.e.WhowhoPreviewNewLookNotice
+    check(not (notice and notice:IsShown()) and r.p.NewLookNotice.waiting()==false,"the notice failed and is not waiting")
+    r.enter()
+    check(r.title()=="Thanks for Sticking Around" and r.live()==1,"the banner shows anyway")
 end
 
 -- Reload: a shown banner never replays; an unshown one shows once.
@@ -284,21 +401,21 @@ do
     check(again.frame()==nil,"a banner shown before the reload is not replayed")
 end
 
--- Page refresh hook: called on each unlock when it exists; absent is fine.
+-- Page refresh hook: called once per shown banner when it exists; absent is fine.
 do
     local r=login{prefs=seen()}
-    r.enter()
     local calls=0
     r.p.Shell.RefreshAchievements=function() calls=calls+1 end
-    r.report("testBanner")
-    check(calls==1,"the page refresh hook runs on an unlock")
+    r.report("testBanner"); r.report("testSound")
+    check(calls==0,"queued unlocks do not refresh the page")
+    r.enter()
+    check(calls==1,"one refresh for the banner shown")
+    r.advance(3.5)
+    check(calls==2,"one refresh per shown banner")
     r.p.Shell.RefreshAchievements=function() error("page broke") end
-    r.report("testSound")
-    check(r.announced(SOUND)==false and r.title()~=nil,"a failing hook breaks nothing")
-    r.advance(7.5)
-    check(r.title()=="Is This Thing On?","the unlock behind a failing hook is still queued")
+    r.advance(3.5)
+    check(r.title()=="Is This Thing On?" and r.announced(SOUND)==true,"a failing hook breaks nothing")
     r.advance(10)
-    r.p.Shell.RefreshAchievements=function() error("page broke") end
     r.report("palette")
     check(r.title()=="True Colors","an idle queue still shows the unlock when the hook fails")
 end
