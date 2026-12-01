@@ -310,8 +310,8 @@ function AB.install()
             ready()
             return
         end
-        -- The grace timer ends the hold; a resume now would cancel it.
-        if grace then return end
+        -- The grace and fallback timers end their own holds; a resume now would cancel them.
+        if grace or armed then return end
         if waiting then resume() else pump() end
     end)
     for _,event in ipairs({"PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","LOADING_SCREEN_DISABLED","PLAYER_REGEN_ENABLED"}) do

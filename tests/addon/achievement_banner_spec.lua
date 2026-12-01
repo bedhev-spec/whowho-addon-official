@@ -331,6 +331,43 @@ do
     check(r.live()==1,"the entry adds no timer beside the banner's own")
 end
 
+-- Combat ending inside the fallback window or the grace does not cancel their timers.
+do
+    local r=login{prefs=seen()}
+    r.pew(); r.advance(2)
+    r.s:event("PLAYER_REGEN_ENABLED")
+    r.advance(8.1)
+    check(r.live()==1,"combat ended in the fallback window: the fallback still fires into the grace")
+    r.advance(120)
+    check(r.title()=="Thanks for Sticking Around","and the banner shows after it")
+    local g=login{prefs=seen()}
+    g.enterRaw(); g.advance(30)
+    g.s:event("PLAYER_REGEN_ENABLED")
+    g.advance(89.9)
+    check(g.title()==nil,"combat ended in the grace: still held at 119.9 s")
+    g.advance(.2)
+    check(g.title()=="Thanks for Sticking Around","the grace ends on time")
+end
+
+-- The fallback wait: one timer, cancelled on leaving, disarmed when it cannot be scheduled.
+do
+    local r=login{prefs=seen()}
+    r.pew(); r.pew()
+    check(r.live()==1,"a second entry while waiting adds no timer")
+    r.advance(3)
+    r.s:event("PLAYER_LEAVING_WORLD")
+    check(r.live()==0,"leaving cancels the fallback")
+    r.advance(30)
+    check(r.live()==0 and r.title()==nil,"nothing fires after leaving")
+    r.pew()
+    check(r.live()==1,"the next entry waits again")
+    local n=login{prefs=seen(),noTimer=true}
+    n.pew()
+    n.e.C_Timer=n.timerApi
+    n.s:event("PLAYER_LEAVING_WORLD"); n.pew()
+    check(n.live()==1,"a failed schedule does not leave the wait armed")
+end
+
 -- A reload in the grace loses nothing: nothing was announced, so the next session shows it after its own grace.
 do
     local r=login{prefs=seen()}
