@@ -600,6 +600,9 @@ assert(S.selected.fullName=="New Friend" and S.checkStatus:IsShown() and S.check
 S.moveButton:Click()
 form.reasonOptions.other:Click()
 form.formSave:Click()
+assert(S.section=="friend" and not (S.selected and S.selected.fullName=="New Friend"), "a move keeps the Friends list")
+S.nav.blacklist:Click()
+for _, record in ipairs(S.filtered) do if record.fullName=="New Friend" then S.Select(record) end end
 assert(S.section=="blacklist" and S.selected.fullName=="New Friend" and not S.checkStatus:IsShown())
 assert(#sends==beforeMove and not filter, "moving a Friend does not request Who during Save")
 

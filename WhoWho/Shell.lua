@@ -913,10 +913,13 @@ function S.Create()
             P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show()
         end,
         onHide=function() if not S.copyDialog:IsShown() then S.scrim:Hide() end end,
-        onSaved=function(record,guildScope,approval,lookupClass)
+        onSaved=function(record,guildScope,approval,lookupClass,moving)
             local result=guildScope and shareGuildBlacklist(record,guildScope,approval)
-            if S.section~=record.membership then S.SetSection(record.membership) end
-            S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(record)
+            if moving then S.SelectAfterMove(record.id)
+            else
+                if S.section~=record.membership then S.SetSection(record.membership) end
+                S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(record)
+            end
             if lookupClass then S.ResetFooter(); lookupSavedBlacklistClass(record) end
             if result and result~="shared" and result~="unchanged" then
                 guildShareNotice=showFooter(personalSaveMessage(result),true)

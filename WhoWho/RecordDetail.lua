@@ -392,6 +392,14 @@ function R.Create(w,ctx)
         button:HookScript("OnLeave",function(self) P.HideTooltip(self) end)
         return button
     end
+    -- A move keeps the current list: select the neighbour of the moved entry, or nothing when none is left.
+    function S.SelectAfterMove(id)
+        local index
+        for i,record in ipairs(S.filtered) do if record.id==id then index=i; break end end
+        local nextRecord=index and (S.filtered[index+1] or S.filtered[index-1]) or nil
+        S.revealSaved,S.savedOutside,S.compactDetail=false,false,false
+        S.Select(nextRecord)
+    end
     function S.EditSelected() if S.selected and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end
     S.editButton=toolbarButton("edit",S.EditSelected)
     do
@@ -400,7 +408,7 @@ function R.Create(w,ctx)
             if S.selected.membership=="friend" then S.editor.Open(S.selected,"blacklist",fieldText(S.searchBox),false,true); return end
             local moved, issue=P.manual.move(S.selected)
             if not moved then showFooter(issue,true); return end
-            S.SetSection(moved.membership); S.revealSaved=true; S.Select(moved)
+            S.SelectAfterMove(moved.id)
         end)
         P.SetEnabled(S.addButton,P.manual.store~=nil)
     end

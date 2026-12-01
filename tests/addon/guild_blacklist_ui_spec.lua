@@ -764,7 +764,10 @@ do
     S.moveButton:Click()
     assert(c.form:IsVisible() and c.guildShare:GetChecked())
     c.reasonOptions.other:Click(); c.formSave:Click()
-    assert(S.section=="blacklist" and S.selected.fullName=="Former Friend" and #state.attempts==3)
+    assert(S.section=="friend" and not (S.selected and S.selected.fullName=="Former Friend") and #state.attempts==3)
+    S.nav.blacklist:Click()
+    for _,record in ipairs(S.filtered) do if record.fullName=="Former Friend" then S.Select(record) end end
+    assert(S.section=="blacklist" and S.selected.fullName=="Former Friend")
     assert(state.attempts[3].scope=="guild-c")
 
     S.addButton:Click()

@@ -115,6 +115,8 @@ check(form.reasonOptions.griefing.mark:IsVisible() and form.reasonOptions.other.
     and not form.reasonOptions.spam.mark:IsVisible() and form.reasonHelp:GetText()=="Select one or more",
     "marks reflect the current draft and selecting a reason clears inline validation")
 form.formSave:Click()
+check(S.section=="friend" and S.selectedId~=id,"a move keeps the Friends list")
+S.nav.blacklist:Click(); for _,r in ipairs(S.filtered) do if r.id==id then S.Select(r) end end
 check(S.selected.reasonIds[1]=="griefing" and S.selected.reasonIds[2]=="other" and S.selected.note=="edited" and S.selected.role=="HEALER", "move persists multiple reasons, role and note")
 check(S.detail.reasons:GetText():find("Griefing, Other",1,true)~=nil, "detail shows persisted reasons")
 S.editButton:Click()
