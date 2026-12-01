@@ -39,6 +39,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         A.noteOnline(online.id,3,"Bea North",online.guid,os.time{year=2026,month=11,day=30,hour=13,min=28})
         A.targetCheck.attempts[checked.id]={id=checked.id,region=3,name="Cal North",guid=checked.guid,message="Target observed.",observed=true,
             at=os.time{year=2026,month=11,day=30,hour=9,min=5}}
+        local accent=friend("Dee North","Été à Sombrenuit, très sympa")
         local fr=locale=="frFR"
         local width=S.details:GetWidth()-50
         local pane=S.details:GetHeight()
@@ -46,6 +47,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
             {never,"Never","Not checked",false},
             {online,"Today 13:28",nil,true},
             {checked,"Never",nil,true},
+            {accent,"Never",nil,true},
         }
         for i,case in ipairs(cases) do
             local record,seenText,checkText,hasNote=case[1],case[2],case[3],case[4]
@@ -81,8 +83,10 @@ for _,locale in ipairs({"enUS","frFR"}) do
             check(d.noteLabel:GetText()==p.L("Note"),tag.." note caption")
             local boxTop=top(d.noteLabel)+math.ceil(d.noteLabel:GetStringHeight())
             if hasNote then
-                check(d.noteCount:IsShown() and d.noteCount:GetText()==#record.note.." / 256",tag.." note count "..tostring(d.noteCount:GetText()))
-                check(left(d.noteCount)==25+width-d.noteCount:GetWidth() or d.noteCount.points[1][1]=="TOPRIGHT",tag.." count at the right edge")
+                check(d.noteCount:IsShown() and d.noteCount:GetText()==p.CharacterName.CountScalars(record.note).." / 256",tag.." note count "..tostring(d.noteCount:GetText()))
+                if record==accent then check(#record.note>28 and d.noteCount:GetText()=="28 / 256",tag.." accented note counts characters, not bytes") end
+                local cp=d.noteCount.points[1]
+                check(cp[1]=="TOPRIGHT" and cp[2]==S.details and cp[3]=="TOPLEFT" and cp[4]==25+width,tag.." count at the right edge")
                 check(d.noteView:IsShown() and not S.addNote:IsShown() and not d.emptyNote:IsShown(),tag.." note view, no prompt")
                 check(d.noteEdge:IsShown() and top(d.noteEdge)>=boxTop and top(d.noteEdge)+d.noteEdge:GetHeight()==pane-12-8,tag.." box fills to the footer")
                 check(top(d.noteView)+d.noteView:GetHeight()<=top(d.noteEdge)+d.noteEdge:GetHeight(),tag.." view inside the box")
@@ -103,6 +107,20 @@ for _,locale in ipairs({"enUS","frFR"}) do
             end
             if S.layoutMode=="compact" then check(top(d.nameView)>=top(S.backButton)+S.backButton:GetHeight(),tag.." Back stays above the name") end
         end
+        -- Dash pools are reused: repeated passes create no textures after the first.
+        pick(never); S.ArrangeRecordText()
+        local made,create=0,S.details.CreateTexture
+        S.details.CreateTexture=function(...) made=made+1; return create(...) end
+        for _=1,5 do S.Refresh(); S.Layout(); S.ArrangeRecordText() end
+        S.details.CreateTexture=nil
+        check(made==0,locale.." dash pools are reused, "..made.." textures created")
+        -- Dots use the theme line colour, and keep it across a preset switch (no preset recolours the line role).
+        local line=p.colors.line
+        local function lineDots() for _,set in ipairs({d.leaders,d.boxDashes}) do local t=set.pool[1]; if not (t.color[1]==line[1] and t.color[2]==line[2] and t.color[3]==line[3]) then return false end end return true end
+        check(lineDots(),locale.." dots use the line colour")
+        p.SetInterfaceColor(p.interfaceColors[2].id); S.Refresh()
+        check(lineDots(),locale.." dots keep the line colour after a preset switch")
+        p.SetInterfaceColor(p.defaultInterfaceColor)
         -- A long note scrolls inside its box.
         pick(checked)
         d.note:SetText(string.rep("Long line\n",40)); S.ArrangeRecordText()
@@ -130,7 +148,17 @@ do -- rules: draft and missing store disable Check status; hidden without a sele
     assert(A.save(nil,"friend","Fenris Kozo","",nil)); S.Refresh()
     for _,item in ipairs(S.filtered) do if item.fullName=="Fenris Kozo" then S.Select(item) end end
     local real=A.store; A.store=nil; S.Select(S.selected)
-    check(not S.checkStatus:IsEnabled(),"no store disables Check status"); A.store=real
+    check(not S.checkStatus:IsEnabled(),"no store disables Check status")
+    check(not S.addNote:IsEnabled() and S.checkStatus.icon.vertexColor[1]==p.colors.disabled[1],"no store disables Add note and dims the Check status icon")
+    A.store=real; S.Select(S.selected)
+    check(S.addNote:IsEnabled() and S.checkStatus.icon.vertexColor[1]==p.colors.muted[1],"a store enables Add note and tints the icon muted")
+    -- Add note shares Edit's guards: a scrim and a guild page block it.
+    S.scrim:Show(); S.addNote:Click()
+    check(not S.editor.IsShown(),"a scrim blocks Add note"); S.scrim:Hide()
+    S.section="guildBlacklist"; S.addNote:Click()
+    check(not S.editor.IsShown(),"a guild page blocks Add note"); S.section="friend"
+    S.addNote:Click()
+    check(S.editor.IsShown(),"Add note opens once nothing blocks it"); S.editor.controls.formCancel:Click()
     S.Select(nil)
     check(not S.checkStatus:IsShown() and not S.detail.leaders.pool[1]:IsShown() and not S.addNote:IsShown(),"nothing selected hides the rows and the prompt")
 end
