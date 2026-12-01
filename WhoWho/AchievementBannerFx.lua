@@ -35,7 +35,7 @@ end
 local function groups(f)
     local all={}
     group(all,f,false,{{kind="Alpha",duration=.18,smooth="OUT",from=0,to=1},{kind="Scale",duration=.18,smooth="OUT",from=.96,to=1}})
-    group(all,f,true,{{kind="Alpha",duration=.25,delay=2.70,from=1,to=0}})
+    group(all,f,true,{{kind="Alpha",duration=.25,delay=7.70,from=1,to=0}})
     for _,region in ipairs({f.medallion,f.medals[1],f.medals[2],f.medals[3],f.discs[1],f.discs[2],f.discs[3]}) do
         group(all,region,false,{
             {kind="Scale",duration=.20,delay=.06,smooth="OUT",from=.7,to=1.08},
