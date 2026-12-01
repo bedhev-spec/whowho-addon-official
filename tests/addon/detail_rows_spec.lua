@@ -6,6 +6,12 @@ local function check(value,label) count=count+1; if not value then print("FAIL "
 local function top(widget) local _,_,y=widget:GetPoint(); return -y end
 local function left(widget) local _,x=widget:GetPoint(); return x end
 local function textBottom(label) return top(label)+math.ceil(label:GetStringHeight()) end
+-- Shown 18 px chips (frames with a caption) directly under the detail pane.
+local function chipsShown(S)
+    local n={}
+    for _,f in ipairs(S.details.children) do if type(f.text)=="table" and f:IsShown() and f:GetHeight()==18 then n[#n+1]=f end end
+    return n
+end
 local NOW=os.time{year=2026,month=11,day=30,hour=14,min=0}
 
 -- Shown dots whose top lies in [from,to), as sorted left edges and the last right edge.
@@ -135,6 +141,30 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(not S.checkStatus:IsShown() and not S.addNote:IsShown() and not d.emptyNote:IsShown() and not d.noteCount:IsShown(),locale.." Blacklist hides the Friend pieces")
         check(select(2,dotsIn(d.leaders,0,pane))==math.huge and select(2,dotsIn(d.boxDashes,0,pane))==math.huge,locale.." Blacklist draws no leaders or dashes")
         check(d.noteLabel:GetText()==p.L("Personal note") and d.noteView:IsShown() and top(d.noteEdge)+d.noteEdge:GetHeight()<=pane-12,locale.." Blacklist note unchanged")
+        -- Personal reasons are chips like the Encounters detail: 18 px, muted text, wrapping, one per reason, text view hidden.
+        local ids={"griefing","sabotage","ninja_looting","camping","harassment","fraud","spam","other"}
+        assert(A.save(nil,"blacklist","Chip Kin","",nil,ids))
+        S.Refresh(); for _,item in ipairs(S.filtered) do if item.fullName=="Chip Kin" then S.Select(item) end end
+        local shown=chipsShown(S)
+        table.sort(shown,function(a,b) if top(a)~=top(b) then return top(a)<top(b) end return left(a)<left(b) end)
+        check(#shown==8 and not d.reasonView:IsShown(),locale.." one chip per reason, no text view")
+        local rowsSeen,lastTop={},nil
+        for i,chip in ipairs(shown) do
+            check(chip.text:GetText()==A.reasonLabel(ids[i]) and chip.text.textColor[1]==p.colors.muted[1],locale.." chip "..i.." keeps order and muted text")
+            check(chip:GetWidth()==math.min(width,math.ceil(chip.text:GetUnboundedStringWidth())+16) and left(chip)>=25 and left(chip)+chip:GetWidth()<=25+width,locale.." chip "..i.." has 8 px padding and fits the pane")
+            if top(chip)~=lastTop then rowsSeen[#rowsSeen+1]=top(chip); lastTop=top(chip) end
+            if i>1 and top(shown[i-1])==top(chip) then check(left(chip)==left(shown[i-1])+shown[i-1]:GetWidth()+6,locale.." chips are 6 px apart") end
+        end
+        check(#rowsSeen>=2 and rowsSeen[2]-rowsSeen[1]==24,locale.." chips wrap onto 24 px rows")
+        check(top(shown[1])>=textBottom(d.reasonLabel) and top(d.noteLabel)>=top(shown[#shown])+18 and top(d.noteEdge)+d.noteEdge:GetHeight()<=pane-12,locale.." chips sit between the caption and the note, inside the pane")
+        local fills={}
+        for _,t in ipairs(shown[1].children) do if t.kind=="Texture" and t.color then fills[#fills+1]=t end end
+        check(#fills>=2 and fills[1].color[1]==p.colors.chipBorder[1] and fills[2].color[1]==p.colors.raised[1],locale.." chip border and fill colours")
+        -- A one-reason entry shows exactly one chip.
+        for _,item in ipairs(S.filtered) do if item.fullName=="Villain Kin" then S.Select(item) end end
+        check(#chipsShown(S)==1,locale.." a one-reason entry shows one chip")
+        S.nav.friend:Click()
+        check(#chipsShown(S)==0,locale.." Friends show no reason chips")
     end
 end
 

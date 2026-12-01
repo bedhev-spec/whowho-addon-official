@@ -240,6 +240,7 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
     detailRule(d.rule1,y+5)
     y=y+18
     if friends then
+        d.reasonChips.Hide()
         -- Check status sits 6 px after the Status value, at the right edge.
         local rowHeight=leaderRow(d,d.heading,d.current,y,width,26)
         at(S.checkStatus,25+width-S.checkStatus:GetWidth(),y+math.floor((rowHeight-S.checkStatus:GetHeight())/2))
@@ -250,9 +251,16 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
         at(d.reasonLabel,25,y)
         y=y+d.reasonLabel:GetStringHeight()+5
         d.reasons:SetWidth(width)
-        local height=math.max(1,math.min(80,math.ceil(d.reasons:GetStringHeight())))
-        at(d.reasonView,25,y); textViewport(d.reasonView,d.reasons,width,height)
-        y=y+height+14
+        local chips=d.reasonLabels
+        d.reasonView:SetShown(d.reasonLabel:IsShown() and not chips)
+        if chips then
+            y=d.reasonChips.Set(chips,width,y,25)+14
+        else
+            d.reasonChips.Hide()
+            local height=math.max(1,math.min(80,math.ceil(d.reasons:GetStringHeight())))
+            at(d.reasonView,25,y); textViewport(d.reasonView,d.reasons,width,height)
+            y=y+height+14
+        end
     end
     local inset=S.selected~=nil
     d.noteEdge:SetShown(inset); d.noteFill:SetShown(inset)

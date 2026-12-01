@@ -537,6 +537,41 @@ function P.ButtonIcon(button,glyph,size)
     updateButton(button)
     return button.icon
 end
+-- Wrapping 18 px chips (caption on a bordered fill); Set lays labels out from x0,y and returns the bottom edge.
+local chipHeight,chipPad,chipGap=18,8,6
+function P.ChipFlow(parent)
+    local pool,flow={},{}
+    local function chip(index)
+        if pool[index] then return pool[index] end
+        local frame=CreateFrame("Frame",nil,parent)
+        frame:SetHeight(chipHeight)
+        P.Paint(frame,C.chipBorder)
+        local inner=frame:CreateTexture(nil,"BORDER")
+        inner:SetPoint("TOPLEFT",1,-1); inner:SetPoint("BOTTOMRIGHT",-1,1)
+        P.SetPaletteFill(inner,C.raised)
+        frame.text=P.Label(frame,"","meta",C.muted)
+        frame.text:SetPoint("CENTER")
+        frame.text:SetWordWrap(false)
+        pool[index]=frame
+        return frame
+    end
+    function flow.Set(labels,w,y,x0)
+        local x,rowY=0,y
+        for index,text in ipairs(labels) do
+            local frame=chip(index)
+            frame.text:SetText(text)
+            local width=math.min(w,math.ceil(frame.text:GetUnboundedStringWidth())+2*chipPad)
+            if x>0 and x+width>w then x=0; rowY=rowY+chipHeight+chipGap end
+            frame:ClearAllPoints(); frame:SetPoint("TOPLEFT",(x0 or 0)+x,-rowY); frame:SetWidth(width)
+            frame:Show()
+            x=x+width+chipGap
+        end
+        for index=#labels+1,#pool do pool[index]:Hide() end
+        return rowY+chipHeight
+    end
+    function flow.Hide() for _,frame in ipairs(pool) do frame:Hide() end end
+    return flow
+end
 function P.SetEnabled(button,enabled)
     button:SetEnabled(enabled)
     if enabled then updateButton(button) else P.ResetButtonFeedback(button) end

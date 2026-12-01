@@ -5,7 +5,7 @@ local A=P.manual
 local C=P.colors
 local M=P.EncounterModel
 local dateText,zoneName=M.dateText,M.zoneName
-local copySize,copyIcon,chipHeight,chipPad,chipGap=24,20,18,8,6
+local copySize,copyIcon=24,20
 local read,member=A.nativeRead.read,A.nativeRead.member
 local D={}
 P.EncounterDetail=D
@@ -37,7 +37,7 @@ function D.Create(pane,copyRecord)
     end)
     local name=label(content,"","record",C.text)
     local meta=label(content,"","small",C.muted)
-    local chips={}
+    local chips=P.ChipFlow(content)
     local identityRule=P.Rule(content,0,0,0)
     local edge=P.NoteInset(content)
     local caption=label(content,"Last 3 Encounters","column",C.muted)
@@ -58,21 +58,6 @@ function D.Create(pane,copyRecord)
         local h=math.max(1,math.ceil(field:GetStringHeight()))
         field:SetHeight(h)
         return y+h
-    end
-    -- A small bordered chip: a 1 px border fill under an inner fill, with one centered caption.
-    local function chip(index)
-        if chips[index] then return chips[index] end
-        local frame=CreateFrame("Frame",nil,content)
-        frame:SetHeight(chipHeight)
-        P.Paint(frame,C.chipBorder)
-        local inner=frame:CreateTexture(nil,"BORDER")
-        inner:SetPoint("TOPLEFT",1,-1); inner:SetPoint("BOTTOMRIGHT",-1,1)
-        P.SetPaletteFill(inner,C.raised)
-        frame.text=P.Label(frame,"","meta",C.muted)
-        frame.text:SetPoint("CENTER")
-        frame.text:SetWordWrap(false)
-        chips[index]=frame
-        return frame
     end
     function panel:Arrange(x,y,w,h)
         paintedGroup=nil
@@ -114,18 +99,8 @@ function D.Create(pane,copyRecord)
         meta:SetText(table.concat(parts," · "))
         y=place(meta,0,y,w)+10
         local labels=#reasons>0 and reasons or {L("Unknown")}
-        local x,rowY=0,y
-        for index,text in ipairs(labels) do
-            local frame=chip(index)
-            frame.text:SetText(text)
-            local width=math.min(w,math.ceil(frame.text:GetUnboundedStringWidth())+2*chipPad)
-            if x>0 and x+width>w then x=0; rowY=rowY+chipHeight+chipGap end
-            frame:ClearAllPoints(); frame:SetPoint("TOPLEFT",x,-rowY); frame:SetWidth(width)
-            frame:Show()
-            x=x+width+chipGap
-        end
-        for index=#labels+1,#chips do chips[index]:Hide() end
-        y=rowY+chipHeight+12
+        local bottom=chips.Set(labels,w,y)
+        y=bottom+12
         identityRule:ClearAllPoints(); identityRule:SetPoint("TOPLEFT",0,-y); identityRule:SetWidth(w)
         y=y+14
         local top=y
