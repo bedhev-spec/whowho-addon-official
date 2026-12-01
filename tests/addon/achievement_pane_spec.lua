@@ -135,6 +135,13 @@ do
     check(rowOf(rows,"class.hunter").medal.art.texture==p.media.."Achievement-classe-hunt.tga","folder name kept")
 end
 
+-- True when any descendant texture of the frame uses the glyph sheet.
+local function glyphUnder(frame,sheet)
+    for _,child in ipairs(frame.children) do
+        if child.texture==sheet or glyphUnder(child,sheet) then return true end
+    end
+    return false
+end
 -- States: earned, in progress, locked.
 for _,language in ipairs({"enUS","frFR"}) do
     local p,_,e,S=boot(nil,language)
@@ -160,7 +167,7 @@ for _,language in ipairs({"enUS","frFR"}) do
     local locked=rowOf(rows,"class.rogue")
     check(locked.medal.art.desaturated==true and same(locked.medal.art.vertexColor,{.62,.62,.62,1}),"locked medallion is desaturated and dimmed "..language)
     check(locked.medal.badge==nil and not locked.track:IsShown() and not locked.fill:IsShown(),"unearned has no lock badge and no bar "..language)
-    for _,child in ipairs(locked.medal.children) do check(child.texture~=p.media.."LedgerGlyphs.tga","no glyph under the medallion "..language) end
+    for _,row in ipairs({earned,progress,locked}) do check(not glyphUnder(row,p.media.."LedgerGlyphs.tga"),"no glyph anywhere in the row "..row.entry.id.." "..language) end
     check(locked.status:GetText()==(fr and "Pas encore obtenu" or "Not earned yet"),"unearned status "..language)
     check(same(locked.status.textColor,C.muted),"unearned status colour "..language)
 end
