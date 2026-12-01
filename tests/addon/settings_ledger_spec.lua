@@ -378,7 +378,7 @@ do
                 local sw=S.interfaceColorChoices[preset.id]
                 local px=({sw:GetPoint(1)})[2]
                 local edge=prev==colors and ({colors:GetPoint(1)})[2]+colors:GetUnboundedStringWidth() or ({prev:GetPoint(1)})[2]+prev:GetWidth()
-                check((prev==colors and px>edge or px-edge==p.SettingsControls.swatchGap) and yOf(sw)==yOf(first),"swatch "..preset.id.." sits right of the previous item at "..size[1].." "..language)
+                check((prev==colors and px>edge or px-edge==8) and yOf(sw)==yOf(first),"swatch "..preset.id.." sits right of the previous item at "..size[1].." "..language)
                 prev=sw
             end
             check(({prev:GetPoint(1)})[2]+prev:GetWidth()<=24+math.min(size[1]-48,640),"swatches stay inside the content at "..size[1].." "..language)
@@ -451,6 +451,18 @@ do
         caption.GetUnboundedStringWidth=function() return 200 end
         S.settings:Arrange(size[1])
         check(({S.scaleSlider:GetPoint(1)})[2]==24+200+8 and S.scaleSlider:GetWidth()>=60,"a 200 px caption sets the slider start at "..size[1])
+        -- A caption wider than the row squeezes the slider to the raw remainder (floor 1, not a fixed minimum).
+        local pct=S.scaleLabel
+        local limit=({S.scaleSlider:GetPoint(1)})[2]+S.scaleSlider:GetWidth()+8+pct:GetWidth()
+        local wide=limit-24-8-48-30
+        caption.GetUnboundedStringWidth=function() return wide end
+        S.settings:Arrange(size[1])
+        local sx=({S.scaleSlider:GetPoint(1)})[2]
+        check(sx==24+wide+8 and S.scaleSlider:GetWidth()==math.max(1,limit-sx-48) and S.scaleSlider:GetWidth()==30,
+            "a very wide caption leaves the raw slider width at "..size[1].." got "..S.scaleSlider:GetWidth())
+        check(({pct:GetPoint(1)})[2]+pct:GetWidth()<=limit,"percent label stays inside the content with a very wide caption at "..size[1])
+        caption.GetUnboundedStringWidth=nil
+        S.settings:Arrange(size[1])
         caption.GetUnboundedStringWidth=nil
     end
 end
