@@ -357,7 +357,9 @@ check(not S9.checkStatus:IsShown() and not S9.checkStatus:IsEnabled()
     and details.meta:IsShown() and details.meta:GetText()=="Class unknown" and not details.attemptLabel:IsShown()
     and not details.heading:IsShown() and not details.observationLabel:IsShown(),
     "Blacklist details omit Friend status fields and actions")
-check(details.reasons:IsVisible() and details.reasons:GetText()=="Spam / advertising, Other"
+local chipLabels=details.reasonLabels
+check(chipLabels and #chipLabels==2 and chipLabels[1]=="Spam / advertising" and chipLabels[2]=="Other"
+    and not details.reasonView:IsShown() and details.reasons:GetText()=="Spam / advertising, Other"
     and details.note:IsVisible() and details.note:GetText()=="Private note",
     "Blacklist details retain the record reasons")
 row.record.source,row.record.observed="Target","2026-11-21 18:20"
