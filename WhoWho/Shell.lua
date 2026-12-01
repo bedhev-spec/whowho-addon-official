@@ -472,7 +472,7 @@ function S.Refresh(resetSelectionScroll)
     local total,all=#S.filtered,pageCount(records)
     S.count:SetText(countText(total,visibleRows,false,guild,all))
     local _,compactCount=S.ArrangeRoster(S.count:GetStringWidth())
-    S.ArrangeFavoriteRows(favoriteCount,visibleRows)
+    S.ArrangeFavoriteRows(favoriteCount,visibleRows,total)
     for _,row in ipairs(S.rows) do
         rows.FitName(row,row.subWidth,not blacklist)
         rows.PlaceSubLine(row)
@@ -851,7 +851,7 @@ function S.Create()
     w:SetScale(P.db.scale or 1); w:Hide()
     table.insert(UISpecialFrames, "WhowhoPreviewWindow")
     local badge = w:CreateTexture(nil, "ARTWORK"); badge:SetSize(58,58); badge:SetPoint("TOPLEFT",24,-7); badge:SetTexture(P.media.."MascotBadge.tga")
-    local brand=P.Label(w,"WhoWho","brand",C.gold); brand:SetPoint("LEFT",badge,"RIGHT",12,0)
+    local brand=P.Label(w,"WhoWho","brand",C.text); brand:SetPoint("LEFT",badge,"RIGHT",12,0)
     -- Footer band: neutral fill under the panes with a bronze top rule.
     S.footerBand=w:CreateTexture(nil,"BORDER"); P.SetPaletteFill(S.footerBand,C.raised)
     S.footerBand:SetPoint("TOPLEFT",D.frameInset,-(D.headerHeight+D.paneHeight)); S.footerBand:SetPoint("BOTTOMRIGHT",-D.frameInset,D.frameInset)
@@ -952,9 +952,8 @@ function S.Create()
     S.columnCopy:Hide(); S.columnInvite:Hide()
     S.rosterRule=P.Rule(list,24,149,24)
     do
-        S.favoriteHeading=P.Label(list,L("Favorites"),"section",C.gold)
-        S.otherFriendsHeading=P.Label(list,L("Other Friends"),"section",C.muted)
-        S.favoriteHeading:Hide(); S.otherFriendsHeading:Hide()
+        S.favoriteBand=P.SectionBand(list); S.otherFriendsBand=P.SectionBand(list)
+        S.favoriteBand:Hide(); S.otherFriendsBand:Hide()
     end
     S.rows=rows.Create(list,{
         blocked=rosterPointerBlocked, select=selectRow, copy=copyRosterRow,

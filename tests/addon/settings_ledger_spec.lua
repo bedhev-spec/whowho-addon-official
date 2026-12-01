@@ -232,10 +232,12 @@ do
     check(band.caption:GetText()=="Favorites" and band.count:GetText()=="3" and band.count:IsShown(),"caption and count are set")
     local cap=band.caption.points[#band.caption.points]
     check(cap[1]=="RIGHT" and cap[2]==band.count and cap[3]=="LEFT","a shown count bounds the caption on the right")
+    check(band.caption.SetWordWrapArgs[1]==false,"a bounded caption clips instead of wrapping")
     band:SetCount(nil)
     check(not band.count:IsShown(),"a nil count hides it")
     local lastCap=band.caption.points[#band.caption.points]
     check(#band.caption.points==1 and lastCap[1]=="LEFT","a hidden count leaves the caption unbounded")
+    check(band.caption.SetWordWrapArgs[1]==true,"an unbounded caption wraps again")
 end
 
 do

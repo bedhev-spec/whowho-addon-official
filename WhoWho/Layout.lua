@@ -154,22 +154,28 @@ function S.ArrangeRoster(countWidth)
     return compact,compactCount
 end
 
-function S.ArrangeFavoriteRows(count, visibleRows)
-    if not S.favoriteHeading then return end
+-- Both bands plus the gap (22+8+22) fit the one row Refresh reserves for them.
+local bandGap=8
+local function placeBand(band,caption,count,y)
+    band:SetCaption(L(caption)); band:SetCount(count)
+    band:SetWidth(S.list:GetWidth()-36); at(band,18,y)
+    return y+P.SectionBandHeight
+end
+-- Favorites and Other friends bands with their counts; total is the filtered list length.
+function S.ArrangeFavoriteRows(count, visibleRows, total)
+    if not S.favoriteBand then return end
     local y=rowTop
-    S.otherFriendsHeading:Hide()
-    S.favoriteHeading:SetShown(count>0)
+    S.otherFriendsBand:Hide()
+    S.favoriteBand:SetShown(count>0)
     local boundary=count-S.offset
     if count>0 then
-        S.favoriteHeading:SetText(L(boundary>0 and "Favorites" or "Other Friends"))
-        at(S.favoriteHeading,40,y+3)
-        y=y+23
+        if boundary>0 then y=placeBand(S.favoriteBand,"Favorites",count,y)
+        else y=placeBand(S.favoriteBand,"Other friends",total-count,y) end
     end
     for i,row in ipairs(S.rows) do
         if count>0 and i==boundary+1 and i>1 and i<=visibleRows and S.filtered[S.offset+i] then
-            at(S.otherFriendsHeading,40,y+3)
-            S.otherFriendsHeading:Show()
-            y=y+23
+            y=placeBand(S.otherFriendsBand,"Other friends",total-count,y+bandGap)
+            S.otherFriendsBand:Show()
         end
         at(row,18,y)
         y=y+rowPitch

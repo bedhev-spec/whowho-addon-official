@@ -26,6 +26,8 @@ function P.SectionBand(parent)
         self.count:SetShown(text~=nil)
         self.caption:ClearAllPoints(); self.caption:SetPoint("LEFT",8,0)
         if text~=nil then self.caption:SetPoint("RIGHT",self.count,"LEFT",-8,0) end
+        -- A bounded caption must clip, not wrap to two lines inside the 22 px band.
+        self.caption:SetWordWrap(text==nil)
     end
     return band
 end

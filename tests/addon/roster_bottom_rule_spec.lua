@@ -35,7 +35,7 @@ for _,viewport in ipairs({{1280,800},{1000,800},{700,800}}) do
     audit(S,viewport[1].." friends","friend")
     A.setFavorite(A.store.get(ids[3]),true); A.setFavorite(A.store.get(ids[5]),true)
     audit(S,viewport[1].." friends favorites","friend")
-    check(S.favoriteHeading:IsShown() and S.otherFriendsHeading:IsShown(),viewport[1].." both headings shown")
+    check(S.favoriteBand:IsShown() and S.otherFriendsBand:IsShown(),viewport[1].." both headings shown")
     S.nav.blacklist:Click()
     audit(S,viewport[1].." blacklist","blacklist")
 end

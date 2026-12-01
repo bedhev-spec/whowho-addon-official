@@ -184,7 +184,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(s.forbiddenCalls==0,"favorite range performs no forbidden actions")
 end
 
--- Favorites take one row: binding, scroll limit and the Other Friends heading use the reduced row count.
+-- Favorites take one row: binding, scroll limit and the Other friends band use the reduced row count.
 do
     local p,s,S=fresh({500,800})
     for i=1,14 do addRecord(p,"friend","Friend"..string.char(64+i).." Kin") end
@@ -195,25 +195,25 @@ do
     S.Refresh()
     for i=1,rows-1 do check(S.rows[i].record==S.filtered[i],"row "..i.." is bound") end
     check(S.rows[rows].record==nil,"the row a favorite displaces stays unbound")
-    -- Scrolled past the only favorite, row 1 holds a non-favorite and takes no Other Friends heading.
+    -- Scrolled past the only favorite, row 1 holds a non-favorite and takes no Other friends band.
     S.offset=1; S.Refresh()
-    check(S.offset==1 and not S.filtered[2].favorite and not S.otherFriendsHeading:IsShown(),
-        "no Other Friends heading over the first row")
+    check(S.offset==1 and not S.filtered[2].favorite and not S.otherFriendsBand:IsShown(),
+        "no Other friends band over the first row")
     -- The scroll limit leaves room for the favorite heading row.
     S.offset=14; S.Refresh()
     check(S.offset==14-(rows-1),"offset clamps to the reduced row count: "..S.offset)
     check(S.count:GetText()==p.L("%d–%d of %d",S.offset+1,14,14),"last page range: "..S.count:GetText())
     check(S.rows[rows-1].record==S.filtered[14] and S.rows[rows].record==nil,"last friend is on the last bound row")
-    -- With rows-1 favorites the first non-favorite sits on the unbound row, so no Other Friends heading.
+    -- With rows-1 favorites the first non-favorite sits on the unbound row, so no Other friends band.
     S.offset=0
     for i=2,rows-1 do check(p.manual.setFavorite(p.manual.records[i],true),"favorite "..i.." saved") end
     S.Refresh()
     check(S.offset==0 and S.rows[rows].record==nil,"fixture starts at the top")
-    check(not S.otherFriendsHeading:IsShown(),"no Other Friends heading beside an unbound row")
+    check(not S.otherFriendsBand:IsShown(),"no Other friends band beside an unbound row")
     -- One favorite fewer puts the boundary on a bound row, and the heading appears there.
     check(p.manual.setFavorite(p.manual.records[rows-1],false),"favorite removed")
     S.Refresh()
-    check(S.otherFriendsHeading:IsShown(),"Other Friends heading beside a bound row")
+    check(S.otherFriendsBand:IsShown(),"Other friends band beside a bound row")
     check(s.forbiddenCalls==0,"favorite rows perform no forbidden actions")
 end
 

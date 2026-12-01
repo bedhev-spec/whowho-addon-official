@@ -139,4 +139,29 @@ for _,french in ipairs({false,true}) do
     check(row.note:GetText()==reasons and row.deleteButton:IsShown() and not row.copyButton:IsShown() and not row.inviteButton:IsShown(),
         tag.."a Guild row shows reasons and Delete only")
 end
+-- Section bands: Favorites and Other friends with their counts.
+for _,french in ipairs({false,true}) do
+    local tag=french and "FR " or "EN "
+    local p,_,_,S,A=start({1280,800},french)
+    friends(A,names14,{1})
+    S.Refresh()
+    local first,other=S.favoriteBand,S.otherFriendsBand
+    check(first:IsShown() and first.caption:GetText()==p.L("Favorites") and first.count:GetText()=="1" and first.count:IsShown(),
+        tag.."the Favorites band counts its friends")
+    check(other:IsShown() and other.caption:GetText()==p.L("Other friends") and other.count:GetText()=="13",tag.."the Other friends band counts the rest")
+    check(first.caption.SetWordWrapArgs[1]==false and other.caption.SetWordWrapArgs[1]==false,tag.."band captions do not wrap beside a count")
+    check(first:GetWidth()==S.rows[1]:GetWidth() and first.points[1][2]==18,tag.."a band is as wide as the rows")
+    check((p.L("Other friends")~="Other friends")==french,tag.."the Other friends caption is localized")
+    -- Past the only favorite the first band reads Other friends.
+    S.offset=2; S.Refresh()
+    check(first:IsShown() and first.caption:GetText()==p.L("Other friends") and first.count:GetText()=="13" and not other:IsShown(),
+        tag.."scrolled past the favorites the single band reads Other friends")
+end
+do
+    local _,_,_,S,A=start({1280,800})
+    friends(A,names14)
+    S.Refresh()
+    check(not S.favoriteBand:IsShown() and not S.otherFriendsBand:IsShown(),"no favorites, no bands")
+end
+
 print(("RESULT roster_rows %d passed"):format(count))

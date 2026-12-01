@@ -236,7 +236,7 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         if show then
             local x=record.favorite and 32 or 0
             row.favoriteGlyph:SetTexCoord((x+4)/64,(x+28)/64,4/32,28/32)
-            row.favoriteGlyph:SetVertexColor(unpack(record.favorite and C.gold or C.muted))
+            row.favoriteGlyph:SetVertexColor(unpack(record.favorite and C.favorite or C.muted))
         end
     end
     if record then
