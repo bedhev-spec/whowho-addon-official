@@ -37,6 +37,7 @@ e.UnitLevel=function(unit) return units[unit].level end
 e.date=function() return "2026-11-18 12:30" end
 e.UnitIsConnected=function(unit) return units[unit].connected~=false end
 s:event("ADDON_LOADED","WhoWho")
+p.manual.friendGroup.recheck=function() end -- a save re-reads the group for the Fellowship; this spec counts only the check's own group reads
 local A=p.manual; local check=A.targetCheck
 local function save(name,membership)
     return assert(A.store.add({fullName=name,region=3,identityState="resolved",membership=membership or "friend",note="kept",reasonIds=membership=="blacklist" and {"other"} or nil},100))

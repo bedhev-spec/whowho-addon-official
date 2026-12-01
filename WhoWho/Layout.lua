@@ -7,21 +7,26 @@ local function at(widget,x,y)
 end
 local headerTop,headerHeight,actionInset=23,36,12
 local rowTop,rowPitch=150,D.rowHeight
-local arrangedWidth,arrangedStacked,arrangedFavoriteInset,arrangedSection
+local arrangedWidth,arrangedStacked,arrangedFavoriteInset,arrangedSection,arrangedCompact
 local headerWidth,headerSection
 local function arrangeFacetLinks(top)
     S.facetLayoutHidden=not S.list:IsVisible()
     local x=0
     local available=S.list:GetWidth()-48
+    local active=S.classFilter or S.section~="blacklist" and (S.roleFilter or S.statusFilter)
+    -- Shown before measuring: a hidden label may report no width.
+    S.resetFacets:SetShown(active~=nil and active~=false)
+    S.resetFacets:SetWidth(math.ceil(S.resetFacets.label:GetUnboundedStringWidth())+10)
+    local reserve=active and S.resetFacets:GetWidth()+6 or 0
     local keys=S.section=="blacklist" and {"classFilter"} or {"roleFilter","classFilter","statusFilter"}
     for _,key in ipairs(keys) do
         local link=S.facetLinks[key]
         local width=math.min(available-30,math.ceil(link.label:GetUnboundedStringWidth())+25)
-        if x+width+(key=="statusFilter" and 30 or 0)>available then x=0; top=top+26 end
+        if x+width+(key==keys[#keys] and reserve or 0)>available then x=0; top=top+26 end
         link:SetWidth(width); link.facetOffset=x
         at(link,24+x,top); x=x+width
     end
-    at(S.resetFacets,24+x,top)
+    at(S.resetFacets,24+x+6,top)
     return top+28
 end
 function S.RosterRowCount()
@@ -48,7 +53,7 @@ function S.RosterRowCount()
         local inline=S.facetLinks and (S.section=="friend" or S.section=="blacklist")
         if inline and S.section=="friend" then
             S.refreshButton:ClearAllPoints()
-            if width>=590 then
+            if width>=470 then
                 S.refreshButton:SetPoint("RIGHT",S.addButton,"LEFT",-8,0)
             else
                 at(S.refreshButton,24,rowInset+titleHeight+6)
@@ -87,20 +92,18 @@ function S.RosterRowCount()
         if S.section=="friend" then bottomInset=1
         elseif S.section=="blacklist" then bottomInset=49 end
     end
-    -- The rule closes the row area, so rows and rule share one bottom edge.
-    local ruleY=S.list:GetHeight()-bottomInset
-    S.bottomRule:ClearAllPoints()
-    S.bottomRule:SetPoint("TOPLEFT",24,-ruleY)
-    S.bottomRule:SetPoint("TOPRIGHT",-24,-ruleY)
-    return math.min(#S.rows,math.floor((ruleY-rowTop)/rowPitch))
+    -- Bottom edge of the row area; the count or pager sits below it.
+    S.rowsBottom=S.list:GetHeight()-bottomInset
+    return math.min(#S.rows,math.floor((S.rowsBottom-rowTop)/rowPitch))
 end
 
-function S.ArrangeRoster()
+-- countWidth is the measured width of the plain count text; the range form replaces it when it cannot sit beside the title.
+function S.ArrangeRoster(countWidth)
     local width=S.list:GetWidth()
     local cramped=width<535
     local guild=S.section=="guildBlacklist"
     local blacklist=guild or S.section=="blacklist"
-    local compactCount=width<490 or (blacklist and width-200-S.pageTitle:GetWidth()<144)
+    local compactCount=width<490 or (blacklist and width-200-S.pageTitle:GetWidth()<(countWidth or 128)+16)
     local favoriteInset=S.section=="friend" and 30 or 0
     local presenceX=math.min(math.floor((width-48)*0.542)+24,width-309)
     if not cramped and not blacklist then
@@ -113,18 +116,18 @@ function S.ArrangeRoster()
         end
     end
     if width==arrangedWidth and cramped==arrangedStacked and favoriteInset==arrangedFavoriteInset
-        and S.section==arrangedSection then
+        and S.section==arrangedSection and compactCount==arrangedCompact then
         return cramped,compactCount
     end
     arrangedWidth,arrangedStacked,arrangedFavoriteInset=width,cramped,favoriteInset
-    arrangedSection=S.section
+    arrangedSection,arrangedCompact=S.section,compactCount
     S.searchBox:SetWidth(width-((guild or S.facetLinks) and 48 or 184))
     S.searchBox:SetTextInsets(36,blacklist and 34 or 12,4,4)
     S.emptyLabel:SetWidth(width-80); S.emptyLabel:SetWordWrap(true)
     at(S.columnPresence,presenceX,rowTop-27); S.columnPresence:SetShown(not cramped and not blacklist)
     S.count:ClearAllPoints()
     if compactCount and not (S.facetLinks and S.section=="friend") then S.count:SetPoint("BOTTOMLEFT",24,actionInset)
-    elseif S.facetLinks and S.section=="friend" and width<590 then S.count:SetPoint("LEFT",S.refreshButton,"RIGHT",10,0)
+    elseif S.facetLinks and S.section=="friend" and width<470 then S.count:SetPoint("LEFT",S.refreshButton,"RIGHT",10,0)
     else S.count:SetPoint("LEFT",S.pageTitle,"RIGHT",16,0) end
     for _,row in ipairs(S.rows) do
         row:SetSize(width-36,rowPitch)
@@ -308,10 +311,10 @@ function S.Layout()
     if not S.window then return end
     S.layoutViewportWidth,S.layoutViewportHeight=UIParent:GetWidth(),UIParent:GetHeight()
     local width=math.max(D.minimumWidth,math.min(D.windowWidth,(UIParent:GetWidth()-D.viewportMargin)/(P.db.scale or 1)))
-    local navWidth=width<1140 and D.compactNavWidth or D.wideNavWidth
+    local navWidth=width<1132 and D.compactNavWidth or D.wideNavWidth
     local inset=D.frameInset
     local available=width-navWidth-2*inset
-    S.layoutMode=width<960 and "compact" or width<1140 and "intermediate" or "wide"
+    S.layoutMode=width<952 and "compact" or width<1132 and "intermediate" or "wide"
     local compact=S.layoutMode=="compact"
     S.window:SetSize(width,D.windowHeight); at(S.navFrame,inset,D.headerHeight); S.navFrame:SetSize(navWidth,D.paneHeight)
     S.ResetFooter()
@@ -327,7 +330,7 @@ function S.Layout()
         guildNav.label:SetWidth(narrow and 72 or 105)
         guildNav.label:SetWordWrap(true)
         local role=narrow and (guildNav.selected and "compactSelected" or "compactNav")
-            or (guildNav.selected and "section" or "nav")
+            or (guildNav.selected and "action" or "nav")
         P.Type(guildNav.label,role)
         local padding=narrow and 27 or 4
         guildHeight=math.max(narrow and 60 or defaultHeight,padding+math.ceil(guildNav.label:GetStringHeight()))
@@ -357,7 +360,7 @@ function S.Layout()
     end
     at(S.details,inset+(compact and navWidth or navWidth+listWidth),D.headerHeight)
     S.details:SetSize(compact and available or detailWidth,D.paneHeight); S.ArrangeRecordText()
-    at(S.backButton,24,24); S.backButton:SetSize(154,34)
+    at(S.backButton,24,24)
     for _,pane in ipairs({S.settings,S.encounters}) do
         at(pane,inset+navWidth,D.headerHeight); pane:SetSize(available,D.paneHeight); pane:Arrange(available)
     end

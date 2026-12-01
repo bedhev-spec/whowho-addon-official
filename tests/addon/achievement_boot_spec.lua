@@ -260,4 +260,10 @@ do
     check(e.WhowhoAchievementDB==kept,"the saved table is not rebound")
 end
 
+-- A throwing sweep step cannot keep The Fellowship from being installed.
+do
+    local p=login{hook=function(p) p.Achievements.reportAll=function() error("sweep failed") end end}
+    check(p.manual.friendGroup.frame~=nil,"the group listener is installed after a failed sweep")
+end
+
 print(string.format("RESULT achievement-boot %d passed 0 failed",count))

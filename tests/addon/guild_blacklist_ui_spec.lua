@@ -293,7 +293,7 @@ do
     assert(noRole:IsVisible() and noRole:GetWidth()-28>=math.ceil(noRole.label:GetUnboundedStringWidth()),
         "the first popup opening also sizes its visible localized options")
     noRole:Click()
-    assert(S.facetLinks.roleFilter.label:GetText()==p.L("No role"))
+    assert(S.facetLinks.roleFilter.label:GetText()==p.L("%s: %s",p.L("Role"),p.L("No role")))
     checkStrip()
     S.nav.settings:Click()
     S.nav.friend:Click()
@@ -303,7 +303,7 @@ do
     p.SetScale(1)
     S.Toggle()
     checkStrip()
-    assert(S.facetLinks.roleFilter.label:GetText()==p.L("No role"))
+    assert(S.facetLinks.roleFilter.label:GetText()==p.L("%s: %s",p.L("Role"),p.L("No role")))
     S.nav.blacklist:Click()
     S.facetLinks.classFilter:Click()
     S.filterChoices.classFilter.WARLOCK:Click()
@@ -312,7 +312,7 @@ do
     p.SetScale(1)
     S.Toggle()
     checkStrip({"classFilter"})
-    assert(S.facetLinks.classFilter.label:GetText()==p.L("Warlock"))
+    assert(S.facetLinks.classFilter.label:GetText()==p.L("%s: %s",p.L("Class"),p.L("Warlock")))
 end
 
 do

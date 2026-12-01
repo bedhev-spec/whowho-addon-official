@@ -35,7 +35,7 @@ local function search(S,text) S.searchBox:SetText(text); S.Refresh() end
 
 -- Count text: friend and entry wording, "N of M" only while narrowed, overflow range, in English then French.
 for _,locale in ipairs({"enUS","frFR"}) do
-    local p,s,S,state=fresh({1292,800},locale)
+    local p,s,S,state=fresh({1284,800},locale)
     local function expect(format,...)
         local want=p.L(format,...)
         check(S.count:GetText()==want,locale.." count "..S.count:GetText().." ~= "..want)
@@ -86,19 +86,87 @@ for _,locale in ipairs({"enUS","frFR"}) do
     addBlacklist(p,4,rows); S.Refresh()
     check(#S.filtered==rows,"fixture fills every row")
     expect("%d entries",rows)
+    -- The range replaces the plain text only when its measured width does not fit beside the title.
+    local function overflow(first,last,total)
+        S.count:SetText(p.L("%d entries",total))
+        local fits=S.list:GetWidth()-200-S.pageTitle:GetWidth()>=S.count:GetStringWidth()+16
+        S.Refresh()
+        if fits then expect("%d entries",total) else expect("%d–%d of %d",first,last,total) end
+    end
     addBlacklist(p,rows+1,rows+1); S.Refresh()
-    expect("%d–%d of %d",1,rows,rows+1)
+    overflow(1,rows,rows+1)
     addBlacklist(p,rows+2,rows+8); S.Refresh()
     local total=rows+8
-    expect("%d–%d of %d",1,rows,total)
+    overflow(1,rows,total)
     S.offset=2; S.Refresh()
-    expect("%d–%d of %d",3,rows+2,total)
+    overflow(3,rows+2,total)
     S.offset=total; S.Refresh()
-    expect("%d–%d of %d",total-rows+1,total,total)
+    overflow(total-rows+1,total,total)
     addFriends(p,1,7); S.nav.friend:Click(); S.Refresh()
     check(S.visibleRows<7,"friends overflow the rows")
     check(S.count:GetText()==p.L("%d friends",7),"friends keep the friend wording in the intermediate layout")
     check(s.forbiddenCalls==0,"compact counts perform no forbidden actions")
+end
+
+-- Count fit: the plain text's real width decides, not a fixed reserve.
+do
+    local p,s,S=fresh({1272,800},"frFR")
+    S.nav.blacklist:Click()
+    addBlacklist(p,1,12); S.Refresh()
+    local room=S.list:GetWidth()-200-S.pageTitle:GetWidth()
+    check(#S.filtered==12 and S.visibleRows<12,"fixture has more entries than rows")
+    check(room<144,"reserve of the old rule would not fit: "..room)
+    check(S.count:GetText()==p.L("%d entries",12),"French count stays in the header: "..S.count:GetText())
+    check(S.count:GetStringWidth()+16<=room,"count fits beside the title")
+    search(S,"VillainA"); check(S.count:GetText()==p.L("%d of %d entries",1,12),"narrowed French form fits: "..S.count:GetText())
+    -- Real text wider than the room falls back to the range.
+    local old=S.count.GetStringWidth
+    S.count.GetStringWidth=function() return room end
+    search(S,""); check(S.count:GetText()==p.L("%d–%d of %d",1,S.visibleRows,12),"unfit text falls back: "..S.count:GetText())
+    check(S.count:GetPoint()=="BOTTOMLEFT","unfit count sits bottom left")
+    -- The width follows the text: the range is as wide as the room, the plain form is short. Only a
+    -- measure of the plain form (not the shown range, the range or guild primer) puts the count back.
+    S.count.GetStringWidth=function(self) return self:GetText():find("–",1,true) and room or 10 end
+    S.Refresh()
+    check(S.count:GetText()==p.L("%d entries",12),"plain form is measured, not the previous text: "..S.count:GetText())
+    local point,rel=S.count:GetPoint()
+    check(point=="LEFT" and rel==S.pageTitle,"fitting count returns beside the title")
+    S.count.GetStringWidth=old
+    check(s.forbiddenCalls==0,"count fit performs no forbidden actions")
+end
+-- Guild: the measured form is the range once entries overflow, even at a 3-digit offset.
+do
+    local p,s,S,state=fresh({1280,800},"frFR")
+    S.nav.guildBlacklist:Click()
+    for i=1,400 do state.entries[i]={name="Guilty"..string.char(65+i%26,97+i%7).." Kin"..string.char(65+i%25),reasonIds={"other"}} end
+    S.Refresh()
+    S.offset=300; S.Refresh()
+    local room=S.list:GetWidth()-200-S.pageTitle:GetWidth()
+    local old=S.count.GetStringWidth
+    S.count.GetStringWidth=function(self) return self:GetText():find("–",1,true) and room or 10 end
+    S.Refresh()
+    check(S.count:GetText()==p.L("%d–%d of %d",301,300+S.visibleRows,400),"guild range at a 3-digit offset: "..S.count:GetText())
+    check(S.count:GetPoint()=="BOTTOMLEFT","guild range wider than the room goes bottom left")
+    S.count.GetStringWidth=function() return 10 end
+    S.Refresh()
+    check(S.count:GetPoint()=="LEFT","guild range that fits stays beside the title")
+    S.count.GetStringWidth=old
+end
+-- The count is compact below 490 px whatever the text width.
+do
+    local p,s,S=fresh({1280,800},"enUS")
+    local height=S.list:GetHeight()
+    S.list:SetSize(489,height); local _,narrow=S.ArrangeRoster(0)
+    S.list:SetSize(490,height); local _,wide=S.ArrangeRoster(0)
+    check(narrow==true and wide==false,"compact count switches at 490")
+end
+do
+    local p,s,S=fresh({1280,800},"enUS")
+    S.nav.blacklist:Click()
+    addBlacklist(p,1,12); S.Refresh()
+    check(S.count:GetText()==p.L("%d entries",12),"English count stays in the header: "..S.count:GetText())
+    S.nav.friend:Click(); addFriends(p,1,7); S.Refresh()
+    check(S.count:GetText()==p.L("%d friends",7),"friends count unaffected")
 end
 
 -- A favorite takes one row, so the friends range ends one row earlier.
@@ -286,15 +354,15 @@ for _,case in ipairs({{viewport={1280,800},wide=true},{viewport={1000,800},wide=
         check(S.section==section,"nav click selects "..section)
         for key,button in pairs(S.nav) do
             local selected=key==section
-            local label=case.wide and (selected and "section" or "nav") or (selected and "compactSelected" or "compactNav")
-            local size=({section=16,nav=14,compactSelected=12,compactNav=12})[label]
-            local semi=label=="section" or label=="compactSelected"
+            local label=case.wide and (selected and "action" or "nav") or (selected and "compactSelected" or "compactNav")
+            local size=({action=14,nav=14,compactSelected=12,compactNav=12})[label]
+            local semi=label=="action" or label=="compactSelected"
             local what=key.." in "..section.." ("..(case.wide and "wide" or "narrow")..")"
             check(button.selected==selected,"selected flag "..what)
             check(button.label.fontStyle[2]==size,"type size "..what)
             check((button.label.fontStyle[1]:find("SemiBold",1,true)~=nil)==semi,"type weight "..what)
             check(sameColor(button.label.textColor,selected and p.colors.text or p.colors.body),"label color "..what)
-            check(sameColor(button.icon.vertexColor,selected and p.colors.teal or p.colors.muted),"icon tint "..what)
+            check(sameColor(button.icon.vertexColor,selected and p.colors.copper or p.colors.muted),"icon tint "..what)
             check(sameColor(button.background.color,selected and p.colors.selected or button.baseColor),"button fill "..what)
         end
     end

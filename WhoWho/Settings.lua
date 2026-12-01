@@ -12,7 +12,7 @@ local function position(widget,x,y)
     widget:ClearAllPoints(); widget:SetPoint("TOPLEFT",x,-y)
 end
 
-local contentTop=112
+local contentTop=123
 local function scrollPage(parent)
     local view=CreateFrame("ScrollFrame",nil,parent)
     view:SetPoint("TOPLEFT",0,-contentTop)
@@ -119,8 +119,10 @@ function P.CreateSettings(window,S)
         return control
     end
 
-    P.PageHeader(pane,60)
+    pane.header=P.PageHeader(pane,66)
     local title=label("Settings","page")
+    pane.title=title
+    title:SetHeight(36); title:SetJustifyV("MIDDLE")
     local tabRule=pane:CreateTexture(nil,"BORDER")
     tabRule:SetHeight(1); tabRule:SetColorTexture(unpack(C.line))
     local function selectPage(key)
@@ -455,6 +457,7 @@ function P.CreateSettings(window,S)
         P.Tooltip(guildRow.control,L("If you feel comfortable, consider talking with the player or a guild officer first."))
         guildRow.control:HookScript("OnHide",P.HideTooltip)
         ui.muteRows={muteRow,partyRaidRow,cityTradeRow,guildRow}
+        ui.version=P.Label(general,L("Version %s",P.version),"meta",C.muted); ui.version:SetJustifyH("LEFT")
         ui.deleteRow=toggleRow(general,"Skip delete confirmation","Applies to Friends and Personal Blacklist.",
             "Deleting is unavailable.",function() return P.db.skipDeleteConfirmation end,
             function(value) P.db.skipDeleteConfirmation=value; return true end,storeReady)
@@ -512,7 +515,7 @@ function P.CreateSettings(window,S)
         position(ui.preview,previewX,previewY)
         position(ui.previewTitle,12,8)
         ui.previewTitle:SetWidth(math.max(1,previewWidth-24))
-        local sampleHeight=ui.sample:SizeForWidth(math.max(1,math.min(310,previewWidth-24)))
+        local sampleHeight=ui.sample:SizeForWidth(math.max(1,math.min(B.maxWidth,previewWidth-24)))
         local titleBottom=8+math.ceil(ui.previewTitle:GetStringHeight())
         local previewHeight=math.max(splitPreview and 230 or 126,titleBottom+10+sampleHeight+12)
         ui.preview:SetSize(previewWidth,previewHeight)
@@ -559,6 +562,7 @@ function P.CreateSettings(window,S)
         position(ui.muteTitle,x,muteY)
         local y=muteY+layout.titleGap
         for _,row in ipairs(ui.muteRows) do y=arrangeToggle(x,content,row,y,layout)+layout.rowGap end
+        position(ui.version,x,y+4); y=y+24
         position(ui.windowTitle,x,windowY)
         arrangeSlider(x,ui.scaleTitle,S.scaleSlider,S.scaleLabel,scaleY,right,math.min(480,math.floor(content*.70)))
         arrangeScroll(ui.view,ui.content,width,viewHeight,y-layout.rowGap+8)
@@ -568,16 +572,16 @@ function P.CreateSettings(window,S)
         local x=24
         local content=math.min(width-2*x,640)
         local right=x+content
-        position(title,x,23)
+        position(title,x,15)
         local tabX=x
         for _,tab in ipairs(tabs) do
             local button=S.settingsTabs[tab[1]]
-            position(button,tabX,60)
+            position(button,tabX,71)
             tabX=tabX+button:GetWidth()+6
         end
-        position(tabRule,x,99); tabRule:SetWidth(width-2*x)
+        position(tabRule,x,110); tabRule:SetWidth(width-2*x)
 
-        local groupY,rowY=124,154
+        local groupY,rowY=135,165
         local viewHeight=math.max(1,self:GetHeight()-contentTop-6)
         arrangeAlerts(alertsUi,x,content,right,width,groupY,rowY,viewHeight)
         arrangeFriends(friendsUi,x,content,groupY,rowY)

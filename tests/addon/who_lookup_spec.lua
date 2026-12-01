@@ -431,7 +431,7 @@ assert(not S.filters.roleFilter:IsVisible() and not S.filters.statusFilter:IsVis
 assert(not S.filterChoices.roleFilter.TANK:IsVisible() and not S.filterChoices.statusFilter["Seen online"]:IsVisible())
 classes.SHAMAN:Click()
 assert(S.filtered[1].id==pasted and S.rows[1].name.textColor[1]==.5)
-assert(not S.filterMenu:IsShown() and S.facetLinks.classFilter.label:GetText()=="Shaman")
+assert(not S.filterMenu:IsShown() and S.facetLinks.classFilter.label:GetText()=="Class: Shaman")
 S.facetLinks.classFilter:Click()
 classes.UNASSIGNED:Click()
 assert(#S.filtered==0)

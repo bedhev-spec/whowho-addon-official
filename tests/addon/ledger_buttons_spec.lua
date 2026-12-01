@@ -34,9 +34,9 @@ check(same(C.copper,rgb("B08A68")) and same(C.copperHover,rgb("C29A78")) and sam
     "default accent is bronze B08A68 with hover and pressed")
 check(same(C.copperEdge,rgb("8E6C50")) and same(C.dangerEdge,rgb("6E2F2A")) and same(C.danger,rgb("8C3D36")),
     "default primary edge is 8E6C50, delete fill 8C3D36 and edge 6E2F2A")
-check(same(C.secondary,rgb("263033")) and same(C.secondaryEdge,rgb("5C6B71")) and same(C.secondaryText,rgb("E4E8E6"))
+check(same(C.secondary,rgb("263033")) and same(C.secondaryEdge,rgb("66777D")) and same(C.secondaryText,rgb("E4E8E6"))
     and same(C.secondaryHover,rgb("2E393D")) and same(C.secondaryPressed,rgb("1E272A")),
-    "default secondary is 263033 with edge 5C6B71, label E4E8E6, hover 2E393D and pressed 1E272A")
+    "default secondary is 263033 with edge 66777D, label E4E8E6, hover 2E393D and pressed 1E272A")
 local presetCopper={cyanSlate="F0AE78",slateBlue="B0CEF0",forestGreen="C0D8AE",beige="DCC7A4",graphite="D5D9DD",umber="C9A183"}
 
 -- Every flat button of the shell, by role.
@@ -65,8 +65,8 @@ for index,entry in ipairs(buttons) do
     check(button:GetHeight()==32,"button "..index.." is 32 px high")
     check(button.scripts.OnClick~=nil,"button "..index.." is clickable")
     -- The caption plus 16 px on each side, never below the caller's minimum; the banner button also fits its other caption.
-    -- Refresh rosters keeps its own width rule until its icon button lands.
-    if button==S.refreshButton then check(button:GetWidth()==math.max(128,math.ceil(button.label:GetUnboundedStringWidth())+42),"refresh keeps its own width")
+    -- Refresh rosters is a 32 px square icon button.
+    if button==S.refreshButton then check(button:GetWidth()==32,"refresh is a 32 px square")
     elseif button==S.testBannerButton then
         -- It is sized for the wider of its two captions.
         local label,current,widest=button.label,button.label:GetText(),0
@@ -75,6 +75,7 @@ for index,entry in ipairs(buttons) do
         end
         label:SetText(current)
         check(button:GetWidth()==math.max(140,math.ceil(widest)+32),"banner button fits its wider caption")
+    elseif button.iconOnly then check(button:GetWidth()==32 and button.icon and not button.label:IsShown(),"button "..index.." is a 32 px square icon button")
     else check(button:GetWidth()==fitWidth(button,min),"button "..index.." is label + 32 wide (min "..min.."), got "..button:GetWidth()) end
     -- Rounded art: a white fill below a white edge ring, both sliced at 5 px and covering the button.
     local fill,ring=button.flatFill,button.flatEdge[1]
@@ -90,7 +91,6 @@ check(S.addButton.rounded=="primary" and S.deleteConfirm.rounded=="primary" and 
     "primary and secondary kinds are kept")
 
 -- Kinds and states.
-local function press(button) s:fire(button,"OnEnter"); s:fire(button,"OnMouseDown","LeftButton") end
 local function release(button) s:fire(button,"OnMouseUp","LeftButton"); s:fire(button,"OnLeave") end
 local function edges(button,color)
     for _,edge in ipairs(button.flatEdge) do if not same(edge.vertexColor,color) then return false end end
@@ -118,7 +118,7 @@ local function checkStates(id)
         p.SetEnabled(button,false)
         check(same(button.flatFill.vertexColor,C.clear) and edges(button,C.line) and same(button.label.textColor,C.muted),
             id.." disabled reads as a muted outline")
-        check(not button.icon or same(button.icon.vertexColor,C.muted),id.." disabled icon is muted")
+        check(not button.icon or same(button.icon.vertexColor,button.iconOnly and C.disabled or C.muted),id.." disabled icon is muted")
         s:fire(button,"OnEnter"); check(same(button.flatFill.vertexColor,C.clear),id.." disabled ignores hover")
         s:fire(button,"OnLeave")
         p.SetEnabled(button,true)
@@ -165,6 +165,30 @@ end
 p.SetInterfaceColor(p.defaultInterfaceColor)
 check(same(C.copper,rgb("B08A68")) and same(S.addButton.flatFill.vertexColor,rgb("B08A68")) and same(C.copperEdge,rgb("8E6C50"))
     and same(C.secondary,rgb("263033")),"default colors return")
+
+-- One accent: the icon-button pressed overlay and the field focus ring are bronze, never teal, and follow a preset.
+local bare=p.Button(S.window,"x",24,24,function() end,"action")
+local function pressedFill() s:fire(bare,"OnEnter"); s:fire(bare,"OnMouseDown","LeftButton"); local c=bare.background.color; release(bare); return c end
+local function focusRing()
+    s:fire(S.searchBox,"OnEditFocusGained")
+    local v,gray=S.searchBox.fieldSkin.vertexColor,.3*(0x9C/255)+.59*(0xDC/255)+.11*(0xE0/255)
+    s:fire(S.searchBox,"OnEditFocusLost")
+    return v,gray
+end
+for _,id in ipairs({p.defaultInterfaceColor,"umber"}) do
+    p.SetInterfaceColor(id)
+    check(same(pressedFill(),{C.copper[1],C.copper[2],C.copper[3],.24}),id.." pressed icon overlay is the accent")
+    local v,gray=focusRing()
+    check(math.abs(v[1]*gray-C.copper[1])<1e-6 and math.abs(v[2]*gray-C.copper[2])<1e-6 and math.abs(v[3]*gray-C.copper[3])<1e-6,
+        id.." focus ring is the accent")
+end
+p.SetInterfaceColor(p.defaultInterfaceColor)
+check(same(C.actionPressed,{rgb("B08A68")[1],rgb("B08A68")[2],rgb("B08A68")[3],.24}) and same(C.secondaryEdge,rgb("66777D"))
+    and ratio(C.secondaryEdge,C.raised)>=3,"default secondary edge reaches 3:1 on raised")
+-- Disabled icon buttons share one grey with the toolbar glyphs.
+p.SetEnabled(S.refreshButton,false)
+check(same(S.refreshButton.icon.vertexColor,C.disabled),"disabled refresh glyph uses the shared disabled grey")
+p.SetEnabled(S.refreshButton,true)
 
 -- Inputs: the default field art is tinted to the 1 px controlBorder boundary.
 local tint,reference=S.searchBox.fieldSkin.vertexColor,rgb("718086")
@@ -223,10 +247,11 @@ check(prev and nextPage and pageLabel,"the pager buttons and its page label exis
 local labelMid,buttonMid=vcenter(pageLabel,pane),vcenter(prev,pane)
 check(math.abs(labelMid-buttonMid)<1e-9 and math.abs(vcenter(nextPage,pane)-buttonMid)<1e-9,
     "page label is centered on the pager buttons, label "..labelMid.." buttons "..buttonMid)
--- Label left edge must sit at or right of the Next button's right edge.
+-- The label sits between the buttons: Previous, "1 of 3", Next.
 local labelPt,labelRel,labelRelPt,labelX=pageLabel:GetPoint()
-check(labelPt=="LEFT" and labelRel==nextPage and labelRelPt=="RIGHT" and labelX>=0,
-    "page label starts at or right of the Next button's right edge, got "..tostring(labelPt).." "..tostring(labelRelPt).." "..tostring(labelX))
+check(labelPt=="LEFT" and labelRel==prev and labelRelPt=="RIGHT" and labelX>=0
+    and select(2,nextPage:GetPoint())==select(2,prev:GetPoint())+prev:GetWidth()+pageLabel:GetWidth(),
+    "page label sits between Previous and Next, got "..tostring(labelPt).." "..tostring(labelRelPt).." "..tostring(labelX))
 
 -- French captions are longer: widths follow them and neighbours keep clear.
 do
@@ -283,10 +308,9 @@ do
     FS.deleteCancel:Click()
     FS.SetSection("encounters")
     local fprev,fnext=frNamed(fp.L("Previous")),frNamed(fp.L("Next"))
-    check(fprev.label:GetText()=="Précédent" and fprev:GetWidth()==math.ceil(fprev.label:GetUnboundedStringWidth())+32 and fprev:GetWidth()>91,
-        "French Previous grows past its 91 px minimum")
-    local _,prevX=fprev:GetPoint(); local _,nextX=fnext:GetPoint()
-    check(nextX-(prevX+fprev:GetWidth())==6,"French Next stays 6 px right of the wider Previous, got "..(nextX-(prevX+fprev:GetWidth())))
+    check(fprev.label:GetText()=="Précédent" and not fprev.label:IsShown() and fprev:GetWidth()==32 and fprev:GetHeight()==32
+        and fnext:GetWidth()==32 and fnext:GetHeight()==32,"French pager buttons stay 32 px squares")
+    check(fprev.icon and fnext.icon and not fprev:IsEnabled(),"French pager buttons keep their chevrons and Previous starts disabled")
 end
 
 -- Detail footer at 1000 px (300 px pane): Edit and Move stay inside the pane, Move stacks under Edit only when needed.
@@ -429,8 +453,17 @@ do
     pane:SetSize(1040,574); pane:Arrange(1040)
     local prev=c.button(c.p.L("Previous"))
     check(prev:GetHeight()==32,"pager buttons are 32 px high")
-    -- 574 - 16 - 32 - 8 - 120 = 398 px of rows, 50 px each.
+    -- 574 - 16 - 32 - 8 - 150 = 368 px of rows, 50 px each.
     check(#c.rows()==7,"encounter page holds 7 rows above the 32 px pager, got "..#c.rows())
+end
+
+-- The selected filter tab label is copperHover.
+do
+    S.RefreshFilterMenu()
+    local selected
+    for _,tab in pairs(S.filters) do if tab.selected then selected=tab end end
+    check(selected and same(selected.label.textColor,C.copperHover),"the selected filter tab label is copperHover")
+    check(same(S.blacklistFilterTitle.textColor,C.muted),"the Blacklist filter heading is a muted caption")
 end
 
 -- A button never sized by RoundButton still fits (no minWidth).

@@ -30,22 +30,23 @@ function P.CreateRosterFilters(list,S)
             tab:SetShown(not manualBlacklist and not inline)
             tab.selected=key==shownKey
             P.UpdateButton(tab)
-            P.SetPaletteText(tab.label,tab.selected and C.teal or C.text)
+            P.SetPaletteText(tab.label,tab.selected and C.copperHover or C.text)
             tab.indicator:SetShown(tab.selected)
             if S[key] and (not manualBlacklist or key=="classFilter") then active=active+1 end
             local trigger=S.facetLinks and S.facetLinks[key]
             if trigger then
                 local selected=options[S[key]]
-                local text=selected and selected.label:GetText() or trigger.caption
+                local text=selected and L("%s: %s",trigger.caption,selected.label:GetText()) or trigger.caption
                 if text~=trigger.label:GetText() then trigger.label:SetText(text); S.facetLayoutDirty=true end
-                P.SetPaletteText(trigger.label,selected and C.teal or C.muted)
+                P.SetPaletteText(trigger.label,selected and C.copperHover or C.muted)
+                trigger.clear:SetShown(selected~=nil); trigger.caret:SetShown(selected==nil)
             end
             for value,button in pairs(options) do
 
                 button:SetShown(key==shownKey)
                 button.selected=(S[key] or "ALL")==value
                 P.UpdateButton(button)
-                P.SetPaletteText(button.label,button.selected and C.teal or C.text)
+                P.SetPaletteText(button.label,button.selected and C.copperHover or C.text)
                 button.indicator:SetShown(button.selected)
             end
         end
@@ -63,7 +64,7 @@ function P.CreateRosterFilters(list,S)
         P.SetPaletteFill(fill,C.raised)
     end
     S.filterChoices={}; S.filterChoiceCounts={}; S.filters={}; S.filterFacet="roleFilter"
-    S.blacklistFilterTitle=P.Label(S.filterMenu,L("Class"),"action",C.teal)
+    S.blacklistFilterTitle=P.Label(S.filterMenu,L("Class"),"action",C.muted)
     S.blacklistFilterTitle:SetPoint("TOPLEFT",20,-14); S.blacklistFilterTitle:SetJustifyH("LEFT")
     S.filterMenu:EnableMouse(true); S.filterMenu:EnableMouseWheel(true)
     S.filterMenu:SetPropagateMouseClicks(false); S.filterMenu:SetPropagateMouseMotion(false)
@@ -78,6 +79,7 @@ function P.CreateRosterFilters(list,S)
     S.filterMenu:HookScript("OnHide",function() S.hoverFacet=nil end)
     local function openFacet(link,key,hover)
         if S.scrim:IsShown() or not (S.section=="friend" or (S.section=="blacklist" and key=="classFilter")) then return end
+        if hover and S.hoverBlockUntil and (P.manual.nativeRead.read(GetTime) or 0)<S.hoverBlockUntil then return end
         S.hoverFacet=hover and link or nil
         S.filterFacet=key
         refreshFilterMenu(S.section=="blacklist")
@@ -86,6 +88,16 @@ function P.CreateRosterFilters(list,S)
         S.filterMenu:SetPoint("TOPLEFT",link,"BOTTOMLEFT",x,0)
         S.filterMenu:Show()
     end
+    -- One facet when given a key, else all of them.
+    local function clearFilters(key,fromX)
+        S.filterMenu:Hide()
+        -- The caption shrinks under a parked pointer; skip the hover-open that would fire.
+        local now=fromX and P.manual.nativeRead.read(GetTime)
+        if type(now)=="number" then S.hoverBlockUntil=now+.5 end
+        if key then S[key]=nil else S.roleFilter,S.classFilter,S.statusFilter=nil,nil,nil end
+        S.revealSaved,S.savedOutside,S.offset=false,false,0
+        S.Refresh()
+    end
     local function choices(key,title,values,column)
         if S.facetLinks then
             local link=P.Button(list,L(title),84,26,function(self) openFacet(self,key,false) end,"action")
@@ -93,7 +105,11 @@ function P.CreateRosterFilters(list,S)
             link:SetFrameLevel(S.filterMenu:GetFrameLevel())
             P.Type(link.label,"small")
             P.ButtonContent(link,7,15,"LEFT")
-            local caret=P.ActionGlyph(link,"down",12,C.muted); caret:SetPoint("RIGHT",-1,0)
+            link.caret=P.ActionGlyph(link,"down",12,C.muted); link.caret:SetPoint("RIGHT",-1,0)
+            -- Clears just this facet; replaces the caret while the facet is active.
+            link.clear=P.Button(link,L("Clear filter"),16,26,function() clearFilters(key,true) end,"action")
+            link.clear:SetPoint("RIGHT",0,0); link.clear:SetFrameLevel(link:GetFrameLevel()+1)
+            link.clear.label:Hide(); P.ButtonIcon(link.clear,"close",11); P.Tooltip(link.clear,L("Clear filter")); link.clear:Hide()
             link:HookScript("OnEnter",function(self) openFacet(self,key,true) end)
             link:Hide(); S.facetLinks[key]=link
         end
@@ -114,7 +130,7 @@ function P.CreateRosterFilters(list,S)
             end,"row")
             order[key][index]=button
             button:SetPoint("TOPLEFT",10,-44-(index-1)*27); P.Type(button.label,"small"); P.ButtonContent(button,6,22,"LEFT")
-            button.indicator=P.Glyph(button,"online",14,C.teal)
+            button.indicator=P.Glyph(button,"online",14,C.copper)
             button.indicator:SetPoint("RIGHT",-4,0)
             S.filterChoices[key][value]=button
         end
@@ -124,19 +140,14 @@ function P.CreateRosterFilters(list,S)
     local statuses={{"All","ALL"}}
     for _,caption in ipairs(P.RosterModel.presenceChoices) do statuses[#statuses+1]={caption} end
     choices("statusFilter","Presence",statuses,3)
-    local function clearFilters()
-        S.filterMenu:Hide()
-        S.roleFilter,S.classFilter,S.statusFilter=nil,nil,nil
-        S.revealSaved,S.savedOutside,S.offset=false,false,0
-        S.Refresh()
-    end
     if S.facetLinks then
         S.filterMenu:HookScript("OnUpdate",function(self)
             if S.hoverFacet and not self:IsMouseOver() and not S.hoverFacet:IsMouseOver() then self:Hide() end
         end)
-        S.resetFacets=P.Button(list,L("Clear filters"),28,26,clearFilters,"action")
-        S.resetFacets.label:Hide(); P.ButtonIcon(S.resetFacets,"close",13); P.Tooltip(S.resetFacets,L("Clear filters"))
+        S.resetFacets=P.Button(list,L("Clear filters"),84,26,function() clearFilters() end,"action")
+        P.Type(S.resetFacets.label,"small"); P.SetPaletteText(S.resetFacets.label,C.muted)
         S.resetFacets:SetFrameLevel(S.filterMenu:GetFrameLevel())
     end
-    S.clearFilters=P.Button(list,L("Clear filters"),148,30,clearFilters); S.clearFilters:SetPoint("TOPLEFT",170,-205)
+    S.clearFilters=P.Button(list,L("Clear filters"),148,30,function() clearFilters() end); S.clearFilters:SetPoint("TOPLEFT",170,-205)
+    P.RoundButton(S.clearFilters); P.FitButton(S.clearFilters,0)
 end

@@ -62,10 +62,10 @@ t.units.party1={name="Person1 North",guid="g1",online=true}; t.unitCount=1
 t.rows={guild("Person1 North","g1",false),guild("Person2 North","g2",false)}
 t.allies={ally("Person1 North","g1",false),ally("Person2 North","g2",true),ally("Person3 North","g3",true)}
 p.Toggle(); assert(p.Shell.refreshNow and p.Shell.refreshStatus)
-assert(p.Shell.refreshNow.label:GetText()=="Refresh rosters")
-assert(p.Shell.refreshNow.label:GetStringWidth()+p.Shell.refreshNow.icon:GetWidth()+7<=p.Shell.refreshNow:GetWidth())
+assert(p.Shell.refreshNow.label:GetText()=="" and not p.Shell.refreshNow.label:IsShown())
+assert(p.Shell.refreshNow:GetWidth()==32 and p.Shell.refreshNow:GetHeight()==32)
 s:fire(p.Shell.refreshNow,"OnEnter")
-assert(e.GameTooltip:GetText()=="Checks your group, guild, and Recent Allies. Check status can also try Who for an eligible Friend.")
+assert(e.GameTooltip:GetText()=="Refresh rosters\nChecks your group, guild, and Recent Allies. Check status can also try Who for an eligible Friend.")
 s:fire(p.Shell.refreshNow,"OnLeave"); assert(not e.GameTooltip:IsShown())
 p.Shell.refreshNow:Click()
 assert(t.group>=1 and t.group<=3 and t.guild==1 and t.recent==1 and table.concat(t.order,",")=="group,guild,recent")
@@ -154,17 +154,26 @@ assert(qs.forbiddenCalls==0)
 -- Visible countdown updates from persisted server time, and stops offscreen.
 local timed=seed(1); local v,vs,ve,vt,vc=setup(timed)
 v.Toggle(); local button=v.Shell.refreshNow
-button:Click(); assert(button.label:GetText()=="Refresh in 30s" and not button:IsEnabled())
+local function tip() return ve.GameTooltip:GetText():match("[^\n]*$") end
+local helpLine="Checks your group, guild, and Recent Allies. Check status can also try Who for an eligible Friend."
+vs:fire(button,"OnEnter"); assert(ve.GameTooltip:GetText()=="Refresh rosters\n"..helpLine and button:IsEnabled())
+vs:fire(button,"OnLeave")
+button:Click(); assert(not button:IsEnabled() and button.label:GetText()=="" and button:GetWidth()==32)
+vs:fire(button,"OnEnter"); assert(tip()=="Ready in 30 s")
 assert(button:GetScript("OnUpdate"))
 v.Shell.nav.settings:Click(); assert(not button:GetScript("OnUpdate"))
 vc.time=110; v.Shell.nav.friend:Click()
-assert(button.label:GetText()=="Refresh in 20s" and button:GetScript("OnUpdate"))
+assert(button:GetScript("OnUpdate"))
+vs:fire(button,"OnEnter"); assert(tip()=="Ready in 20 s")
+-- The shown tooltip follows the countdown without a new hover.
+vc.time=111; vs:fire(button,"OnUpdate",.25); assert(ve.GameTooltip:IsShown() and tip()=="Ready in 19 s")
+vs:fire(button,"OnLeave")
 v.Shell.window:Hide(); assert(not button:GetScript("OnUpdate"))
 vc.time=129; v.Shell.Open()
-assert(button.label:GetText()=="Refresh in 1s" and not button:IsEnabled())
-vs:fire(button,"OnUpdate",.25); assert(button.label:GetText()=="Refresh in 1s")
+vs:fire(button,"OnEnter"); assert(tip()=="Ready in 1 s" and not button:IsEnabled())
 vc.time=130; vs:fire(button,"OnUpdate",.25)
-assert(button.label:GetText()=="Refresh rosters" and button:IsEnabled() and not button:GetScript("OnUpdate"))
+assert(ve.GameTooltip:GetText()=="Refresh rosters\n"..helpLine and button:IsEnabled() and not button:GetScript("OnUpdate"))
+vs:fire(button,"OnLeave")
 assert(ve.WhowhoPreviewDB.refreshReadyAt==130 and vs.forbiddenCalls==0)
 -- A corrupt or rolled-back future deadline is rebased once and survives reconnect.
 local skew=seed(1); local skewed,skews,skewenv=setup(skew,1000,{refreshReadyAt=90000})

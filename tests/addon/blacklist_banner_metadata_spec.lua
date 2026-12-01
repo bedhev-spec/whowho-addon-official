@@ -63,15 +63,15 @@ do
     local row
     for _,child in ipairs(pane.children) do if child.entry and child.entry.row.playerId==first.id then row=child end end
     check(row and row.name.textColor[1]==.4 and row.count:GetText()=="1 encounter"
-        and row.time:GetText():match("^Horde · .+Durotar$"),
+        and row.time:GetText():match("^.+ · Durotar · Horde$"),
         "compact Encounters shows the same verified class and faction beside the unchanged place and count")
     re.UIParent:SetSize(1280,800)
     shell.Layout()
     check(row.faction:IsShown() and row.faction:GetText()=="Horde" and row.count:GetText()=="1"
-        and row.time:GetText():match("Durotar$"),"wide Encounters shows faction in its own column")
+        and row.zone:GetText()=="Durotar","wide Encounters shows faction in its own column")
     local historyId=row.entry.row.id
     assert(pane:Refresh(historyId))
-    local detail=visibleField(pane,function(text) return text:match("Faction: Horde$") end)
+    local detail=visibleField(pane,function(text) return text:match("Horde  ·  %d+ encounters?$") end)
     check(detail and detail:GetStringHeight()<=detail:GetHeight(),"selected encounter details include the verified faction")
     assert(A2.delete(assert(A2.store.get(first.id))))
     local replacement=assert(A2.save(nil,"blacklist",first.fullName,"",nil,{"other"}))
@@ -321,8 +321,8 @@ do
     end
     assert(pane:Refresh(latest))
     local caption=assert(visibleField(pane,function(t) return t=="Last 3 Encounters" end))
-    local reason=assert(visibleField(caption:GetParent(),function(t) return t==A.reasonText(person.reasonIds) end))
-    check(select(3,reason:GetPoint())>select(3,caption:GetPoint()),"the linked reason precedes the recent history")
+    local reason=assert(visibleField(caption:GetParent(),function(t) return t==A.reasonLabel(person.reasonIds[1]) end))
+    check(select(3,reason:GetParent():GetPoint())>select(3,caption:GetPoint()),"the linked reason precedes the recent history")
     for i=2,4 do
         local when=visibleField(caption:GetParent(),function(t) return t==e.date("%H:%M",i*600).."\n"..e.date("%d/%m/%Y",i*600) end)
         local paired=false
@@ -339,11 +339,11 @@ do
         if child.label and child.label:GetText()=="Copy name" then copy=child end
     end
     assert(copy)
-    local point,anchor,edge,gap,lift=copy:GetPoint()
-    local rosterCopy=p.Shell.rows[1].copyButton
-    check(point=="LEFT" and anchor:GetText()==person.fullName and edge=="RIGHT" and gap==1 and lift==4
-        and copy:GetWidth()==rosterCopy:GetWidth() and copy.icon:GetWidth()==rosterCopy.icon:GetWidth(),
-        "Encounter copy aligns to the name and matches the roster control")
+    local nameField=assert(visibleField(caption:GetParent(),function(t) return t==person.fullName end))
+    local point,x,y=copy:GetPoint()
+    check(point=="TOPLEFT" and x==math.ceil(nameField:GetUnboundedStringWidth())+6 and y<=0 and y>=-4
+        and copy:GetWidth()==24 and copy:GetHeight()==24 and copy.icon:GetWidth()==20,
+        "Encounter copy is a 24 px button with a 20 px icon, right of the name and inside the scroll area")
     s:fire(copy,"OnMouseDown","LeftButton")
     copy:Click()
     check(p.Shell.copyDialog:IsVisible() and p.Shell.copyBox:GetText()==person.fullName,
