@@ -50,6 +50,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
                     local keep,level,role=S.selected.class,S.selected.level,S.selected.role
                     local paneRight=S.details:GetWidth()-25
                     local seen={}
+                    local resized=false
                     local function verify(ttag)
                         S.RenderRecord(S.selected,false); S.ArrangeRecordText()
                         local roleW=d.role:GetWidth()
@@ -57,10 +58,11 @@ for _,locale in ipairs({"enUS","frFR"}) do
                         local gap=d.icon:IsShown() and 24 or 8
                         local text=d.meta:GetText()
                         d.meta:SetText(d.metaLine.."  ·"); local wide=d.meta:GetStringWidth(); d.meta:SetText(text)
-                        local fits=25+wide+gap+d.role:GetUnboundedStringWidth()<=paneRight
+                        local natural=math.ceil(d.role:GetUnboundedStringWidth())
+                        local fits=25+wide+gap+natural<=paneRight
                         local rx=fits and 25+wide+gap or 25+(d.icon:IsShown() and 22 or 0)
                         seen[fits]=true
-                        check(roleW==d.role:GetUnboundedStringWidth() and roleW>0,ttag.." role keeps its natural width: "..roleW)
+                        check(roleW==natural and roleW>0 and roleW==math.floor(roleW),ttag.." role keeps its natural width: "..roleW)
                         check(#d.role.points==1,ttag.." role has one anchor: "..#d.role.points)
                         check(rx+roleW<=paneRight,ttag.." role ends inside the pane: "..(rx+roleW))
                         check(not d.icon:IsShown() or rx-22>=25,ttag.." icon starts inside the pane")
@@ -74,6 +76,17 @@ for _,locale in ipairs({"enUS","frFR"}) do
                         for _,r in ipairs({"HEALER","TANK","DAMAGER",false}) do
                             S.selected.class=class; S.selected.level=60; S.selected.role=r or nil
                             verify(tag.." "..class.." "..tostring(r))
+                            if d.role.points[1][1]=="TOPLEFT" and not resized then -- stacked: resizing re-arranges without a re-render
+                                resized=true
+                                local w,h=S.details:GetWidth(),S.details:GetHeight()
+                                S.details:SetSize(w+600,h); S.ArrangeRecordText()
+                                local f=d.role.points[1]
+                                check(d.meta:GetText():find("  ·$")~=nil,tag.." widened pane restores the separator")
+                                check(#d.role.points==1 and f[1]=="LEFT" and f[3]=="RIGHT",tag.." widened pane puts the role on the meta line")
+                                S.details:SetSize(w,h); S.ArrangeRecordText()
+                                f=d.role.points[1]
+                                check(d.meta:GetText():find("  ·$")==nil and f[1]=="TOPLEFT",tag.." shrunk pane stacks the role again without the dot")
+                            end
                         end
                     end
                     S.selected.class="WARLOCK"; S.selected.role="HEALER"

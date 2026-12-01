@@ -229,7 +229,7 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
     local stacked=false
     if friends and d.metaLine then -- the role never truncates: it drops under the meta (no trailing dot) when it does not fit
         local gap=d.icon:IsShown() and 24 or 8
-        local roleWidth=d.role:GetUnboundedStringWidth()
+        local roleWidth=math.ceil(d.role:GetUnboundedStringWidth()) -- whole pixels: a fractional width ellipsizes with word wrap off
         d.meta:SetText(d.metaLine.."  ·")
         stacked=d.meta:GetStringWidth()+gap+roleWidth>width
         d.role:ClearAllPoints()
