@@ -8,7 +8,7 @@ P.AchievementBanner=AB
 -- Above every other addon frame (the Blacklist banner and the notice use FULLSCREEN_DIALOG); never takes the mouse.
 local strata="TOOLTIP"
 -- gapSeconds: pause after a banner before the next one.
-local holdSeconds,gapSeconds,pollSeconds=3,30,.5
+local holdSeconds,gapSeconds,pollSeconds,settleSeconds=3,30,.5,1
 local topFraction=.12
 -- Plaque: 400 wide; the rule line takes 1 or 2 lines of 18 px, so the height is 94 or 112.
 local width,medallion,textLeft,textWidth,lineHeight=400,68,96,280,18
@@ -20,7 +20,7 @@ local summaryLeft,summaryTextWidth,summaryHeight=138,238,94
 
 local pending,shown,frame,events={}
 local soundDone,broken,regen={},false,true
--- busy: showing, in the gap or holding; waiting: holding for a trigger; away: loading screen (true until the first entry).
+-- busy: settling, showing, in the gap or holding; waiting: holding for a trigger; away: loading screen (true until the first entry).
 local busy,waiting,away,generation,timer=false,false,true,0,nil
 local pump,resume
 
@@ -253,11 +253,12 @@ function resume()
     pump()
 end
 
--- The engine listener: only queues.
+-- The engine listener: only queues. A free slot settles first, so unlocks of one report become one banner.
 function AB.enqueue(id)
-    if type(id)~="string" then return end
+    if type(id)~="string" or not P.AchievementCatalog.byId[id] then return end
     for _,queued in ipairs(pending) do if queued==id then return end end
     pending[#pending+1]=id
+    if not busy and not blocked() and schedule(settleSeconds,resume) then busy=true; return end
     pump()
 end
 

@@ -187,7 +187,7 @@ function H.fresh(_, preferences, viewport, manual)
     end
     -- Animation fakes record settings, Play and Stop only; nothing runs or finishes by itself.
     function methods:CreateAnimationGroup()
-        local g=setmetatable({animations={},plays=0,stops=0},{__index=methods})
+        local g=setmetatable({animations={},scripts={},plays=0,stops=0},{__index=methods})
         self.animationGroups=self.animationGroups or {}
         self.animationGroups[#self.animationGroups+1]=g
         return g

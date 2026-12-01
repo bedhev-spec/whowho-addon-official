@@ -65,7 +65,7 @@ local function additive(texture,color,alpha)
 end
 
 -- Static pieces first (a failure in the animation API leaves them as a still glow), then the groups.
-function Fx.build(f)
+local function pieces(f)
     f.glow=f:CreateTexture(nil,"ARTWORK",nil,-1)
     additive(f.glow,C.reward)
     f.glow:SetAlpha(restGlow)
@@ -98,8 +98,14 @@ function Fx.build(f)
     f.fxGroups=ok and all or nil
 end
 
+-- A failure in the pieces leaves a plain banner: no glow, no groups.
+function Fx.build(f)
+    if not pcall(pieces,f) then f.glow,f.fxGroups=nil,nil end
+end
+
 -- The glow follows the medallion (single) or the medallion slot (summary).
 function Fx.arrange(f,summary)
+    if not f.glow then return end
     f.glow:ClearAllPoints()
     if summary then
         f.glow:SetSize(176,128)
@@ -110,10 +116,11 @@ function Fx.arrange(f,summary)
     end
 end
 
+-- Rest state first: a group that throws on Stop must not leave the frame faded out.
 local function reset(f)
-    for _,g in ipairs(f.fxGroups) do g:Stop() end
     f:SetAlpha(1)
     f.glow:SetAlpha(restGlow)
+    for _,g in ipairs(f.fxGroups) do pcall(g.Stop,g) end
 end
 
 -- Back to the still banner; also used when a group call throws.
