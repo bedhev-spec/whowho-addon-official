@@ -5,7 +5,7 @@ local badTimers={}
 local function bannerTimers(old)
     -- Keep the harness poison for every other member (After, NewTicker).
     return setmetatable({NewTimer=function(delay)
-        if delay~=8 and delay~=.5 and delay~=30 and delay~=120 then badTimers[#badTimers+1]=delay; error("unexpected timer "..tostring(delay)) end
+        if delay~=8 and delay~=.5 and delay~=30 and delay~=120 and delay~=10 then badTimers[#badTimers+1]=delay; error("unexpected timer "..tostring(delay)) end
         return {Cancel=function() end}
     end}, getmetatable(old))
 end

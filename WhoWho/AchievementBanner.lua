@@ -1,5 +1,5 @@
 -- Achievement unlock banner: one session queue, one banner at a time, click-through and fixed.
--- Holds for 2 minutes after a login or reload, while the world loads, in combat, behind the new-look notice and behind a Blacklist alert or its test banner.
+-- Holds for 2 minutes after the first loading screen of a login or reload, while the world loads, in combat, behind the new-look notice and behind a Blacklist alert or its test banner.
 local P=WhowhoPreview
 local C=P.colors
 local AB={}
@@ -24,6 +24,8 @@ local soundDone,broken,regen={},false,true
 -- grace: the login hold, started once per session; its timer is the only one alive while it lasts.
 local busy,waiting,away,generation,timer=false,false,true,0,nil
 local grace,graceStarted=false,false
+-- fallbackSeconds: wait for LOADING_SCREEN_DISABLED after an entry before assuming the screen is gone; armed: that wait runs; lsd: the event registered.
+local fallbackSeconds,armed,lsd=10,false,false
 local pump,resume
 
 local function cancel()
@@ -222,6 +224,15 @@ local function startGrace()
     grace=schedule(graceSeconds,function() grace=false; resume() end)
 end
 
+-- The loading screen is gone: the first time starts the login grace, later ones release the loading hold.
+local function ready()
+    armed=false
+    away=false
+    startGrace()
+    if grace then return end
+    if waiting then resume() else pump() end
+end
+
 -- "event": a game event resumes; "poll": another banner or the notice has no event, so a timer rechecks.
 local function blocked()
     if away or grace then return "event" end
@@ -279,16 +290,36 @@ function AB.install()
     if events then return end
     events=CreateFrame("Frame")
     events:SetScript("OnEvent",function(_,event)
-        if event=="PLAYER_LEAVING_WORLD" then away=true; return end
-        if event=="PLAYER_ENTERING_WORLD" then away=false; startGrace() end
+        if event=="PLAYER_LEAVING_WORLD" then
+            if armed then armed=false; cancel() end
+            away=true
+            return
+        end
+        if event=="LOADING_SCREEN_DISABLED" then
+            if armed then cancel(); ready() end
+            return
+        end
+        if event=="PLAYER_ENTERING_WORLD" then
+            if armed then return end
+            -- A live timer (a banner on screen) is not shared: there the entry alone releases the hold.
+            if lsd and not timer then
+                armed=true
+                if schedule(fallbackSeconds,ready) then return end
+                armed=false
+            end
+            ready()
+            return
+        end
         -- The grace timer ends the hold; a resume now would cancel it.
         if grace then return end
         if waiting then resume() else pump() end
     end)
-    for _,event in ipairs({"PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED"}) do
+    for _,event in ipairs({"PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","LOADING_SCREEN_DISABLED","PLAYER_REGEN_ENABLED"}) do
         local ok,registered=pcall(events.RegisterEvent,events,event)
         -- Without the event a combat hold has no end signal, so it polls instead.
         if event=="PLAYER_REGEN_ENABLED" then regen=ok and registered~=false end
+        -- Unproven in the client: without it the entry waits a fallback delay instead.
+        if event=="LOADING_SCREEN_DISABLED" then lsd=ok and registered~=false end
     end
     -- Installed after the world was entered (late Init): no loading screen is coming.
     if P.manual.nativeRead.read(IsLoggedIn)==true then away=false; startGrace() end

@@ -60,7 +60,8 @@ local function login(o)
         return f and f:IsShown() and f.title:GetText() or nil
     end
     -- The first entry is followed by the 2 minute login grace, so a spec about anything else starts after it.
-    function rig.enterRaw() s:event("PLAYER_ENTERING_WORLD") end
+    function rig.pew() s:event("PLAYER_ENTERING_WORLD") end
+    function rig.enterRaw() rig.pew(); s:event("LOADING_SCREEN_DISABLED") end
     function rig.enter()
         local first=not rig.entered
         rig.entered=true
@@ -254,6 +255,80 @@ do
     check(r.title()==nil and r.live()==1,"the unlock settles")
     r.advance(1)
     check(r.title()=="Is This Thing On?","shown 1 s after the unlock")
+end
+
+-- The grace counts from the end of the loading screen (LOADING_SCREEN_DISABLED), not from the entry.
+do
+    local r=login{prefs=seen()}
+    r.pew()
+    r.advance(5)
+    check(r.title()==nil and r.live()==1,"entered, loading screen still up: waiting for it")
+    r.s:event("LOADING_SCREEN_DISABLED")
+    r.advance(119.9)
+    check(r.title()==nil and r.announced(THANKS)==false and r.live()==1,"119.9 s after the loading screen: still held")
+    r.advance(.1)
+    check(r.title()=="Thanks for Sticking Around","120 s after the loading screen: shown")
+end
+
+-- The event never comes: 10 s after the entry the screen is assumed gone and the grace starts.
+do
+    local r=login{prefs=seen()}
+    r.pew()
+    r.advance(9.9)
+    check(r.live()==1,"still waiting for the event")
+    r.advance(.1)
+    check(r.live()==1 and r.title()==nil,"fallback: the grace timer replaces the wait")
+    r.advance(119.9)
+    check(r.title()==nil,"held 119.9 s after the fallback")
+    r.advance(.1)
+    check(r.title()=="Thanks for Sticking Around","shown 120 s after the fallback")
+    -- A late event after the fallback changes nothing.
+    r.s:event("LOADING_SCREEN_DISABLED")
+    check(r.live()==1,"a late event starts nothing")
+end
+
+-- The event cannot be registered: the entry itself starts the grace.
+do
+    local r=login{prefs=seen(),env=function(e)
+        local create=e.CreateFrame
+        e.CreateFrame=function(...)
+            local f=create(...)
+            local register=f.RegisterEvent
+            f.RegisterEvent=function(self,event)
+                if event=="LOADING_SCREEN_DISABLED" then error("cannot register") end
+                return register(self,event)
+            end
+            return f
+        end
+    end}
+    r.pew()
+    r.advance(119.9)
+    check(r.title()==nil,"no event API: held 119.9 s from the entry")
+    r.advance(.1)
+    check(r.title()=="Thanks for Sticking Around","shown 120 s after the entry")
+end
+
+-- Zoning after the grace: the loading hold releases on LOADING_SCREEN_DISABLED, or after the fallback.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.advance(40)
+    r.s:event("PLAYER_LEAVING_WORLD"); r.pew()
+    r.report("testSound")
+    check(r.title()==nil and r.announced(SOUND)==false and r.live()==1,"loading screen up: the unlock waits")
+    r.s:event("LOADING_SCREEN_DISABLED")
+    r.advance(1)
+    check(r.title()=="Is This Thing On?","the loading screen ends: the unlock settles and shows")
+    r.advance(HOLD+30)
+    r.s:event("PLAYER_LEAVING_WORLD"); r.pew()
+    r.report("testBanner")
+    r.advance(9.9)
+    check(r.title()==nil and r.announced(BANNER)==false,"no event: held until the fallback")
+    r.advance(.1)
+    check(r.title()=="False Alarm","the fallback releases the hold")
+    -- A banner on screen while zoning is not waited on.
+    r.s:event("PLAYER_LEAVING_WORLD"); r.pew()
+    check(r.live()==1,"the entry adds no timer beside the banner's own")
 end
 
 -- A reload in the grace loses nothing: nothing was announced, so the next session shows it after its own grace.
