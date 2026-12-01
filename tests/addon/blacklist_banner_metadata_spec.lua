@@ -71,7 +71,7 @@ do
         and row.zone:GetText()=="Durotar","wide Encounters shows faction in its own column")
     local historyId=row.entry.row.id
     assert(pane:Refresh(historyId))
-    local detail=visibleField(pane,function(text) return text:match("Horde · %d+ encounters?$") end)
+    local detail=visibleField(pane,function(text) return text:match("Horde  ·  %d+ encounters?$") end)
     check(detail and detail:GetStringHeight()<=detail:GetHeight(),"selected encounter details include the verified faction")
     assert(A2.delete(assert(A2.store.get(first.id))))
     local replacement=assert(A2.save(nil,"blacklist",first.fullName,"",nil,{"other"}))

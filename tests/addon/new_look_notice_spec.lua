@@ -122,7 +122,7 @@ check(not waiting(s10),"fresh install registers nothing")
 local p11,_,e11=login{prefs=copy(existing)}
 local f11=notice(e11)
 check(f11:GetWidth()==380 and f11:GetHeight()==190,"frame size 380x190")
-check(f11.strata=="DIALOG","DIALOG strata")
+check(f11.strata=="FULLSCREEN_DIALOG","FULLSCREEN_DIALOG strata (above the DIALOG main window)")
 check(f11.EnableMouseArgs and f11.EnableMouseArgs[1]==true,"frame takes mouse clicks")
 local n=0
 for _,name in ipairs(e11.UISpecialFrames) do if name=="WhowhoPreviewNewLookNotice" then n=n+1 end end
@@ -152,5 +152,16 @@ check(e14.WhowhoPreviewNewLookNotice~=nil and not e14.WhowhoPreviewNewLookNotice
 pcall(p14.NewLookNotice.start,true)
 check(not e14.WhowhoPreviewNewLookNotice:IsShown(),"a second start does not show the half-built frame")
 check(p14.db.newLookNoticeSeen==nil and #e14.UISpecialFrames==0,"no flag and no Escape entry after a failed build")
+
+-- Layering: the notice sits above the main window strata, and window raises never cover it.
+local p15,s15,e15=H.fresh(root,copy(existing),nil,{region=3,time=1000})
+e15.InCombatLockdown=function() return false end
+e15.IsInRaid=function() return false end
+e15.GetNumSubgroupMembers=function() return 0 end
+s15:event("ADDON_LOADED","WhoWho")
+p15.Toggle()
+local strata={BACKGROUND=1,LOW=2,MEDIUM=3,HIGH=4,DIALOG=5,FULLSCREEN=6,FULLSCREEN_DIALOG=7,TOOLTIP=8}
+check(shown(e15) and p15.Shell.window:IsShown(),"notice and window both shown")
+check(strata[notice(e15):GetFrameStrata()]>strata[p15.Shell.window:GetFrameStrata()],"notice strata "..notice(e15):GetFrameStrata().." is above the window "..p15.Shell.window:GetFrameStrata())
 
 print("RESULT new_look_notice "..count.." passed")

@@ -11,9 +11,8 @@ function R.ClassName(token)
     if not token then return L("Class unknown") end
     return L(token:sub(1,1) .. token:sub(2):lower())
 end
--- Escapes pipes so client text codes in guild-supplied names and notes stay literal.
-function R.DisplayText(text) return (text:gsub("|","||")) end
-local displayText=R.DisplayText
+local displayText=P.DisplayText
+R.DisplayText=displayText
 local presence=roster.Presence
 
 -- "Seen online" is green in every state; an offline listing keeps its own tint.
@@ -22,12 +21,7 @@ function R.PresenceColor(state,caption)
     if state=="Listed" then return C.listedOffline end
     return C.body
 end
-local function placeLabel(parent, text, x, y, font, color)
-    local label = P.Label(parent, L(text), font, color)
-    label:SetPoint("TOPLEFT", x, y)
-    label:SetJustifyH("LEFT")
-    return label
-end
+local placeLabel=P.PlaceLabel
 local function sameOwner(a,b,guild)
     if a==b then return true end
     if not a or not b then return false end
@@ -39,7 +33,7 @@ local function invalidateRowBinding(row)
     row.binding=(row.binding or 0)+1
 end
 function R.ClearHover(row)
-    for _,button in pairs({row,row.copyButton,row.inviteButton,row.deleteButton,row.favoriteButton,row.statusHover}) do
+    for _,button in pairs({row,row.copyButton,row.inviteButton,row.deleteButton,row.favoriteButton}) do
         P.ResetButtonFeedback(button)
     end
     if row.statusHover then P.HideTooltip(row.statusHover) end
@@ -142,6 +136,54 @@ function R.FitName(row, width, showClass)
     row.name:SetWidth(width)
 end
 
+-- Line under the name. Friends: "Class Level · note". Compact rows fold Role in and split the line around the
+-- coloured Status label: prefix "Class Level · Role ·", Status, suffix "· note" (see R.PlaceSubLine).
+-- Blacklists: the reasons, plus "Chat muted" for a muted Personal entry.
+local function subLine(record,blacklist,compact,muted)
+    local parts={}
+    local function add(text) if text and text~="" then parts[#parts+1]=text end end
+    if blacklist then
+        add(P.manual.reasonText(record.reasonIds))
+        if muted then add(L("Chat muted")) end
+    else
+        add(R.ClassName(record.class) .. (record.level and (" " .. record.level) or ""))
+        local note=record.note and record.note:match("[^\r\n]+")
+        if compact then
+            add(record.role and L(roleNames[record.role] or ""))
+            return table.concat(parts," · ") .. " ·",note and ("· " .. note) or ""
+        end
+        add(note)
+    end
+    return table.concat(parts," · "),""
+end
+
+local subGap=4
+-- Compact Friends rows: Status sits in the sub-line after the prefix, same colour and tooltip as the column.
+-- The Status keeps its full width; the prefix truncates first, then the suffix gets what is left (it hides at 0,
+-- since a zero-width label would size itself to its text).
+function R.PlaceSubLine(row)
+    local compact=row.record~=nil and row.section=="friend" and row.compact==true
+    local kind=compact and "meta" or "body"
+    if row.statusType~=kind then row.statusType=kind; P.Type(row.status,kind) end
+    local width=row.subWidth
+    row.note:SetWidth(width)
+    row.note:SetShown(true)
+    row.suffix:Hide()
+    if not compact then return end
+    local statusWidth=math.min(math.ceil(row.status:GetUnboundedStringWidth()),width)
+    local prefix=math.min(math.ceil(row.note:GetUnboundedStringWidth()),math.max(0,width-statusWidth-subGap))
+    row.note:SetShown(prefix>0)
+    if prefix>0 then row.note:SetWidth(prefix) end
+    local x=prefix>0 and prefix+subGap or 0
+    row.status:ClearAllPoints(); row.status:SetPoint("LEFT",row.note,"LEFT",x,0)
+    row.status:SetSize(statusWidth,16)
+    local rest=width-x-statusWidth-subGap
+    if rest>=4 and row.suffix:GetText()~="" then
+        row.suffix:ClearAllPoints(); row.suffix:SetPoint("LEFT",row.status,"RIGHT",subGap,0)
+        row.suffix:SetSize(rest,16); row.suffix:Show()
+    end
+end
+
 local function bindClick(row,button,action)
     local pressed
     button:HookScript("OnMouseDown",function(_,key)
@@ -195,7 +237,7 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         if show then
             local x=record.favorite and 32 or 0
             row.favoriteGlyph:SetTexCoord((x+4)/64,(x+28)/64,4/32,28/32)
-            row.favoriteGlyph:SetVertexColor(unpack(record.favorite and C.gold or C.muted))
+            row.favoriteGlyph:SetVertexColor(unpack(record.favorite and C.favorite or C.muted))
         end
     end
     if record then
@@ -204,27 +246,19 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         row.selectedColor=C.friendSelected
         P.UpdateButton(row)
         row.leadingEdge:SetShown(row.selected)
-        P.SetPaletteFill(row.rule,C.rowRule)
+        P.SetPaletteFill(row.rule,C.line)
         row.name:SetText(guild and displayText(record.fullName) or record.fullName)
         if blacklist then
             row.name:SetTextColor(P.NameColor(personal and record or nil,true,roster.DisplayClass(record,personal)))
         else
             row.name:SetTextColor(P.NameColor(record,true))
         end
-        row.meta:SetWidth(0)
-        row.meta:SetText(blacklist and "" or R.ClassName(record.class) .. (record.level and (" · " .. record.level) or ""))
+        -- Compact Friends rows fold Role and Status into the sub-line.
+        local compact=not blacklist and row.compact==true
         row.role:SetText(blacklist and "" or L(roleNames[record.role] or ""))
-        P.ShowRoleIcon(row.roleIcon,not blacklist and record.role or nil)
-        local roleGap=row.roleIcon:IsShown() and 8+row.roleIcon:GetWidth()+rosterRoleIconGap or 8
-        row.role:ClearAllPoints()
-        row.role:SetPoint("LEFT",row.meta,"RIGHT",roleGap,0)
-        local summary
-        if blacklist then
-            summary=P.manual.reasonText(record.reasonIds)
-        else
-            summary=record.note and record.note:match("[^\r\n]+") or L("No note")
-        end
-        row.note:SetText(summary)
+        P.ShowRoleIcon(row.roleIcon,not blacklist and not compact and record.role or nil)
+        local line,suffix=subLine(record,blacklist,compact,personal and row.chatMuted==true)
+        row.note:SetText(line); row.suffix:SetText(suffix)
         if blacklist then
             row.status:SetText("")
         else
@@ -239,10 +273,10 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         row.selected=false
         row.copyButton:Disable()
         row.name:SetText("")
-        row.meta:SetText("")
         row.role:SetText("")
         row.roleIcon:Hide()
         row.note:SetText("")
+        row.suffix:SetText("")
         row.status:SetText("")
         row.name:SetTextColor(P.NameColor())
         row:Hide()
@@ -254,23 +288,27 @@ local function createRow(parent,actions)
     bindClick(row,row,actions.select)
     row:HookScript("OnHide",function() row.inputOwner=(row.inputOwner or 0)+1 end)
     P.RosterRowChrome(row)
-    row.name=placeLabel(row,"",22,-9,"name",C.text); row.name:SetHeight(24); row.name:SetJustifyV("MIDDLE"); row.name:SetWordWrap(false)
+    -- Edge to edge, a bottom rule and a copper selection edge, unlike the inset Encounters rows.
+    row.background:ClearAllPoints(); row.background:SetPoint("TOPLEFT"); row.background:SetPoint("BOTTOMRIGHT",0,1)
+    row.rule:ClearAllPoints(); row.rule:SetPoint("BOTTOMLEFT"); row.rule:SetPoint("BOTTOMRIGHT")
+    P.SetPaletteFill(row.leadingEdge,C.copper)
+    row.name=placeLabel(row,"",22,-9,"name",C.text); row.name:SetHeight(22); row.name:SetJustifyV("MIDDLE"); row.name:SetWordWrap(false)
     row.classMarker=P.Label(row,"(?)","meta",C.muted)
     row.classMarker:SetPoint("LEFT",row.name,"RIGHT",classMarkerGap,0)
     row.classMarker:SetWidth(math.ceil(row.classMarker:GetUnboundedStringWidth()))
     row.classMarker:Hide()
-    row.meta=P.Label(row,"","meta",C.body); row.meta:SetPoint("LEFT",22,0)
     row.role=P.Label(row,"","meta",C.body)
     row.roleIcon=P.RoleIcon(row,row.role,17,rosterRoleIconGap)
-    row.note=placeLabel(row,"",22,-54,"meta",C.muted); row.note:SetWordWrap(false)
+    row.note=placeLabel(row,"",22,-32,"meta",C.muted); row.note:SetHeight(16); row.note:SetWordWrap(false)
     row.status=P.Label(row,"","body",C.body)
-    for _,caption in ipairs({row.meta,row.role,row.status}) do
+    row.suffix=placeLabel(row,"",22,-32,"meta",C.muted); row.suffix:SetWordWrap(false); row.suffix:SetJustifyV("MIDDLE"); row.suffix:Hide()
+    for _,caption in ipairs({row.role,row.status}) do
         caption:SetHeight(24); caption:SetJustifyH("LEFT"); caption:SetJustifyV("MIDDLE"); caption:SetWordWrap(false)
     end
     do
         row.favoriteButton=P.Button(row,"",34,34,nil,"action")
         bindClick(row,row.favoriteButton,actions.favorite)
-        row.favoriteButton:SetPoint("TOPLEFT",6,-4)
+        row.favoriteButton:SetPoint("LEFT",6,0)
         row.favoriteButton:HookScript("OnEnter",function(self)
             if row.record and not actions.blocked() then
                 P.ShowTooltip(self,L(row.record.favorite and "Remove from Favorites" or "Add to Favorites"))
@@ -280,14 +318,20 @@ local function createRow(parent,actions)
         row.favoriteGlyph=row.favoriteButton:CreateTexture(nil,"ARTWORK")
         row.favoriteGlyph:SetSize(22,22); row.favoriteGlyph:SetPoint("CENTER")
         row.favoriteGlyph:SetTexture(P.media.."LedgerFavorite.tga")
-        row.statusHover=P.Button(row,"",28,28,nil,"action"); row.statusHover:SetPoint("TOPLEFT",row.status,"TOPLEFT"); row.statusHover:SetPoint("BOTTOMRIGHT",row.status,"BOTTOMRIGHT")
+        -- Hit area only (tooltip and row selection): a P.Button would paint a hover fill.
+        row.statusHover=CreateFrame("Button",nil,row); row.statusHover:SetPoint("TOPLEFT",row.status,"TOPLEFT"); row.statusHover:SetPoint("BOTTOMRIGHT",row.status,"BOTTOMRIGHT")
         bindClick(row,row.statusHover,actions.select)
+        -- The cell takes mouse focus from the row, so it keeps the row's hover fill alive.
         row.statusHover:SetScript("OnEnter",function(self)
+            row.hovered=row:IsEnabled(); row.paintFeedback(row)
             local record=row.record
             local hint=record and R.PresenceHint(record)
             if hint and not actions.blocked() then P.ShowTooltip(self,hint) end
         end)
-        row.statusHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
+        row.statusHover:SetScript("OnLeave",function(self)
+            P.HideTooltip(self)
+            if not row:IsMouseOver() then P.ResetButtonFeedback(row) end
+        end)
     end
     row.copyButton=P.CopyNameButton(row,"")
     bindClick(row,row.copyButton,actions.copy)

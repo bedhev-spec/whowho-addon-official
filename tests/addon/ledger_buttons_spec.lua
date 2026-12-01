@@ -34,15 +34,17 @@ check(same(C.copper,rgb("B08A68")) and same(C.copperHover,rgb("C29A78")) and sam
     "default accent is bronze B08A68 with hover and pressed")
 check(same(C.copperEdge,rgb("8E6C50")) and same(C.dangerEdge,rgb("6E2F2A")) and same(C.danger,rgb("8C3D36")),
     "default primary edge is 8E6C50, delete fill 8C3D36 and edge 6E2F2A")
-check(same(C.secondary,rgb("263033")) and same(C.secondaryEdge,rgb("5C6B71")) and same(C.secondaryText,rgb("E4E8E6"))
+check(same(C.secondary,rgb("263033")) and same(C.secondaryEdge,rgb("66777D")) and same(C.secondaryText,rgb("E4E8E6"))
     and same(C.secondaryHover,rgb("2E393D")) and same(C.secondaryPressed,rgb("1E272A")),
-    "default secondary is 263033 with edge 5C6B71, label E4E8E6, hover 2E393D and pressed 1E272A")
+    "default secondary is 263033 with edge 66777D, label E4E8E6, hover 2E393D and pressed 1E272A")
 local presetCopper={cyanSlate="F0AE78",slateBlue="B0CEF0",forestGreen="C0D8AE",beige="DCC7A4",graphite="D5D9DD",umber="C9A183"}
 
 -- Every flat button of the shell, by role.
-local function named(caption)
+-- parent narrows the search: the roster lists have their own Previous and Next.
+local function named(caption,parent)
     for _,node in ipairs(s.nodes) do
-        if node.kind=="Button" and node.rounded and node.label and node.label:GetText()==caption then return node end
+        if node.kind=="Button" and node.rounded and node.label and node.label:GetText()==caption
+            and (not parent or node.parent==parent) then return node end
     end
 end
 local controls=S.editor.controls
@@ -50,7 +52,7 @@ local controls=S.editor.controls
 local buttons={
     {S.addButton,112},{S.refreshButton,152},{S.deleteConfirm,100},{S.deleteCancel,100},
     {controls.formSave,94},{controls.formCancel,86},{S.testBannerButton,140},
-    {named(p.L("Close")),100},{named(p.L("View Blacklist entry")),174},{named(p.L("Previous")),91},{named(p.L("Next")),91},
+    {named(p.L("Close")),100},{named(p.L("View Blacklist entry")),174},{named(p.L("Previous"),S.encounters),91},{named(p.L("Next"),S.encounters),91},
 }
 check(#buttons==11,"every page and dialog button is found")
 local function fitWidth(button,min)
@@ -91,7 +93,6 @@ check(S.addButton.rounded=="primary" and S.deleteConfirm.rounded=="primary" and 
     "primary and secondary kinds are kept")
 
 -- Kinds and states.
-local function press(button) s:fire(button,"OnEnter"); s:fire(button,"OnMouseDown","LeftButton") end
 local function release(button) s:fire(button,"OnMouseUp","LeftButton"); s:fire(button,"OnLeave") end
 local function edges(button,color)
     for _,edge in ipairs(button.flatEdge) do if not same(edge.vertexColor,color) then return false end end
@@ -119,7 +120,7 @@ local function checkStates(id)
         p.SetEnabled(button,false)
         check(same(button.flatFill.vertexColor,C.clear) and edges(button,C.line) and same(button.label.textColor,C.muted),
             id.." disabled reads as a muted outline")
-        check(not button.icon or same(button.icon.vertexColor,C.muted),id.." disabled icon is muted")
+        check(not button.icon or same(button.icon.vertexColor,button.iconOnly and C.disabled or C.muted),id.." disabled icon is muted")
         s:fire(button,"OnEnter"); check(same(button.flatFill.vertexColor,C.clear),id.." disabled ignores hover")
         s:fire(button,"OnLeave")
         p.SetEnabled(button,true)
@@ -167,6 +168,30 @@ p.SetInterfaceColor(p.defaultInterfaceColor)
 check(same(C.copper,rgb("B08A68")) and same(S.addButton.flatFill.vertexColor,rgb("B08A68")) and same(C.copperEdge,rgb("8E6C50"))
     and same(C.secondary,rgb("263033")),"default colors return")
 
+-- One accent: the icon-button pressed overlay and the field focus ring are bronze, never teal, and follow a preset.
+local bare=p.Button(S.window,"x",24,24,function() end,"action")
+local function pressedFill() s:fire(bare,"OnEnter"); s:fire(bare,"OnMouseDown","LeftButton"); local c=bare.background.color; release(bare); return c end
+local function focusRing()
+    s:fire(S.searchBox,"OnEditFocusGained")
+    local v,gray=S.searchBox.fieldSkin.vertexColor,.3*(0x9C/255)+.59*(0xDC/255)+.11*(0xE0/255)
+    s:fire(S.searchBox,"OnEditFocusLost")
+    return v,gray
+end
+for _,id in ipairs({p.defaultInterfaceColor,"umber"}) do
+    p.SetInterfaceColor(id)
+    check(same(pressedFill(),{C.copper[1],C.copper[2],C.copper[3],.24}),id.." pressed icon overlay is the accent")
+    local v,gray=focusRing()
+    check(math.abs(v[1]*gray-C.copper[1])<1e-6 and math.abs(v[2]*gray-C.copper[2])<1e-6 and math.abs(v[3]*gray-C.copper[3])<1e-6,
+        id.." focus ring is the accent")
+end
+p.SetInterfaceColor(p.defaultInterfaceColor)
+check(same(C.actionPressed,{rgb("B08A68")[1],rgb("B08A68")[2],rgb("B08A68")[3],.24}) and same(C.secondaryEdge,rgb("66777D"))
+    and ratio(C.secondaryEdge,C.raised)>=3,"default secondary edge reaches 3:1 on raised")
+-- Disabled icon buttons share one grey with the toolbar glyphs.
+p.SetEnabled(S.refreshButton,false)
+check(same(S.refreshButton.icon.vertexColor,C.disabled),"disabled refresh glyph uses the shared disabled grey")
+p.SetEnabled(S.refreshButton,true)
+
 -- Inputs: the default field art is tinted to the 1 px controlBorder boundary.
 local tint,reference=S.searchBox.fieldSkin.vertexColor,rgb("718086")
 check(tint and math.abs(tint[1]*reference[1]-C.controlBorder[1])<1e-9 and math.abs(tint[2]*reference[2]-C.controlBorder[2])<1e-9
@@ -212,7 +237,7 @@ local function vcenter(frame,pane)
 end
 S.SetSection("encounters")
 local pane=S.encounters
-local prev,nextPage=named(p.L("Previous")),named(p.L("Next"))
+local prev,nextPage=named(p.L("Previous"),pane),named(p.L("Next"),pane)
 local pageLabel
 for _,child in ipairs(pane.children) do
     if child.kind=="FontString" and child:GetText()=="" then pageLabel=child end
@@ -296,6 +321,15 @@ do
     check(prev:GetHeight()==32,"pager buttons are 32 px high")
     -- 574 - 16 - 32 - 8 - 150 = 368 px of rows, 50 px each.
     check(#c.rows()==7,"encounter page holds 7 rows above the 32 px pager, got "..#c.rows())
+end
+
+-- The selected filter tab label is copperHover.
+do
+    S.RefreshFilterMenu()
+    local selected
+    for _,tab in pairs(S.filters) do if tab.selected then selected=tab end end
+    check(selected and same(selected.label.textColor,C.copperHover),"the selected filter tab label is copperHover")
+    check(same(S.blacklistFilterTitle.textColor,C.muted),"the Blacklist filter heading is a muted caption")
 end
 
 -- A button never sized by RoundButton still fits (no minWidth).

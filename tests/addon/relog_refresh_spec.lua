@@ -61,8 +61,8 @@ local p,s,e,t=setup({relogRefresh=false})
 assert(not p.manual.relogRefreshEnabled())
 s:event("PLAYER_ENTERING_WORLD",true,false); s:event("INITIAL_CLUBS_LOADED"); s:event("RECENT_ALLIES_DATA_READY"); assertNoRead(t)
 p.Toggle(); p.Shell.nav.settings:Click(); p.Shell.settingsTabs.friends:Click(); local toggle=p.Shell.relogRefresh
-assert(toggle and not toggle:GetChecked() and toggle.state:GetText()=="Off")
-toggle:Click(); assert(toggle:GetChecked() and toggle.state:GetText()=="On" and p.manual.relogRefreshEnabled())
+assert(toggle and not toggle:GetChecked() and not toggle.selected)
+toggle:Click(); assert(toggle:GetChecked() and toggle.selected and p.manual.relogRefreshEnabled())
 t.guildReady=true; t.recentReady=true
 s:event("PLAYER_ENTERING_WORLD",false,false); s:event("CLUB_MEMBERS_UPDATED",5); s:event("RECENT_ALLIES_CACHE_UPDATE"); assertNoRead(t)
 local prefs=e.WhowhoPreviewDB

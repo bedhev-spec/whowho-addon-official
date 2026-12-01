@@ -228,7 +228,7 @@ end
 -- Section title and button: title aligned with the alert "Sound" title, 58px below the alert button, same width rule.
 local function titled(content,text)
     for _,child in ipairs(content.children) do
-        if child.kind=="FontString" and child:GetText()==text then return child end
+        if child.caption and child.caption:GetText()==text then return child end
     end
 end
 for _,locale in ipairs({"enUS","frFR"}) do
@@ -245,8 +245,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(unlockX==soundX,tag.."the achievement title aligns with the alert Sound title")
         check(unlockY==alertY-58,tag.."the achievement title sits 58px below the alert sound row")
         local button,alert=S.achievementTestSoundButton,S.testSoundButton
-        check(button:GetWidth()>=button.label:GetUnboundedStringWidth()+16 and button:GetWidth()>=108,tag.."the achievement button fits its label")
+        check(button:GetWidth()>=button.label:GetUnboundedStringWidth()+32,tag.."the achievement button fits its label")
         check(button:GetWidth()==alert:GetWidth(),tag.."the achievement button width follows the alert button rule")
+        check(alert:GetWidth()==math.ceil(alert.label:GetUnboundedStringWidth())+32,tag.."the Test sound width is exactly label+32, no minimum")
     end
 end
 
@@ -270,7 +271,7 @@ end
 do
     local p,_,S=login(nil,nil,false,"frFR")
     check(caption(S.achievementSoundToggle)=="Jouer un son avec les succès","the toggle caption is French")
-    check(S.achievementTestSoundButton.label:GetText()=="Tester le son","the test button is French")
+    check(S.achievementTestSoundButton.label:GetText()=="Tester","the test button is French")
     check(p.L("Achievement sound")=="Son des succès","the section title is French")
     check(p.L("Achievement sound is unavailable.")=="Le son des succès est indisponible.","the unavailable text is French")
     local _,_,S2=login(nil,nil,true,"frFR")

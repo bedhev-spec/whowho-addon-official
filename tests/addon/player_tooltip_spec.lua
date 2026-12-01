@@ -180,7 +180,7 @@ shell.settingsTabs.alerts:Click()
 expect("Friend", p.colors.online)
 toggle:Click()
 before = nameReads
-assert(not toggle:GetChecked() and toggle.state:GetText() == "Off" and p.db.tooltipMembership == false)
+assert(not toggle:GetChecked() and not toggle.selected and p.db.tooltipMembership == false)
 assert(not show({guid=guid}) and nameReads == before)
 assert(chromeCalls == 0 and #tooltip.children == 0)
 
@@ -295,10 +295,10 @@ sim:event("ADDON_LOADED", "WhoWho")
 env.SlashCmdList.WHOWHOPREVIEW()
 q.Shell.nav.settings:Click()
 local restored = q.Shell.tooltipMembership
-assert(restored:IsEnabled() and not restored:GetChecked() and restored.state:GetText() == "Off")
+assert(restored:IsEnabled() and not restored:GetChecked() and not restored.selected)
 assert(q.db.tooltipMembership == false and not q.manual.playerTooltip.enabled())
 restored:Click()
-assert(restored:GetChecked() and restored.state:GetText() == "On" and q.db.tooltipMembership == true)
+assert(restored:GetChecked() and restored.selected and q.db.tooltipMembership == true)
 
 local unavailable, unsupportedSim, unsupported = H.fresh(root, nil, nil, config)
 unsupported.Enum = e.Enum
@@ -307,7 +307,7 @@ unsupportedSim:event("ADDON_LOADED", "WhoWho")
 unsupported.SlashCmdList.WHOWHOPREVIEW()
 unavailable.Shell.nav.settings:Click()
 local disabled = unavailable.Shell.tooltipMembership
-assert(disabled:IsVisible() and not disabled:IsEnabled() and not disabled.state:IsVisible())
+assert(disabled:IsVisible() and not disabled:IsEnabled() and not disabled.box:IsVisible())
 assert(unavailable.db.tooltipMembership == true and not unavailable.manual.playerTooltip.available())
 disabled:Click()
 assert(unavailable.db.tooltipMembership == true)

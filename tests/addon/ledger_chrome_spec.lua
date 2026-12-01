@@ -123,7 +123,7 @@ do
     check(found:GetText():find(p.version,1,true),"version line carries the build string")
     local content,title=found:GetParent()
     for _,node in ipairs(s.nodes) do
-        if node.kind=="FontString" and node:GetText()==p.L("Window") and node:GetParent()==content then title=node end
+        if node.topEdge and node.caption:GetText()==p.L("Window") and node:GetParent()==content then title=node end
     end
     check(title,"version line shares its parent with the General section titles")
     local _,_,vy=found:GetPoint()

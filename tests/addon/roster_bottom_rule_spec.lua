@@ -8,7 +8,7 @@ local function audit(S,label,section)
     S.Refresh()
     check(S.bottomRule==nil,label.." has no bottom rule")
     local rule=S.rowsBottom
-    local inset=S.facetLinks and ({friend=1,blacklist=49})[section] or 52
+    local inset=48 -- the 32 px pager plus an 8 px gap on each side, on every roster page
     check(rule==S.list:GetHeight()-inset,label.." rows area ends "..inset.." px above the list bottom")
     local shown=0
     for _,row in ipairs(S.rows) do
@@ -35,7 +35,7 @@ for _,viewport in ipairs({{1280,800},{1000,800},{700,800}}) do
     audit(S,viewport[1].." friends","friend")
     A.setFavorite(A.store.get(ids[3]),true); A.setFavorite(A.store.get(ids[5]),true)
     audit(S,viewport[1].." friends favorites","friend")
-    check(S.favoriteHeading:IsShown() and S.otherFriendsHeading:IsShown(),viewport[1].." both headings shown")
+    check(S.favoriteBand:IsShown() and S.otherFriendsBand:IsShown(),viewport[1].." both headings shown")
     S.nav.blacklist:Click()
     audit(S,viewport[1].." blacklist","blacklist")
 end

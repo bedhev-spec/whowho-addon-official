@@ -30,7 +30,7 @@ function P.CreateRosterFilters(list,S)
             tab:SetShown(not manualBlacklist and not inline)
             tab.selected=key==shownKey
             P.UpdateButton(tab)
-            P.SetPaletteText(tab.label,tab.selected and C.teal or C.text)
+            P.SetPaletteText(tab.label,tab.selected and C.copperHover or C.text)
             tab.indicator:SetShown(tab.selected)
             if S[key] and (not manualBlacklist or key=="classFilter") then active=active+1 end
             local trigger=S.facetLinks and S.facetLinks[key]
@@ -38,7 +38,7 @@ function P.CreateRosterFilters(list,S)
                 local selected=options[S[key]]
                 local text=selected and L("%s: %s",trigger.caption,selected.label:GetText()) or trigger.caption
                 if text~=trigger.label:GetText() then trigger.label:SetText(text); S.facetLayoutDirty=true end
-                P.SetPaletteText(trigger.label,selected and C.teal or C.muted)
+                P.SetPaletteText(trigger.label,selected and C.copperHover or C.muted)
                 trigger.clear:SetShown(selected~=nil); trigger.caret:SetShown(selected==nil)
             end
             for value,button in pairs(options) do
@@ -46,7 +46,7 @@ function P.CreateRosterFilters(list,S)
                 button:SetShown(key==shownKey)
                 button.selected=(S[key] or "ALL")==value
                 P.UpdateButton(button)
-                P.SetPaletteText(button.label,button.selected and C.teal or C.text)
+                P.SetPaletteText(button.label,button.selected and C.copperHover or C.text)
                 button.indicator:SetShown(button.selected)
             end
         end
@@ -64,7 +64,7 @@ function P.CreateRosterFilters(list,S)
         P.SetPaletteFill(fill,C.raised)
     end
     S.filterChoices={}; S.filterChoiceCounts={}; S.filters={}; S.filterFacet="roleFilter"
-    S.blacklistFilterTitle=P.Label(S.filterMenu,L("Class"),"action",C.teal)
+    S.blacklistFilterTitle=P.Label(S.filterMenu,L("Class"),"action",C.muted)
     S.blacklistFilterTitle:SetPoint("TOPLEFT",20,-14); S.blacklistFilterTitle:SetJustifyH("LEFT")
     S.filterMenu:EnableMouse(true); S.filterMenu:EnableMouseWheel(true)
     S.filterMenu:SetPropagateMouseClicks(false); S.filterMenu:SetPropagateMouseMotion(false)
@@ -149,4 +149,5 @@ function P.CreateRosterFilters(list,S)
         S.resetFacets:SetFrameLevel(S.filterMenu:GetFrameLevel())
     end
     S.clearFilters=P.Button(list,L("Clear filters"),148,30,function() clearFilters() end); S.clearFilters:SetPoint("TOPLEFT",170,-205)
+    P.RoundButton(S.clearFilters); P.FitButton(S.clearFilters,0)
 end

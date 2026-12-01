@@ -37,6 +37,7 @@ e.UnitLevel=function(unit) return units[unit].level end
 e.date=function() return "2026-11-18 12:30" end
 e.UnitIsConnected=function(unit) return units[unit].connected~=false end
 s:event("ADDON_LOADED","WhoWho")
+p.manual.friendGroup.recheck=function() end -- a save re-reads the group for the Fellowship; this spec counts only the check's own group reads
 local A=p.manual; local check=A.targetCheck
 local function save(name,membership)
     return assert(A.store.add({fullName=name,region=3,identityState="resolved",membership=membership or "friend",note="kept",reasonIds=membership=="blacklist" and {"other"} or nil},100))
@@ -51,14 +52,14 @@ set("mouseover","Ari North","a"); hover(); assert(reads==0 and #timers==0)
 assert(not A.automaticMouseoverEnabled() and not A.automaticTargetEnabled())
 p.Toggle(); p.Shell.nav.settings:Click(); p.Shell.settingsTabs.friends:Click()
 local toggle=p.Shell.automaticMouseover
-assert(toggle:IsVisible() and not toggle:GetChecked() and toggle.state:GetText()=="Off")
+assert(toggle:IsVisible() and not toggle:GetChecked() and not toggle.selected)
 e.UIParent:SetSize(484,800); p.SetScale(1)
 local targetRow=p.Shell.automaticTarget
 local _,targetX,targetY=targetRow:GetPoint(); local _,hoverX,hoverY=toggle:GetPoint()
 assert(targetX==hoverX and targetRow:GetWidth()==toggle:GetWidth())
 assert(-hoverY >= -targetY+targetRow:GetHeight() and hoverX+toggle:GetWidth()<p.Shell.settings:GetWidth())
 e.UIParent:SetSize(1360,832); p.SetScale(1)
-toggle:Click(); assert(toggle:GetChecked() and toggle.state:GetText()=="On" and A.automaticMouseoverEnabled())
+toggle:Click(); assert(toggle:GetChecked() and toggle.selected and A.automaticMouseoverEnabled())
 assert(not A.automaticTargetEnabled() and e.WhowhoPreviewDB.automaticMouseover==true)
 local apply,applied=check.apply,0
 check.apply=function(item,at) applied=applied+1; return apply(item,at) end
@@ -143,7 +144,7 @@ local p2,s2,e2=H.fresh(root,e.WhowhoPreviewDB,nil,{region=3,time=100,db=e.Whowho
 e2.C_Timer=e.C_Timer; s2:event("ADDON_LOADED","WhoWho")
 assert(p2.manual.automaticMouseoverEnabled() and p2.manual.automaticTargetEnabled())
 p2.Toggle(); p2.Shell.nav.settings:Click(); p2.Shell.settingsTabs.friends:Click(); local restored=p2.Shell.automaticMouseover
-assert(restored:GetChecked() and restored.state:GetText()=="On"); restored:Click()
+assert(restored:GetChecked() and restored.selected); restored:Click()
 assert(not p2.manual.automaticMouseoverEnabled() and p2.manual.automaticTargetEnabled())
 local p3,s3,e3=H.fresh(root,{automaticMouseover=false},nil,{region=3,time=100,db=A.store.export()})
 e3.C_Timer=timerAPI

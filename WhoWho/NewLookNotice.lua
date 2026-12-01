@@ -7,11 +7,11 @@ local frame, waiter
 local function build()
     local f = CreateFrame("Frame", "WhowhoPreviewNewLookNotice", UIParent)
     f:Hide() -- a build that throws midway must leave nothing visible
-    f:SetSize(380, 190); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetToplevel(true); f:EnableMouse(true)
+    f:SetSize(380, 190); f:SetPoint("CENTER"); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true); f:EnableMouse(true)
     P.TintCaseMaterial(P.Material(f, "Case", {16, 72, 16, 40}))
     local rim = CreateFrame("Frame", nil, f); rim:SetAllPoints(f); rim:SetFrameLevel(f:GetFrameLevel() + 3)
     P.Material(rim, "RimThin", {20, 20, 20, 20})
-    local title = P.Label(f, P.L("WhoWho has gained some personality"), "section", C.gold)
+    local title = P.Label(f, P.L("WhoWho has gained some personality"), "section", C.text)
     title:SetPoint("TOPLEFT", 28, -26); title:SetPoint("TOPRIGHT", -28, -26); title:SetJustifyH("LEFT"); title:SetWordWrap(true)
     local body = P.Label(f, P.L("Have a look around the new design."), "body", C.text)
     body:SetPoint("TOPLEFT", 28, -84); body:SetPoint("TOPRIGHT", -28, -84); body:SetJustifyH("LEFT"); body:SetWordWrap(true)

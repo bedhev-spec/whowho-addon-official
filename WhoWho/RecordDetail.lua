@@ -322,9 +322,10 @@ function R.Create(w,ctx)
     local details=CreateFrame("Frame",nil,w); S.details=details; details:SetPoint("TOPLEFT",D.windowWidth-D.frameInset-D.wideDetailWidth,-D.headerHeight); details:SetSize(D.wideDetailWidth,D.paneHeight); S.detailsPaper=P.Material(details,"Paper"); S.blacklistDetailsBackground=P.Paint(details,C.raised)
     S.blacklistDetailsBackground:Hide(); P.PaneEdge(details,"LEFT")
     S.backButton=P.Button(details,L("Back"),90,32,function() S.compactDetail=false; if S.savedOutside then S.revealSaved=false; S.savedOutside=false; S.Select(nil) else S.Refresh() end end)
-    P.ButtonIcon(S.backButton,"back"); S.backButton:Hide()
+    P.ButtonIcon(S.backButton,"back"); P.RoundButton(S.backButton); S.backButton:Hide()
     S.savedNotice=placeLabel(details,"Saved outside current results",24,-485,"small",C.muted)
     S.returnResults=P.Button(details,L("Return to results"),138,34,function() S.revealSaved=false; S.savedOutside=false; S.compactDetail=false; S.Select(nil) end); S.returnResults:SetPoint("BOTTOMLEFT",24,70)
+    P.RoundButton(S.returnResults); P.FitButton(S.returnResults,0)
     local d={}; S.detail=d
     d.noteEdge,d.noteFill=P.NoteInset(details)
     d.nameView,d.name=readable(details,"record",C.text)
@@ -391,7 +392,7 @@ function R.Create(w,ctx)
     do
         S.checkStatus=P.BorderedIconButton(details,L("Check status"),20,"checkStatus",14,function()
             local record=S.selected
-            if not record or record.membership~="friend" then return end
+            if not record or record.membership~="friend" or rosterPointerBlocked() then return end
             local message=P.manual.checkFriend(record)
             S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText()
             local shown=S.selected
