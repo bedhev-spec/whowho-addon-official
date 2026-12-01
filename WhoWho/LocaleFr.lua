@@ -466,4 +466,8 @@ WhowhoPreview.localeFr = {
     ["Got it"] = "Compris",
     ["Achievements"] = "Succès",
     ["%d of %d earned"] = "%d sur %d obtenus",
+    ["Earned"] = "Obtenu",
+    ["Earned · %s"] = "Obtenu · %s",
+    ["In progress · %d/%d"] = "En cours · %d/%d",
+    ["Locked"] = "Verrouillé",
 }
