@@ -7,29 +7,61 @@ local function check(cond,msg)
     if not cond then print("FAIL "..msg); os.exit(1) end
 end
 
+-- Saved settings make the player a veteran, so the Thanks row shows.
 local function boot(viewport,language)
-    local p,s,e=H.fresh(root,nil,viewport,{region=3,time=1000})
+    local p,s,e=H.fresh(root,{automaticTarget=true},viewport,{region=3,time=1000})
     e.GetLocale=function() return language or "enUS" end
     s:event("ADDON_LOADED","WhoWho"); p.Toggle()
     return p,s,e,p.Shell
 end
-local function visibleTotal(p)
+-- Catalog sizes come from the catalog, so adding an achievement never edits this spec.
+local function shown(p,row)
+    local hidden=p.Achievements.hidden
+    return not row.pending and not (hidden~=nil and hidden(row.id)==true)
+end
+local function visibleTotal(p,section)
     local n=0
-    for _,row in ipairs(p.AchievementCatalog.list) do if not row.pending then n=n+1 end end
+    for _,row in ipairs(p.AchievementCatalog.list) do
+        if shown(p,row) and (section==nil or row.section==section) then n=n+1 end
+    end
     return n
+end
+local function pendingTotal(p)
+    local n=0
+    for _,row in ipairs(p.AchievementCatalog.list) do if row.pending then n=n+1 end end
+    return n
+end
+local function sectionSizes(p)
+    return {visibleTotal(p,"whowho"),visibleTotal(p,"classes"),visibleTotal(p,"friends"),visibleTotal(p,"blacklist")}
 end
 local function earnedTotal(p)
     local n=0
     for _,row in ipairs(p.AchievementCatalog.list) do
-        if not row.pending and p.Achievements.state(row.id)=="earned" then n=n+1 end
+        if shown(p,row) and p.Achievements.state(row.id)=="earned" then n=n+1 end
     end
     return n
 end
+-- Rows a fresh save earns at load (Thanks, A New Chapter, ...), read from the catalog.
+local function firstRun(p,section)
+    local n=0
+    for _,row in ipairs(p.AchievementCatalog.list) do
+        if shown(p,row) and row.arg=="load" and (section==nil or row.section==section) then n=n+1 end
+    end
+    return n
+end
+-- Count text for the first-run earned rows plus extra newly earned ones.
+local function earnedText(p,extra,section,fr)
+    return ((fr and "%d sur %d obtenus" or "%d of %d earned")):format(firstRun(p,section)+extra,visibleTotal(p,section))
+end
 
--- The hidden rule waits on step 17: 34 catalog rows, 33 shown.
+-- One pending row; every other catalog row shows unless the hidden rule skips it.
 do
     local p=boot()
-    check(#p.AchievementCatalog.list==34 and visibleTotal(p)==33,"one pending row, 33 shown")
+    local hiddenRows=0
+    for _,row in ipairs(p.AchievementCatalog.list) do
+        if not row.pending and not shown(p,row) then hiddenRows=hiddenRows+1 end
+    end
+    check(pendingTotal(p)==1 and visibleTotal(p)==#p.AchievementCatalog.list-1-hiddenRows,"one pending row, the rest shown")
 end
 
 for _,language in ipairs({"enUS","frFR"}) do
@@ -56,7 +88,7 @@ for _,language in ipairs({"enUS","frFR"}) do
         check(pane:GetWidth()==S.window:GetWidth()-nav-2*I and select(2,pane:GetPoint())==I+nav,"full width"..tag)
         check(pane.title:GetText()==(fr and "Succès" or "Achievements"),"title text"..tag)
         local total,earned=visibleTotal(p),earnedTotal(p)
-        check(earned==1 and p.Achievements.state("whowho.thanks")=="earned","first run earned Thanks"..tag)
+        check(earned==firstRun(p) and p.Achievements.state("whowho.thanks")=="earned","first run earned Thanks"..tag)
         check(pane.count:GetText()==(fr and ("%d sur %d obtenus") or ("%d of %d earned")):format(earned,total),"count text"..tag..": "..pane.count:GetText())
         S.nav.settings:Click()
         check(not pane:IsShown(),"hidden again"..tag)
@@ -67,17 +99,17 @@ end
 do
     local p,_,_,S=boot()
     S.nav.achievements:Click()
-    check(S.achievements.count:GetText()=="1 of 33 earned","one earned at first run")
+    check(S.achievements.count:GetText()==earnedText(p,0),"one earned at first run")
     local record=p.manual.save(nil,"friend","Frab Tester","note")
     check(record~=nil and p.Achievements.state("friend.hello-stranger")=="earned","a friend earns Hello, Stranger!")
-    check(S.achievements.count:GetText()=="1 of 33 earned","no repaint before Refresh")
+    check(S.achievements.count:GetText()==earnedText(p,0),"no repaint before Refresh")
     S.achievements:Refresh()
-    check(S.achievements.count:GetText()=="2 of 33 earned","Refresh repaints the count")
+    check(S.achievements.count:GetText()==earnedText(p,1),"Refresh repaints the count")
     -- Reopening the window on this page repaints it too.
     S.window:Hide()
     p.manual.save(nil,"friend","Frcd Tester","note","TANK")
     p.Toggle()
-    check(S.achievements.count:GetText()=="3 of 33 earned","opening the window repaints the page, got "..S.achievements.count:GetText())
+    check(S.achievements.count:GetText()==earnedText(p,2),"opening the window repaints the page, got "..S.achievements.count:GetText())
 end
 
 -- Frames of the list in layout order: section bands, achievement rows, the placeholder after each
@@ -109,18 +141,18 @@ for _,language in ipairs({"enUS","frFR"}) do
     S.nav.achievements:Click()
     local bands,rows=parts(pane)
     local names=fr and {"WhoWho","Classes","Amis","Liste noire"} or {"WhoWho","Classes","Friends","Blacklist"}
-    local sizes={4,10,10,9}
-    check(#bands==4 and #rows==33,"four bands and 33 rows "..language)
+    local sizes=sectionSizes(p)
+    check(#bands==4 and #rows==visibleTotal(p),"four bands and one row per shown achievement "..language)
     for i,band in ipairs(bands) do
         check(band.caption:GetText()==names[i],"band caption "..i.." "..language)
-        local earned=i==1 and 1 or 0
+        local earned=i==1 and firstRun(p,"whowho") or 0
         local text=fr and ("%d sur %d obtenus") or ("%d of %d earned")
         check(band.count:GetText()==text:format(earned,sizes[i]) and band.count:IsShown(),"band count "..i.." "..language..": "..tostring(band.count:GetText()))
     end
     check(rowOf(rows,"blacklist.nothing-personal")==nil,"the pending row is not built "..language)
     check(rowOf(rows,"blacklist.fool-me-twice")~=nil,"a ruled row is built "..language)
     local thanks=rowOf(rows,"whowho.thanks")
-    check(thanks.title:GetText()==p.L("Thanks for Sticking Around") and thanks.line:GetText()==p.L("Use WhoWho after the Ledger update."),"row text "..language)
+    check(thanks.title:GetText()==p.L("Thanks for Sticking Around") and thanks.line:GetText()==p.L(p.AchievementCatalog.byId["whowho.thanks"].line),"row text "..language)
     check(thanks.title:GetText()==(fr and "Merci d’être resté" or "Thanks for Sticking Around"),"row title language "..language)
 end
 
@@ -184,7 +216,7 @@ do
     check(row.status:GetText()=="Not earned yet","no repaint before Refresh")
     pane:Refresh()
     check(row.status:GetText()=="Earned","earned after Refresh, no date when the clock text is unavailable")
-    check(bands[3].count:GetText()=="1 of 10 earned" and pane.count:GetText()=="2 of 33 earned","counts follow the engine")
+    check(bands[3].count:GetText()==earnedText(p,1,"friends") and pane.count:GetText()==earnedText(p,1),"counts follow the engine")
     check(rowOf(rows,"friend.booked-solid").status:GetText()=="In progress · 1/25","progress shows after the first friend")
 end
 
@@ -196,7 +228,7 @@ for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
     local bands,rows,notes,soon,soonRow=parts(pane)
     local tag=" "..case[1]
     local contentWidth=pane:GetWidth()-48
-    local y,rowIndex,sizes=8,0,{4,10,10,9}
+    local y,rowIndex,sizes=8,0,sectionSizes(p)
     for i,band in ipairs(bands) do
         check(select(3,band:GetPoint())==-y and band:GetWidth()==contentWidth and band:GetHeight()==p.SectionBandHeight,"band "..i.." placed"..tag)
         y=y+p.SectionBandHeight
@@ -249,23 +281,24 @@ do
     local bodyBefore=pane.content:GetHeight()
     local classRows={}
     for _,row in ipairs(rows) do if row.entry.section=="classes" then classRows[#classRows+1]=row end end
-    check(#classRows==10 and bands[2].chevron.texCoord[1]==(2*32+4)/128 and bands[2].chevron.texCoord[3]==(2*32+4)/256,"open band shows the down chevron")
+    local classCount=visibleTotal(p,"classes")
+    check(#classRows==classCount and bands[2].chevron.texCoord[1]==(2*32+4)/128 and bands[2].chevron.texCoord[3]==(2*32+4)/256,"open band shows the down chevron")
     bands[2].hit:Click()
     local hidden=true
     for _,row in ipairs(classRows) do hidden=hidden and not row:IsShown() end
     check(hidden and not notes[2]:IsShown(),"folding hides the rows and the placeholder")
     check(rows[1]:IsShown() and notes[1]:IsShown() and notes[3]:IsShown(),"other sections stay open")
-    check(bands[2].count:IsShown() and bands[2].count:GetText()=="0 of 10 earned","the earned count stays visible while folded")
+    check(bands[2].count:IsShown() and bands[2].count:GetText()==earnedText(p,0,"classes"),"the earned count stays visible while folded")
     check(bands[2].chevron.texCoord[1]==(3*32+4)/128 and bands[2].chevron.texCoord[3]==(5*32+4)/256,"folded band shows the right chevron")
-    check(topOf(bands[2])==before[2] and topOf(bands[3])==before[3]-10*80-80,"bands below move up by the folded rows and placeholder")
-    check(pane.content:GetHeight()==bodyBefore-880,"the page gets shorter")
-    check(pane.count:GetText()=="1 of 33 earned","the page total is unchanged")
+    check(topOf(bands[2])==before[2] and topOf(bands[3])==before[3]-classCount*80-80,"bands below move up by the folded rows and placeholder")
+    check(pane.content:GetHeight()==bodyBefore-(classCount*80+80),"the page gets shorter")
+    check(pane.count:GetText()==earnedText(p,0),"the page total is unchanged")
     pane:Refresh()
-    check(not classRows[1]:IsShown() and topOf(bands[3])==before[3]-880,"Refresh keeps the fold")
+    check(not classRows[1]:IsShown() and topOf(bands[3])==before[3]-(classCount*80+80),"Refresh keeps the fold")
     S.Layout()
     check(not classRows[1]:IsShown() and not notes[2]:IsShown(),"a resize keeps the fold")
     bands[1].hit:Click()
-    check(not rows[1]:IsShown() and not classRows[1]:IsShown() and topOf(bands[2])==before[2]-4*80-80,"sections fold independently")
+    check(not rows[1]:IsShown() and not classRows[1]:IsShown() and topOf(bands[2])==before[2]-visibleTotal(p,"whowho")*80-80,"sections fold independently")
     bands[2].hit:Click()
     check(classRows[1]:IsShown() and notes[2]:IsShown() and bands[2].chevron.texCoord[3]==(2*32+4)/256,"a second click unfolds")
     bands[1].hit:Click()
@@ -302,7 +335,7 @@ for _,language in ipairs({"enUS","frFR"}) do
     local pane=S.achievements
     local bands,rows,notes,soon,soonRow=parts(pane)
     local names=fr and {"WhoWho","Classes","Amis","Liste noire"} or {"WhoWho","Classes","Friends","Blacklist"}
-    check(#notes==4 and #rows==33,"four placeholders beside 33 rows "..language)
+    check(#notes==4 and #rows==visibleTotal(p),"four placeholders beside the shown rows "..language)
     for i,note in ipairs(notes) do
         check(note.line:GetText()==(fr and "D’autres succès %s à venir" or "More %s achievements to come"):format(names[i]),"placeholder text "..i.." "..language..": "..note.line:GetText())
         check(note.title==nil and note.entry==nil,"placeholder "..i.." is not an achievement "..language)
@@ -316,10 +349,10 @@ for _,language in ipairs({"enUS","frFR"}) do
     check(soonRow.title:GetText()==(fr and "Nouvelles sections" or "New sections"),"Coming soon title "..language)
     check(soonRow.line:GetText()==(fr and "De nouvelles sections et de nouveaux succès arriveront avec les prochaines mises à jour." or "New sections and achievements arrive with future updates."),"Coming soon line "..language)
     -- None of it counts.
-    check(pane.count:GetText()==(fr and "1 sur 33 obtenus" or "1 of 33 earned"),"placeholders never count "..language)
+    check(pane.count:GetText()==earnedText(p,0,nil,fr),"placeholders never count "..language)
     local total=0
     for i,band in ipairs(bands) do total=total+tonumber(band.count:GetText():match("of (%d+)") or band.count:GetText():match("sur (%d+)")) end
-    check(total==33,"band counts add up to the rows only "..language)
+    check(total==visibleTotal(p),"band counts add up to the rows only "..language)
 end
 
 -- Row boxes: medallion, title, rule line and status never overlap or leave the 80 px row, and the
@@ -379,7 +412,7 @@ do
     e.UIParent:SetSize(724,800)
     S.Layout()
     check(row:GetWidth()<wide and row:GetWidth()==pane:GetWidth()-48,"rows follow the new width")
-    check(row.status:GetText():find("^Earned") and pane.count:GetText()=="2 of 33 earned","a resize repaints the page")
+    check(row.status:GetText():find("^Earned") and pane.count:GetText()==earnedText(p,1),"a resize repaints the page")
 end
 
 -- Hovering a row names the whole title and rule, for rows a narrow window cuts.
@@ -405,11 +438,11 @@ do
     p.manual.save(nil,"friend","Frab Tester","note")
     check(row.status:GetText()=="Not earned yet","stale until the hook runs")
     S.RefreshAchievements()
-    check(row.status:GetText():find("^Earned")~=nil and S.achievements.count:GetText()=="2 of 33 earned","the hook repaints the shown page")
+    check(row.status:GetText():find("^Earned")~=nil and S.achievements.count:GetText()==earnedText(p,1),"the hook repaints the shown page")
     S.nav.settings:Click()
     p.manual.save(nil,"friend","Frcd Tester","note","TANK")
     S.RefreshAchievements()
-    check(row.status:GetText():find("^Earned")~=nil and S.achievements.count:GetText()=="2 of 33 earned","the hook does nothing while another page shows")
+    check(row.status:GetText():find("^Earned")~=nil and S.achievements.count:GetText()==earnedText(p,1),"the hook does nothing while another page shows")
     S.window:Hide()
     local before=S.achievements.count:GetText()
     p.manual.save(nil,"friend","Frde Tester","note","HEALER")
@@ -427,7 +460,7 @@ do
     p.manual.save(nil,"friend","Frab Tester","note")
     check(S.achievements:IsShown() and not S.achievements:IsVisible(),"the page is selected but not visible")
     S.RefreshAchievements()
-    check(row.status:GetText()=="Not earned yet" and S.achievements.count:GetText()=="1 of 33 earned","the hook does nothing while the selected page is in a closed window")
+    check(row.status:GetText()=="Not earned yet" and S.achievements.count:GetText()==earnedText(p,0),"the hook does nothing while the selected page is in a closed window")
     p.Toggle()
     check(row.status:GetText():find("^Earned")~=nil,"opening the window shows the new state")
 end
@@ -474,7 +507,7 @@ do
         local row=rowOf(rows,id)
         check(row.status:GetText()=="Earned" and row.medal.badge==nil,"unreadable time reads plain Earned: "..id)
     end
-    check(S.achievements.count:GetText()=="4 of 33 earned","unreadable rows still count as earned, got "..S.achievements.count:GetText())
+    check(S.achievements.count:GetText()==earnedText(p,3),"unreadable rows still count as earned, got "..S.achievements.count:GetText())
 end
 
 -- A hidden row is skipped like a pending one: not shown, not counted, its earned state ignored.
@@ -487,17 +520,19 @@ do
     local thanks=rowOf(rows,"whowho.thanks")
     p.Achievements.hidden=nil
     pane:Refresh()
-    check(thanks:IsShown() and bands[1].count:GetText()=="1 of 4 earned" and pane.count:GetText()=="1 of 33 earned","no hidden function: unchanged")
+    local whowhoSize,total=visibleTotal(p,"whowho"),visibleTotal(p)
+    local firstWhowho,firstAll=firstRun(p,"whowho"),firstRun(p)
+    check(thanks:IsShown() and bands[1].count:GetText()==earnedText(p,0,"whowho") and pane.count:GetText()==earnedText(p,0),"no hidden function: unchanged")
     p.Achievements.hidden=function(id) return id=="whowho.thanks" end
     pane:Refresh()
     check(p.Achievements.state("whowho.thanks")=="earned","the hidden id is still earned")
     check(not thanks:IsShown(),"the hidden row is not shown")
-    check(bands[1].count:GetText()=="0 of 3 earned","the section count drops the hidden row, got "..bands[1].count:GetText())
-    check(pane.count:GetText()=="0 of 32 earned","the title total drops the hidden row, got "..pane.count:GetText())
+    check(bands[1].count:GetText()==("%d of %d earned"):format(firstWhowho-1,whowhoSize-1),"the section count drops the hidden row, got "..bands[1].count:GetText())
+    check(pane.count:GetText()==("%d of %d earned"):format(firstAll-1,total-1),"the title total drops the hidden row, got "..pane.count:GetText())
     check(rowOf(rows,"friend.tank"):IsShown(),"other rows stay shown")
     p.Achievements.hidden=function() return false end
     pane:Refresh()
-    check(thanks:IsShown() and pane.count:GetText()=="1 of 33 earned","the row returns when no longer hidden")
+    check(thanks:IsShown() and pane.count:GetText()==earnedText(p,0),"the row returns when no longer hidden")
 end
 
 -- Layout: a hidden row leaves no gap, in an open, a fully hidden and a folded section.
@@ -509,6 +544,7 @@ do
     local function topOf(frame) return -select(3,frame:GetPoint()) end
     local friends={}
     for _,row in ipairs(rows) do if row.entry.section=="friends" then friends[#friends+1]=row end end
+    local nFriends=#friends
     local baseHeight=pane.content:GetHeight()
     local y2,y3,band4,note3=topOf(friends[2]),topOf(friends[3]),topOf(bands[4]),topOf(notes[3])
     local hide={[friends[2].entry.id]=true}
@@ -522,11 +558,11 @@ do
     pane:Refresh()
     check(bands[3].count:GetText()=="0 of 0 earned","fully hidden section reads 0 of 0, got "..bands[3].count:GetText())
     check(notes[3]:IsShown() and topOf(notes[3])==topOf(bands[3])+p.SectionBandHeight,"placeholder sits right under the empty band")
-    check(topOf(bands[4])==band4-10*80 and pane.content:GetHeight()==baseHeight-10*80,"every hidden row frees its slot")
+    check(topOf(bands[4])==band4-nFriends*80 and pane.content:GetHeight()==baseHeight-nFriends*80,"every hidden row frees its slot")
     bands[3].hit:Click()
-    check(not notes[3]:IsShown() and topOf(bands[4])==band4-10*80-80,"hidden and folded: the placeholder goes too")
+    check(not notes[3]:IsShown() and topOf(bands[4])==band4-nFriends*80-80,"hidden and folded: the placeholder goes too")
     for _,row in ipairs(friends) do check(not row:IsShown(),"hidden and folded row stays hidden") end
-    check(pane.content:GetHeight()==baseHeight-10*80-80,"hidden and folded height")
+    check(pane.content:GetHeight()==baseHeight-nFriends*80-80,"hidden and folded height")
 end
 
 print(("RESULT achievement-pane %d passed"):format(count))
