@@ -118,8 +118,8 @@ do -- rules: guild hides, draft and no store disable, clicks still work
         list=function() return entries end,peerCount=function() end,requestSync=function() end}
     S.nav.guildBlacklist:Click(); S.RefreshGuildBlacklist(); S.Select(S.filtered[1])
     check(S.selected and S.selected.membership=="guildBlacklist" and not S.editButton:IsShown() and not S.moveButton:IsShown(),"guild pages hide the toolbar")
-    -- With no toolbar the rule sits 6 px lower than the meta bottom, plus its own 5 px offset.
-    check(math.abs(-S.detail.rule1.points[1][3]-(-S.detail.meta.points[1][3]+S.detail.meta:GetStringHeight()+6+5))<1e-6,"guild page keeps a 6 px pad where the toolbar was")
+    -- No toolbar rule on Blacklist pages; the reasons caption keeps a 6 px pad where the toolbar was, plus the 4 px gap.
+    check(not S.detail.rule1:IsShown() and math.abs(-S.detail.reasonLabel.points[1][3]-(-S.detail.meta.points[1][3]+S.detail.meta:GetStringHeight()+6+4))<1e-6,"guild page keeps a 6 px pad where the toolbar was")
     S.nav.blacklist:Click()
     -- A friend saved outside the search keeps the notice, return button and rule where they were.
     S.nav.friend:Click(); S.searchBox:SetText("zzz")

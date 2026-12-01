@@ -354,7 +354,7 @@ check(S9.count:GetPoint()=="LEFT" and not S9.refreshNow:IsVisible(), "wide count
 row:Click()
 local details=S9.detail
 check(not S9.checkStatus:IsShown() and not S9.checkStatus:IsEnabled()
-    and details.meta:IsShown() and details.meta:GetText()=="Class unknown" and not details.attemptLabel:IsShown()
+    and details.meta:IsShown() and details.meta:GetText()=="Class unknown  ·  Unknown" and not details.attemptLabel:IsShown()
     and not details.heading:IsShown() and not details.observationLabel:IsShown(),
     "Blacklist details omit Friend status fields and actions")
 local chipLabels=details.reasonLabels

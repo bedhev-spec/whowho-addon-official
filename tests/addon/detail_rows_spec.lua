@@ -154,9 +154,13 @@ for _,locale in ipairs({"enUS","frFR"}) do
         -- Blacklist keeps its own layout; Friend-only pieces stay hidden.
         assert(A.save(nil,"blacklist","Villain Kin","",nil,{"other"}))
         S.Refresh(); S.nav.blacklist:Click(); S.Select(S.filtered[1])
-        check(not S.checkStatus:IsShown() and not S.addNote:IsShown() and not d.emptyNote:IsShown() and not d.noteCount:IsShown(),locale.." Blacklist hides the Friend pieces")
-        check(select(2,dotsIn(d.leaders,0,pane))==math.huge and select(2,dotsIn(d.boxDashes,0,pane))==math.huge,locale.." Blacklist draws no row rules or dashes")
-        check(d.noteLabel:GetText()==p.L("Personal note") and d.noteView:IsShown() and top(d.noteEdge)+d.noteEdge:GetHeight()<=pane-12,locale.." Blacklist note unchanged")
+        check(not S.checkStatus:IsShown() and not d.noteCount:IsShown() and not d.rule1:IsShown(),locale.." Blacklist hides Check status, the count and the toolbar rule")
+        -- Like the prototype, a Blacklist entry without a note shows the dashed box with Add note.
+        check(S.addNote:IsShown() and d.emptyNote:IsShown() and not d.noteView:IsShown() and select(2,dotsIn(d.boxDashes,0,pane))<math.huge,locale.." Blacklist without a note shows the dashed Add note box")
+        check(select(2,dotsIn(d.leaders,0,pane))==math.huge,locale.." Blacklist draws no row rule without a sighting")
+        for _,record in ipairs(A.records) do if record.fullName=="Villain Kin" then record.note="A short note" end end
+        S.Select(S.selected)
+        check(not S.addNote:IsShown() and not d.emptyNote:IsShown() and d.noteLabel:GetText()==p.L("Personal note") and d.noteView:IsShown() and top(d.noteEdge)+d.noteEdge:GetHeight()<=pane-12 and not d.noteCount:IsShown(),locale.." Blacklist note has a caption above a box that stays inside the pane")
         -- Personal reasons are chips like the Encounters detail: 18 px, muted text, wrapping, one per reason, text view hidden.
         local ids={"griefing","sabotage","ninja_looting","camping","harassment","fraud","spam","other"}
         assert(A.save(nil,"blacklist","Chip Kin","",nil,ids))

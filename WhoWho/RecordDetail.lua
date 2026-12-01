@@ -88,7 +88,7 @@ local function renderRecord(record, resetScroll)
     end
     d.meta:SetShown(record~=nil)
     d.nameView:SetShown(record~=nil); d.prompt:SetShown(record==nil)
-    d.rule1:SetShown(record~=nil)
+    d.rule1:SetShown(record~=nil and not blacklist)
     d.rule2:SetShown(not blacklist or record~=nil)
     d.reasonLabel:SetShown(blacklist and record~=nil or false)
     d.reasonView:SetShown(blacklist and record~=nil or false)
@@ -103,12 +103,10 @@ local function renderRecord(record, resetScroll)
     if d.affiliation then
         local affiliation=not blacklist and record and (record.faction or record.quickAddFaction) or nil
         if affiliation and record.localChecksOnly then affiliation=affiliation.." · "..L("Local checks only") end
-        if blacklist and not guild and record then affiliation=L(record.blacklistFaction or "Unknown") end
         if not blacklist and record and record.ruleset then
             local ruleset=L(record.ruleset)
             affiliation=affiliation and affiliation.." · "..ruleset or ruleset
         end
-        d.factionLabel:SetShown(blacklist and not guild and record~=nil or false)
         d.affiliation:SetText(affiliation or "")
         d.affiliation:SetShown(affiliation~=nil)
     end
@@ -121,7 +119,10 @@ local function renderRecord(record, resetScroll)
         d.name:SetText(guild and displayText(record.fullName) or record.fullName)
         -- Guild colors rely only on the shared class, while personal rows keep the established white fallback.
         colorName(d.name,not guild and record or nil,true,blacklist and class or nil)
-        d.meta:SetText(blacklist and rows.ClassName(class) or L("%s  ·  Level %s",rows.ClassName(class),tostring(record.level or "?")))
+        -- Personal entries add the faction after the class; the guild list shares no faction.
+        local meta=rows.ClassName(class)
+        if blacklist and not guild then meta=meta.."  ·  "..L(record.blacklistFaction or "Unknown") end
+        d.meta:SetText(blacklist and meta or L("%s  ·  Level %s",rows.ClassName(class),tostring(record.level or "?")))
         d.role:SetText(blacklist and "" or L(roleNames[record.role] or "No role"))
         local note=record.note and record.note~="" and record.note or L(guild and "No shared note." or "No note")
         d.note:SetText(guild and displayText(note) or note)
@@ -135,7 +136,7 @@ local function renderRecord(record, resetScroll)
             end
             d.reasons:SetText(reasons)
             local ids=record.reasonIds
-            if not guild and P.manual.validReasons(ids) and #ids>0 then
+            if P.manual.validReasons(ids) and #ids>0 then
                 d.reasonLabels={}
                 for i,id in ipairs(ids) do d.reasonLabels[i]=P.manual.reasonLabel(id) end
             end
@@ -228,8 +229,9 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
         at(d.affiliation,25,y)
         y=y+d.affiliation:GetStringHeight()+5
     end
-    detailRule(d.rule1,y+5)
-    y=y+(friends and 8 or 18)
+    local seenRow=not friends and d.observation:IsShown()
+    if friends then detailRule(d.rule1,y+5); y=y+8 elseif not seenRow then y=y+4 end
+    if seenRow then y=y+leaderRow(d,d.observationLabel,d.observation,y,width,0)+2*rowPad+1+12 end
     if friends then
         d.reasonChips.Hide()
         -- Check status sits 6 px after the Status value, at the right edge.
@@ -265,11 +267,11 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
     d.noteLabel:Show(); d.noteView:Show()
     local noteWidth=width-26
     local noteY,height,boxTop,boxHeight
-    if friends then
-        -- Caption and count above a box that runs to the footer.
-        local has=S.selected.note and S.selected.note~=""
+    do
+        -- Caption (and the Friends count) above a box that runs to the footer. A Guild note always fills the box: it holds the "No shared note." line.
+        local has=guild or (S.selected.note and S.selected.note~="")
         at(d.noteLabel,25,y)
-        if has then
+        if has and friends then
             d.noteCount:ClearAllPoints(); d.noteCount:SetPoint("TOPRIGHT",S.details,"TOPLEFT",25+width,-y); d.noteCount:Show()
         end
         boxTop=y+math.ceil(d.noteLabel:GetStringHeight())+5
@@ -281,17 +283,6 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
             return
         end
         d.note:SetWidth(noteWidth)
-    else
-        noteY=y+12+d.noteLabel:GetStringHeight()+7
-        local remaining=footer-noteY-17
-        d.affiliation:SetWidth(width); d.affiliation:SetWordWrap(true)
-        d.observation:SetWidth(width); d.observation:SetWordWrap(true)
-        if d.observation:IsShown() then remaining=remaining-d.observation:GetStringHeight()-d.observationLabel:GetStringHeight()-18 end
-        if d.affiliation:IsShown() then remaining=remaining-d.affiliation:GetStringHeight()-d.factionLabel:GetStringHeight()-18 end
-        d.note:SetWidth(noteWidth)
-        height=math.max(20,math.min(remaining,math.ceil(d.note:GetStringHeight())+2))
-        at(d.noteLabel,38,y+12)
-        boxTop,boxHeight=y,noteY-y+height+10
     end
     local overflow=math.ceil(d.note:GetStringHeight())>height
     if overflow then noteWidth=noteWidth-14; d.note:SetWidth(noteWidth) end
@@ -306,16 +297,6 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
         bar:SetMinMaxValues(0,contentHeight-height); bar:SetValue(offset)
     end
     bar:SetShown(overflow)
-    if not friends then
-        y=noteY+height+22
-        if d.observation:IsShown() then
-            at(d.observationLabel,25,y); y=y+d.observationLabel:GetStringHeight()+4
-            at(d.observation,25,y); y=y+d.observation:GetStringHeight()+12
-        end
-        if d.affiliation:IsShown() then
-            at(d.factionLabel,25,y); at(d.affiliation,25,y+d.factionLabel:GetStringHeight()+4)
-        end
-    end
 end
 function S.ArrangeRecordText()
     local d=S.detail
@@ -350,7 +331,6 @@ function R.Create(w,ctx)
     do
         d.affiliation=placeLabel(details,"",25,-88,"small",C.muted)
         d.affiliation:Hide()
-        d.factionLabel=placeLabel(details,"Faction",25,0,"small",C.muted); d.factionLabel:Hide()
     end
     d.role=P.Label(details,"","body",C.body); d.role:SetHeight(24); d.role:SetPoint("LEFT",d.meta,"RIGHT",32,0); d.role:SetJustifyH("LEFT")
     d.icon=P.RoleIcon(details,d.role,18,4)

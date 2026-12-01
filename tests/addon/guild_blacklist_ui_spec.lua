@@ -458,7 +458,13 @@ do
     assert(visibleText(details,"Mage") and not S.detail.affiliation:IsVisible() and not S.detail.observation:IsVisible())
     assert(not S.checkStatus:IsVisible() and not S.editButton:IsVisible() and not S.moveButton:IsVisible())
     local noteLabel=assert(visibleText(details,(note:gsub("|","||"))))
-    assert(visibleText(details,"Shared reasons") and visibleText(details,"Spam / advertising, Other"))
+    assert(visibleText(details,"Shared reasons") and not S.detail.reasonView:IsShown())
+    local chips={}
+    for _,child in ipairs(details.children) do
+        if type(child.text)=="table" and child:IsShown() and child:GetHeight()==18 then chips[#chips+1]=child.text:GetText() end
+    end
+    table.sort(chips)
+    assert(#chips==2 and chips[1]=="Other" and chips[2]=="Spam / advertising","guild reasons render as chips")
     assert(visibleText(details,"Shared note") and not visibleText(details,"Personal note"))
     local noteView=noteLabel:GetParent():GetParent()
     for _=1,20 do s:fire(noteView,"OnMouseWheel",-1) end
@@ -901,7 +907,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local details=S.details
     assert(details:IsVisible() and not pane:IsVisible() and details:GetWidth()==pane:GetWidth())
     assert(S.backButton:IsVisible() and S.backButton.label:GetText()==p.L("Back to list"))
-    assert(visibleText(details,p.L("Shared reasons")) and visibleText(details,p.L("Repeated camping")))
+    assert(visibleText(details,p.L("Shared reasons")) and S.detail.reasonLabels[1]==p.L("Repeated camping"))
     assert(visibleText(details,p.L("Shared note")) and visibleText(details,state.entries[1].note))
     S.backButton:Click()
     assert(not details:IsVisible() and pane:IsVisible() and S.rows[1].selected)
