@@ -453,5 +453,27 @@ do
     end
 end
 check(H.forbiddenCalls==0,"no forbidden native call")
+-- P.Pager: page text, enable rules and click targets, in both languages.
+for _,language in ipairs({"enUS","frFR"}) do
+    local p,_,S=setup({language=language})
+    local got,blocked={},false
+    local pager=p.Pager(S.settings,function(page) got[#got+1]=page end,function() return blocked end)
+    local of=language=="frFR" and "2 sur 3" or "2 of 3"
+    pager:SetPage(2,3)
+    check(pager.label:GetText()==of and pager.prev.enabled and pager.next.enabled,language.." middle page: text "..of..", both enabled")
+    pager.prev:Click(); pager.next:Click()
+    check(got[1]==1 and got[2]==3,language.." prev asks page 1, next asks page 3")
+    pager:SetPage(1,3)
+    check(not pager.prev.enabled and pager.next.enabled,language.." page 1 disables prev only")
+    pager:SetPage(3,3)
+    check(pager.prev.enabled and not pager.next.enabled,language.." last page disables next only")
+    pager.next:Click()
+    check(#got==2,language.." a disabled button asks nothing")
+    pager:SetPage(1,1)
+    check(pager.label:GetText()=="" and not pager.prev:IsShown() and not pager.next:IsShown(),language.." one page hides buttons and text")
+    pager:Place(24,16)
+    check(pager.prev.points[1][2]==24 and pager.next.points[1][2]==24+32+72 and pager.label.points[1][2]==pager.prev,
+        language.." Place anchors prev, label, next in a row")
+end
 
 print(("RESULT settings-ledger %d passed"):format(count))

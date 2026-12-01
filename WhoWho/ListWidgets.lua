@@ -1,4 +1,4 @@
--- Shared list widgets: the section band (caption left, optional count right).
+-- Shared list widgets: the section band (caption left, optional count right) and the icon pager.
 local P=WhowhoPreview
 local C=P.colors
 
@@ -28,4 +28,51 @@ function P.SectionBand(parent)
         if text~=nil then self.caption:SetPoint("RIGHT",self.count,"LEFT",-8,0) end
     end
     return band
+end
+
+P.PagerHeight=32
+
+-- Prev/next icon buttons around a "1 of 3" label; onPage(page) gets the requested page, unclamped.
+function P.Pager(parent,onPage,blocked)
+    local height=P.PagerHeight
+    local pager={page=1,pages=1}
+    -- Square icon button; the caption stays as its name and tooltip but is not drawn.
+    local function pagerButton(caption,glyph,step)
+        local button=P.Button(parent,P.L(caption),height,height,function() onPage(pager.page+step) end)
+        P.RoundButton(button)
+        button.label:Hide()
+        button:SetWidth(height)
+        button.iconOnly=true
+        P.ButtonIcon(button,glyph,16)
+        button:HookScript("OnEnter",function(self)
+            if self:IsVisible() and not blocked() then P.ShowTooltip(self,P.L(caption)) end
+        end)
+        button:HookScript("OnLeave",P.HideTooltip)
+        button:HookScript("OnHide",P.HideTooltip)
+        return button
+    end
+    pager.label=P.Label(parent,"","small",C.muted)
+    pager.label:SetWordWrap(false)
+    pager.label:SetSize(72,height)
+    pager.label:SetJustifyH("CENTER")
+    pager.prev=pagerButton("Previous","chevronLeft",-1)
+    pager.next=pagerButton("Next","chevronRight",1)
+    -- Buttons and label are siblings in parent, so callers keep reading their own anchors.
+    function pager:Place(x,y)
+        self.prev:ClearAllPoints()
+        self.prev:SetPoint("BOTTOMLEFT",x,y)
+        self.label:ClearAllPoints()
+        self.label:SetPoint("LEFT",self.prev,"RIGHT",0,0)
+        self.next:ClearAllPoints()
+        self.next:SetPoint("BOTTOMLEFT",x+height+self.label:GetWidth(),y)
+    end
+    function pager:SetPage(page,pages)
+        self.page,self.pages=page,pages
+        self.prev:SetShown(pages>1)
+        self.next:SetShown(pages>1)
+        self.label:SetText(pages>1 and P.L("%d of %d",page,pages) or "")
+        P.SetEnabled(self.prev,page>1)
+        P.SetEnabled(self.next,page<pages)
+    end
+    return pager
 end
