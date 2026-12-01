@@ -148,6 +148,15 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(tint(p.colors.muted),tag.." the muted placeholder survives a palette change")
         pick("Ysoldeapolonia Ravenwoodsendale")
         check(tint(p.colors.body),tag.." a real guild note is body colour again")
+        -- Chips repaint with the palette: border, fill and caption follow controlBorder, hover and body.
+        local chip=chips(S)[1]
+        local function same(a,b) if not a or #a~=#b then return false end for i=1,#b do if a[i]~=b[i] then return false end end return true end
+        local function paint() local border,fill for _,t in ipairs(chip.children) do if t.layer=="BACKGROUND" then border=t.color elseif t.layer=="BORDER" then fill=t.color end end return border,fill,chip.text.textColor end
+        local oldBorder,oldFill=paint() -- still the second palette from above
+        p.ApplyInterfaceColor(p.interfaceColors[1].id)
+        local border,fill,ink=paint()
+        check(same(border,p.colors.controlBorder) and same(fill,p.colors.hover) and same(ink,p.colors.body),tag.." chips follow the palette after a switch")
+        check(not same(oldBorder,border) and not same(oldFill,fill),tag.." the switch changes the chip colours, so the check is meaningful")
         pick("Lune Pâle")
         check(tint(p.colors.muted),tag.." switching back repaints the placeholder muted")
         p.ApplyInterfaceColor(p.interfaceColors[1].id)
