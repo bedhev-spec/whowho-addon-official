@@ -156,8 +156,10 @@ function P.Init()
         if old.newLookNoticeSeen==true then P.db.newLookNoticeSeen=true end
         P.manual.alertSound.setVolume(old.alertSoundVolume==nil and 100 or old.alertSoundVolume)
         P.manual.alertSound.setEnabled(old.alertSoundEnabled==nil or old.alertSoundEnabled==true)
-        P.manual.achievementSound.setVolume(old.achievementSoundVolume==nil and 100 or old.achievementSoundVolume)
-        P.manual.achievementSound.setEnabled(old.achievementSoundEnabled==nil or old.achievementSoundEnabled==true)
+        -- Missing achievement keys start from the alert sound setup, then stay independent.
+        local alertSound=P.manual.alertSound
+        P.manual.achievementSound.setVolume(old.achievementSoundVolume==nil and alertSound.volume() or old.achievementSoundVolume)
+        P.manual.achievementSound.setEnabled(old.achievementSoundEnabled==nil and alertSound.enabled() or old.achievementSoundEnabled==true)
         P.manual.batchRefresh.restore(old.refreshReadyAt)
         P.manual.init()
         P.manual.encounterLedger.init(WhowhoEncounterDB)
