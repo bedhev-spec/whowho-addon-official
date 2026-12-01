@@ -13,7 +13,7 @@ end
 local generalRow={padding=6,lineGap=3,minHeight=52,singleLineHeight=44,center=true,
     scaleGap=42,titleGap=26,sectionGap=16,rowGap=5}
 local compactGeneralRow={padding=3,lineGap=1,minHeight=44,center=true,compact=true,
-    scaleGap=34,titleGap=24,sectionGap=10,rowGap=2}
+    scaleGap=34,titleGap=26,sectionGap=10,rowGap=2}
 
 function P.CreateSettings(window,S)
     local pane=CreateFrame("Frame",nil,window)

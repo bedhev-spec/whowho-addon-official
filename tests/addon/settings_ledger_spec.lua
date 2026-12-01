@@ -214,16 +214,21 @@ do
                 check(same(band.caption.textColor,p.colors.muted) and band.caption:GetText()~="","band caption is muted and set")
                 check(not band.count:IsShown(),"a Settings band has no count")
             end
-            if tab~="alerts" then
-                check(found[1]:GetWidth()==S[rowOf[tab]]:GetWidth(),tab.." band is as wide as its rows")
+            local rowWidth=S[rowOf[tab]]:GetWidth()
+            for _,band in ipairs(found) do
+                check(band:GetWidth()==rowWidth,tab.." every band is as wide as its rows")
             end
         end
     end
     local band=p.SectionBand(S.settings)
     band:SetCaption("Favorites"); band:SetCount(3)
     check(band.caption:GetText()=="Favorites" and band.count:GetText()=="3" and band.count:IsShown(),"caption and count are set")
+    local cap=band.caption.points[#band.caption.points]
+    check(cap[1]=="RIGHT" and cap[2]==band.count and cap[3]=="LEFT","a shown count bounds the caption on the right")
     band:SetCount(nil)
     check(not band.count:IsShown(),"a nil count hides it")
+    local lastCap=band.caption.points[#band.caption.points]
+    check(#band.caption.points==1 and lastCap[1]=="LEFT","a hidden count leaves the caption unbounded")
 end
 
 do
@@ -315,6 +320,26 @@ do
     end
 end
 
+do
+    -- Banner help starts 10 below its band, the slider fill is 3 high, a General band is 4 above its first row.
+    local _,s,S=setup()
+    local function find(pred) for _,n in ipairs(s.nodes) do if pred(n) and n:IsVisible() then return n end end end
+    S.settingsTabs.alerts:Click()
+    check(S.bannerOpacitySlider.fill:GetHeight()==3,"slider fill is 3 high")
+    for _,size in ipairs({{472,700},{900,300},{1400,700}}) do
+        S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
+        local band=find(function(n) return n.topEdge and n.caption and n.caption:GetText()=="Blacklist banner" end)
+        local help=find(function(n) return n.GetText and (n:GetText() or ""):find("Drag the test banner",1,true) end)
+        check(band and help,"banner band and help found")
+        check(yOf(help)==yOf(band)+22+10,"banner help starts 10 below its band at "..size[1])
+    end
+    S.settingsTabs.general:Click()
+    for _,size in ipairs({{472,700},{497,700},{900,700}}) do
+        S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
+        local band=find(function(n) return n.topEdge and n.caption and n.caption:GetText()=="Address book" end)
+        check(band and yOf(S.skipDeleteConfirmation)-yOf(band)==26,"first row is 26 below its band (4 clear) at "..size[1])
+    end
+end
 check(H.forbiddenCalls==0,"no forbidden native call")
 
 print(("RESULT settings-ledger %d passed"):format(count))

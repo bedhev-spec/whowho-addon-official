@@ -20,10 +20,12 @@ function P.SectionBand(parent)
     band.count:SetPoint("RIGHT",-8,0); band.count:SetJustifyH("RIGHT")
     band.count:Hide()
     function band:SetCaption(text) self.caption:SetText(text) end
-    -- nil hides the count.
+    -- nil hides the count; a shown count bounds the caption so a long one cannot run under it.
     function band:SetCount(text)
         self.count:SetText(text~=nil and tostring(text) or "")
         self.count:SetShown(text~=nil)
+        self.caption:ClearAllPoints(); self.caption:SetPoint("LEFT",8,0)
+        if text~=nil then self.caption:SetPoint("RIGHT",self.count,"LEFT",-8,0) end
     end
     return band
 end
