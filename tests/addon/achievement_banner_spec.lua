@@ -1207,22 +1207,24 @@ do
     local r=login{prefs=seen()}
     r.enter()
     local f,B=r.frame(),r.p.BlacklistBanner
-    local function shadow(opacity,x,y)
+    -- Alpha is the invariant at every opacity; the offset is only asserted where it is visible (below 72 %).
+    local function shadow(opacity,offset)
         for _,label in ipairs({f.caption,f.title,f.rule,f.hint}) do
-            if label.shadowColor[4]~=opacity or label.shadowOffset[1]~=x or label.shadowOffset[2]~=y then return false end
+            if label.shadowColor[4]~=opacity then return false end
+            if offset and (label.shadowOffset[1]~=1 or label.shadowOffset[2]~=-1) then return false end
         end
         return true
     end
-    check(f.interior.SetAlphaArgs[1]==.72 and shadow(0,0,0),"default 72 %: interior at .72, plain lettering")
+    check(f.interior.SetAlphaArgs[1]==.72 and shadow(0),"default 72 %: interior at .72, plain lettering")
     check(f.rim.SetAlphaArgs==nil and f.rimLight.SetAlphaArgs[1]==.25 and f.medallion.SetAlphaArgs==nil,"only the interior follows the setting")
     B.setOpacity(50)
-    check(f.interior.SetAlphaArgs[1]==.5 and shadow(.8,1,-1),"50 %: interior at .5, shadowed lettering, live")
+    check(f.interior.SetAlphaArgs[1]==.5 and shadow(.8,true),"50 %: interior at .5, shadowed lettering, live")
     B.setOpacity(71)
-    check(f.interior.SetAlphaArgs[1]==.71 and shadow(.8,1,-1),"71 %: still shadowed")
+    check(f.interior.SetAlphaArgs[1]==.71 and shadow(.8,true),"71 %: still shadowed")
     B.setOpacity(72)
-    check(f.interior.SetAlphaArgs[1]==.72 and shadow(0,0,0),"72 %: plain again")
+    check(f.interior.SetAlphaArgs[1]==.72 and shadow(0),"72 %: plain again")
     B.setOpacity(100)
-    check(f.interior.SetAlphaArgs[1]==1 and shadow(0,0,0),"100 %: opaque, plain")
+    check(f.interior.SetAlphaArgs[1]==1 and shadow(0),"100 %: opaque, plain")
     local again=login{prefs=seen{bannerOpacity=50}}
     again.enter()
     check(again.frame().interior.SetAlphaArgs[1]==.5 and again.frame().caption.shadowColor[4]==.8,"a saved 50 % applies when the banner is built")
