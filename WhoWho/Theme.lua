@@ -293,6 +293,25 @@ function P.RosterRowChrome(row)
     edge:SetWidth(3); P.SetPaletteFill(edge,C.selectedRule); edge:Hide()
     row.leadingEdge=edge
 end
+-- Pooled 1 px dashes along horizontal or vertical runs; Begin hides the last set, the pool only grows.
+function P.Dashes(parent,dash,gap,color)
+    local pool,used,set={},0,{}
+    set.pool=pool
+    function set.Begin() for i=1,used do pool[i]:Hide() end used=0 end
+    function set.Add(x,y,length,vertical)
+        local pos=0
+        while pos<length do
+            used=used+1
+            local t=pool[used]
+            if not t then t=parent:CreateTexture(nil,"BORDER"); P.SetPaletteFill(t,color); pool[used]=t end
+            local size=math.min(dash,length-pos)
+            t:ClearAllPoints(); t:SetPoint("TOPLEFT",vertical and x or x+pos,-(vertical and y+pos or y))
+            t:SetSize(vertical and 1 or size,vertical and size or 1); t:Show()
+            pos=pos+dash+gap
+        end
+    end
+    return set
+end
 function P.PaneEdge(frame,side)
     local line=frame:CreateTexture(nil,"BORDER")
     line:SetWidth(1); line:SetPoint("TOP"..side); line:SetPoint("BOTTOM"..side)
@@ -397,6 +416,10 @@ local function updateButton(b)
             color=pressed and C.pressed or hovered and C.hover or color
         end
         b.background:SetColorTexture(unpack(color))
+        if b.edges then
+            local edge=not enabled and C.rowRule or pressed and C.copper or C.line
+            for _,t in ipairs(b.edges) do t:SetColorTexture(unpack(edge)) end
+        end
         return
     end
     b.skin:SetTexture(P.media.."Ledger"..(enabled and b.skinName or "Disabled")..".tga")
@@ -517,6 +540,55 @@ function P.ButtonIcon(button,glyph,size)
     end
     updateButton(button)
     return button.icon
+end
+-- Square icon-only button with a 1 px border (line; copper pressed, rowRule disabled). The caption is hidden.
+function P.BorderedIconButton(parent,caption,box,glyph,iconSize,click)
+    local b=P.Button(parent,caption,box,box,click,"action")
+    b.label:Hide(); P.ButtonIcon(b,glyph,iconSize)
+    b.edges={}
+    for i=1,4 do
+        local t=b:CreateTexture(nil,"BORDER")
+        if i<3 then t:SetHeight(1); t:SetPoint(i==1 and "TOPLEFT" or "BOTTOMLEFT"); t:SetPoint(i==1 and "TOPRIGHT" or "BOTTOMRIGHT")
+        else t:SetWidth(1); t:SetPoint(i==3 and "TOPLEFT" or "TOPRIGHT"); t:SetPoint(i==3 and "BOTTOMLEFT" or "BOTTOMRIGHT") end
+        b.edges[i]=t
+    end
+    P.BindPalette(b,updateButton)
+    return b
+end
+-- Wrapping 18 px chips (caption on a bordered fill); Set lays labels out from x0,y and returns the bottom edge.
+local chipHeight,chipPad,chipGap=18,8,6
+function P.ChipFlow(parent)
+    local pool,flow={},{}
+    local function chip(index)
+        if pool[index] then return pool[index] end
+        local frame=CreateFrame("Frame",nil,parent)
+        frame:SetHeight(chipHeight)
+        P.Paint(frame,C.chipBorder)
+        local inner=frame:CreateTexture(nil,"BORDER")
+        inner:SetPoint("TOPLEFT",1,-1); inner:SetPoint("BOTTOMRIGHT",-1,1)
+        P.SetPaletteFill(inner,C.raised)
+        frame.text=P.Label(frame,"","meta",C.muted)
+        frame.text:SetPoint("CENTER")
+        frame.text:SetWordWrap(false)
+        pool[index]=frame
+        return frame
+    end
+    function flow.Set(labels,w,y,x0)
+        local x,rowY=0,y
+        for index,text in ipairs(labels) do
+            local frame=chip(index)
+            frame.text:SetText(text)
+            local width=math.min(w,math.ceil(frame.text:GetUnboundedStringWidth())+2*chipPad)
+            if x>0 and x+width>w then x=0; rowY=rowY+chipHeight+chipGap end
+            frame:ClearAllPoints(); frame:SetPoint("TOPLEFT",(x0 or 0)+x,-rowY); frame:SetWidth(width)
+            frame:Show()
+            x=x+width+chipGap
+        end
+        for index=#labels+1,#pool do pool[index]:Hide() end
+        return rowY+chipHeight
+    end
+    function flow.Hide() for _,frame in ipairs(pool) do frame:Hide() end end
+    return flow
 end
 function P.SetEnabled(button,enabled)
     button:SetEnabled(enabled)

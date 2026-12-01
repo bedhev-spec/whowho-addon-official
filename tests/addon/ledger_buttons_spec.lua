@@ -48,11 +48,11 @@ end
 local controls=S.editor.controls
 -- {button, minimum width its caller asked for}; width = icon group + label + 2 x 16 px.
 local buttons={
-    {S.addButton,112},{S.refreshButton,152},{S.editButton,0},{S.moveButton,0},{S.deleteConfirm,100},{S.deleteCancel,100},
+    {S.addButton,112},{S.refreshButton,152},{S.deleteConfirm,100},{S.deleteCancel,100},
     {controls.formSave,94},{controls.formCancel,86},{S.testBannerButton,140},
     {named(p.L("Close")),100},{named(p.L("View Blacklist entry")),174},{named(p.L("Previous")),91},{named(p.L("Next")),91},
 }
-check(#buttons==13,"every page and dialog button is found")
+check(#buttons==11,"every page and dialog button is found")
 local function fitWidth(button,min)
     local width=button.label:GetUnboundedStringWidth()
     if button.icon then width=width+16+7 end
@@ -87,7 +87,7 @@ for index,entry in ipairs(buttons) do
 end
 check(S.addButton.icon and S.refreshButton.icon,"the add and refresh buttons carry icons")
 check(S.addButton.rounded=="primary" and S.deleteConfirm.rounded=="primary" and controls.formSave.rounded=="primary"
-    and S.refreshButton.rounded=="quiet" and S.editButton.rounded=="quiet" and controls.formCancel.rounded=="quiet",
+    and S.refreshButton.rounded=="quiet" and controls.formCancel.rounded=="quiet",
     "primary and secondary kinds are kept")
 
 -- Kinds and states.
@@ -193,14 +193,11 @@ S.copyDialog:Show()
 named(p.L("Close")):Click()
 check(not S.copyDialog:IsShown(),"copy close closes the dialog")
 
--- Record footer: the rule sits 10 px above the footer buttons.
+-- Record footer: Edit and Move left the footer, so the rule only frames the saved-outside notice.
 S.nav.friend:Click()
 S.addButton:Click()
 controls.formName:SetText("Elan Amber"); controls.formSave:Click()
-check(S.selected and S.detail.rule2:IsShown(),"a saved friend is selected with its footer rule")
-local ruleTop=-S.detail.rule2.points[1][3]
-local buttonTop=S.details:GetHeight()-S.editButton.points[1][3]-S.editButton:GetHeight()
-check(buttonTop-ruleTop==10,"footer rule is 10 px above the footer buttons, got "..(buttonTop-ruleTop))
+check(S.selected and not S.detail.rule2:IsShown(),"a saved friend in the results has no footer rule")
 
 -- Encounters pager: the page label is centered on the Previous and Next buttons.
 -- Vertical center of a frame above the pane bottom, following its first anchor.
@@ -251,8 +248,6 @@ do
     -- Minimums bind on short captions: "Ajouter" and "Modifier" are narrower than the Add and Edit minimums.
     FS.nav.blacklist:Click()
     check(FS.addButton.label:GetText()=="Ajouter" and FS.addButton:GetWidth()==112,"French Add keeps its 112 px minimum")
-    check(FS.editButton.label:GetText()=="Modifier" and FS.editButton:GetWidth()==math.ceil(FS.editButton.label:GetUnboundedStringWidth()+23)+32,
-        "French Edit follows its caption without a minimum")
     -- Duplicate caption, then back to Save: Save refits its caption each time.
     FS.nav.friend:Click()
     FS.addButton:Click()
@@ -290,137 +285,6 @@ do
     check(fprev.icon and fnext.icon and not fprev:IsEnabled(),"French pager buttons keep their chevrons and Previous starts disabled")
 end
 
--- Detail footer at 1000 px (300 px pane): Edit and Move stay inside the pane, Move stacks under Edit only when needed.
-do
-    -- left, right and bottom (above the pane bottom) of a footer button, following its first anchor.
-    local function box(button)
-        local _,a,b,c=button:GetPoint()
-        if type(a)=="table" then
-            local _,right,bottom=box(a)
-            return right+c,right+c+button:GetWidth(),bottom
-        end
-        return a,a+button:GetWidth(),b
-    end
-    local function probe(locale,stubEdit,stubMove,outside)
-        local ep,es,ee=H.fresh(root,nil,nil,{region=3,time=100})
-        if locale then ee.GetLocale=function() return locale end end
-        es:event("ADDON_LOADED","WhoWho")
-        ep.Toggle()
-        local E=ep.Shell
-        ee.UIParent:SetSize(1000,800); E.Layout()
-        E.nav.friend:Click()
-        E.addButton:Click()
-        -- A search that hides the new friend leaves it saved outside the results.
-        if outside then E.searchBox:SetText("zzz") end
-        E.editor.controls.formName:SetText("Elan Amber"); E.editor.controls.formSave:Click()
-        if stubEdit then
-            E.editButton.label:SetText(stubEdit); ep.FitButton(E.editButton,0)
-        end
-        if stubMove then E.moveButton.label:SetText(stubMove); ep.FitButton(E.moveButton,0) end
-        if stubEdit or stubMove then E.ArrangeRecordText() end
-        local paneWidth=E.details:GetWidth()
-        local editLeft,editRight,editBottom=box(E.editButton)
-        local moveLeft,moveRight,moveBottom=box(E.moveButton)
-        local top=math.max(editBottom+E.editButton:GetHeight(),moveBottom+E.moveButton:GetHeight())
-        local ruleTop=-E.detail.rule2.points[1][3]
-        local noteBottom=-E.detail.noteEdge.points[1][3]+E.detail.noteEdge:GetHeight()
-        return {width=paneWidth,editLeft=editLeft,editRight=editRight,editBottom=editBottom,moveLeft=moveLeft,moveRight=moveRight,
-            moveBottom=moveBottom,gap=E.details:GetHeight()-top-ruleTop,noteBottom=noteBottom,ruleTop=ruleTop,mode=E.layoutMode,
-            editH=E.editButton:GetHeight(),outside=E.savedOutside,
-            returnBottom=E.returnResults.points[1][3],returnH=E.returnResults:GetHeight(),
-            noticeTop=E.details:GetHeight()+E.savedNotice.points[1][3],noticeH=E.savedNotice:GetStringHeight(),
-            paneHeight=E.details:GetHeight()}
-    end
-    local function inside(r,id)
-        check(r.mode=="intermediate" and r.width==300,id.." runs in the 300 px intermediate pane")
-        check(r.editRight<=r.width and r.moveRight<=r.width,id.." edit ends "..r.editRight.." and move "..r.moveRight.." inside "..r.width)
-        check(r.gap==10 and r.noteBottom<=r.ruleTop,id.." footer rule stays 10 px above the buttons and below the note")
-    end
-    local en=probe(nil)
-    inside(en,"English")
-    check(en.editLeft==25 and en.editBottom==12 and en.moveLeft==en.editRight+6 and en.moveBottom==12,"English keeps Edit and Move on one row")
-    local make=probe(nil,nil,"Make friend")
-    inside(make,"English Make friend")
-    check(make.moveLeft==make.editRight+6 and make.moveBottom==12 and make.moveRight>290,"English Make friend still fits on one row")
-    local fr=probe("frFR")
-    inside(fr,"French")
-    check(fr.moveLeft==25 and fr.moveBottom==12 and fr.editBottom==12+fr.editH+6,"French stacks Move under Edit with a 6 px gap")
-    local long=probe(nil,"Edit this friend entry")
-    inside(long,"A long label")
-    check(long.moveLeft==25 and long.editBottom==12+long.editH+6,"A long label stacks Move under Edit")
-    -- A saved friend outside the results: the return button, notice and rule rise with the stack and keep their gaps.
-    local function savedGaps(r)
-        return {r.returnBottom-(math.max(r.editBottom,r.moveBottom)+r.editH),
-            r.noticeTop-(r.returnBottom+r.returnH),
-            (r.paneHeight-r.ruleTop)-r.noticeTop}
-    end
-    local enOut,frOut=probe(nil,nil,nil,true),probe("frFR",nil,nil,true)
-    check(enOut.outside and frOut.outside,"a search that hides the saved friend marks it saved outside the results")
-    check(enOut.editBottom==12 and enOut.returnBottom==70 and enOut.noticeTop==608-485 and enOut.ruleTop==479,
-        "English saved outside keeps the return button, notice and rule where they were")
-    check(frOut.moveBottom==12 and frOut.editBottom==12+frOut.editH+6,"French saved outside stacks Move under Edit")
-    local enGap,frGap=savedGaps(enOut),savedGaps(frOut)
-    check(frOut.returnBottom>=frOut.editBottom+frOut.editH+enGap[1],
-        "French return button clears the stacked Edit by "..enGap[1].." px, bottom "..frOut.returnBottom.." edit top "..(frOut.editBottom+frOut.editH))
-    check(frGap[1]==enGap[1] and frGap[2]==enGap[2] and frGap[3]==enGap[3],
-        "French stacked footer keeps the one-row gaps: "..table.concat(frGap,",").." vs "..table.concat(enGap,","))
-    check(frOut.noticeTop-frOut.noticeH>=frOut.returnBottom+frOut.returnH,"French notice sits above the return button")
-    check(frOut.noteBottom<=frOut.ruleTop,"French saved outside keeps the note above the rule")
-    -- A hidden footer button adds no width to the stack decision.
-    local function hiddenProbe(hide)
-        local hp,hs,he=H.fresh(root,nil,nil,{region=3,time=100})
-        he.GetLocale=function() return "frFR" end
-        hs:event("ADDON_LOADED","WhoWho")
-        hp.Toggle()
-        local E=hp.Shell
-        he.UIParent:SetSize(1000,800); E.Layout()
-        E.nav.friend:Click()
-        E.addButton:Click()
-        E.editor.controls.formName:SetText("Elan Amber"); E.editor.controls.formSave:Click()
-        check(E.moveButton:GetPoint()=="BOTTOMLEFT","French friend starts stacked")
-        E[hide]:Hide(); E.ArrangeRecordText()
-        local _,_,editY=E.editButton:GetPoint()
-        return E,editY
-    end
-    -- The Edit caption is refit before the stack decision: Friend, Blacklist, Friend each re-decide on the current width.
-    do
-        local sp,ss,se=H.fresh(root,nil,nil,{region=3,time=100})
-        se.GetLocale=function() return "frFR" end
-        ss:event("ADDON_LOADED","WhoWho")
-        sp.Toggle()
-        local E=sp.Shell
-        se.UIParent:SetSize(1000,800); E.Layout()
-        local function save(section,name)
-            E.nav[section]:Click()
-            E.addButton:Click()
-            local c=E.editor.controls
-            c.formName:SetText(name)
-            if section=="blacklist" then c.reasonOptions[sp.manual.reasons[1].id]:Click() end
-            c.formSave:Click()
-            return E.selected
-        end
-        local function stacked() return E.moveButton:GetPoint()=="BOTTOMLEFT" end
-        -- Every arrangement must see Edit already fitted to its current caption.
-        local arranged,stale,arrange=0,0,E.ArrangeRecordText
-        E.ArrangeRecordText=function(...)
-            arranged=arranged+1
-            if E.editButton:GetWidth()~=fitWidth(E.editButton,0) then stale=stale+1 end
-            return arrange(...)
-        end
-        local friend=save("friend","Elan Amber")
-        check(stacked() and E.editButton.label:GetText()==sp.L("Edit friend"),"French friend stacks with the long Edit caption")
-        check(save("blacklist","Bram Stone")~=nil,"a blacklist entry is saved and selected")
-        check(E.editButton.label:GetText()==sp.L("Edit entry") and not stacked(),"French blacklist entry fits one row with its shorter Edit caption")
-        E.SetSection("friend"); E.Select(friend)
-        check(E.editButton.label:GetText()==sp.L("Edit friend") and stacked(),"French friend stacks again after the blacklist entry")
-        check(arranged>0 and stale==0,"Edit is fitted to its caption before every arrangement, "..stale.." of "..arranged.." were stale")
-    end
-    local E,editY=hiddenProbe("moveButton")
-    check(editY==12 and E.moveButton:GetPoint()=="LEFT","a hidden Move leaves the shown Edit on one row")
-    E,editY=hiddenProbe("editButton")
-    check(E.moveButton:GetPoint()=="LEFT" and editY==12,"a hidden Edit leaves the shown Move on one row")
-end
-
 -- Encounters pager: the list leaves the footer gap above the 32 px Previous and Next buttons.
 do
     local c=dofile(root.."/tests/addon/encounter_support.lua")(root).world(
@@ -435,8 +299,8 @@ do
 end
 
 -- A button never sized by RoundButton still fits (no minWidth).
-S.moveButton.minWidth=nil
-p.FitButton(S.moveButton)
-check(S.moveButton:GetWidth()==math.ceil(S.moveButton.label:GetUnboundedStringWidth())+32,"FitButton without a minimum follows the label")
+S.deleteCancel.minWidth=nil
+p.FitButton(S.deleteCancel)
+check(S.deleteCancel:GetWidth()==math.ceil(S.deleteCancel.label:GetUnboundedStringWidth())+32,"FitButton without a minimum follows the label")
 
 print("RESULT ledger-buttons "..count.." passed; simulated, no client look established")

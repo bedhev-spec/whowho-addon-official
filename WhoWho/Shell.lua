@@ -227,16 +227,19 @@ local function renderRecord(record, resetScroll)
     local guild,blacklist=guildPage(),blacklistPage()
     P.SetEnabled(S.editButton,not guild and record~=nil and P.manual.store~=nil)
     S.editButton:SetShown(not guild and record~=nil)
+    S.editButton.icon:SetVertexColor(unpack(S.editButton:IsEnabled() and C.body or C.disabled))
     local draft=record and record.identityState=="unresolved"
     S.checkStatus:SetShown(not blacklist and record~=nil)
     do
         P.SetEnabled(S.checkStatus,P.manual.store~=nil and record~=nil and record.membership=="friend" and not draft)
-        S.checkStatus.icon:SetVertexColor(unpack(S.checkStatus:IsEnabled() and C.muted or C.disabled))
+        P.SetGlyph(S.checkStatus.icon,"checkStatus",S.checkStatus:IsEnabled() and C.muted or C.disabled)
     end
     if S.moveButton then
         P.SetEnabled(S.moveButton,not guild and record~=nil and not draft and P.manual.store~=nil)
         S.moveButton:SetShown(not guild and record~=nil)
-        S.moveButton.label:SetText(L(record and (record.membership=="friend" and "Blacklist" or "Make friend") or "Move"))
+        local toBlacklist=record==nil or record.membership=="friend"
+        S.moveButton.tip=L(toBlacklist and "Move to Blacklist" or "Make friend")
+        P.SetGlyph(S.moveButton.icon,toBlacklist and "blacklist" or "friends",S.moveButton:IsEnabled() and C.body or C.disabled)
     end
     d.attempt:SetTextColor(unpack(C.body))
     -- With nothing selected the pane shows only its one-line prompt.
@@ -252,8 +255,11 @@ local function renderRecord(record, resetScroll)
     d.reasonLabel:SetText(L(guild and "Shared reasons" or "Reasons"))
     d.noteLabel:SetShown(not blacklist or record~=nil)
     d.noteView:SetShown(not blacklist or record~=nil)
-    d.noteLabel:SetText(L(guild and "Shared note" or "Personal note"))
-    d.reasons:SetText("")
+    d.noteLabel:SetText(L(guild and "Shared note" or blacklist and "Personal note" or "Note"))
+    local hasNote=record and record.note and record.note~=""
+    d.noteCount:SetText(hasNote and not blacklist and (P.CharacterName.CountScalars(record.note) or #record.note).." / 256" or "")
+    P.SetEnabled(S.addNote,S.editButton:IsEnabled())
+    d.reasons:SetText(""); d.reasonLabels=nil
     if d.affiliation then
         local affiliation=not blacklist and record and (record.faction or record.quickAddFaction) or nil
         if affiliation and record.localChecksOnly then affiliation=affiliation.." · "..L("Local checks only") end
@@ -288,6 +294,11 @@ local function renderRecord(record, resetScroll)
                 else reasons=L("Edit to choose a valid reason.") end
             end
             d.reasons:SetText(reasons)
+            local ids=record.reasonIds
+            if not guild and P.manual.validReasons(ids) and #ids>0 then
+                d.reasonLabels={}
+                for i,id in ipairs(ids) do d.reasonLabels[i]=P.manual.reasonLabel(id) end
+            end
             d.icon:Hide()
             rows.BindPresenceHover(d.statusHover,d.current,nil); rows.BindCheckHover(d.attemptHover,d.attempt,nil)
             if not guild then renderBlacklistLastSeen(record) end
@@ -472,9 +483,7 @@ function S.Refresh(resetSelectionScroll)
     S.emptyAdd.label:SetText(L(anyBlacklist and "Add entry" or "Add friend")); S.emptyAdd:SetWidth(S.addButton:GetWidth())
     P.SetEnabled(S.emptyAdd,S.addButton:IsEnabled()); S.emptyAdd:SetShown(noResults and all==0 and not guild)
     S.savedNotice:SetText(L(S.revealReason or "Saved outside current results")); S.savedNotice:SetShown(S.savedOutside==true); S.returnResults:SetShown(S.savedOutside==true)
-    S.editButton.label:SetText(L(anyBlacklist and "Edit entry" or "Edit friend"))
-    P.FitButton(S.editButton,0)
-    P.FitButton(S.moveButton,0)
+    S.editButton.tip=L(anyBlacklist and "Edit entry" or "Edit friend")
     S.ArrangeRecordText()
     local compact=S.layoutMode=="compact"
     S.list:SetShown(rosterPage and not (compact and S.compactDetail))
@@ -981,21 +990,32 @@ function S.Create()
     d.attemptHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     d.noteLabel=placeLabel(details,"Personal note",25,-336,"small",C.muted)
     d.rule1=P.Rule(details,25,160,25); d.rule2=P.Rule(details,25,319,25)
-    S.editButton=P.Button(details,L("Edit friend"),126,34,function() if S.selected and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end)
-    S.editButton:SetPoint("BOTTOMLEFT",25,23); P.ButtonIcon(S.editButton,"edit")
+    -- Friends detail: dotted row rules, note count and the empty-note box.
+    d.leaders=P.Dashes(details,1,3,C.rowRule); d.reasonChips=P.ChipFlow(details); d.boxDashes=P.Dashes(details,4,3,C.line)
+    d.noteCount=placeLabel(details,"",0,0,"small",C.muted); d.noteCount:SetJustifyH("RIGHT")
+    d.emptyNote=placeLabel(details,"No note yet",0,0,"body",C.muted); d.emptyNote:SetJustifyH("CENTER"); d.emptyNote:Hide()
+    S.addNote=P.Button(details,L("Add note"),90,32,function() S.EditSelected() end); P.ButtonIcon(S.addNote,"plus"); P.RoundButton(S.addNote); S.addNote:Hide()
+    -- Detail toolbar: 24 px icon-only buttons; .tip names the action and follows the record.
+    local function toolbarButton(glyph,click)
+        local button=P.BorderedIconButton(details,"",24,glyph,16,click)
+        button:HookScript("OnEnter",function(self) if self.tip then P.ShowTooltip(self,self.tip) end end)
+        button:HookScript("OnLeave",function(self) P.HideTooltip(self) end)
+        return button
+    end
+    function S.EditSelected() if S.selected and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end
+    S.editButton=toolbarButton("edit",S.EditSelected)
     do
-        S.moveButton=P.Button(details,L("Move"),112,34,function()
+        S.moveButton=toolbarButton("blacklist",function()
             if not S.selected or guildPage() or rosterPointerBlocked() then return end
             if S.selected.membership=="friend" then S.editor.Open(S.selected,"blacklist",fieldText(S.searchBox),false,true); return end
             local moved, issue=P.manual.move(S.selected)
             if not moved then showFooter(issue,true); return end
             S.SetSection(moved.membership); S.revealSaved=true; S.Select(moved)
         end)
-        S.moveButton:SetPoint("BOTTOMRIGHT",-25,23)
         P.SetEnabled(S.addButton,P.manual.store~=nil)
     end
     do
-        S.checkStatus=P.Button(details,L("Check status"),32,32,function()
+        S.checkStatus=P.BorderedIconButton(details,L("Check status"),20,"checkStatus",14,function()
             local record=S.selected
             if not record or record.membership~="friend" then return end
             local message=P.manual.checkFriend(record)
@@ -1003,12 +1023,7 @@ function S.Create()
             local shown=S.selected
             local text,hint=rows.CheckResult(message)
             showFooter(hint or text,not hint and shown and shown.attempt==message and shown.attemptWarning)
-        end,"action")
-        S.checkStatus.label:Hide()
-        local icon=S.checkStatus:CreateTexture(nil,"ARTWORK")
-        icon:SetTexture(P.media.."LedgerStatusRefresh.tga","CLAMP","CLAMP","LINEAR")
-        icon:SetSize(22,22); icon:SetPoint("CENTER")
-        S.checkStatus.icon=icon
+        end)
         S.checkStatus:HookScript("OnEnter",function(self)
             if S.selected and S.selected.localChecksOnly then
                 P.ShowTooltip(self,L("Who can't look up this player from your faction. Target them to check what's visible."))
@@ -1022,8 +1037,6 @@ function S.Create()
         P.RoundButton(S.addButton,true)
         P.RoundButton(S.emptyAdd,true)
         P.RoundButton(S.refreshButton)
-        P.RoundButton(S.editButton)
-        P.RoundButton(S.moveButton)
     end
     S.settings=P.CreateSettings(w,S)
     S.encounters=P.CreateEncounterPane(w,openEncounterBlacklist,rosterPointerBlocked)
