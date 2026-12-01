@@ -9,6 +9,7 @@ end
 
 local function setup(saved)
     local p,s,e=H.fresh(root,saved,nil,{region=3,time=100})
+    if saved and saved.language then e.GetLocale=function() return saved.language end end
     s:event("ADDON_LOADED","WhoWho")
     p.Toggle()
     local S=p.Shell
@@ -186,6 +187,12 @@ do
 end
 local function same(a,b) for i=1,3 do if math.abs(a[i]-b[i])>1e-6 then return false end end return true end
 local function yOf(widget) local pt={widget:GetPoint(#widget.points)}; return -pt[3] end
+-- Visible caption FontString sharing a slider's row (slider sits 4 below its caption).
+local function captionOf(s,slider,text)
+    for _,n in ipairs(s.nodes) do
+        if n.kind=="FontString" and n:IsVisible() and n:GetText()==text and yOf(n)==yOf(slider)-4 then return n end
+    end
+end
 
 do
     -- Every group heading is a section band: lighter fill, 1px edges, muted caption, palette colours.
@@ -353,6 +360,7 @@ do
     -- General order: colors, scale, World sightings, Address book, Mute chat, version; mute options are plain rows.
     for _,language in ipairs({"enUS","frFR"}) do
         local p,s,S=setup({language=language})
+        check((language=="frFR")==(p.L("Colors")=="Couleurs"),"setup applies the "..language.." locale")
         S.settingsTabs.general:Click()
         local function find(pred) for _,n in ipairs(s.nodes) do if pred(n) and n:IsVisible() then return n end end end
         local function band(text) return find(function(n) return n.topEdge and n.caption and n.caption:GetText()==p.L(text) end) end
@@ -368,7 +376,7 @@ do
                 local sw=S.interfaceColorChoices[preset.id]
                 local px=({sw:GetPoint(1)})[2]
                 local edge=prev==colors and ({colors:GetPoint(1)})[2]+colors:GetUnboundedStringWidth() or ({prev:GetPoint(1)})[2]+prev:GetWidth()
-                check(px>=edge and yOf(sw)==yOf(first),"swatch "..preset.id.." sits right of the previous item at "..size[1].." "..language)
+                check((prev==colors and px>edge or px-edge==p.SettingsControls.swatchGap) and yOf(sw)==yOf(first),"swatch "..preset.id.." sits right of the previous item at "..size[1].." "..language)
                 prev=sw
             end
             check(({prev:GetPoint(1)})[2]+prev:GetWidth()<=24+math.min(size[1]-48,640),"swatches stay inside the content at "..size[1].." "..language)
@@ -391,6 +399,7 @@ do
     -- The Alerts preview is laid out at the real banner's width; captions size to their text (French too).
     for _,language in ipairs({"enUS","frFR"}) do
         local p,s,S,e=setup({language=language})
+        check((language=="frFR")==(p.L("Colors")=="Couleurs"),"setup applies the "..language.." locale")
         S.settingsTabs.alerts:Click()
         local B=p.BlacklistBanner
         B.toggleTest()
@@ -399,6 +408,7 @@ do
         local sizes=function() return {{472,900},{700,900},{1400,900}} end
         local seen
         for _,size in ipairs(sizes()) do
+            seen=nil
             S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
             for _,node in ipairs(s.nodes) do
                 if node.SizeForWidth and node:IsVisible() then seen=node end
@@ -407,20 +417,23 @@ do
             check(seen:GetWidth()==want,"preview banner is "..want.." wide at "..size[1].." got "..seen:GetWidth())
         end
         check(real==341 and seen:GetWidth()==real,"preview reaches the real banner width when it fits")
-        local pairsOf={{S.bannerOpacitySlider,S.bannerOpacityLabel},{S.volumeSlider,S.volumeLabel},
-            {S.achievementVolumeSlider,S.achievementVolumeLabel}}
+        local pairsOf={{S.bannerOpacitySlider,S.bannerOpacityLabel,"Banner opacity"},{S.volumeSlider,S.volumeLabel,"Volume"},
+            {S.achievementVolumeSlider,S.achievementVolumeLabel,"Volume"}}
         for _,size in ipairs({{472,900},{1400,900}}) do
             S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
             for i,pair in ipairs(pairsOf) do
                 local slider,percent=pair[1],pair[2]
                 check(slider:GetWidth()>=60,"slider "..i.." keeps a usable width at "..size[1].." "..language.." got "..slider:GetWidth())
                 local sx=({slider:GetPoint(1)})[2]
-                check(sx>24,"slider "..i.." starts after its caption")
+                local caption=captionOf(s,slider,p.L(pair[3]))
+                check(caption,"slider "..i.." caption found")
+                check(sx==24+math.ceil(caption:GetUnboundedStringWidth())+8,"slider "..i.." starts one gap after its caption at "..size[1].." "..language)
                 check(({percent:GetPoint(1)})[2]+percent:GetWidth()<=24+math.min(size[1]-48,640),"percent "..i.." stays inside the content at "..size[1])
             end
         end
     end
     local p,s,S=setup({language="frFR"})
+    check(p.L("Colors")=="Couleurs","setup applies the French locale")
     S.settingsTabs.general:Click()
     for _,size in ipairs({{472,700},{1400,700}}) do
         S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
@@ -430,7 +443,7 @@ do
         end
         check(caption,"scale caption found")
         check(S.scaleSlider:GetWidth()>=60,"scale slider keeps a usable width in French at "..size[1])
-        check(({S.scaleSlider:GetPoint(1)})[2]>=24+caption:GetUnboundedStringWidth(),
+        check(({S.scaleSlider:GetPoint(1)})[2]==24+math.ceil(caption:GetUnboundedStringWidth())+8,
             "scale slider starts after the French caption at "..size[1])
         -- A long caption pushes the slider right; no fixed caption width.
         caption.GetUnboundedStringWidth=function() return 200 end
