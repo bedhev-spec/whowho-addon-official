@@ -121,7 +121,7 @@ function S.PlacePager()
     S.pager:Place(S.list:GetWidth()-24-2*P.PagerHeight-S.pager.label:GetWidth(),8)
 end
 
--- countWidth is the measured width of the plain count text; the range form replaces it when it cannot sit beside the title.
+-- countWidth is the measured width of the plain count text; it decides whether the count drops below the title.
 function S.ArrangeRoster(countWidth)
     local width=S.list:GetWidth()
     local guild=S.section=="guildBlacklist"

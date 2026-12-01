@@ -275,7 +275,7 @@ S9.Refresh()
 check(S9.count:IsVisible() and S9.count:GetText()=="8 friends" and S9.pager.label:GetText()=="1–6 of 8" and S9.refreshNow:IsVisible(), "minimum-width roster shows the total beside Refresh rosters and the range in the pager")
 local function press(widget) s9:fire(widget,"OnMouseDown","LeftButton") end
 -- The Presence hit area is a bare frame and has no OnMouseUp, unlike the row buttons.
-local function release(widget) if widget.scripts.OnMouseUp then s9:fire(widget,"OnMouseUp","LeftButton") end; widget:Click() end
+local function release(widget) if widget~=row.statusHover then s9:fire(widget,"OnMouseUp","LeftButton") end; widget:Click() end
 local beforeScroll=row.record.id
 press(row.statusHover)
 s9:fire(S9.list,"OnMouseWheel",-1); check(not e9.GameTooltip:IsShown(),"scroll and row rebinding clear presence tooltip")

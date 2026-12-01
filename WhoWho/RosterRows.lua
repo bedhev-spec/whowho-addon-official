@@ -177,7 +177,7 @@ function R.PlaceSubLine(row)
     row.status:ClearAllPoints(); row.status:SetPoint("LEFT",row.note,"LEFT",x,0)
     row.status:SetSize(statusWidth,16)
     local rest=width-x-statusWidth-subGap
-    if rest>0 and row.suffix:GetText()~="" then
+    if rest>=4 and row.suffix:GetText()~="" then
         row.suffix:ClearAllPoints(); row.suffix:SetPoint("LEFT",row.status,"RIGHT",subGap,0)
         row.suffix:SetSize(rest,16); row.suffix:Show()
     end
@@ -320,12 +320,17 @@ local function createRow(parent,actions)
         -- Hit area only (tooltip and row selection): a P.Button would paint a hover fill.
         row.statusHover=CreateFrame("Button",nil,row); row.statusHover:SetPoint("TOPLEFT",row.status,"TOPLEFT"); row.statusHover:SetPoint("BOTTOMRIGHT",row.status,"BOTTOMRIGHT")
         bindClick(row,row.statusHover,actions.select)
+        -- The cell takes mouse focus from the row, so it keeps the row's hover fill alive.
         row.statusHover:SetScript("OnEnter",function(self)
+            row.hovered=row:IsEnabled(); row.paintFeedback(row)
             local record=row.record
             local hint=record and R.PresenceHint(record)
             if hint and not actions.blocked() then P.ShowTooltip(self,hint) end
         end)
-        row.statusHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
+        row.statusHover:SetScript("OnLeave",function(self)
+            P.HideTooltip(self)
+            if not row:IsMouseOver() then P.ResetButtonFeedback(row) end
+        end)
     end
     row.copyButton=P.CopyNameButton(row,"")
     bindClick(row,row.copyButton,actions.copy)

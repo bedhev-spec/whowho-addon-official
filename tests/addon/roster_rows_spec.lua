@@ -72,6 +72,7 @@ for _,french in ipairs({false,true}) do
     for _,item in ipairs(B.records) do if item.fullName=="Cora North" then item.onlineAt=100 end end
     V.Refresh()
     local small=V.rows[1]
+    local rows_=q.RosterRows
     local unknown=q.L("Unknown")
     check(V.compactRows and small.note:GetText()==q.RosterRows.ClassName("MAGE").." 60 · "..q.L("Healer").." ·"
         and small.status:GetText()==unknown and small.suffix:GetText()=="· keep note",
@@ -101,6 +102,12 @@ for _,french in ipairs({false,true}) do
     check(qe.GameTooltip:IsShown() and qe.GameTooltip:GetText()==q.L("No verified online/offline information is available for this player."),
         tag.."hovering the Status word shows the status tooltip")
     qs:fire(small.statusHover,"OnLeave")
+    -- A suffix with 2 px left stays hidden; with 4 px it shows.
+    local base=math.ceil(small.note:GetUnboundedStringWidth())+4+small.status:GetWidth()+4
+    small.subWidth=base+2; rows_.PlaceSubLine(small)
+    check(not small.suffix:IsShown(),tag.."a 2 px suffix is hidden")
+    small.subWidth=base+4; rows_.PlaceSubLine(small)
+    check(small.suffix:IsShown() and small.suffix:GetWidth()==4,tag.."a 4 px suffix is shown")
     check(V.rows[3].note:GetText()==q.RosterRows.ClassName(nil).." ·" and V.rows[3].suffix:GetText()=="" and V.rows[3].status:GetText()==unknown,
         tag.."a compact row without role or note: "..V.rows[3].note:GetText())
 end
@@ -128,6 +135,7 @@ for _,french in ipairs({false,true}) do
     assert(A.save(nil,"blacklist","Villain Kin","note",nil,{"spam","other"}))
     S.SetSection("blacklist")
     local row=S.rows[1]
+    local record=row.record
     local reasons=A.reasonText(row.record.reasonIds)
     check(row.note:GetText()==reasons and row.note:GetText()~="","a Personal row shows its reasons: "..row.note:GetText())
     check(row:GetHeight()==56 and not S.columnRole:IsShown() and not row.status:IsShown() and not row.role:IsShown(),
@@ -140,10 +148,14 @@ for _,french in ipairs({false,true}) do
     p.RosterRows.Bind(row,row.record,"blacklist",nil,true,nil,true)
     check(row.note:GetText()==reasons.." · "..p.L("Chat muted") and (p.L("Chat muted")=="Chat muted")==(not french),
         tag.."a muted entry appends Chat muted: "..row.note:GetText())
-    p.RosterRows.Bind(row,row.record,"blacklist",nil,true,nil,false)
+    -- The same row rebinds as a Guild entry: the muted flag of the Personal entry must not leak.
+    local early={id="guild:0",fullName="Gus Kin",reasonIds=record.reasonIds}
+    p.RosterRows.Bind(row,early,"guildBlacklist",nil,true,nil,true)
+    check(row.note:GetText()==reasons,tag.."a muted Personal row rebound as Guild shows reasons only: "..row.note:GetText())
+    p.RosterRows.Bind(row,record,"blacklist",nil,true,nil,false)
     check(row.note:GetText()==reasons,tag.."an unmuted entry does not")
     -- Guild rows: Delete only, never "Chat muted".
-    local guild={id="guild:1",fullName="Gil Kin",reasonIds=row.record.reasonIds}
+    local guild={id="guild:1",fullName="Gil Kin",reasonIds=record.reasonIds}
     p.RosterRows.Bind(row,guild,"guildBlacklist",nil,true,nil,true)
     check(row.note:GetText()==reasons and row.deleteButton:IsShown() and not row.copyButton:IsShown() and not row.inviteButton:IsShown(),
         tag.."a Guild row shows reasons and Delete only")
@@ -266,8 +278,11 @@ do
     check(row.status:GetText()==p.L("Unknown") and hover:IsShown() and #hover.children==0,"Unknown has a hit area and no box or label at rest")
     s:fire(hover,"OnEnter")
     check(e.GameTooltip:IsShown() and #hover.children==0 and not hover.hovered,"hovering shows the tooltip and paints nothing")
-    s:fire(hover,"OnLeave")
-    check(not e.GameTooltip:IsShown(),"leaving hides it")
+    check(row.hovered and same(row.background.color,p.colors.hover),"the row keeps its hover fill over the Status cell")
+    row.pointerOver=true; s:fire(hover,"OnLeave")
+    check(row.hovered and same(row.background.color,p.colors.hover),"moving to the row keeps the fill")
+    row.pointerOver=false; s:fire(hover,"OnLeave")
+    check(not e.GameTooltip:IsShown() and not row.hovered and same(row.background.color,p.colors.clear),"leaving the row hides tooltip and fill")
     s:fire(hover,"OnMouseDown","LeftButton"); hover:Click()
     check(S.selectedId==row.record.id,"a click on the Status cell selects the row")
 end
