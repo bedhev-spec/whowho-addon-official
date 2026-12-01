@@ -348,10 +348,11 @@ end
 
 -- Alerts side pane: the live sample plus fixed examples, as many as fit; the stacked preview stays single.
 do
-    for _,locale in ipairs({"enUS","frFR"}) do
-        local p,s,S,_,e=boot({1284,800},locale)
+    for _,case in ipairs({{"enUS",1284},{"frFR",1284},{"enUS",1064},{"frFR",1064}}) do
+        local locale,viewport=case[1],case[2]
+        local p,s,S,_,e=boot({viewport,800},locale)
         local L,C=p.L,p.colors
-        local tag="samples "..locale..": "
+        local tag="samples "..locale.." "..viewport..": "
         S.settingsTabs.alerts:Click()
         local alerts=S.settings.side.sections.alerts
         local function samples(parent)
@@ -377,10 +378,16 @@ do
             check(not frame.EnableMouseArgs and not frame:GetScript("OnClick"),tag.."sample "..i.." is not interactive")
         end
         check(all[1].more==nil and all[2].more==nil,tag.."only the last example carries the waiting line")
+        check(all[2].character:GetText()=="Jaina Proudmoore" and all[2].reasons:GetText()==L("Spam / advertising"),
+            tag.."the Mage example reads its name and reason")
+        check(all[3].character:GetText()=="Rexxar" and all[3].reasons:GetText()==L("Harassment / toxicity"),
+            tag.."the Hunter example reads its name and reason")
+        check(all[2].reasons:GetText()~=all[3].reasons:GetText(),tag.."the examples give different reasons")
         local more=all[3].more
         local want=locale=="frFR" and "+2 autres à proximité" or "+2 others nearby"
         check(more:IsShown() and more:GetText()==want,tag.."the waiting line reads "..want)
-        check(all[3]:GetHeight()>all[2]:GetHeight(),tag.."the waiting line adds height")
+        -- Names wrap differently in the narrow pane, so heights only compare at the wide size.
+        if viewport==1284 then check(all[3]:GetHeight()>all[2]:GetHeight(),tag.."the waiting line adds height") end
         for _,preset in ipairs(p.interfaceColors) do
             p.ApplyInterfaceColor(preset.id)
             check(same(all[1].character.textColor,C.text),tag..preset.id..": the live sample follows the palette text")
@@ -395,9 +402,15 @@ do
         for i,frame in ipairs(all) do check(frame.interior.SetAlphaArgs[1]==.5,tag.."opacity reaches sample "..i) end
         -- A pane too short for every example keeps the live sample and drops the extras that do not fit.
         local _,_,_,_,y2=all[2]:GetPoint()
-        S.settings:SetSize(S.settings:GetWidth(),math.ceil(-y2+all[2]:GetHeight())+12); S.settings:Arrange(S.settings:GetWidth())
+        local fit=-y2+all[2]:GetHeight()+12
+        S.settings:SetSize(S.settings:GetWidth(),fit); S.settings:Arrange(S.settings:GetWidth())
         local short=samples(alerts)
         check(#short==2 and short[1]==all[1] and short[2]==all[2],tag.."a short pane drops the examples that do not fit")
+        S.settings:SetSize(S.settings:GetWidth(),fit-.5); S.settings:Arrange(S.settings:GetWidth())
+        check(#samples(alerts)==1,tag.."an example needs the full 12 px bottom margin to stay")
+        S.settings:SetSize(S.settings:GetWidth(),20); S.settings:Arrange(S.settings:GetWidth())
+        local tiny=samples(alerts)
+        check(#tiny==1 and tiny[1]==all[1],tag.."the live sample stays even when nothing fits")
         S.settings:SetSize(S.settings:GetWidth(),608); S.settings:Arrange(S.settings:GetWidth())
         check(#samples(alerts)==3,tag.."the examples return when the pane grows")
         -- Compact layout: the single stacked preview, no pane samples.

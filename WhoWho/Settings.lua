@@ -289,8 +289,8 @@ function P.CreateSettings(window,S)
     local sideAlerts=side:Section("alerts","Alert preview")
     local sideFriends=side:Section("friends","Friends",nil,P.RosterModel.presenceChoices)
     -- Fixed extra examples under the live sample; the narrow layout keeps the single preview.
-    local alertSamples={alertsUi.sample,B.createPreview(sideAlerts,"Sample Person","Spam / advertising",nil,"MAGE"),
-        B.createPreview(sideAlerts,"Sample Player","Harassment / toxicity",2,"HUNTER")}
+    local alertSamples={alertsUi.sample,B.createPreview(sideAlerts,"Jaina Proudmoore","Spam / advertising",nil,"MAGE"),
+        B.createPreview(sideAlerts,"Rexxar","Harassment / toxicity",2,"HUNTER")}
     local sideGeneral=side:Section("general","WhoWho",L("Version %s",P.version),{"Friends","Blacklist","Guild Blacklist"})
     local pageCounts={"friend","blacklist","guildBlacklist"}
     pane.side=side

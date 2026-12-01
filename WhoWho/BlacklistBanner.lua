@@ -165,6 +165,11 @@ local function visibleForSound(frame)
     return P.manual.nativeRead.read(frame.IsVisible,frame)==true
 end
 
+-- The "+N others nearby" line, shared by live banners and Settings samples.
+local function moreText(count)
+    return P.L(count==1 and "+%d other nearby" or "+%d others nearby"):format(count)
+end
+
 local function startTransition(frame,count)
     local change=frame.transition
     if change then
@@ -192,7 +197,7 @@ local function advanceTransition(frame,elapsed,stillOwns)
     local eased=progress*progress*(3-2*progress)
     local newText=change.paintedCount~=count
     if newText then
-        frame.more:SetText(P.L(count==1 and "+%d other nearby" or "+%d others nearby"):format(count))
+        frame.more:SetText(moreText(count))
         if not owns() then return end
     end
     if frame.groupProgress~=1 then
@@ -335,12 +340,11 @@ function B.createPreview(parent,name,reasons,count,class)
     local frame=CreateFrame("Frame",nil,parent)
     styleBanner(frame,count~=nil)
     frame.character:SetText(name or sampleName)
-    -- Rebinds the name so a palette switch recomputes the class colour instead of restoring the plain text colour.
-    if class then P.BindPalette(frame.character,function(self) self:SetTextColor(P.NameColor(nil,false,class)) end) end
+    if class then frame.character:SetTextColor(P.NameColor(nil,false,class)) end
     frame.reasons:SetText(P.L(reasons or sampleReasons))
     if count then
         frame.groupProgress=1
-        frame.more:SetText(P.L(count==1 and "+%d other nearby" or "+%d others nearby"):format(count))
+        frame.more:SetText(moreText(count))
         frame.more:Show()
     end
     frame.SizeForWidth=sizeBanner
