@@ -341,10 +341,11 @@ do
             and -sampleY+sample:GetHeight()<=title:GetParent():GetHeight()-4
             and relative==sample.character and anchor=="BOTTOM" and gap<=-4,
             "the framed Settings sample clears its own heading and separates the two text blocks")
-        local body=sample:GetParent():GetParent()
+        -- Wide: the sample sits in the side pane; the scroll body is found from its own caption.
+        local caption=assert(visibleField(pane,function(t) return t=="Banner opacity" end))
+        local body=caption:GetParent()
         local view=body:GetParent()
         local slider,percent=p.Shell.bannerOpacitySlider,p.Shell.bannerOpacityLabel
-        local caption=assert(visibleField(body,function(t) return t=="Banner opacity" end))
         local _,captionX,captionY=caption:GetPoint()
         local _,sliderX,sliderY=slider:GetPoint()
         local _,percentX,percentY=percent:GetPoint()
