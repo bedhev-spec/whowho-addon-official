@@ -218,9 +218,9 @@ for _,french in ipairs({false,true}) do
     s:fire(S.list,"OnMouseWheel",-1)
     check(S.offset==8 and pager.label:GetText()==pg(3),tag.."and forward reads the last page again")
     pager.prev:Click()
-    check(S.offset==2 and pager.label:GetText()==pg(1),tag.."Previous goes back one page from the shown offset")
+    check(S.offset==6 and pager.label:GetText()==pg(2),tag.."Previous from the last page (3) goes to page 2")
 end
--- Previous and Next step from the shown offset, which the wheel leaves between pages.
+-- Previous and Next step by the shown page, which the wheel leaves between page starts.
 do
     local _,s,_,S,A=start({1280,800})
     local names={}
@@ -238,17 +238,43 @@ do
     for _=1,6 do s:fire(S.list,"OnMouseWheel",1) end
     check(S.offset==3 and pager.next:IsEnabled(),"the wheel leaves offset 3")
     pager.next:Click()
-    check(S.offset==9,"Next from offset 3 goes one page on, clamped to the end (min(3+6,9))")
-    pager.prev:Click()
-    check(S.offset==3 and pager.label:GetText()=="1 of 3","Previous from the end returns by one page")
+    check(S.offset==6 and pager.label:GetText()=="2 of 3","Next from offset 3 (page 1) goes to page 2")
+    pager.next:Click(); pager.prev:Click()
+    check(S.offset==6 and pager.label:GetText()=="2 of 3","Previous from the end returns by one page")
     S.offset=6; S.Refresh()
     check(pager.label:GetText()=="2 of 3","a middle offset reads the middle page")
     S.offset=3; S.Refresh()
     pager.prev:Click()
-    check(S.offset==0,"Previous never goes below the top (max(0,3-6))")
+    check(S.offset==0 and pager.label:GetText()=="1 of 3","Previous from page 1 never goes below the top")
     check(select(3,pager.prev:GetPoint())==8 and select(3,pager.next:GetPoint())==8,"the pager sits 8 px above the bottom")
     S.scrim:Show(); pager.next:Click(); S.scrim:Hide()
     check(S.offset==0,"a blocked pager click does nothing")
+end
+-- Round trip 1 -> 2 -> 3 -> 2 -> 1, a wheel row then Next, and a 45-friend last page, both languages.
+for _,french in ipairs({false,true}) do
+    local tag=french and "FR " or "EN "
+    local function pg(n,z) return (french and "%d sur %d" or "%d of %d"):format(n,z) end
+    local _,s,_,S,A=start({1280,800},french)
+    local names={}
+    for i=1,15 do names[i]=string.char(64+i).."ria North" end
+    friends(A,names)
+    S.Refresh()
+    local pager=S.pager
+    local trail={pager.label:GetText()}
+    for _,button in ipairs({pager.next,pager.next,pager.prev,pager.prev}) do button:Click(); trail[#trail+1]=pager.label:GetText() end
+    check(table.concat(trail,",")==table.concat({pg(1,3),pg(2,3),pg(3,3),pg(2,3),pg(1,3)},","),tag.."pages read 1,2,3,2,1: "..table.concat(trail,","))
+    s:fire(S.list,"OnMouseWheel",-1)
+    pager.next:Click()
+    check(S.offset==6 and pager.label:GetText()==pg(2,3),tag.."a wheel row then Next reads page 2")
+    local _,_,_,S2,A2=start({1280,800},french)
+    pager=S2.pager
+    local many={}
+    for i=1,45 do many[i]=string.char(65+(i-1)//26)..string.char(97+(i-1)%26).." North" end
+    friends(A2,many)
+    S2.offset=999; S2.Refresh()
+    check(pager.label:GetText()==pg(8,8),tag.."45 friends end on 8 of 8")
+    pager.prev:Click()
+    check(pager.label:GetText()==pg(7,8),tag.."Previous from the last page reads 7: "..pager.label:GetText())
 end
 -- The label fits two-digit pages, in both languages.
 for _,french in ipairs({false,true}) do

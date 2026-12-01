@@ -112,7 +112,7 @@ function S.RosterRowCount()
         at(S.clearSearch,40,rowTop+65)
         at(S.clearFilters,170,rowTop+65)
     end
-    -- Bottom edge of the row area; the pager (32 px, 8 px from the bottom) and the count sit below it.
+    -- Bottom edge of the row area; the pager (24 px, 8 px from the bottom) and the count sit below it.
     S.rowsBottom=S.list:GetHeight()-(P.PagerHeight+16)
     return math.min(#S.rows,math.floor((S.rowsBottom-rowTop)/rowPitch))
 end
