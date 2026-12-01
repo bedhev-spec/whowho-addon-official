@@ -124,8 +124,10 @@ local function renderRecord(record, resetScroll)
         if blacklist and not guild then meta=meta.."  ·  "..L(record.blacklistFaction or "Unknown") end
         d.meta:SetText(blacklist and meta or L("%s  ·  Level %s",rows.ClassName(class),tostring(record.level or "?")))
         d.role:SetText(blacklist and "" or L(roleNames[record.role] or "No role"))
-        local note=record.note and record.note~="" and record.note or L(guild and "No shared note." or "No note")
+        local real=record.note and record.note~=""
+        local note=real and record.note or L(guild and "No shared note." or "No note")
         d.note:SetText(guild and displayText(note) or note)
+        P.SetPaletteText(d.note,guild and not real and C.muted or C.body) -- the placeholder must not read as a note
         if blacklist then
             local reasons=P.manual.reasonText(record.reasonIds)
             if reasons=="" then
