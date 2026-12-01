@@ -92,14 +92,49 @@ do
     party(w,four()); fire()
     check(earned(p),"the full group then earns it")
 end
--- Friend added after the group formed: the next roster read credits it.
+-- Friend added after the group formed: the save re-reads the group at once.
 do
-    local p,A,_,w,_,fire=boot()
+    local p,A,_,w,_,fire,pending=boot()
     for i=1,3 do friend(A,NAMES[i]) end
     party(w,four()); fire()
     check(not earned(p),"one is not a Friend yet")
-    friend(A,NAMES[4]); fire()
-    check(earned(p),"credit on the next roster read")
+    friend(A,NAMES[4])
+    check(earned(p) and pending()==0,"credit when the last Friend is added, no event needed")
+end
+-- The re-read keeps the other guards: ungrouped, in combat and already earned do no work.
+do
+    local p,A,_,w,_,fire,pending,_,s=boot()
+    for i=1,3 do friend(A,NAMES[i]) end
+    local reads=0
+    local identity=A.unitReader.playerIdentity
+    A.unitReader.playerIdentity=function(token,...)
+        if token:match("^party") then reads=reads+1 end
+        return identity(token,...)
+    end
+    friend(A,NAMES[4])
+    check(reads==0 and not earned(p),"not grouped: a save reads no member")
+    party(w,four()); w.combat=true
+    A.save(nil,"friend","Spare North","n",nil)
+    check(reads==0 and not earned(p),"in combat: a save reads no member")
+    w.combat=false; s:event("PLAYER_REGEN_ENABLED")
+    check(earned(p),"combat end credits it once")
+    reads=0
+    A.save(nil,"friend","Other North","n",nil)
+    check(reads==0,"already earned: a save reads no member")
+end
+-- A save while a name is unloaded retires the older retry, so the unlock happens once.
+do
+    local p,A,_,w,got,fire,pending,run=boot()
+    for i=1,3 do friend(A,NAMES[i]) end
+    party(w,four()); w.units.party4.name="Unknown"
+    fire()
+    check(pending()==1,"a retry is armed")
+    w.units.party4.name=NAMES[4]
+    friend(A,NAMES[4])
+    check(earned(p),"the save credits it")
+    local n=#got
+    run()
+    check(#got==n and pending()==0,"the older retry is inert")
 end
 -- A raid of exactly 5 counts, with the player among the tokens; 4 or 6 do not.
 do
@@ -170,6 +205,31 @@ do
     party(w,{NAMES[1],NAMES[2],NAMES[3]}); w.units.party4=nil
     run()
     check(not earned(p) and pending()==0,"a group that shrank earns nothing and stops retrying")
+end
+-- A late name load fires UNIT_NAME_UPDATE: it re-reads only while a read is waiting on names.
+do
+    local p,A,_,w,_,fire,pending,run,s=boot()
+    for i=1,4 do friend(A,NAMES[i]) end
+    party(w,four())
+    s:event("UNIT_NAME_UPDATE","target")
+    check(not earned(p),"no group read waits: a name event does nothing")
+    w.units.party4.name="Unknown"
+    fire(); run(); run()
+    check(not earned(p) and pending()==0,"retries spent")
+    s:event("UNIT_NAME_UPDATE","party4")
+    check(not earned(p) and pending()==0,"still unloaded: no credit and no new timer")
+    w.units.party4.name=NAMES[4]
+    s:event("UNIT_NAME_UPDATE","party4")
+    check(earned(p),"the late name credits it without a roster event")
+end
+do
+    local p,A,_,w,_,fire,pending,_,s=boot()
+    for i=1,4 do friend(A,NAMES[i]) end
+    party(w,{NAMES[1],NAMES[2],NAMES[3],"Zed North"})
+    fire()
+    w.units.party4.name=NAMES[4]
+    s:event("UNIT_NAME_UPDATE","party4")
+    check(not earned(p),"a settled read (not Friends) is not re-read on a name event")
 end
 -- Unreadable identity retries; a restricted unit is never read for credit.
 do

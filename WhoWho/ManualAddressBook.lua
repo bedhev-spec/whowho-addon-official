@@ -144,6 +144,8 @@ local function publish(candidate, metadataOnly)
     A.store = candidate
     WhowhoAddressBookDB = candidate.export()
     report({kind="roster", region=A.region, store=candidate})
+    -- The group may now be all Friends.
+    if A.friendGroup then pcall(A.friendGroup.recheck) end
     refresh(nil, metadataOnly)
 end
 local function publishObservation(record, validate, update, commitSession)
