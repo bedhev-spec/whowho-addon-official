@@ -477,4 +477,25 @@ do
     check(S.achievements.count:GetText()=="4 of 33 earned","unreadable rows still count as earned, got "..S.achievements.count:GetText())
 end
 
+-- A hidden row is skipped like a pending one: not shown, not counted, its earned state ignored.
+-- The function is read on every Refresh; without it nothing changes.
+do
+    local p,_,_,S=boot()
+    S.nav.achievements:Click()
+    local pane=S.achievements
+    local bands,rows=parts(pane)
+    local thanks=rowOf(rows,"whowho.thanks")
+    check(thanks:IsShown() and bands[1].count:GetText()=="1 of 4 earned" and pane.count:GetText()=="1 of 33 earned","no hidden function: unchanged")
+    p.Achievements.hidden=function(id) return id=="whowho.thanks" end
+    pane:Refresh()
+    check(p.Achievements.state("whowho.thanks")=="earned","the hidden id is still earned")
+    check(not thanks:IsShown(),"the hidden row is not shown")
+    check(bands[1].count:GetText()=="0 of 3 earned","the section count drops the hidden row, got "..bands[1].count:GetText())
+    check(pane.count:GetText()=="0 of 32 earned","the title total drops the hidden row, got "..pane.count:GetText())
+    check(rowOf(rows,"friend.tank"):IsShown(),"other rows stay shown")
+    p.Achievements.hidden=function() return false end
+    pane:Refresh()
+    check(thanks:IsShown() and pane.count:GetText()=="1 of 33 earned","the row returns when no longer hidden")
+end
+
 print(("RESULT achievement-pane %d passed"):format(count))

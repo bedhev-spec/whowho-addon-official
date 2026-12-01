@@ -178,7 +178,12 @@ function P.CreateAchievementPane(parent)
     local width,folded=0,{} -- folds last for the session only
     local arrange
     -- A pending row waits on a signal: it is neither built nor counted; placeholders never count.
-    local groups,total={},0
+    local groups={}
+    -- A hidden row (never earnable for this player) is skipped like a pending one; read on each paint.
+    local function isHidden(id)
+        local hidden=P.Achievements and P.Achievements.hidden
+        return hidden~=nil and hidden(id)==true
+    end
     for _,section in ipairs(sections) do
         local key,name=section[1],section[2]
         local group={key=key,rows={}}
@@ -192,7 +197,6 @@ function P.CreateAchievementPane(parent)
                 group.rows[#group.rows+1]=createRow(content,entry)
             end
         end
-        total=total+#group.rows
         groups[#groups+1]=group
     end
     local soon=createBand(content,"Coming soon")
@@ -208,8 +212,9 @@ function P.CreateAchievementPane(parent)
             P.SetGlyph(group.band.chevron,open and "chevronDown" or "chevronRight",C.muted)
             y=y+P.SectionBandHeight
             for _,row in ipairs(group.rows) do
-                row:SetShown(open)
-                if open then K.position(row,inset,y); layoutRow(row,contentWidth); y=y+rowHeight end
+                local shown=open and not row.skipped
+                row:SetShown(shown)
+                if shown then K.position(row,inset,y); layoutRow(row,contentWidth); y=y+rowHeight end
             end
             group.note:SetShown(open)
             if open then K.position(group.note,inset,y); layoutNote(group.note,contentWidth); y=y+rowHeight end
@@ -223,14 +228,18 @@ function P.CreateAchievementPane(parent)
 
     -- Repaints from the engine; step 16 calls it on an unlock.
     local function paint()
-        local earned=0
+        local earned,total=0,0
         for _,group in ipairs(groups) do
-            local done=0
+            local done,n=0,0
             for _,row in ipairs(group.rows) do
-                if paintRow(row) then done=done+1 end
+                row.skipped=isHidden(row.entry.id)
+                if not row.skipped then
+                    n=n+1
+                    if paintRow(row) then done=done+1 end
+                end
             end
-            setBandCount(group.band,L("%d of %d earned",done,#group.rows))
-            earned=earned+done
+            setBandCount(group.band,L("%d of %d earned",done,n))
+            earned=earned+done; total=total+n
         end
         count:SetText(L("%d of %d earned",earned,total))
     end
