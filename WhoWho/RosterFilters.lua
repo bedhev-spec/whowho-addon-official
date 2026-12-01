@@ -149,4 +149,5 @@ function P.CreateRosterFilters(list,S)
         S.resetFacets:SetFrameLevel(S.filterMenu:GetFrameLevel())
     end
     S.clearFilters=P.Button(list,L("Clear filters"),148,30,function() clearFilters() end); S.clearFilters:SetPoint("TOPLEFT",170,-205)
+    P.RoundButton(S.clearFilters); P.FitButton(S.clearFilters,0)
 end
