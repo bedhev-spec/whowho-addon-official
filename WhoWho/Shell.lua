@@ -320,6 +320,28 @@ function S.RefreshFriends()
     if not S.window or S.section~="friend" then return end
     if S.window:IsVisible() then S.Refresh() else friendsChangedWhileHidden=true end
 end
+-- "Today"/"Yesterday" go stale at local midnight: while shown, one timer per day repaints the detail.
+-- shortcut: DST days of 23 or 25 hours land the timer an hour off; the next show or repaint corrects it.
+local midnightGeneration=0
+local function watchMidnight(w)
+    local function arm()
+        midnightGeneration=midnightGeneration+1
+        local mine=midnightGeneration
+        local nr=P.manual.nativeRead
+        local newTimer=nr.member(C_Timer,"NewTimer")
+        local now=P.manual.encounterLedger.now()
+        local t=now and nr.read(date,"*t",now)
+        if type(newTimer)~="function" or type(t)~="table" or type(t.hour)~="number" or type(t.min)~="number" or type(t.sec)~="number" then return end
+        local wait=86400-(t.hour*3600+t.min*60+t.sec)+1
+        pcall(newTimer,wait,function()
+            if mine~=midnightGeneration then return end
+            renderRecord(S.selected,false); S.ArrangeRecordText()
+            arm()
+        end)
+    end
+    w:HookScript("OnShow",arm)
+    w:HookScript("OnHide",function() midnightGeneration=midnightGeneration+1 end)
+end
 local function refreshAgedRecords()
     if P.manual.refreshSightingAge() then
         S.RefreshFriends()
@@ -623,6 +645,7 @@ local function createBatchRefreshControls(w,list)
             if needsVisibleLayout or friendsChangedWhileHidden then S.Refresh() end
         end)
         w:HookScript("OnHide",S.UpdateBatchRefresh)
+        watchMidnight(w)
     end
     S.refreshButton.iconOnly=true; S.refreshButton.label:Hide()
     P.ButtonIcon(S.refreshButton,"refreshAll",22)
