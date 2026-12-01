@@ -212,6 +212,7 @@ function P.CreateSettings(window,S)
             syncBannerButton()
             if pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
             if pane.RefreshAlerts then pane:RefreshAlerts() end
+            pane:RefreshSummary()
         end)
         ui.colorsTitle=label("Colors","body",C.body,general)
         S.interfaceColorChoices={}
@@ -286,7 +287,27 @@ function P.CreateSettings(window,S)
     -- Right-hand pane, as wide as the roster detail pane; none in compact.
     local side=sidePane(pane)
     local sideAlerts=side:Section("alerts","Alert preview")
+    local sideFriends=side:Section("friends","Friends",nil,P.RosterModel.presenceChoices)
+    local sideGeneral=side:Section("general","WhoWho",L("Version %s",P.version),{"Friends","Blacklist","Guild Blacklist"})
+    local pageCounts={"friend","blacklist","guildBlacklist"}
     pane.side=side
+
+    -- Recounts the shown tab; the Friends and Blacklist totals are the page headers' own.
+    function pane:RefreshSummary()
+        if not side:IsVisible() then return end
+        if selected=="friends" then
+            local totals={}
+            for _,record in ipairs(S.records) do
+                if record.membership=="friend" then
+                    local _,caption=P.RosterModel.Presence(record)
+                    totals[caption]=(totals[caption] or 0)+1
+                end
+            end
+            for i,caption in ipairs(P.RosterModel.presenceChoices) do sideFriends.rows[i].value:SetText(tostring(totals[caption] or 0)) end
+        elseif selected=="general" then
+            for i,section in ipairs(pageCounts) do sideGeneral.rows[i].value:SetText(tostring(S.PageCount(section) or "—")) end
+        end
+    end
 
     -- Shows the pane and the tab's section; the banner sample lives in the pane when there is one.
     local function syncSide()
@@ -296,7 +317,7 @@ function P.CreateSettings(window,S)
         alertsUi.preview:SetShown(not on)
         alertsUi.sample:SetParent(on and sideAlerts or alertsUi.preview)
     end
-    onSelect=syncSide
+    onSelect=function() syncSide(); pane:RefreshSummary() end
 
     -- Re-reads the sample name, then re-sizes through the usual layout.
     function pane:RefreshAlerts()
@@ -357,7 +378,7 @@ function P.CreateSettings(window,S)
         for _,row in ipairs(ui.rows) do y=arrangeToggle(x,content,row,y)+4 end
     end
 
-    local function arrangeGeneral(ui,x,content,right,width,groupY,viewHeight)
+    local function arrangeGeneral(ui,x,content,right,width,groupY,viewHeight,inPane)
         local windowY=groupY-contentTop
         local layout=generalRow
         if content<450 then
@@ -392,7 +413,8 @@ function P.CreateSettings(window,S)
         placeBand(ui.muteTitle,x,muteY,content)
         local y=muteY+layout.titleGap
         for _,row in ipairs(ui.muteRows) do y=arrangeToggle(x,content,row,y,layout)+layout.rowGap end
-        position(ui.version,x,y+4); y=y+24
+        ui.version:SetShown(not inPane) -- the pane carries it
+        if not inPane then position(ui.version,x,y+4); y=y+24 end
         arrangeScroll(ui.view,ui.content,width,viewHeight,y-layout.rowGap+8)
     end
 
@@ -417,7 +439,7 @@ function P.CreateSettings(window,S)
         local inPane=paneWidth>0
         arrangeAlerts(alertsUi,x,content,right,column,groupY,rowY,viewHeight,inPane)
         arrangeFriends(friendsUi,x,content,groupY,rowY)
-        arrangeGeneral(generalUi,x,content,right,column,groupY,viewHeight)
+        arrangeGeneral(generalUi,x,content,right,column,groupY,viewHeight,inPane)
         if not inPane then return end
         side:ClearAllPoints(); side:SetPoint("TOPRIGHT"); side:SetSize(paneWidth,self:GetHeight()); side:Arrange(paneWidth,self:GetHeight())
         local inner=paneWidth-50

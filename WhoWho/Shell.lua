@@ -106,6 +106,7 @@ function S.RefreshGuildBlacklist()
     if S.editor then S.editor.RefreshGuildShare() end
     if guildPage() and S.window and S.window:IsVisible() then S.Refresh() end
     if S.settings and S.settings.RefreshGuildAvailability then S.settings:RefreshGuildAvailability() end
+    if S.settings and S.window and S.section=="settings" then S.settings:RefreshSummary() end
 end
 local function requestGuildSync()
     local backend=P.GuildBlacklist
@@ -323,7 +324,9 @@ function S.Select(record)
 end
 local friendsChangedWhileHidden=false
 function S.RefreshFriends()
-    if not S.window or S.section~="friend" then return end
+    if not S.window then return end
+    if S.section=="settings" then S.settings:RefreshSummary() end
+    if S.section~="friend" then return end
     if S.window:IsVisible() then S.Refresh() else friendsChangedWhileHidden=true end
 end
 -- "Today"/"Yesterday" go stale at local midnight: while shown, one timer per day repaints the detail.
@@ -529,6 +532,7 @@ function S.Refresh(resetSelectionScroll)
     S.sortButton.label:SetText(L(S.sortByName and "Character · A–Z" or "Character · Z–A"))
     paintNav()
     if S.editor then S.editor.RefreshNameColor() end
+    if S.section=="settings" then S.settings:RefreshSummary() end
 end
 function S.SetSection(section)
     if S.scrim and S.scrim:IsShown() then return end
