@@ -50,6 +50,9 @@ for _,language in ipairs({"enUS","frFR"}) do
     if language=="enUS" then check(a:GetHeight()>48,"two-line compact Achievements button is tall enough for the icon and label")
     else check(a:GetHeight()==S.nav.encounters:GetHeight(),"one-line compact Achievements button keeps the standard height") end
     checkPitch(S,4,language.." compact")
+    -- Two-line compact captions never drop below the 60 px minimum.
+    check(g:GetHeight()>=60,language.." two-line Guild Blacklist button is at least 60 px high")
+    if language=="enUS" then check(a:GetHeight()>=60,"two-line Achievements button is at least 60 px high") end
     for _,key in ipairs({"guildBlacklist","achievements"}) do
         check(S.nav[key].label:GetWidth()==72,language.." compact "..key.." label is 72 wide")
     end
