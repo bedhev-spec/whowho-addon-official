@@ -71,9 +71,10 @@ for _,french in ipairs({false,true}) do
         and select(2,search.icon:GetPoint())==10 and select(2,F.searchIcon:GetPoint())==10,tag.." the magnifier is 20 px, 10 px in")
     local a,b=search.SetTextInsetsArgs,F.searchBox.SetTextInsetsArgs
     check(a[1]==36 and a[1]==b[1] and a[3]==b[3] and a[4]==b[4],tag.." text insets leave room for the magnifier like Friends")
-    check(search.hint:GetText()==c.p.L("Search encounters") and search.hint:IsShown()
+    local text="Search encounters"
+    check(french==(search.hint:GetText()=="Chercher une rencontre") and search.hint:GetText()==(french and "Chercher une rencontre" or text) and search.hint:IsShown()
         and select(2,search.hint:GetPoint())==select(2,F.searchLabel:GetPoint()) and select(3,search.hint:GetPoint())==select(3,F.searchLabel:GetPoint()),
-        tag.." the placeholder reads "..c.p.L("Search encounters").." at the Friends offset")
+        tag.." the placeholder reads "..search.hint:GetText().." at the Friends offset")
     c.s:fire(search,"OnEditFocusGained")
     check(not search.hint:IsShown(),tag.." the placeholder hides on focus")
     c.s:fire(search,"OnEditFocusLost")
@@ -85,6 +86,51 @@ for _,french in ipairs({false,true}) do
         tag.." the empty text sits 40 px in and 25 px under the list top, as in Friends")
     check(empty.fontStyle and friendEmpty.fontStyle and empty.fontStyle[2]==friendEmpty.fontStyle[2],tag.." the empty text has the Friends body size")
     check(empty:GetWidth()==pane:GetWidth()-48-math.min(385,math.floor(pane:GetWidth()*.38))-16-32,tag.." the empty text wraps 40 px in from the list edges")
+end
+
+-- Typing and focus drive the placeholder; Encounters also filters, Escape clears it.
+for _,french in ipairs({false,true}) do
+    local c=world({"Aria Stone","Bram Stone"},{30,100})
+    if french then
+        c.e.GetLocale=function() return "frFR" end
+        c.p.InitLanguage()
+    end
+    c.e.UIParent:SetSize(1280,800)
+    c.open()
+    c.p.Shell.Layout()
+    local F=c.p.Shell
+    local tag=french and "FR" or "EN"
+    local function shown(name)
+        return c.find(function(f) return f.kind=="FontString" and f:GetText()==name and f:IsVisible() end)~=nil
+    end
+    local search=assert(c.find(function(f) return f.kind=="EditBox" end))
+    check(shown("Aria Stone") and shown("Bram Stone"),tag.." both encounters list before filtering")
+    search:SetFocus()
+    check(not search.hint:IsShown(),tag.." Encounters: focus hides the placeholder")
+    search:SetText("bram")
+    check(not search.hint:IsShown() and shown("Bram Stone") and not shown("Aria Stone"),tag.." Encounters: typing hides the placeholder and filters")
+    search:SetText("")
+    check(search:HasFocus() and not search.hint:IsShown() and shown("Aria Stone"),tag.." Encounters: clearing text while focused keeps the placeholder hidden")
+    search:ClearFocus()
+    check(search.hint:IsShown(),tag.." Encounters: losing focus with empty text shows the placeholder")
+    search:ClearFocus(); search:SetText("x")
+    check(not search.hint:IsShown(),tag.." Encounters: typing while unfocused hides the placeholder")
+    search:SetFocus()
+    c.s:fire(search,"OnEscapePressed")
+    check(search:GetText()=="" and not search:HasFocus() and search.hint:IsShown(),tag.." Encounters: Escape clears the text and shows the placeholder")
+
+    local box=F.searchBox
+    box:SetFocus()
+    check(not box.hint:IsShown(),tag.." Friends: focus hides the placeholder")
+    box:SetText("x")
+    check(not box.hint:IsShown() and F.lastQuery=="x",tag.." Friends: typing hides the placeholder and applies the query")
+    box:SetText("")
+    check(box:HasFocus() and not box.hint:IsShown() and F.lastQuery=="",tag.." Friends: clearing text while focused keeps the placeholder hidden")
+    box:ClearFocus()
+    check(box.hint:IsShown(),tag.." Friends: losing focus with empty text shows the placeholder")
+    box:SetText("x"); box:SetFocus(); box:SetText("")
+    c.s:fire(box,"OnEscapePressed")
+    check(not box:HasFocus() and box.hint:IsShown(),tag.." Friends: Escape unfocuses and shows the placeholder")
 end
 
 -- Column order, relative last seen, zone, right-aligned count; English and French.
