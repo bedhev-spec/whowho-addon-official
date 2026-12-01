@@ -314,10 +314,10 @@ do
         {"Aria Stone","Bram Stone","Cora Stone","Dara Stone","Eli Stone","Fay Stone","Gus Stone","Hana Stone","Ivo Stone"},
         {100,200,300,400,500,600,700,800,900})
     local pane=c.open()
-    pane:SetSize(1040,574); pane:Arrange(1040)
+    pane:SetSize(1040,608); pane:Arrange(1040)
     local prev=c.button(c.p.L("Previous"))
     check(prev:GetHeight()==32,"pager buttons are 32 px high")
-    -- 574 - 16 - 32 - 8 - 150 = 368 px of rows, 50 px each.
+    -- 608 - 16 - 32 - 8 - 178 = 374 px of rows, 50 px each.
     check(#c.rows()==7,"encounter page holds 7 rows above the 32 px pager, got "..#c.rows())
 end
 
