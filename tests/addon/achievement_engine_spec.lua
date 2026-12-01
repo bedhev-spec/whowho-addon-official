@@ -58,7 +58,7 @@ do
 end
 
 -- Once rules, end to end: the matching kind earns its row only, once.
-local KIND={["whowho.thanks"]="load",["whowho.test-banner"]="testBanner",["whowho.test-sound"]="testSound",
+local KIND={["whowho.test-banner"]="testBanner",["whowho.test-sound"]="testSound",
     ["whowho.true-colors"]="palette",["blacklist.forgive"]="blacklistRemoved"}
 do
     local _,E,saved,ctl,_,got=boot()
@@ -72,7 +72,12 @@ do
         check(#got==before+1 and saved.regions[3].earned[id].at==t,"duplicate "..kind.." changes nothing")
         check(E.state(id)=="earned","state of "..id)
     end
-    check(#got==5,"five once rows, five emits")
+    -- load is shared by two rows: A New Chapter for everyone, Thanks for a veteran.
+    local before=#got
+    E.report(fact("load"))
+    check(#got==before+2 and got[before+1]=="whowho.new-chapter" and got[before+2]=="whowho.thanks","load earns both rows")
+    check(E.state("whowho.new-chapter")=="earned" and E.state("whowho.thanks")=="earned","state of both load rows")
+    check(#got==6,"six once rows, six emits")
     check(next(saved.regions[3].keys)==nil,"target 1 saves no key set")
 end
 
@@ -197,7 +202,7 @@ do
     listen(E,got)
     friend(store,{role="TANK",class="MAGE"}); blocked(store)
     E.reportAll({fact("testSound"),fact("roster",{store=store}),fact("load")})
-    check(list(got)=="whowho.test-sound,class.mage,friend.hello-stranger,friend.tank,blacklist.taking-names,whowho.thanks",
+    check(list(got)=="whowho.test-sound,class.mage,friend.hello-stranger,friend.tank,blacklist.taking-names,whowho.new-chapter,whowho.thanks",
         "report order across facts, catalog order within one, got "..list(got))
 end
 
@@ -208,7 +213,7 @@ do
     E.listen(function(id)
         depth=depth+1; deepest=math.max(deepest,depth)
         got[#got+1]=id
-        if id=="whowho.thanks" then
+        if id=="whowho.new-chapter" then
             E.report(fact("testBanner"))
             check(saved.regions[3].earned["whowho.test-banner"]~=nil,"the nested report applied at once")
             check(#got==1,"the nested report did not emit inside the listener")
@@ -216,10 +221,10 @@ do
         depth=depth-1
     end)
     E.reportAll({fact("load"),fact("testSound")})
-    check(list(got)=="whowho.thanks,whowho.test-sound,whowho.test-banner","nested ids follow the current ones, got "..list(got))
+    check(list(got)=="whowho.new-chapter,whowho.thanks,whowho.test-sound,whowho.test-banner","nested ids follow the current ones, got "..list(got))
     check(deepest==1,"the listener is never nested")
     E.report(fact("palette"))
-    check(#got==4,"the engine keeps working")
+    check(#got==5,"the engine keeps working")
 end
 
 -- listen and init are refused while the emit loop runs; the loop goes on with the same listener.
@@ -233,8 +238,8 @@ do
         refused[#refused+1]=E.init{saved=passed,region=3,regionNow=function() return 3 end,now=function() return 1 end}
     end)
     E.reportAll({fact("load"),fact("testSound")})
-    check(list(got)=="whowho.thanks,whowho.test-sound","the running loop delivers every id to its own listener")
-    check(#refused==4 and refused[1]==false and refused[3]==false,"listen is refused from the listener")
+    check(list(got)=="whowho.new-chapter,whowho.thanks,whowho.test-sound","the running loop delivers every id to its own listener")
+    check(#refused==6 and refused[1]==false and refused[3]==false,"listen is refused from the listener")
     check(refused[2]==passed and refused[4]==passed,"init from the listener gives back the table it was passed, never false")
     check(next(passed.regions)==nil and passed.version==1,"the table passed to a refused init is untouched")
     E.report(fact("palette"))
@@ -252,7 +257,7 @@ do
         bare[#bare+1]={pcall(E.init,5)}
     end)
     E.report(fact("load"))
-    check(#bare==2 and bare[1][1]==true and bare[1][2]==nil and bare[2][1]==true and bare[2][2]==nil,
+    check(#bare==4 and bare[1][1]==true and bare[1][2]==nil and bare[2][1]==true and bare[2][2]==nil and bare[3][1]==true and bare[4][2]==nil,
         "a refused init without options returns nil and does not throw")
 end
 
@@ -284,7 +289,7 @@ do
     listen(E,got)
     check(E.listen("x")==false and E.listen(nil)==false and E.listen({})==false,"listen refuses a non-function")
     E.report(fact("load"))
-    check(list(got)=="whowho.thanks","the earlier listener still gets the next id")
+    check(list(got)=="whowho.new-chapter,whowho.thanks","the earlier listener still gets the next id")
 end
 
 -- An init without a usable clock or region read leaves the engine off, whatever the save holds.
@@ -333,7 +338,7 @@ do
     quiet(E.report,nil); quiet(E.report,"x"); quiet(E.report,{}); quiet(E.report,{kind=7}); quiet(E.reportAll,{1,"x",false})
     check(#got==0,"malformed facts earn nothing")
     quiet(E.reportAll,{"x",fact("load")})
-    check(list(got)=="whowho.thanks","one bad fact does not drop the rest")
+    check(list(got)=="whowho.new-chapter,whowho.thanks","one bad fact does not drop the rest")
     -- A fact that throws inside apply (a rule removed under the index) skips only that fact.
     local R0=p.AchievementRules
     local once=R0.rules.once
@@ -353,7 +358,7 @@ do
     Ex.init{saved=saved2,region=3,regionNow=function() if fail then error("region") end return 3 end,now=function() return 5 end}
     listen(Ex,got2)
     quiet(Ex.report,fact("load")); check(#got2==0,"throwing regionNow drops the fact")
-    fail=false; quiet(Ex.report,fact("load")); check(list(got2)=="whowho.thanks","engine works after a throwing regionNow")
+    fail=false; quiet(Ex.report,fact("load")); check(list(got2)=="whowho.new-chapter,whowho.thanks","engine works after a throwing regionNow")
     local failNow=true
     Ex.init{saved=saved2,region=3,regionNow=function() return 3 end,now=function() if failNow then error("now") end return 6 end}
     listen(Ex,got2)
@@ -402,7 +407,7 @@ do
     ctl.region=3; E.report(fact("load",{region=4})); E.report({kind="load"})
     check(#got==0,"fact of another region dropped")
     E.report(fact("load"))
-    check(list(got)=="whowho.thanks","back in region 3 the engine works")
+    check(list(got)=="whowho.new-chapter,whowho.thanks","back in region 3 the engine works")
     for _,bad in ipairs({0,-1,1.5,"3",true,0/0,math.huge}) do
         local _,Eo,so,_,_,go=boot(nil,bad)
         listen(Eo,go)
@@ -456,7 +461,7 @@ do
     local mixed={version=1,regions={[5]="junk"}}
     local _,E,out,_,_,got=boot(mixed)
     listen(E,got); E.report(fact("load"))
-    check(list(got)=="whowho.thanks" and mixed.regions[5]=="junk" and mixed.regions[3]~=nil,"a bad bucket elsewhere does not matter")
+    check(list(got)=="whowho.new-chapter,whowho.thanks" and mixed.regions[5]=="junk" and mixed.regions[3]~=nil,"a bad bucket elsewhere does not matter")
 end
 
 -- Persist before announce, markAnnounced, reload.
@@ -469,7 +474,7 @@ do
         got[#got+1]=id
     end)
     E.reportAll({fact("load"),fact("palette"),fact("testBanner")})
-    check(#atCall==3 and atCall[1] and atCall[2] and atCall[3],"the listener sees the unlock saved with announced=false")
+    check(#atCall==4 and atCall[1] and atCall[2] and atCall[3] and atCall[4],"the listener sees the unlock saved with announced=false")
     check(E.markAnnounced("whowho.thanks")==true and saved.regions[3].earned["whowho.thanks"].announced==true,"markAnnounced persists")
     check(E.markAnnounced("friend.tank")==false and E.markAnnounced("nope")==false,"markAnnounced on an unearned id")
     local plain=function(v,seen)
@@ -488,14 +493,14 @@ do
     local _,E2,out,_,_,got2=boot(copy)
     check(out==copy,"the reloaded table is kept")
     listen(E2,got2)
-    check(list(got2)=="whowho.test-banner,whowho.true-colors","unannounced ids are emitted again in catalog order, the announced one not, got "..list(got2))
+    check(list(got2)=="whowho.new-chapter,whowho.test-banner,whowho.true-colors","unannounced ids are emitted again in catalog order, the announced one not, got "..list(got2))
     check(E2.state("whowho.thanks")=="earned" and select(2,E2.state("whowho.thanks"))==1000,"state keeps the unlock time")
     E2.reportAll({fact("load"),fact("palette"),fact("testBanner")})
-    check(#got2==2,"the same facts after a reload emit nothing new")
-    E2.markAnnounced("whowho.test-banner"); E2.markAnnounced("whowho.true-colors")
+    check(#got2==3,"the same facts after a reload emit nothing new")
+    E2.markAnnounced("whowho.new-chapter"); E2.markAnnounced("whowho.test-banner"); E2.markAnnounced("whowho.true-colors")
     local _,E3,_,_,_,got3=boot(spare)
     listen(E3,got3)
-    check(#got3==2,"a copy taken before the marks still replays them")
+    check(#got3==3,"a copy taken before the marks still replays them")
     local _,E4,_,_,_,got4=boot(deepCopy(copy))
     listen(E4,got4)
     check(#got4==0,"after the marks nothing is emitted on reload")
@@ -507,13 +512,13 @@ do
     E.reportAll({fact("palette"),fact("load"),fact("testBanner")})
     check(#got==0,"no listener: nothing delivered")
     listen(E,got)
-    check(list(got)=="whowho.thanks,whowho.test-banner,whowho.true-colors","late listener: each id once, catalog order, got "..list(got))
+    check(list(got)=="whowho.new-chapter,whowho.thanks,whowho.test-banner,whowho.true-colors","late listener: each id once, catalog order, got "..list(got))
     E.report(fact("load")); E.report(fact("palette"))
-    check(#got==3,"nothing arrives twice")
+    check(#got==4,"nothing arrives twice")
     local again={}
     listen(E,again)
-    check(#again==3,"a second listener replays the unannounced ids in its turn")
-    E.markAnnounced("whowho.thanks")
+    check(#again==4,"a second listener replays the unannounced ids in its turn")
+    E.markAnnounced("whowho.thanks"); E.markAnnounced("whowho.new-chapter")
     local third={}
     listen(E,third)
     check(list(third)=="whowho.test-banner,whowho.true-colors","announced ids are not replayed")
@@ -529,7 +534,7 @@ do
     listen(E,got)
     friend(store,{role="TANK",class="MAGE"})
     E.reportAll({fact("load"),fact("roster",{store=store})})
-    check(list(got)=="class.mage,friend.tank","the blocked ids are skipped and the others earn, got "..list(got))
+    check(list(got)=="whowho.new-chapter,class.mage,friend.tank","the blocked ids are skipped and the others earn, got "..list(got))
     check(saved.regions[3].earned["whowho.thanks"]==true and saved.regions[3].earned["friend.hello-stranger"]=="x","the unreadable rows are kept")
     local s,at=E.state("whowho.thanks")
     check(s=="earned" and at==nil and not E.markAnnounced("whowho.thanks"),"an unreadable row is earned, without a time, and cannot be marked")
@@ -555,7 +560,7 @@ do
     local P0,E,saved,_,_,got=boot(nil,nil,false)
     listen(E,got)
     E.report(fact("load"))
-    check(list(got)=="" and (saved.regions[3]==nil or saved.regions[3].earned["whowho.thanks"]==nil),"a non-veteran earns no Thanks")
+    check(list(got)=="whowho.new-chapter" and saved.regions[3].earned["whowho.thanks"]==nil,"a non-veteran earns A New Chapter, not Thanks")
     check(saved.veteran==false and E.hidden("whowho.thanks")==true and E.state("whowho.thanks")=="locked","flag false, row hidden, locked")
     check(E.hidden("whowho.test-banner")==false and E.hidden("no.such.id")==false,"other rows and unknown ids are not hidden")
     local visible=0
@@ -564,12 +569,12 @@ do
     local _,Ev,sv,_,_,gv=boot(nil,nil,true)
     listen(Ev,gv)
     Ev.report(fact("load"))
-    check(list(gv)=="whowho.thanks" and sv.veteran==true and Ev.hidden("whowho.thanks")==false,"a veteran earns Thanks")
+    check(list(gv)=="whowho.new-chapter,whowho.thanks" and sv.veteran==true and Ev.hidden("whowho.thanks")==false,"a veteran earns Thanks")
     -- The first guess stands: a later boot that would guess otherwise changes nothing.
     local _,E2,_,_,_,g2=boot(saved,nil,true)
     listen(E2,g2)
     E2.report(fact("load"))
-    check(list(g2)=="" and saved.veteran==false and E2.hidden("whowho.thanks"),"a recorded false flag is not re-guessed")
+    check(list(g2)=="whowho.new-chapter" and saved.regions[3].earned["whowho.thanks"]==nil and saved.veteran==false and E2.hidden("whowho.thanks"),"a recorded false flag is not re-guessed")
     local _,E3,s3=boot(sv,nil,false)
     E3.report(fact("load"))
     check(s3.veteran==true and not E3.hidden("whowho.thanks") and E3.state("whowho.thanks")=="earned","a recorded true flag stays")

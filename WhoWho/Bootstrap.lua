@@ -137,7 +137,8 @@ function P.Init()
     local skipDeleteConfirmation=old.skipDeleteConfirmation==true
     local position=old.position
     if type(position)~="table" or not points[position.point] or not points[position.relativePoint] or not finite(position.x) or not finite(position.y) then position=nil end
-    WhowhoPreviewDB={scale=scale,minimapAngle=angle,position=position}; P.db=WhowhoPreviewDB
+    -- lastVersion: for upgrade detection later; nothing reads it yet.
+    WhowhoPreviewDB={scale=scale,minimapAngle=angle,position=position,lastVersion=P.version}; P.db=WhowhoPreviewDB
     P.SetInterfaceColor(old.interfaceColor)
     P.InitLanguage()
     P.BlacklistBanner.setOpacity(old.bannerOpacity)

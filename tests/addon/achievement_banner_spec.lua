@@ -33,7 +33,7 @@ local function login(o)
     if o.loggedIn then e.IsLoggedIn=function() return true end end
     if o.env then o.env(e) end
     -- Default save: a veteran who already saw A New Chapter, so Thanks is the first award.
-    e.WhowhoAchievementDB=o.ach or {version=1,veteran=true,regions={}}
+    e.WhowhoAchievementDB=o.ach or {version=1,veteran=true,regions={[3]={earned={["whowho.new-chapter"]={at=1,announced=true}},keys={}}}}
     s:event("ADDON_LOADED","WhoWho")
     -- Runs timers due within dt, oldest first, at their own time.
     function rig.advance(dt)
@@ -91,6 +91,15 @@ do
     check(f.width==400 and f.medallion.width==68 and f.medallion.height==68,"400 wide with a 68 px medallion")
     local point,anchor,relative,x,y=f:GetPoint()
     check(point=="TOP" and anchor==r.e.UIParent and relative=="TOP" and x==0 and y==-96,"top center, 12% of the screen height down")
+end
+
+-- A save from before A New Chapter gets it on its next load, through the normal banner.
+do
+    local r=login{ach={version=1,veteran=true,regions={[3]={earned={[THANKS]={at=5,announced=true}},keys={}}}}}
+    check(r.announced("whowho.new-chapter")==false and r.frame()==nil,"waits for the world, unannounced")
+    r.enter()
+    check(r.title()=="A New Chapter" and r.announced("whowho.new-chapter")==true,"shown and announced like any award")
+    check(r.frame().rule:GetText()=="Use WhoWho 1.0." and r.frame().medallion.texture=="Interface\\AddOns\\WhoWho\\Media\\Achievement-general-whowho-1-0.tga","1.0 rule line and art")
 end
 
 -- Timing: 3 s per banner, 30 s gap, in unlock order; a duplicate id queues once.

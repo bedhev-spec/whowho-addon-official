@@ -10,7 +10,7 @@ local function check(cond,msg)
 end
 
 local FROZEN={
-    "whowho.thanks","whowho.test-banner","whowho.test-sound","whowho.true-colors",
+    "whowho.new-chapter","whowho.thanks","whowho.test-banner","whowho.test-sound","whowho.true-colors",
     "class.mage","class.paladin","class.rogue","class.shaman","class.priest","class.warrior",
     "class.druid","class.warlock","class.hunter","class.reunion",
     "friend.hello-stranger","friend.small-world","friend.fellowship","friend.booked-solid",
@@ -21,10 +21,10 @@ local FROZEN={
 }
 local PENDING={["blacklist.nothing-personal"]=true}
 
-check(#FROZEN==34 and #C.list==34,"34 rows")
+check(#FROZEN==35 and #C.list==35,"35 rows")
 local lookups=0
 for _,row in pairs(C.byId) do lookups=lookups+1; check(C.byId[row.id]==row,"by-id lookup returns the row") end
-check(lookups==34,"by-id lookup has no extra or missing rows")
+check(lookups==35,"by-id lookup has no extra or missing rows")
 for i,id in ipairs(FROZEN) do
     check(C.list[i].id==id,"id "..i.." is "..id.." not "..tostring(C.list[i].id))
     check(C.byId[id]==C.list[i],"lookup of "..id)
@@ -37,7 +37,7 @@ for i,row in ipairs(C.list) do
     check(SECTION[id:match("^(%a+)%.")]==row.section,id.." section")
     check(type(row.target)=="number" and row.target%1==0,id.." target is an integer")
     check(row.target>=1,id.." target at least 1")
-    check(type(row.art)=="string" and row.art:match("^[a-z]+/[a-z-]+$"),id.." art path")
+    check(type(row.art)=="string" and row.art:match("^[a-z]+/[a-z0-9-]+$"),id.." art path")
     check(type(row.title)=="string" and row.title~="" and not texts[row.title],id.." unique title")
     check(type(row.line)=="string" and row.line~="" and not lines[row.line],id.." unique rule line")
     texts[row.title],lines[row.line]=true,true
@@ -69,7 +69,7 @@ local TARGET={["class.reunion"]=9,["friend.booked-solid"]=25,["friend.trinity"]=
 for id,target in pairs(TARGET) do check(C.byId[id].target==target,id.." target "..target) end
 
 -- Arguments: once rows pick distinct fact kinds, class and role rows name real tokens, scopes are personal or guild.
-local KIND={["whowho.thanks"]="load",["whowho.test-banner"]="testBanner",["whowho.test-sound"]="testSound",
+local KIND={["whowho.new-chapter"]="load",["whowho.thanks"]="load",["whowho.test-banner"]="testBanner",["whowho.test-sound"]="testSound",
     ["whowho.true-colors"]="palette",["blacklist.forgive"]="blacklistRemoved"}
 for id,kind in pairs(KIND) do
     check(C.byId[id].rule=="once" and C.byId[id].arg==kind,id.." listens to "..kind)
@@ -103,6 +103,9 @@ check(C.byId["blacklist.everywhere"].line=="See, target or hover blacklisted pla
 check(C.byId["blacklist.most-wanted"].line=="See, target or hover Guild Blacklist players in 5 different zones."
     and L[C.byId["blacklist.most-wanted"].line]=="Voir, cibler ou survoler des joueurs de la Liste noire de guilde dans 5 zones différentes.","most wanted line")
 check(C.byId["whowho.thanks"].line=="Used WhoWho before 1.0." and L["Used WhoWho before 1.0."]=="Avoir utilisé WhoWho avant la 1.0." and C.byId["whowho.thanks"].veteran==true,"thanks is a veteran row, no Ledger")
+check(C.byId["whowho.new-chapter"].line=="Use WhoWho 1.0." and C.byId["whowho.new-chapter"].art=="general/whowho-1-0"
+    and L["A New Chapter"]=="Un nouveau chapitre" and L["Use WhoWho 1.0."]=="Utiliser WhoWho 1.0."
+    and not C.byId["whowho.new-chapter"].veteran and C.list[1]==C.byId["whowho.new-chapter"],"A New Chapter: first, for everyone, 1.0 line")
 check(L["Most Wanted"]=="Avis de recherche" and L["The Guild Remembers"]=="La guilde n’oublie pas","guild titles")
 
 print(string.format("RESULT achievement-catalog %d passed 0 failed",count))
