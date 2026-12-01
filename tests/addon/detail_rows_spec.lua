@@ -179,6 +179,16 @@ for _,locale in ipairs({"enUS","frFR"}) do
         -- A one-reason entry shows exactly one chip.
         for _,item in ipairs(S.filtered) do if item.fullName=="Villain Kin" then S.Select(item) end end
         check(#chipsShown(S)==1,locale.." a one-reason entry shows one chip")
+        -- Invalid or missing reasons after a chip entry: no stale chips, plain text view with the hint.
+        for _,case in ipairs({{"Bad Kin",{"nope"},"Edit to choose a valid reason."},{"Nil Kin",nil,"No reason recorded. Edit to choose one."}}) do
+            assert(A.save(nil,"blacklist",case[1],"",nil,{"other"}))
+            for _,record in ipairs(A.records) do if record.fullName==case[1] then record.reasonIds=case[2] end end
+            S.Refresh()
+            for _,item in ipairs(S.filtered) do if item.fullName=="Chip Kin" then S.Select(item) end end
+            check(#chipsShown(S)==8,locale.." "..case[1].." setup shows chips first")
+            for _,item in ipairs(S.filtered) do if item.fullName==case[1] then S.Select(item) end end
+            check(#chipsShown(S)==0 and d.reasonView:IsShown() and d.reasons:GetText()==p.L(case[3]),locale.." "..case[1].." shows the hint, no stale chips")
+        end
         S.nav.friend:Click()
         check(#chipsShown(S)==0,locale.." Friends show no reason chips")
     end
