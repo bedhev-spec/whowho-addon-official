@@ -1,13 +1,15 @@
--- Achievements page: title with the earned count, then one scrolling list with a band per section
--- and a row per achievement. Reads the catalog and the engine; writes nothing.
+-- Achievements page: title with the earned count, then one scrolling list with a foldable band per
+-- section, a row per achievement and a placeholder row after each section. Reads the catalog and
+-- the engine; writes nothing.
 local P=WhowhoPreview
 local L=P.L
 local C=P.colors
 local K=P.SettingsControls
 local Catalog,Engine=P.AchievementCatalog,P.Achievements
 local inset,listTop,bandGap=24,72,14
+-- 8 px above and below the 64 px medallion; the rule line may wrap to two 12 px lines beside it.
 local rowHeight,medalSize,statusMin=80,64,112
-local textLeft=8+medalSize+12 -- row text starts after the medallion
+local textLeft=8+medalSize+12
 local dim=.62
 local sections={{"whowho","WhoWho"},{"classes","Classes"},{"friends","Friends"},{"blacklist","Blacklist"}}
 
@@ -34,21 +36,55 @@ local function createMedal(row)
     return medal
 end
 
-local function createRow(parent,entry)
+-- A list row with its rule line; the title is optional (placeholders have only a line).
+local function newRow(parent,title,line,lineRole,maxLine)
     local row=CreateFrame("Frame",nil,parent)
+    row.maxLine=maxLine
+    if title then
+        row.title=P.Label(row,title,"body")
+        P.FontSize(row.title,16,"brand")
+        row.title:SetJustifyH("LEFT"); row.title:SetWordWrap(false)
+    end
+    row.line=P.Label(row,line,lineRole,C.muted)
+    row.line:SetJustifyH("LEFT"); row.line:SetJustifyV("TOP"); row.line:SetWordWrap(true)
+    row.rule=P.Rule(row,6,rowHeight-1,6,C.rowRule)
+    return row
+end
+
+local function createRow(parent,entry)
+    local row=newRow(parent,L(entry.title),L(entry.line),"meta",32)
     row.entry=entry
     row.medal=createMedal(row)
     row.medal.art:SetTexture(artPath(entry.art))
-    row.title=P.Label(row,L(entry.title),"body")
-    P.FontSize(row.title,16,"brand")
-    row.title:SetJustifyH("LEFT"); row.title:SetWordWrap(false)
-    row.line=P.Label(row,L(entry.line),"meta",C.muted)
-    row.line:SetJustifyH("LEFT"); row.line:SetJustifyV("TOP"); row.line:SetWordWrap(true)
     row.status=P.Label(row,"","meta",C.muted)
     row.status:SetJustifyH("RIGHT"); row.status:SetWordWrap(false)
     row.track=row:CreateTexture(nil,"ARTWORK"); row.track:SetHeight(6); P.SetPaletteFill(row.track,C.controlTrack)
     row.fill=row:CreateTexture(nil,"OVERLAY"); row.fill:SetHeight(6); P.SetPaletteFill(row.fill,C.copper)
-    row.rule=P.Rule(row,6,rowHeight-1,6,C.rowRule)
+    -- The hover text repeats the full title and rule, which a narrow row may cut.
+    row:EnableMouse(true)
+    row:SetScript("OnEnter",function(self) P.ShowTooltip(self,L(entry.title).."\n"..L(entry.line)) end)
+    row:SetScript("OnLeave",P.HideTooltip)
+    row:SetScript("OnHide",P.HideTooltip)
+    return row
+end
+
+local ringDots,ringRadius=20,29
+
+-- Placeholder row: a dashed circle holding glyph ("+" or "?"), a title (optional) and a line.
+local function createNote(parent,glyph,title,line)
+    local row=newRow(parent,title,line,title and "meta" or "small",title and 32 or 34)
+    local circle=CreateFrame("Frame",nil,row)
+    circle:SetSize(medalSize,medalSize); circle:SetPoint("TOPLEFT",8,-8)
+    for i=0,ringDots-1 do
+        local angle=2*math.pi*i/ringDots
+        local dot=circle:CreateTexture(nil,"ARTWORK")
+        dot:SetSize(3,3)
+        dot:SetPoint("TOPLEFT",math.floor(medalSize/2+ringRadius*math.cos(angle)-1),-math.floor(medalSize/2-ringRadius*math.sin(angle)-1))
+        P.SetPaletteFill(dot,C.controlBorder)
+    end
+    local mark=P.Label(circle,glyph,"record",C.muted)
+    mark:SetPoint("CENTER")
+    row.circle=circle
     return row
 end
 
@@ -71,25 +107,61 @@ local function paintRow(row)
     return earned
 end
 
--- Sizes one row: the status column keeps its full width; the title and rule line take the rest.
+-- Title and rule line, centred as one block beside the medallion.
+local function layoutText(row,textWidth)
+    row.textWidth=textWidth
+    row.line:SetWidth(textWidth)
+    local lineHeight=math.min(row.maxLine,math.ceil(row.line:GetStringHeight()))
+    row.line:SetHeight(lineHeight)
+    local titleHeight=row.title and 24 or 0
+    local top=math.floor((rowHeight-titleHeight-lineHeight)/2)
+    if row.title then
+        row.title:SetSize(textWidth,22)
+        row.title:ClearAllPoints(); row.title:SetPoint("TOPLEFT",textLeft,-top)
+    end
+    row.line:ClearAllPoints(); row.line:SetPoint("TOPLEFT",textLeft,-(top+titleHeight))
+end
+
+-- Sizes one row: the status column keeps its full width; the title shortens and the line wraps.
 local function layoutRow(row,width)
     row:SetSize(width,rowHeight)
     local statusWidth=math.max(statusMin,math.ceil(row.status:GetUnboundedStringWidth()))
-    local textWidth=math.max(1,width-textLeft-statusWidth-24)
-    row.statusWidth,row.textWidth=statusWidth,textWidth
-    row.title:SetSize(textWidth,22)
-    row.line:SetWidth(textWidth)
-    local lineHeight=math.min(32,math.ceil(row.line:GetStringHeight()))
-    row.line:SetHeight(lineHeight)
-    local top=math.floor((rowHeight-24-lineHeight)/2)
-    row.title:ClearAllPoints(); row.title:SetPoint("TOPLEFT",textLeft,-top)
-    row.line:ClearAllPoints(); row.line:SetPoint("TOPLEFT",textLeft,-(top+24))
-    local statusTop=row.fraction and 38 or 32
+    row.statusWidth=statusWidth
+    layoutText(row,math.max(1,width-textLeft-statusWidth-24))
     row.status:SetSize(statusWidth,16)
-    row.status:ClearAllPoints(); row.status:SetPoint("TOPRIGHT",-12,-statusTop)
+    row.status:ClearAllPoints(); row.status:SetPoint("TOPRIGHT",-12,-(row.fraction and 38 or 32))
     row.track:ClearAllPoints(); row.track:SetPoint("TOPRIGHT",-12,-27); row.track:SetWidth(statusWidth)
     row.fill:ClearAllPoints(); row.fill:SetPoint("TOPLEFT",row.track,"TOPLEFT",0,0)
     row.fill:SetWidth(math.max(1,math.floor(statusWidth*(row.fraction or 0))))
+end
+
+local function layoutNote(row,width)
+    row:SetSize(width,rowHeight)
+    layoutText(row,math.max(1,width-textLeft-12))
+end
+
+-- Chevron and caption of a foldable band; the count stays visible while folded.
+local function createBand(parent,name,toggle)
+    local band=P.SectionBand(parent)
+    band:SetCaption(L(name))
+    if toggle then
+        band.chevron=P.Glyph(band,"chevronDown",16,C.muted)
+        band.chevron:SetPoint("LEFT",6,0)
+        local hit=CreateFrame("Button",nil,band)
+        hit:SetAllPoints(); hit:SetScript("OnClick",toggle)
+        hit:SetScript("OnEnter",function() P.SetPaletteFill(band.fill,C.hover) end)
+        hit:SetScript("OnLeave",function() P.SetPaletteFill(band.fill,C.noteInset) end)
+        band.hit=hit
+    end
+    return band
+end
+
+local function setBandCount(band,text)
+    band:SetCount(text)
+    if band.chevron then
+        band.caption:ClearAllPoints()
+        band.caption:SetPoint("LEFT",28,0); band.caption:SetPoint("RIGHT",band.count,"LEFT",-8,0)
+    end
 end
 
 function P.CreateAchievementPane(parent)
@@ -107,50 +179,71 @@ function P.CreateAchievementPane(parent)
     local view,content=K.scrollPage(pane)
     view:ClearAllPoints(); view:SetPoint("TOPLEFT",0,-listTop)
     pane.view,pane.content=view,content
-    -- A pending row waits on a signal: it is neither built nor counted.
+    local width,folded=0,{} -- folds last for the session only
+    local arrange
+    -- A pending row waits on a signal: it is neither built nor counted; placeholders never count.
     local groups,total={},0
     for _,section in ipairs(sections) do
-        local group={key=section[1],name=section[2],band=P.SectionBand(content),rows={}}
-        group.band:SetCaption(L(section[2]))
+        local key,name=section[1],section[2]
+        local group={key=key,rows={}}
+        group.band=createBand(content,name,function()
+            folded[key]=not folded[key]
+            arrange()
+        end)
+        group.note=createNote(content,"+",nil,L("More %s achievements to come",L(name)))
         for _,entry in ipairs(Catalog.list) do
-            if entry.section==group.key and not entry.pending then
+            if entry.section==key and not entry.pending then
                 group.rows[#group.rows+1]=createRow(content,entry)
             end
         end
         total=total+#group.rows
         groups[#groups+1]=group
     end
+    local soon=createBand(content,"Coming soon")
+    soon:SetCount(nil)
+    local soonRow=createNote(content,"?",L("New sections"),L("New sections and achievements arrive with future updates."))
 
-    local width=0
-    function pane:Arrange(available)
-        width=available
-        local contentWidth=math.max(1,available-2*inset)
+    function arrange()
+        local contentWidth=math.max(1,width-2*inset)
         local y=8
         for _,group in ipairs(groups) do
+            local open=not folded[group.key]
             K.position(group.band,inset,y); group.band:SetWidth(contentWidth)
+            P.SetGlyph(group.band.chevron,open and "chevronDown" or "chevronRight",C.muted)
             y=y+P.SectionBandHeight
             for _,row in ipairs(group.rows) do
-                K.position(row,inset,y); layoutRow(row,contentWidth)
-                y=y+rowHeight
+                row:SetShown(open)
+                if open then K.position(row,inset,y); layoutRow(row,contentWidth); y=y+rowHeight end
             end
+            group.note:SetShown(open)
+            if open then K.position(group.note,inset,y); layoutNote(group.note,contentWidth); y=y+rowHeight end
             y=y+bandGap
         end
-        K.arrangeScroll(view,content,available,math.max(1,self:GetHeight()-listTop-6),y)
+        K.position(soon,inset,y); soon:SetWidth(contentWidth)
+        y=y+P.SectionBandHeight
+        K.position(soonRow,inset,y); layoutNote(soonRow,contentWidth)
+        K.arrangeScroll(view,content,width,math.max(1,pane:GetHeight()-listTop-6),y+rowHeight+bandGap)
     end
 
     -- Repaints from the engine; step 16 calls it on an unlock.
-    function pane:Refresh()
+    local function paint()
         local earned=0
         for _,group in ipairs(groups) do
             local done=0
             for _,row in ipairs(group.rows) do
                 if paintRow(row) then done=done+1 end
             end
-            group.band:SetCount(L("%d of %d earned",done,#group.rows))
+            setBandCount(group.band,L("%d of %d earned",done,#group.rows))
             earned=earned+done
         end
         count:SetText(L("%d of %d earned",earned,total))
-        self:Arrange(width)
+    end
+    function pane:Refresh() paint(); arrange() end
+    -- A resize repaints too, so the status text is measured at its final font.
+    function pane:Arrange(available)
+        width=available
+        if self:IsShown() then paint() end
+        arrange()
     end
     pane:SetScript("OnShow",function(self) self:Refresh() end)
     return pane

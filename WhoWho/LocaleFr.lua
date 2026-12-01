@@ -470,4 +470,8 @@ WhowhoPreview.localeFr = {
     ["Earned · %s"] = "Obtenu · %s",
     ["In progress · %d/%d"] = "En cours · %d/%d",
     ["Locked"] = "Verrouillé",
+    ["More %s achievements to come"] = "D’autres succès %s à venir",
+    ["Coming soon"] = "Bientôt",
+    ["New sections"] = "Nouvelles sections",
+    ["New sections and achievements arrive with future updates."] = "De nouvelles sections et de nouveaux succès arriveront avec les prochaines mises à jour.",
 }

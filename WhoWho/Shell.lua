@@ -1165,6 +1165,10 @@ function S.Open()
     S.RefreshGuildBlacklist()
     if reopening then requestGuildSync() end
 end
+-- Hook for the unlock banner: repaints the Achievements page only while it is on screen.
+function S.RefreshAchievements()
+    if S.achievements and S.achievements:IsVisible() then S.achievements:Refresh() end
+end
 function S.OpenPlayerAdd(section, name, evidence, owns)
     S.Open()
     if (owns and not owns()) or S.scrim:IsShown() then return end

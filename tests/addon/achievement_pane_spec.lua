@@ -75,19 +75,23 @@ do
     check(S.achievements.count:GetText()=="2 of 33 earned","Refresh repaints the count")
     -- Reopening the window on this page repaints it too.
     S.window:Hide()
-    p.manual.save(nil,"blacklist","Frcd Tester","note",nil,{"griefing"})
+    p.manual.save(nil,"friend","Frcd Tester","note","TANK")
     p.Toggle()
     check(S.achievements.count:GetText()=="3 of 33 earned","opening the window repaints the page, got "..S.achievements.count:GetText())
 end
 
--- Frames of the list: bands (caption and count), rows (one per achievement), in layout order.
+-- Frames of the list in layout order: section bands, achievement rows, the placeholder after each
+-- section, then the Coming soon band and its row.
 local function parts(pane)
-    local bands,rows={}, {}
+    local bands,rows,notes={}, {}, {}
     for _,child in ipairs(pane.content.children) do
         if child.entry then rows[#rows+1]=child
+        elseif child.circle then notes[#notes+1]=child
         elseif child.caption then bands[#bands+1]=child end
     end
-    return bands,rows
+    local soon=table.remove(bands)
+    local soonRow=table.remove(notes)
+    return bands,rows,notes,soon,soonRow
 end
 local function rowOf(rows,id)
     for _,row in ipairs(rows) do if row.entry.id==id then return row end end
@@ -184,7 +188,7 @@ for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
     local p,_,_,S=boot({case[2],800})
     S.nav.achievements:Click()
     local pane=S.achievements
-    local bands,rows=parts(pane)
+    local bands,rows,notes,soon,soonRow=parts(pane)
     local tag=" "..case[1]
     local contentWidth=pane:GetWidth()-48
     local y,rowIndex,sizes=8,0,{4,10,10,9}
@@ -197,8 +201,11 @@ for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
             check(select(3,row:GetPoint())==-y and row:GetWidth()==contentWidth and row:GetHeight()==80,"row "..row.entry.id.." placed"..tag)
             y=y+80
         end
-        y=y+14
+        check(select(3,notes[i]:GetPoint())==-y and notes[i]:GetHeight()==80,"placeholder "..i.." follows its section"..tag)
+        y=y+80+14
     end
+    check(select(3,soon:GetPoint())==-y and select(3,soonRow:GetPoint())==-(y+p.SectionBandHeight),"Coming soon band and row close the list"..tag)
+    y=y+p.SectionBandHeight+80+14
     check(pane.content:GetHeight()==y and pane.view:GetHeight()==pane:GetHeight()-72-6,"scroll body"..tag)
     check(pane.view.scrollbar:IsShown() and pane.view.EnableMouseWheelArgs[1]==true,"visible scrollbar and wheel"..tag)
     check(select(3,pane.view:GetPoint())==-72,"list starts under the header"..tag)
@@ -206,6 +213,189 @@ for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
         check(84+row.textWidth+12<=contentWidth-12-row.statusWidth,"text clears status "..row.entry.id..tag)
         check(row.statusWidth>=112 and row.status:GetWidth()==row.statusWidth and row.status:GetUnboundedStringWidth()<=row.statusWidth,"status keeps its width "..row.entry.id..tag)
     end
+end
+
+-- Folding: a band click hides its rows and placeholder, keeps the count, moves the bands below up;
+-- the fold lives in the session only.
+do
+    local p,_,e,S=boot()
+    S.nav.achievements:Click()
+    local pane=S.achievements
+    local bands,rows,notes,soon=parts(pane)
+    local function topOf(frame) return -select(3,frame:GetPoint()) end
+    local before={}
+    for i,band in ipairs(bands) do before[i]=topOf(band) end
+    local savedKeys={}
+    for key in pairs(p.db) do savedKeys[key]=true end
+    local bodyBefore=pane.content:GetHeight()
+    local classRows={}
+    for _,row in ipairs(rows) do if row.entry.section=="classes" then classRows[#classRows+1]=row end end
+    check(#classRows==10 and bands[2].chevron.texCoord[1]==(2*32+4)/128 and bands[2].chevron.texCoord[3]==(2*32+4)/256,"open band shows the down chevron")
+    bands[2].hit:Click()
+    local hidden=true
+    for _,row in ipairs(classRows) do hidden=hidden and not row:IsShown() end
+    check(hidden and not notes[2]:IsShown(),"folding hides the rows and the placeholder")
+    check(rows[1]:IsShown() and notes[1]:IsShown() and notes[3]:IsShown(),"other sections stay open")
+    check(bands[2].count:IsShown() and bands[2].count:GetText()=="0 of 10 earned","the earned count stays visible while folded")
+    check(bands[2].chevron.texCoord[1]==(3*32+4)/128 and bands[2].chevron.texCoord[3]==(5*32+4)/256,"folded band shows the right chevron")
+    check(topOf(bands[2])==before[2] and topOf(bands[3])==before[3]-10*80-80,"bands below move up by the folded rows and placeholder")
+    check(pane.content:GetHeight()==bodyBefore-880,"the page gets shorter")
+    check(pane.count:GetText()=="1 of 33 earned","the page total is unchanged")
+    pane:Refresh()
+    check(not classRows[1]:IsShown() and topOf(bands[3])==before[3]-880,"Refresh keeps the fold")
+    S.Layout()
+    check(not classRows[1]:IsShown() and not notes[2]:IsShown(),"a resize keeps the fold")
+    bands[1].hit:Click()
+    check(not rows[1]:IsShown() and not classRows[1]:IsShown() and topOf(bands[2])==before[2]-4*80-80,"sections fold independently")
+    bands[2].hit:Click()
+    check(classRows[1]:IsShown() and notes[2]:IsShown() and bands[2].chevron.texCoord[3]==(2*32+4)/256,"a second click unfolds")
+    bands[1].hit:Click()
+    for i,band in ipairs(bands) do check(topOf(band)==before[i],"everything unfolded, band "..i.." back in place") end
+    check(pane.content:GetHeight()==bodyBefore,"the page is back to its height")
+    check(soon.hit==nil,"the Coming soon band does not fold")
+    -- Session only: nothing is saved, and a new session starts open.
+    bands[3].hit:Click()
+    local same=true
+    for key in pairs(p.db) do same=same and savedKeys[key]==true end
+    check(same,"folding adds nothing to the saved preferences")
+    local _,_,_,S2=boot()
+    S2.nav.achievements:Click()
+    local _,rows2,notes2=parts(S2.achievements)
+    check(rows2[#rows2]:IsShown() and notes2[3]:IsShown(),"a new session starts with every section open")
+end
+
+local function ringOf(note)
+    local dots,mark=0,nil
+    for _,child in ipairs(note.circle.children) do
+        if child.kind=="Texture" then
+            dots=dots+1
+            local _,x,y=child:GetPoint()
+            check(x>=0 and x+3<=64 and -y>=0 and -y+3<=64,"ring dot inside the circle")
+        elseif child.kind=="FontString" then mark=child end
+    end
+    return dots,mark
+end
+
+-- Placeholders: one dashed circle row per section and one Coming soon row; none of them counts.
+for _,language in ipairs({"enUS","frFR"}) do
+    local p,_,_,S=boot(nil,language)
+    local fr=language=="frFR"
+    S.nav.achievements:Click()
+    local pane=S.achievements
+    local bands,rows,notes,soon,soonRow=parts(pane)
+    local names=fr and {"WhoWho","Classes","Amis","Liste noire"} or {"WhoWho","Classes","Friends","Blacklist"}
+    check(#notes==4 and #rows==33,"four placeholders beside 33 rows "..language)
+    for i,note in ipairs(notes) do
+        check(note.line:GetText()==(fr and "D’autres succès %s à venir" or "More %s achievements to come"):format(names[i]),"placeholder text "..i.." "..language..": "..note.line:GetText())
+        check(note.title==nil and note.entry==nil,"placeholder "..i.." is not an achievement "..language)
+        local dots,mark=ringOf(note)
+        check(dots==20 and mark and mark:GetText()=="+","placeholder "..i.." draws a dashed ring and a plus "..language)
+        check(note.circle:GetWidth()==64 and note.circle:GetHeight()==64,"placeholder circle is medallion sized "..language)
+    end
+    local dots,mark=ringOf(soonRow)
+    check(dots==20 and mark and mark:GetText()=="?","Coming soon draws a dashed ring and a question mark "..language)
+    check(soon.caption:GetText()==(fr and "Bientôt" or "Coming soon") and not soon.count:IsShown(),"Coming soon band, no count "..language)
+    check(soonRow.title:GetText()==(fr and "Nouvelles sections" or "New sections"),"Coming soon title "..language)
+    check(soonRow.line:GetText()==(fr and "De nouvelles sections et de nouveaux succès arriveront avec les prochaines mises à jour." or "New sections and achievements arrive with future updates."),"Coming soon line "..language)
+    -- None of it counts.
+    check(pane.count:GetText()==(fr and "1 sur 33 obtenus" or "1 of 33 earned"),"placeholders never count "..language)
+    local total=0
+    for i,band in ipairs(bands) do total=total+tonumber(band.count:GetText():match("of (%d+)") or band.count:GetText():match("sur (%d+)")) end
+    check(total==33,"band counts add up to the rows only "..language)
+end
+
+-- Row boxes: medallion, title, rule line and status never overlap or leave the 80 px row, and the
+-- status keeps its full width at every window size, in both languages.
+local function checkRowBoxes(row,width,tag)
+    local statusX=width-12-row.statusWidth
+    local top=-select(3,row.title:GetPoint())
+    local lineTop=-select(3,row.line:GetPoint())
+    check(top>=0 and top+row.title:GetHeight()<=lineTop,"title above the rule line "..row.entry.id..tag)
+    check(lineTop+row.line:GetHeight()<=79 and row.line:GetHeight()<=32,"rule line inside the row, two lines at most "..row.entry.id..tag)
+    check(84+row.textWidth<=statusX-12 and row.textWidth>=1,"text clears the status column "..row.entry.id..tag)
+    check(row.title:GetWidth()==row.textWidth and row.line:GetWidth()==row.textWidth,"text boxes share the text width "..row.entry.id..tag)
+    check(row.title.SetWordWrapArgs[1]==false and row.line.SetWordWrapArgs[1]==true and row.status.SetWordWrapArgs[1]==false,"the title shortens, the rule line wraps, the status stays on one line "..row.entry.id..tag)
+    check(row.status:GetWidth()==row.statusWidth and row.statusWidth>=row.status:GetUnboundedStringWidth(),"status keeps its full width "..row.entry.id..tag)
+    local statusTop=-select(3,row.status:GetPoint())
+    check(statusTop+row.status:GetHeight()<=80 and statusX>=72,"status inside the row, clear of the medallion "..row.entry.id..tag)
+    if row.fraction then
+        check(-select(3,row.track:GetPoint())+6<=statusTop and row.track:GetWidth()==row.statusWidth and row.fill:GetWidth()<=row.track:GetWidth(),"bar above the status text "..row.entry.id..tag)
+    end
+end
+
+for _,language in ipairs({"enUS","frFR"}) do
+    for _,case in ipairs({{"default",{1284,800}},{"intermediate",{1054,800}},{"compact",{724,800}},{"narrowest",{496,800}}}) do
+        local p,_,e,S=boot(case[2],language)
+        local tag=" "..language.." "..case[1]
+        -- A friend and a role give every state a row: earned, in progress, locked.
+        p.manual.save(nil,"friend","Frab Tester","note",nil)
+        S.nav.achievements:Click()
+        local pane=S.achievements
+        local _,rows,notes,_,soonRow=parts(pane)
+        local width=pane:GetWidth()-48
+        check(not (case[1]=="narrowest") or S.window:GetWidth()==472,"narrowest window is 472 wide"..tag)
+        for _,row in ipairs(rows) do
+            checkRowBoxes(row,width,tag)
+            if case[1]=="default" or case[1]=="intermediate" then
+                -- The default width shows every title in full and every rule on one line.
+                check(row.title:GetUnboundedStringWidth()<=row.textWidth and row.line:GetHeight()<=16,"title and rule fit "..row.entry.id..tag)
+            end
+        end
+        for _,note in ipairs(notes) do
+            check(84+note.textWidth<=width-12 and note.line:GetHeight()<=34 and -select(3,note.line:GetPoint())+note.line:GetHeight()<=79,"placeholder text inside its row"..tag)
+        end
+        check(-select(3,soonRow.title:GetPoint())+22<=-select(3,soonRow.line:GetPoint()) and -select(3,soonRow.line:GetPoint())+soonRow.line:GetHeight()<=79,"Coming soon text inside its row"..tag)
+    end
+end
+
+-- A resize repaints the page and re-sizes its rows, without an explicit Refresh.
+do
+    local p,_,e,S=boot({1284,800})
+    S.nav.achievements:Click()
+    local pane=S.achievements
+    local _,rows=parts(pane)
+    local row=rowOf(rows,"friend.hello-stranger")
+    local wide=row:GetWidth()
+    p.manual.save(nil,"friend","Frab Tester","note")
+    check(row.status:GetText()=="Locked","still stale before the resize")
+    e.UIParent:SetSize(724,800)
+    S.Layout()
+    check(row:GetWidth()<wide and row:GetWidth()==pane:GetWidth()-48,"rows follow the new width")
+    check(row.status:GetText():find("^Earned") and pane.count:GetText()=="2 of 33 earned","a resize repaints the page")
+end
+
+-- Hovering a row names the whole title and rule, for rows a narrow window cuts.
+do
+    local p,s,e,S=boot()
+    S.nav.achievements:Click()
+    local _,rows=parts(S.achievements)
+    local row=rowOf(rows,"class.rogue")
+    e.GameTooltip:Hide(); s:fire(row,"OnEnter")
+    check(e.GameTooltip:IsShown() and e.GameTooltip:GetText()=="Now You See Me...\nHave a Rogue friend.","row tooltip has title and rule")
+    s:fire(row,"OnLeave")
+    check(not e.GameTooltip:IsShown(),"row tooltip hides on leave")
+    s:fire(row,"OnEnter"); row:Hide()
+    check(not e.GameTooltip:IsShown(),"row tooltip hides when the row hides")
+end
+
+-- P.Shell.RefreshAchievements repaints the page only while it is on screen.
+do
+    local p,_,_,S=boot()
+    S.nav.achievements:Click()
+    local row=rowOf(select(2,parts(S.achievements)),"friend.hello-stranger")
+    p.manual.save(nil,"friend","Frab Tester","note")
+    check(row.status:GetText()=="Locked","stale until the hook runs")
+    S.RefreshAchievements()
+    check(row.status:GetText():find("^Earned")~=nil and S.achievements.count:GetText()=="2 of 33 earned","the hook repaints the shown page")
+    S.nav.settings:Click()
+    p.manual.save(nil,"friend","Frcd Tester","note","TANK")
+    S.RefreshAchievements()
+    check(row.status:GetText():find("^Earned")~=nil and S.achievements.count:GetText()=="2 of 33 earned","the hook does nothing while another page shows")
+    S.window:Hide()
+    local before=S.achievements.count:GetText()
+    p.manual.save(nil,"friend","Frde Tester","note","HEALER")
+    S.RefreshAchievements()
+    check(S.achievements.count:GetText()==before,"the hook does nothing while the window is closed")
 end
 
 print(("RESULT achievement-pane %d passed"):format(count))
