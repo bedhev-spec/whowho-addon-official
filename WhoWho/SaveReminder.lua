@@ -10,14 +10,17 @@ local unsaved,due,showing=false,false,false
 local clock,shownFor,pollFor=0,0,0
 -- away: loading screen (true until the first entry).
 local away,frame=true
-local present,dismiss=function() end,function() end
+local present,dismiss
 
 local function enabled() return P.db~=nil and P.db.saveReminder~=false end
 
--- Something keeps the reminder from showing: a loading screen or combat.
+local function inCombat() return P.manual.nativeRead.read(InCombatLockdown)~=false end
+
+-- Something keeps the reminder from showing: a loading screen, combat, or a banner or notice that has priority.
 local function blocked()
-    if away then return true end
-    return P.manual.nativeRead.read(InCombatLockdown)~=false
+    if away or inCombat() then return true end
+    local B=P.BlacklistBanner
+    return P.AchievementBanner.active() or B.liveShown() or B.testShown() or P.NewLookNotice.waiting()
 end
 
 local function hideNow()
@@ -29,8 +32,9 @@ local function attempt()
     if not due or showing then return end
     if not enabled() then due=false; return end
     if blocked() then return end
+    -- A banner that cannot be built is dropped for this period.
+    if not present() then due=false; return end
     due,showing,shownFor=false,true,0
-    present()
 end
 
 local function tick(_,dt)
@@ -68,6 +72,13 @@ end
 
 function R.shown() return showing end
 
+-- The banner click: reload the UI, from this click only and never in combat.
+function R.click()
+    if not showing or inCombat() then return end
+    local reload=ReloadUI
+    if type(reload)=="function" then pcall(reload) end
+end
+
 -- The close button: dismissed until the next period.
 function R.close()
     if showing then hideNow(); sync() end
@@ -76,6 +87,77 @@ end
 -- The setting changed: off stops everything; on again counts a fresh 45 minutes if changes are unsaved.
 function R.refresh()
     if enabled() then sync() else stop() end
+end
+
+-- The achievement banner look (Blacklist alert field and rim), 400 wide, with the addon logo medallion.
+-- Unlike achievements it takes the mouse: a click reloads, the close button dismisses it.
+local C=P.colors
+local width,height,medallion,textLeft,textWidth=400,94,68,96,262
+local margins={20,20,20,20}
+local topFraction=.12
+local card,broken
+
+local function build()
+    local f=CreateFrame("Button","WhowhoSaveReminder",UIParent)
+    f:Hide()
+    f:SetSize(width,height)
+    -- Same layer as the Blacklist alert, below the achievement banner (which never shows over it).
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f:EnableMouse(true)
+    f:SetScript("OnClick",R.click)
+    f.interior=P.Material(f,"BannerInterior",margins)
+    P.TintMaterial(f.interior,C.teal)
+    f.rim=P.Material(f,"RimThin",margins,"BORDER")
+    f.medallion=f:CreateTexture(nil,"ARTWORK")
+    f.medallion:SetSize(medallion,medallion)
+    f.medallion:SetPoint("LEFT",f,"LEFT",14,0)
+    f.medallion:SetTexture(P.media.."Achievement-general-whowho-1-0.tga")
+    f.title=P.Label(f,"","record",C.text)
+    P.FontSize(f.title,20,"brand")
+    f.rule=P.Label(f,"","small",C.muted)
+    for _,label in ipairs({f.title,f.rule}) do
+        label:SetWidth(textWidth)
+        label:SetJustifyH("LEFT")
+    end
+    f.title:SetHeight(26)
+    f.title:SetWordWrap(false)
+    f.title:SetPoint("TOPLEFT",f,"TOPLEFT",textLeft,-18)
+    f.rule:SetWordWrap(true)
+    f.rule:SetMaxLines(2)
+    f.rule:SetJustifyV("TOP")
+    f.rule:SetPoint("TOPLEFT",f.title,"BOTTOMLEFT",0,-4)
+    f.close=P.Button(f,"",24,24,R.close,"action")
+    P.ButtonIcon(f.close,"close",14)
+    f.close:SetPoint("TOPRIGHT",f,"TOPRIGHT",-10,-10)
+    f.labels={f.title,f.rule}
+    P.BlacklistBanner.adopt(f)
+    return f
+end
+
+-- True when the banner is on screen. A build that throws is not retried: each try would create another global-named frame.
+function present()
+    if not card and not broken then
+        local ok,built=pcall(build)
+        if ok then card=built else broken=true end
+    end
+    if not card then return false end
+    local screen=UIParent:GetHeight()
+    local offset=type(screen)=="number" and screen==screen and screen>0 and screen<math.huge and screen*topFraction or 100
+    card:ClearAllPoints()
+    card:SetPoint("TOP",UIParent,"TOP",0,-offset)
+    card.title:SetText(P.L("Save your data"))
+    card.rule:SetText(P.L("Save in advance by using /reload. Click to reload."))
+    card:Show()
+    -- The client lays nothing out on a frame never shown and skips unchanged text: after Show, clear and re-set.
+    for _,label in ipairs(card.labels) do
+        local text=label:GetText()
+        label:SetText(""); label:SetText(text)
+    end
+    return true
+end
+
+function dismiss()
+    if card then card:Hide() end
 end
 
 -- Something took the stage: the reminder goes back to waiting.
@@ -89,6 +171,13 @@ end
 function R.install()
     if frame then return end
     frame=CreateFrame("Frame","WhowhoSaveReminderClock")
+    -- A Blacklist alert has priority: the reminder steps back until it is gone.
+    local B=P.BlacklistBanner
+    local prior=B.onLiveShown
+    B.onLiveShown=function()
+        if prior then pcall(prior) end
+        interrupt()
+    end
     frame:SetScript("OnEvent",function(_,event)
         if event=="PLAYER_LEAVING_WORLD" then away=true; interrupt(); return end
         if event=="PLAYER_ENTERING_WORLD" then away=false end

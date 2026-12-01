@@ -57,6 +57,8 @@ globals:
     any: true
   RAID_CLASS_COLORS:
     any: true
+  ReloadUI:
+    any: true
   SlashCmdList:
     any: true
   TooltipDataProcessor:

@@ -1,5 +1,5 @@
 -- Achievement unlock banner: one session queue, one banner at a time, click-through and fixed.
--- Holds while the world loads, in combat, behind the new-look notice and behind a Blacklist alert or its test banner.
+-- Holds while the world loads, in combat, behind the new-look notice, the save reminder and a Blacklist alert or its test banner.
 local P=WhowhoPreview
 local C=P.colors
 local AB={}
@@ -218,7 +218,7 @@ local function blocked()
     if away then return "event" end
     if P.manual.nativeRead.read(InCombatLockdown)~=false then return regen and "event" or "poll" end
     local B=P.BlacklistBanner
-    if P.NewLookNotice.waiting() or B.liveShown() or B.testShown() then return "poll" end
+    if P.NewLookNotice.waiting() or B.liveShown() or B.testShown() or P.SaveReminder.shown() then return "poll" end
 end
 
 -- A slot opens: one pending achievement is a single banner, two or more make one summary.
@@ -252,6 +252,9 @@ function AB.enqueue(id)
     if not busy and not blocked() and schedule(settleSeconds,resume) then busy=true; return end
     pump()
 end
+
+-- True while a banner is settling, showing, in its gap or holding; the save reminder waits for it.
+function AB.active() return busy end
 
 -- A Blacklist alert took the stage: pull the banner back to the queue front until it is gone.
 function AB.interrupt()
