@@ -106,7 +106,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         -- Alerts
         S.settingsTabs.alerts:Click()
         local sample
-        for _,node in ipairs(s.nodes) do if node.SizeForWidth then sample=node end end
+        for _,node in ipairs(s.nodes) do if node.SizeForWidth and not sample then sample=node end end
         local frameTexts=textOf(pane)
         if sideWidth>0 then
             local section=side.sections.alerts
@@ -257,7 +257,7 @@ do
     local p,s,S,_,e=boot({1284,800})
     local side=S.settings.side
     local sample
-    for _,node in ipairs(s.nodes) do if node.SizeForWidth then sample=node end end
+    for _,node in ipairs(s.nodes) do if node.SizeForWidth and not sample then sample=node end end
     local alerts,body=side.sections.alerts,S.tooltipMembership:GetParent()
     local function inPane() return sample:GetParent()==alerts end
     local function stacked() return sample:GetParent():GetParent()==body and sample:GetParent()~=alerts end
@@ -341,6 +341,59 @@ do
                 end
             end
         end
+    end
+end
+
+-- Alerts side pane: the live sample plus fixed examples, as many as fit; the stacked preview stays single.
+do
+    for _,locale in ipairs({"enUS","frFR"}) do
+        local p,s,S,_,e=boot({1284,800},locale)
+        local L,C=p.L,p.colors
+        local tag="samples "..locale..": "
+        S.settingsTabs.alerts:Click()
+        local alerts=S.settings.side.sections.alerts
+        local function samples(parent)
+            local out={}
+            for _,node in ipairs(s.nodes) do
+                if node.SizeForWidth and node:IsVisible() and (not parent or node:GetParent()==parent) then out[#out+1]=node end
+            end
+            return out
+        end
+        local all=samples()
+        check(#all==3 and #samples(alerts)==3,tag.."three samples show in the side pane at the default size")
+        local top
+        for i,frame in ipairs(all) do
+            local _,_,_,x,y=frame:GetPoint(); y=-y
+            check(x==25 and frame:GetWidth()==math.min(341,S.DetailWidth()-50) and y+frame:GetHeight()<=S.settings:GetHeight()-12,tag.."sample "..i.." sits at the real width inside the pane")
+            if top then check(y==top+10,tag.."sample "..i.." is 10 px under the previous one") end
+            top=y+frame:GetHeight()
+            check(same(frame.character.textColor,C.text),tag.."sample "..i.." keeps the plain name colour the live banner uses")
+            check(not frame.EnableMouseArgs and not frame:GetScript("OnClick"),tag.."sample "..i.." is not interactive")
+        end
+        check(all[1].more==nil and all[2].more==nil,tag.."only the last example carries the waiting line")
+        local more=all[3].more
+        local want=locale=="frFR" and "+2 autres à proximité" or "+2 others nearby"
+        check(more:IsShown() and more:GetText()==want,tag.."the waiting line reads "..want)
+        check(all[3]:GetHeight()>all[2]:GetHeight(),tag.."the waiting line adds height")
+        S.bannerOpacitySlider:SetValue(50)
+        for i,frame in ipairs(all) do check(frame.interior.SetAlphaArgs[1]==.5,tag.."opacity reaches sample "..i) end
+        -- A pane too short for every example keeps the live sample and drops the extras that do not fit.
+        local _,_,_,_,y2=all[2]:GetPoint()
+        S.settings:SetSize(S.settings:GetWidth(),math.ceil(-y2+all[2]:GetHeight())+12); S.settings:Arrange(S.settings:GetWidth())
+        local short=samples(alerts)
+        check(#short==2 and short[1]==all[1] and short[2]==all[2],tag.."a short pane drops the examples that do not fit")
+        S.settings:SetSize(S.settings:GetWidth(),608); S.settings:Arrange(S.settings:GetWidth())
+        check(#samples(alerts)==3,tag.."the examples return when the pane grows")
+        -- Compact layout: the single stacked preview, no pane samples.
+        e.UIParent:SetSize(724,800); S.Layout()
+        local stacked=samples()
+        check(#stacked==1 and stacked[1]==all[1] and stacked[1]:GetParent()~=alerts,tag.."compact shows only the single stacked preview")
+        e.UIParent:SetSize(1284,800); S.Layout()
+        local back=samples()
+        check(#back==3 and back[1]==all[1] and #samples(alerts)==3 and all[1]:GetParent()==alerts,tag.."widening again shows each sample once")
+        local nodes=0
+        for _,node in ipairs(s.nodes) do if node.SizeForWidth then nodes=nodes+1 end end
+        check(nodes==3,tag.."switching width creates no duplicate samples")
     end
 end
 

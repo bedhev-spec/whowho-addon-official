@@ -330,11 +330,17 @@ function B.refreshPreview(frame)
     frame.character:SetText(sampleFor())
 end
 
-function B.createPreview(parent)
+-- A Settings sample. With a name it is a fixed extra example; a count adds the "+N others nearby" line.
+function B.createPreview(parent,name,reasons,count)
     local frame=CreateFrame("Frame",nil,parent)
-    styleBanner(frame)
-    frame.character:SetText(sampleName)
-    frame.reasons:SetText(P.L(sampleReasons))
+    styleBanner(frame,count~=nil)
+    frame.character:SetText(name or sampleName)
+    frame.reasons:SetText(P.L(reasons or sampleReasons))
+    if count then
+        frame.groupProgress=1
+        frame.more:SetText(P.L(count==1 and "+%d other nearby" or "+%d others nearby"):format(count))
+        frame.more:Show()
+    end
     frame.SizeForWidth=sizeBanner
     return frame
 end

@@ -288,6 +288,9 @@ function P.CreateSettings(window,S)
     local side=sidePane(pane)
     local sideAlerts=side:Section("alerts","Alert preview")
     local sideFriends=side:Section("friends","Friends",nil,P.RosterModel.presenceChoices)
+    -- Fixed extra examples under the live sample; the narrow layout keeps the single preview.
+    local alertSamples={alertsUi.sample,B.createPreview(sideAlerts,"Sample Person","Spam / advertising"),
+        B.createPreview(sideAlerts,"Sample Player","Harassment / toxicity",2)}
     local sideGeneral=side:Section("general","WhoWho",L("Version %s",P.version),{"Friends","Blacklist","Guild Blacklist"})
     local pageCounts={"friend","blacklist","guildBlacklist"}
     pane.side=side
@@ -444,8 +447,14 @@ function P.CreateSettings(window,S)
         if not inPane then return end
         side:ClearAllPoints(); side:SetPoint("TOPRIGHT"); side:SetSize(paneWidth,self:GetHeight()); side:Arrange(paneWidth,self:GetHeight())
         local inner=paneWidth-50
-        alertsUi.sample:SizeForWidth(math.max(1,math.min(B.maxWidth,inner)))
-        alertsUi.sample:ClearAllPoints(); alertsUi.sample:SetPoint("TOPLEFT",sideAlerts,"TOPLEFT",25,-(sideAlerts.bottom+8))
+        local y,bottom=sideAlerts.bottom+8,self:GetHeight()-12
+        for index,frame in ipairs(alertSamples) do
+            local height=frame:SizeForWidth(math.max(1,math.min(B.maxWidth,inner)))
+            frame:ClearAllPoints(); frame:SetPoint("TOPLEFT",sideAlerts,"TOPLEFT",25,-y)
+            -- Only the examples that fit below the title are shown; the live sample always is.
+            if index>1 then frame:SetShown(y+height<=bottom) end
+            y=y+height+10
+        end
     end
     return pane
 end

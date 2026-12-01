@@ -413,7 +413,7 @@ do
             seen=nil
             S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
             for _,node in ipairs(s.nodes) do
-                if node.SizeForWidth and node:IsVisible() then seen=node end
+                if node.SizeForWidth and node:IsVisible() and not seen then seen=node end
             end
             local want=math.min(B.maxWidth,seen:GetParent():GetWidth()-24)
             check(seen:GetWidth()==want,"preview banner is "..want.." wide at "..size[1].." got "..seen:GetWidth())
