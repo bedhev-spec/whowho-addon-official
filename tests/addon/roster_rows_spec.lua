@@ -55,6 +55,15 @@ for _,french in ipairs({false,true}) do
     row:Click()
     check(row.leadingEdge:IsShown() and same(row.leadingEdge.color,p.colors.copper) and row.leadingEdge.points[1][2]==row.background
         and not plain.leadingEdge:IsShown(),tag.."the selected row shows a copper leading edge")
+    -- The detail pane keeps its own empty-note text in both languages.
+    plain:Click()
+    check(S.detail.note:GetText()==(french and "Aucune note" or "No note"),tag.."an empty note reads "..S.detail.note:GetText().." in the detail")
+    -- The Status column holds the widest caption of the language.
+    for _,item in ipairs(A.records) do item.onlineAt=100 end
+    S.Refresh()
+    local columnWidth=row:GetWidth()-130-row.status.points[1][2]
+    check(row.status:GetText()==p.L("Seen online") and row.status:GetUnboundedStringWidth()<=columnWidth,
+        tag.."the Status column ("..columnWidth..") fits "..row.status:GetText().." ("..row.status:GetUnboundedStringWidth()..")")
 
     -- Compact window: Role and Status fold into the sub-line, the columns and the Status hover go away.
     local q,qs,qe,V,B=start({484,800},french)

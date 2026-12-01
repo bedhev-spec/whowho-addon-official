@@ -93,6 +93,7 @@ WhowhoPreview.localeFr = {
     ["Shared note"] = "Note partagée",
     ["No shared reasons."] = "Aucun motif partagé.",
     ["No shared note."] = "Aucune note partagée.",
+    ["No note"] = "Aucune note",
     ["You’re not in a guild. Guild sync is unavailable."] = "Vous n’êtes pas dans une guilde. La synchronisation est indisponible.",
     ["Guild Blacklist is unavailable."] = "La liste noire de guilde est indisponible.",
     ["No shared entries from your guild yet."] = "Votre guilde n'a encore partagé aucune entrée.",

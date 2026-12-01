@@ -8,9 +8,21 @@ end
 local headerTop,headerHeight,actionInset=23,36,12
 local rowTop,rowPitch=150,D.rowHeight
 -- Friends columns, right to left: actions (invite starts 114 px in), a 16 px gap, Status, Role. The name keeps the rest.
-local roleWidth,statusWidth,columnGap,actionsEdge,minNameWidth=84,104,8,130,120
+local roleWidth,minStatusWidth,columnGap,actionsEdge,minNameWidth=84,104,8,130,120
+local statusRuler
+-- The Status column fits the widest caption in the current language (French "Aperçu en ligne" outgrows 104 px).
+local function statusColumnWidth()
+    statusRuler=statusRuler or P.Label(S.list,"","body")
+    local widest=minStatusWidth
+    for _,caption in ipairs({"Seen online","Offline","Unknown"}) do
+        statusRuler:SetText(L(caption))
+        widest=math.max(widest,math.ceil(statusRuler:GetUnboundedStringWidth()))
+    end
+    statusRuler:SetText("")
+    return widest
+end
 local function friendColumns(rowWidth,nameX)
-    local statusLeft=rowWidth-actionsEdge-statusWidth
+    local statusLeft=rowWidth-actionsEdge-statusColumnWidth()
     local roleLeft=statusLeft-columnGap-roleWidth
     return roleLeft,statusLeft,roleLeft-columnGap-nameX
 end
