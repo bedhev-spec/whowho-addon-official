@@ -211,7 +211,7 @@ function P.CreateSettings(window,S)
             if pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
             if pane.RefreshAlerts then pane:RefreshAlerts() end
         end)
-        ui.colorTitle=band("Interface color",general)
+        ui.colorsTitle=label("Colors","body",C.body,general)
         S.interfaceColorChoices={}
         for _,preset in ipairs(P.interfaceColors) do
             S.interfaceColorChoices[preset.id]=interfaceSwatch(general,preset)
@@ -245,7 +245,7 @@ function P.CreateSettings(window,S)
             guildBlacklistRow.control:SetShown(not noGuild)
             if self:GetWidth()>0 then self:Arrange(self:GetWidth()) end
         end
-        ui.muteTitle=band("Mute Chat",general)
+        ui.muteTitle=band("Mute chat",general)
         local mute=A.chatMute
         local muteDescription=mute.baselineComplete()
             and "Whispers, Say and Yell. Individual choices take priority."
@@ -272,12 +272,10 @@ function P.CreateSettings(window,S)
         guildRow.control:HookScript("OnHide",P.HideTooltip)
         ui.muteRows={muteRow,partyRaidRow,cityTradeRow,guildRow}
         ui.version=P.Label(general,L("Version %s",P.version),"meta",C.muted); ui.version:SetJustifyH("LEFT")
-        ui.deleteRow=toggleRow(general,"Skip delete confirmation","Applies to Friends and Personal Blacklist.",
+        ui.deleteRow=toggleRow(general,"Skip delete confirmation","Applies to Friends and Personal Blacklist. Guild Blacklist deletion is always confirmed.",
             "Deleting is unavailable.",function() return P.db.skipDeleteConfirmation end,
             function(value) P.db.skipDeleteConfirmation=value; return true end,storeReady)
         S.skipDeleteConfirmation=ui.deleteRow.control
-        P.Tooltip(ui.deleteRow.control,L("Guild Blacklist deletion is always confirmed."))
-        ui.deleteRow.control:HookScript("OnHide",P.HideTooltip)
         return ui
     end
 
@@ -344,21 +342,24 @@ function P.CreateSettings(window,S)
         for _,row in ipairs(ui.rows) do y=arrangeToggle(x,content,row,y)+4 end
     end
 
-    local function arrangeGeneral(ui,x,content,right,width,groupY,rowY,viewHeight)
-        local windowY,scaleY=groupY-contentTop,rowY-contentTop
+    local function arrangeGeneral(ui,x,content,right,width,groupY,viewHeight)
+        local windowY=groupY-contentTop
         local layout=generalRow
         if content<450 then
-            windowY,scaleY=windowY-8,scaleY-8
+            windowY=windowY-8
             layout=compactGeneralRow
         end
-        local colorY=scaleY+layout.scaleGap
-        placeBand(ui.colorTitle,x,colorY,content)
-        local swatchY=colorY+layout.titleGap
+        placeBand(ui.windowTitle,x,windowY,content)
+        local colorsY=windowY+30
+        position(ui.colorsTitle,x,colorsY)
+        ui.colorsTitle:SetHeight(32); ui.colorsTitle:SetJustifyV("MIDDLE")
+        local swatchX=x+math.ceil(ui.colorsTitle:GetUnboundedStringWidth())+8
         for index,preset in ipairs(P.interfaceColors) do
-            local swatch=S.interfaceColorChoices[preset.id]
-            position(swatch,x+(index-1)*(swatchHitSize+swatchGap),swatchY)
+            position(S.interfaceColorChoices[preset.id],swatchX+(index-1)*(swatchHitSize+swatchGap),colorsY+1)
         end
-        local worldY=swatchY+swatchHitSize+layout.sectionGap
+        local scaleY=colorsY+34
+        arrangeSlider(x,ui.scaleTitle,S.scaleSlider,S.scaleLabel,scaleY,right,math.min(480,math.floor(content*.70)))
+        local worldY=scaleY+layout.scaleGap
         placeBand(ui.worldSightingsTitle,x,worldY,content)
         local bookY=arrangeToggle(x,content,ui.nameplateRow,worldY+layout.titleGap,layout)+layout.sectionGap
         placeBand(ui.bookTitle,x,bookY,content)
@@ -377,8 +378,6 @@ function P.CreateSettings(window,S)
         local y=muteY+layout.titleGap
         for _,row in ipairs(ui.muteRows) do y=arrangeToggle(x,content,row,y,layout)+layout.rowGap end
         position(ui.version,x,y+4); y=y+24
-        placeBand(ui.windowTitle,x,windowY,content)
-        arrangeSlider(x,ui.scaleTitle,S.scaleSlider,S.scaleLabel,scaleY,right,math.min(480,math.floor(content*.70)))
         arrangeScroll(ui.view,ui.content,width,viewHeight,y-layout.rowGap+8)
     end
 
@@ -399,7 +398,7 @@ function P.CreateSettings(window,S)
         local viewHeight=math.max(1,self:GetHeight()-contentTop-6)
         arrangeAlerts(alertsUi,x,content,right,width,groupY,rowY,viewHeight)
         arrangeFriends(friendsUi,x,content,groupY,rowY)
-        arrangeGeneral(generalUi,x,content,right,width,groupY,rowY,viewHeight)
+        arrangeGeneral(generalUi,x,content,right,width,groupY,viewHeight)
     end
     return pane
 end

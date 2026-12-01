@@ -190,7 +190,7 @@ local function yOf(widget) local pt={widget:GetPoint(#widget.points)}; return -p
 do
     -- Every group heading is a section band: lighter fill, 1px edges, muted caption, palette colours.
     local p,s,S=setup()
-    local expected={alerts=4,friends=1,general=5}
+    local expected={alerts=4,friends=1,general=4}
     local rowOf={alerts="tooltipMembership",friends="automaticTarget",general="skipDeleteConfirmation"}
     local function bands()
         local found={}
@@ -349,6 +349,44 @@ do
         check(band and yOf(S.skipDeleteConfirmation)-yOf(band)==26,"first row is 26 below its band (4 clear) at "..size[1])
     end
 end
+do
+    -- General order: colors, scale, World sightings, Address book, Mute chat, version; mute options are plain rows.
+    for _,language in ipairs({"enUS","frFR"}) do
+        local p,s,S=setup({language=language})
+        S.settingsTabs.general:Click()
+        local function find(pred) for _,n in ipairs(s.nodes) do if pred(n) and n:IsVisible() then return n end end end
+        local function band(text) return find(function(n) return n.topEdge and n.caption and n.caption:GetText()==p.L(text) end) end
+        local version=find(function(n) return n.kind=="FontString" and n:GetText()==p.L("Version %s",p.version) end)
+        local colors=find(function(n) return n.kind=="FontString" and n:GetText()==p.L("Colors") end)
+        for _,size in ipairs({{472,700},{900,700},{1400,700}}) do
+            S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
+            -- Colors row: caption left, every swatch to its right on the same line.
+            local first=S.interfaceColorChoices[p.interfaceColors[1].id]
+            check(colors and yOf(colors)<=yOf(first) and yOf(first)<yOf(colors)+32,"swatches share the Colors caption line at "..size[1])
+            local prev=colors
+            for _,preset in ipairs(p.interfaceColors) do
+                local sw=S.interfaceColorChoices[preset.id]
+                local px=({sw:GetPoint(1)})[2]
+                local edge=prev==colors and ({colors:GetPoint(1)})[2]+colors:GetUnboundedStringWidth() or ({prev:GetPoint(1)})[2]+prev:GetWidth()
+                check(px>=edge and yOf(sw)==yOf(first),"swatch "..preset.id.." sits right of the previous item at "..size[1].." "..language)
+                prev=sw
+            end
+            check(({prev:GetPoint(1)})[2]+prev:GetWidth()<=24+math.min(size[1]-48,640),"swatches stay inside the content at "..size[1].." "..language)
+            local order={band("Window"),colors,
+                S.scaleSlider,band("World sightings"),S.automaticNameplates,band("Address book"),S.skipDeleteConfirmation,
+                band("Mute chat"),S.muteBlacklistWhispers,S.muteBlacklistGuild,version}
+            for i=1,#order do check(order[i],"General order item "..i.." exists ("..language..")") end
+            for i=2,#order do
+                check(yOf(order[i])>yOf(order[i-1]),"General order item "..i.." sits below item "..i-1 .." at "..size[1].." "..language)
+            end
+            local x0,w0=({S.muteBlacklistWhispers:GetPoint(1)})[2],S.muteBlacklistWhispers:GetWidth()
+            for _,key in ipairs({"muteBlacklistPartyRaid","muteBlacklistCityTrade","muteBlacklistGuild"}) do
+                check(({S[key]:GetPoint(1)})[2]==x0 and S[key]:GetWidth()==w0,key.." is a plain row, no indent, at "..size[1])
+            end
+        end
+    end
+end
+
 check(H.forbiddenCalls==0,"no forbidden native call")
 
 print(("RESULT settings-ledger %d passed"):format(count))

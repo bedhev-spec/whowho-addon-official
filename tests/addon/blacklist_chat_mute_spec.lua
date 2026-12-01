@@ -316,7 +316,7 @@ checkMuteSettings(q,sim,env,"Masquage des messages",{
     {"Inclure le canal Guilde","Pour les joueurs masqués."},
 },"Si vous vous sentez à l’aise, parlez-en d’abord avec la personne ou un responsable de guilde.")
 local english,englishSim,englishEnv=fresh()
-checkMuteSettings(english,englishSim,englishEnv,"Mute Chat",{
+checkMuteSettings(english,englishSim,englishEnv,"Mute chat",{
     {"Mute Blacklist chat by default","Whispers, Say and Yell. Individual choices take priority."},
     {"Include Party and Raid","Includes messages from group leaders."},
     {"Include General and Trade","Built-in channels only, for muted players."},
