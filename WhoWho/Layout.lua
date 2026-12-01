@@ -368,6 +368,11 @@ function S.ArrangeRecordText()
     arrangeManualDetail(d,width,nameY,nameHeight)
 end
 
+-- Right-hand pane width of the current layout: the roster detail and the Settings pane. None in compact.
+function S.DetailWidth()
+    return S.layoutMode=="wide" and D.wideDetailWidth or S.layoutMode=="intermediate" and D.intermediateDetailWidth or 0
+end
+
 function S.Layout()
     if not S.window then return end
     S.layoutViewportWidth,S.layoutViewportHeight=UIParent:GetWidth(),UIParent:GetHeight()
@@ -421,7 +426,7 @@ function S.Layout()
             button.icon:SetPoint("LEFT",15,0); button.label:SetPoint("LEFT",48,0); button.label:SetJustifyH("LEFT")
         end
     end
-    local detailWidth=S.layoutMode=="wide" and D.wideDetailWidth or 300
+    local detailWidth=S.DetailWidth()
     local listWidth=compact and available or available-detailWidth
     at(S.list,inset+navWidth,D.headerHeight); S.list:SetSize(listWidth,D.paneHeight)
 

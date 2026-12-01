@@ -396,7 +396,7 @@ local banners={}
 for _,widget in ipairs(s.nodes) do
     if widget.texture==p.media.."LedgerBannerInterior.tga" then banners[#banners+1]=widget end
 end
-assert(#banners==2) -- Existing sample and movable test banner share styling.
+assert(#banners==4) -- Three Settings samples and the movable test banner share styling.
 local canvas,rim,mascot,listPanel
 for _,node in ipairs(s.nodes) do
     if node:GetParent()==window and node.texture==p.media.."LedgerCase.tga" then canvas=node end

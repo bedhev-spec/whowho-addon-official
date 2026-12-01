@@ -14,6 +14,8 @@ local function setup(saved)
     p.Toggle()
     local S=p.Shell
     S.window:Show(); S.nav.settings:Click()
+    -- Control geometry is checked on the single column; the side pane has its own spec (settings_pane_spec).
+    S.layoutMode="compact"
     return p,s,S,e
 end
 local TOGGLES={"tooltipMembership","liveSoundToggle","achievementSoundToggle","automaticTarget","automaticMouseover",
@@ -413,7 +415,7 @@ do
             seen=nil
             S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
             for _,node in ipairs(s.nodes) do
-                if node.SizeForWidth and node:IsVisible() then seen=node end
+                if node.SizeForWidth and node:IsVisible() and not seen then seen=node end
             end
             local want=math.min(B.maxWidth,seen:GetParent():GetWidth()-24)
             check(seen:GetWidth()==want,"preview banner is "..want.." wide at "..size[1].." got "..seen:GetWidth())
