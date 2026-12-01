@@ -389,14 +389,18 @@ function S.Layout()
     for key,button in pairs(S.nav) do
         heights[key]=defaultHeight
         if button.compactCaption then
-            button.label:SetText(L(narrow and button.compactCaption or button.caption))
+            local text=L(narrow and button.compactCaption or button.caption)
+            button.label:SetText(text)
             button.label:SetWidth(narrow and 72 or 105)
             button.label:SetWordWrap(true)
             local role=narrow and (button.selected and "compactSelected" or "compactNav")
                 or (button.selected and "action" or "nav")
             P.Type(button.label,role)
             local padding=narrow and 27 or 4
-            heights[key]=math.max(narrow and 60 or defaultHeight,padding+math.ceil(button.label:GetStringHeight()))
+            -- A one-line compact caption keeps the standard height.
+            if not narrow or text:find("\n",1,true) then
+                heights[key]=math.max(narrow and 60 or defaultHeight,padding+math.ceil(button.label:GetStringHeight()))
+            end
         end
     end
     for key,button in pairs(S.nav) do
