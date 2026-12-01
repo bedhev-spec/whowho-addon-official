@@ -68,6 +68,21 @@ do
     timers3[#timers3].fn()
     check(#timers3==n+2 and timers3[#timers3].delay>60,"clock back: the real midnight timer is armed")
 end
+-- A second unreadable clock keeps the retry chain; a stale retry after hide arms nothing.
+do
+    local p4,e4,_,timers4=setup()
+    p4.Toggle()
+    local n=#timers4
+    e4.date=function() return nil end
+    timers4[n].fn()
+    timers4[#timers4].fn()
+    check(#timers4==n+2 and timers4[#timers4].delay==60,"clock still unreadable: second 60 s retry")
+    local stale=timers4[#timers4]
+    p4.Toggle()
+    local m=#timers4
+    stale.fn()
+    check(#timers4==m,"a stale retry after hide arms nothing")
+end
 -- No timer API: showing still works.
 do
     local p2,e2=setup()

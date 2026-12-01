@@ -171,6 +171,13 @@ local bar=S.detail.noteView.scrollbar
 assert(bar:IsVisible() and bar:GetValue()==S.detail.noteView:GetVerticalScroll())
 bar:SetValue(8); assert(S.detail.noteView:GetVerticalScroll()==8)
 S.detail.note:SetText(originalNote); S.ArrangeRecordText()
+do
+    local checked,realCheck=0,p.manual.checkFriend
+    p.manual.checkFriend=function(...) checked=checked+1; return realCheck(...) end
+    S.scrim:Show(); S.checkStatus:Click(); S.scrim:Hide()
+    assert(checked==0,"a modal scrim blocks Check status")
+    p.manual.checkFriend=realCheck
+end
 S.checkStatus:Click()
 local whoFeedback="Who est indisponible pour l'autre faction."
 assert(S.footer:IsVisible() and S.footer:GetText()==whoFeedback and S.detail.attempt:GetText()==whoFeedback)

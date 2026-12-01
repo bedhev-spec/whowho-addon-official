@@ -60,7 +60,7 @@ function group.install()
     frame:SetScript("OnEvent", function(_, event, unit)
         if event == "UNIT_NAME_UPDATE" then
             -- No revision bump: an unrelated unit must not retire the armed retry.
-            if not waiting or type(unit) ~= "string" or issecretvalue(unit) then return end
+            if not waiting or type(unit) ~= "string" or (type(issecretvalue)=="function" and issecretvalue(unit)) then return end
             if unit:match("^party%d$") or unit:match("^raid%d+$") then return run(0, revision) end
             return
         end

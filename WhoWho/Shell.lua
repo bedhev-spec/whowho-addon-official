@@ -1021,7 +1021,7 @@ function S.Create()
     do
         S.checkStatus=P.Button(details,L("Check status"),32,32,function()
             local record=S.selected
-            if not record or record.membership~="friend" then return end
+            if not record or record.membership~="friend" or rosterPointerBlocked() then return end
             local message=P.manual.checkFriend(record)
             S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText()
             local shown=S.selected

@@ -268,6 +268,24 @@ do
     run()
     check(earned(p),"and the retry credits it")
 end
+-- A raid member's late name credits it; a nil unit and a pet token read nothing.
+do
+    local p,A,_,w,_,fire,pending,_,s=boot()
+    for i=1,4 do friend(A,NAMES[i]) end
+    raid(w,four()); w.units.raid3.name="Unknown"
+    fire()
+    local reads=0
+    local identity=A.unitReader.playerIdentity
+    A.unitReader.playerIdentity=function(...) reads=reads+1; return identity(...) end
+    s:event("UNIT_NAME_UPDATE",nil)
+    s:event("UNIT_NAME_UPDATE","partypet1")
+    s:event("UNIT_NAME_UPDATE","raidpet3")
+    A.unitReader.playerIdentity=identity
+    check(reads==0 and not earned(p),"nil unit and pet tokens read nothing")
+    w.units.raid3.name=NAMES[2]
+    s:event("UNIT_NAME_UPDATE","raid3")
+    check(earned(p),"a late name on raid3 credits it")
+end
 -- Metadata-only saves (online notes) never re-read the group; a roster change does.
 do
     local p,A=boot()
