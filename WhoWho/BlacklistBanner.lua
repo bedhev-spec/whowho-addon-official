@@ -330,11 +330,13 @@ function B.refreshPreview(frame)
     frame.character:SetText(sampleFor())
 end
 
--- A Settings sample. With a name it is a fixed extra example; a count adds the "+N others nearby" line.
-function B.createPreview(parent,name,reasons,count)
+-- A Settings sample. With a name it is a fixed extra example, class-coloured when a class is given; a count adds the "+N others nearby" line.
+function B.createPreview(parent,name,reasons,count,class)
     local frame=CreateFrame("Frame",nil,parent)
     styleBanner(frame,count~=nil)
     frame.character:SetText(name or sampleName)
+    -- Rebinds the name so a palette switch recomputes the class colour instead of restoring the plain text colour.
+    if class then P.BindPalette(frame.character,function(self) self:SetTextColor(P.NameColor(nil,false,class)) end) end
     frame.reasons:SetText(P.L(reasons or sampleReasons))
     if count then
         frame.groupProgress=1

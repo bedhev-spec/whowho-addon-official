@@ -7,8 +7,10 @@ local function check(cond,msg)
     if not cond then print("FAIL "..msg); os.exit(1) end
 end
 
+local classRgb={MAGE={.25,.78,.92},HUNTER={.67,.83,.45}}
 local function boot(viewport,locale)
     local p,s,e=H.fresh(root,nil,viewport,{region=3,time=100})
+    e.C_ClassColor={GetClassColor=function(class) local c=classRgb[class]; return c and {r=c[1],g=c[2],b=c[3]} or nil end}
     if locale then e.GetLocale=function() return locale end end
     s:event("ADDON_LOADED","WhoWho")
     local state={token="guild-a",status="ready",scope="read:guild-a",entries={}}
@@ -367,7 +369,11 @@ do
             check(x==25 and frame:GetWidth()==math.min(341,S.DetailWidth()-50) and y+frame:GetHeight()<=S.settings:GetHeight()-12,tag.."sample "..i.." sits at the real width inside the pane")
             if top then check(y==top+10,tag.."sample "..i.." is 10 px under the previous one") end
             top=y+frame:GetHeight()
-            check(same(frame.character.textColor,C.text),tag.."sample "..i.." keeps the plain name colour the live banner uses")
+            if i==1 then check(same(frame.character.textColor,C.text),tag.."the live sample keeps the plain name colour")
+            else
+                local r,g,b=p.NameColor(nil,false,i==2 and "MAGE" or "HUNTER")
+                check(same(frame.character.textColor,{r,g,b}) and not same(frame.character.textColor,C.text),tag.."extra sample "..i.." shows its class colour")
+            end
             check(not frame.EnableMouseArgs and not frame:GetScript("OnClick"),tag.."sample "..i.." is not interactive")
         end
         check(all[1].more==nil and all[2].more==nil,tag.."only the last example carries the waiting line")
@@ -375,6 +381,16 @@ do
         local want=locale=="frFR" and "+2 autres à proximité" or "+2 others nearby"
         check(more:IsShown() and more:GetText()==want,tag.."the waiting line reads "..want)
         check(all[3]:GetHeight()>all[2]:GetHeight(),tag.."the waiting line adds height")
+        for _,preset in ipairs(p.interfaceColors) do
+            p.ApplyInterfaceColor(preset.id)
+            check(same(all[1].character.textColor,C.text),tag..preset.id..": the live sample follows the palette text")
+            for i,class in ipairs({"MAGE","HUNTER"}) do
+                check(same(all[i+1].character.textColor,{p.NameColor(nil,false,class)}),tag..preset.id..": extra sample "..(i+1).." keeps its class colour")
+            end
+        end
+        p.BlacklistBanner.toggleTest()
+        check(e.WhowhoBlacklistTestBanner and same(e.WhowhoBlacklistTestBanner.character.textColor,C.text),tag.."the test banner name stays plain")
+        p.BlacklistBanner.hideTest()
         S.bannerOpacitySlider:SetValue(50)
         for i,frame in ipairs(all) do check(frame.interior.SetAlphaArgs[1]==.5,tag.."opacity reaches sample "..i) end
         -- A pane too short for every example keeps the live sample and drops the extras that do not fit.
