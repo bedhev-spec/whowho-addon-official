@@ -50,5 +50,5 @@ local function unknownFilter(p,id)
     for _,r in ipairs(p.RosterModel.Filter(p.manual.records,{section="friend",statusFilter="Unknown"})) do if r.id==id then return true end end
     return false
 end
-return {H=H,seed=seed,setup=setup,guild=guild,ally=ally,row=row,caption=caption,unknownFilter=unknownFilter}
+return {seed=seed,setup=setup,guild=guild,ally=ally,row=row,caption=caption,unknownFilter=unknownFilter}
 end

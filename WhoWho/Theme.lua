@@ -1,7 +1,6 @@
 local addonName = ...
 WhowhoPreview = WhowhoPreview or {}
 local P = WhowhoPreview
-P.version = "WW05-preview-r6"
 P.media = "Interface\\AddOns\\" .. addonName .. "\\Media\\"
 
 local function rgb(hex)
@@ -12,7 +11,7 @@ P.colors = {
     selected=rgb("18292D"), friendSelected=rgb("23363A"), hover=rgb("2A3439"), pressed=rgb("121C20"),
     selectedHover=rgb("21383E"), selectedPressed=rgb("142226"),
     line=rgb("465055"), rowRule=rgb("343F44"), selectedRule=rgb("79BCC1"),
-    bronze=rgb("9E7860"), chipBorder=rgb("4A5559"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
+    chipBorder=rgb("4A5559"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
     danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"), dangerEdge=rgb("6E2F2A"), copperEdge=rgb("8E6C50"),
     secondary=rgb("263033"), secondaryHover=rgb("2E393D"), secondaryPressed=rgb("1E272A"), secondaryEdge=rgb("5C6B71"), secondaryText=rgb("E4E8E6"),
     noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), gold=rgb("F2EEE5"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
@@ -334,7 +333,7 @@ function P.Label(parent,text,role,color)
     P.SetPaletteText(label,color or C.text); label:SetText(text or "")
     return label
 end
-local glyphIndices={friends=0,blacklist=1,encounters=2,settings=3,search=4,filter=5,online=6,unknown=7,tank=11,healer=12,dps=13,copy=14,refresh=15,trash=16,guildBlacklist=17,refreshAll=18,checkStatus=19,trophy=20,lock=21,chevronLeft=22,chevronUp=9,chevronDown=10,chevronRight=23}
+local glyphIndices={friends=0,blacklist=1,encounters=2,settings=3,search=4,filter=5,online=6,unknown=7,copy=14,trash=16,guildBlacklist=17,refreshAll=18,checkStatus=19,trophy=20,lock=21,chevronLeft=22,chevronUp=9,chevronDown=10,chevronRight=23}
 function P.Glyph(parent, name, size, color)
     local icon=parent:CreateTexture(nil,"ARTWORK")
     icon:SetSize(size,size); icon:SetTexture(P.media .. "LedgerGlyphs.tga")
@@ -399,8 +398,8 @@ local function updateButton(b)
         b.background:SetColorTexture(unpack(color))
         return
     end
-    b.skin:SetTexture(P.media.."Ledger"..(enabled and b.skinName or "Disabled")..".tga")
-    local color=not enabled and C.disabled or b.destructive and {1,1,1,1} or b.skinName=="Primary" and C.ink or C.body
+    b.skin:SetTexture(P.media..(enabled and "LedgerButton.tga" or "LedgerDisabled.tga"))
+    local color=not enabled and C.disabled or C.body
     b.label:SetTextColor(unpack(color)); if b.icon then b.icon:SetVertexColor(unpack(color)) end
     local tint=pressed and .76 or hovered and .92 or 1
     b.skin:SetVertexColor(tint,tint,tint,1)
@@ -468,8 +467,7 @@ function P.Button(parent,text,width,height,click,style)
         b.baseColor=C.clear; b.background=P.Paint(b,C.clear)
     else
         b.destructive=style=="Destructive"
-        b.skinName=b.destructive and "Danger" or style or "Button"
-        b.skin=P.Material(b,b.skinName,{4,4,4,4})
+        b.skin=P.Material(b,"Button",{4,4,4,4})
         b.pressEdge=b:CreateTexture(nil,"BORDER")
         b.pressEdge:SetPoint("TOPLEFT",b,"TOPLEFT",4,-2)
         b.pressEdge:SetPoint("TOPRIGHT",b,"TOPRIGHT",-4,-2)

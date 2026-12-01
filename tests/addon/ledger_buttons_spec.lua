@@ -91,7 +91,6 @@ check(S.addButton.rounded=="primary" and S.deleteConfirm.rounded=="primary" and 
     "primary and secondary kinds are kept")
 
 -- Kinds and states.
-local function press(button) s:fire(button,"OnEnter"); s:fire(button,"OnMouseDown","LeftButton") end
 local function release(button) s:fire(button,"OnMouseUp","LeftButton"); s:fire(button,"OnLeave") end
 local function edges(button,color)
     for _,edge in ipairs(button.flatEdge) do if not same(edge.vertexColor,color) then return false end end

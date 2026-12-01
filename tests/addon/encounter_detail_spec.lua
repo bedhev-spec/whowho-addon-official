@@ -238,7 +238,7 @@ do
         if ay~=by then return ay>by end
         return ax<bx
     end)
-    local rowsSeen,lastY={},nil
+    local lastY
     for i,chip in ipairs(chips) do
         check(chip:GetWidth()==math.ceil(chip.text:GetUnboundedStringWidth())+16,"chip "..i.." has 8 px of padding each side")
         local _,x,y=chip:GetPoint()
