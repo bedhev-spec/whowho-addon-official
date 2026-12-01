@@ -204,4 +204,20 @@ do
     check(S.offset==S.pageSize and S.pager.label:GetText()==(S.pageSize+1).."–"..math.min(2*S.pageSize,14).." of 14","and its Next button moves the rows")
 end
 
+-- The Status cell is a hit area: tooltip and selection, no hover fill; Unknown shows no box at rest.
+do
+    local p,s,e,S,A=start({1280,800})
+    friends(A,{"Ari North"})
+    S.Refresh()
+    local row=S.rows[1]
+    local hover=row.statusHover
+    check(row.status:GetText()==p.L("Unknown") and hover:IsShown() and #hover.children==0,"Unknown has a hit area and no box or label at rest")
+    s:fire(hover,"OnEnter")
+    check(e.GameTooltip:IsShown() and #hover.children==0 and not hover.hovered,"hovering shows the tooltip and paints nothing")
+    s:fire(hover,"OnLeave")
+    check(not e.GameTooltip:IsShown(),"leaving hides it")
+    s:fire(hover,"OnMouseDown","LeftButton"); hover:Click()
+    check(S.selectedId==row.record.id,"a click on the Status cell selects the row")
+end
+
 print(("RESULT roster_rows %d passed"):format(count))

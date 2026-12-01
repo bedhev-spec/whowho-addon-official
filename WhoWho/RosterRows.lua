@@ -32,7 +32,7 @@ local function invalidateRowBinding(row)
     row.binding=(row.binding or 0)+1
 end
 function R.ClearHover(row)
-    for _,button in pairs({row,row.copyButton,row.inviteButton,row.deleteButton,row.favoriteButton,row.statusHover}) do
+    for _,button in pairs({row,row.copyButton,row.inviteButton,row.deleteButton,row.favoriteButton}) do
         P.ResetButtonFeedback(button)
     end
     if row.statusHover then P.HideTooltip(row.statusHover) end
@@ -317,7 +317,8 @@ local function createRow(parent,actions)
         row.favoriteGlyph=row.favoriteButton:CreateTexture(nil,"ARTWORK")
         row.favoriteGlyph:SetSize(22,22); row.favoriteGlyph:SetPoint("CENTER")
         row.favoriteGlyph:SetTexture(P.media.."LedgerFavorite.tga")
-        row.statusHover=P.Button(row,"",28,28,nil,"action"); row.statusHover:SetPoint("TOPLEFT",row.status,"TOPLEFT"); row.statusHover:SetPoint("BOTTOMRIGHT",row.status,"BOTTOMRIGHT")
+        -- Hit area only (tooltip and row selection): a P.Button would paint a hover fill.
+        row.statusHover=CreateFrame("Button",nil,row); row.statusHover:SetPoint("TOPLEFT",row.status,"TOPLEFT"); row.statusHover:SetPoint("BOTTOMRIGHT",row.status,"BOTTOMRIGHT")
         bindClick(row,row.statusHover,actions.select)
         row.statusHover:SetScript("OnEnter",function(self)
             local record=row.record
