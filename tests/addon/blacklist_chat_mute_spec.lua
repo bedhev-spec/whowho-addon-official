@@ -100,6 +100,7 @@ button:Click("RightButton")
 assert(B.store.get(primary.id).whisperMuted==nil)
 button:Click()
 assert(B.store.get(primary.id).whisperMuted==true and row.muteSlash:IsShown())
+assert(row.note:GetText()==q.L("Chat muted") and row.note:GetText()~="Chat muted")
 local slash=row.muteSlash
 assert(slash.kind=="Line" and slash.layer=="OVERLAY" and slash.thickness==2)
 assert(slash.startPoint[2]==button and slash.startPoint[3]<0 and slash.startPoint[4]<0)

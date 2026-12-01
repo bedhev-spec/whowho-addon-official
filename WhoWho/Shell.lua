@@ -455,6 +455,7 @@ function S.Refresh(resetSelectionScroll)
     for i,row in ipairs(S.rows) do
         local record=i<=visibleRows and S.filtered[S.offset+i] or nil
         local available,inviteIssue,muted
+        row.compact=S.compactRows
         if guild then
             available=writeToken~=nil
         elseif personal then
@@ -473,7 +474,8 @@ function S.Refresh(resetSelectionScroll)
     local _,compactCount=S.ArrangeRoster(S.count:GetStringWidth())
     S.ArrangeFavoriteRows(favoriteCount,visibleRows)
     for _,row in ipairs(S.rows) do
-        rows.FitName(row,row.note:GetWidth(),not blacklist)
+        rows.FitName(row,row.subWidth,not blacklist)
+        rows.PlaceSubLine(row)
     end
     S.count:SetText(countText(total,visibleRows,compactCount,guild,all))
     local rosterPage=S.section=="friend" or S.section=="blacklist" or guild
@@ -943,7 +945,8 @@ function S.Create()
     S.sortButton.label:SetPoint("LEFT",8,0)
     S.sortCaret=P.ActionGlyph(S.sortButton,"caret",14,C.muted)
     S.sortCaret:SetPoint("LEFT",S.sortButton.label,"RIGHT",6,0)
-    S.columnPresence=placeLabel(list,"Presence",369,-123,"column",C.muted)
+    S.columnRole=placeLabel(list,"Role",300,-123,"column",C.muted)
+    S.columnPresence=placeLabel(list,"Status",369,-123,"column",C.muted)
     S.columnCopy=P.Label(list,L("Copy"),"column",C.muted); S.columnCopy:SetPoint("TOP",list,"TOPRIGHT",-87,-123)
     S.columnInvite=P.Label(list,L("Invite"),"column",C.muted); S.columnInvite:SetPoint("TOP",list,"TOPRIGHT",-43,-123)
     S.columnCopy:Hide(); S.columnInvite:Hide()

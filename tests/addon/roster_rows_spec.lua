@@ -1,0 +1,142 @@
+-- Simulated widgets only: two-line roster rows, compact fold, actions per list, bands, pager and the Status cell.
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local count=0
+local function check(value,label) count=count+1; assert(value,label) end
+local function same(a,b)
+    if not a or not b or #a~=#b then return false end
+    for i,v in ipairs(b) do if a[i]~=v then return false end end
+    return true
+end
+
+local function start(viewport,french)
+    local p,s,e=H.fresh(root,nil,viewport,{region=3,time=100})
+    if french then e.GetLocale=function() return "frFR" end end
+    s:event("ADDON_LOADED","WhoWho"); p.Toggle()
+    return p,s,e,p.Shell,p.manual
+end
+-- The first name gets a note, a role, class and level; favorites are indexes into names.
+local function friends(A,names,favorites)
+    local ids={}
+    for i,name in ipairs(names) do
+        ids[i]=assert(A.save(nil,"friend",name,i==1 and "keep note" or "",i==1 and "HEALER" or nil)).id
+    end
+    for _,index in ipairs(favorites or {}) do assert(A.setFavorite(A.store.get(ids[index]),true)) end
+    -- The row reads class and level straight off the list item; set them after the rebuilds above.
+    for _,item in ipairs(A.records) do
+        if item.id==ids[1] then item.class="MAGE"; item.level=60 end
+    end
+end
+local names14={}
+for i=1,14 do names14[i]=string.char(64+i).."ria North" end
+
+for _,french in ipairs({false,true}) do
+    local tag=french and "FR " or "EN "
+    -- Wide window: a 56 px two-line row with Role and Status columns beside it.
+    local p,_,_,S,A=start({1280,800},french)
+    friends(A,{"Ari North","Zen North"})
+    S.Refresh()
+    local row,plain=S.rows[1],S.rows[2]
+    check(p.LayoutMetrics.rowHeight==56 and row:GetHeight()==56 and plain:GetHeight()==56,tag.."rows are 56 px high")
+    check(row.record.fullName=="Ari North" and row.note:GetText()==p.RosterRows.ClassName("MAGE").." 60 · keep note",
+        tag.."the sub-line is Class Level · note: "..row.note:GetText())
+    check(plain.note:GetText()==p.RosterRows.ClassName(nil) and not plain.note:GetText():find("note",1,true),
+        tag.."a Friend without a note shows no 'No note': "..plain.note:GetText())
+    check(not S.compactRows and row.role:IsShown() and row.status:IsShown() and S.columnRole:IsShown() and S.columnPresence:IsShown(),
+        tag.."Role and Status are columns")
+    check(row.role:GetText()==p.L("Healer") and not row.note:GetText():find(p.L("Healer"),1,true),tag.."Role stays out of the sub-line")
+    check(S.columnRole:GetText()==p.L("Role") and S.columnPresence:GetText()==p.L("Status"),tag.."column headings read Role and Status")
+    check(S.columnRole.points[1][2]==18+row.role.points[1][2]-20 and S.columnPresence.points[1][2]==18+row.status.points[1][2],
+        tag.."headings sit over their columns")
+    check(row.inviteButton:IsShown() and row.copyButton:IsShown() and row.deleteButton:IsShown() and row.inviteIcon:IsShown()
+        and not row.muteIcon:IsShown(),tag.."Friends actions are Invite, Copy, Delete")
+    check(same(row.rule.color,p.colors.line) and row.rule.points[1][1]=="BOTTOMLEFT" and row.rule.points[2][1]=="BOTTOMRIGHT",
+        tag.."the separator is the 465055 line under the row")
+    row:Click()
+    check(row.leadingEdge:IsShown() and same(row.leadingEdge.color,p.colors.copper) and row.leadingEdge.points[1][2]==row.background
+        and not plain.leadingEdge:IsShown(),tag.."the selected row shows a copper leading edge")
+
+    -- Compact window: Role and Status fold into the sub-line, the columns and the Status hover go away.
+    local q,qs,qe,V,B=start({484,800},french)
+    assert(B.save(nil,"friend","Cora North","","HEALER"))
+    friends(B,{"Ari North","Zen North"})
+    for _,item in ipairs(B.records) do if item.fullName=="Cora North" then item.onlineAt=100 end end
+    V.Refresh()
+    local small=V.rows[1]
+    local unknown=q.L("Unknown")
+    check(V.compactRows and small.note:GetText()==q.RosterRows.ClassName("MAGE").." 60 · "..q.L("Healer").." ·"
+        and small.status:GetText()==unknown and small.suffix:GetText()=="· keep note",
+        tag.."compact sub-line is prefix, coloured Status, suffix: "..small.note:GetText().."|"..small.status:GetText().."|"..small.suffix:GetText())
+    check(not small.role:IsShown() and small.status:IsShown() and not small.roleIcon:IsShown()
+        and not V.columnRole:IsShown() and not V.columnPresence:IsShown(),tag.."compact rows drop the columns but keep the Status label")
+    check(same(small.status.textColor,q.colors.body) and same(small.suffix.textColor,q.colors.muted) and same(small.note.textColor,q.colors.muted),
+        tag.."Status keeps its own colour, the rest of the sub-line stays muted")
+    -- The Status is always whole; the prefix gives way, then the suffix (hidden at 484 px for lack of room).
+    local width=small.subWidth
+    local statusAt=small.status.points[1]
+    check(statusAt[2]==small.note and small.status:GetWidth()==math.ceil(small.status:GetUnboundedStringWidth())
+        and statusAt[4]+small.status:GetWidth()<=width and small.name:GetWidth()<=width and not small.suffix:IsShown(),
+        tag.."compact pieces sit side by side inside the name column")
+    -- Long prefix and the widest status: "Class unknown · Healer ·" then "Seen online".
+    local long=V.rows[2]
+    local longAt=long.status.points[1]
+    check(long.record.fullName=="Cora North" and long.status:GetText()==q.L("Seen online")
+        and long.note:GetText()==q.RosterRows.ClassName(nil).." · "..q.L("Healer").." ·",tag.."the long-prefix row: "..long.note:GetText())
+    check(long.status:GetWidth()==math.ceil(long.status:GetUnboundedStringWidth()),tag.."the Status is not shortened")
+    check(long.note:GetWidth()<math.ceil(long.note:GetUnboundedStringWidth()) and long.note:GetWidth()>0,tag.."the prefix is clipped instead")
+    check(longAt[4]==long.note:GetWidth()+4 and longAt[4]+long.status:GetWidth()<=long.subWidth and not long.suffix:IsShown(),
+        tag.."Status follows the clipped prefix inside the column, no suffix room")
+    check(small.statusHover:IsShown() and small.statusHover.points[1][2]==small.status and small.statusHover.points[2][2]==small.status,
+        tag.."the hover area is the Status word")
+    qs:fire(small.statusHover,"OnEnter")
+    check(qe.GameTooltip:IsShown() and qe.GameTooltip:GetText()==q.L("No verified online/offline information is available for this player."),
+        tag.."hovering the Status word shows the status tooltip")
+    qs:fire(small.statusHover,"OnLeave")
+    check(V.rows[3].note:GetText()==q.RosterRows.ClassName(nil).." ·" and V.rows[3].suffix:GetText()=="" and V.rows[3].status:GetText()==unknown,
+        tag.."a compact row without role or note: "..V.rows[3].note:GetText())
+end
+
+-- The compact switch sits where the name column would drop under 120 px: a 542 px list is the last wide one.
+do
+    local _,_,_,S,A=start({1280,800})
+    friends(A,{"Ari North"})
+    local height=S.list:GetHeight()
+    S.list:SetSize(542,height); S.Refresh()
+    check(not S.compactRows and S.rows[1].role:IsShown() and S.rows[1].name:GetWidth()>0 and S.rows[1].note:GetWidth()==120,
+        "a 542 px list keeps the columns with a 120 px name")
+    S.list:SetSize(541,height); S.Refresh()
+    local row=S.rows[1]
+    check(S.compactRows and not row.role:IsShown(),"a 541 px list folds them")
+    check(row.suffix:IsShown() and row.suffix:GetText()=="· keep note" and row.note:GetWidth()==math.ceil(row.note:GetUnboundedStringWidth())
+        and row.status.points[1][4]==row.note:GetWidth()+4 and row.suffix.points[1][2]==row.status,
+        "with room the prefix is whole and the suffix follows the Status")
+end
+
+-- Blacklists: reasons only, "Chat muted" appended for a muted Personal entry, actions per list.
+for _,french in ipairs({false,true}) do
+    local tag=french and "FR " or "EN "
+    local p,_,_,S,A=start({1280,800},french)
+    assert(A.save(nil,"blacklist","Villain Kin","note",nil,{"spam","other"}))
+    S.SetSection("blacklist")
+    local row=S.rows[1]
+    local reasons=A.reasonText(row.record.reasonIds)
+    check(row.note:GetText()==reasons and row.note:GetText()~="","a Personal row shows its reasons: "..row.note:GetText())
+    check(row:GetHeight()==56 and not S.columnRole:IsShown() and not row.status:IsShown() and not row.role:IsShown(),
+        tag.."a Personal row is two lines without Friends columns")
+    check(row.inviteButton:IsShown() and row.muteIcon:IsShown() and not row.inviteIcon:IsShown() and row.copyButton:IsShown()
+        and row.deleteButton:IsShown(),tag.."Personal actions are Mute chat, Copy, Delete")
+    check(same(row.rule.color,p.colors.line),tag.."Personal rows use the same separator")
+    row:Click()
+    check(row.leadingEdge:IsShown() and same(row.leadingEdge.color,p.colors.copper),tag.."a selected Personal row has the copper edge")
+    p.RosterRows.Bind(row,row.record,"blacklist",nil,true,nil,true)
+    check(row.note:GetText()==reasons.." · "..p.L("Chat muted") and (p.L("Chat muted")=="Chat muted")==(not french),
+        tag.."a muted entry appends Chat muted: "..row.note:GetText())
+    p.RosterRows.Bind(row,row.record,"blacklist",nil,true,nil,false)
+    check(row.note:GetText()==reasons,tag.."an unmuted entry does not")
+    -- Guild rows: Delete only, never "Chat muted".
+    local guild={id="guild:1",fullName="Gil Kin",reasonIds=row.record.reasonIds}
+    p.RosterRows.Bind(row,guild,"guildBlacklist",nil,true,nil,true)
+    check(row.note:GetText()==reasons and row.deleteButton:IsShown() and not row.copyButton:IsShown() and not row.inviteButton:IsShown(),
+        tag.."a Guild row shows reasons and Delete only")
+end
+print(("RESULT roster_rows %d passed"):format(count))

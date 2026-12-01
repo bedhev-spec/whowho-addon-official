@@ -43,20 +43,20 @@ for _,locale in ipairs({"enUS","frFR"}) do
     expect("%d friends",0)
     addFriends(p,1,1); addBlacklist(p,1,2); S.nav.friend:Click()
     expect("%d friend",1)
-    addFriends(p,2,7); S.Refresh()
+    addFriends(p,2,8); S.Refresh()
     -- Friends overflow keeps the friend wording while the wide count has no compact range.
-    check(#S.filtered==7 and S.visibleRows<7,"fixture has more friends than rows")
-    expect("%d friends",7)
+    check(#S.filtered==8 and S.visibleRows<8,"fixture has more friends than rows")
+    expect("%d friends",8)
     search(S,"FriendA")
-    expect("%d of %d friends",1,7)
+    expect("%d of %d friends",1,8)
     -- French agrees on neither number: the narrowed form reads the same whatever the first number is.
-    if locale=="frFR" then check(S.count:GetText()=="1 sur 7 amis","French narrowed friends: "..S.count:GetText()) end
+    if locale=="frFR" then check(S.count:GetText()=="1 sur 8 amis","French narrowed friends: "..S.count:GetText()) end
     search(S,"FriendB")
-    expect("%d of %d friends",1,7)
+    expect("%d of %d friends",1,8)
     search(S,"Villain")
-    expect("%d of %d friends",0,7)
+    expect("%d of %d friends",0,8)
     search(S,"")
-    expect("%d friends",7)
+    expect("%d friends",8)
     check(S.emptyLabel:IsShown()==false,"friends list is not empty")
 
     S.nav.blacklist:Click(); S.Refresh()
@@ -102,9 +102,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
     overflow(3,rows+2,total)
     S.offset=total; S.Refresh()
     overflow(total-rows+1,total,total)
-    addFriends(p,1,7); S.nav.friend:Click(); S.Refresh()
-    check(S.visibleRows<7,"friends overflow the rows")
-    check(S.count:GetText()==p.L("%d friends",7),"friends keep the friend wording in the intermediate layout")
+    addFriends(p,1,8); S.nav.friend:Click(); S.Refresh()
+    check(S.visibleRows<8,"friends overflow the rows")
+    check(S.count:GetText()==p.L("%d friends",8),"friends keep the friend wording in the intermediate layout")
     check(s.forbiddenCalls==0,"compact counts perform no forbidden actions")
 end
 

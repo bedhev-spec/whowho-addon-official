@@ -7,12 +7,12 @@ s:event("ADDON_LOADED","WhoWho"); p.Toggle()
 local A,S=p.manual,p.Shell
 local ari=assert(A.save(nil,"friend","Ari North","keep note","HEALER"))
 local zen=assert(A.save(nil,"friend","Zen North","",nil))
-for _,name in ipairs({"Bea North","Cal North","Dee North","Eff North","Fox North"}) do
+for _,name in ipairs({"Bea North","Cal North","Dee North","Eff North","Fox North","Gus North","Hal North"}) do
     assert(A.save(nil,"friend",name,"",nil))
 end
 local blacklist=assert(A.save(nil,"blacklist","Bad North","",nil,{"other"}))
 S.Refresh()
-assert(not S.favoriteHeading:IsShown() and S.count:GetText()=="1–5 of 7")
+assert(not S.favoriteHeading:IsShown() and S.count:GetText()=="1–7 of 9")
 S.searchBox:SetText("Zen North")
 local button=S.rows[1].favoriteButton
 local emptyU=S.rows[1].favoriteGlyph.texCoord[1]
@@ -22,7 +22,7 @@ assert(A.store.get(zen.id).favorite and S.rows[1].favoriteGlyph.texCoord[1]>empt
 assert(S.favoriteHeading:IsShown() and S.favoriteHeading:GetText()=="Favorites" and not S.otherFriendsHeading:IsShown())
 S.searchBox:SetText("")
 assert(S.rows[1].record.id==zen.id and S.rows[2].record.id==ari.id and S.otherFriendsHeading:IsShown())
-assert(S.count:GetText()=="1–4 of 7")
+assert(S.count:GetText()=="1–6 of 9")
 local _,_,firstY=S.rows[1]:GetPoint()
 local _,_,labelY=S.otherFriendsHeading:GetPoint()
 local _,_,secondY=S.rows[2]:GetPoint()

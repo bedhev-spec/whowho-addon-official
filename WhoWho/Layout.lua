@@ -7,6 +7,18 @@ local function at(widget,x,y)
 end
 local headerTop,headerHeight,actionInset=23,36,12
 local rowTop,rowPitch=150,D.rowHeight
+-- Friends columns, right to left: actions (invite starts 114 px in), a 16 px gap, Status, Role. The name keeps the rest.
+local roleWidth,statusWidth,columnGap,actionsEdge,minNameWidth=84,104,8,130,120
+local function friendColumns(rowWidth,nameX)
+    local statusLeft=rowWidth-actionsEdge-statusWidth
+    local roleLeft=statusLeft-columnGap-roleWidth
+    return roleLeft,statusLeft,roleLeft-columnGap-nameX
+end
+-- Narrow lists fold Role and Status into the sub-line (plan: Fixed columns would leave the name about 38 px at 480).
+local function compactRows(width)
+    local _,_,nameWidth=friendColumns(width-36,52)
+    return nameWidth<minNameWidth
+end
 local arrangedWidth,arrangedStacked,arrangedFavoriteInset,arrangedSection,arrangedCompact
 local headerWidth,headerSection
 local function arrangeFacetLinks(top)
@@ -31,6 +43,7 @@ local function arrangeFacetLinks(top)
 end
 function S.RosterRowCount()
     local width=S.list:GetWidth()
+    S.compactRows=S.section=="friend" and compactRows(width)
     local guild=S.section=="guildBlacklist"
     local blacklist=guild or S.section=="blacklist"
     if width~=headerWidth or S.section~=headerSection or S.facetLayoutDirty then
@@ -100,53 +113,45 @@ end
 -- countWidth is the measured width of the plain count text; the range form replaces it when it cannot sit beside the title.
 function S.ArrangeRoster(countWidth)
     local width=S.list:GetWidth()
-    local cramped=width<535
     local guild=S.section=="guildBlacklist"
     local blacklist=guild or S.section=="blacklist"
     local compactCount=width<490 or (blacklist and width-200-S.pageTitle:GetWidth()<(countWidth or 128)+16)
     local favoriteInset=S.section=="friend" and 30 or 0
-    local presenceX=math.min(math.floor((width-48)*0.542)+24,width-309)
-    if not cramped and not blacklist then
-        for _,row in ipairs(S.rows) do
-            if row.record then
-                local _,_,_,gap=row.role:GetPoint()
-                local endX=22+favoriteInset+row.meta:GetStringWidth()+gap+row.role:GetStringWidth()
-                if endX+8>presenceX-18 then cramped=true; break end
-            end
-        end
-    end
-    if width==arrangedWidth and cramped==arrangedStacked and favoriteInset==arrangedFavoriteInset
+    local compact=S.section=="friend" and compactRows(width)
+    if width==arrangedWidth and compact==arrangedStacked and favoriteInset==arrangedFavoriteInset
         and S.section==arrangedSection and compactCount==arrangedCompact then
-        return cramped,compactCount
+        return compact,compactCount
     end
-    arrangedWidth,arrangedStacked,arrangedFavoriteInset=width,cramped,favoriteInset
+    arrangedWidth,arrangedStacked,arrangedFavoriteInset=width,compact,favoriteInset
     arrangedSection,arrangedCompact=S.section,compactCount
     S.searchBox:SetWidth(width-((guild or S.facetLinks) and 48 or 184))
     S.searchBox:SetTextInsets(36,blacklist and 34 or 12,4,4)
     S.emptyLabel:SetWidth(width-80); S.emptyLabel:SetWordWrap(true)
-    at(S.columnPresence,presenceX,rowTop-27); S.columnPresence:SetShown(not cramped and not blacklist)
+    local rowWidth,nameX=width-36,22+favoriteInset
+    local roleLeft,statusLeft,columnName=friendColumns(rowWidth,nameX)
+    at(S.columnRole,18+roleLeft,rowTop-27); S.columnRole:SetShown(not compact and not blacklist)
+    at(S.columnPresence,18+statusLeft,rowTop-27); S.columnPresence:SetShown(not compact and not blacklist)
+    local nameWidth=columnName
+    if guild then nameWidth=rowWidth-50-nameX
+    elseif blacklist or compact then nameWidth=rowWidth-122-nameX end
     S.count:ClearAllPoints()
     if compactCount and not (S.facetLinks and S.section=="friend") then S.count:SetPoint("BOTTOMLEFT",24,actionInset)
     elseif S.facetLinks and S.section=="friend" and width<470 then S.count:SetPoint("LEFT",S.refreshButton,"RIGHT",10,0)
     else S.count:SetPoint("LEFT",S.pageTitle,"RIGHT",16,0) end
     for _,row in ipairs(S.rows) do
-        row:SetSize(width-36,rowPitch)
-        local nameWidth=(cramped and width-172 or presenceX-54)-favoriteInset
-        if blacklist then nameWidth=width-(guild and 108 or 180) end
-        row.name:SetWidth(nameWidth); row.note:SetWidth(nameWidth)
-        at(row.name,22+favoriteInset,blacklist and 15 or 9)
-        at(row.note,22+favoriteInset,blacklist and 44 or 54)
-        row.meta:ClearAllPoints(); row.meta:SetPoint("LEFT",22+favoriteInset,0)
-        row.note:SetShown(blacklist or not cramped)
-        row.status:SetShown(not blacklist)
-        row.role:SetShown(true)
-        row.status:ClearAllPoints()
-        local presenceY=cramped and -24 or 0
-        row.status:SetPoint("LEFT",(cramped and 45 or presenceX+4)-(cramped and 23 or 22),presenceY)
-        row.status:SetPoint("RIGHT",row.inviteButton,"LEFT",-16,presenceY)
-        P.Type(row.status,cramped and "meta" or "body")
+        row:SetSize(rowWidth,rowPitch)
+        row.name:SetWidth(nameWidth); row.note:SetWidth(nameWidth); row.subWidth=nameWidth
+        at(row.name,nameX,9)
+        at(row.note,nameX,32)
+        local columns=not blacklist and not compact
+        row.role:SetShown(columns); row.status:SetShown(not blacklist)
+        -- Role text leaves 20 px on its left for the role icon.
+        row.role:ClearAllPoints(); row.role:SetPoint("LEFT",roleLeft+20,0); row.role:SetWidth(roleWidth-20)
+        row.status:ClearAllPoints(); row.status:SetHeight(24)
+        row.status:SetPoint("LEFT",statusLeft,0)
+        row.status:SetPoint("RIGHT",row.inviteButton,"LEFT",-16,0)
     end
-    return cramped,compactCount
+    return compact,compactCount
 end
 
 function S.ArrangeFavoriteRows(count, visibleRows)
