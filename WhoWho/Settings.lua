@@ -49,7 +49,8 @@ local function arrangeScroll(view,content,width,viewHeight,bodyHeight)
         bar:GetThumbTexture():SetSize(6,math.max(12,math.floor(viewHeight*viewHeight/bodyHeight)))
     end
     view.syncing=true
-    bar:SetMinMaxValues(0,limit); bar:SetValue(view:GetVerticalScroll())
+    -- Whole-number range: the bar steps by 1, so a fractional end would be out of reach of a drag.
+    bar:SetMinMaxValues(0,math.ceil(limit)); bar:SetValue(view:GetVerticalScroll())
     view.syncing=false
 end
 

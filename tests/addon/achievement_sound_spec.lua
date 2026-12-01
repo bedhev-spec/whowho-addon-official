@@ -247,6 +247,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         local button,alert=S.achievementTestSoundButton,S.testSoundButton
         check(button:GetWidth()>=button.label:GetUnboundedStringWidth()+32,tag.."the achievement button fits its label")
         check(button:GetWidth()==alert:GetWidth(),tag.."the achievement button width follows the alert button rule")
+        check(alert:GetWidth()==math.ceil(alert.label:GetUnboundedStringWidth())+32,tag.."the Test sound width is exactly label+32, no minimum")
     end
 end
 

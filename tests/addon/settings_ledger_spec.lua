@@ -98,6 +98,7 @@ do
         S.settings:SetSize(900,300); S.settings:Arrange(900)
         local limit=view:GetVerticalScrollRange()
         check(limit>0 and bar:IsShown(),tab.." scrollbar shows on overflow")
+        check(view:GetHeight()==S.settings:GetHeight()-123-6,tab.." the scroll view ends 6px above the pane bottom")
         local thumb=bar:GetThumbTexture()
         check(bar:GetHeight()==view:GetHeight() and bar.SetMinMaxValuesArgs[1]==0 and bar.SetMinMaxValuesArgs[2]==limit
             and bar.SetValueStepArgs[1]==1 and bar.SetObeyStepOnDragArgs[1]==true and thumb:GetHeight()==math.floor(thumb:GetHeight()),
@@ -108,6 +109,10 @@ do
         check(view:GetVerticalScroll()==32 and bar:GetValue()==32,tab.." wheel moves the bar with the page")
         bar:SetValue(10)
         check(view:GetVerticalScroll()==10,tab.." dragging the bar scrolls the page")
+        -- Fractional range: the bar's whole-number range must still reach the end.
+        S.settings:SetSize(900,300.5); S.settings:Arrange(900)
+        local frac=view:GetVerticalScrollRange()
+        check(frac~=math.floor(frac) and bar.SetMinMaxValuesArgs[2]==math.ceil(frac),tab.." the bar range is the rounded-up overflow, got "..frac.." "..tostring(bar.SetMinMaxValuesArgs[2]))
         S.settings:SetSize(900,3000); S.settings:Arrange(900)
         check(not bar:IsShown() and view:GetVerticalScroll()==0,tab.." scrollbar hides again and the page returns to the top")
     end
