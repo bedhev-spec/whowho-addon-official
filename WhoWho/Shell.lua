@@ -12,7 +12,7 @@ local paintRevision=0
 local guildScope,guildWriteToken
 local function guildPage() return S.section=="guildBlacklist" end
 local function blacklistPage() return S.section=="blacklist" or guildPage() end
-local function displayText(text) return (text:gsub("|","||")) end
+local displayText=P.DisplayText
 local function guildContext()
     local backend=P.GuildBlacklist
     if backend then return backend.context() end
@@ -34,12 +34,7 @@ local function guildRecords()
     if checkedScope~=scope then return {},nil,checkedStatus end
     return records,scope,checkedStatus,checked==token and peers or nil,checked
 end
-local function placeLabel(parent, text, x, y, font, color)
-    local label = P.Label(parent, L(text), font, color)
-    label:SetPoint("TOPLEFT", x, y)
-    label:SetJustifyH("LEFT")
-    return label
-end
+local placeLabel=P.PlaceLabel
 local edit=P.Field
 local function fieldText(field)
     local value=field:GetText()

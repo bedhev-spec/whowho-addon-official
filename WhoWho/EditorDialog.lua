@@ -4,12 +4,7 @@ local C = P.colors
 local Name = P.CharacterName
 P.EditorDialog = {}
 local roles={"TANK","HEALER","DAMAGER"}
-local function placeLabel(parent, text, x, y, font, color)
-    local label = P.Label(parent, L(text), font, color)
-    label:SetPoint("TOPLEFT", x, y)
-    label:SetJustifyH("LEFT")
-    return label
-end
+local placeLabel=P.PlaceLabel
 local edit=P.Field
 local function noteField(parent, width, height)
     local view=CreateFrame("ScrollFrame",nil,parent)
