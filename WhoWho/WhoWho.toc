@@ -21,6 +21,7 @@ Achievements.lua
 GuildBlacklistName.lua
 EditorDialog.lua
 Shell.lua
+RecordDetail.lua
 Layout.lua
 Launcher.lua
 NewLookNotice.lua
