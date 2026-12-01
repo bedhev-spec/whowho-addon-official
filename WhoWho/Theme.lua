@@ -677,6 +677,17 @@ function P.Field(parent,width,height,multiline)
     if multiline then box:SetMultiLine(true) end
     return box
 end
+-- Search box shared by the list pages: magnifier, and a placeholder shown only while empty and unfocused.
+function P.SearchField(parent,placeholder,width)
+    local box=P.Field(parent,width,36)
+    box:SetTextInsets(36,12,4,4)
+    box.icon=P.Glyph(box,"search",20,C.muted); box.icon:SetPoint("LEFT",10,0)
+    box.hint=P.PlaceLabel(box,placeholder,36,-10,"small",C.muted); box.hint:SetWordWrap(false)
+    function box:UpdateHint() self.hint:SetShown((P.manual.text(self:GetText()) or "")=="" and not self:HasFocus()) end
+    box:HookScript("OnEditFocusGained",function(self) self.hint:Hide() end)
+    box:HookScript("OnEditFocusLost",box.UpdateHint)
+    return box
+end
 local tooltipOwner
 function P.HideTooltip(owner)
     if owner and GameTooltip:GetOwner() == owner then GameTooltip:Hide() end
