@@ -24,7 +24,7 @@ end
 local function chips(S)
     local found={}
     for _,f in ipairs(S.details.children) do
-        if type(f.text)=="table" and f:IsShown() and f:GetHeight()==18 then found[#found+1]=f end
+        if type(f.text)=="table" and f:IsShown() and f:GetHeight()==20 then found[#found+1]=f end
     end
     table.sort(found,function(a,b) if top(a)~=top(b) then return top(a)<top(b) end return left(a)<left(b) end)
     return found
@@ -91,7 +91,13 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(top(d.meta)>=top(d.nameView)+d.nameView:GetHeight() and top(d.meta)+d.meta:GetStringHeight()<=top(S.editButton),tag.." meta sits between the name and the toolbar")
         check(top(S.editButton)+24<=top(d.observationLabel) and top(d.observationLabel)+d.observationLabel:GetStringHeight()<=top(d.reasonLabel),tag.." order toolbar, Last seen, reasons")
         local shown=chips(S)
-        check(#shown==3 and top(shown[1])>=top(d.reasonLabel)+d.reasonLabel:GetStringHeight() and top(shown[#shown])+18<=top(d.noteEdge),tag.." chips between the caption and the note")
+        check(#shown==3 and top(shown[1])>=top(d.reasonLabel)+d.reasonLabel:GetStringHeight() and top(shown[#shown])+20<=top(d.noteEdge),tag.." chips between the caption and the note")
+        do
+            local fills={}
+            for _,t in ipairs(shown[1].children) do if t.kind=="Texture" and t.color then fills[#fills+1]=t end end
+            check(#fills>=2 and fills[1].color[1]==p.colors.controlBorder[1] and fills[2].color[1]==p.colors.hover[1]
+                and shown[1].text.textColor[1]==p.colors.body[1] and shown[1].text.fontStyle[1]==p.media.."NotoSans-Regular.ttf" and shown[1].text.fontStyle[2]==12,tag.." chip fill, border and text style")
+        end
         check(d.noteLabel:GetText()==p.L("Personal note") and top(d.noteLabel)+math.ceil(d.noteLabel:GetStringHeight())<=top(d.noteEdge) and top(d.noteEdge)<top(d.noteView) and left(d.noteLabel)==25 and not d.noteCount:IsShown(),tag.." note caption sits above its box, no count")
         check(top(d.noteEdge)+d.noteEdge:GetHeight()==pane-12-8 and not d.rule1:IsShown() and not S.addNote:IsShown(),tag.." personal note box runs to the footer margin, no toolbar rule")
         fits("personal")
@@ -112,7 +118,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check((dotsIn(d.leaders,mid,mid+10))>0 and top(d.reasonLabel)>mid+4 and top(d.reasonLabel)>noRowTop,tag.." a live sighting draws the rule and pushes the reasons below it")
         check(top(d.noteEdge)>noRowNote and top(d.noteEdge)+d.noteEdge:GetHeight()==pane-12-8,tag.." a live sighting moves the note box down, still ending at the footer margin")
         local shownNow=chips(S)
-        check(#shownNow==3 and top(shownNow[1])>=top(d.reasonLabel)+d.reasonLabel:GetStringHeight() and top(shownNow[#shownNow])+18<=top(d.noteEdge),tag.." chips follow the reasons below the row")
+        check(#shownNow==3 and top(shownNow[1])>=top(d.reasonLabel)+d.reasonLabel:GetStringHeight() and top(shownNow[#shownNow])+20<=top(d.noteEdge),tag.." chips follow the reasons below the row")
         record.observed=nil; S.RefreshBlacklistLastSeen()
         check(not d.observation:IsShown() and not d.observationLabel:IsShown() and (dotsIn(d.leaders,0,pane))==0 and top(d.reasonLabel)==noRowTop and top(d.noteEdge)==noRowNote,tag.." a vanished sighting removes the row and rule, content moves back up")
         record.observed=stamp; open(S,record)
@@ -130,7 +136,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(d.reasonLabel:GetText()==p.L("Shared reasons") and not d.reasonView:IsShown() and #chips(S)==2,tag.." guild reasons are two chips")
         check(d.reasonLabels[1]==p.L("Spam / advertising") and d.reasonLabels[2]==p.L("Other"),tag.." guild chips keep order")
         local g=chips(S)
-        check(top(g[1])>=top(d.reasonLabel)+d.reasonLabel:GetStringHeight() and top(g[#g])+18<=top(d.noteEdge),tag.." guild chips sit above the note box")
+        check(top(g[1])>=top(d.reasonLabel)+d.reasonLabel:GetStringHeight() and top(g[#g])+20<=top(d.noteEdge),tag.." guild chips sit above the note box")
         check(d.noteLabel:GetText()==p.L("Shared note") and top(d.meta)<top(d.reasonLabel) and top(d.reasonLabel)<top(d.noteEdge),tag.." guild order meta, reasons, shared note")
         fits("guild")
         check(top(d.noteLabel)+math.ceil(d.noteLabel:GetStringHeight())<=top(d.noteEdge) and top(d.noteEdge)+d.noteEdge:GetHeight()==pane-12-8 and left(d.noteLabel)==25 and not d.rule1:IsShown() and not d.noteCount:IsShown(),tag.." guild note caption above a box that runs to the footer margin")

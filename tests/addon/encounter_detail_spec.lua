@@ -97,12 +97,12 @@ for _,fr in ipairs({false,true}) do
     local labels={}
     for i,chip in ipairs(chips) do
         labels[i]=chip.text:GetText()
-        check(chip:GetHeight()==18 and chip.text.textColor[1]==c.p.colors.muted[1],"chip "..i.." is 18 px with muted text")
+        check(chip:GetHeight()==20 and chip.text.textColor[1]==c.p.colors.body[1] and chip.text.fontStyle[2]==12 and chip.text.fontStyle[1]==c.p.media.."NotoSans-Regular.ttf","chip "..i.." is 20 px with 12 Regular body text")
         local fills=frames(chip,function(f) return f.kind=="Texture" and f.color end)
         local border,inner=fills[1],fills[2]
-        local want=c.p.colors.chipBorder
+        local want=c.p.colors.controlBorder
         check(border and inner and border.color[1]==want[1] and border.color[2]==want[2] and border.color[3]==want[3]
-            and inner.color[1]==c.p.colors.raised[1],"chip "..i.." has a 4A5559 border around the pane fill")
+            and inner.color[1]==c.p.colors.hover[1],"chip "..i.." has a control border around a hover fill")
         local _,innerLeft=inner:GetPoint()
         check(innerLeft==1,"chip "..i.." border is 1 px")
     end
@@ -254,13 +254,13 @@ do
         if i>1 and py==y then
             check(x==px+chips[i-1]:GetWidth()+6,"chips on one row are 6 px apart")
         elseif i>1 then
-            check(py-y==24 and x==0,"a new chip row starts 24 px lower at the left edge")
+            check(py-y==26 and x==0,"a new chip row starts 26 px lower at the left edge")
         end
         lastY=y
     end
     local rule=frames(content,function(f) return f.kind=="Texture" and f:GetHeight()==1 and select(2,f:GetPoint())==0 end)[1]
     local caption=c.field("Last 3 Encounters")
-    check(rule and select(3,rule:GetPoint())==lastY-18-12,"the rule sits 12 px under the last chip row")
+    check(rule and select(3,rule:GetPoint())==lastY-20-12,"the rule sits 12 px under the last chip row")
     check(select(3,caption:GetPoint())==select(3,rule:GetPoint())-14-12,"the history caption sits 26 px under the rule")
     check(#chips==5,"five chips for the big group")
     assert(c.pane:Refresh(smallId))
@@ -291,12 +291,13 @@ do
         "the end column is right-aligned 12 px inside the edge")
 end
 
--- Pinned constants: chip border color, the caption style and the roster Copy icon size.
+-- Pinned constants: chip border and fill colors, the caption style and the roster Copy icon size.
 do
     local c=world({"First Person"},{100})
     c.open()
-    local border=c.p.colors.chipBorder
-    check(border[1]==0x4A/255 and border[2]==0x55/255 and border[3]==0x59/255 and border[4]==1,"the chip border is 4A5559")
+    local border,fill=c.p.colors.controlBorder,c.p.colors.hover
+    check(border[1]==0x68/255 and border[2]==0x77/255 and border[3]==0x7C/255 and border[4]==1,"the chip border is the 68777C control border")
+    check(fill[1]==0x2A/255 and fill[2]==0x34/255 and fill[3]==0x39/255 and fill[4]==1 and c.p.colors.chipBorder==nil,"the chip fill is the 2A3439 hover step; the old chip border token is gone")
     assert(c.pane:Refresh(1))
     local caption=assert(c.field("Last 3 Encounters"))
     check(caption.fontStyle[1]==c.p.media.."NotoSans-SemiBold.ttf" and caption.fontStyle[2]==12 and caption.textColor[1]==c.p.colors.muted[1],"the history caption is 12 SemiBold muted")

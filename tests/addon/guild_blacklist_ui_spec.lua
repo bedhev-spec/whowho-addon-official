@@ -461,7 +461,7 @@ do
     assert(visibleText(details,"Shared reasons") and not S.detail.reasonView:IsShown())
     local chips={}
     for _,child in ipairs(details.children) do
-        if type(child.text)=="table" and child:IsShown() and child:GetHeight()==18 then chips[#chips+1]=child.text:GetText() end
+        if type(child.text)=="table" and child:IsShown() and child:GetHeight()==20 then chips[#chips+1]=child.text:GetText() end
     end
     table.sort(chips)
     assert(#chips==2 and chips[1]=="Other" and chips[2]=="Spam / advertising","guild reasons render as chips")
