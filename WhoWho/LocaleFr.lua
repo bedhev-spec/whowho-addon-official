@@ -468,4 +468,6 @@ WhowhoPreview.localeFr = {
     ["Have a look around the new design."] = "Jetez un œil au nouveau design.",
     ["Got it"] = "Compris",
     ["Achievement earned"] = "Succès obtenu",
+    ["%d achievements earned"] = "%d succès obtenus",
+    ["See the Achievements tab."] = "Voir l’onglet Succès.",
 }

@@ -14,8 +14,11 @@ local topFraction=.12
 local width,medallion,textLeft,textWidth,lineHeight=400,68,96,280,18
 local baseHeight=76
 local edge=32
+-- Summary: up to 3 medallions in a 112 px slot, the text to its right, fixed 94 tall.
+local maxMedals,summaryMedallion,discSize,medalStep,slotLeft,slotWidth=3,52,56,30,12,112
+local summaryLeft,summaryTextWidth,summaryHeight=138,238,94
 
-local pending,current,frame,events={}
+local pending,shown,frame,events={}
 local soundDone,broken,regen={},false,true
 -- busy: showing, in the gap or holding; waiting: holding for a trigger; away: loading screen (true until the first entry).
 local busy,waiting,away,generation,timer=false,false,true,0,nil
@@ -77,9 +80,24 @@ local function build()
     f.rule:SetWordWrap(true)
     f.rule:SetMaxLines(2)
     f.rule:SetJustifyV("TOP")
-    f.caption:SetPoint("TOPLEFT",f,"TOPLEFT",textLeft,-14)
-    f.title:SetPoint("TOPLEFT",f.caption,"BOTTOMLEFT",0,-2)
     f.rule:SetPoint("TOPLEFT",f.title,"BOTTOMLEFT",0,-4)
+    f.hint=P.Label(f,"","small",C.muted)
+    f.hint:SetSize(summaryTextWidth,lineHeight)
+    f.hint:SetJustifyH("LEFT")
+    f.hint:SetWordWrap(false)
+    f.hint:SetPoint("TOPLEFT",f.title,"BOTTOMLEFT",0,-4)
+    -- Summary medallions, first unlocked in front; each sits on a disc that cuts a ring where they overlap.
+    f.medals,f.discs={}, {}
+    for i=1,maxMedals do
+        local disc=f:CreateTexture(nil,"ARTWORK",nil,7-2*i)
+        disc:SetTexture(P.media.."LedgerRoundFill.tga")
+        disc:SetSize(discSize,discSize)
+        disc:SetVertexColor(unpack(C.rewardField))
+        local medal=f:CreateTexture(nil,"ARTWORK",nil,8-2*i)
+        medal:SetSize(summaryMedallion,summaryMedallion)
+        disc:SetPoint("CENTER",medal,"CENTER")
+        f.medals[i],f.discs[i]=medal,disc
+    end
     return f
 end
 
@@ -91,11 +109,51 @@ local function place()
     frame:SetPoint("TOP",UIParent,"TOP",0,-offset)
 end
 
-local function paint(row)
-    frame.medallion:SetTexture(P.media.."Achievement-"..row.art:gsub("/","-")..".tga")
-    frame.caption:SetText(P.L("Achievement earned"))
-    frame.title:SetText(P.L(row.title))
-    frame.rule:SetText(P.L(row.line or ""))
+local function artPath(row) return P.media.."Achievement-"..row.art:gsub("/","-")..".tga" end
+
+-- Shows the pieces of one arrangement: one achievement with its rule line, or a summary of several.
+local function arrange(summary)
+    frame.medallion:SetShown(not summary)
+    frame.caption:SetShown(not summary)
+    frame.rule:SetShown(not summary)
+    frame.hint:SetShown(summary)
+    for i=1,maxMedals do
+        frame.medals[i]:Hide()
+        frame.discs[i]:Hide()
+    end
+    frame.title:SetWidth(summary and summaryTextWidth or textWidth)
+    frame.title:ClearAllPoints()
+    if summary then
+        frame.title:SetPoint("TOPLEFT",frame,"TOPLEFT",summaryLeft,-(summaryHeight-(26+4+lineHeight))/2)
+    else
+        frame.caption:SetPoint("TOPLEFT",frame,"TOPLEFT",textLeft,-14)
+        frame.title:SetPoint("TOPLEFT",frame.caption,"BOTTOMLEFT",0,-2)
+    end
+end
+
+-- rows: the achievements of one banner; 2 or more make the summary.
+local function paint(rows)
+    local summary=#rows>1
+    arrange(summary)
+    if summary then
+        frame.title:SetText(P.L("%d achievements earned",#rows))
+        frame.hint:SetText(P.L("See the Achievements tab."))
+        local n=math.min(#rows,maxMedals)
+        local left=slotLeft+(slotWidth-(summaryMedallion+(n-1)*medalStep))/2
+        for i=1,n do
+            frame.medals[i]:SetTexture(artPath(rows[i]))
+            frame.medals[i]:ClearAllPoints()
+            frame.medals[i]:SetPoint("LEFT",frame,"LEFT",left+(i-1)*medalStep,0)
+            frame.medals[i]:Show()
+            frame.discs[i]:Show()
+        end
+    else
+        local row=rows[1]
+        frame.medallion:SetTexture(artPath(row))
+        frame.caption:SetText(P.L("Achievement earned"))
+        frame.title:SetText(P.L(row.title))
+        frame.rule:SetText(P.L(row.line or ""))
+    end
     place()
 end
 
@@ -112,11 +170,11 @@ end
 
 -- The client skips SetText with unchanged text and lays nothing out on a frame never shown: after Show, clear and re-set.
 local function settle()
-    for _,label in ipairs({frame.caption,frame.title,frame.rule}) do
+    for _,label in ipairs({frame.caption,frame.title,frame.rule,frame.hint}) do
         local text=label:GetText()
-        if text then label:SetText(""); label:SetText(text) end
+        if text and text~="" then label:SetText(""); label:SetText(text) end
     end
-    frame:SetHeight(baseHeight+lineHeight*ruleLines(frame.rule))
+    frame:SetHeight(frame.hint:IsShown() and summaryHeight or baseHeight+lineHeight*ruleLines(frame.rule))
 end
 
 local function release()
@@ -126,12 +184,12 @@ end
 
 local function finish()
     frame:Hide()
-    current=nil
+    shown=nil
     if not schedule(gapSeconds,release) then release() end
 end
 
 -- True when the banner is on screen. Without a timer it cannot be hidden again, so it is not shown.
-local function display(id,row)
+local function display(ids)
     -- A build that throws is not retried: each try would create another global-named frame.
     if not frame and not broken then
         local ok,built=pcall(build)
@@ -139,17 +197,19 @@ local function display(id,row)
     end
     if not frame then return false end
     if not schedule(holdSeconds,finish) then return false end
+    local rows,fresh={},false
+    for i,id in ipairs(ids) do rows[i]=P.AchievementCatalog.byId[id]; fresh=fresh or not soundDone[id] end
     busy=true
-    current=id
-    paint(row)
+    shown=ids
+    paint(rows)
     frame:Show()
     settle()
-    -- On screen: from here a reload never replays it.
-    pcall(P.Achievements.markAnnounced,id)
-    -- Once per banner: a banner pulled back and shown again stays silent.
+    -- On screen: from here a reload never replays them.
+    for _,id in ipairs(ids) do pcall(P.Achievements.markAnnounced,id) end
+    -- One sound per banner; a batch pulled back and shown again stays silent.
     local sound=P.manual.achievementSound
-    if sound and not soundDone[id] then
-        soundDone[id]=true
+    if sound and fresh then
+        for _,id in ipairs(ids) do soundDone[id]=true end
         pcall(sound.playUnlock)
     end
     local refresh=P.Shell and P.Shell.RefreshAchievements
@@ -165,19 +225,21 @@ local function blocked()
     if P.NewLookNotice.waiting() or B.liveShown() or B.testShown() then return "poll" end
 end
 
+-- A slot opens: one pending achievement is a single banner, two or more make one summary.
 function pump()
     if busy then return end
-    while pending[1] and not P.AchievementCatalog.byId[pending[1]] do table.remove(pending,1) end
-    local id=pending[1]
-    if not id then return end
+    local ids={}
+    for _,id in ipairs(pending) do if P.AchievementCatalog.byId[id] then ids[#ids+1]=id end end
+    pending=ids
+    if not ids[1] then return end
     local kind=blocked()
     if kind then
         if kind=="poll" and not schedule(pollSeconds,resume) then return end
         busy,waiting=true,true
         return
     end
-    table.remove(pending,1)
-    if not display(id,P.AchievementCatalog.byId[id]) then table.insert(pending,1,id) end
+    pending={}
+    if not display(ids) then pending=ids end
 end
 
 function resume()
@@ -196,12 +258,12 @@ end
 
 -- A Blacklist alert took the stage: pull the banner back to the queue front until it is gone.
 function AB.interrupt()
-    if not current then return end
-    local id=current
+    if not shown then return end
+    local ids=shown
     cancel()
     frame:Hide()
-    current=nil
-    table.insert(pending,1,id)
+    shown=nil
+    for i=#ids,1,-1 do table.insert(pending,1,ids[i]) end
     busy=false
     pump()
 end

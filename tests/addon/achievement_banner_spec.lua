@@ -111,15 +111,13 @@ do
     r.advance(29.9)
     check(r.title()==nil,"still in the 30 s gap")
     r.advance(.1)
-    check(r.title()=="False Alarm","the second banner follows the gap")
-    check(r.announced(BANNER)==true and r.announced(SOUND)==false,"only the shown one is announced")
-    r.advance(33.5)
-    check(r.title()=="Is This Thing On?","third in order")
-    r.advance(33.5)
-    check(r.title()==nil and #r.sounds==3,"queue drained, one sound each (duplicate ignored)")
-    check(r.announced(SOUND)==true,"third announced")
-    r.advance(10)
-    check(r.live()==0,"no timer left after the queue drains")
+    check(r.title()=="2 achievements earned","the two queued unlocks follow the gap as one summary")
+    check(r.announced(BANNER)==true and r.announced(SOUND)==true,"both are announced when the summary shows")
+    check(#r.sounds==2,"one sound for the summary")
+    r.advance(3)
+    check(r.title()==nil,"the summary is hidden after 3 s")
+    r.advance(40)
+    check(r.live()==0 and #r.sounds==2,"queue drained, duplicate ignored")
     r.p.AchievementBanner.enqueue(nil); r.p.AchievementBanner.enqueue("nope"); r.p.AchievementBanner.enqueue(7)
     check(r.title()==nil and r.live()==0,"bad and unknown ids are dropped")
 end
@@ -151,7 +149,7 @@ do
     local api=r.e.C_Timer
     r.e.C_Timer={NewTimer=function(delay,cb) return {Cancel=function() end,delay=delay,cb=cb} end}
     r.p.AchievementBanner.enqueue(BANNER)
-    check(r.title()=="Thanks for Sticking Around","a refused banner is kept and shown first once timers work")
+    check(r.title()=="2 achievements earned" and r.announced(THANKS)==true,"a refused banner is kept, and joins the next one in a summary once timers work")
     r.e.C_Timer=api
 end
 
@@ -274,21 +272,27 @@ do
     check(r.title()==nil and r.live()==0,"drained")
 end
 
--- Order after a pull-back: the pulled banner returns first, the queue behind it keeps its order.
+-- Pull-back keeps the order: a lone banner returns alone and silent; with others queued, all come back as one summary in unlock order.
 do
     local r=login{prefs=seen()}
     r.enter()
-    r.report("testBanner"); r.report("testSound")
     r.p.BlacklistBanner.showLive("Chromie","Griefing")
     check(r.title()==nil,"pulled back")
     r.p.BlacklistBanner.hideLive()
     r.advance(.5)
-    check(r.title()=="Thanks for Sticking Around","the pulled banner is first again")
-    r.advance(33.5)
-    check(r.title()=="False Alarm","then the next queued")
-    r.advance(33.5)
-    check(r.title()=="Is This Thing On?","then the last")
-    check(#r.sounds==3,"one sound each")
+    check(r.title()=="Thanks for Sticking Around" and #r.sounds==1,"the lone pulled banner returns alone and silent")
+    local q=login{prefs=seen()}
+    q.enter()
+    q.report("testBanner"); q.report("testSound")
+    q.p.BlacklistBanner.showLive("Chromie","Griefing")
+    q.p.BlacklistBanner.hideLive()
+    q.advance(.5)
+    local f=q.frame()
+    check(q.title()=="3 achievements earned","the pulled banner and the queue come back as one summary")
+    check(f.medals[1].texture:find("general-thank-you",1,true) and f.medals[2].texture:find("general-test-alert",1,true) and f.medals[3].texture:find("general-test-sound",1,true),"medallions keep the unlock order")
+    check(#q.sounds==2,"one more sound for the summary (it carries unlocks never heard)")
+    q.advance(3)
+    check(q.title()==nil,"hidden after 3 s")
 end
 
 -- A Blacklist alert during the gap neither shortens nor restarts it.
@@ -467,7 +471,7 @@ do
     end}
     r.e.WhowhoPreviewNewLookNotice:Hide()
     r.p.AchievementBanner.enqueue(BANNER)
-    check(r.title()=="Thanks for Sticking Around","an unarmed poll leaves the banner free to show")
+    check(r.title()=="2 achievements earned","an unarmed poll leaves the banner free to show")
 end
 
 -- Reload: a shown banner never replays; an unshown one shows once.
@@ -507,15 +511,14 @@ do
     r.report("testBanner"); r.report("testSound")
     check(calls==0,"queued unlocks do not refresh the page")
     r.enter()
-    check(calls==1,"one refresh for the banner shown")
+    check(r.title()=="3 achievements earned" and calls==1,"one refresh for the summary shown")
     r.advance(33.5)
-    check(calls==2,"one refresh per shown banner")
+    r.report("palette")
+    check(r.title()=="True Colors" and calls==2,"one refresh per shown banner")
     r.p.Shell.RefreshAchievements=function() error("page broke") end
     r.advance(33.5)
-    check(r.title()=="Is This Thing On?" and r.announced(SOUND)==true,"a failing hook breaks nothing")
-    r.advance(40)
-    r.report("palette")
-    check(r.title()=="True Colors","an idle queue still shows the unlock when the hook fails")
+    r.p.AchievementBanner.enqueue(BANNER)
+    check(r.title()=="False Alarm" and r.announced(BANNER)==true,"a failing hook breaks nothing")
 end
 
 -- Plaque identity: round gold-rimmed fill, warm field, text roles with fixed slots.
@@ -604,12 +607,192 @@ do
     check(f.caption:GetText()=="Achievement earned" and f.title:GetText()=="False Alarm","texts kept")
 end
 
+-- Batching: a slot with one pending unlock shows a single banner, two or more one summary.
+do
+    local function summaryOf(extra,o)
+        o=o or {}
+        o.prefs=o.prefs or seen()
+        local r=login(o)
+        r.report("testBanner"); r.report("testSound"); r.report("palette")
+        for i=1,extra do r.p.AchievementBanner.enqueue(({"class.mage","class.rogue","class.druid","class.priest"})[i]) end
+        r.enter()
+        return r
+    end
+    local one=login{prefs=seen()}
+    one.enter()
+    local f=one.frame()
+    check(one.title()=="Thanks for Sticking Around" and f.caption:IsShown() and f.rule:IsShown() and f.medallion:IsShown() and not f.hint:IsShown(),"one pending: single banner")
+    check(not f.medals[1]:IsShown() and not f.discs[1]:IsShown() and f.height==94,"one pending: no summary pieces")
+
+    local two=login{prefs=seen()}
+    two.report("testBanner")
+    two.enter()
+    check(two.title()=="2 achievements earned","two pending: one summary")
+    local pair=login{prefs=seen()}
+    pair.p.AchievementBanner.enqueue("class.mage")
+    pair.enter()
+    f=pair.frame()
+    check(pair.title()=="2 achievements earned" and f.medals[1].points[1][4]==27 and f.medals[2].points[1][4]==57 and not f.medals[3]:IsShown(),"two medallions centred in the slot")
+    check(f.title.points[1][4]==138,"the text stays put")
+    check(f.medals[1].texture:find("general-thank-you",1,true) and f.medals[2].texture:find("classe-mage",1,true),"medallion art from the catalog path, in order")
+
+    local r=summaryOf(0)
+    f=r.frame()
+    check(r.title()=="4 achievements earned" and f.hint:GetText()=="See the Achievements tab.","summary title and hint")
+    check(not f.caption:IsShown() and not f.rule:IsShown() and not f.medallion:IsShown() and f.hint:IsShown(),"summary hides the caption, rule and single medallion")
+    check(f.height==94 and f.width==400,"summary is 400 x 94")
+    check(f.title.width==238 and f.hint.width==238 and f.title.points[1][4]==138 and f.title.points[1][5]==-23,"summary text: 238 wide at x 138, centred")
+    check(f.hint.points[1][2]==f.title and f.hint.points[1][5]==-4 and f.hint.height==18 and f.title.height==26,"hint 4 px under the title in fixed slots")
+    check(f.hint.SetWordWrapArgs[1]==false and f.title.SetWordWrapArgs[1]==false,"summary text does not wrap")
+    check(select(2,f.hint:GetFont())==13 and f.hint.textColor[1]==r.p.colors.muted[1],"hint: 13 px muted")
+    local shown=0
+    for i=1,3 do
+        local m,d=f.medals[i],f.discs[i]
+        if m:IsShown() and d:IsShown() then shown=shown+1 end
+        check(m.width==52 and d.width==56 and d.height==56,"medallion 52 on a 56 disc")
+        check(d.texture:find("LedgerRoundFill.tga",1,true) and d.vertexColor[1]==r.p.colors.rewardField[1],"disc is the reward field")
+        check(d.points[1][1]=="CENTER" and d.points[1][2]==m,"disc centred on its medallion")
+    end
+    check(shown==3 and f.medals[4]==nil,"three medallions")
+    check(f.medals[1].points[1][4]==12 and f.medals[2].points[1][4]==42 and f.medals[3].points[1][4]==72,"three medallions 30 px apart in the 112 px slot")
+    check(#r.sounds==1,"one sound for the whole batch")
+    check(r.announced(THANKS)==true and r.announced(BANNER)==true and r.announced(SOUND)==true,"every unlock in the batch is announced")
+    check(r.live()==1,"one hold timer for the batch")
+    r.advance(3)
+    check(r.title()==nil,"the summary is hidden after 3 s")
+    local g
+    for _,t in ipairs(r.timers) do if not t.cancelled and not t.fired then g=t end end
+    check(g and g.delay==30,"then the 30 s gap")
+    r.advance(30)
+    check(r.live()==0 and r.title()==nil,"nothing left")
+
+    local five=summaryOf(2)
+    check(five.title()=="6 achievements earned","more pending: the count is in the title")
+    f=five.frame()
+    local visible=0
+    for i=1,3 do if f.medals[i]:IsShown() then visible=visible+1 end end
+    check(visible==3 and f.medals[4]==nil and f.medals[1].texture:find("general-thank-you",1,true),"more than three still show three medallions, first unlocks first")
+    check(#five.sounds==1,"one sound")
+end
+
+-- The frame is reused: a summary then a single banner restores the single arrangement.
+do
+    local r=login{prefs=seen()}
+    r.report("testBanner")
+    r.enter()
+    check(r.title()=="2 achievements earned","summary first")
+    r.advance(33.5)
+    r.report("palette")
+    local f=r.frame()
+    check(r.title()=="True Colors" and f.caption:IsShown() and f.rule:IsShown() and f.medallion:IsShown() and not f.hint:IsShown(),"single pieces back")
+    check(not f.medals[1]:IsShown() and not f.discs[1]:IsShown() and not f.medals[2]:IsShown(),"summary pieces hidden")
+    check(f.title.width==280 and f.title.points[1][2]==f.caption and f.title.points[1][3]=="BOTTOMLEFT" and f.title.points[1][5]==-2,"title back under the caption, 280 wide")
+    check(f.caption.points[1][4]==96 and f.caption.points[1][5]==-14 and f.height==94,"caption back at its slot")
+end
+
+-- Summary text is laid out after Show (clear, then set), like the single banner.
+do
+    local r=login{prefs=seen()}
+    r.report("testBanner")
+    local log={}
+    local create=r.e.CreateFrame
+    r.e.CreateFrame=function(kind,name,...)
+        local f=create(kind,name,...)
+        if name=="WhowhoAchievementBanner" then
+            local function wrap(node,key,tag)
+                local orig=node[key]
+                node[key]=function(self,v) log[#log+1]=tag..":"..tostring(v); return orig(self,v) end
+            end
+            wrap(f,"Show","Show")
+            local cf=f.CreateFontString
+            f.CreateFontString=function(...)
+                local fs=cf(...)
+                wrap(fs,"SetText","text")
+                return fs
+            end
+        end
+        return f
+    end
+    r.enter()
+    local show
+    for i,e in ipairs(log) do if e=="Show:nil" then show=i end end
+    local cleared,reset=0,0
+    for i=(show or #log)+1,#log do
+        if log[i]=="text:" then cleared=cleared+1 end
+        if log[i]=="text:2 achievements earned" or log[i]=="text:See the Achievements tab." then reset=reset+1 end
+    end
+    check(show and cleared>=2 and reset==2,"summary title and hint cleared and set again after Show")
+end
+
+-- A Blacklist alert pulls the whole batch back; it returns together, in order, without a second sound.
+do
+    local r=login{prefs=seen()}
+    r.report("testBanner"); r.report("testSound")
+    r.enter()
+    check(r.title()=="3 achievements earned" and #r.sounds==1,"summary shown")
+    r.advance(1)
+    r.p.BlacklistBanner.showLive("Chromie","Griefing")
+    check(r.title()==nil and r.live()==1,"the summary is pulled back (only the poll timer is left)")
+    r.advance(10)
+    check(r.title()==nil,"nothing shows over the alert")
+    r.p.BlacklistBanner.hideLive()
+    r.advance(.5)
+    local f=r.frame()
+    check(r.title()=="3 achievements earned" and f.medals[1].texture:find("general-thank-you",1,true) and f.medals[3].texture:find("general-test-sound",1,true),"the same batch returns in order")
+    check(#r.sounds==1,"and stays silent")
+    r.advance(3)
+    check(r.title()==nil,"then a normal 3 s banner")
+    -- An unlock that arrived while the batch was held joins it.
+    local q=login{prefs=seen()}
+    q.report("testBanner")
+    q.enter()
+    q.p.BlacklistBanner.showLive("Chromie","Griefing")
+    q.report("testSound")
+    q.p.BlacklistBanner.hideLive()
+    q.advance(.5)
+    check(q.title()=="3 achievements earned" and #q.sounds==2,"a late unlock joins the returning batch; the new one gets its sound")
+end
+
+-- Reload: a batch on screen is never replayed; an unlock queued behind it shows once afterwards.
+do
+    local r=login{prefs=seen()}
+    r.report("testBanner")
+    r.enter()
+    check(r.title()=="2 achievements earned","summary on screen")
+    r.report("palette")
+    check(r.announced("whowho.true-colors")==false,"queued behind the summary, unannounced")
+    local again=login{prefs=copy(r.p.db),ach=copy(r.e.WhowhoAchievementDB)}
+    again.enter()
+    check(again.title()=="True Colors" and #again.sounds==1,"after the reload only the unshown unlock shows, as a single")
+    again.advance(33.5)
+    check(again.title()==nil,"nothing else")
+    local third=login{prefs=copy(again.p.db),ach=copy(again.e.WhowhoAchievementDB)}
+    third.enter()
+    third.advance(5)
+    check(third.frame()==nil and #third.sounds==0,"the batch does not come back")
+end
+
+-- No timer: the whole batch stays unannounced and silent, and shows together once timers work.
+do
+    local r=login{prefs=seen(),noTimer=true}
+    r.report("testBanner"); r.report("testSound")
+    r.enter()
+    check(r.announced(THANKS)==false and r.announced(BANNER)==false and r.announced(SOUND)==false and #r.sounds==0,"no timer: nothing announced, no sound")
+    r.e.C_Timer={NewTimer=function(delay,cb) return {Cancel=function() end,delay=delay,cb=cb} end}
+    r.p.AchievementBanner.enqueue("class.mage")
+    check(r.title()=="4 achievements earned" and r.announced(THANKS)==true and r.announced(SOUND)==true,"the refused batch comes back whole")
+end
+
 -- French.
 do
     local r=login{locale="frFR"}
     r.enter()
     local f=r.frame()
     check(f.caption:GetText()=="Succès obtenu" and f.title:GetText()=="Merci d’être resté","French caption and title")
+    local q=login{locale="frFR",prefs=seen()}
+    q.report("testBanner"); q.report("testSound")
+    q.enter()
+    check(q.title()=="3 succès obtenus" and q.frame().hint:GetText()=="Voir l’onglet Succès.","French summary title and hint")
 end
 
 print(string.format("RESULT achievement-banner %d passed 0 failed",count))
