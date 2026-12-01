@@ -67,6 +67,8 @@ for _,french in ipairs({false,true}) do
     end
     check(french==(L("Character")=="Personnage"),"the language switch took effect")
     check(header.count.justifyH=="RIGHT","the Count header is right-aligned")
+    check(select(3,header:GetPoint())==-128,"the wide Encounters header sits 2 px under the tab row")
+    check(select(3,c.button(L("Previous")):GetPoint())==16,"the wide pager sits 16 px above the bottom")
     local expected={"Just now","1 min ago","3 h ago","2 d ago"}
     if french then expected={"À l’instant","il y a 1 min","il y a 3 h","il y a 2 j"} end
     for i,tab in ipairs({"Last hour","Last hour","Recent","Earlier"}) do
@@ -119,6 +121,7 @@ do
     check(row.count:GetText()=="1 encounter" and row.count.justifyH=="RIGHT","the stacked count is right-aligned text")
     check(x(row.time)==22 and select(3,row.time:GetPoint())<select(3,row.name:GetPoint()),
         "the detail line sits under the name")
+    check(select(3,row:GetPoint())==-128,"the first stacked row sits 2 px under the tab row")
     resize(c,830)
     check(row.zone:IsShown() and row.faction:IsShown() and row.count:GetText()=="1","830 px is the first wide layout")
 end
