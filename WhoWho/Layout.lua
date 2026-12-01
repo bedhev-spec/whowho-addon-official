@@ -8,21 +8,26 @@ end
 -- headerTop is the list header's row inset, so the detail name shares the page title's band.
 local headerTop,headerHeight,actionInset=15,36,12
 local rowTop,rowPitch=150,D.rowHeight
-local arrangedWidth,arrangedStacked,arrangedFavoriteInset,arrangedSection
+local arrangedWidth,arrangedStacked,arrangedFavoriteInset,arrangedSection,arrangedCompact
 local headerWidth,headerSection
 local function arrangeFacetLinks(top)
     S.facetLayoutHidden=not S.list:IsVisible()
     local x=0
     local available=S.list:GetWidth()-48
+    local active=S.classFilter or S.section~="blacklist" and (S.roleFilter or S.statusFilter)
+    -- Shown before measuring: a hidden label may report no width.
+    S.resetFacets:SetShown(active~=nil and active~=false)
+    S.resetFacets:SetWidth(math.ceil(S.resetFacets.label:GetUnboundedStringWidth())+10)
+    local reserve=active and S.resetFacets:GetWidth()+6 or 0
     local keys=S.section=="blacklist" and {"classFilter"} or {"roleFilter","classFilter","statusFilter"}
     for _,key in ipairs(keys) do
         local link=S.facetLinks[key]
         local width=math.min(available-30,math.ceil(link.label:GetUnboundedStringWidth())+25)
-        if x+width+(key=="statusFilter" and 30 or 0)>available then x=0; top=top+26 end
+        if x+width+(key==keys[#keys] and reserve or 0)>available then x=0; top=top+26 end
         link:SetWidth(width); link.facetOffset=x
         at(link,24+x,top); x=x+width
     end
-    at(S.resetFacets,24+x,top)
+    at(S.resetFacets,24+x+6,top)
     return top+28
 end
 function S.RosterRowCount()
@@ -49,7 +54,7 @@ function S.RosterRowCount()
         local inline=S.facetLinks and (S.section=="friend" or S.section=="blacklist")
         if inline and S.section=="friend" then
             S.refreshButton:ClearAllPoints()
-            if width>=590 then
+            if width>=470 then
                 S.refreshButton:SetPoint("RIGHT",S.addButton,"LEFT",-8,0)
             else
                 at(S.refreshButton,24,rowInset+titleHeight+6)
@@ -93,12 +98,13 @@ function S.RosterRowCount()
     return math.min(#S.rows,math.floor((S.rowsBottom-rowTop)/rowPitch))
 end
 
-function S.ArrangeRoster()
+-- countWidth is the measured width of the plain count text; the range form replaces it when it cannot sit beside the title.
+function S.ArrangeRoster(countWidth)
     local width=S.list:GetWidth()
     local cramped=width<535
     local guild=S.section=="guildBlacklist"
     local blacklist=guild or S.section=="blacklist"
-    local compactCount=width<490 or (blacklist and width-200-S.pageTitle:GetWidth()<144)
+    local compactCount=width<490 or (blacklist and width-200-S.pageTitle:GetWidth()<(countWidth or 128)+16)
     local favoriteInset=S.section=="friend" and 30 or 0
     local presenceX=math.min(math.floor((width-48)*0.542)+24,width-309)
     if not cramped and not blacklist then
@@ -111,18 +117,18 @@ function S.ArrangeRoster()
         end
     end
     if width==arrangedWidth and cramped==arrangedStacked and favoriteInset==arrangedFavoriteInset
-        and S.section==arrangedSection then
+        and S.section==arrangedSection and compactCount==arrangedCompact then
         return cramped,compactCount
     end
     arrangedWidth,arrangedStacked,arrangedFavoriteInset=width,cramped,favoriteInset
-    arrangedSection=S.section
+    arrangedSection,arrangedCompact=S.section,compactCount
     S.searchBox:SetWidth(width-((guild or S.facetLinks) and 48 or 184))
     S.searchBox:SetTextInsets(36,blacklist and 34 or 12,4,4)
     S.emptyLabel:SetWidth(width-80); S.emptyLabel:SetWordWrap(true)
     at(S.columnPresence,presenceX,rowTop-27); S.columnPresence:SetShown(not cramped and not blacklist)
     S.count:ClearAllPoints()
     if compactCount and not (S.facetLinks and S.section=="friend") then S.count:SetPoint("BOTTOMLEFT",24,actionInset)
-    elseif S.facetLinks and S.section=="friend" and width<590 then S.count:SetPoint("LEFT",S.refreshButton,"RIGHT",10,0)
+    elseif S.facetLinks and S.section=="friend" and width<470 then S.count:SetPoint("LEFT",S.refreshButton,"RIGHT",10,0)
     else S.count:SetPoint("LEFT",S.pageTitle,"RIGHT",16,0) end
     for _,row in ipairs(S.rows) do
         row:SetSize(width-36,rowPitch)

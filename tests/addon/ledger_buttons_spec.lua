@@ -65,8 +65,8 @@ for index,entry in ipairs(buttons) do
     check(button:GetHeight()==32,"button "..index.." is 32 px high")
     check(button.scripts.OnClick~=nil,"button "..index.." is clickable")
     -- The caption plus 16 px on each side, never below the caller's minimum; the banner button also fits its other caption.
-    -- Refresh rosters keeps its own width rule until its icon button lands.
-    if button==S.refreshButton then check(button:GetWidth()==math.max(128,math.ceil(button.label:GetUnboundedStringWidth())+42),"refresh keeps its own width")
+    -- Refresh rosters is a 32 px square icon button.
+    if button==S.refreshButton then check(button:GetWidth()==32,"refresh is a 32 px square")
     elseif button==S.testBannerButton then
         -- It is sized for the wider of its two captions.
         local label,current,widest=button.label,button.label:GetText(),0
@@ -75,6 +75,7 @@ for index,entry in ipairs(buttons) do
         end
         label:SetText(current)
         check(button:GetWidth()==math.max(140,math.ceil(widest)+32),"banner button fits its wider caption")
+    elseif button.iconOnly then check(button:GetWidth()==32 and button.icon and not button.label:IsShown(),"button "..index.." is a 32 px square icon button")
     else check(button:GetWidth()==fitWidth(button,min),"button "..index.." is label + 32 wide (min "..min.."), got "..button:GetWidth()) end
     -- Rounded art: a white fill below a white edge ring, both sliced at 5 px and covering the button.
     local fill,ring=button.flatFill,button.flatEdge[1]
@@ -220,10 +221,11 @@ check(prev and nextPage and pageLabel,"the pager buttons and its page label exis
 local labelMid,buttonMid=vcenter(pageLabel,pane),vcenter(prev,pane)
 check(math.abs(labelMid-buttonMid)<1e-9 and math.abs(vcenter(nextPage,pane)-buttonMid)<1e-9,
     "page label is centered on the pager buttons, label "..labelMid.." buttons "..buttonMid)
--- Label left edge must sit at or right of the Next button's right edge.
+-- The label sits between the buttons: Previous, "1 of 3", Next.
 local labelPt,labelRel,labelRelPt,labelX=pageLabel:GetPoint()
-check(labelPt=="LEFT" and labelRel==nextPage and labelRelPt=="RIGHT" and labelX>=0,
-    "page label starts at or right of the Next button's right edge, got "..tostring(labelPt).." "..tostring(labelRelPt).." "..tostring(labelX))
+check(labelPt=="LEFT" and labelRel==prev and labelRelPt=="RIGHT" and labelX>=0
+    and select(2,nextPage:GetPoint())==select(2,prev:GetPoint())+prev:GetWidth()+pageLabel:GetWidth(),
+    "page label sits between Previous and Next, got "..tostring(labelPt).." "..tostring(labelRelPt).." "..tostring(labelX))
 
 -- French captions are longer: widths follow them and neighbours keep clear.
 do
@@ -265,11 +267,11 @@ do
     -- The confirm label follows the list; open it for the saved friend.
     FS.rows[1].deleteButton:Click()
     local confirm,cancel=FS.deleteConfirm,FS.deleteCancel
-    local want=math.ceil(confirm.label:GetUnboundedStringWidth())+32
+    local want=math.ceil(confirm.label:GetUnboundedStringWidth())+32+16+7 -- trash icon group
     check(confirm.label:GetText()=="Supprimer",
         "French Delete shows the localized label, got "..tostring(confirm.label:GetText()))
     check(confirm:GetWidth()>=100 and confirm:GetWidth()==math.max(100,want) and confirm:GetWidth()>100,
-        "French Delete grows past its 100 px minimum to label + 32, got "..confirm:GetWidth())
+        "French Delete grows past its 100 px minimum to icon + label + 32, got "..confirm:GetWidth())
     local _,cancelOffset=cancel:GetPoint()
     check(cancelOffset==-(confirm:GetWidth()+12)/2,"French Cancel is anchored clear of the wider Delete")
     local _,confirmX=confirm:GetPoint()
@@ -278,10 +280,9 @@ do
     FS.deleteCancel:Click()
     FS.SetSection("encounters")
     local fprev,fnext=frNamed(fp.L("Previous")),frNamed(fp.L("Next"))
-    check(fprev.label:GetText()=="Précédent" and fprev:GetWidth()==math.ceil(fprev.label:GetUnboundedStringWidth())+32 and fprev:GetWidth()>91,
-        "French Previous grows past its 91 px minimum")
-    local _,prevX=fprev:GetPoint(); local _,nextX=fnext:GetPoint()
-    check(nextX-(prevX+fprev:GetWidth())==6,"French Next stays 6 px right of the wider Previous, got "..(nextX-(prevX+fprev:GetWidth())))
+    check(fprev.label:GetText()=="Précédent" and not fprev.label:IsShown() and fprev:GetWidth()==32 and fprev:GetHeight()==32
+        and fnext:GetWidth()==32 and fnext:GetHeight()==32,"French pager buttons stay 32 px squares")
+    check(fprev.icon and fnext.icon and not fprev:IsEnabled(),"French pager buttons keep their chevrons and Previous starts disabled")
 end
 
 -- Encounters pager: the list leaves the footer gap above the 32 px Previous and Next buttons.
@@ -293,7 +294,7 @@ do
     pane:SetSize(1040,574); pane:Arrange(1040)
     local prev=c.button(c.p.L("Previous"))
     check(prev:GetHeight()==32,"pager buttons are 32 px high")
-    -- 574 - 16 - 32 - 8 - 120 = 398 px of rows, 50 px each.
+    -- 574 - 16 - 32 - 8 - 150 = 368 px of rows, 50 px each.
     check(#c.rows()==7,"encounter page holds 7 rows above the 32 px pager, got "..#c.rows())
 end
 

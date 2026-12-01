@@ -69,7 +69,7 @@ s:fire(S.facetLinks.roleFilter,"OnEnter")
 assert(S.filterMenu:IsVisible() and S.filterShield:IsVisible())
 S.filterChoices.roleFilter.HEALER:Click()
 assert(S.roleFilter=="HEALER" and S.rows[1].record.id==friend.id and not S.filterMenu:IsShown())
-assert(S.facetLinks.roleFilter.label:GetText()=="Soigneur" and S.resetFacets:IsVisible())
+assert(S.facetLinks.roleFilter.label:GetText()=="Rôle : Soigneur" and S.resetFacets:IsVisible())
 local choices=S.filterChoices.statusFilter
 local record=S.rows[1].record
 local cases={
@@ -90,7 +90,7 @@ for _,case in ipairs(cases) do
     local bucket=case[2] and (caption=="Online" and "Seen online" or caption)
         or case[3] and (case[4] and "Seen online" or "Offline") or caption=="Seen" and "Seen online" or "Unknown"
     choices[bucket]:Click()
-    assert(S.rows[1].record==record and S.facetLinks.statusFilter.label:GetText()==choices[bucket].label:GetText())
+    assert(S.rows[1].record==record and S.facetLinks.statusFilter.label:GetText()==p.L("%s: %s",p.L("Presence"),choices[bucket].label:GetText()))
     assert(not S.filterMenu:IsShown())
     local rowCaption=p.L(bucket)
     assert(S.rows[1].status:GetText()==rowCaption)
@@ -232,7 +232,7 @@ for _,child in ipairs(S.encounters.children) do
     if child.entry then liveRow=child; break end
 end
 assert(liveRow and liveRow.name:GetText()==blocked.fullName and liveRow.name.textColor[1]==.4)
-assert(not liveRow.time:GetText():find("En cours",1,true) and liveRow.time:GetText():match("^Horde · .+Unknown$"))
+assert(not liveRow.time:GetText():find("En cours",1,true) and liveRow.time:GetText():match("^.+ · Unknown · Horde$"))
 assert(p.L("Faction: %s",p.L("Unknown"))=="Faction : Inconnu")
 assert(liveRow.count:GetText()=="1 rencontre")
 ledger.stop(encounterId,0)
@@ -286,7 +286,8 @@ local banner=e.WhowhoBlacklistTestBanner
 assert(banner.character:GetText()=="Warchief Thrall" and banner.reasons:GetText()==p.L("Griefing · Ninja looting"))
 assert(banner.reasons:GetText()~="Griefing · Ninja looting")
 s:fire(banner,"OnUpdate",2.4)
-assert(banner.more:IsShown() and banner.more:GetText()=="+1 de plus")
+assert(banner.more:IsShown() and banner.more:GetText()=="+1 autre à proximité")
+assert(p.L("+%d others nearby"):format(2)=="+2 autres à proximité")
 assert(banner.character:GetText()=="Warchief Thrall" and banner.reasons:GetText()==p.L("Griefing · Ninja looting"))
 S.testBannerButton:Click()
 S.settingsTabs.general:Click()
@@ -387,13 +388,13 @@ sameColor(railColors(S,p),{0,0,0,0})
 
 local banners={}
 for _,widget in ipairs(s.nodes) do
-    if widget.texture==p.media.."LedgerBanner.tga" then banners[#banners+1]=widget end
+    if widget.texture==p.media.."LedgerBannerInterior.tga" then banners[#banners+1]=widget end
 end
 assert(#banners==2) -- Existing sample and movable test banner share styling.
 local canvas,rim,mascot,listPanel
 for _,node in ipairs(s.nodes) do
     if node:GetParent()==window and node.texture==p.media.."LedgerCase.tga" then canvas=node end
-    if node.texture==p.media.."LedgerRim.tga" then rim=node end
+    if node.texture==p.media.."LedgerRim.tga" and not rim then rim=node end
     if node.texture==p.media.."MascotBadge.tga" then mascot=node end
     if node.allPoints==S.list and node.color then listPanel=node end
 end

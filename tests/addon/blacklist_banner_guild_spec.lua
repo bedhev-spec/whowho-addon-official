@@ -388,7 +388,7 @@ do
     local function select() assert(pane:Refresh(row.id)) end
 
     select()
-    check(view:IsEnabled() and reasonShown("Griefing, Spam / advertising"),
+    check(view:IsEnabled() and reasonShown("Griefing") and reasonShown("Spam / advertising"),
         "a live Guild row gives the detail its reasons and enables View")
     s:fire(view,"OnMouseDown","LeftButton"); view:Click()
     check(p.Shell.section=="guildBlacklist" and p.Shell.selected and p.Shell.selected.membership=="guildBlacklist"
@@ -398,7 +398,7 @@ do
     p.Shell.SetSection("encounters")
     local personal=s:add("Guild Person","gp")
     select()
-    check(personal and view:IsEnabled() and ledger.blacklistRecord(row)==nil and reasonShown("Griefing, Spam / advertising"),
+    check(personal and view:IsEnabled() and ledger.blacklistRecord(row)==nil and reasonShown("Griefing") and reasonShown("Spam / advertising"),
         "a Personal entry of the same name does not hijack a guild encounter")
 
     -- A different GUID is another encounter player: its id is not the one minted for the row.

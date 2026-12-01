@@ -249,7 +249,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")) end
     local ari=friend(p,"Al Bo")
     S.Select(ari); S.rows[1].deleteButton:Click()
-    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Al Bo ?" or "Delete Al Bo?"),locale.." Friends title: "..S.deleteHeading:GetText())
+    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Al Bo\194\160?" or "Delete Al Bo?"),locale.." Friends title: "..S.deleteHeading:GetText())
     check(S.deleteMessage:GetText()==(fr and "Retiré de votre liste d'amis." or "Removed from your friends list."),locale.." Friends body")
     check(S.deleteConfirm.label:GetText()==(fr and "Supprimer" or "Delete"),locale.." Friends button")
     check(S.deleteHeading:GetHeight()==24 and S.deleteDialog:GetHeight()==160,locale.." a short title keeps the one-line dialog")
@@ -267,7 +267,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(A.save(nil,"blacklist","Bo Blocked","",nil,{"spam"}),"saved a Blacklist entry")
     A.refresh(); S.Refresh()
     S.rows[1].deleteButton:Click()
-    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Bo Blocked ?" or "Delete Bo Blocked?"),locale.." Personal title")
+    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Bo Blocked\194\160?" or "Delete Bo Blocked?"),locale.." Personal title")
     check(S.deleteMessage:GetText()==(fr and "Ses rencontres restent 30 jours." or "Its encounters stay for 30 days."),locale.." Personal body")
     check(S.deleteConfirm.label:GetText()==(fr and "Supprimer" or "Delete"),locale.." Personal button")
     check(S.deleteConfirm:GetWidth()>=S.deleteConfirm.label:GetStringWidth()+32 and S.deleteConfirm:IsShown(),locale.." the confirm button fits its label")
@@ -283,7 +283,7 @@ do
     check(S.deleteHeading:GetText():find("Ab||r Cd||c",1,true),"a Friends name escapes its pipes in the title: "..S.deleteHeading:GetText())
     S.deleteCancel:Click()
     S.rows[1].deleteButton:Click()
-    check(S.deleteConfirm:GetWidth()==math.max(100,math.ceil(S.deleteConfirm.label:GetUnboundedStringWidth())+32),"the confirm width is its label + 32 with a 100 floor: "..S.deleteConfirm:GetWidth())
+    check(S.deleteConfirm:GetWidth()==math.max(100,math.ceil(S.deleteConfirm.label:GetUnboundedStringWidth())+32+16+7),"the confirm width is its icon + label + 32 with a 100 floor: "..S.deleteConfirm:GetWidth())
     S.deleteCancel:Click()
     e.C_ClassColor={GetClassColor=function() return {r=.3333,g=.6666,b=.7999} end}
     S.SetSection("blacklist")
@@ -293,13 +293,13 @@ do
     S.Refresh()
     S.rows[1].deleteButton:Click()
     check(S.deleteHeading:GetText():find("|cff55aacc",1,true),"the class color rounds in the title: "..S.deleteHeading:GetText())
-    check(select(2,S.deleteMessage:GetFont())==13 and colored(S.deleteMessage,p.colors.muted),"the confirm body is small and muted")
+    check(select(2,S.deleteMessage:GetFont())==14 and colored(S.deleteMessage,p.colors.muted),"the confirm body is body size and muted")
     S.deleteCancel:Click()
     p.db.skipDeleteConfirmation=true
     A.delete=function() return false,"Record changed." end
     S.rows[1].deleteButton:Click()
     check(S.deleteHeading:GetText()=="Could not delete entry" and S.deleteMessage:GetText()=="Bo Blocked","the error state names the entry")
-    check(select(2,S.deleteMessage:GetFont())==22,"the error state body uses the record role: "..tostring(select(2,S.deleteMessage:GetFont())))
+    check(select(2,S.deleteMessage:GetFont())==14,"the error state body keeps the body role, so the font never changes: "..tostring(select(2,S.deleteMessage:GetFont())))
     check(colored(S.deleteMessage,{.3333,.6666,.7999}),"the error state body keeps the class color")
     check(S.deleteCancel.label:GetText()=="Close" and not S.deleteConfirm:IsShown(),"the error state button reads Close, Delete is hidden")
     S.deleteCancel:Click()

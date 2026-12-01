@@ -1,0 +1,269 @@
+-- Simulated widgets only: Encounters list tabs, search, columns, stacked layout and icon pager.
+local root=arg[1] or "."
+local S=dofile(root.."/tests/addon/encounter_support.lua")(root)
+local T,world=S.T,S.world
+local check=T.check
+local day=86400
+local CR=string.char(10)
+
+local function resize(c,available)
+    c.pane:SetSize(available,608)
+    c.pane:Arrange(available)
+end
+local function x(frame) return select(2,frame:GetPoint()) end
+
+-- Tabs: the active one has a fill and a 2 px bronze underline; the others have neither.
+do
+    local c=world({"Aria Stone","Bram Stone"},{100,2*day})
+    c.open()
+    local hour,recent,earlier=c.button("Last hour"),c.button("Recent"),c.button("Earlier")
+    local copper,fill=c.p.colors.copper,c.p.colors.selected
+    check(hour.selected and not earlier.selected,"the newest filled tab is active")
+    check(hour.underline:IsShown() and hour.underline:GetHeight()==2 and hour.underline.color[1]==copper[1]
+        and hour.underline.color[2]==copper[2] and hour.underline.color[3]==copper[3],
+        "the active tab has a 2 px bronze underline")
+    check(not earlier.underline:IsShown() and not recent.underline:IsShown(),"inactive tabs have no underline")
+    check(hour.background.color[1]==fill[1] and earlier.background.color[4]==0,"only the active tab has a fill")
+    recent:Click()
+    check(recent.selected and recent.underline:IsShown() and not hour.underline:IsShown() and hour.background.color[4]==0,
+        "selecting another tab moves fill and underline")
+end
+
+-- Search sits under the title band and above the tabs.
+do
+    local c=world({"Aria Stone"},{100})
+    c.open()
+    local search=assert(c.find(function(f) return f.kind=="EditBox" end))
+    local tab=c.button("Last hour")
+    local point,_,searchY=search:GetPoint()
+    local _,_,tabY=tab:GetPoint()
+    check(point=="TOPLEFT" and -searchY>=55 and -searchY+search:GetHeight()<=-tabY,
+        "search is a row under the title band, above the tabs")
+end
+
+-- Column order, relative last seen, zone, right-aligned count; English and French.
+for _,french in ipairs({false,true}) do
+    local c=world({"Aria Stone","Bram Stone","Cora Stone","Dara Stone"},{30,100,3*3600+10,2*day},"Durotar")
+    if french then
+        c.e.GetLocale=function() return "frFR" end
+        c.p.InitLanguage()
+    end
+    c.e.UIParent:SetSize(1280,800)
+    c.open()
+    c.p.Shell.Layout()
+    local L=c.p.L
+    local header=assert(c.find(function(f) return f.kind=="FontString" and f:GetText()==L("Count") end)):GetParent()
+    local order={header.name,header.time,header.zone,header.count,header.faction}
+    local captions={"Character","Last seen","Zone","Count","Faction"}
+    for i,field in ipairs(order) do
+        check(field:GetText()==L(captions[i]),"header column "..i.." reads "..captions[i])
+        if i>1 then check(x(field)>x(order[i-1]),"header column "..i.." sits right of column "..(i-1)) end
+    end
+    check(french==(L("Character")=="Personnage"),"the language switch took effect")
+    check(header.count.justifyH=="RIGHT","the Count header is right-aligned")
+    local expected={"Just now","1 min ago","3 h ago","2 d ago"}
+    if french then expected={"À l’instant","il y a 1 min","il y a 3 h","il y a 2 j"} end
+    for i,tab in ipairs({"Last hour","Last hour","Recent","Earlier"}) do
+        c.button(L(tab)):Click()
+        local row=assert(c.rowFor(i))
+        check(row.time:GetText()==expected[i],"Last seen is relative: "..expected[i])
+        check(row.zone:GetText()=="Durotar" and row.zone:IsShown(),"the zone has its own column")
+        check(row.count.justifyH=="RIGHT" and row.count:GetText()=="1","the count is right-aligned")
+        check(x(row.time)==x(header.time) and x(row.zone)==x(header.zone) and x(row.count)==x(header.count)
+            and x(row.faction)==x(header.faction),"row cells line up with the headers")
+    end
+end
+
+-- The name column grows from 87 to 157 px and ellipsizes with the full name in the tooltip.
+do
+    local c=world({"Élodiemarguerite Pâlemontdurand"},{100})
+    c.open()
+    local row
+    for _,px in ipairs({830,950,1064}) do
+        resize(c,px)
+        row=c.rows()[1]
+        local nameWidth=row.name:GetWidth()
+        check(nameWidth>=87 and nameWidth<=157,"the name column stays within 87 to 157 px at "..px.." px")
+        if px==830 then check(nameWidth==87,"the narrowest list gets the 87 px name column") end
+        if px==950 then check(nameWidth==131,"the name column grows 0.6 px per list px between 87 and 157, got "..nameWidth) end
+        if px==1064 then check(nameWidth==157,"the widest list gets the 157 px name column") end
+    end
+    check(row.name:GetUnboundedStringWidth()>row.name:GetWidth(),"the long name does not fit its column")
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText():find("Élodiemarguerite Pâlemontdurand",1,true),
+        "hover shows the full name when it is clipped")
+    c.s:fire(row,"OnLeave")
+    local short=world({"Aria Stone"},{100})
+    short.open()
+    resize(short,1064)
+    short.e.GameTooltip:Hide()
+    short.s:fire(short.rows()[1],"OnEnter")
+    check(not short.e.GameTooltip:IsShown(),"a name that fits needs no tooltip")
+end
+
+-- Below 830 px the list stacks: name and count over one detail line; no header, zone or faction column.
+do
+    local c=world({"Aria Stone"},{100},"Durotar")
+    c.open()
+    resize(c,829)
+    local row=c.rows()[1]
+    check(not row.zone:IsShown() and not row.faction:IsShown(),"stacked rows hide the zone and faction columns")
+    check(row.time:GetText():match("^1 min ago · Durotar · Unknown$"),"the detail line holds age, zone and faction")
+    check(row.count:GetText()=="1 encounter" and row.count.justifyH=="RIGHT","the stacked count is right-aligned text")
+    check(x(row.time)==22 and select(3,row.time:GetPoint())<select(3,row.name:GetPoint()),
+        "the detail line sits under the name")
+    resize(c,830)
+    check(row.zone:IsShown() and row.faction:IsShown() and row.count:GetText()=="1","830 px is the first wide layout")
+end
+
+-- Pager: 32 px icon buttons around "1 of 3", disabled at the ends; the wheel pages as before.
+do
+    local names={}
+    for i=1,7 do names[i]=string.char(64+i).." Person" end
+    local c=world(names)
+    for i=1,7 do c.record(c.people[i],2*day+i*100) end
+    c.open()
+    local prev,nextPage,label=c.button("Previous"),c.button("Next"),assert(c.field("1 of 3"))
+    check(prev:GetWidth()==32 and prev:GetHeight()==32 and nextPage:GetWidth()==32 and nextPage:GetHeight()==32
+        and not prev.label:IsShown() and not nextPage.label:IsShown(),"the pager buttons are 32 px squares without a caption")
+    check(prev.icon.texCoord[1]==(2*32+4)/128 and prev.icon.texCoord[3]==(5*32+4)/256,"Previous draws the left chevron")
+    check(nextPage.icon.texCoord[1]==(3*32+4)/128 and nextPage.icon.texCoord[3]==(5*32+4)/256,"Next draws the right chevron")
+    check(not prev:IsEnabled() and nextPage:IsEnabled(),"Previous is disabled on the first page")
+    nextPage:Click()
+    check(label:GetText()=="2 of 3" and prev:IsEnabled() and nextPage:IsEnabled(),"the page text follows the buttons")
+    nextPage:Click()
+    check(label:GetText()=="3 of 3" and not nextPage:IsEnabled(),"Next is disabled on the last page")
+    c.s:routePointer({c.pane},"OnMouseWheel",1)
+    check(label:GetText()=="2 of 3","the wheel still pages backwards")
+    c.s:routePointer({c.pane},"OnMouseWheel",-1)
+    check(label:GetText()=="3 of 3","the wheel still pages forwards")
+end
+
+-- A minute roll-over dismisses a tooltip only when it quotes the old age (the Last seen text was clipped).
+for _,case in ipairs({{"wide name only",1064,false},{"wide clipped age",1064,true},
+    {"stacked name only",380,false},{"stacked clipped age",380,true}}) do
+    local c=world({"Élodiemarguerite Pâlemontdurand"},{100},"Durotar")
+    c.open()
+    resize(c,case[2])
+    local row=c.rows()[1]
+    if case[3] then row.time.IsTruncated=function() return true end end
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(c.e.GameTooltip:IsShown(),case[1]..": the clipped name shows a tooltip")
+    local before=row.time:GetText()
+    c.now=c.now+120
+    c.pane:Refresh()
+    check(row.time:GetText()~=before,case[1]..": the age text rolls over")
+    check(c.e.GameTooltip:IsShown()==not case[3],case[1]..(case[3] and ": the stale tooltip is dismissed" or ": the tooltip stays"))
+end
+
+-- Only the OLD age text reads as clipped: the stale tooltip still goes, so the check runs before SetText.
+do
+    local c=world({"Élodiemarguerite Pâlemontdurand"},{70},"Durotar")
+    c.open()
+    resize(c,1064)
+    local row=c.rows()[1]
+    row.time.IsTruncated=function(field) return field:GetText()=="1 min ago" end
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(row.time:GetText()=="1 min ago" and c.e.GameTooltip:IsShown(),"the old age is clipped and quoted in the tooltip")
+    c.now=c.now+60
+    c.pane:Refresh()
+    check(row.time:GetText()=="2 min ago" and not c.e.GameTooltip:IsShown(),
+        "the tooltip that quoted the old age is dismissed although the new age fits")
+end
+
+-- Several clipped fields share one tooltip, one per line; a zone with a pipe is escaped like the cell.
+do
+    local c=world({"Élodiemarguerite Pâlemontdurand"},{100},"Dun|cffMorogh Wide Zone Name")
+    c.open()
+    resize(c,1064)
+    local row=c.rows()[1]
+    row.time.IsTruncated=function() return true end
+    row.zone.IsTruncated=function() return true end
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(c.e.GameTooltip:GetText()==row.name:GetText()..CR..row.time:GetText()..CR.."Dun||cffMorogh Wide Zone Name",
+        "name, age and zone join with new lines and the zone pipe is doubled")
+end
+
+-- A long fallback in the 96 px Last seen cell ellipsizes and shows its full text on hover.
+do
+    local c=world({"Aria Stone"},{100})
+    c.e.GetServerTime=function() return nil end
+    c.open()
+    resize(c,1064)
+    local row=c.rows()[1]
+    check(row.time:GetText():match("^%d%d/%d%d/%d%d%d%d") and row.time:GetUnboundedStringWidth()>row.time:GetWidth(),
+        "the date fallback does not fit the Last seen cell")
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText():find(row.time:GetText(),1,true),"hover shows the full fallback")
+end
+
+-- A group type is not a zone.
+do
+    local c=world({"Aria Stone"})
+    local person=c.people[1]
+    local id=assert(c.ledger.start({id=person.id,name=person.fullName,guid=person.guid},3,c.now-100))
+    c.ledger.observe(id,true,false,0,nil,"Raid")
+    c.ledger.stop(id,0)
+    c.open()
+    resize(c,1064)
+    check(c.rows()[1].zone:GetText()=="Unknown","a raid context is shown as an unknown zone")
+end
+
+-- Layout constants.
+do
+    local c=world({"Aria Stone"},{100},"Durotar")
+    c.open()
+    resize(c,1064)
+    local row=c.rows()[1]
+    check(row:GetHeight()==50 and row:GetWidth()==1064-48-385-16,"wide rows are 50 px high")
+    check(x(row.faction)+row.faction:GetWidth()==row:GetWidth()-12,"the last wide column ends 12 px inside the row")
+    check(row.time:GetWidth()==96 and row.count:GetWidth()==44 and row.faction:GetWidth()==72,
+        "Last seen is 96 px, Count 44 px and Faction 72 px")
+    check(select(3,row:GetPoint())==-150,"wide rows start 30 px under the tab rule")
+    local search=assert(c.find(function(f) return f.kind=="EditBox" end))
+    check(search:GetWidth()==260,"the search field is 260 px wide")
+    resize(c,829)
+    row=c.rows()[1]
+    check(row:GetHeight()==62 and row.count:GetWidth()==122,"stacked rows are 62 px high with a 122 px count")
+    check(select(3,row.time:GetPoint())==-32 and select(3,row.name:GetPoint())==-9,"the stacked detail line sits 32 px down, the name 9")
+    -- Hover reads the detail line, not the hidden zone label.
+    row.time.IsTruncated=function() return true end
+    row.zone.IsTruncated=function() return false end
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText()==row.time:GetText(),"a clipped stacked line shows itself")
+    c.s:fire(row,"OnLeave")
+    row.time.IsTruncated=function() return false end
+    row.zone.IsTruncated=function() return true end
+    c.e.GameTooltip:Hide()
+    c.s:fire(row,"OnEnter")
+    check(not c.e.GameTooltip:IsShown(),"the hidden zone label never drives a stacked tooltip")
+end
+
+-- Pager tooltips: shown on hover, hidden on leave and hide, never while a dialog blocks the pointer.
+do
+    local names={}
+    for i=1,7 do names[i]=string.char(64+i).." Person" end
+    local c=world(names)
+    for i=1,7 do c.record(c.people[i],2*day+i*100) end
+    c.open()
+    local next=c.button("Next")
+    c.s:fire(next,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetOwner()==next and c.e.GameTooltip:GetText()=="Next","hover names the button")
+    c.s:fire(next,"OnLeave")
+    check(not c.e.GameTooltip:IsShown(),"leaving hides the pager tooltip")
+    c.s:fire(next,"OnEnter")
+    c.s:fire(next,"OnHide")
+    check(not c.e.GameTooltip:IsShown(),"hiding hides the pager tooltip")
+    c.p.Shell.scrim:Show()
+    c.s:fire(next,"OnEnter")
+    check(not c.e.GameTooltip:IsShown(),"a blocking dialog suppresses the pager tooltip")
+    c.p.Shell.scrim:Hide()
+end
+
+print(string.format("RESULT encounter-list %d passed",T.count()))

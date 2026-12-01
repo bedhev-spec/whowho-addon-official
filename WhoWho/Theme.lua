@@ -12,7 +12,7 @@ P.colors = {
     selected=rgb("18292D"), friendSelected=rgb("23363A"), hover=rgb("2A3439"), pressed=rgb("121C20"),
     selectedHover=rgb("21383E"), selectedPressed=rgb("142226"),
     line=rgb("465055"), rowRule=rgb("343F44"), selectedRule=rgb("79BCC1"),
-    bronze=rgb("9E7860"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
+    bronze=rgb("9E7860"), chipBorder=rgb("4A5559"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
     danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"), dangerEdge=rgb("6E2F2A"), copperEdge=rgb("8E6C50"),
     secondary=rgb("263033"), secondaryHover=rgb("2E393D"), secondaryPressed=rgb("1E272A"), secondaryEdge=rgb("5C6B71"), secondaryText=rgb("E4E8E6"),
     noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), gold=rgb("F2EEE5"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
@@ -387,6 +387,7 @@ local function updateButton(b)
             P.FontSize(b.label,13,selected and "semi" or nil)
         end
         b.underline:SetShown(selected)
+        b.background:SetColorTexture(unpack(selected and C.selected or C.clear))
         b.label:SetTextColor(unpack(pressed and C.teal or (hovered or selected) and C.text or C.body))
         return
     end
@@ -518,7 +519,7 @@ function P.TextTab(parent,caption,height,onClick,alternate)
     b:SetWidth(math.ceil(math.max(normalWidth,measure("semi")))+16)
     b.underline=b:CreateTexture(nil,"ARTWORK")
     b.underline:SetPoint("BOTTOMLEFT"); b.underline:SetPoint("BOTTOMRIGHT")
-    b.underline:SetHeight(2); P.SetPaletteFill(b.underline,C.teal)
+    b.underline:SetHeight(2); P.SetPaletteFill(b.underline,C.copper)
     updateButton(b)
     return b
 end
@@ -540,10 +541,51 @@ function P.SetEnabled(button,enabled)
     button:SetEnabled(enabled)
     if enabled then updateButton(button) else P.ResetButtonFeedback(button) end
 end
-function P.CopyNameButton(parent,caption,onClick)
-    local button=P.Button(parent,caption,34,34,onClick,"action")
+-- Shared checkbox ("check") and radio ("radio") for row-style buttons that own a label and background.
+-- Setting button.selected then calling P.PaintChoice fills the box with the accent.
+function P.Choice(button,kind)
+    local radio=kind=="radio"
+    local box=CreateFrame("Frame",nil,button)
+    box:SetSize(radio and 18 or 17,radio and 18 or 17); box:SetPoint("LEFT",1,0)
+    local slice=not radio and {5,5,5,5} or nil
+    button.box=box
+    box.fill=P.Material(box,radio and "RoundFill" or "FlatFill",slice,"BACKGROUND")
+    box.edge=P.Material(box,radio and "RoundEdge" or "FlatEdge",slice,"BORDER")
+    if radio then
+        button.mark=box:CreateTexture(nil,"ARTWORK")
+        button.mark:SetTexture(P.media.."LedgerRoundFill.tga"); button.mark:SetSize(8,8); button.mark:SetPoint("CENTER")
+        P.SetPaletteTint(button.mark,C.ink)
+    else
+        button.mark=P.Glyph(box,"online",16,C.ink); button.mark:SetPoint("CENTER")
+    end
+    button.mark:SetShown(button.selected==true)
+    P.BindPalette(button,P.PaintChoice)
+end
+function P.SetChoice(button,on)
+    button.selected=on==true
+    button.mark:SetShown(button.selected)
+    P.PaintChoice(button)
+end
+function P.PaintChoice(button)
+    local enabled=button:IsEnabled()
+    local active=enabled and button.hovered
+    button.background:SetColorTexture(unpack(C.clear))
+    button.label:SetTextColor(unpack(active and C.text or enabled and C.body or C.muted))
+    local box=button.box
+    if not box then return end
+    local fill,edge=C.noteInset,active and C.body or enabled and C.controlBorder or C.line
+    if button.selected then fill,edge=C.copper,C.copperEdge end
+    box.fill:SetVertexColor(unpack(fill)); box.edge:SetVertexColor(unpack(edge))
+    box:SetAlpha(enabled and 1 or .6)
+end
+function P.BindChoice(button)
+    P.BindButtonFeedback(button,P.PaintChoice)
+    P.PaintChoice(button)
+end
+function P.CopyNameButton(parent,caption,onClick,size,iconSize)
+    local button=P.Button(parent,caption,size or 34,size or 34,onClick,"action")
     button.label:Hide()
-    P.ButtonIcon(button,"copy",22)
+    P.ButtonIcon(button,"copy",iconSize or 22)
     return button
 end
 local fieldReference,focusReference=rgb("718086"),rgb("9CDCE0")
@@ -592,7 +634,11 @@ function P.ShowTooltip(owner, text, anchor)
     GameTooltip:Show()
 end
 function P.Tooltip(frame, text)
-    frame:HookScript("OnEnter", function(self) P.ShowTooltip(self, text) end)
+    frame:HookScript("OnEnter", function(self)
+        local shown=text
+        if type(text)=="function" then shown=text() end
+        if shown then P.ShowTooltip(self, shown) end
+    end)
     frame:HookScript("OnLeave", function(self) P.HideTooltip(self) end)
 end
 
@@ -638,7 +684,11 @@ function P.CreateDialog(parent, name, backdrop)
     local f = CreateFrame("Frame", name, parent)
     f:SetSize(460, 260); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG")
     f:SetFrameLevel(backdrop and backdrop:GetFrameLevel()+1 or parent:GetFrameLevel()+10)
-    f:SetToplevel(true); P.PopupMaterial(f); f:Hide()
+    f:SetToplevel(true); f:EnableMouse(true)
+    -- White fill cut to the thin rim's outer octagon, tinted like the old sheet (242C30 by default).
+    f.fill=P.Material(f,"DialogFill",{20,20,20,20}); P.SetPaletteTint(f.fill,C.raised)
+    local rim=CreateFrame("Frame",nil,f); rim:SetAllPoints(f); rim:SetFrameLevel(f:GetFrameLevel()+3)
+    f.rim=P.Material(rim,"RimThin",{20,20,20,20}); f:Hide()
     table.insert(UISpecialFrames, name)
     return f
 end
