@@ -376,7 +376,7 @@ local function updateButton(b)
         end
         b.underline:SetShown(selected)
         b.background:SetColorTexture(unpack(selected and C.selected or C.clear))
-        b.label:SetTextColor(unpack(pressed and C.copperHover or (hovered or selected) and C.text or C.body))
+        b.label:SetTextColor(unpack(pressed and C.copperHover or (hovered or selected) and C.text or C.muted))
         return
     end
     if b.rounded then

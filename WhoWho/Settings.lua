@@ -6,6 +6,10 @@ local position,contentTop,scrollPage,arrangeScroll=K.position,K.contentTop,K.scr
 local swatchHitSize,swatchGap,interfaceSwatch,report=K.swatchHitSize,K.swatchGap,K.interfaceSwatch,K.report
 local slider,arrangeSlider,arrangeToggle,soundSlider,testSoundButton=K.slider,K.arrangeSlider,K.arrangeToggle,K.soundSlider,K.testSoundButton
 
+local function placeBand(b,x,y,width)
+    position(b,x,y); b:SetWidth(width)
+end
+
 local generalRow={padding=6,lineGap=3,minHeight=52,singleLineHeight=44,center=true,
     scaleGap=42,titleGap=26,sectionGap=16,rowGap=5}
 local compactGeneralRow={padding=3,lineGap=1,minHeight=44,center=true,compact=true,
@@ -18,10 +22,11 @@ function P.CreateSettings(window,S)
     local tabs={{"alerts","Alerts"},{"friends","Friends"},{"general","General"}}
     local pages={}
     S.settingsTabs={}
-    local function label(text,role,color,parent)
-        local f=P.Label(parent or pane,L(text),role,color)
-        f:SetJustifyH("LEFT")
-        return f
+    local function label(text,role,color,parent) return K.label(text,role,color,parent or pane) end
+    local function band(text,parent)
+        local b=P.SectionBand(parent)
+        b:SetCaption(L(text))
+        return b
     end
     local function toggleRow(...)
         return K.toggleRow(function() pane:Arrange(pane:GetWidth()) end,...)
@@ -39,7 +44,6 @@ function P.CreateSettings(window,S)
             local id=tab[1]
             local button=S.settingsTabs[id]
             button.selected=id==selected
-            button.label:SetTextColor(unpack(button.selected and C.teal or C.body))
             P.ResetButtonFeedback(button)
             pages[id]:SetShown(button.selected)
         end
@@ -73,7 +77,7 @@ function P.CreateSettings(window,S)
         P.Paint(ui.preview,C.raised)
         ui.previewTitle=label("Alert preview","section",nil,ui.preview)
         ui.sample=B.createPreview(ui.preview)
-        ui.bannerTitle=label("Blacklist banner","section",nil,content)
+        ui.bannerTitle=band("Blacklist banner",content)
         ui.bannerHelp=label("Drag the test banner or a live alert to set its position.","small",C.muted,content)
         ui.bannerHelp:SetWordWrap(true)
         S.testBannerButton=P.Button(content,L("Hide test banner"),140,34,function()
@@ -95,10 +99,10 @@ function P.CreateSettings(window,S)
         S.bannerOpacitySlider:SetScript("OnValueChanged",function(_,value)
             S.bannerOpacityLabel:SetText(B.setOpacity(value).."%")
         end)
-        ui.audioTitle=label("Sound","section",nil,content)
+        ui.audioTitle=band("Sound",content)
         ui.volume=label("Volume","body",C.body,content)
         local tooltip=A.playerTooltip
-        ui.tooltipTitle=label("Mouseover tooltip","section",nil,content)
+        ui.tooltipTitle=band("Mouseover tooltip",content)
         ui.tooltipRow=toggleRow(content,"Show Friend and Blacklisted labels","Adds a colored membership line to the player tooltip.",
             "Membership labels are unavailable.",tooltip.enabled,tooltip.setEnabled,tooltip.available())
         S.tooltipMembership=ui.tooltipRow.control
@@ -112,7 +116,7 @@ function P.CreateSettings(window,S)
         S.testSoundButton=testSoundButton(content,sound,soundAvailable)
         local unlock=A.achievementSound
         local unlockAvailable=unlock.available()
-        ui.unlockTitle=label("Achievement sound","section",nil,content)
+        ui.unlockTitle=band("Achievement sound",content)
         ui.unlockVolume=label("Volume","body",C.body,content)
         ui.unlockRow=toggleRow(content,unlockAvailable and "Play sound with achievements" or "Achievement sound is unavailable.",
             nil,nil,unlock.enabled,unlock.setEnabled,unlockAvailable)
@@ -127,7 +131,7 @@ function P.CreateSettings(window,S)
         local A=P.manual
         local storeReady=A.store~=nil
         local ui={rows={}}
-        ui.title=label("Update Friends automatically","section",nil,pages.friends)
+        ui.title=band("Update Friends automatically",pages.friends)
         local function refreshRow(...)
             local row=toggleRow(pages.friends,...)
             ui.rows[#ui.rows+1]=row
@@ -148,7 +152,7 @@ function P.CreateSettings(window,S)
         local storeReady=A.store~=nil
         local view,general=scrollPage(pages.general)
         local ui={view=view,content=general}
-        ui.windowTitle=label("Window","section",nil,general)
+        ui.windowTitle=band("Window",general)
         ui.scaleTitle=label("Window scale","body",C.body,general)
         S.scaleSlider=slider(general,true); S.scaleLabel=label("","body",C.body,general)
         S.scaleSlider:SetMinMaxValues(P.ScaleLimits()); S.scaleSlider:SetValueStep(.05); S.scaleSlider:SetObeyStepOnDrag(true)
@@ -207,18 +211,18 @@ function P.CreateSettings(window,S)
             if pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
             if pane.RefreshAlerts then pane:RefreshAlerts() end
         end)
-        ui.colorTitle=label("Interface color","section",nil,general)
+        ui.colorTitle=band("Interface color",general)
         S.interfaceColorChoices={}
         for _,preset in ipairs(P.interfaceColors) do
             S.interfaceColorChoices[preset.id]=interfaceSwatch(general,preset)
         end
-        ui.worldSightingsTitle=label("World sightings","section",nil,general)
+        ui.worldSightingsTitle=band("World sightings",general)
         ui.nameplateRow=toggleRow(general,"Use visible player nameplates",
             "Updates Friends and can trigger Blacklist alerts for either faction.",
             "Nameplates unavailable.",A.automaticNameplatesEnabled,A.setAutomaticNameplates,
             storeReady and A.nameplateCheck.available())
         S.automaticNameplates=ui.nameplateRow.control
-        ui.bookTitle=label("Address book","section",nil,general)
+        ui.bookTitle=band("Address book",general)
         local guildBlacklistRow=toggleRow(general,"Add to Guild Blacklist by default",
             "Name, class, reasons and note.",nil,
             function() return P.db.guildBlacklistDefaultWithNote==true end,
@@ -241,7 +245,7 @@ function P.CreateSettings(window,S)
             guildBlacklistRow.control:SetShown(not noGuild)
             if self:GetWidth()>0 then self:Arrange(self:GetWidth()) end
         end
-        ui.muteTitle=label("Mute Chat","section",nil,general)
+        ui.muteTitle=band("Mute Chat",general)
         local mute=A.chatMute
         local muteDescription=mute.baselineComplete()
             and "Whispers, Say and Yell. Individual choices take priority."
@@ -289,11 +293,11 @@ function P.CreateSettings(window,S)
         local splitPreview=width>=780
         if splitPreview then content=math.min(content,math.floor(width*.49)); right=x+content end
         local alertStart=groupY-contentTop
-        position(ui.tooltipTitle,x,alertStart)
+        placeBand(ui.tooltipTitle,x,alertStart,content)
         local bannerY=arrangeToggle(x,content,ui.tooltipRow,rowY-contentTop)+24
-        position(ui.bannerTitle,x,bannerY)
+        placeBand(ui.bannerTitle,x,bannerY,content)
         local bannerButtonX=right-S.testBannerButton:GetWidth()
-        local helpY=bannerY+math.ceil(ui.bannerTitle:GetStringHeight())+10
+        local helpY=bannerY+P.SectionBandHeight+10
         local stacked=bannerButtonX-x-16<220
         ui.bannerHelp:SetWidth(stacked and content or bannerButtonX-x-16)
         local helpHeight=math.ceil(ui.bannerHelp:GetStringHeight())
@@ -306,13 +310,13 @@ function P.CreateSettings(window,S)
         local opacityY=math.max(textBottom,bannerButtonY+buttonHeight)+8
         arrangeSlider(x,ui.opacityTitle,S.bannerOpacitySlider,S.bannerOpacityLabel,opacityY,right)
         local audioY=opacityY+46
-        position(ui.audioTitle,x,audioY)
+        placeBand(ui.audioTitle,x,audioY,content)
         local volumeY=arrangeToggle(x,content,ui.audioRow,audioY+30)+8
         local buttonX=right-S.testSoundButton:GetWidth()
         local volumeEnd=arrangeSlider(x,ui.volume,S.volumeSlider,S.volumeLabel,volumeY,buttonX-8)
         position(S.testSoundButton,volumeEnd+8,volumeY)
         local unlockY=volumeY+34+24
-        position(ui.unlockTitle,x,unlockY)
+        placeBand(ui.unlockTitle,x,unlockY,content)
         local unlockVolumeY=arrangeToggle(x,content,ui.unlockRow,unlockY+30)+8
         local unlockButtonX=right-S.achievementTestSoundButton:GetWidth()
         local unlockEnd=arrangeSlider(x,ui.unlockVolume,S.achievementVolumeSlider,S.achievementVolumeLabel,unlockVolumeY,unlockButtonX-8)
@@ -335,7 +339,7 @@ function P.CreateSettings(window,S)
     end
 
     local function arrangeFriends(ui,x,content,groupY,rowY)
-        position(ui.title,x,groupY)
+        placeBand(ui.title,x,groupY,content)
         local y=rowY
         for _,row in ipairs(ui.rows) do y=arrangeToggle(x,content,row,y)+4 end
     end
@@ -348,16 +352,16 @@ function P.CreateSettings(window,S)
             layout=compactGeneralRow
         end
         local colorY=scaleY+layout.scaleGap
-        position(ui.colorTitle,x,colorY)
+        placeBand(ui.colorTitle,x,colorY,content)
         local swatchY=colorY+layout.titleGap
         for index,preset in ipairs(P.interfaceColors) do
             local swatch=S.interfaceColorChoices[preset.id]
             position(swatch,x+(index-1)*(swatchHitSize+swatchGap),swatchY)
         end
         local worldY=swatchY+swatchHitSize+layout.sectionGap
-        position(ui.worldSightingsTitle,x,worldY)
+        placeBand(ui.worldSightingsTitle,x,worldY,content)
         local bookY=arrangeToggle(x,content,ui.nameplateRow,worldY+layout.titleGap,layout)+layout.sectionGap
-        position(ui.bookTitle,x,bookY)
+        placeBand(ui.bookTitle,x,bookY,content)
         local guildY=arrangeToggle(x,content,ui.deleteRow,bookY+layout.titleGap,layout)+layout.rowGap
         local guildBottom
         if ui.guildStatusNotice:IsShown() then
@@ -369,11 +373,11 @@ function P.CreateSettings(window,S)
             guildBottom=arrangeToggle(x,content,ui.guildBlacklistRow,guildY,compactGeneralRow)
         end
         local muteY=guildBottom+layout.sectionGap
-        position(ui.muteTitle,x,muteY)
+        placeBand(ui.muteTitle,x,muteY,content)
         local y=muteY+layout.titleGap
         for _,row in ipairs(ui.muteRows) do y=arrangeToggle(x,content,row,y,layout)+layout.rowGap end
         position(ui.version,x,y+4); y=y+24
-        position(ui.windowTitle,x,windowY)
+        placeBand(ui.windowTitle,x,windowY,content)
         arrangeSlider(x,ui.scaleTitle,S.scaleSlider,S.scaleLabel,scaleY,right,math.min(480,math.floor(content*.70)))
         arrangeScroll(ui.view,ui.content,width,viewHeight,y-layout.rowGap+8)
     end

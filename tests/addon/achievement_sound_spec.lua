@@ -228,7 +228,7 @@ end
 -- Section title and button: title aligned with the alert "Sound" title, 58px below the alert button, same width rule.
 local function titled(content,text)
     for _,child in ipairs(content.children) do
-        if child.kind=="FontString" and child:GetText()==text then return child end
+        if child.caption and child.caption:GetText()==text then return child end
     end
 end
 for _,locale in ipairs({"enUS","frFR"}) do

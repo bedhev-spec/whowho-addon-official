@@ -106,7 +106,12 @@ local function slider(parent,enabled)
     track:SetPoint("LEFT",0,0); track:SetPoint("RIGHT",0,0); track:SetHeight(3)
     P.SetPaletteFill(track,enabled and C.controlTrack or C.line)
     control:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-    local thumb=control:GetThumbTexture(); thumb:SetSize(10,16); P.SetPaletteTint(thumb,enabled and C.teal or C.disabled)
+    local thumb=control:GetThumbTexture(); thumb:SetSize(10,16); P.SetPaletteTint(thumb,enabled and C.copper or C.disabled)
+    -- Filled part of the track, up to the handle; a disabled slider stays unfilled.
+    control.fill=control:CreateTexture(nil,"BORDER")
+    control.fill:SetPoint("LEFT",0,0); control.fill:SetPoint("RIGHT",thumb,"CENTER",0,0); control.fill:SetHeight(3)
+    P.SetPaletteFill(control.fill,C.copper)
+    control.fill:SetShown(enabled)
     if not enabled then control:Disable() end
     return control
 end
@@ -126,7 +131,7 @@ local function toggleRow(arrange,parent,caption,description,unavailable,get,set,
     control:SetScript("OnHide",clearHover)
     local heading=label(caption,"body",C.text,control)
     local help=label("","small",C.muted,control)
-    control.label=heading
+    control.label=heading; control.help=help
     P.Choice(control,"check")
     local function sync(canToggle)
         canToggle=canToggle==true

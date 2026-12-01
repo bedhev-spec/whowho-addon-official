@@ -228,6 +228,7 @@ end
 local function visibleText(parent,text)
     for _,child in ipairs(parent.children) do
         if child.kind=="FontString" and child:IsVisible() and child:GetText()==text then return child end
+        if child.caption and child:IsVisible() and child.caption:GetText()==text then return child end
     end
     error("missing visible text: "..text)
 end
@@ -258,7 +259,7 @@ local function checkMuteSettings(addon,simulator,client,muteTitle,descriptions,t
             local scaleBottom=top(shell.scaleSlider)+shell.scaleSlider:GetHeight()
             local roomy=scale==0.5
             assert(top(bookTitle)-scaleBottom>=(roomy and 14 or 6))
-            assert(top(delete)>=top(bookTitle)+bookTitle:GetStringHeight())
+            assert(top(delete)>=top(bookTitle)+bookTitle:GetHeight())
             local addressBottom
             if noGuild then
                 local notice=visibleText(page,addon.L("You’re not in a guild. Guild sync is unavailable."))
@@ -269,7 +270,7 @@ local function checkMuteSettings(addon,simulator,client,muteTitle,descriptions,t
                 addressBottom=top(guildDefault)+guildDefault:GetHeight()
             end
             assert(top(title)-addressBottom>=(roomy and 16 or 10))
-            local bottom=top(title)+title:GetStringHeight()
+            local bottom=top(title)+title:GetHeight()
             for i,setting in ipairs(controls) do
                 assert(setting:IsVisible() and setting:IsEnabled() and not setting:GetChecked())
                 assert(top(setting)>=bottom and top(setting)+setting:GetHeight()<=page:GetHeight()-8,

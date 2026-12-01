@@ -184,6 +184,102 @@ do
     check(S.skipDeleteConfirmation.selected and S.skipDeleteConfirmation:GetChecked() and not S.tooltipMembership.selected,"existing saves load into the checkboxes")
     check(p.db.skipDeleteConfirmation==true,"saved value is kept")
 end
+local function same(a,b) for i=1,3 do if math.abs(a[i]-b[i])>1e-6 then return false end end return true end
+local function yOf(widget) local pt={widget:GetPoint(#widget.points)}; return -pt[3] end
+
+do
+    -- Every group heading is a section band: lighter fill, 1px edges, muted caption, palette colours.
+    local p,s,S=setup()
+    local expected={alerts=4,friends=1,general=5}
+    local rowOf={alerts="tooltipMembership",friends="automaticTarget",general="skipDeleteConfirmation"}
+    local function bands()
+        local found={}
+        for _,node in ipairs(s.nodes) do
+            if node.topEdge and node.caption and node:IsVisible() then found[#found+1]=node end
+        end
+        return found
+    end
+    for _,preset in ipairs(p.interfaceColors) do
+        p.SetInterfaceColor(preset.id)
+        for tab,count in pairs(expected) do
+            S.settingsTabs[tab]:Click()
+            S.settings:SetSize(900,900); S.settings:Arrange(900)
+            local found=bands()
+            check(#found==count,tab.." has "..count.." bands with "..preset.id..", got "..#found)
+            for _,band in ipairs(found) do
+                check(band:GetHeight()==22 and p.SectionBandHeight==22 and band.topEdge:GetHeight()==1 and band.bottomEdge:GetHeight()==1,
+                    tab.." band is 22 high with 1px edges")
+                check(same(band.fill.color,p.colors.noteInset) and same(band.topEdge.color,p.colors.rowRule)
+                    and same(band.bottomEdge.color,p.colors.rowRule),tab.." band fill and edges follow the "..preset.id.." palette")
+                check(same(band.caption.textColor,p.colors.muted) and band.caption:GetText()~="","band caption is muted and set")
+                check(not band.count:IsShown(),"a Settings band has no count")
+            end
+            if tab~="alerts" then
+                check(found[1]:GetWidth()==S[rowOf[tab]]:GetWidth(),tab.." band is as wide as its rows")
+            end
+        end
+    end
+    local band=p.SectionBand(S.settings)
+    band:SetCaption("Favorites"); band:SetCount(3)
+    check(band.caption:GetText()=="Favorites" and band.count:GetText()=="3" and band.count:IsShown(),"caption and count are set")
+    band:SetCount(nil)
+    check(not band.count:IsShown(),"a nil count hides it")
+end
+
+do
+    -- Tabs: active = fill, 2px bronze underline, text colour; inactive = muted, no fill.
+    local p,_,S=setup()
+    S.settingsTabs.friends:Click()
+    for id,tab in pairs(S.settingsTabs) do
+        local active=id=="friends"
+        check(tab.underline:IsShown()==active and tab.underline:GetHeight()==2 and same(tab.underline.color,p.colors.copper),id.." underline")
+        check(same(tab.label.textColor,active and p.colors.text or p.colors.muted),id.." label colour")
+        check(same(tab.background.color,active and p.colors.selected or p.colors.clear),id.." fill")
+    end
+end
+
+do
+    -- Slider: bronze handle, bronze fill up to the handle; disabled stays grey and unfilled.
+    local p,_,S=setup()
+    S.settingsTabs.alerts:Click()
+    local on=S.bannerOpacitySlider
+    local thumb=on:GetThumbTexture()
+    check(same(thumb.vertexColor,p.colors.copper) and on.fill:IsShown() and same(on.fill.color,p.colors.copper),"enabled slider handle and fill are bronze")
+    local right=on.fill.points[#on.fill.points]
+    check(right[1]=="RIGHT" and right[2]==thumb and right[3]=="CENTER","the fill ends at the handle")
+    p.SetInterfaceColor(p.interfaceColors[2].id)
+    check(same(thumb.vertexColor,p.colors.copper) and same(on.fill.color,p.colors.copper),"slider bronze follows the palette")
+    local off=p.SettingsControls.slider(S.settings,false)
+    check(same(off:GetThumbTexture().vertexColor,p.colors.disabled) and not off.fill:IsShown() and not off:IsEnabled(),"disabled slider is grey and unfilled")
+end
+
+do
+    -- A toggle whose help text changes height re-arranges the page.
+    local _,_,S=setup()
+    S.settingsTabs.friends:Click()
+    S.settings:SetSize(900,700); S.settings:Arrange(900)
+    local first=S.automaticTarget
+    first.help.GetStringHeight=function() return first.selected and 60 or 15 end
+    S.settings:Arrange(900)
+    local next0,h0=yOf(S.automaticMouseover),first:GetHeight()
+    first:Click()
+    check(first:GetHeight()~=h0 and yOf(S.automaticMouseover)==next0+first:GetHeight()-h0,"the next row moves with the clicked row's new height")
+end
+
+do
+    -- The view scroll keeps the raw overflow; only the bar range is rounded up.
+    local _,s,S=setup()
+    S.settingsTabs.general:Click()
+    local view
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="ScrollFrame" and node.scrollbar and node:IsVisible() then view=node end
+    end
+    S.settings:SetSize(900,300.5); S.settings:Arrange(900)
+    local limit=view:GetVerticalScrollRange()
+    view.scrollbar:SetValue(math.ceil(limit))
+    S.settings:Arrange(900)
+    check(limit~=math.floor(limit) and view:GetVerticalScroll()==limit,"a bar dragged past the overflow is clamped to the raw limit, not rounded up")
+end
 check(H.forbiddenCalls==0,"no forbidden native call")
 
 print(("RESULT settings-ledger %d passed"):format(count))
