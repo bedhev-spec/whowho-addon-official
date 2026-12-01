@@ -280,6 +280,41 @@ do
     S.settings:Arrange(900)
     check(limit~=math.floor(limit) and view:GetVerticalScroll()==limit,"a bar dragged past the overflow is clamped to the raw limit, not rounded up")
 end
+do
+    -- No visible sibling overlaps a section band, at compact, medium and wide widths, in both languages.
+    local function rect(w)
+        local pt={w:GetPoint(#w.points)}
+        if pt[1]~="TOPLEFT" or type(pt[2])~="number" then return nil end
+        return pt[2],-pt[3],w:GetWidth(),w:GetHeight()
+    end
+    for _,language in ipairs({"enUS","frFR"}) do
+        local _,s,S=setup({language=language})
+        for _,tab in ipairs({"alerts","friends","general"}) do
+            S.settingsTabs[tab]:Click()
+            for _,size in ipairs({{472,700},{497,700},{640,300},{700,700},{900,300},{1400,700}}) do
+                S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
+                local bands={}
+                for _,node in ipairs(s.nodes) do
+                    if node.topEdge and node.caption and node:IsVisible() then bands[#bands+1]=node end
+                end
+                check(#bands>0,tab.." has bands")
+                for _,band in ipairs(bands) do
+                    local bx,by,bw,bh=rect(band)
+                    for _,node in ipairs(s.nodes) do
+                        if node~=band and node:IsVisible() and node:GetParent()==band:GetParent() then
+                            local x,y,w,h=rect(node)
+                            if x and w>0 and h>0 then
+                                check(x>=bx+bw or x+w<=bx or y>=by+bh or y+h<=by,
+                                    tab.." widget at y "..y.." overlaps band at y "..by.." ("..size[1].."x"..size[2].." "..language..")")
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
 check(H.forbiddenCalls==0,"no forbidden native call")
 
 print(("RESULT settings-ledger %d passed"):format(count))

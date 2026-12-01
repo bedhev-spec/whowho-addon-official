@@ -305,7 +305,7 @@ function P.CreateSettings(window,S)
         local buttonHeight=S.testBannerButton:GetHeight()
         position(ui.bannerHelp,x,helpY)
         local textBottom=helpY+helpHeight
-        local bannerButtonY=stacked and textBottom+8 or (bannerY+textBottom-buttonHeight)/2
+        local bannerButtonY=stacked and textBottom+8 or math.max(bannerY+P.SectionBandHeight+6,(helpY+textBottom-buttonHeight)/2)
         position(S.testBannerButton,bannerButtonX,bannerButtonY)
         local opacityY=math.max(textBottom,bannerButtonY+buttonHeight)+8
         arrangeSlider(x,ui.opacityTitle,S.bannerOpacitySlider,S.bannerOpacityLabel,opacityY,right)
