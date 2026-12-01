@@ -40,9 +40,11 @@ check(same(C.secondary,rgb("263033")) and same(C.secondaryEdge,rgb("66777D")) an
 local presetCopper={cyanSlate="F0AE78",slateBlue="B0CEF0",forestGreen="C0D8AE",beige="DCC7A4",graphite="D5D9DD",umber="C9A183"}
 
 -- Every flat button of the shell, by role.
-local function named(caption)
+-- parent narrows the search: the roster lists have their own Previous and Next.
+local function named(caption,parent)
     for _,node in ipairs(s.nodes) do
-        if node.kind=="Button" and node.rounded and node.label and node.label:GetText()==caption then return node end
+        if node.kind=="Button" and node.rounded and node.label and node.label:GetText()==caption
+            and (not parent or node.parent==parent) then return node end
     end
 end
 local controls=S.editor.controls
@@ -50,7 +52,7 @@ local controls=S.editor.controls
 local buttons={
     {S.addButton,112},{S.refreshButton,152},{S.editButton,0},{S.moveButton,0},{S.deleteConfirm,100},{S.deleteCancel,100},
     {controls.formSave,94},{controls.formCancel,86},{S.testBannerButton,140},
-    {named(p.L("Close")),100},{named(p.L("View Blacklist entry")),174},{named(p.L("Previous")),91},{named(p.L("Next")),91},
+    {named(p.L("Close")),100},{named(p.L("View Blacklist entry")),174},{named(p.L("Previous"),S.encounters),91},{named(p.L("Next"),S.encounters),91},
 }
 check(#buttons==13,"every page and dialog button is found")
 local function fitWidth(button,min)
@@ -238,7 +240,7 @@ local function vcenter(frame,pane)
 end
 S.SetSection("encounters")
 local pane=S.encounters
-local prev,nextPage=named(p.L("Previous")),named(p.L("Next"))
+local prev,nextPage=named(p.L("Previous"),pane),named(p.L("Next"),pane)
 local pageLabel
 for _,child in ipairs(pane.children) do
     if child.kind=="FontString" and child:GetText()=="" then pageLabel=child end

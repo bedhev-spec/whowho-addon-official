@@ -43,20 +43,20 @@ for _,locale in ipairs({"enUS","frFR"}) do
     expect("%d friends",0)
     addFriends(p,1,1); addBlacklist(p,1,2); S.nav.friend:Click()
     expect("%d friend",1)
-    addFriends(p,2,8); S.Refresh()
+    addFriends(p,2,7); S.Refresh()
     -- Friends overflow keeps the friend wording while the wide count has no compact range.
-    check(#S.filtered==8 and S.visibleRows<8,"fixture has more friends than rows")
-    expect("%d friends",8)
+    check(#S.filtered==7 and S.visibleRows<7,"fixture has more friends than rows")
+    expect("%d friends",7)
     search(S,"FriendA")
-    expect("%d of %d friends",1,8)
+    expect("%d of %d friends",1,7)
     -- French agrees on neither number: the narrowed form reads the same whatever the first number is.
-    if locale=="frFR" then check(S.count:GetText()=="1 sur 8 amis","French narrowed friends: "..S.count:GetText()) end
+    if locale=="frFR" then check(S.count:GetText()=="1 sur 7 amis","French narrowed friends: "..S.count:GetText()) end
     search(S,"FriendB")
-    expect("%d of %d friends",1,8)
+    expect("%d of %d friends",1,7)
     search(S,"Villain")
-    expect("%d of %d friends",0,8)
+    expect("%d of %d friends",0,7)
     search(S,"")
-    expect("%d friends",8)
+    expect("%d friends",7)
     check(S.emptyLabel:IsShown()==false,"friends list is not empty")
 
     S.nav.blacklist:Click(); S.Refresh()
@@ -71,7 +71,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(s.forbiddenCalls==0,"wide counts perform no forbidden actions")
 end
 
--- Compact count: a blacklist whose list is too narrow for the title switches to the range text.
+-- Compact count: a blacklist whose list is too narrow for the title keeps the total; the range lives in the pager.
 for _,locale in ipairs({"enUS","frFR"}) do
     local p,s,S=fresh({1000,800},locale)
     check(S.layoutMode=="intermediate" and S.navFrame:GetWidth()==p.LayoutMetrics.compactNavWidth,"intermediate layout narrows the list")
@@ -86,25 +86,22 @@ for _,locale in ipairs({"enUS","frFR"}) do
     addBlacklist(p,4,rows); S.Refresh()
     check(#S.filtered==rows,"fixture fills every row")
     expect("%d entries",rows)
-    -- The range replaces the plain text only when its measured width does not fit beside the title.
-    local function overflow(first,last,total)
-        S.count:SetText(p.L("%d entries",total))
-        local fits=S.list:GetWidth()-200-S.pageTitle:GetWidth()>=S.count:GetStringWidth()+16
-        S.Refresh()
-        if fits then expect("%d entries",total) else expect("%d–%d of %d",first,last,total) end
-    end
+    -- The title never turns into a range, fitting or not; the pager carries it.
     addBlacklist(p,rows+1,rows+1); S.Refresh()
-    overflow(1,rows,rows+1)
+    expect("%d entries",rows+1)
+    check(S.pager.label:GetText()==p.L("%d–%d of %d",1,rows,rows+1),"the pager shows the range: "..S.pager.label:GetText())
     addBlacklist(p,rows+2,rows+8); S.Refresh()
+    expect("%d entries",rows+8)
     local total=rows+8
-    overflow(1,rows,total)
-    S.offset=2; S.Refresh()
-    overflow(3,rows+2,total)
-    S.offset=total; S.Refresh()
-    overflow(total-rows+1,total,total)
-    addFriends(p,1,8); S.nav.friend:Click(); S.Refresh()
-    check(S.visibleRows<8,"friends overflow the rows")
-    check(S.count:GetText()==p.L("%d friends",8),"friends keep the friend wording in the intermediate layout")
+    local function range(first,last)
+        expect("%d entries",total)
+        check(S.pager.label:GetText()==p.L("%d–%d of %d",first,last,total),"pager range "..S.pager.label:GetText())
+    end
+    S.offset=2; S.Refresh(); range(3,rows+2)
+    S.offset=total; S.Refresh(); range(total-rows+1,total)
+    addFriends(p,1,7); S.nav.friend:Click(); S.Refresh()
+    check(S.visibleRows<7,"friends overflow the rows")
+    check(S.count:GetText()==p.L("%d friends",7),"friends keep the friend wording in the intermediate layout")
     check(s.forbiddenCalls==0,"compact counts perform no forbidden actions")
 end
 
@@ -122,7 +119,7 @@ do
     -- Real text wider than the room falls back to the range.
     local old=S.count.GetStringWidth
     S.count.GetStringWidth=function() return room end
-    search(S,""); check(S.count:GetText()==p.L("%d–%d of %d",1,S.visibleRows,12),"unfit text falls back: "..S.count:GetText())
+    search(S,""); check(S.count:GetText()==p.L("%d entries",12),"unfit text keeps the total: "..S.count:GetText())
     check(S.count:GetPoint()=="BOTTOMLEFT","unfit count sits bottom left")
     -- The width follows the text: the range is as wide as the room, the plain form is short. Only a
     -- measure of the plain form (not the shown range, the range or guild primer) puts the count back.
@@ -134,7 +131,7 @@ do
     S.count.GetStringWidth=old
     check(s.forbiddenCalls==0,"count fit performs no forbidden actions")
 end
--- Guild: the measured form is the range once entries overflow, even at a 3-digit offset.
+-- Guild: the title keeps the total at a 3-digit offset; the pager shows the range.
 do
     local p,s,S,state=fresh({1280,800},"frFR")
     S.nav.guildBlacklist:Click()
@@ -143,13 +140,14 @@ do
     S.offset=300; S.Refresh()
     local room=S.list:GetWidth()-200-S.pageTitle:GetWidth()
     local old=S.count.GetStringWidth
-    S.count.GetStringWidth=function(self) return self:GetText():find("–",1,true) and room or 10 end
+    S.count.GetStringWidth=function() return room end
     S.Refresh()
-    check(S.count:GetText()==p.L("%d–%d of %d",301,300+S.visibleRows,400),"guild range at a 3-digit offset: "..S.count:GetText())
-    check(S.count:GetPoint()=="BOTTOMLEFT","guild range wider than the room goes bottom left")
+    check(S.count:GetText()==p.L("%d entries",400),"guild title keeps the total at a 3-digit offset: "..S.count:GetText())
+    check(S.pager.label:GetText()==p.L("%d–%d of %d",301,300+S.visibleRows,400),"guild pager range at a 3-digit offset: "..S.pager.label:GetText())
+    check(S.count:GetPoint()=="BOTTOMLEFT","a count wider than the room goes bottom left")
     S.count.GetStringWidth=function() return 10 end
     S.Refresh()
-    check(S.count:GetPoint()=="LEFT","guild range that fits stays beside the title")
+    check(S.count:GetPoint()=="LEFT","a count that fits stays beside the title")
     S.count.GetStringWidth=old
 end
 -- The count is compact below 490 px whatever the text width.
@@ -169,18 +167,20 @@ do
     check(S.count:GetText()==p.L("%d friends",7),"friends count unaffected")
 end
 
--- A favorite takes one row, so the friends range ends one row earlier.
+-- A favorite takes one row, so the pager range ends one row earlier.
 for _,locale in ipairs({"enUS","frFR"}) do
     local p,s,S=fresh({500,800},locale)
     for i=1,14 do addRecord(p,"friend","Friend"..string.char(64+i).." Kin") end
     S.nav.friend:Click(); S.Refresh()
     local rows=S.visibleRows
     check(rows>2 and rows<14,"fixture overflows the rows")
-    check(S.count:GetText()==p.L("%d–%d of %d",1,rows,14),locale.." compact friends range without favorites: "..S.count:GetText())
+    check(S.count:GetText()==p.L("%d friends",14) and S.pager.label:GetText()==p.L("%d–%d of %d",1,rows,14),
+        locale.." compact friends total and range without favorites: "..S.count:GetText().." "..S.pager.label:GetText())
     check(p.manual.setFavorite(p.manual.records[1],true),"favorite saved")
     S.Refresh()
     check(S.visibleRows==rows,"favorite keeps the raw row count")
-    check(S.count:GetText()==p.L("%d–%d of %d",1,rows-1,14),locale.." compact friends range with a favorite: "..S.count:GetText())
+    check(S.count:GetText()==p.L("%d friends",14) and S.pager.label:GetText()==p.L("%d–%d of %d",1,rows-1,14),
+        locale.." compact friends total and range with a favorite: "..S.count:GetText().." "..S.pager.label:GetText())
     check(s.forbiddenCalls==0,"favorite range performs no forbidden actions")
 end
 
@@ -202,7 +202,7 @@ do
     -- The scroll limit leaves room for the favorite heading row.
     S.offset=14; S.Refresh()
     check(S.offset==14-(rows-1),"offset clamps to the reduced row count: "..S.offset)
-    check(S.count:GetText()==p.L("%d–%d of %d",S.offset+1,14,14),"last page range: "..S.count:GetText())
+    check(S.count:GetText()==p.L("%d friends",14) and S.pager.label:GetText()==p.L("%d–%d of %d",S.offset+1,14,14),"last page range: "..S.pager.label:GetText())
     check(S.rows[rows-1].record==S.filtered[14] and S.rows[rows].record==nil,"last friend is on the last bound row")
     -- With rows-1 favorites the first non-favorite sits on the unbound row, so no Other friends band.
     S.offset=0
@@ -217,7 +217,7 @@ do
     check(s.forbiddenCalls==0,"favorite rows perform no forbidden actions")
 end
 
--- Guild count: always a range when it overflows, never a friend wording.
+-- Guild count: the total, never a friend wording; the range is in the pager.
 do
     local p,s,S,state=fresh({1280,800})
     S.nav.guildBlacklist:Click()
@@ -229,11 +229,14 @@ do
     setGuild(state,2); S.Refresh(); expect("%d entries",2)
     local rows=S.visibleRows
     setGuild(state,rows); S.Refresh(); expect("%d entries",rows)
-    setGuild(state,rows+1); S.Refresh(); expect("%d–%d of %d",1,rows,rows+1)
+    local function range(first,last,total)
+        check(S.pager.label:GetText()==p.L("%d–%d of %d",first,last,total),"guild pager "..S.pager.label:GetText())
+    end
+    setGuild(state,rows+1); S.Refresh(); expect("%d entries",rows+1); range(1,rows,rows+1)
     setGuild(state,rows+6); S.Refresh()
-    expect("%d–%d of %d",1,rows,rows+6)
-    S.offset=3; S.Refresh(); expect("%d–%d of %d",4,rows+3,rows+6)
-    S.offset=rows+6; S.Refresh(); expect("%d–%d of %d",7,rows+6,rows+6)
+    expect("%d entries",rows+6); range(1,rows,rows+6)
+    S.offset=3; S.Refresh(); expect("%d entries",rows+6); range(4,rows+3,rows+6)
+    S.offset=rows+6; S.Refresh(); expect("%d entries",rows+6); range(7,rows+6,rows+6)
     check(s.forbiddenCalls==0,"guild counts perform no forbidden actions")
 end
 

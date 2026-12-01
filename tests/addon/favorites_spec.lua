@@ -7,12 +7,12 @@ s:event("ADDON_LOADED","WhoWho"); p.Toggle()
 local A,S=p.manual,p.Shell
 local ari=assert(A.save(nil,"friend","Ari North","keep note","HEALER"))
 local zen=assert(A.save(nil,"friend","Zen North","",nil))
-for _,name in ipairs({"Bea North","Cal North","Dee North","Eff North","Fox North","Gus North","Hal North"}) do
+for _,name in ipairs({"Bea North","Cal North","Dee North","Eff North","Fox North"}) do
     assert(A.save(nil,"friend",name,"",nil))
 end
 local blacklist=assert(A.save(nil,"blacklist","Bad North","",nil,{"other"}))
 S.Refresh()
-assert(not S.favoriteBand:IsShown() and S.count:GetText()=="1–7 of 9")
+assert(not S.favoriteBand:IsShown() and S.count:GetText()=="7 friends" and S.pager.label:GetText()=="1–6 of 7")
 S.searchBox:SetText("Zen North")
 local button=S.rows[1].favoriteButton
 local emptyU=S.rows[1].favoriteGlyph.texCoord[1]
@@ -22,8 +22,8 @@ assert(A.store.get(zen.id).favorite and S.rows[1].favoriteGlyph.texCoord[1]>empt
 assert(S.favoriteBand:IsShown() and S.favoriteBand.caption:GetText()=="Favorites" and S.favoriteBand.count:GetText()=="1" and not S.otherFriendsBand:IsShown())
 S.searchBox:SetText("")
 assert(S.rows[1].record.id==zen.id and S.rows[2].record.id==ari.id and S.otherFriendsBand:IsShown())
-assert(S.otherFriendsBand.caption:GetText()=="Other friends" and S.otherFriendsBand.count:GetText()=="8")
-assert(S.count:GetText()=="1–6 of 9")
+assert(S.otherFriendsBand.caption:GetText()=="Other friends" and S.otherFriendsBand.count:GetText()=="6")
+assert(S.count:GetText()=="7 friends" and S.pager.label:GetText()=="1–5 of 7")
 local _,_,firstY=S.rows[1]:GetPoint()
 local _,_,labelY=S.otherFriendsBand:GetPoint()
 local _,_,secondY=S.rows[2]:GetPoint()

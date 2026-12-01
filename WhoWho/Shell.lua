@@ -355,10 +355,8 @@ local function pageCount(records)
     for _,record in ipairs(records) do if record.membership==S.section then all=all+1 end end
     return all
 end
-local function countText(total,visibleRows,compactCount,guild,all)
-    if (compactCount or guild) and total>visibleRows then
-        return L("%d–%d of %d",S.offset+1,math.min(S.offset+visibleRows,total),total)
-    end
+-- The total; "N of M" only while search or a filter narrows. The visible range lives in the pager.
+local function countText(total,all)
     local friends=S.section=="friend"
     if total<all then
         if friends then return L(all==1 and "%d of %d friend" or "%d of %d friends",total,all) end
@@ -470,14 +468,19 @@ function S.Refresh(resetSelectionScroll)
         rows.Bind(row,record,S.section,S.selectedId,available,inviteIssue,muted)
     end
     local total,all=#S.filtered,pageCount(records)
-    S.count:SetText(countText(total,visibleRows,false,guild,all))
-    local _,compactCount=S.ArrangeRoster(S.count:GetStringWidth())
+    -- The wheel moves one row at a time, so the last page is the one that shows the final row.
+    local size=math.max(1,visibleRows); S.pageSize=size
+    local pages=math.max(1,math.ceil(total/size))
+    -- The label is the visible row range, like the title count on narrow pages; Encounters keeps "1 of 3".
+    S.pager:SetPage(S.offset>=total-size and pages or math.floor(S.offset/size)+1,pages,
+        L("%d–%d of %d",S.offset+1,math.min(S.offset+size,total),total))
+    S.count:SetText(countText(total,all))
+    S.ArrangeRoster(S.count:GetStringWidth())
     S.ArrangeFavoriteRows(favoriteCount,visibleRows,total)
     for _,row in ipairs(S.rows) do
         rows.FitName(row,row.subWidth,not blacklist)
         rows.PlaceSubLine(row)
     end
-    S.count:SetText(countText(total,visibleRows,compactCount,guild,all))
     local rosterPage=S.section=="friend" or S.section=="blacklist" or guild
     local noResults=total==0 and rosterPage
     S.emptyLabel:SetText(L(emptyText(guild,status,scope,records,all))); S.emptyLabel:SetShown(noResults)
@@ -959,6 +962,11 @@ function S.Create()
         blocked=rosterPointerBlocked, select=selectRow, copy=copyRosterRow,
         favorite=favoriteRosterRow, inviteOrMute=inviteOrMuteRosterRow, delete=deleteRosterRow,
     })
+    S.pager=P.Pager(list,function(page)
+        if rosterPointerBlocked() then return end
+        S.offset=(page-1)*S.pageSize; S.Refresh()
+    end,rosterPointerBlocked)
+    S.pager.label:SetWidth(96) -- room for "101–106 sur 120"
     list:EnableMouseWheel(true); list:SetScript("OnMouseWheel",function(_, delta) if not rosterPointerBlocked() then S.offset=S.offset-delta; S.Refresh() end end)
     S.footer=placeLabel(w,"",24,-689,"meta",C.muted)
     createBatchRefreshControls(w,list)

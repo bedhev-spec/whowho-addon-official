@@ -150,6 +150,8 @@ for _,french in ipairs({false,true}) do
         tag.."the Favorites band counts its friends")
     check(other:IsShown() and other.caption:GetText()==p.L("Other friends") and other.count:GetText()=="13",tag.."the Other friends band counts the rest")
     check(first.caption.SetWordWrapArgs[1]==false and other.caption.SetWordWrapArgs[1]==false,tag.."band captions do not wrap beside a count")
+    check(S.pageSize==5 and S.pager.label:GetText()==(french and "1–5 sur 14" or "1–5 of 14"),
+        tag.."with a favorites band the page holds one row fewer: "..S.pager.label:GetText())
     check(first:GetWidth()==S.rows[1]:GetWidth() and first.points[1][2]==18,tag.."a band is as wide as the rows")
     check((p.L("Other friends")~="Other friends")==french,tag.."the Other friends caption is localized")
     -- Past the only favorite the first band reads Other friends.
@@ -162,6 +164,44 @@ do
     friends(A,names14)
     S.Refresh()
     check(not S.favoriteBand:IsShown() and not S.otherFriendsBand:IsShown(),"no favorites, no bands")
+end
+
+-- Pager under the roster lists: "1 of 3", buttons page, the wheel keeps it in step.
+for _,french in ipairs({false,true}) do
+    local tag=french and "FR " or "EN "
+    local p,s,_,S,A=start({1280,800},french)
+    friends(A,names14)
+    S.Refresh()
+    local pager=S.pager
+    local function rng(a,b) return (french and "%d–%d sur 14" or "%d–%d of 14"):format(a,b) end
+    check(S.pageSize==6 and pager.label:GetText()==rng(1,6) and pager.prev:IsShown() and pager.next:IsShown(),
+        tag.."14 friends at 6 rows read the range 1–6 of 14: "..pager.label:GetText())
+    check(not pager.prev:IsEnabled() and pager.next:IsEnabled(),tag.."page 1 disables Previous only")
+    check(pager.next.points[1][2]+pager.next:GetWidth()==S.list:GetWidth()-24,tag.."the pager ends 24 px from the right edge")
+    pager.next:Click()
+    check(S.offset==6 and S.rows[1].record==S.filtered[7] and pager.label:GetText()==rng(7,12),tag.."Next shows the second page")
+    pager.next:Click()
+    check(S.offset==8 and pager.label:GetText()==rng(9,14) and not pager.next:IsEnabled() and pager.prev:IsEnabled(),
+        tag.."Next stops on the last page, whose offset shows the final row")
+    s:fire(S.list,"OnMouseWheel",1)
+    check(S.offset==7 and pager.label:GetText()==rng(8,13),tag.."the wheel moves the range back one row")
+    s:fire(S.list,"OnMouseWheel",-1)
+    check(S.offset==8 and pager.label:GetText()==rng(9,14),tag.."and forward, ending at the total")
+    pager.prev:Click()
+    check(S.offset==6 and pager.label:GetText()==rng(7,12),tag.."Previous goes back one page")
+end
+do
+    local p,_,_,S,A=start({1280,800})
+    friends(A,{"Ari North","Zen North"})
+    S.Refresh()
+    check(S.pager.label:GetText()=="" and not S.pager.prev:IsShown() and not S.pager.next:IsShown(),"one page shows no pager")
+    S.SetSection("blacklist")
+    for i=1,14 do assert(A.save(nil,"blacklist","Villain"..string.char(64+i).." Kin","",nil,{"other"})) end
+    S.Refresh()
+    local pages=math.ceil(14/S.pageSize)
+    check(pages>1 and S.pager.label:GetText()=="1–"..S.pageSize.." of 14" and S.pager.next:IsShown(),"the Blacklist page pages too")
+    S.pager.next:Click()
+    check(S.offset==S.pageSize and S.pager.label:GetText()==(S.pageSize+1).."–"..math.min(2*S.pageSize,14).." of 14","and its Next button moves the rows")
 end
 
 print(("RESULT roster_rows %d passed"):format(count))

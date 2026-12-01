@@ -270,9 +270,9 @@ local p9,s9,e9,S9=fresh({region=3,time=100},{484,800})
 assert(p9.manual.save(nil,"friend","Élan Amber","",nil)); S9.Refresh()
 local row=S9.rows[1]
 s9:fire(row.statusHover,"OnEnter"); check(e9.GameTooltip:IsShown(),"presence tooltip opens before rebind")
-for i=1,8 do assert(p9.manual.save(nil,"friend",("Person%02d Linden"):format(i),"",nil)) end
+for i=1,7 do assert(p9.manual.save(nil,"friend",("Person%02d Linden"):format(i),"",nil)) end
 S9.Refresh()
-check(S9.count:IsVisible() and S9.count:GetText()=="1–7 of 9" and S9.refreshNow:IsVisible(), "minimum-width roster shows the visible range beside Refresh rosters")
+check(S9.count:IsVisible() and S9.count:GetText()=="8 friends" and S9.pager.label:GetText()=="1–6 of 8" and S9.refreshNow:IsVisible(), "minimum-width roster shows the total beside Refresh rosters and the range in the pager")
 local function press(widget) s9:fire(widget,"OnMouseDown","LeftButton") end
 local function release(widget) s9:fire(widget,"OnMouseUp","LeftButton"); widget:Click() end
 local beforeScroll=row.record.id
@@ -293,21 +293,21 @@ check(not S9.copyDialog:IsVisible(),"a Copy press cannot use the Friend rebound 
 press(row.copyButton); release(row.copyButton)
 check(S9.copyDialog:IsVisible() and S9.copyBox:GetText()==row.record.fullName,"a new Copy gesture uses the visible Friend")
 S9.copyDialog:Hide()
-check(S9.count:GetText()=="2–8 of 9", "mouse wheel updates the visible range")
-s9:fire(S9.list,"OnMouseWheel",-5); check(S9.count:GetText()=="3–9 of 9", "roster range stops at the final entry")
+check(S9.count:GetText()=="8 friends" and S9.pager.label:GetText()=="2–7 of 8", "mouse wheel updates the pager range")
+s9:fire(S9.list,"OnMouseWheel",-5); check(S9.pager.label:GetText()=="3–8 of 8", "roster range stops at the final entry")
 do
     local box=S9.searchBox
     local function refire() box.scripts.OnTextChanged(box,false) end
     local refires=0
     check(S9.offset==2,"roster scrolled to the end before the refire checks")
     refire()
-    check(S9.offset==2 and S9.count:GetText()=="3–9 of 9","an unchanged-text refire keeps the scroll offset")
+    check(S9.offset==2 and S9.pager.label:GetText()=="3–8 of 8","an unchanged-text refire keeps the scroll offset")
     local setShown=box.SetShown
     box.SetShown=function(self,...) setShown(self,...); refires=refires+1; refire() end
     s9:fire(S9.list,"OnMouseWheel",1)
-    check(refires>0 and S9.offset==1 and S9.count:GetText()=="2–8 of 9","a wheel step survives the refire fired during Refresh")
+    check(refires>0 and S9.offset==1 and S9.pager.label:GetText()=="2–7 of 8","a wheel step survives the refire fired during Refresh")
     s9:fire(S9.list,"OnMouseWheel",1)
-    check(S9.offset==0 and S9.count:GetText()=="1–7 of 9","further wheel steps still advance")
+    check(S9.offset==0 and S9.pager.label:GetText()=="1–6 of 8","further wheel steps still advance")
     s9:fire(S9.list,"OnMouseWheel",-1)
     box.SetShown=nil
     check(S9.offset==1,"the wheel scrolls both ways with the refire active")
@@ -322,10 +322,10 @@ do
     refire(); check(S9.offset==1,"a refire after the page switch keeps the restored offset")
     box:SetText("Pers"); check(S9.offset==0 and S9.lastQuery=="Pers","a real change after the page switch resets the offset")
     box:SetText("nomatch"); S9.clearSearch:Click()
-    check(box:GetText()=="" and S9.offset==0 and S9.count:GetText()=="1–7 of 9","Clear search restores the full list")
+    check(box:GetText()=="" and S9.offset==0 and S9.pager.label:GetText()=="1–6 of 8","Clear search restores the full list")
 end
 S9.searchBox:SetText("Élan Amber"); row=S9.rows[1]
-check(S9.count:GetText()=="1 of 9 friends", "filtering shows matching and total friends")
+check(S9.count:GetText()=="1 of 8 friends", "filtering shows matching and total friends")
 local _,copyX=row.copyButton:GetPoint(); local _,inviteX=row.inviteButton:GetPoint(); local _,deleteX=row.deleteButton:GetPoint()
 check(copyX-inviteX==36 and deleteX-copyX==36 and row.copyButton:GetWidth()==34 and row.inviteButton:GetWidth()==34 and row.deleteButton:GetWidth()==34,"compact invite, copy, delete actions have separate full hit targets")
 local _,statusAnchor,_,statusX=row.status:GetPoint(1)

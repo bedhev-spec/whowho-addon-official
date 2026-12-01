@@ -100,13 +100,8 @@ function S.RosterRowCount()
         at(S.clearSearch,40,rowTop+65)
         at(S.clearFilters,170,rowTop+65)
     end
-    local bottomInset=52
-    if S.facetLinks then
-        if S.section=="friend" then bottomInset=1
-        elseif S.section=="blacklist" then bottomInset=49 end
-    end
-    -- Bottom edge of the row area; the count or pager sits below it.
-    S.rowsBottom=S.list:GetHeight()-bottomInset
+    -- Bottom edge of the row area; the pager (32 px, 8 px from the bottom) and the count sit below it.
+    S.rowsBottom=S.list:GetHeight()-(P.PagerHeight+16)
     return math.min(#S.rows,math.floor((S.rowsBottom-rowTop)/rowPitch))
 end
 
@@ -124,6 +119,7 @@ function S.ArrangeRoster(countWidth)
     end
     arrangedWidth,arrangedStacked,arrangedFavoriteInset=width,compact,favoriteInset
     arrangedSection,arrangedCompact=S.section,compactCount
+    S.pager:Place(width-24-2*P.PagerHeight-S.pager.label:GetWidth(),8)
     S.searchBox:SetWidth(width-((guild or S.facetLinks) and 48 or 184))
     S.searchBox:SetTextInsets(36,blacklist and 34 or 12,4,4)
     S.emptyLabel:SetWidth(width-80); S.emptyLabel:SetWordWrap(true)

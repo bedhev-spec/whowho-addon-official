@@ -476,6 +476,9 @@ for _,language in ipairs({"enUS","frFR"}) do
     pager:Place(24,16)
     check(pager.prev.points[1][2]==24 and pager.next.points[1][2]==24+32+72 and pager.label.points[1][2]==pager.prev,
         language.." Place anchors prev, label, next in a row")
+    local at=pager.label.points[1]
+    check(at[1]=="LEFT" and at[3]=="RIGHT" and at[4]==0 and at[5]==0,language.." the label touches Previous with no offset")
+    check((pager.label.SetWordWrapArgs or {})[1]==false,language.." the page text never wraps")
 end
 
 print(("RESULT settings-ledger %d passed"):format(count))

@@ -34,7 +34,7 @@ end
 
 P.PagerHeight=32
 
--- Prev/next icon buttons around a "1 of 3" label; onPage(page) gets the requested page, unclamped.
+-- Prev/next icon buttons around a "1 of 3" label (SetPage's text overrides it); onPage(page) gets the requested page, unclamped.
 function P.Pager(parent,onPage,blocked)
     local height=P.PagerHeight
     local pager={page=1,pages=1}
@@ -68,11 +68,11 @@ function P.Pager(parent,onPage,blocked)
         self.next:ClearAllPoints()
         self.next:SetPoint("BOTTOMLEFT",x+height+self.label:GetWidth(),y)
     end
-    function pager:SetPage(page,pages)
+    function pager:SetPage(page,pages,text)
         self.page,self.pages=page,pages
         self.prev:SetShown(pages>1)
         self.next:SetShown(pages>1)
-        self.label:SetText(pages>1 and P.L("%d of %d",page,pages) or "")
+        self.label:SetText(pages>1 and (text or P.L("%d of %d",page,pages)) or "")
         P.SetEnabled(self.prev,page>1)
         P.SetEnabled(self.next,page<pages)
     end

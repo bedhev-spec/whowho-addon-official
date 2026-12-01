@@ -8,7 +8,7 @@ local function audit(S,label,section)
     S.Refresh()
     check(S.bottomRule==nil,label.." has no bottom rule")
     local rule=S.rowsBottom
-    local inset=S.facetLinks and ({friend=1,blacklist=49})[section] or 52
+    local inset=48 -- the 32 px pager plus an 8 px gap on each side, on every roster page
     check(rule==S.list:GetHeight()-inset,label.." rows area ends "..inset.." px above the list bottom")
     local shown=0
     for _,row in ipairs(S.rows) do
