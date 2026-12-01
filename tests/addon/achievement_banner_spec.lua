@@ -547,10 +547,12 @@ do
     check(not f.interior.desaturated and f.interior.vertexColor[1]==1 and f.interior.vertexColor[3]==1,"default palette leaves the interior art as drawn")
     check(f.rimLight.texture:find("LedgerRimThin.tga",1,true) and f.rimLight.layer=="BORDER" and f.rimLight.SetBlendModeArgs[1]=="ADD" and table.concat(f.rimLight.sliceMargins,",")=="20,20,20,20","rim light: second RimThin, ADD, above the rim")
     check(same(f.rimLight.vertexColor,C.reward) and f.rimLight.SetAlphaArgs[1]==.25,"rim light: reward gold, rests at .25")
+    check(f.rimLight.allPoints==f,"rim light covers the whole banner")
     check(f.fill==nil and f.rimInner==nil and C.rewardField==nil and not f.interior.texture:find("Round",1,true) and not f.rim.texture:find("Round",1,true),"no round plaque, inner rim or rewardField token")
     check(same(C.reward,{224/255,176/255,96/255,1}),"reward token")
     r.p.SetInterfaceColor("forestGreen")
     check(f.interior.desaturated and same(f.interior.vertexColor,C.teal) and not f.rim.desaturated,"an alternate palette tints the interior, not the rim")
+    check(f.discs[1].desaturated and same(f.discs[1].vertexColor,C.teal),"an alternate palette tints the summary disc like the interior")
     local m=f.medallion.points[1]
     check(m[1]=="LEFT" and m[4]==14 and m[5]==0,"medallion 14 px from the left, centred")
     check(f.caption.width==280 and f.caption.height==16 and f.caption.SetWordWrapArgs[1]==false and same(f.caption.textColor,C.reward),"caption: fixed 16 px slot, one line, gold")
@@ -1056,10 +1058,12 @@ do
     f:SetAlpha(0)
     f.glow:SetAlpha(.9)
     f.rimLight:SetAlpha(1)
+    local before={}
+    for i,g in ipairs(f.fxGroups) do before[i]=g.stops end
     r.p.AchievementBannerFx.stop(f)
     check(f.SetAlphaArgs[1]==1 and f.glow.SetAlphaArgs[1]==.35 and f.rimLight.SetAlphaArgs[1]==.25,"rest alpha restored before any Stop")
     local stopped=true
-    for i,g in ipairs(f.fxGroups) do if i~=2 and i~=3 and g.stops<1 then stopped=false end end
+    for i,g in ipairs(f.fxGroups) do if i~=2 and i~=3 and g.stops~=before[i]+1 then stopped=false end end
     check(stopped,"a throwing Stop does not skip the other groups")
 
     local plain=login{prefs=seen()}

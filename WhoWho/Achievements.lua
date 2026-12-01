@@ -42,10 +42,11 @@ function E.init(options)
     progress, queue, listener, emitting = {}, {}, nil, false
     if type(options) ~= "table" then buildIndex(); return nil end
     local keep, opened = Store.open(options.saved)
+    -- The verdict is recorded as soon as the save is readable, even if the region is not.
+    if opened then opened.recordVeteran(options.veteran) end
     if opened and opened.usable(options.region) and type(options.regionNow) == "function"
         and type(options.now) == "function" then
         store, region, regionNow, clock = opened, options.region, options.regionNow, options.now
-        store.recordVeteran(options.veteran)
     end
     buildIndex()
     return keep

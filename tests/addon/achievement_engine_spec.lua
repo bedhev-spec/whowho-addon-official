@@ -455,6 +455,8 @@ do
             for k in pairs(b) do if a[k]==nil then return false end end
             return true
         end
+        -- A readable save with a bad bucket may gain the one veteran flag; the others stay as they were.
+        if label~="v2" and label~="types" then input.veteran=nil end
         check(same(input,before),"unusable save "..label.." untouched")
     end
     -- Another region of a valid save is unaffected by a bad bucket elsewhere.

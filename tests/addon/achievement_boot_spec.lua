@@ -207,12 +207,14 @@ do
     check(e4.WhowhoAchievementDB==ach and next(ach.regions)==nil,"a secret server time earns and writes nothing")
 end
 
--- No region: the engine stays off and the saved table is untouched.
+-- No region: the engine stays off and the saved table is untouched, except the one veteran flag.
 do
     local ach={version=1,regions={[3]={earned={["friend.tank"]={at=5,announced=true}},keys={}}}}
     local before=deepCopy(ach)
     local p,_,e=login{noRegion=true,ach=ach}
     check(p.initialized and p.manual.region==nil,"booted without a region")
+    check(ach.veteran==false,"the veteran verdict is recorded without a region")
+    ach.veteran=nil
     check(e.WhowhoAchievementDB==ach and same(ach,before),"the saved table is kept as it was")
     check(p.Achievements.state("friend.tank")=="locked" and p.Achievements.markAnnounced("friend.tank")==false,"engine is off")
     local _,_,e2=login{noRegion=true}
@@ -287,8 +289,13 @@ do
     check(ev.WhowhoAchievementDB.veteran==true,"an older encounter save makes a veteran")
     local rc,_,er=login{ach={version=1,regions={[3]={earned={["whowho.thanks"]={at=7,announced=true}},keys={}}}}}
     check(er.WhowhoAchievementDB.veteran==true and earned(er)["whowho.thanks"].at==7 and not rc.Achievements.hidden("whowho.thanks"),"an rc save with Thanks keeps it")
-    local _,_,en=login{noRegion=true}
-    check(en.WhowhoAchievementDB.veteran==nil,"no region: the engine is off and no flag is written")
+    local pn,_,en=login{noRegion=true}
+    check(en.WhowhoAchievementDB.veteran==false and next(en.WhowhoAchievementDB.regions)==nil,"no region: the engine is off, only the flag is written")
+    check(pn.Achievements.hidden("whowho.thanks")==true,"no region: Thanks stays hidden for a non-veteran")
+    -- A fresh install whose first session had no region is not a veteran in session 2.
+    local ns=deepCopy(en.WhowhoAchievementDB)
+    local p2n,_,e2n=login{ach=ns,prefs=deepCopy(en.WhowhoPreviewDB)}
+    check(e2n.WhowhoAchievementDB.veteran==false and ids(earned(e2n))=="whowho.new-chapter" and p2n.Achievements.hidden("whowho.thanks") and p2n.Achievements.state("whowho.thanks")=="locked","session 2 keeps the fresh install a non-veteran")
 end
 
 -- A New Chapter goes to everyone at the first load of this version; rc saves get it on their next load.
