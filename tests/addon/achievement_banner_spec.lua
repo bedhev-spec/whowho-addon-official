@@ -94,7 +94,7 @@ do
     check(point=="TOP" and anchor==r.e.UIParent and relative=="TOP" and x==0 and y==-96,"top center, 12% of the screen height down")
 end
 
--- Timing: 3 s per banner, 0.5 s gap, in unlock order; a duplicate id queues once.
+-- Timing: 3 s per banner, 30 s gap, in unlock order; a duplicate id queues once.
 do
     local r=login{prefs=seen()}
     r.enter()
@@ -105,14 +105,17 @@ do
     check(r.title()=="Thanks for Sticking Around","still shown at 2.9 s")
     r.advance(.1)
     check(r.title()==nil,"hidden after 3 s")
-    r.advance(.4)
-    check(r.title()==nil,"gap of 0.5 s")
+    local gap
+    for _,t in ipairs(r.timers) do if not t.cancelled and not t.fired then gap=t end end
+    check(gap and gap.delay==30,"a 30 s gap timer is armed after the banner")
+    r.advance(29.9)
+    check(r.title()==nil,"still in the 30 s gap")
     r.advance(.1)
     check(r.title()=="False Alarm","the second banner follows the gap")
     check(r.announced(BANNER)==true and r.announced(SOUND)==false,"only the shown one is announced")
-    r.advance(3.5)
+    r.advance(33.5)
     check(r.title()=="Is This Thing On?","third in order")
-    r.advance(3.5)
+    r.advance(33.5)
     check(r.title()==nil and #r.sounds==3,"queue drained, one sound each (duplicate ignored)")
     check(r.announced(SOUND)==true,"third announced")
     r.advance(10)
@@ -164,7 +167,7 @@ do
     check(r.title()=="Thanks for Sticking Around","shown when combat ends")
     local c=login()
     c.enter()
-    c.advance(4)
+    c.advance(34)
     c.combat=true
     c.report("testBanner")
     check(c.title()==nil,"an unlock in combat waits")
@@ -231,7 +234,7 @@ do
     local r=login()
     r.enter()
     r.s:event("PLAYER_LEAVING_WORLD")
-    r.advance(3.5)
+    r.advance(33.5)
     check(r.title()==nil,"the banner timer ended during zoning")
     r.report("testBanner")
     check(r.title()==nil and r.announced(BANNER)==false,"no banner between leaving and entering")
@@ -248,7 +251,7 @@ end
 do
     local r=login{prefs=seen()}
     r.enter()
-    r.advance(4)
+    r.advance(34)
     local B=r.p.BlacklistBanner
     B.showLive("Chromie","Griefing")
     r.report("testBanner")
@@ -267,7 +270,7 @@ do
     r.advance(.5)
     check(r.title()=="False Alarm","the pulled banner returns")
     check(#r.sounds==2,"the returning banner stays silent: one sound per banner")
-    r.advance(3.5)
+    r.advance(33.5)
     check(r.title()==nil and r.live()==0,"drained")
 end
 
@@ -281,18 +284,33 @@ do
     r.p.BlacklistBanner.hideLive()
     r.advance(.5)
     check(r.title()=="Thanks for Sticking Around","the pulled banner is first again")
-    r.advance(3.5)
+    r.advance(33.5)
     check(r.title()=="False Alarm","then the next queued")
-    r.advance(3.5)
+    r.advance(33.5)
     check(r.title()=="Is This Thing On?","then the last")
     check(#r.sounds==3,"one sound each")
+end
+
+-- A Blacklist alert during the gap neither shortens nor restarts it.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.advance(3)
+    r.report("testBanner")
+    r.p.BlacklistBanner.showLive("Chromie","Griefing")
+    r.advance(5)
+    r.p.BlacklistBanner.hideLive()
+    r.advance(.5)
+    check(r.title()==nil,"the gap still runs after the alert is gone")
+    r.advance(24.5)
+    check(r.title()=="False Alarm","the banner shows when the original 30 s gap ends")
 end
 
 -- The Settings test banner counts as a Blacklist alert: nothing shows or plays over it.
 do
     local r=login{prefs=seen()}
     r.enter()
-    r.advance(4)
+    r.advance(34)
     local B=r.p.BlacklistBanner
     B.toggleTest()
     check(B.testShown(),"the test banner is up")
@@ -309,7 +327,7 @@ end
 do
     local r=login{prefs=seen()}
     r.enter()
-    r.advance(4)
+    r.advance(34)
     r.report("testBanner")
     local hold
     for _,t in ipairs(r.timers) do if not t.cancelled and not t.fired then hold=t end end
@@ -321,7 +339,7 @@ do
     r.p.BlacklistBanner.hideLive()
     r.advance(.5)
     check(r.title()=="False Alarm","queue unaffected")
-    r.advance(4)
+    r.advance(34)
     -- Pulled back while zoning: no timer is armed to replace the hold, so the cancel must come from the pull.
     r.report("testSound")
     local armed
@@ -331,7 +349,7 @@ do
     check(armed.cancelled==true and r.live()==0 and r.title()==nil,"a pulled banner leaves no timer behind")
     armed.cb()
     check(r.title()==nil and r.live()==0,"its late callback does nothing")
-    r.advance(3.5)
+    r.advance(33.5)
     check(r.live()==0,"clean")
 end
 
@@ -463,7 +481,7 @@ do
     local again=login{prefs=prefs,ach=saved}
     again.enter()
     check(again.title()=="False Alarm","after the reload the unshown banner shows")
-    again.advance(3.5)
+    again.advance(33.5)
     check(again.title()==nil and #again.sounds==1,"the shown one does not replay")
     local third=login{prefs=copy(again.p.db),ach=copy(again.e.WhowhoAchievementDB)}
     third.enter()
@@ -490,12 +508,12 @@ do
     check(calls==0,"queued unlocks do not refresh the page")
     r.enter()
     check(calls==1,"one refresh for the banner shown")
-    r.advance(3.5)
+    r.advance(33.5)
     check(calls==2,"one refresh per shown banner")
     r.p.Shell.RefreshAchievements=function() error("page broke") end
-    r.advance(3.5)
+    r.advance(33.5)
     check(r.title()=="Is This Thing On?" and r.announced(SOUND)==true,"a failing hook breaks nothing")
-    r.advance(10)
+    r.advance(40)
     r.report("palette")
     check(r.title()=="True Colors","an idle queue still shows the unlock when the hook fails")
 end

@@ -1,11 +1,11 @@
 -- Simulated manual TOC only; no native capability is established.
 local root=arg[1] or "."; local H=dofile(root.."/tests/addon/harness.lua")
--- Only the first-run achievement banner may use timers (3 s hold, 0.5 s gap or poll); anything else is recorded and fails the spec.
+-- Only the first-run achievement banner may use timers (3 s hold, 30 s gap or 0.5 s poll); anything else is recorded and fails the spec.
 local badTimers={}
 local function bannerTimers(old)
     -- Keep the harness poison for every other member (After, NewTicker).
     return setmetatable({NewTimer=function(delay)
-        if delay~=3 and delay~=.5 then badTimers[#badTimers+1]=delay; error("unexpected timer "..tostring(delay)) end
+        if delay~=3 and delay~=.5 and delay~=30 then badTimers[#badTimers+1]=delay; error("unexpected timer "..tostring(delay)) end
         return {Cancel=function() end}
     end}, getmetatable(old))
 end

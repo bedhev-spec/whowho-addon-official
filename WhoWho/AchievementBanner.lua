@@ -7,7 +7,8 @@ P.AchievementBanner=AB
 
 -- Above every other addon frame (the Blacklist banner and the notice use FULLSCREEN_DIALOG); never takes the mouse.
 local strata="TOOLTIP"
-local holdSeconds,gapSeconds,pollSeconds=3,.5,.5
+-- gapSeconds: pause after a banner before the next one.
+local holdSeconds,gapSeconds,pollSeconds=3,30,.5
 local topFraction=.12
 local width,height,medallion,textLeft=340,96,52,92
 local margins={20,20,20,20}
