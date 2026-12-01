@@ -14,6 +14,8 @@ local function setup(saved)
     p.Toggle()
     local S=p.Shell
     S.window:Show(); S.nav.settings:Click()
+    -- Control geometry is checked on the single column; the side pane has its own spec (settings_pane_spec).
+    S.layoutMode="compact"
     return p,s,S,e
 end
 local TOGGLES={"tooltipMembership","liveSoundToggle","achievementSoundToggle","automaticTarget","automaticMouseover",

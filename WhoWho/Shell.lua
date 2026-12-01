@@ -361,10 +361,18 @@ local function refreshAgedRecords()
     end
 end
 -- Entries on this page before search and filters.
-local function pageCount(records)
+local function pageCount(records,section)
     local all=0
-    for _,record in ipairs(records) do if record.membership==S.section then all=all+1 end end
+    for _,record in ipairs(records) do if record.membership==section then all=all+1 end end
     return all
+end
+-- The same totals as the page headers, for Settings. Nil while the guild list is unavailable.
+function S.PageCount(section)
+    if section=="guildBlacklist" then
+        local records,scope=guildRecords()
+        return scope and #records or nil
+    end
+    return pageCount(S.records,section)
 end
 local function countText(total,visibleRows,compactCount,guild,all)
     if (compactCount or guild) and total>visibleRows then
@@ -479,7 +487,7 @@ function S.Refresh(resetSelectionScroll)
         if revision~=paintRevision then return end
         rows.Bind(row,record,S.section,S.selectedId,available,inviteIssue,muted)
     end
-    local total,all=#S.filtered,pageCount(records)
+    local total,all=#S.filtered,pageCount(records,S.section)
     S.count:SetText(countText(total,visibleRows,false,guild,all))
     local _,compactCount=S.ArrangeRoster(S.count:GetStringWidth())
     S.ArrangeFavoriteRows(favoriteCount,visibleRows)

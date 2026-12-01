@@ -112,7 +112,8 @@ end
 do
     local _,_,S=setup()
     local pane=S.settings
-    local function snapshot(width)
+    local function snapshot(width,mode)
+        S.layoutMode=mode
         pane:Arrange(width)
         local rows={S.automaticTarget,S.relogRefresh,S.automaticNameplates,S.skipDeleteConfirmation,S.muteBlacklistWhispers,
             S.muteBlacklistGuild}
@@ -121,7 +122,7 @@ do
         return {widths=widths,slider=S.scaleSlider:GetWidth(),tooltip=S.tooltipMembership:GetWidth(),
             banner=S.testBannerButton.points[1],opacity=S.bannerOpacitySlider:GetWidth()}
     end
-    local narrow,wide=snapshot(779),snapshot(780)
+    local narrow,wide=snapshot(779,"compact"),snapshot(780,"compact")
     for i=1,#narrow.widths do
         check(narrow.widths[i]==640 and wide.widths[i]==640,"(f) Friends and General rows use the full content width at 779 and 780")
     end
@@ -132,6 +133,14 @@ do
     check(wide.banner[2]==24+math.floor(780*.49)-bannerWidth,"(f) the test banner button aligns to the narrowed right edge at 780")
     check(narrow.banner[2]==24+640-bannerWidth,"(f) the test banner button aligns to the full right edge at 779")
     check(wide.opacity<narrow.opacity,"(f) the opacity slider fits the narrowed width at 780")
+    -- Wide: 1064 pane minus the 378 side pane leaves 686, so 638 of content; intermediate: 948-300=648, 600.
+    for _,case in ipairs({{"wide",1064,638},{"intermediate",948,600}}) do
+        local snap=snapshot(case[2],case[1])
+        check(snap.tooltip==case[3],"(f) "..case[1].." alerts rows fill the column left of the side pane")
+        for i=1,#snap.widths do check(snap.widths[i]==case[3],"(f) "..case[1].." Friends and General rows fill the same column") end
+        check(snap.banner[2]==24+case[3]-bannerWidth,"(f) the "..case[1].." test banner button aligns to the column edge")
+    end
+    S.layoutMode="wide"
 end
 
 do

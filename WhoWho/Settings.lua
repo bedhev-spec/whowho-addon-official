@@ -2,7 +2,7 @@ local P=WhowhoPreview
 local C=P.colors
 local L=P.L
 local K=P.SettingsControls
-local position,contentTop,scrollPage,arrangeScroll=K.position,K.contentTop,K.scrollPage,K.arrangeScroll
+local position,contentTop,scrollPage,arrangeScroll,sidePane=K.position,K.contentTop,K.scrollPage,K.arrangeScroll,K.sidePane
 local swatchHitSize,swatchGap,interfaceSwatch,report=K.swatchHitSize,K.swatchGap,K.interfaceSwatch,K.report
 local slider,arrangeSlider,arrangeToggle,soundSlider,testSoundButton=K.slider,K.arrangeSlider,K.arrangeToggle,K.soundSlider,K.testSoundButton
 
@@ -38,6 +38,7 @@ function P.CreateSettings(window,S)
     title:SetHeight(36); title:SetJustifyV("MIDDLE")
     local tabRule=pane:CreateTexture(nil,"BORDER")
     tabRule:SetHeight(1); tabRule:SetColorTexture(unpack(C.line))
+    local onSelect -- set once the side pane exists
     local function selectPage(key)
         selected=key
         for _,tab in ipairs(tabs) do
@@ -49,6 +50,7 @@ function P.CreateSettings(window,S)
         end
         if key=="general" and pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
         if key=="alerts" and pane.RefreshAlerts then pane:RefreshAlerts() end
+        if onSelect then onSelect() end
     end
     for _,tab in ipairs(tabs) do
         local key,caption=unpack(tab)
@@ -281,6 +283,13 @@ function P.CreateSettings(window,S)
 
     local alertsUi,friendsUi,generalUi=buildAlerts(),buildFriends(),buildGeneral()
 
+    -- Right-hand pane, as wide as the roster detail pane; none in compact.
+    local side=sidePane(pane)
+    pane.side=side
+
+    local function syncSide() side:SetShown(S.DetailWidth()>0) end
+    onSelect=syncSide
+
     -- Re-reads the sample name, then re-sizes through the usual layout.
     function pane:RefreshAlerts()
         B.refreshPreview(alertsUi.sample)
@@ -383,8 +392,11 @@ function P.CreateSettings(window,S)
 
     function pane:Arrange(width)
         local x=24
-        local content=math.min(width-2*x,640)
+        local paneWidth=S.DetailWidth()
+        local column=width-paneWidth
+        local content=math.min(column-2*x,640)
         local right=x+content
+        syncSide()
         position(title,x,15)
         local tabX=x
         for _,tab in ipairs(tabs) do
@@ -392,13 +404,15 @@ function P.CreateSettings(window,S)
             position(button,tabX,71)
             tabX=tabX+button:GetWidth()+6
         end
-        position(tabRule,x,110); tabRule:SetWidth(width-2*x)
+        position(tabRule,x,110); tabRule:SetWidth(column-2*x)
 
         local groupY,rowY=135,165
         local viewHeight=math.max(1,self:GetHeight()-contentTop-6)
-        arrangeAlerts(alertsUi,x,content,right,width,groupY,rowY,viewHeight)
+        arrangeAlerts(alertsUi,x,content,right,column,groupY,rowY,viewHeight)
         arrangeFriends(friendsUi,x,content,groupY,rowY)
-        arrangeGeneral(generalUi,x,content,right,width,groupY,viewHeight)
+        arrangeGeneral(generalUi,x,content,right,column,groupY,viewHeight)
+        if paneWidth<=0 then return end
+        side:ClearAllPoints(); side:SetPoint("TOPRIGHT"); side:SetSize(paneWidth,self:GetHeight()); side:Arrange(paneWidth,self:GetHeight())
     end
     return pane
 end
