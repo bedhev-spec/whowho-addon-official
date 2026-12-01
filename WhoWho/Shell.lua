@@ -880,7 +880,7 @@ function S.Create()
     P.PaneEdge(nav,"RIGHT")
     local sections={{"friend","Friends","friends"},{"blacklist","Blacklist","blacklist"},{"encounters","Encounters","encounters"},{"settings","Settings","settings"}}
     table.insert(sections,3,{"guildBlacklist","Guild Blacklist","guildBlacklist","Guild\nBlacklist"})
-    table.insert(sections,5,{"achievements","Achievements","trophy"})
+    table.insert(sections,5,{"achievements","Achievements","trophy","Achieve-\nments"})
     for i,item in ipairs(sections) do
         local button=P.Button(nav,L(item[2]),140,38,function() S.SetSection(item[1]) end,"nav")
         button.caption=item[2]; button.compactCaption=item[4]

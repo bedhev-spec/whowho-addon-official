@@ -383,25 +383,30 @@ function S.Layout()
     at(S.footer,24,689)
     if S.refreshStatus then S.refreshStatus:SetWidth(width-48) end
     local narrow=navWidth==D.compactNavWidth
-    local guildNav=S.nav.guildBlacklist
     local defaultHeight=narrow and 48 or 40
-    local guildHeight=defaultHeight
-    if guildNav then
-        guildNav.label:SetText(L(narrow and guildNav.compactCaption or guildNav.caption))
-        guildNav.label:SetWidth(narrow and 72 or 105)
-        guildNav.label:SetWordWrap(true)
-        local role=narrow and (guildNav.selected and "compactSelected" or "compactNav")
-            or (guildNav.selected and "action" or "nav")
-        P.Type(guildNav.label,role)
-        local padding=narrow and 27 or 4
-        guildHeight=math.max(narrow and 60 or defaultHeight,padding+math.ceil(guildNav.label:GetStringHeight()))
+    -- A button with a compact caption may grow taller; later buttons shift down by the growth.
+    local heights={}
+    for key,button in pairs(S.nav) do
+        heights[key]=defaultHeight
+        if button.compactCaption then
+            button.label:SetText(L(narrow and button.compactCaption or button.caption))
+            button.label:SetWidth(narrow and 72 or 105)
+            button.label:SetWordWrap(true)
+            local role=narrow and (button.selected and "compactSelected" or "compactNav")
+                or (button.selected and "action" or "nav")
+            P.Type(button.label,role)
+            local padding=narrow and 27 or 4
+            heights[key]=math.max(narrow and 60 or defaultHeight,padding+math.ceil(button.label:GetStringHeight()))
+        end
     end
-    for _,button in pairs(S.nav) do
-        local isGuild=button==guildNav
-        local extraSpace=guildNav and button.index>guildNav.index and guildHeight-defaultHeight or 0
-        button:SetSize(narrow and 72 or 160,isGuild and guildHeight or defaultHeight)
+    for key,button in pairs(S.nav) do
+        local extraSpace=0
+        for other,o in pairs(S.nav) do
+            if o.index<button.index then extraSpace=extraSpace+heights[other]-defaultHeight end
+        end
+        button:SetSize(narrow and 72 or 160,heights[key])
         at(button,narrow and 4 or 12,32+(button.index-1)*(narrow and 52 or 50)+extraSpace)
-        if not isGuild then
+        if not button.compactCaption then
             button.label:SetWidth(narrow and navWidth or 105)
             button.label:SetWordWrap(true)
         end

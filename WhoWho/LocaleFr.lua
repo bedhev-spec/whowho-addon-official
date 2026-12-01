@@ -77,6 +77,7 @@ WhowhoPreview.localeFr = {
     ["Personal Blacklist"] = "Liste noire personnelle",
     ["Guild Blacklist"] = "Liste noire de guilde",
     ["Guild\nBlacklist"] = "Liste noire\nde guilde",
+    ["Achieve-\nments"] = "Succès",
     ["Add to Guild Blacklist by default"] = "Partager en guilde par défaut",
     ["Also add to Guild Blacklist"] = "Ajouter aussi à la liste noire de guilde",
     ["Shares name, class, reasons and note with your guild."] = "Partage en guilde le nom, la classe, les motifs et la note.",
