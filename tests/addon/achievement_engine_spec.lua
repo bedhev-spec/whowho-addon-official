@@ -16,12 +16,12 @@ local function list(t) return table.concat(t,",") end
 local unpack=table.unpack or unpack
 
 -- A session: engine, address book store, clock and region controls, ids the listener received.
-local function boot(savedTable,region)
+local function boot(savedTable,region,veteran)
     local p,s=H.fresh(root,nil,nil,{region=3,time=100})
     s:event("ADDON_LOADED","WhoWho")
     local ctl={region=3,time=1000}
     local E=p.Achievements
-    local out=E.init{saved=savedTable,region=region==nil and 3 or region,
+    local out=E.init{saved=savedTable,veteran=veteran~=false,region=region==nil and 3 or region,
         regionNow=function() return ctl.region end,now=function() return ctl.time end}
     return p,E,out,ctl,p.manual.store,{}
 end
@@ -548,6 +548,38 @@ do
     local es,at=E.state("whowho.test-banner")
     check(es=="earned" and at==2222,"earned with its time")
     check(select("#",E.state("class.mage"))==2,"earned state has two values")
+end
+
+-- Thanks is for veterans: a hidden row is never evaluated, emitted or counted.
+do
+    local P0,E,saved,_,_,got=boot(nil,nil,false)
+    listen(E,got)
+    E.report(fact("load"))
+    check(list(got)=="" and (saved.regions[3]==nil or saved.regions[3].earned["whowho.thanks"]==nil),"a non-veteran earns no Thanks")
+    check(saved.veteran==false and E.hidden("whowho.thanks")==true and E.state("whowho.thanks")=="locked","flag false, row hidden, locked")
+    check(E.hidden("whowho.test-banner")==false and E.hidden("no.such.id")==false,"other rows and unknown ids are not hidden")
+    local visible=0
+    for _,row in ipairs(P0.AchievementCatalog.list) do if not E.hidden(row.id) then visible=visible+1 end end
+    check(visible==#P0.AchievementCatalog.list-1,"one row less to count for a non-veteran")
+    local _,Ev,sv,_,_,gv=boot(nil,nil,true)
+    listen(Ev,gv)
+    Ev.report(fact("load"))
+    check(list(gv)=="whowho.thanks" and sv.veteran==true and Ev.hidden("whowho.thanks")==false,"a veteran earns Thanks")
+    -- The first guess stands: a later boot that would guess otherwise changes nothing.
+    local _,E2,_,_,_,g2=boot(saved,nil,true)
+    listen(E2,g2)
+    E2.report(fact("load"))
+    check(list(g2)=="" and saved.veteran==false and E2.hidden("whowho.thanks"),"a recorded false flag is not re-guessed")
+    local _,E3,s3=boot(sv,nil,false)
+    E3.report(fact("load"))
+    check(s3.veteran==true and not E3.hidden("whowho.thanks") and E3.state("whowho.thanks")=="earned","a recorded true flag stays")
+    -- An rc tester's save without the flag but with Thanks earned is a veteran.
+    local rc={version=1,regions={[3]={earned={["whowho.thanks"]={at=5,announced=true}},keys={}}}}
+    local _,E4,s4=boot(rc,nil,false)
+    check(s4.veteran==true and E4.state("whowho.thanks")=="earned" and not E4.hidden("whowho.thanks"),"earned Thanks keeps the veteran")
+    -- A save with a flag of the wrong type is judged again.
+    local _,E5,s5=boot({version=1,regions={},veteran="x"},nil,true)
+    check(s5.veteran==true and not E5.hidden("whowho.thanks"),"a non-boolean flag is replaced")
 end
 
 print(string.format("RESULT achievement-engine %d passed 0 failed",count))

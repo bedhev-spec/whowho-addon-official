@@ -8,18 +8,18 @@ P.AchievementCatalog = C
 local list, byId = {}, {}
 C.list, C.byId = list, byId
 
--- Entry: {id, art, title, line, rule, arg, target, pending signal}.
+-- Entry: {id, art, title, line, rule, arg, target, pending signal, veteran-only}.
 local function section(name, entries)
     for _, e in ipairs(entries) do
         local row = {section=name, id=e[1], art=e[2], title=e[3], line=e[4],
-            rule=e[5], arg=e[6], target=e[7], pending=e[8]}
+            rule=e[5], arg=e[6], target=e[7], pending=e[8], veteran=e[9]}
         list[#list + 1] = row
         byId[row.id] = row
     end
 end
 
 section("whowho", {
-    {"whowho.thanks", "general/thank-you", "Thanks for Sticking Around", "Use WhoWho 1.0.", "once", "load", 1},
+    {"whowho.thanks", "general/thank-you", "Thanks for Sticking Around", "Used WhoWho before 1.0.", "once", "load", 1, nil, true},
     {"whowho.test-banner", "general/test-alert", "False Alarm", "Show the test banner in Settings.", "once", "testBanner", 1},
     {"whowho.test-sound", "general/test-sound", "Is This Thing On?", "Play the test sound in Settings.", "once", "testSound", 1},
     {"whowho.true-colors", "general/true-colors", "True Colors", "Change the WhoWho colors in Settings.", "once", "palette", 1},

@@ -32,7 +32,8 @@ local function login(o)
     if o.locale then e.GetLocale=function() return o.locale end end
     if o.loggedIn then e.IsLoggedIn=function() return true end end
     if o.env then o.env(e) end
-    e.WhowhoAchievementDB=o.ach
+    -- Default save: a veteran who already saw A New Chapter, so Thanks is the first award.
+    e.WhowhoAchievementDB=o.ach or {version=1,veteran=true,regions={}}
     s:event("ADDON_LOADED","WhoWho")
     -- Runs timers due within dt, oldest first, at their own time.
     function rig.advance(dt)
@@ -546,7 +547,7 @@ do
     check(f.title.points[1][2]==f.caption and f.title.points[1][3]=="BOTTOMLEFT" and f.title.points[1][5]==-2,"title 2 px under the caption")
     check(f.rule.width==280 and f.rule.SetWordWrapArgs[1]==true and f.rule.SetMaxLinesArgs[1]==2 and f.rule.justifyV=="TOP" and same(f.rule.textColor,C.muted),"rule: wraps to 2 lines, muted")
     check(select(2,f.rule:GetFont())==13 and f.rule.points[1][2]==f.title and f.rule.points[1][5]==-4,"rule: 13 px, 4 px under the title")
-    check(f.rule:GetText()=="Use WhoWho 1.0.","the rule line shows under the title")
+    check(f.rule:GetText()=="Used WhoWho before 1.0.","the rule line shows under the title")
 end
 
 -- Rule height: 1 line = 94, 2 lines = 112; a long or unreadable rule gets 2.

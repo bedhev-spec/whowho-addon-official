@@ -178,7 +178,9 @@ end
 do
     local p,_,e=login{db="not a book"}
     check(p.manual.store==nil and p.manual.region==3,"address book did not open")
-    check(ids(earned(e))=="whowho.thanks","Thanks without a roster")
+    check(ids(earned(e))=="","a fresh install without a roster earns nothing yet")
+    local _,_,ev=login{db="not a book",prefs={scale=1}}
+    check(ids(earned(ev))=="whowho.thanks","Thanks without a roster, for a veteran")
 end
 
 -- The achievement table is a SavedVariable, after the four existing ones.
@@ -264,6 +266,29 @@ end
 do
     local p=login{hook=function(p) p.Achievements.reportAll=function() error("sweep failed") end end}
     check(p.manual.friendGroup.frame~=nil,"the group listener is installed after a failed sweep")
+end
+
+-- Veterans: only older WhoWho data makes one; the verdict is saved once.
+do
+    local p,_,e=login{}
+    check(e.WhowhoAchievementDB.veteran==false and ids(earned(e))=="","a fresh install is not a veteran and earns no Thanks")
+    check(p.Achievements.hidden("whowho.thanks") and p.Achievements.state("whowho.thanks")=="locked","Thanks is hidden and locked")
+    -- Next load: the first session left its saves behind; the verdict must not flip.
+    local ach,prefs=deepCopy(e.WhowhoAchievementDB),deepCopy(e.WhowhoPreviewDB)
+    local p2,_,e2=login{ach=ach,prefs=prefs,db=deepCopy(p.manual.store.export())}
+    check(e2.WhowhoAchievementDB.veteran==false and ids(earned(e2))=="" and p2.Achievements.hidden("whowho.thanks"),"the saved verdict is not re-guessed")
+    local _,_,ev=login{prefs={scale=0.9}}
+    check(ev.WhowhoAchievementDB.veteran==true and ids(earned(ev))=="whowho.thanks","older settings make a veteran")
+    _,_,ev=login{db=deepCopy(emptyBook)}
+    check(ev.WhowhoAchievementDB.veteran==true and ids(earned(ev))=="whowho.thanks","an older address book makes a veteran")
+    _,_,ev=login{hook=function(_,e) e.WhowhoGuildBlacklistDB={version=1,scopes={}} end}
+    check(ev.WhowhoAchievementDB.veteran==true,"an older guild blacklist makes a veteran")
+    _,_,ev=login{hook=function(_,e) e.WhowhoEncounterDB={version=1,nextId=1,regions={}} end}
+    check(ev.WhowhoAchievementDB.veteran==true,"an older encounter save makes a veteran")
+    local rc,_,er=login{ach={version=1,regions={[3]={earned={["whowho.thanks"]={at=7,announced=true}},keys={}}}}}
+    check(er.WhowhoAchievementDB.veteran==true and earned(er)["whowho.thanks"].at==7 and not rc.Achievements.hidden("whowho.thanks"),"an rc save with Thanks keeps it")
+    local _,_,en=login{noRegion=true}
+    check(en.WhowhoAchievementDB.veteran==nil,"no region: the engine is off and no flag is written")
 end
 
 print(string.format("RESULT achievement-boot %d passed 0 failed",count))

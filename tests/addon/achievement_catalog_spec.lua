@@ -102,7 +102,7 @@ check(C.byId["blacklist.everywhere"].line=="See, target or hover blacklisted pla
     and L[C.byId["blacklist.everywhere"].line]=="Voir, cibler ou survoler des joueurs de la Liste noire dans 5 zones différentes.","everywhere line")
 check(C.byId["blacklist.most-wanted"].line=="See, target or hover Guild Blacklist players in 5 different zones."
     and L[C.byId["blacklist.most-wanted"].line]=="Voir, cibler ou survoler des joueurs de la Liste noire de guilde dans 5 zones différentes.","most wanted line")
-check(C.byId["whowho.thanks"].line=="Use WhoWho 1.0." and L["Use WhoWho 1.0."]=="Utiliser WhoWho 1.0.","thanks line names 1.0, no Ledger")
+check(C.byId["whowho.thanks"].line=="Used WhoWho before 1.0." and L["Used WhoWho before 1.0."]=="Avoir utilisé WhoWho avant la 1.0." and C.byId["whowho.thanks"].veteran==true,"thanks is a veteran row, no Ledger")
 check(L["Most Wanted"]=="Avis de recherche" and L["The Guild Remembers"]=="La guilde n’oublie pas","guild titles")
 
 print(string.format("RESULT achievement-catalog %d passed 0 failed",count))
