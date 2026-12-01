@@ -5,7 +5,7 @@ local T=dofile(root.."/tests/addon/banner_support.lua")(root)
 local check,fresh,shown=T.check,T.fresh,T.shown
 
 do
-    local _,s,e=fresh()
+    local _,s,e=fresh({achievementSoundEnabled=false})
     local count=1
     e.IsInRaid=function() return false end
     e.GetNumSubgroupMembers=function() return count end

@@ -215,6 +215,11 @@ function P.Init()
     -- Apart from the sweep: a failing sweep step must not disable The Fellowship.
     pcall(P.manual.friendGroup.install)
     pcall(P.NewLookNotice.start,existing)
+    -- After the notice has started, so its flag is final when the first banner is queued.
+    pcall(function()
+        P.AchievementBanner.install()
+        P.Achievements.listen(P.AchievementBanner.enqueue)
+    end)
 end
 function P.Toggle()
     -- A user-invoked slash command can expose the read-only error even when

@@ -1,0 +1,314 @@
+-- Achievement unlock banner: queue, timing, holds (world, combat, notice, Blacklist), sound, reload and stale timers.
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local count=0
+local function check(cond,msg)
+    count=count+1
+    if not cond then print("FAIL "..msg); os.exit(1) end
+end
+local THANKS,BANNER,SOUND="whowho.thanks","whowho.test-banner","whowho.test-sound"
+
+-- One login with a virtual clock. o: prefs, ach (saved achievements), combat, noTimer, soundError, noSound, locale.
+local function login(o)
+    o=o or {}
+    local p,s,e=H.fresh(root,o.prefs,{484,800},{region=3,time=1000})
+    local rig={now=0,timers={},sounds={},combat=o.combat==true,p=p,s=s,e=e}
+    e.InCombatLockdown=function() return rig.combat end
+    if o.noTimer then
+        e.C_Timer={}
+    else
+        e.C_Timer={NewTimer=function(delay,cb)
+            local t={due=rig.now+delay,cb=cb,delay=delay}
+            function t:Cancel() self.cancelled=true end
+            rig.timers[#rig.timers+1]=t
+            return t
+        end}
+    end
+    if not o.noSound then
+        e.C_Sound={PlaySoundWithOptions=function(options)
+            rig.sounds[#rig.sounds+1]=options
+            if o.soundError then error("sound failed") end
+        end}
+    end
+    if o.locale then e.GetLocale=function() return o.locale end end
+    e.WhowhoAchievementDB=o.ach
+    s:event("ADDON_LOADED","WhoWho")
+    -- Runs timers due within dt, oldest first, at their own time.
+    function rig.advance(dt)
+        local target=rig.now+dt
+        while true do
+            local next
+            for _,t in ipairs(rig.timers) do
+                if not t.cancelled and not t.fired and t.due<=target and (not next or t.due<next.due) then next=t end
+            end
+            if not next then break end
+            rig.now=next.due; next.fired=true; next.cb()
+        end
+        rig.now=target
+    end
+    function rig.live()
+        local n=0
+        for _,t in ipairs(rig.timers) do if not t.cancelled and not t.fired then n=n+1 end end
+        return n
+    end
+    function rig.frame() return e.WhowhoAchievementBanner end
+    function rig.title()
+        local f=e.WhowhoAchievementBanner
+        return f and f:IsShown() and f.title:GetText() or nil
+    end
+    function rig.enter() s:event("PLAYER_ENTERING_WORLD") end
+    function rig.report(kind) p.Achievements.report({kind=kind,region=3}) end
+    function rig.announced(id)
+        local row=e.WhowhoAchievementDB.regions[3].earned[id]
+        return row and row.announced
+    end
+    return rig
+end
+local function seen(prefs) prefs=prefs or {}; prefs.newLookNoticeSeen=true; return prefs end
+local function copy(value)
+    if type(value)~="table" then return value end
+    local out={}
+    for k,v in pairs(value) do out[k]=copy(v) end
+    return out
+end
+
+-- Loading screen: the first-run award waits, unannounced and silent, until the world is entered.
+do
+    local r=login()
+    check(r.frame()==nil and #r.sounds==0 and r.announced(THANKS)==false,"nothing shows or plays before the world is entered")
+    check(r.live()==0,"holding for the world starts no timer")
+    r.enter()
+    check(r.title()=="Thanks for Sticking Around","the first-run award shows once the world is entered")
+    check(r.announced(THANKS)==true,"announced the moment it is shown")
+    check(#r.sounds==1 and r.sounds[1].soundKitID==888,"the unlock sound plays once")
+    local f=r.frame()
+    check(f:GetFrameStrata()=="TOOLTIP","highest strata")
+    check(f.EnableMouseArgs and f.EnableMouseArgs[1]==false and f.SetMovableArgs==nil,"click-through and fixed")
+    check(f.caption:GetText()=="Achievement earned","caption")
+    check(f.medallion.texture=="Interface\\AddOns\\WhoWho\\Media\\Achievement-general-thank-you.tga","medallion art from the catalog path")
+    check(f.width==340 and f.medallion.width==52 and f.medallion.height==52,"340 wide with a 52 px medallion")
+    local point,anchor,relative,x,y=f:GetPoint()
+    check(point=="TOP" and anchor==r.e.UIParent and relative=="TOP" and x==0 and y==-96,"top center, 12% of the screen height down")
+end
+
+-- Timing: 3 s per banner, 0.5 s gap, in unlock order; a duplicate id queues once.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.report("testBanner"); r.report("testSound")
+    r.p.AchievementBanner.enqueue(BANNER)
+    check(r.title()=="Thanks for Sticking Around","the first banner is on screen")
+    r.advance(2.9)
+    check(r.title()=="Thanks for Sticking Around","still shown at 2.9 s")
+    r.advance(.1)
+    check(r.title()==nil,"hidden after 3 s")
+    r.advance(.4)
+    check(r.title()==nil,"gap of 0.5 s")
+    r.advance(.1)
+    check(r.title()=="False Alarm","the second banner follows the gap")
+    check(r.announced(BANNER)==true and r.announced(SOUND)==false,"only the shown one is announced")
+    r.advance(3.5)
+    check(r.title()=="Is This Thing On?","third in order")
+    r.advance(3.5)
+    check(r.title()==nil and #r.sounds==3,"queue drained, one sound each (duplicate ignored)")
+    check(r.announced(SOUND)==true,"third announced")
+    r.advance(10)
+    check(r.live()==0,"no timer left after the queue drains")
+    r.p.AchievementBanner.enqueue(nil); r.p.AchievementBanner.enqueue("nope"); r.p.AchievementBanner.enqueue(7)
+    check(r.title()==nil and r.live()==0,"bad and unknown ids are dropped")
+end
+
+-- Sound: off still shows; a failing call still shows; a missing API still shows.
+do
+    local r=login{prefs=seen{achievementSoundEnabled=false}}
+    r.enter()
+    check(r.title()=="Thanks for Sticking Around" and #r.sounds==0,"sound off: banner without sound")
+    local f=login{soundError=true}
+    f.enter()
+    check(f.title()=="Thanks for Sticking Around" and #f.sounds==1 and f.announced(THANKS)==true,"a failing sound call still shows and announces")
+    local n=login{noSound=true}
+    n.enter()
+    check(n.title()=="Thanks for Sticking Around","no sound API: banner still shows")
+end
+
+-- No timer API: the banner cannot be hidden again, so it is not shown and stays unannounced.
+do
+    local r=login{noTimer=true}
+    r.enter()
+    check(r.frame()==nil or not r.frame():IsShown(),"no timer: nothing shown")
+    check(r.announced(THANKS)==false and #r.sounds==0,"no timer: not announced, no sound")
+    -- Timers come back: the refused banner kept its place at the queue front.
+    local api=r.e.C_Timer
+    r.e.C_Timer={NewTimer=function(delay,cb) return {Cancel=function() end,delay=delay,cb=cb} end}
+    r.p.AchievementBanner.enqueue(BANNER)
+    check(r.title()=="Thanks for Sticking Around","a refused banner is kept and shown first once timers work")
+    r.e.C_Timer=api
+end
+
+-- Combat: held without a timer, resumed by PLAYER_REGEN_ENABLED.
+do
+    local r=login{combat=true}
+    r.enter()
+    check(r.title()==nil and r.live()==0 and r.announced(THANKS)==false,"held in combat")
+    r.advance(30)
+    check(r.title()==nil,"still held after time passes")
+    r.combat=false
+    r.s:event("PLAYER_REGEN_ENABLED")
+    check(r.title()=="Thanks for Sticking Around","shown when combat ends")
+    local c=login()
+    c.enter()
+    c.advance(4)
+    c.combat=true
+    c.report("testBanner")
+    check(c.title()==nil,"an unlock in combat waits")
+    c.combat=false
+    c.s:event("PLAYER_REGEN_ENABLED")
+    check(c.title()=="False Alarm","and shows after combat")
+end
+
+-- Zoning: nothing starts between leaving and entering; a banner is neither dropped nor repeated.
+do
+    local r=login()
+    r.enter()
+    r.s:event("PLAYER_LEAVING_WORLD")
+    r.advance(3.5)
+    check(r.title()==nil,"the banner timer ended during zoning")
+    r.report("testBanner")
+    check(r.title()==nil and r.announced(BANNER)==false,"no banner between leaving and entering")
+    r.enter()
+    check(r.title()=="False Alarm","shown after entering")
+    r.enter()
+    r.advance(.5)
+    check(#r.sounds==2 and r.title()=="False Alarm","entering again duplicates nothing")
+    r.advance(3)
+    check(r.title()==nil and #r.sounds==2,"each banner shown once")
+end
+
+-- Blacklist alerts win: held while one is visible, resumed after; one on screen pulls the banner back.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.advance(4)
+    local B=r.p.BlacklistBanner
+    B.showLive("Chromie","Griefing")
+    r.report("testBanner")
+    check(r.title()==nil and r.announced(BANNER)==false,"held while a Blacklist banner is visible")
+    r.advance(5)
+    check(r.title()==nil,"still held")
+    B.hideLive()
+    r.advance(.5)
+    check(r.title()=="False Alarm" and r.announced(BANNER)==true,"resumes after the Blacklist banner is gone")
+    r.advance(1)
+    B.showLive("Chromie","Griefing")
+    check(r.title()==nil,"a Blacklist alert pulls the shown banner back")
+    r.advance(10)
+    check(r.title()==nil,"nothing shows over it")
+    B.hideLive()
+    r.advance(.5)
+    check(r.title()=="False Alarm","the pulled banner returns")
+    check(#r.sounds==3,"sound again on the return")
+    r.advance(3.5)
+    check(r.title()==nil and r.live()==0,"drained")
+end
+
+-- Stale timers: a cancelled hold timer firing late changes nothing.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.advance(4)
+    r.report("testBanner")
+    local hold
+    for _,t in ipairs(r.timers) do if not t.cancelled and not t.fired then hold=t end end
+    check(hold and hold.delay==3,"a 3 s hold timer is armed")
+    r.p.BlacklistBanner.showLive("Chromie","Griefing")
+    check(hold.cancelled==true,"pulling the banner back cancels its timer")
+    hold.cb()
+    check(r.title()==nil and r.live()==1,"the stale callback does nothing (one poll timer only)")
+    r.p.BlacklistBanner.hideLive()
+    r.advance(.5)
+    check(r.title()=="False Alarm","queue unaffected")
+    r.advance(4)
+    -- Pulled back while zoning: no timer is armed to replace the hold, so the cancel must come from the pull.
+    r.report("testSound")
+    local armed
+    for _,t in ipairs(r.timers) do if not t.cancelled and not t.fired then armed=t end end
+    r.s:event("PLAYER_LEAVING_WORLD")
+    r.p.BlacklistBanner.showLive("Chromie","Griefing")
+    check(armed.cancelled==true and r.live()==0 and r.title()==nil,"a pulled banner leaves no timer behind")
+    armed.cb()
+    check(r.title()==nil and r.live()==0,"its late callback does nothing")
+    r.advance(3.5)
+    check(r.live()==0,"clean")
+end
+
+-- The new-look notice goes first; banners wait until it closes.
+do
+    local r=login{prefs={scale=1,minimapAngle=100}}
+    local notice=r.e.WhowhoPreviewNewLookNotice
+    check(notice and notice:IsShown(),"the notice shows at login")
+    r.enter()
+    check(r.title()==nil and r.announced(THANKS)==false,"no banner behind the notice")
+    r.advance(5)
+    check(r.title()==nil and r.live()==1,"one poll timer while the notice is up")
+    notice:Hide()
+    r.advance(.5)
+    check(r.title()=="Thanks for Sticking Around","the banner follows once the notice closes")
+end
+
+-- Reload: a shown banner never replays; an unshown one shows once.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.report("testBanner")
+    check(r.title()=="Thanks for Sticking Around" and r.announced(BANNER)==false,"second one still queued")
+    local saved=copy(r.e.WhowhoAchievementDB)
+    local prefs=copy(r.p.db)
+    local again=login{prefs=prefs,ach=saved}
+    again.enter()
+    check(again.title()=="False Alarm","after the reload the unshown banner shows")
+    again.advance(3.5)
+    check(again.title()==nil and #again.sounds==1,"the shown one does not replay")
+    local third=login{prefs=copy(again.p.db),ach=copy(again.e.WhowhoAchievementDB)}
+    third.enter()
+    third.advance(5)
+    check(third.frame()==nil and #third.sounds==0,"nothing left to show")
+end
+
+-- Reload while a banner is on screen: it was already announced and does not come back.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.advance(1)
+    local again=login{prefs=copy(r.p.db),ach=copy(r.e.WhowhoAchievementDB)}
+    again.enter()
+    check(again.frame()==nil,"a banner shown before the reload is not replayed")
+end
+
+-- Page refresh hook: called on each unlock when it exists; absent is fine.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    local calls=0
+    r.p.Shell.RefreshAchievements=function() calls=calls+1 end
+    r.report("testBanner")
+    check(calls==1,"the page refresh hook runs on an unlock")
+    r.p.Shell.RefreshAchievements=function() error("page broke") end
+    r.report("testSound")
+    check(r.announced(SOUND)==false and r.title()~=nil,"a failing hook breaks nothing")
+    r.advance(7.5)
+    check(r.title()=="Is This Thing On?","the unlock behind a failing hook is still queued")
+    r.advance(10)
+    r.p.Shell.RefreshAchievements=function() error("page broke") end
+    r.report("palette")
+    check(r.title()=="True Colors","an idle queue still shows the unlock when the hook fails")
+end
+
+-- French.
+do
+    local r=login{locale="frFR"}
+    r.enter()
+    local f=r.frame()
+    check(f.caption:GetText()=="Succès obtenu" and f.title:GetText()=="Merci d’être resté","French caption and title")
+end
+
+print(string.format("RESULT achievement-banner %d passed 0 failed",count))

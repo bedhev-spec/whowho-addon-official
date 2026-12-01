@@ -33,6 +33,7 @@ local function setup(preferences)
     local p,s,e=H.fresh(root,preferences,nil,config)
     local state={guildReady=false,recentReady=false,guildCalls=0,memberReads=0,recentCalls=0,rows={},allies={}}
     e.InCombatLockdown=function() return false end
+    e.C_Timer={NewTimer=function() return {Cancel=function() end} end} -- the first-run achievement banner arms a timer
     e.C_Club={GetGuildClubId=function() return 5 end,AreMembersReady=function() return state.guildReady end,
         GetClubMembers=function() state.guildCalls=state.guildCalls+1; local ids={}; for i in ipairs(state.rows) do ids[i]=i end; return ids end,
         GetMemberInfo=function(_,id) state.memberReads=state.memberReads+1; return state.rows[id] end}

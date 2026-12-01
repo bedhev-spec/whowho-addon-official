@@ -467,4 +467,5 @@ WhowhoPreview.localeFr = {
     ["WhoWho has gained some personality"] = "WhoWho a pris du caractère",
     ["Have a look around the new design."] = "Jetez un œil au nouveau design.",
     ["Got it"] = "Compris",
+    ["Achievement earned"] = "Succès obtenu",
 }

@@ -14,6 +14,7 @@ local function setup(db,clock,prefs)
     local p,s,e=H.fresh(root,prefs,nil,config)
     local t={group=0,guild=0,members=0,recent=0,order={},rows={},allies={},units={}}
     e.InCombatLockdown=function() return false end
+    e.C_Timer={NewTimer=function() return {Cancel=function() end} end} -- the first-run achievement banner arms a timer
     e.C_Secrets={ShouldUnitIdentityBeSecret=function() return false end}
     e.IsInRaid=function() return false end
     e.GetNumSubgroupMembers=function() t.group=t.group+1; if t.group==1 then t.order[#t.order+1]="group" end; return t.unitCount or 0 end

@@ -406,9 +406,14 @@ function B.showLive(name,reasons,encounter)
     paint(live,name,reasons)
     if live.bindEncounter then live:bindEncounter(encounter) end
     live:Show()
+    if B.onLiveShown then pcall(B.onLiveShown) end
     return function()
         return visibleForSound(live) and livePaint==owner
     end
+end
+
+function B.liveShown()
+    return live~=nil and live:IsShown()
 end
 
 function B.addLive(count,owns)
