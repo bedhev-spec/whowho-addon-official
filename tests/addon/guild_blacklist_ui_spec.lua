@@ -1231,14 +1231,12 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local p,s,e,S,state=fresh(nil,nil,locale)
     S.nav.settings:Click(); S.settingsTabs.general:Click()
     local skip=S.skipDeleteConfirmation
-    assert(visibleText(skip,french and "S'applique aux amis et à la liste noire personnelle."
-        or "Applies to Friends and Personal Blacklist."))
+    -- The guild note is part of the help text, not a tooltip.
+    assert(visibleText(skip,french and "S'applique aux amis et à la liste noire personnelle. La suppression dans la liste noire de guilde est toujours confirmée."
+        or "Applies to Friends and Personal Blacklist. Guild Blacklist deletion is always confirmed."))
     s:fire(skip,"OnEnter")
-    assert(e.GameTooltip:IsShown() and e.GameTooltip:GetText()==(french
-        and "La suppression dans la liste noire de guilde est toujours confirmée."
-        or "Guild Blacklist deletion is always confirmed."))
-    s:fire(skip,"OnLeave")
     assert(not e.GameTooltip:IsShown())
+    s:fire(skip,"OnLeave")
 
     state.entries={{name="Lune Stone"}}
     S.nav.guildBlacklist:Click()

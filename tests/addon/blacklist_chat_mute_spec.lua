@@ -228,6 +228,7 @@ end
 local function visibleText(parent,text)
     for _,child in ipairs(parent.children) do
         if child.kind=="FontString" and child:IsVisible() and child:GetText()==text then return child end
+        if child.caption and child:IsVisible() and child.caption:GetText()==text then return child end
     end
     error("missing visible text: "..text)
 end
@@ -258,7 +259,7 @@ local function checkMuteSettings(addon,simulator,client,muteTitle,descriptions,t
             local scaleBottom=top(shell.scaleSlider)+shell.scaleSlider:GetHeight()
             local roomy=scale==0.5
             assert(top(bookTitle)-scaleBottom>=(roomy and 14 or 6))
-            assert(top(delete)>=top(bookTitle)+bookTitle:GetStringHeight())
+            assert(top(delete)>=top(bookTitle)+bookTitle:GetHeight())
             local addressBottom
             if noGuild then
                 local notice=visibleText(page,addon.L("You’re not in a guild. Guild sync is unavailable."))
@@ -269,13 +270,13 @@ local function checkMuteSettings(addon,simulator,client,muteTitle,descriptions,t
                 addressBottom=top(guildDefault)+guildDefault:GetHeight()
             end
             assert(top(title)-addressBottom>=(roomy and 16 or 10))
-            local bottom=top(title)+title:GetStringHeight()
+            local bottom=top(title)+title:GetHeight()
             for i,setting in ipairs(controls) do
                 assert(setting:IsVisible() and setting:IsEnabled() and not setting:GetChecked())
                 assert(top(setting)>=bottom and top(setting)+setting:GetHeight()<=page:GetHeight()-8,
                     string.format("%s setting %d at scale %.2f starts at %d, previous ends at %d, content ends at %.0f",
                         muteTitle,i,scale,top(setting),bottom,page:GetHeight()))
-                assert(setting.state:IsVisible()==(scale<=0.7))
+                assert(setting.box:IsVisible())
                 if roomy then
                     assert(setting:GetHeight()>=50 and (i==1 or top(setting)-bottom>=4))
                 end
@@ -296,7 +297,7 @@ local function checkMuteSettings(addon,simulator,client,muteTitle,descriptions,t
     addon.GuildBlacklist.context=guildContext
     client.UIParent:SetSize(viewportWidth,viewportHeight)
     addon.SetScale(1)
-    assert(not controls[4].state:IsShown())
+    assert(controls[4].box:IsShown())
     simulator:fire(controls[4],"OnEnter")
     assert(client.GameTooltip:GetOwner()==controls[4] and client.GameTooltip:IsShown() and client.GameTooltip:GetText()==tip)
     simulator:fire(controls[4],"OnLeave")
@@ -304,9 +305,9 @@ local function checkMuteSettings(addon,simulator,client,muteTitle,descriptions,t
     controls[4]:Click()
     assert(controls[4]:GetChecked())
     addon.SetScale(0.5)
-    assert(controls[4]:GetChecked() and controls[4].state:IsVisible() and controls[4].state:GetText()==addon.L("On"))
+    assert(controls[4]:GetChecked() and controls[4].box:IsVisible() and controls[4].selected)
     controls[4]:Click()
-    assert(not controls[4]:GetChecked() and controls[4].state:IsVisible() and controls[4].state:GetText()==addon.L("Off"))
+    assert(not controls[4]:GetChecked() and controls[4].box:IsVisible() and not controls[4].selected)
 end
 checkMuteSettings(q,sim,env,"Masquage des messages",{
     {"Masquer par défaut les messages de la liste noire","Chuchoter, Dire et Crier. Priorité aux choix individuels."},
@@ -315,7 +316,7 @@ checkMuteSettings(q,sim,env,"Masquage des messages",{
     {"Inclure le canal Guilde","Pour les joueurs masqués."},
 },"Si vous vous sentez à l’aise, parlez-en d’abord avec la personne ou un responsable de guilde.")
 local english,englishSim,englishEnv=fresh()
-checkMuteSettings(english,englishSim,englishEnv,"Mute Chat",{
+checkMuteSettings(english,englishSim,englishEnv,"Mute chat",{
     {"Mute Blacklist chat by default","Whispers, Say and Yell. Individual choices take priority."},
     {"Include Party and Raid","Includes messages from group leaders."},
     {"Include General and Trade","Built-in channels only, for muted players."},

@@ -106,6 +106,7 @@ function S.RefreshGuildBlacklist()
     if S.editor then S.editor.RefreshGuildShare() end
     if guildPage() and S.window and S.window:IsVisible() then S.Refresh() end
     if S.settings and S.settings.RefreshGuildAvailability then S.settings:RefreshGuildAvailability() end
+    if S.settings and S.window and S.section=="settings" then S.settings:RefreshSummary() end
 end
 local function requestGuildSync()
     local backend=P.GuildBlacklist
@@ -323,7 +324,9 @@ function S.Select(record)
 end
 local friendsChangedWhileHidden=false
 function S.RefreshFriends()
-    if not S.window or S.section~="friend" then return end
+    if not S.window then return end
+    if S.section=="settings" then S.settings:RefreshSummary() end
+    if S.section~="friend" then return end
     if S.window:IsVisible() then S.Refresh() else friendsChangedWhileHidden=true end
 end
 -- "Today"/"Yesterday" go stale at local midnight: while shown, one timer per day repaints the detail.
@@ -361,10 +364,18 @@ local function refreshAgedRecords()
     end
 end
 -- Entries on this page before search and filters.
-local function pageCount(records)
+local function pageCount(records,section)
     local all=0
-    for _,record in ipairs(records) do if record.membership==S.section then all=all+1 end end
+    for _,record in ipairs(records) do if record.membership==section then all=all+1 end end
     return all
+end
+-- The same totals as the page headers, for Settings. Nil while the guild list is unavailable.
+function S.PageCount(section)
+    if section=="guildBlacklist" then
+        local _,_,scope=guildContext()
+        return scope and #P.GuildBlacklist.list() or nil
+    end
+    return pageCount(S.records,section)
 end
 local function countText(total,visibleRows,compactCount,guild,all)
     if (compactCount or guild) and total>visibleRows then
@@ -479,7 +490,7 @@ function S.Refresh(resetSelectionScroll)
         if revision~=paintRevision then return end
         rows.Bind(row,record,S.section,S.selectedId,available,inviteIssue,muted)
     end
-    local total,all=#S.filtered,pageCount(records)
+    local total,all=#S.filtered,pageCount(records,S.section)
     S.count:SetText(countText(total,visibleRows,false,guild,all))
     local _,compactCount=S.ArrangeRoster(S.count:GetStringWidth())
     S.ArrangeFavoriteRows(favoriteCount,visibleRows)
@@ -521,6 +532,7 @@ function S.Refresh(resetSelectionScroll)
     S.sortButton.label:SetText(L(S.sortByName and "Character · A–Z" or "Character · Z–A"))
     paintNav()
     if S.editor then S.editor.RefreshNameColor() end
+    if S.section=="settings" then S.settings:RefreshSummary() end
 end
 function S.SetSection(section)
     if S.scrim and S.scrim:IsShown() then return end

@@ -80,7 +80,7 @@ S.settingsTabs.general:Click()
 local toggle=S.automaticNameplates
 local function hasText(parent, expected)
     for _,view in ipairs(parent.children) do
-        if view:GetText()==expected and view:IsShown() then return view end
+        if (view.caption or view):GetText()==expected and view:IsShown() then return view end
     end
     return false
 end

@@ -130,4 +130,12 @@ do
         "the Settings sample uses the new size and shrinks to fit a narrow pane")
 end
 
+do
+    local p,_,e=fresh()
+    local B=p.BlacklistBanner
+    local one,many=B.createPreview(e.UIParent,"A","Spam / advertising",1),B.createPreview(e.UIParent,"B","Spam / advertising",3)
+    check(one.more:GetText()=="+1 other nearby" and many.more:GetText()=="+3 others nearby",
+        "the Settings sample words the waiting line singular or plural like a live banner")
+end
+
 print("RESULT blacklist-banner look simulated "..T.count().." passed")
