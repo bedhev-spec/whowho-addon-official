@@ -19,7 +19,7 @@ local function section(name, entries)
 end
 
 section("whowho", {
-    {"whowho.thanks", "general/thank-you", "Thanks for Sticking Around", "Use WhoWho after the Ledger update.", "once", "load", 1},
+    {"whowho.thanks", "general/thank-you", "Thanks for Sticking Around", "Use WhoWho 1.0.", "once", "load", 1},
     {"whowho.test-banner", "general/test-alert", "False Alarm", "Show the test banner in Settings.", "once", "testBanner", 1},
     {"whowho.test-sound", "general/test-sound", "Is This Thing On?", "Play the test sound in Settings.", "once", "testSound", 1},
     {"whowho.true-colors", "general/true-colors", "True Colors", "Change the WhoWho colors in Settings.", "once", "palette", 1},
