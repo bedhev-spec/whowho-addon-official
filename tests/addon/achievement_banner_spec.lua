@@ -58,7 +58,14 @@ local function login(o)
         local f=e.WhowhoAchievementBanner
         return f and f:IsShown() and f.title:GetText() or nil
     end
-    function rig.enter() s:event("PLAYER_ENTERING_WORLD") end
+    -- The first entry is followed by the 2 minute login grace, so a spec about anything else starts after it.
+    function rig.enterRaw() s:event("PLAYER_ENTERING_WORLD") end
+    function rig.enter()
+        local first=not rig.entered
+        rig.entered=true
+        rig.enterRaw()
+        if first then rig.advance(120) end
+    end
     function rig.report(kind) p.Achievements.report({kind=kind,region=3}) end
     function rig.announced(id)
         local row=e.WhowhoAchievementDB.regions[3].earned[id]
@@ -215,9 +222,62 @@ end
 -- Already in the world when the addon starts (late init): no loading screen is coming.
 do
     local r=login{prefs=seen(),loggedIn=true}
-    check(r.title()==nil and r.live()==1,"in the world: the first award settles for a moment")
+    check(r.title()==nil and r.live()==1,"in the world: the login grace starts at install")
+    r.advance(119.9)
+    check(r.title()==nil and r.announced(THANKS)==false,"held through the grace")
+    r.advance(.1)
+    check(r.title()=="Thanks for Sticking Around","shown at the end of the grace, without waiting for a loading screen")
+end
+
+-- Login grace: 2 minutes from the first entry hold everything; the queue then shows as one banner or summary.
+do
+    local r=login{prefs=seen()}
+    r.enterRaw()
+    check(r.title()==nil and r.announced(THANKS)==false and r.live()==1,"entered: held behind one grace timer")
+    r.advance(60)
+    r.report("testBanner")
+    check(r.title()==nil and r.live()==1,"an unlock in the grace queues without a second timer")
+    -- Zoning in the grace neither ends nor restarts it.
+    r.s:event("PLAYER_LEAVING_WORLD"); r.enterRaw()
+    r.advance(59.9)
+    check(r.title()==nil and r.announced(THANKS)==false and r.announced(BANNER)==false and #r.sounds==0,"nothing at 119.9 s")
+    r.advance(.1)
+    check(r.title()=="2 achievements earned" and r.announced(THANKS)==true and r.announced(BANNER)==true and #r.sounds==1,"one summary at 120 s")
+    r.advance(3)
+    check(r.title()==nil,"hidden after 3 s")
+    -- After the grace: zoning does not re-arm it, an unlock settles for 1 s.
+    r.advance(30)
+    r.s:event("PLAYER_LEAVING_WORLD"); r.enterRaw()
+    check(r.live()==0,"zoning after the grace starts no hold")
+    r.report("testSound")
+    check(r.title()==nil and r.live()==1,"the unlock settles")
     r.advance(1)
-    check(r.title()=="Thanks for Sticking Around","shown without waiting for a loading screen")
+    check(r.title()=="Is This Thing On?","shown 1 s after the unlock")
+end
+
+-- A reload in the grace loses nothing: nothing was announced, so the next session shows it after its own grace.
+do
+    local r=login{prefs=seen()}
+    r.enterRaw()
+    r.advance(100)
+    check(r.title()==nil and r.announced(THANKS)==false,"reload at 100 s: nothing was shown or announced")
+    local again=login{prefs=seen(),ach=copy(r.e.WhowhoAchievementDB)}
+    again.enterRaw()
+    again.advance(119.9)
+    check(again.title()==nil,"the new session waits its own 2 minutes")
+    again.advance(.1)
+    check(again.title()=="Thanks for Sticking Around" and again.announced(THANKS)==true,"then shows what the first one held")
+end
+
+-- Combat when the grace ends: held without a timer until combat ends.
+do
+    local r=login{prefs=seen(),combat=true}
+    r.enterRaw()
+    r.advance(120)
+    check(r.title()==nil and r.announced(THANKS)==false and r.live()==0,"grace over, in combat: held for the event")
+    r.combat=false
+    r.s:event("PLAYER_REGEN_ENABLED")
+    check(r.title()=="Thanks for Sticking Around","shown when combat ends")
 end
 
 -- A frame build that throws is not retried and does not create more frames.
