@@ -122,7 +122,7 @@ local function renderRecord(record, resetScroll)
         -- Personal entries add the faction after the class; the guild list shares no faction.
         local meta=rows.ClassName(class)
         if blacklist and not guild then meta=meta.."  ·  "..L(record.blacklistFaction or "Unknown") end
-        d.meta:SetText(blacklist and meta or L("%s  ·  Level %s",rows.ClassName(class),tostring(record.level or "?")))
+        d.meta:SetText(blacklist and meta or L("%s  ·  Level %s",rows.ClassName(class),tostring(record.level or "?")).."  ·")
         d.role:SetText(blacklist and "" or L(roleNames[record.role] or "No role"))
         local real=record.note and record.note~=""
         local note=real and record.note or L(guild and "No shared note." or "No note")
