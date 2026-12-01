@@ -1,4 +1,4 @@
--- Friends detail rows: dotted leaders, Check status beside Status, note caption, count and empty-note box. Simulated.
+-- Friends detail rows: dotted row rules, Check status beside Status, note caption, count and empty-note box. Simulated.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
@@ -66,16 +66,27 @@ for _,locale in ipairs({"enUS","frFR"}) do
             local expected=fr and seenText:gsub("^Today","Aujourd'hui"):gsub("^Never","Jamais") or seenText
             check(d.observation:GetText()==expected,tag.." last seen value "..d.observation:GetText())
             if checkText then check(d.attempt:GetText()==(fr and "Non vérifié" or checkText),tag.." checked value "..d.attempt:GetText()) end
-            -- Leader: dots run from just after each label to just before its value, nothing past either end.
+            -- Each row: muted label left, value right-aligned, one dotted rule under the whole row (none between label and value).
+            local rules={}
             for _,row in ipairs({{d.heading,d.current,26},{d.observationLabel,d.observation,0},{d.attemptLabel,d.attempt,0}}) do
                 local label,value=row[1],row[2]
-                local n,first,last=dotsIn(d.leaders,top(label)-3,top(label)+20)
-                local gapFrom=25+math.ceil(label:GetUnboundedStringWidth())+6
-                local gapTo=left(value)-6
-                check(n>0 and first>=gapFrom and last<=gapTo,tag.." leader stays in the gap "..label:GetText().." "..first..","..last.." vs "..gapFrom..","..gapTo)
-                check(gapFrom<=first and first-gapFrom<4 and gapTo-last<4,tag.." leader spans the gap "..label:GetText())
-                check(left(value)+value:GetWidth()==25+width-row[3],tag.." value ends at the right edge "..label:GetText())
+                check(left(label)==25 and label.textColor[1]==p.colors.muted[1],tag.." label is muted at the left edge "..label:GetText())
+                check(value.justifyH=="RIGHT" and left(value)+value:GetWidth()==25+width-row[3],tag.." value ends at the right edge "..label:GetText())
+                local below=math.max(textBottom(label),textBottom(value))
+                local n,first,last=dotsIn(d.leaders,below,below+10)
+                local ys={}
+                for _,t in ipairs(d.leaders.pool) do if t:IsShown() and top(t)>=below and top(t)<below+10 then ys[top(t)]=true end end
+                local ruleY,rows=nil,0
+                for y in pairs(ys) do ruleY=y; rows=rows+1 end
+                check(rows==1 and ruleY>=below+4 and ruleY<=below+8,tag.." one rule 6 px-ish under the row "..label:GetText())
+                check(first==25 and last<=25+width and last>=25+width-3,tag.." rule spans the full width "..label:GetText().." "..first..","..last)
+                local between=0
+                for _,t in ipairs(d.leaders.pool) do if t:IsShown() and top(t)<ruleY and top(t)>=ruleY-12 and top(t)~=ruleY then between=between+1 end end
+                check(between==0,tag.." no dots between label and value "..label:GetText())
+                rules[#rules+1]=ruleY
             end
+            check(rules[1]<rules[2] and rules[2]<rules[3] and top(d.noteLabel)>rules[3],tag.." rules fall in row order above the note")
+
             -- Check status: 20 px, 6 px after the Status value, clockwise-arrow glyph, same rules.
             local button=S.checkStatus
             check(button:IsShown() and button:IsEnabled() and button:GetWidth()==20 and button:GetHeight()==20,tag.." check button is 20 px")
@@ -122,11 +133,11 @@ for _,locale in ipairs({"enUS","frFR"}) do
         S.details.CreateTexture=nil
         check(made==0,locale.." dash pools are reused, "..made.." textures created")
         -- Dots use the theme line colour, and keep it across a preset switch (no preset recolours the line role).
-        local line=p.colors.line
-        local function lineDots() for _,set in ipairs({d.leaders,d.boxDashes}) do local t=set.pool[1]; if not (t.color[1]==line[1] and t.color[2]==line[2] and t.color[3]==line[3]) then return false end end return true end
-        check(lineDots(),locale.." dots use the line colour")
+        local function same(t,c) return t.color[1]==c[1] and t.color[2]==c[2] and t.color[3]==c[3] end
+        local function lineDots() return same(d.leaders.pool[1],p.colors.rowRule) and same(d.boxDashes.pool[1],p.colors.line) end
+        check(lineDots(),locale.." row rules use rowRule, the empty-note box uses line")
         p.SetInterfaceColor(p.interfaceColors[2].id); S.Refresh()
-        check(lineDots(),locale.." dots keep the line colour after a preset switch")
+        check(lineDots(),locale.." dots keep their colours after a preset switch")
         p.SetInterfaceColor(p.defaultInterfaceColor)
         -- A long note scrolls inside its box.
         pick(checked)
@@ -140,7 +151,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         assert(A.save(nil,"blacklist","Villain Kin","",nil,{"other"}))
         S.Refresh(); S.nav.blacklist:Click(); S.Select(S.filtered[1])
         check(not S.checkStatus:IsShown() and not S.addNote:IsShown() and not d.emptyNote:IsShown() and not d.noteCount:IsShown(),locale.." Blacklist hides the Friend pieces")
-        check(select(2,dotsIn(d.leaders,0,pane))==math.huge and select(2,dotsIn(d.boxDashes,0,pane))==math.huge,locale.." Blacklist draws no leaders or dashes")
+        check(select(2,dotsIn(d.leaders,0,pane))==math.huge and select(2,dotsIn(d.boxDashes,0,pane))==math.huge,locale.." Blacklist draws no row rules or dashes")
         check(d.noteLabel:GetText()==p.L("Personal note") and d.noteView:IsShown() and top(d.noteEdge)+d.noteEdge:GetHeight()<=pane-12,locale.." Blacklist note unchanged")
         -- Personal reasons are chips like the Encounters detail: 18 px, muted text, wrapping, one per reason, text view hidden.
         local ids={"griefing","sabotage","ninja_looting","camping","harassment","fraud","spam","other"}

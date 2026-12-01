@@ -990,8 +990,8 @@ function S.Create()
     d.attemptHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     d.noteLabel=placeLabel(details,"Personal note",25,-336,"small",C.muted)
     d.rule1=P.Rule(details,25,160,25); d.rule2=P.Rule(details,25,319,25)
-    -- Friends detail: dotted leaders, note count and the empty-note box.
-    d.leaders=P.Dashes(details,1,3,C.line); d.reasonChips=P.ChipFlow(details); d.boxDashes=P.Dashes(details,4,3,C.line)
+    -- Friends detail: dotted row rules, note count and the empty-note box.
+    d.leaders=P.Dashes(details,1,3,C.rowRule); d.reasonChips=P.ChipFlow(details); d.boxDashes=P.Dashes(details,4,3,C.line)
     d.noteCount=placeLabel(details,"",0,0,"small",C.muted); d.noteCount:SetJustifyH("RIGHT")
     d.emptyNote=placeLabel(details,"No note yet",0,0,"body",C.muted); d.emptyNote:SetJustifyH("CENTER"); d.emptyNote:Hide()
     S.addNote=P.Button(details,L("Add note"),90,32,function() S.EditSelected() end); P.RoundButton(S.addNote); S.addNote:Hide()

@@ -194,21 +194,22 @@ local function arrangeToolbar(x,y)
     return y+12+edit:GetHeight()+8
 end
 
--- Friends row: muted label left, value right, dotted leader across the gap. The value keeps `reserve` px free for a button.
-local leaderPad,leaderMin=6,8
+-- Friends row: 6 px pad, muted label left, value right, a dotted rule under the full width. The value keeps `reserve` px free for a button.
+-- Returns the content height; the row takes that plus 12 px of pad and the 1 px rule.
+local rowPad,labelGap=6,8
 local function leaderRow(d,label,value,y,width,reserve)
     local right=25+width-reserve
     local labelWidth=math.ceil(label:GetUnboundedStringWidth())
     value:SetWordWrap(true); value:SetJustifyH("RIGHT"); value:SetWidth(0)
-    local valueWidth=math.max(1,math.min(math.ceil(value:GetUnboundedStringWidth()),right-25-labelWidth-leaderPad*2-leaderMin))
+    local valueWidth=math.max(1,math.min(math.ceil(value:GetUnboundedStringWidth()),right-25-labelWidth-labelGap))
     value:SetWidth(valueWidth)
     local valueHeight=math.ceil(value:GetStringHeight())
     local labelHeight=math.ceil(label:GetStringHeight())
-    at(label,25,y+math.floor((20-labelHeight)/2))
-    at(value,right-valueWidth,y+math.max(0,math.floor((20-valueHeight)/2)))
-    local from,to=25+labelWidth+leaderPad,right-valueWidth-leaderPad
-    if S.selected and to-from>=leaderMin then d.leaders.Add(from,y+math.floor((20+labelHeight)/2)-2,to-from,false) end
-    return math.max(20,valueHeight)
+    local content=math.max(20,valueHeight)
+    at(label,25,y+rowPad+math.floor((20-labelHeight)/2))
+    at(value,right-valueWidth,y+rowPad+math.max(0,math.floor((content-valueHeight)/2)))
+    if S.selected then d.leaders.Add(25,y+2*rowPad+content,width,false) end
+    return content
 end
 
 -- Friends note, no text: a dashed box with its prompt and Add note.
@@ -238,15 +239,15 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
         y=y+d.affiliation:GetStringHeight()+5
     end
     detailRule(d.rule1,y+5)
-    y=y+18
+    y=y+(friends and 8 or 18)
     if friends then
         d.reasonChips.Hide()
         -- Check status sits 6 px after the Status value, at the right edge.
         local rowHeight=leaderRow(d,d.heading,d.current,y,width,26)
-        at(S.checkStatus,25+width-S.checkStatus:GetWidth(),y+math.floor((rowHeight-S.checkStatus:GetHeight())/2))
-        y=y+rowHeight+8
-        y=y+leaderRow(d,d.observationLabel,d.observation,y,width,0)+8
-        y=y+leaderRow(d,d.attemptLabel,d.attempt,y,width,0)+14
+        at(S.checkStatus,25+width-S.checkStatus:GetWidth(),y+rowPad+math.floor((rowHeight-S.checkStatus:GetHeight())/2))
+        y=y+rowHeight+2*rowPad+1
+        y=y+leaderRow(d,d.observationLabel,d.observation,y,width,0)+2*rowPad+1
+        y=y+leaderRow(d,d.attemptLabel,d.attempt,y,width,0)+2*rowPad+1+14
     else
         at(d.reasonLabel,25,y)
         y=y+d.reasonLabel:GetStringHeight()+5
