@@ -369,6 +369,95 @@ do
     check(r.live()==0,"clean")
 end
 
+-- The 30 s gap ends under a hold: the next banner waits for it, then shows once, with one sound and no stacked timers.
+do
+    local function gapRig()
+        local r=login{prefs=seen()}
+        r.announces={}
+        local mark=r.p.Achievements.markAnnounced
+        r.p.Achievements.markAnnounced=function(id) r.announces[id]=(r.announces[id] or 0)+1; return mark(id) end
+        r.enter()
+        r.advance(3)
+        check(r.title()==nil and r.live()==1,"the first banner is gone and only the gap timer runs")
+        r.report("testBanner")
+        return r
+    end
+    -- A Blacklist alert still up when the gap ends.
+    local r=gapRig()
+    r.advance(17)
+    r.p.BlacklistBanner.showLive("Chromie","Griefing")
+    r.advance(13)
+    check(r.title()==nil and r.announced(BANNER)==false and r.live()==1,"gap over, alert up: held behind one poll timer")
+    r.advance(5)
+    check(r.title()==nil and r.live()==1 and #r.sounds==1,"still held, no stacked timers")
+    r.p.BlacklistBanner.hideLive()
+    r.advance(.5)
+    check(r.title()=="False Alarm" and r.announced(BANNER)==true and r.announces[BANNER]==1 and #r.sounds==2,"shown once the alert is gone, announced and heard once")
+    check(r.live()==1,"only the hold timer runs")
+    r.advance(3)
+    check(r.title()==nil and r.live()==1,"hidden, the next gap armed")
+    r.advance(30)
+    check(r.live()==0 and r.announces[BANNER]==1 and #r.sounds==2,"drained: nothing repeats")
+
+    -- Zoning across the gap end: nothing starts while away; entering shows it once.
+    local z=gapRig()
+    z.advance(7)
+    z.s:event("PLAYER_LEAVING_WORLD")
+    z.advance(26)
+    check(z.title()==nil and z.announced(BANNER)==false and z.live()==0,"gap over while zoning: held without a timer")
+    z.advance(10)
+    check(z.title()==nil and z.live()==0,"still held")
+    z.enter()
+    check(z.title()=="False Alarm" and z.announces[BANNER]==1 and #z.sounds==2,"entering shows it once")
+    z.enter()
+    z.advance(.5)
+    check(z.announces[BANNER]==1 and #z.sounds==2 and z.live()==1,"entering again duplicates nothing")
+    z.advance(3)
+    z.advance(30)
+    check(z.title()==nil and z.live()==0 and z.announces[BANNER]==1,"drained")
+
+    -- Zoning that ends inside the gap: entering does not cut the gap short.
+    local y=gapRig()
+    y.advance(7)
+    y.s:event("PLAYER_LEAVING_WORLD")
+    y.advance(5)
+    y.enter()
+    check(y.title()==nil and y.announced(BANNER)==false and y.live()==1,"entered mid-gap: still waiting on the gap timer")
+    y.advance(17.9)
+    check(y.title()==nil,"nothing before the gap ends")
+    y.advance(.1)
+    check(y.title()=="False Alarm" and y.announces[BANNER]==1 and #y.sounds==2 and y.live()==1,"shown when the gap ends")
+
+    -- Combat that starts in the gap and is still on when it ends.
+    local c=gapRig()
+    c.advance(7)
+    c.combat=true
+    c.advance(26)
+    check(c.title()==nil and c.announced(BANNER)==false and c.live()==0,"gap over in combat: held without a timer")
+    c.advance(10)
+    check(c.title()==nil and c.live()==0,"still held")
+    c.combat=false
+    c.s:event("PLAYER_REGEN_ENABLED")
+    check(c.title()=="False Alarm" and c.announces[BANNER]==1 and #c.sounds==2,"shown once combat ends")
+    c.s:event("PLAYER_REGEN_ENABLED")
+    c.advance(3)
+    c.advance(30)
+    check(c.title()==nil and c.live()==0 and c.announces[BANNER]==1 and #c.sounds==2,"drained: nothing repeats")
+
+    -- Combat that starts and ends inside the gap: leaving it does not cut the gap short.
+    local d=gapRig()
+    d.advance(7)
+    d.combat=true
+    d.advance(5)
+    d.combat=false
+    d.s:event("PLAYER_REGEN_ENABLED")
+    check(d.title()==nil and d.announced(BANNER)==false and d.live()==1,"combat over mid-gap: still waiting on the gap timer")
+    d.advance(17.9)
+    check(d.title()==nil,"nothing before the gap ends")
+    d.advance(.1)
+    check(d.title()=="False Alarm" and d.announces[BANNER]==1 and #d.sounds==2 and d.live()==1,"shown when the gap ends")
+end
+
 -- The new-look notice goes first; banners wait until it closes.
 do
     local r=login{prefs={scale=1,minimapAngle=100}}

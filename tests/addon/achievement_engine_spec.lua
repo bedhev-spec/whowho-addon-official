@@ -456,7 +456,10 @@ do
             return true
         end
         -- A readable save with a bad bucket may gain the one veteran flag; the others stay as they were.
-        if label~="v2" and label~="types" then input.veteran=nil end
+        if label~="v2" and label~="types" then
+            check(input.veteran==true,"unusable save "..label.." still records the veteran flag")
+            input.veteran=nil
+        end
         check(same(input,before),"unusable save "..label.." untouched")
     end
     -- Another region of a valid save is unaffected by a bad bucket elsewhere.
