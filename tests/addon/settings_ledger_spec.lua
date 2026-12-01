@@ -322,7 +322,7 @@ end
 
 do
     -- Banner help starts 10 below its band, the slider fill is 3 high, a General band is 4 above its first row.
-    local _,s,S=setup()
+    local p,s,S=setup()
     local function find(pred) for _,n in ipairs(s.nodes) do if pred(n) and n:IsVisible() then return n end end end
     S.settingsTabs.alerts:Click()
     check(S.bannerOpacitySlider.fill:GetHeight()==3,"slider fill is 3 high")
@@ -333,6 +333,15 @@ do
         check(band and help,"banner band and help found")
         check(yOf(help)==yOf(band)+22+10,"banner help starts 10 below its band at "..size[1])
     end
+    -- Short (client-height) help: the +6 clamp is the binding term, so the button never touches the band.
+    S.settings:SetSize(700,700); S.settings:Arrange(700)
+    local band=find(function(n) return n.topEdge and n.caption and n.caption:GetText()=="Blacklist banner" end)
+    local help=find(function(n) return n.GetText and (n:GetText() or ""):find("Drag the test banner",1,true) end)
+    check(help:GetHeight()<=20,"banner help is one line at 700x700")
+    check(yOf(S.testBannerButton)-yOf(band)>=p.SectionBandHeight+6,"banner button clears its band by 6 (harness lines)")
+    help.GetStringHeight=function() return 12 end
+    S.settings:Arrange(700)
+    check(yOf(S.testBannerButton)-yOf(band)>=p.SectionBandHeight+6,"banner button clears its band by 6 (12 px help)")
     S.settingsTabs.general:Click()
     for _,size in ipairs({{472,700},{497,700},{900,700}}) do
         S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
