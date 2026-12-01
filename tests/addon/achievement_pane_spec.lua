@@ -225,8 +225,22 @@ do
     local function topOf(frame) return -select(3,frame:GetPoint()) end
     local before={}
     for i,band in ipairs(bands) do before[i]=topOf(band) end
-    local savedKeys={}
-    for key in pairs(p.db) do savedKeys[key]=true end
+    local function snapshot()
+        local function copy(v)
+            if type(v)~="table" then return v end
+            local out={}
+            for k,x in pairs(v) do out[k]=copy(x) end
+            return out
+        end
+        return {copy(p.db),copy(e.WhowhoAchievementDB),copy(p.manual.store.export())}
+    end
+    local function equal(a,b)
+        if type(a)~="table" or type(b)~="table" then return a==b end
+        for k,v in pairs(a) do if not equal(v,b[k]) then return false end end
+        for k in pairs(b) do if a[k]==nil then return false end end
+        return true
+    end
+    local savedBefore=snapshot()
     local bodyBefore=pane.content:GetHeight()
     local classRows={}
     for _,row in ipairs(rows) do if row.entry.section=="classes" then classRows[#classRows+1]=row end end
@@ -255,9 +269,8 @@ do
     check(soon.hit==nil,"the Coming soon band does not fold")
     -- Session only: nothing is saved, and a new session starts open.
     bands[3].hit:Click()
-    local same=true
-    for key in pairs(p.db) do same=same and savedKeys[key]==true end
-    check(same,"folding adds nothing to the saved preferences")
+    check(equal(snapshot(),savedBefore) and equal(savedBefore,snapshot()),"folding changes nothing in the saved data")
+    check(not equal({a={b=1}},{a={b=2}}) and not equal({a=1},{a=1,b=2}),"the saved-data comparison sees nested and added keys")
     local _,_,_,S2=boot()
     S2.nav.achievements:Click()
     local _,rows2,notes2=parts(S2.achievements)
@@ -372,6 +385,7 @@ do
     local row=rowOf(rows,"class.rogue")
     e.GameTooltip:Hide(); s:fire(row,"OnEnter")
     check(e.GameTooltip:IsShown() and e.GameTooltip:GetText()=="Now You See Me...\nHave a Rogue friend.","row tooltip has title and rule")
+    check(e.GameTooltip.owner==row and e.GameTooltip.ownerAnchor=="ANCHOR_CURSOR","row tooltip follows the cursor")
     s:fire(row,"OnLeave")
     check(not e.GameTooltip:IsShown(),"row tooltip hides on leave")
     s:fire(row,"OnEnter"); row:Hide()
@@ -396,6 +410,66 @@ do
     p.manual.save(nil,"friend","Frde Tester","note","HEALER")
     S.RefreshAchievements()
     check(S.achievements.count:GetText()==before,"the hook does nothing while the window is closed")
+end
+
+-- The closed window case: the page is still the selected one, so only the window's own visibility
+-- can stop the repaint.
+do
+    local p,_,_,S=boot()
+    S.nav.achievements:Click()
+    local row=rowOf(select(2,parts(S.achievements)),"friend.hello-stranger")
+    S.window:Hide()
+    p.manual.save(nil,"friend","Frab Tester","note")
+    check(S.achievements:IsShown() and not S.achievements:IsVisible(),"the page is selected but not visible")
+    S.RefreshAchievements()
+    check(row.status:GetText()=="Locked" and S.achievements.count:GetText()=="1 of 33 earned","the hook does nothing while the selected page is in a closed window")
+    p.Toggle()
+    check(row.status:GetText():find("^Earned")~=nil,"opening the window shows the new state")
+end
+
+-- Refresh and Layout repaint and reposition only: they never build widgets.
+do
+    local p,s,_,S=boot()
+    S.nav.achievements:Click()
+    local pane=S.achievements
+    local children,nodes=#pane.content.children,#s.nodes
+    for i=1,5 do
+        p.manual.save(nil,"friend","Frab Tester","note")
+        pane:Refresh(); S.Layout(); S.RefreshAchievements()
+    end
+    check(#pane.content.children==children and #s.nodes==nodes,"repeated Refresh and Layout build nothing")
+end
+
+-- The band hover fill does not stay lit when the band hides under the pointer.
+do
+    local p,s,_,S=boot()
+    S.nav.achievements:Click()
+    local band=parts(S.achievements)
+    local first=band[1]
+    s:fire(first.hit,"OnEnter")
+    check(same(first.fill.color,p.colors.hover),"hover lights the band")
+    first.hit:Hide()
+    check(same(first.fill.color,p.colors.noteInset),"hiding clears the hover fill")
+    first.hit:Show(); s:fire(first.hit,"OnEnter"); s:fire(first.hit,"OnLeave")
+    check(same(first.fill.color,p.colors.noteInset),"leaving clears the hover fill")
+end
+
+-- An earned row whose time is unreadable (saved as true, a bare table, or a table with a text time)
+-- reads plain "Earned" and the page still counts it.
+do
+    local p,_,e,S=boot()
+    local earned=e.WhowhoAchievementDB.regions[3].earned
+    earned["friend.tank"]=true
+    earned["friend.healer"]={announced=true}
+    earned["friend.dps"]={at="soon",announced=true}
+    S.nav.achievements:Click()
+    S.achievements:Refresh()
+    local _,rows=parts(S.achievements)
+    for _,id in ipairs({"friend.tank","friend.healer","friend.dps"}) do
+        local row=rowOf(rows,id)
+        check(row.status:GetText()=="Earned" and not row.medal.badge:IsShown(),"unreadable time reads plain Earned: "..id)
+    end
+    check(S.achievements.count:GetText()=="4 of 33 earned","unreadable rows still count as earned, got "..S.achievements.count:GetText())
 end
 
 print(("RESULT achievement-pane %d passed"):format(count))

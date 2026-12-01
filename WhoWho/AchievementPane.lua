@@ -62,7 +62,7 @@ local function createRow(parent,entry)
     row.fill=row:CreateTexture(nil,"OVERLAY"); row.fill:SetHeight(6); P.SetPaletteFill(row.fill,C.copper)
     -- The hover text repeats the full title and rule, which a narrow row may cut.
     row:EnableMouse(true)
-    row:SetScript("OnEnter",function(self) P.ShowTooltip(self,L(entry.title).."\n"..L(entry.line)) end)
+    row:SetScript("OnEnter",function(self) P.ShowTooltip(self,L(entry.title).."\n"..L(entry.line),"ANCHOR_CURSOR") end)
     row:SetScript("OnLeave",P.HideTooltip)
     row:SetScript("OnHide",P.HideTooltip)
     return row
@@ -149,8 +149,12 @@ local function createBand(parent,name,toggle)
         band.chevron:SetPoint("LEFT",6,0)
         local hit=CreateFrame("Button",nil,band)
         hit:SetAllPoints(); hit:SetScript("OnClick",toggle)
-        hit:SetScript("OnEnter",function() P.SetPaletteFill(band.fill,C.hover) end)
-        hit:SetScript("OnLeave",function() P.SetPaletteFill(band.fill,C.noteInset) end)
+        local lit=false
+        hit:SetScript("OnEnter",function() lit=true; P.SetPaletteFill(band.fill,C.hover) end)
+        -- OnLeave is not always delivered when the window hides under the pointer.
+        local function unlight() if lit then lit=false; P.SetPaletteFill(band.fill,C.noteInset) end end
+        hit:SetScript("OnLeave",unlight)
+        hit:SetScript("OnHide",unlight)
         band.hit=hit
     end
     return band
