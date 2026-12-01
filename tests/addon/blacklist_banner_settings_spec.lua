@@ -377,13 +377,15 @@ do
         and p.db.bannerOpacity==72 and slider:GetValue()==72 and percent:GetText()=="72%",
         "the 50–100 percent slider defaults old saves to 72%")
     local function shadow(frame,opacity)
-        for _,label in ipairs({frame.character,frame.reasons}) do
+        -- frame.labels also holds the group banner's `more` line.
+        for _,label in ipairs(frame.labels) do
             if label.shadowColor[4]~=opacity or label.shadowOffset[1]~=1 or label.shadowOffset[2]~=-1 then
                 return false
             end
         end
         return true
     end
+    check(live.more and #live.labels==3 and #sample.labels==2,"the live banner styles its group line with the other labels")
     check(sample.interior:IsShown() and sample.rim:IsShown() and sample.interior.SetAlphaArgs[1]==.72
         and shadow(sample,0),"the default draws the interior at 72% with an inactive shadow")
     local function adjusted(frame,alpha)

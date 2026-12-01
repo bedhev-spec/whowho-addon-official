@@ -63,9 +63,20 @@ for _,locale in ipairs({"enUS","frFR"}) do
             check(edit.icon.vertexColor[1]==p.colors.body[1] and move.icon.vertexColor[1]==p.colors.body[1],tag.." enabled icons use the body tint")
             check(bordered(edit,p.colors.line) and bordered(move,p.colors.line),tag.." buttons have a rounded line-coloured edge")
             check(edit.icon:GetWidth()>=14 and move.icon:GetWidth()>=14 and edit.icon:IsShown() and move.icon:IsShown(),tag.." icons are 14-16 px and shown")
+            check(edit.fill.layer=="BACKGROUND" and edit.edges[1].layer=="BORDER" and edit.icon.layer=="ARTWORK",tag.." fill below edge below icon")
             s:fire(edit,"OnMouseDown","LeftButton"); check(bordered(edit,p.colors.copper),tag.." pressed border is copper")
+            check(edit.fill.vertexColor[4]==p.colors.actionPressed[4] and p.colors.actionPressed[4]~=p.colors.actionHover[4],tag.." pressed fill is the pressed colour")
             s:fire(edit,"OnMouseUp","LeftButton"); check(bordered(edit,p.colors.line),tag.." border returns after the press")
             s:fire(edit,"OnEnter"); check(bordered(edit,p.colors.line) and edit.fill.vertexColor[4]==p.colors.actionHover[4],tag.." hover keeps the rounded edge and tints the fill"); s:fire(edit,"OnLeave")
+            if section=="friend" then -- a palette switch while pressed repaints the bound edge with the new copper
+                local old={table.unpack(p.colors.copper)}
+                s:fire(edit,"OnMouseDown","LeftButton")
+                p.SetInterfaceColor("forestGreen")
+                check(p.colors.copper[1]~=old[1] and bordered(edit,p.colors.copper),tag.." edge follows the palette")
+                p.SetInterfaceColor(nil)
+                check(bordered(edit,old),tag.." edge returns with the default palette")
+                s:fire(edit,"OnMouseUp","LeftButton")
+            end
             if not friend then check(move:IsShown() and move.tip==p.L("Make friend") and left(edit)+24+4+24<=S.details:GetWidth()-25,tag.." Make friend is shown inside the pane with its tooltip text") end
             -- Friends note box ends 8 px above the footer line (pane height - 12).
             if friend then check(-d.noteEdge.points[1][3]+d.noteEdge:GetHeight()==S.details:GetHeight()-12-8,tag.." note box runs to the footer") end
