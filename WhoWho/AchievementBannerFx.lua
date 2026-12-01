@@ -1,4 +1,4 @@
--- Achievement banner effects: glow, light sweep, glints, entry pop and exit fade.
+-- Achievement banner effects: glow, rim flash, glints, entry pop and exit fade.
 -- Cosmetic only: every animation call is guarded and nothing here decides when the banner shows, hides or counts as announced.
 local P=WhowhoPreview
 local C=P.colors
@@ -8,8 +8,8 @@ P.AchievementBannerFx=Fx
 local restGlow=.35
 -- Glint offsets from the glow centre and their start delays.
 local glints={{28,26,.30},{-30,16,.45},{32,-22,.60}}
-local shineInset=32
-local sweepWidth=40
+local restRim=.25
+local rimInset=20
 
 -- One group on a region. Step: kind, duration, optional order, delay, smooth, from and to (Translation: x and y).
 local function group(groups,region,toFinal,steps)
@@ -44,10 +44,9 @@ local function groups(f)
     group(all,f.glow,true,{
         {kind="Alpha",duration=.20,delay=.10,from=0,to=.9},
         {kind="Alpha",duration=.80,order=2,from=.9,to=restGlow}})
-    group(all,f.sweep,false,{{kind="Translation",duration=.65,delay=.30,smooth="IN_OUT",x=f.shineWidth+2*sweepWidth,y=0}})
-    group(all,f.sweep,false,{
-        {kind="Alpha",duration=.325,delay=.30,from=0,to=1},
-        {kind="Alpha",duration=.325,order=2,from=1,to=0}})
+    group(all,f.rimLight,true,{
+        {kind="Alpha",duration=.20,delay=.10,from=0,to=1},
+        {kind="Alpha",duration=.80,order=2,from=1,to=restRim}})
     for i,spot in ipairs(glints) do
         local glint=f.glints[i]
         group(all,glint,true,{
@@ -69,17 +68,14 @@ local function pieces(f)
     f.glow=f:CreateTexture(nil,"ARTWORK",nil,-1)
     additive(f.glow,C.reward)
     f.glow:SetAlpha(restGlow)
-    local shine=CreateFrame("Frame",nil,f)
-    shine:SetClipsChildren(true)
-    shine:SetPoint("TOPLEFT",f,"TOPLEFT",shineInset,-3)
-    shine:SetPoint("BOTTOMRIGHT",f,"BOTTOMRIGHT",-shineInset,3)
-    f.shineWidth=f:GetWidth()-2*shineInset
-    f.sweep=shine:CreateTexture(nil,"OVERLAY")
-    additive(f.sweep,C.text,.35)
-    f.sweep:SetWidth(sweepWidth)
-    f.sweep:SetPoint("TOPLEFT",shine,"TOPLEFT",-sweepWidth,0)
-    f.sweep:SetPoint("BOTTOMLEFT",shine,"BOTTOMLEFT",-sweepWidth,0)
-    f.sweep:SetAlpha(0)
+    -- A second bronze rim in gold, additive: it flashes with the glow, then rests as a warm edge.
+    f.rimLight=f:CreateTexture(nil,"BORDER",nil,1)
+    f.rimLight:SetAllPoints(f)
+    f.rimLight:SetTexture(P.media.."LedgerRimThin.tga")
+    f.rimLight:SetTextureSliceMargins(rimInset,rimInset,rimInset,rimInset)
+    f.rimLight:SetBlendMode("ADD")
+    f.rimLight:SetVertexColor(C.reward[1],C.reward[2],C.reward[3],1)
+    f.rimLight:SetAlpha(restRim)
     f.glints={}
     for i,spot in ipairs(glints) do
         local glint=CreateFrame("Frame",nil,f)
@@ -120,6 +116,7 @@ end
 local function reset(f)
     f:SetAlpha(1)
     f.glow:SetAlpha(restGlow)
+    f.rimLight:SetAlpha(restRim)
     for _,g in ipairs(f.fxGroups) do pcall(g.Stop,g) end
 end
 

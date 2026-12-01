@@ -288,6 +288,13 @@ local function installLiveMouse(frame)
     end)
 end
 
+-- Registers a frame for the opacity setting (interior and label shadow only); it never counts as a live or test alert.
+local function adopt(frame)
+    banners[frame]=true
+    applyOpacity(frame,P.db.bannerOpacity)
+end
+B.adopt=adopt
+
 local function styleBanner(frame,allowGroup)
     local content=CreateFrame("Frame",nil,frame)
     content:SetPoint("CENTER",frame,"CENTER")
@@ -313,8 +320,7 @@ local function styleBanner(frame,allowGroup)
         label:SetWordWrap(true)
         label:SetNonSpaceWrap(true)
     end
-    banners[frame]=true
-    applyOpacity(frame,P.db.bannerOpacity)
+    adopt(frame)
 end
 
 -- Proper nouns, never localized; the neutral name covers an unreadable faction.

@@ -10,10 +10,10 @@ local strata="TOOLTIP"
 -- gapSeconds: pause after a banner before the next one.
 local holdSeconds,gapSeconds,pollSeconds,settleSeconds=3,30,.5,1
 local topFraction=.12
--- Plaque: 400 wide; the rule line takes 1 or 2 lines of 18 px, so the height is 94 or 112.
+-- Frame: 400 wide; the rule line takes 1 or 2 lines of 18 px, so the height is 94 or 112.
 local width,medallion,textLeft,textWidth,lineHeight=400,68,96,280,18
 local baseHeight=76
-local edge=32
+local margins={20,20,20,20}
 -- Summary: up to 3 medallions in a 112 px slot, the text to its right, fixed 94 tall.
 local maxMedals,summaryMedallion,discSize,medalStep,slotLeft,slotWidth=3,52,56,30,12,112
 local summaryLeft,summaryTextWidth,summaryHeight=138,238,94
@@ -42,27 +42,16 @@ local function schedule(delay,fn)
     return true
 end
 
-local function slice(texture)
-    texture:SetTextureSliceMargins(edge,edge,edge,edge)
-    return texture
-end
-
--- Rounded gold plaque on a warm field: a reward, not the Blacklist warning look.
+-- The Blacklist banner frame (teal field, bronze rim); the reward shows in the medallion, its gold glow, the caption and a rim flash.
 local function build()
     local f=CreateFrame("Frame","WhowhoAchievementBanner",UIParent)
     f:Hide()
     f:SetSize(width,baseHeight+2*lineHeight)
     f:SetFrameStrata(strata)
     f:EnableMouse(false)
-    f.fill=slice(P.Material(f,"RoundFill",nil,"BACKGROUND"))
-    f.fill:SetVertexColor(C.rewardField[1],C.rewardField[2],C.rewardField[3],.95)
-    f.rim=slice(P.Material(f,"RoundEdge",nil,"BORDER"))
-    f.rim:SetVertexColor(unpack(C.reward))
-    f.rimInner=slice(f:CreateTexture(nil,"BORDER",nil,1))
-    f.rimInner:SetTexture(P.media.."LedgerRoundEdge.tga")
-    f.rimInner:SetPoint("TOPLEFT",f,"TOPLEFT",4,-4)
-    f.rimInner:SetPoint("BOTTOMRIGHT",f,"BOTTOMRIGHT",-4,4)
-    f.rimInner:SetVertexColor(C.reward[1],C.reward[2],C.reward[3],.35)
+    f.interior=P.Material(f,"BannerInterior",margins)
+    P.TintMaterial(f.interior,C.teal)
+    f.rim=P.Material(f,"RimThin",margins,"BORDER")
     f.medallion=f:CreateTexture(nil,"ARTWORK")
     f.medallion:SetSize(medallion,medallion)
     f.medallion:SetPoint("LEFT",f,"LEFT",14,0)
@@ -90,15 +79,17 @@ local function build()
     f.medals,f.discs={}, {}
     for i=1,maxMedals do
         local disc=f:CreateTexture(nil,"ARTWORK",nil,7-2*i)
-        disc:SetTexture(P.media.."LedgerRoundFill.tga")
+        disc:SetTexture(P.media.."LedgerBannerInterior.tga")
         disc:SetSize(discSize,discSize)
-        disc:SetVertexColor(unpack(C.rewardField))
+        P.TintMaterial(disc,C.teal)
         local medal=f:CreateTexture(nil,"ARTWORK",nil,8-2*i)
         medal:SetSize(summaryMedallion,summaryMedallion)
         disc:SetPoint("CENTER",medal,"CENTER")
         f.medals[i],f.discs[i]=medal,disc
     end
     f.slotCenter=slotLeft+slotWidth/2
+    f.labels={f.caption,f.title,f.rule,f.hint}
+    P.BlacklistBanner.adopt(f)
     P.AchievementBannerFx.build(f)
     return f
 end

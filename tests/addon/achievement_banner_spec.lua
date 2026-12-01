@@ -536,18 +536,21 @@ do
     check(r.title()=="False Alarm" and r.announced(BANNER)==true,"a failing hook breaks nothing")
 end
 
--- Plaque identity: round gold-rimmed fill, warm field, text roles with fixed slots.
+-- Frame identity: the Blacklist alert's field and rim, a gold rim light, text roles with fixed slots.
 do
     local r=login{prefs=seen()}
     r.enter()
     local f,C=r.frame(),r.p.colors
     local function same(a,b) for i=1,#b do if math.abs(a[i]-b[i])>1e-9 then return false end end return #a==#b end
-    check(f.fill.texture:find("LedgerRoundFill.tga",1,true) and f.rim.texture:find("LedgerRoundEdge.tga",1,true) and f.rimInner.texture:find("LedgerRoundEdge.tga",1,true),"round fill and edge, not the Blacklist chamfer")
-    check(f.fill.sliceMargins[1]==32 and f.rim.sliceMargins[4]==32 and f.rimInner.sliceMargins[2]==32,"nine-slice margin 32")
-    check(same(f.fill.vertexColor,{C.rewardField[1],C.rewardField[2],C.rewardField[3],.95}),"warm field at 95 %")
-    check(same(f.rim.vertexColor,C.reward) and same(f.rimInner.vertexColor,{C.reward[1],C.reward[2],C.reward[3],.35}),"gold outer rim, inner rim at 35 %")
-    check(f.rimInner.points[1][4]==4 and f.rimInner.points[1][5]==-4 and f.rimInner.points[2][4]==-4 and f.rimInner.points[2][5]==4,"inner rim inset 4 px")
-    check(same(C.reward,{224/255,176/255,96/255,1}) and same(C.rewardField,{23/255,20/255,15/255,1}),"reward tokens")
+    check(f.interior.texture:find("LedgerBannerInterior.tga",1,true) and f.interior.layer=="BACKGROUND" and table.concat(f.interior.sliceMargins,",")=="20,20,20,20","interior is the alert field, slice 20")
+    check(f.rim.texture:find("LedgerRimThin.tga",1,true) and f.rim.layer=="BORDER" and table.concat(f.rim.sliceMargins,",")=="20,20,20,20" and not f.rim.desaturated and f.rim.vertexColor==nil,"rim is the untinted bronze RimThin, slice 20")
+    check(not f.interior.desaturated and f.interior.vertexColor[1]==1 and f.interior.vertexColor[3]==1,"default palette leaves the interior art as drawn")
+    check(f.rimLight.texture:find("LedgerRimThin.tga",1,true) and f.rimLight.layer=="BORDER" and f.rimLight.SetBlendModeArgs[1]=="ADD" and table.concat(f.rimLight.sliceMargins,",")=="20,20,20,20","rim light: second RimThin, ADD, above the rim")
+    check(same(f.rimLight.vertexColor,C.reward) and f.rimLight.SetAlphaArgs[1]==.25,"rim light: reward gold, rests at .25")
+    check(f.fill==nil and f.rimInner==nil and C.rewardField==nil and not f.interior.texture:find("Round",1,true) and not f.rim.texture:find("Round",1,true),"no round plaque, inner rim or rewardField token")
+    check(same(C.reward,{224/255,176/255,96/255,1}),"reward token")
+    r.p.SetInterfaceColor("forestGreen")
+    check(f.interior.desaturated and same(f.interior.vertexColor,C.teal) and not f.rim.desaturated,"an alternate palette tints the interior, not the rim")
     local m=f.medallion.points[1]
     check(m[1]=="LEFT" and m[4]==14 and m[5]==0,"medallion 14 px from the left, centred")
     check(f.caption.width==280 and f.caption.height==16 and f.caption.SetWordWrapArgs[1]==false and same(f.caption.textColor,C.reward),"caption: fixed 16 px slot, one line, gold")
@@ -671,7 +674,7 @@ do
         local m,d=f.medals[i],f.discs[i]
         if m:IsShown() and d:IsShown() then shown=shown+1 end
         check(m.width==52 and d.width==56 and d.height==56,"medallion 52 on a 56 disc")
-        check(d.texture:find("LedgerRoundFill.tga",1,true) and d.vertexColor[1]==r.p.colors.rewardField[1],"disc is the reward field")
+        check(d.texture:find("LedgerBannerInterior.tga",1,true) and not d.sliceMargins and d.vertexColor[1]==1 and not d.desaturated,"disc is the alert field, unsliced")
         check(d.points[1][1]=="CENTER" and d.points[1][2]==m,"disc centred on its medallion")
     end
     check(shown==3 and f.medals[4]==nil,"three medallions")
@@ -812,7 +815,7 @@ do
     r.enter()
     local f=r.frame()
     local C=r.p.colors
-    check(f.fxGroups and #f.fxGroups==15,"15 animation groups: frame 2, medallions 7, glow 1, sweep 2, glints 3")
+    check(f.fxGroups and #f.fxGroups==14,"14 animation groups: frame 2, medallions 7, glow 1, rim light 1, glints 3")
     local allPlaying=true
     for _,g in ipairs(f.fxGroups) do if not (g.playing and g.plays==1 and g.handlers==nil and next(g.scripts)==nil) then allPlaying=false end end
     check(allPlaying,"every group plays once on show and has no script (nothing is driven by them)")
@@ -833,13 +836,12 @@ do
     check(f.glow.texture:find("LedgerGlow.tga",1,true) and f.glow.SetBlendModeArgs[1]=="ADD" and f.glow.vertexColor[1]==C.reward[1] and f.glow.width==128 and f.glow.height==128,"glow: LedgerGlow, ADD, gold, 128 square")
     check(f.glow.points[1][1]=="CENTER" and f.glow.points[1][2]==f.medallion,"glow centred on the medallion")
     check(f.glow.SetAlphaArgs[1]==.35,"the glow rests at .35")
-    local move=f.sweep.animationGroups[1].animations[1]
-    check(move.type=="Translation" and move.SetOffsetArgs[1]==416 and move.SetOffsetArgs[2]==0 and move.SetStartDelayArgs[1]==.30 and move.SetDurationArgs[1]==.65 and move.SetSmoothingArgs[1]=="IN_OUT","sweep crosses the 336 px clip from -40 to 376")
-    local ramp=f.sweep.animationGroups[2].animations
-    check(ramp[1].SetStartDelayArgs[1]==.30 and ramp[1].SetToAlphaArgs[1]==1 and ramp[2].SetOrderArgs[1]==2 and ramp[2].SetToAlphaArgs[1]==0,"sweep fades in then out")
-    check(f.sweep.SetBlendModeArgs[1]=="ADD" and f.sweep.vertexColor[4]==.35 and f.sweep.width==40 and f.sweep.SetAlphaArgs[1]==0,"sweep: ADD, 35 % light, 40 wide, hidden at rest")
-    local shine=f.sweep.parent
-    check(shine.SetClipsChildrenArgs[1]==true and shine.points[1][4]==32 and shine.points[2][4]==-32 and shine.points[1][5]==-3 and shine.points[2][5]==3,"sweep is clipped inside the plaque, past the round ends")
+    local rim=f.rimLight.animationGroups[1]
+    check(rim.SetToFinalAlphaArgs[1]==true and rim.animations[1].SetStartDelayArgs[1]==.10 and rim.animations[1].SetDurationArgs[1]==.20 and rim.animations[1].SetFromAlphaArgs[1]==0 and rim.animations[1].SetToAlphaArgs[1]==1,"rim light flashes 0 to 1 with the glow")
+    check(rim.animations[2].SetOrderArgs[1]==2 and rim.animations[2].SetFromAlphaArgs[1]==1 and rim.animations[2].SetToAlphaArgs[1]==.25 and rim.animations[2].SetDurationArgs[1]==.80 and #f.rimLight.animationGroups==1,"then rests at .25")
+    local clip=false
+    for _,child in ipairs(f.children) do if child.SetClipsChildrenArgs then clip=true end end
+    check(f.sweep==nil and f.shineWidth==nil and not clip,"no sweep texture or clip frame")
     check(#f.glints==3,"three glints")
     local delays={.30,.45,.60}
     for i,glint in ipairs(f.glints) do
@@ -908,7 +910,7 @@ do
     r.enter()
     local f=r.frame()
     check(r.title()=="2 achievements earned" and f.fxGroups==nil and count==2 and #r.sounds==1,"no animation API: shown, announced once each, one sound")
-    check(f.glow.SetAlphaArgs[1]==.35 and f.sweep.SetAlphaArgs[1]==0 and f.glints[1].SetAlphaArgs[1]==0,"a still glow, no sweep or glints")
+    check(f.glow.SetAlphaArgs[1]==.35 and f.rimLight.SetAlphaArgs[1]==.25 and f.glints[1].SetAlphaArgs[1]==0,"a still glow and rim, no glints")
     r.advance(3)
     check(r.title()==nil,"hidden by the 3 s timer")
     r.advance(30)
@@ -1053,8 +1055,9 @@ do
     f.fxGroups[3].Stop=function() error("stop failed") end
     f:SetAlpha(0)
     f.glow:SetAlpha(.9)
+    f.rimLight:SetAlpha(1)
     r.p.AchievementBannerFx.stop(f)
-    check(f.SetAlphaArgs[1]==1 and f.glow.SetAlphaArgs[1]==.35,"rest alpha restored before any Stop")
+    check(f.SetAlphaArgs[1]==1 and f.glow.SetAlphaArgs[1]==.35 and f.rimLight.SetAlphaArgs[1]==.25,"rest alpha restored before any Stop")
     local stopped=true
     for i,g in ipairs(f.fxGroups) do if i~=2 and i~=3 and g.stops<1 then stopped=false end end
     check(stopped,"a throwing Stop does not skip the other groups")
@@ -1074,13 +1077,69 @@ do
     plain.enter()
     local g=plain.frame()
     check(plain.title()=="Thanks for Sticking Around" and plain.announced(THANKS)==true and #plain.sounds==1,"a failing static effect piece still shows, announces and plays")
-    check(g.glow==nil and g.fxGroups==nil,"the effects are off")
+    check(g.glow==nil and g.fxGroups==nil and g.interior and g.rim,"the effects are off, the frame stays")
     plain.advance(3)
     check(plain.title()==nil,"it still hides")
     plain.advance(30)
     plain.report("testBanner"); plain.report("testSound")
     plain.advance(1)
     check(plain.title()=="2 achievements earned","and the next summary shows")
+end
+
+-- The rim light is drawn one sublevel above the rim, in the same layer.
+do
+    local sub={}
+    local r=login{prefs=seen(),env=function(e)
+        local create=e.CreateFrame
+        e.CreateFrame=function(kind,name,...)
+            local f=create(kind,name,...)
+            if name=="WhowhoAchievementBanner" then
+                local make=f.CreateTexture
+                f.CreateTexture=function(self,n,layer,inherits,level)
+                    local t=make(self,n,layer,inherits,level)
+                    sub[t]=level
+                    return t
+                end
+            end
+            return f
+        end
+    end}
+    r.enter()
+    local f=r.frame()
+    check(sub[f.rimLight]==1 and sub[f.rim]==nil and f.rimLight.layer==f.rim.layer,"rim light is sublevel 1 of the rim layer")
+end
+
+-- Opacity: the banner follows the Alerts setting live; the labels get the alert's shadow below 72 %.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    local f,B=r.frame(),r.p.BlacklistBanner
+    local function shadow(opacity,x,y)
+        for _,label in ipairs({f.caption,f.title,f.rule,f.hint}) do
+            if label.shadowColor[4]~=opacity or label.shadowOffset[1]~=x or label.shadowOffset[2]~=y then return false end
+        end
+        return true
+    end
+    check(f.interior.SetAlphaArgs[1]==.72 and shadow(0,0,0),"default 72 %: interior at .72, plain lettering")
+    check(f.rim.SetAlphaArgs==nil and f.rimLight.SetAlphaArgs[1]==.25 and f.medallion.SetAlphaArgs==nil,"only the interior follows the setting")
+    B.setOpacity(50)
+    check(f.interior.SetAlphaArgs[1]==.5 and shadow(.8,1,-1),"50 %: interior at .5, shadowed lettering, live")
+    B.setOpacity(71)
+    check(f.interior.SetAlphaArgs[1]==.71 and shadow(.8,1,-1),"71 %: still shadowed")
+    B.setOpacity(72)
+    check(f.interior.SetAlphaArgs[1]==.72 and shadow(0,0,0),"72 %: plain again")
+    B.setOpacity(100)
+    check(f.interior.SetAlphaArgs[1]==1 and shadow(0,0,0),"100 %: opaque, plain")
+    local again=login{prefs=seen{bannerOpacity=50}}
+    again.enter()
+    check(again.frame().interior.SetAlphaArgs[1]==.5 and again.frame().caption.shadowColor[4]==.8,"a saved 50 % applies when the banner is built")
+    -- Opacity only: adopting never makes the banner a live or test alert.
+    check(r.title()~=nil and not B.liveShown() and not B.testShown(),"a shown achievement banner is neither a live nor a test alert")
+    r.advance(3)
+    r.advance(30)
+    r.report("palette")
+    r.advance(1)
+    check(r.title()=="True Colors","the next achievement is not held by its own banner")
 end
 
 -- French.
