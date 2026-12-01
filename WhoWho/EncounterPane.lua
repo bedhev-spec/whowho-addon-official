@@ -11,7 +11,7 @@ local inset=24
 local cellInset,cellRight=22,12
 local pagerHeight,footerGap=32,8
 local seenWidth,countWidth,factionWidth,columnGap=96,44,72,12
-local searchTop,tabTop,tabHeight=60,92,28
+local searchTop,tabTop,tabHeight=71,103,28
 
 local D=P.EncounterDetail
 local label,clipped=D.label,D.clipped
@@ -20,8 +20,10 @@ local label,clipped=D.label,D.clipped
 function P.CreateEncounterPane(parent,openBlacklist,blocked)
     local pane=CreateFrame("Frame",nil,parent)
     P.Paint(pane,C.panel)
-    P.PageHeader(pane,55)
-    label(pane,"Encounters","page"):SetPoint("TOPLEFT",inset,-23)
+    pane.header=P.PageHeader(pane,66)
+    local title=label(pane,"Encounters","page")
+    pane.title=title
+    title:SetPoint("TOPLEFT",inset,-15); title:SetHeight(36); title:SetJustifyV("MIDDLE")
 
     local search=P.Field(pane,160,28)
     local hint=label(search,"Search encounters","small",C.muted)
@@ -435,7 +437,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         paneWidth,height=available,paneHeight
         local split=available>=830
         local detailWidth=split and math.min(385,math.floor(available*.38)) or available-2*inset
-        local detailHeight=split and height-110 or math.min(245,math.floor(height*.40))
+        local detailHeight=split and height-110 or math.min(232,math.floor(height*.40))
         width=available-2*inset-(split and detailWidth+16 or 0)
         stacked=not split
         search:SetWidth(math.min(260,width))

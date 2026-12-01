@@ -301,13 +301,13 @@ do
     -- The compact and wide layouts both reserve footer space even when no row is selected.
     prev:Click()
     prev:Click()
-    checkFits(2,nextPage)
+    checkFits(1,nextPage)
     pane:SetSize(380,740)
     pane:Arrange(380)
     checkFits(5,nextPage)
     pane:SetSize(1040,608)
     pane:Arrange(1040)
-    checkFits(8,nextPage)
+    checkFits(7,nextPage)
     first=rows()[1]
     first.zone.IsTruncated=function() return true end
     s:fire(first,"OnEnter")

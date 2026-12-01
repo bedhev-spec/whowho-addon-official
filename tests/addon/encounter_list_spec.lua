@@ -224,7 +224,7 @@ do
     check(x(row.faction)+row.faction:GetWidth()==row:GetWidth()-12,"the last wide column ends 12 px inside the row")
     check(row.time:GetWidth()==96 and row.count:GetWidth()==44 and row.faction:GetWidth()==72,
         "Last seen is 96 px, Count 44 px and Faction 72 px")
-    check(select(3,row:GetPoint())==-150,"wide rows start 30 px under the tab rule")
+    check(select(3,row:GetPoint())==-161,"wide rows start 30 px under the tab rule")
     local search=assert(c.find(function(f) return f.kind=="EditBox" end))
     check(search:GetWidth()==260,"the search field is 260 px wide")
     resize(c,829)

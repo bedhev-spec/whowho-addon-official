@@ -12,7 +12,7 @@ local function position(widget,x,y)
     widget:ClearAllPoints(); widget:SetPoint("TOPLEFT",x,-y)
 end
 
-local contentTop=112
+local contentTop=123
 local function scrollPage(parent)
     local view=CreateFrame("ScrollFrame",nil,parent)
     view:SetPoint("TOPLEFT",0,-contentTop)
@@ -99,8 +99,10 @@ function P.CreateSettings(window,S)
         return control
     end
 
-    P.PageHeader(pane,60)
+    pane.header=P.PageHeader(pane,66)
     local title=label("Settings","page")
+    pane.title=title
+    title:SetHeight(36); title:SetJustifyV("MIDDLE")
     local tabRule=pane:CreateTexture(nil,"BORDER")
     tabRule:SetHeight(1); tabRule:SetColorTexture(unpack(C.line))
     local function selectPage(key)
@@ -569,16 +571,16 @@ function P.CreateSettings(window,S)
         local x=24
         local content=math.min(width-2*x,640)
         local right=x+content
-        position(title,x,23)
+        position(title,x,15)
         local tabX=x
         for _,tab in ipairs(tabs) do
             local button=S.settingsTabs[tab[1]]
-            position(button,tabX,60)
+            position(button,tabX,71)
             tabX=tabX+button:GetWidth()+6
         end
-        position(tabRule,x,99); tabRule:SetWidth(width-2*x)
+        position(tabRule,x,110); tabRule:SetWidth(width-2*x)
 
-        local groupY,rowY=124,154
+        local groupY,rowY=135,165
         local viewHeight=math.max(1,self:GetHeight()-contentTop-6)
         arrangeAlerts(alertsUi,x,content,right,width,groupY,rowY,viewHeight)
         arrangeFriends(friendsUi,x,content,groupY,rowY)
