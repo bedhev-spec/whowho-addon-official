@@ -38,7 +38,16 @@ for _,locale in ipairs({"enUS","frFR"}) do
                 -- Wide and compact panes fit the long name on one line; the 1000 px pane wraps it.
                 local wraps=d.nameView:GetHeight()>lineHeight
                 check(not wraps or wrapped,tag.." short name stays on one line")
-                check(not wrapped or wraps==(viewport[1]==1000),tag.." long name wrap")
+                -- A Friend name makes room for Check status, so it wraps sooner than a Blacklist name.
+                check(not wrapped or wraps==(d.nameView:GetWidth()<math.ceil(d.name:GetUnboundedStringWidth())),tag.." long name wraps only past its width")
+                local pane=S.details:GetWidth()-50
+                local button=S.checkStatus
+                if section=="friend" then
+                    local _,bx,by=button:GetPoint()
+                    check(button:IsShown() and d.nameView:GetWidth()==pane-32 and bx==25+pane-24 and -by==top(d.nameView)+math.floor((lineHeight-24)/2),tag.." Check status stays on the first name line, name 32 px narrower")
+                else
+                    check(not button:IsShown() and d.nameView:GetWidth()==pane,tag.." Blacklist name keeps the full width")
+                end
                 if wrapped then -- the name keeps its restored width after the one-line measure
                     check(d.name:GetWidth()>0 and d.name:GetWidth()==d.nameView:GetWidth(),tag.." name width restored after the one-line measure")
                     check(not wraps or math.ceil(d.name:GetStringHeight())>lineHeight,tag.." wrapped name still wraps at the restored width")

@@ -72,7 +72,7 @@ local function renderRecord(record, resetScroll)
     S.checkStatus:SetShown(not blacklist and record~=nil)
     do
         P.SetEnabled(S.checkStatus,P.manual.store~=nil and record~=nil and record.membership=="friend" and not draft)
-        P.SetGlyph(S.checkStatus.icon,"checkStatus",S.checkStatus:IsEnabled() and C.muted or C.disabled)
+        P.SetGlyph(S.checkStatus.icon,"refreshAll",S.checkStatus:IsEnabled() and C.body or C.disabled)
     end
     if S.moveButton then
         P.SetEnabled(S.moveButton,not guild and record~=nil and not draft and P.manual.store~=nil)
@@ -188,11 +188,11 @@ local function arrangeToolbar(x,y)
     return y+12+edit:GetHeight()+8
 end
 
--- Friends row: 6 px pad, muted label left, semibold value right, a solid rule under the full width. The value keeps `reserve` px free for a button.
+-- Friends row: 6 px pad, muted label left, semibold value right, a solid rule under the full width.
 -- Returns the content height; the row takes that plus 12 px of pad and the 1 px rule.
 local rowPad,labelGap=6,8
-local function leaderRow(d,label,value,y,width,reserve)
-    local right=25+width-reserve
+local function leaderRow(d,label,value,y,width)
+    local right=25+width
     local labelWidth=math.ceil(label:GetUnboundedStringWidth())
     value:SetWordWrap(true); value:SetJustifyH("RIGHT"); value:SetWidth(0)
     local valueWidth=math.max(1,math.min(math.ceil(value:GetUnboundedStringWidth()),right-25-labelWidth-labelGap))
@@ -234,15 +234,12 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
     end
     local seenRow=not friends and d.observation:IsShown()
     if friends then detailRule(d.rule1,y+5); y=y+8 elseif not seenRow then y=y+4 end
-    if seenRow then y=y+leaderRow(d,d.observationLabel,d.observation,y,width,0)+2*rowPad+1+12 end
+    if seenRow then y=y+leaderRow(d,d.observationLabel,d.observation,y,width)+2*rowPad+1+12 end
     if friends then
         d.reasonChips.Hide()
-        -- Check status sits 6 px after the Status value, at the right edge.
-        local rowHeight=leaderRow(d,d.heading,d.current,y,width,26)
-        at(S.checkStatus,25+width-S.checkStatus:GetWidth(),y+rowPad+math.floor((rowHeight-S.checkStatus:GetHeight())/2))
-        y=y+rowHeight+2*rowPad+1
-        y=y+leaderRow(d,d.observationLabel,d.observation,y,width,0)+2*rowPad+1
-        y=y+leaderRow(d,d.attemptLabel,d.attempt,y,width,0)+2*rowPad+1+14
+        y=y+leaderRow(d,d.heading,d.current,y,width)+2*rowPad+1
+        y=y+leaderRow(d,d.observationLabel,d.observation,y,width)+2*rowPad+1
+        y=y+leaderRow(d,d.attemptLabel,d.attempt,y,width)+2*rowPad+1+14
     else
         at(d.reasonLabel,25,y)
         y=y+d.reasonLabel:GetStringHeight()+5
@@ -305,7 +302,8 @@ function S.ArrangeRecordText()
     local d=S.detail
     local width=S.details:GetWidth()-50
     local shift=S.layoutMode=="compact" and 53 or 0
-    local nameWidth=width
+    -- Check status sits at the right edge of the name's first line; a name wraps before it.
+    local nameWidth=S.checkStatus:IsShown() and width-32 or width
     d.name:SetWidth(nameWidth)
     d.prompt:SetWidth(width); at(d.prompt,25,23+shift) -- its first line centres on the title
     local nameHeight=math.max(1,math.min(57,math.ceil(d.name:GetStringHeight())))
@@ -314,6 +312,7 @@ function S.ArrangeRecordText()
     local _,titleSize=S.pageTitle:GetFont(); local _,nameSize=d.name:GetFont()
     local nameY=headerTop+shift+math.max(0,(headerHeight-lineHeight)/2)+(titleSize-nameSize)*.3
     at(d.nameView,25,nameY); textViewport(d.nameView,d.name,nameWidth,nameHeight)
+    at(S.checkStatus,25+width-S.checkStatus:GetWidth(),nameY+math.floor((lineHeight-S.checkStatus:GetHeight())/2))
     S.blacklistDetailsBackground:SetShown(true); S.detailsPaper:SetShown(false)
     arrangeManualDetail(d,width,nameY,nameHeight)
 end
@@ -390,7 +389,7 @@ function R.Create(w,ctx)
         P.SetEnabled(S.addButton,P.manual.store~=nil)
     end
     do
-        S.checkStatus=P.BorderedIconButton(details,L("Check status"),20,"checkStatus",14,function()
+        S.checkStatus=P.BorderedIconButton(details,L("Check status"),24,"refreshAll",16,function()
             local record=S.selected
             if not record or record.membership~="friend" or rosterPointerBlocked() then return end
             local message=P.manual.checkFriend(record)

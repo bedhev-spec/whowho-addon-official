@@ -1,4 +1,4 @@
--- Friends detail rows: solid row rules, Check status beside Status, note caption, count and empty-note box. Simulated.
+-- Friends detail rows: solid row rules, Check status beside the name, note caption, count and empty-note box. Simulated.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
@@ -69,7 +69,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
             -- Each row: muted 13 Regular label left; value right-aligned in 14 SemiBold text ink (status colours aside); one solid rule under the whole row.
             local rules={}
             local textInk={p.colors.text,p.colors.online,p.colors.warning,p.colors.listedOffline}
-            for _,row in ipairs({{d.heading,d.current,26},{d.observationLabel,d.observation,0},{d.attemptLabel,d.attempt,0}}) do
+            for _,row in ipairs({{d.heading,d.current},{d.observationLabel,d.observation},{d.attemptLabel,d.attempt}}) do
                 local label,value=row[1],row[2]
                 check(left(label)==25 and label.textColor[1]==p.colors.muted[1],tag.." label is muted at the left edge "..label:GetText())
                 check(label.fontStyle[1]==p.media.."NotoSans-Regular.ttf" and label.fontStyle[2]==13,tag.." label stays 13 Regular "..label:GetText())
@@ -77,7 +77,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
                 local ink=false
                 for _,color in ipairs(textInk) do if value.textColor[1]==color[1] and value.textColor[2]==color[2] and value.textColor[3]==color[3] then ink=true end end
                 check(ink and value.textColor[1]~=label.textColor[1],tag.." value ink differs from its label "..label:GetText())
-                check(value.justifyH=="RIGHT" and left(value)+value:GetWidth()==25+width-row[3],tag.." value ends at the right edge "..label:GetText())
+                check(value.justifyH=="RIGHT" and left(value)+value:GetWidth()==25+width,tag.." value ends at the right edge "..label:GetText())
                 -- Every value box is built alike, so the Status value sits level with its label like the other rows.
                 check(value.justifyV~="MIDDLE" and value:GetHeight()==d.observation:GetHeight() and top(value)-top(label)==top(d.observation)-top(d.observationLabel),tag.." value aligned with its label "..label:GetText())
                 local below=math.max(textBottom(label),textBottom(value))
@@ -89,16 +89,17 @@ for _,locale in ipairs({"enUS","frFR"}) do
             end
             check(rules[1]<rules[2] and rules[2]<rules[3] and top(d.noteLabel)>rules[3],tag.." rules fall in row order above the note")
 
-            -- Check status: 20 px, 6 px after the Status value, clockwise-arrow glyph, same rules.
+            -- Check status: 24 px refresh glyph at the right edge of the name's first line; the name wraps before it.
             local button=S.checkStatus
-            check(button:IsShown() and button:IsEnabled() and button:GetWidth()==20 and button:GetHeight()==20,tag.." check button is 20 px")
+            check(button:IsShown() and button:IsEnabled() and button:GetWidth()==24 and button:GetHeight()==24,tag.." check button is 24 px")
             check(#button.edges==4 and button.edges[1].color[1]==p.colors.line[1] and button.edges[1]:GetHeight()==1 and button.edges[3]:GetWidth()==1,tag.." check button has a 1 px line-coloured border")
-            check(left(d.current)+d.current:GetWidth()+6==left(button),tag.." check button right after the Status value")
-            check(math.abs((top(button)+10)-(top(d.heading)+math.ceil(d.heading:GetStringHeight())/2))<=6,tag.." check button centred on the Status line")
-            check(button.icon.texture==p.media.."LedgerGlyphs.tga" and math.abs(button.icon.texCoord[1]-(3*32+4)/128)<1e-9
-                and math.abs(button.icon.texCoord[3]-(4*32+4)/256)<1e-9,tag.." glyph checkStatus")
+            local nameW=d.name:GetWidth(); d.name:SetWidth(0); local lineHeight=math.ceil(d.name:GetStringHeight()); d.name:SetWidth(nameW)
+            check(left(button)==25+width-24 and top(button)==top(d.nameView)+math.floor((lineHeight-24)/2),tag.." check button at the right edge of the name's first line")
+            check(d.name:GetWidth()==width-32 and d.nameView:GetWidth()==width-32 and left(d.nameView)+d.nameView:GetWidth()+8==left(button),tag.." the name stops 8 px before the button")
+            check(button.icon:GetWidth()==16 and button.icon.texture==p.media.."LedgerGlyphs.tga" and math.abs(button.icon.texCoord[1]-(2*32+4)/128)<1e-9
+                and math.abs(button.icon.texCoord[3]-(4*32+4)/256)<1e-9,tag.." glyph refreshAll at 16 px")
             s:fire(button,"OnEnter"); check(e.GameTooltip:GetText()==p.L("Checks local sources, then tries Who for this saved Friend."),tag.." tooltip"); s:fire(button,"OnLeave")
-            check(top(button)>=top(S.editButton)+24 and left(button)+20<=25+width,tag.." check button inside the pane below the toolbar")
+            check(top(button)<top(S.editButton) and left(button)+24<=25+width,tag.." check button sits on the name line, inside the pane")
             -- Note: caption, count only with a note, box to the footer.
             check(d.noteLabel:GetText()==p.L("Note"),tag.." note caption")
             local boxTop=top(d.noteLabel)+math.ceil(d.noteLabel:GetStringHeight())
@@ -213,7 +214,7 @@ do -- rules: draft and missing store disable Check status; hidden without a sele
     check(not S.checkStatus:IsEnabled(),"no store disables Check status")
     check(not S.addNote:IsEnabled() and S.checkStatus.icon.vertexColor[1]==p.colors.disabled[1],"no store disables Add note and dims the Check status icon")
     A.store=real; S.Select(S.selected)
-    check(S.addNote:IsEnabled() and S.checkStatus.icon.vertexColor[1]==p.colors.muted[1],"a store enables Add note and tints the icon muted")
+    check(S.addNote:IsEnabled() and S.checkStatus.icon.vertexColor[1]==p.colors.body[1],"a store enables Add note and tints the icon body")
     -- Add note shares Edit's guards: a scrim and a guild page block it.
     S.scrim:Show(); S.addNote:Click()
     check(not S.editor.IsShown(),"a scrim blocks Add note"); S.scrim:Hide()

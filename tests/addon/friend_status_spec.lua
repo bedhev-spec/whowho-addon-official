@@ -114,7 +114,7 @@ do
     local function last(frame) return frame.points[#frame.points] end
     local row=S.rows[1]
     check(row.status.points[1][2]==last(S.columnPresence)[2]-18,"the row presence text starts 18 left of its column")
-    check(last(S.detail.current)[2]+S.detail.current:GetWidth()+6==last(S.checkStatus)[2],"the detail presence value ends 6 px before the check button")
+    check(last(S.detail.current)[2]+S.detail.current:GetWidth()==S.details:GetWidth()-25,"the detail presence value ends at the right edge, like the other rows")
     -- A narrow list drops the Status column and puts the status in the sub-line, with no hover area.
     local width,height=S.list:GetWidth(),S.list:GetHeight()
     S.list:SetSize(500,height); S.Refresh()
