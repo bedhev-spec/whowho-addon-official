@@ -393,12 +393,14 @@ function R.Create(w,ctx)
         return button
     end
     -- A move keeps the current list: select the neighbour of the moved entry, or nothing when none is left.
-    function S.SelectAfterMove(id)
+    function S.SelectAfterMove(moved)
         local index
-        for i,record in ipairs(S.filtered) do if record.id==id then index=i; break end end
-        local nextRecord=index and (S.filtered[index+1] or S.filtered[index-1]) or nil
+        for i,record in ipairs(S.filtered) do if record.id==moved.id then index=i; break end end
+        -- Shown outside the results (not in the list): fall back to the first row.
+        local nextRecord=index and (S.filtered[index+1] or S.filtered[index-1]) or S.filtered[1]
         S.revealSaved,S.savedOutside,S.compactDetail=false,false,false
         S.Select(nextRecord)
+        showFooter(moved.membership=="friend" and "Moved to Friends." or "Moved to Blacklist.")
     end
     function S.EditSelected() if S.selected and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end
     S.editButton=toolbarButton("edit",S.EditSelected)
@@ -408,7 +410,7 @@ function R.Create(w,ctx)
             if S.selected.membership=="friend" then S.editor.Open(S.selected,"blacklist",fieldText(S.searchBox),false,true); return end
             local moved, issue=P.manual.move(S.selected)
             if not moved then showFooter(issue,true); return end
-            S.SelectAfterMove(moved.id)
+            S.SelectAfterMove(moved)
         end)
         P.SetEnabled(S.addButton,P.manual.store~=nil)
     end

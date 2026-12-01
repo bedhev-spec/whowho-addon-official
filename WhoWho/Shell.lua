@@ -915,7 +915,7 @@ function S.Create()
         onHide=function() if not S.copyDialog:IsShown() then S.scrim:Hide() end end,
         onSaved=function(record,guildScope,approval,lookupClass,moving)
             local result=guildScope and shareGuildBlacklist(record,guildScope,approval)
-            if moving then S.SelectAfterMove(record.id)
+            if moving then S.SelectAfterMove(record)
             else
                 if S.section~=record.membership then S.SetSection(record.membership) end
                 S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(record)

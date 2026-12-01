@@ -69,4 +69,51 @@ do -- a failed move changes nothing
     check(sectionHas(A,"blacklist","Aaa Test"),"the entry did not move")
 end
 
+do -- compact layout: the detail closes and the list shows the neighbour
+    local p,s,e=H.fresh(root,nil,{484,800},{region=3,time=100})
+    s:event("ADDON_LOADED","WhoWho"); p.Toggle()
+    local S,A=p.Shell,p.manual
+    for _,n in ipairs({"Aaa Test","Bbb Test","Ccc Test"}) do assert(A.save(nil,"blacklist",n,"",nil,{"other"})) end
+    S.nav.blacklist:Click(); S.Refresh(); pick(S,"Bbb Test")
+    S.compactDetail=true; S.Refresh()
+    check(S.details:IsShown() and not S.list:IsShown(),"compact detail is open before the move")
+    S.moveButton:Click()
+    check(S.compactDetail==false and S.list:IsShown() and not S.details:IsShown(),"the list shows again after the move")
+    check(S.selected.fullName=="Ccc Test","the neighbour is selected in compact layout")
+end
+
+do -- a revealed-outside entry: flags clear and the first row is selected
+    local p,S,A=setup()
+    for _,n in ipairs({"Aaa Test","Bbb Test"}) do assert(A.save(nil,"blacklist",n,"",nil,{"other"})) end
+    S.nav.blacklist:Click(); S.searchBox:SetText("Aaa"); S.Refresh()
+    local outside
+    for _,r in ipairs(A.records) do if r.fullName=="Bbb Test" then outside=r end end
+    S.revealSaved=true; S.savedOutside=true; S.Select(outside)
+    check(S.selected.fullName=="Bbb Test" and names(S)=="Aaa Test","Bbb Test is shown outside the results, got "..names(S))
+    S.moveButton:Click()
+    check(not S.revealSaved and not S.savedOutside and not S.compactDetail,"the reveal flags are cleared")
+    check(S.selected and S.selected.fullName=="Aaa Test","the first listed row is selected, not nothing")
+end
+
+do -- footer feedback names the destination, in both languages
+    local p,S,A=setup()
+    assert(A.save(nil,"blacklist","Aaa Test","",nil,{"other"})); assert(A.save(nil,"friend","Ben Kozo","",nil))
+    S.nav.blacklist:Click(); S.Refresh(); pick(S,"Aaa Test"); S.moveButton:Click()
+    check(S.footer:GetText()=="Moved to Friends.","blacklist move footer, got "..tostring(S.footer:GetText()))
+    S.nav.friend:Click(); S.Refresh(); pick(S,"Ben Kozo"); moveFriend(S)
+    check(S.footer:GetText()=="Moved to Blacklist.","friend move footer, got "..tostring(S.footer:GetText()))
+    S.ResetFooter()
+    check(S.footer:GetText()~="Moved to Blacklist.","ResetFooter clears the notice")
+    local p2,s2,e2=H.fresh(root,nil,nil,{region=3,time=100})
+    e2.GetLocale=function() return "frFR" end
+    s2:event("ADDON_LOADED","WhoWho"); p2.Toggle()
+    local S2,A2=p2.Shell,p2.manual
+    assert(A2.save(nil,"blacklist","Aaa Test","",nil,{"other"}))
+    S2.nav.blacklist:Click(); S2.Refresh(); pick(S2,"Aaa Test"); S2.moveButton:Click()
+    check(S2.footer:GetText()=="Déplacé dans les amis.","French friends notice, got "..tostring(S2.footer:GetText()))
+    assert(A2.save(nil,"friend","Ben Kozo","",nil))
+    S2.nav.friend:Click(); S2.Refresh(); pick(S2,"Ben Kozo"); moveFriend(S2)
+    check(S2.footer:GetText()=="Déplacé dans la liste noire.","French blacklist notice, got "..tostring(S2.footer:GetText()))
+end
+
 print("RESULT move-keeps-list "..count.." passed; simulated, no client capability established")
