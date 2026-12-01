@@ -81,7 +81,7 @@ local function renderRecord(record, resetScroll)
         S.moveButton.tip=L(toBlacklist and "Move to Blacklist" or "Make friend")
         P.SetGlyph(S.moveButton.icon,toBlacklist and "blacklist" or "friends",S.moveButton:IsEnabled() and C.body or C.disabled)
     end
-    d.attempt:SetTextColor(unpack(C.body))
+    d.attempt:SetTextColor(unpack(C.text))
     -- With nothing selected the pane shows only its one-line prompt.
     for _,field in ipairs({d.role,d.heading,d.current,d.attemptLabel,d.attempt,d.observationLabel,d.observation}) do
         field:SetShown(not blacklist and record~=nil)
@@ -157,6 +157,7 @@ local function renderRecord(record, resetScroll)
         -- A check that found nothing is "Not checked", not a failure: only real failures stay amber.
         if record.membership=="friend" and not draft and not checkHint and record.attemptWarning then d.attempt:SetTextColor(unpack(C.warning)) end
         local color=rows.PresenceColor(state,caption)
+        if color==C.body then color=C.text end -- detail values read brighter than the list column
         d.current:SetText(L(caption))
         d.current:SetTextColor(unpack(color)); d.observation:SetText(observation); d.attempt:SetText(draft and L("Edit to add the full name.") or attempt)
         rows.BindCheckHover(d.attemptHover,d.attempt,not draft and checkHint and L(checkHint) or nil)
@@ -187,7 +188,7 @@ local function arrangeToolbar(x,y)
     return y+12+edit:GetHeight()+8
 end
 
--- Friends row: 6 px pad, muted label left, value right, a dotted rule under the full width. The value keeps `reserve` px free for a button.
+-- Friends row: 6 px pad, muted label left, semibold value right, a solid rule under the full width. The value keeps `reserve` px free for a button.
 -- Returns the content height; the row takes that plus 12 px of pad and the 1 px rule.
 local rowPad,labelGap=6,8
 local function leaderRow(d,label,value,y,width,reserve)
@@ -354,19 +355,18 @@ function R.Create(w,ctx)
         d.statusHover:SetScript("OnEnter",function(self) local hint=S.selected and rows.PresenceHint(S.selected); if hint and not rosterPointerBlocked() then P.ShowTooltip(self,hint) end end)
         d.statusHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     end
-    d.current=placeLabel(details,"",49,-215,"body",C.body)
-    d.current:SetHeight(24); d.current:SetJustifyV("MIDDLE")
+    d.current=placeLabel(details,"",49,-215,"action",C.text)
     d.observationLabel=placeLabel(details,"Last seen",25,-248,"small",C.muted)
-    d.observation=placeLabel(details,"",116,-247,"body",C.body)
+    d.observation=placeLabel(details,"",116,-247,"action",C.text)
     d.attemptLabel=placeLabel(details,"Checked",25,-274,"small",C.muted)
-    d.attempt=placeLabel(details,"",116,-273,"body",C.body)
+    d.attempt=placeLabel(details,"",116,-273,"action",C.text)
     d.attemptHover=CreateFrame("Frame",nil,details); d.attemptHover:EnableMouse(true); d.attemptHover:Hide()
     d.attemptHover:SetScript("OnEnter",function(self) if self.checkHint and not rosterPointerBlocked() then P.ShowTooltip(self,self.checkHint) end end)
     d.attemptHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     d.noteLabel=placeLabel(details,"Personal note",25,-336,"small",C.muted)
     d.rule1=P.Rule(details,25,160,25); d.rule2=P.Rule(details,25,319,25)
-    -- Friends detail: dotted row rules, note count and the empty-note box.
-    d.leaders=P.Dashes(details,1,3,C.rowRule); d.reasonChips=P.ChipFlow(details); d.boxDashes=P.Dashes(details,4,3,C.line)
+    -- Friends detail: solid row rules (one run per line), note count and the empty-note box.
+    d.leaders=P.Dashes(details,math.huge,0,C.rowRule); d.reasonChips=P.ChipFlow(details); d.boxDashes=P.Dashes(details,4,3,C.line)
     d.noteCount=placeLabel(details,"",0,0,"small",C.muted); d.noteCount:SetJustifyH("RIGHT")
     d.emptyNote=placeLabel(details,"No note yet",0,0,"body",C.muted); d.emptyNote:SetJustifyH("CENTER"); d.emptyNote:Hide()
     S.addNote=P.Button(details,L("Add note"),90,32,function() S.EditSelected() end); P.ButtonIcon(S.addNote,"plus"); P.RoundButton(S.addNote); S.addNote:Hide()

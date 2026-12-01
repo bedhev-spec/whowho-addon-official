@@ -81,7 +81,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(d.observation.justifyH=="RIGHT" and left(d.observation)+d.observation:GetWidth()==25+width and top(d.observation)<top(d.observationLabel)+20,tag.." Last seen value sits right on the label's line")
         local below=math.max(top(d.observationLabel)+math.ceil(d.observationLabel:GetStringHeight()),top(d.observation)+math.ceil(d.observation:GetStringHeight()))
         local n,first,last=dotsIn(d.leaders,below,below+10)
-        check(n>0 and first==25 and last<=25+width and last>=25+width-3,tag.." dotted rule under the Last seen row spans the pane")
+        check(n==1 and first==25 and last==25+width,tag.." solid rule under the Last seen row is one texture across the pane")
+        check(d.observation.fontStyle[1]==p.media.."NotoSans-SemiBold.ttf" and d.observation.fontStyle[2]==14 and d.observation.textColor[1]==p.colors.text[1]
+            and d.observationLabel.fontStyle[1]==p.media.."NotoSans-Regular.ttf" and d.observationLabel.fontStyle[2]==13,tag.." Last seen value is 14 SemiBold text ink, its label 13 Regular")
         check((dotsIn(d.leaders,below+10,pane))==0 and top(d.reasonLabel)>below+4,tag.." the rule is the only one and sits above the reasons")
         check(top(d.meta)>=top(d.nameView)+d.nameView:GetHeight() and top(d.meta)+d.meta:GetStringHeight()<=top(S.editButton),tag.." meta sits between the name and the toolbar")
         check(top(S.editButton)+24<=top(d.observationLabel) and top(d.observationLabel)+d.observationLabel:GetStringHeight()<=top(d.reasonLabel),tag.." order toolbar, Last seen, reasons")

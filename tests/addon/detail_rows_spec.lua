@@ -1,4 +1,4 @@
--- Friends detail rows: dotted row rules, Check status beside Status, note caption, count and empty-note box. Simulated.
+-- Friends detail rows: solid row rules, Check status beside Status, note caption, count and empty-note box. Simulated.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
@@ -66,23 +66,25 @@ for _,locale in ipairs({"enUS","frFR"}) do
             local expected=fr and seenText:gsub("^Today","Aujourd'hui"):gsub("^Never","Jamais") or seenText
             check(d.observation:GetText()==expected,tag.." last seen value "..d.observation:GetText())
             if checkText then check(d.attempt:GetText()==(fr and "Non vérifié" or checkText),tag.." checked value "..d.attempt:GetText()) end
-            -- Each row: muted label left, value right-aligned, one dotted rule under the whole row (none between label and value).
+            -- Each row: muted 13 Regular label left; value right-aligned in 14 SemiBold text ink (status colours aside); one solid rule under the whole row.
             local rules={}
+            local textInk={p.colors.text,p.colors.online,p.colors.warning,p.colors.listedOffline}
             for _,row in ipairs({{d.heading,d.current,26},{d.observationLabel,d.observation,0},{d.attemptLabel,d.attempt,0}}) do
                 local label,value=row[1],row[2]
                 check(left(label)==25 and label.textColor[1]==p.colors.muted[1],tag.." label is muted at the left edge "..label:GetText())
+                check(label.fontStyle[1]==p.media.."NotoSans-Regular.ttf" and label.fontStyle[2]==13,tag.." label stays 13 Regular "..label:GetText())
+                check(value.fontStyle[1]==p.media.."NotoSans-SemiBold.ttf" and value.fontStyle[2]==14,tag.." value is 14 SemiBold "..label:GetText())
+                local ink=false
+                for _,color in ipairs(textInk) do if value.textColor[1]==color[1] and value.textColor[2]==color[2] and value.textColor[3]==color[3] then ink=true end end
+                check(ink and value.textColor[1]~=label.textColor[1],tag.." value ink differs from its label "..label:GetText())
                 check(value.justifyH=="RIGHT" and left(value)+value:GetWidth()==25+width-row[3],tag.." value ends at the right edge "..label:GetText())
+                -- Every value box is built alike, so the Status value sits level with its label like the other rows.
+                check(value.justifyV~="MIDDLE" and value:GetHeight()==d.observation:GetHeight() and top(value)-top(label)==top(d.observation)-top(d.observationLabel),tag.." value aligned with its label "..label:GetText())
                 local below=math.max(textBottom(label),textBottom(value))
-                local n,first,last=dotsIn(d.leaders,below,below+10)
-                local ys={}
-                for _,t in ipairs(d.leaders.pool) do if t:IsShown() and top(t)>=below and top(t)<below+10 then ys[top(t)]=true end end
-                local ruleY,rows=nil,0
-                for y in pairs(ys) do ruleY=y; rows=rows+1 end
-                check(rows==1 and ruleY>=below+4 and ruleY<=below+8,tag.." one rule 6 px-ish under the row "..label:GetText())
-                check(first==25 and last<=25+width and last>=25+width-3,tag.." rule spans the full width "..label:GetText().." "..first..","..last)
-                local between=0
-                for _,t in ipairs(d.leaders.pool) do if t:IsShown() and top(t)<ruleY and top(t)>=ruleY-12 and top(t)~=ruleY then between=between+1 end end
-                check(between==0,tag.." no dots between label and value "..label:GetText())
+                local solid,ruleY={},nil
+                for _,t in ipairs(d.leaders.pool) do if t:IsShown() and top(t)>=below and top(t)<below+10 then solid[#solid+1]=t; ruleY=top(t) end end
+                check(#solid==1 and ruleY>=below+4 and ruleY<=below+8,tag.." one rule 6 px-ish under the row "..label:GetText())
+                check(left(solid[1])==25 and solid[1]:GetWidth()==width and solid[1]:GetHeight()==1,tag.." solid rule is one texture across the full width "..label:GetText())
                 rules[#rules+1]=ruleY
             end
             check(rules[1]<rules[2] and rules[2]<rules[3] and top(d.noteLabel)>rules[3],tag.." rules fall in row order above the note")
