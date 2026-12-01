@@ -57,11 +57,12 @@ function group.install()
     if group.frame or type(CreateFrame) ~= "function" then return end
     local frame = CreateFrame("Frame")
     group.frame = frame
-    frame:SetScript("OnEvent", function(_, event)
+    frame:SetScript("OnEvent", function(_, event, unit)
         if event == "UNIT_NAME_UPDATE" then
-            if not waiting then return end
-            revision = revision + 1
-            return run(0, revision)
+            -- No revision bump: an unrelated unit must not retire the armed retry.
+            if not waiting or type(unit) ~= "string" or issecretvalue(unit) then return end
+            if unit:match("^party%d$") or unit:match("^raid%d+$") then return run(0, revision) end
+            return
         end
         group.recheck()
     end)

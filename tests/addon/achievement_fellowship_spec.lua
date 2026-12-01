@@ -231,6 +231,58 @@ do
     s:event("UNIT_NAME_UPDATE","party4")
     check(not earned(p),"a settled read (not Friends) is not re-read on a name event")
 end
+-- An unrelated unit's name event keeps the armed retry; a group member's re-reads once.
+do
+    local p,A,_,w,_,fire,pending,run,s=boot()
+    for i=1,4 do friend(A,NAMES[i]) end
+    party(w,four()); w.units.party4.name="Unknown"
+    fire()
+    local reads=0
+    local identity=A.unitReader.playerIdentity
+    A.unitReader.playerIdentity=function(...) reads=reads+1; return identity(...) end
+    for _,unit in ipairs({"target","mouseover","nameplate3","player"}) do s:event("UNIT_NAME_UPDATE",unit) end
+    check(reads==0,"unrelated name events read no group member")
+    A.unitReader.playerIdentity=identity
+    check(pending()==1,"unrelated name events keep the armed retry")
+    w.units.party4.name=NAMES[4]
+    run()
+    check(earned(p),"the retry still credits it")
+end
+do
+    local p,A,_,w,_,fire,pending,_,s=boot()
+    for i=1,4 do friend(A,NAMES[i]) end
+    party(w,four()); w.units.party4.name="Unknown"
+    fire()
+    w.units.party4.name=NAMES[4]
+    s:event("UNIT_NAME_UPDATE","party4")
+    check(earned(p),"a party member's name event re-reads")
+end
+do
+    local p,A,_,w,_,fire,pending,run,s=boot()
+    for i=1,4 do friend(A,NAMES[i]) end
+    party(w,four()); w.units.party4.name="Unknown"
+    fire()
+    s:event("UNIT_NAME_UPDATE","party4")
+    check(pending()==1,"a member's name event still unloaded leaves the armed retry alive")
+    w.units.party4.name=NAMES[4]
+    run()
+    check(earned(p),"and the retry credits it")
+end
+-- Metadata-only saves (online notes) never re-read the group; a roster change does.
+do
+    local p,A=boot()
+    friend(A,NAMES[1])
+    local rechecks=0
+    local recheck=A.friendGroup.recheck
+    A.friendGroup.recheck=function() rechecks=rechecks+1; return recheck() end
+    local record
+    for _,item in ipairs(A.records) do if item.fullName==NAMES[1] then record=item end end
+    A.noteOnline(record.id,3,NAMES[1],"Player-1-00000001",2000)
+    check(A.flushOnline(),"online note saved")
+    check(rechecks==0,"a metadata-only publish does no group read")
+    friend(A,NAMES[2])
+    check(rechecks==1,"a roster change does")
+end
 -- Unreadable identity retries; a restricted unit is never read for credit.
 do
     local p,A,_,w,_,fire,pending,run=boot()

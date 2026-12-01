@@ -321,25 +321,31 @@ function S.RefreshFriends()
     if S.window:IsVisible() then S.Refresh() else friendsChangedWhileHidden=true end
 end
 -- "Today"/"Yesterday" go stale at local midnight: while shown, one timer per day repaints the detail.
--- shortcut: DST days of 23 or 25 hours land the timer an hour off; the next show or repaint corrects it.
+-- shortcut: DST days of 25 h fire an hour early (harmless re-arm), 23 h days an hour late once; the next show or repaint corrects it.
 local midnightGeneration=0
 local function watchMidnight(w)
-    local function arm()
+    local arm
+    local function fire(mine)
+        if mine~=midnightGeneration then return end
+        renderRecord(S.selected,false); S.ArrangeRecordText()
+        arm(true)
+    end
+    -- again: re-arming from a timer, so an unreadable clock retries instead of stopping the watch.
+    function arm(again)
         midnightGeneration=midnightGeneration+1
         local mine=midnightGeneration
         local nr=P.manual.nativeRead
         local newTimer=nr.member(C_Timer,"NewTimer")
+        if type(newTimer)~="function" then return end
         local now=P.manual.encounterLedger.now()
         local t=now and nr.read(date,"*t",now)
-        if type(newTimer)~="function" or type(t)~="table" or type(t.hour)~="number" or type(t.min)~="number" or type(t.sec)~="number" then return end
-        local wait=86400-(t.hour*3600+t.min*60+t.sec)+1
-        pcall(newTimer,wait,function()
-            if mine~=midnightGeneration then return end
-            renderRecord(S.selected,false); S.ArrangeRecordText()
-            arm()
-        end)
+        if type(t)~="table" or type(t.hour)~="number" or type(t.min)~="number" or type(t.sec)~="number" then
+            if again then pcall(newTimer,60,function() if mine==midnightGeneration then arm(true) end end) end
+            return
+        end
+        pcall(newTimer,86400-(t.hour*3600+t.min*60+t.sec)+1,function() fire(mine) end)
     end
-    w:HookScript("OnShow",arm)
+    w:HookScript("OnShow",function() arm(false) end)
     w:HookScript("OnHide",function() midnightGeneration=midnightGeneration+1 end)
 end
 local function refreshAgedRecords()

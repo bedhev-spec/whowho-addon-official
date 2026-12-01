@@ -55,6 +55,19 @@ check(#timers==n,"the pre-hide timer is stale after a re-show")
 timers[#timers].fn()
 check(#timers==n+1,"the current timer re-arms")
 
+-- Unreadable clock at re-arm: a 60 s retry, not a silent stop.
+do
+    local p3,e3,_,timers3=setup()
+    p3.Toggle()
+    local n=#timers3
+    local realDate=e3.date
+    e3.date=function() return nil end
+    timers3[n].fn()
+    check(#timers3==n+1 and timers3[#timers3].delay==60,"unreadable clock: retry in 60 s")
+    e3.date=realDate
+    timers3[#timers3].fn()
+    check(#timers3==n+2 and timers3[#timers3].delay>60,"clock back: the real midnight timer is armed")
+end
 -- No timer API: showing still works.
 do
     local p2,e2=setup()
