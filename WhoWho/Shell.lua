@@ -893,7 +893,7 @@ function S.Create()
     S.searchBox=P.SearchField(list,"Search friends",310); S.searchBox:SetPoint("TOPLEFT",24,-78); S.lastQuery=""
     S.searchIcon,S.searchLabel=S.searchBox.icon,S.searchBox.hint
     S.searchBox:SetScript("OnTextChanged",function(self)
-        if S.searchLabel then S.searchLabel:SetShown(fieldText(self)=="" and not self:HasFocus()) end
+        self:UpdateHint()
         if S.switchingPage then return end
         -- The client refires this script during layout without a text change; that must not reset scroll.
         local query=fieldText(self)

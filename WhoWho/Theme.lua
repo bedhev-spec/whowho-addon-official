@@ -685,7 +685,7 @@ function P.SearchField(parent,placeholder,width)
     box.hint=P.PlaceLabel(box,placeholder,36,-10,"small",C.muted); box.hint:SetWordWrap(false)
     function box:UpdateHint() self.hint:SetShown((P.manual.text(self:GetText()) or "")=="" and not self:HasFocus()) end
     box:HookScript("OnEditFocusGained",function(self) self.hint:Hide() end)
-    box:HookScript("OnEditFocusLost",box.UpdateHint)
+    box:HookScript("OnEditFocusLost",function(self) self.hint:SetShown((P.manual.text(self:GetText()) or "")=="") end)
     return box
 end
 local tooltipOwner
