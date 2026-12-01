@@ -1,100 +1,15 @@
 local P=WhowhoPreview
 local C=P.colors
 local L=P.L
+local K=P.SettingsControls
+local position,contentTop,scrollPage,arrangeScroll=K.position,K.contentTop,K.scrollPage,K.arrangeScroll
+local swatchHitSize,swatchGap,interfaceSwatch,report=K.swatchHitSize,K.swatchGap,K.interfaceSwatch,K.report
+local slider,arrangeSlider,arrangeToggle,soundSlider,testSoundButton=K.slider,K.arrangeSlider,K.arrangeToggle,K.soundSlider,K.testSoundButton
 
-local defaultRow={padding=8,lineGap=3,minHeight=56}
 local generalRow={padding=6,lineGap=3,minHeight=52,singleLineHeight=44,center=true,
     scaleGap=42,titleGap=26,sectionGap=16,rowGap=5}
 local compactGeneralRow={padding=3,lineGap=1,minHeight=44,center=true,compact=true,
     scaleGap=34,titleGap=24,sectionGap=10,rowGap=2}
-
-local function position(widget,x,y)
-    widget:ClearAllPoints(); widget:SetPoint("TOPLEFT",x,-y)
-end
-
-local contentTop=123
-local function scrollPage(parent)
-    local view=CreateFrame("ScrollFrame",nil,parent)
-    view:SetPoint("TOPLEFT",0,-contentTop)
-    view:SetClipsChildren(true)
-    local content=CreateFrame("Frame",nil,view)
-    view:SetScrollChild(content)
-    -- Thin Ledger scrollbar, shown only while the page overflows; the wheel keeps it in sync.
-    local bar=CreateFrame("Slider",nil,parent)
-    bar:SetOrientation("VERTICAL"); bar:SetWidth(12)
-    bar:SetValueStep(1); bar:SetObeyStepOnDrag(true)
-    bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-    P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
-    -- Programmatic range/value syncs must not scroll the view.
-    bar:SetScript("OnValueChanged",function(_,value) if not view.syncing then view:SetVerticalScroll(value) end end)
-    bar:Hide(); view.scrollbar=bar
-    view:SetScript("OnMouseWheel",function(self,delta)
-        local offset=math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-32*delta))
-        self:SetVerticalScroll(offset)
-        view.syncing=true; bar:SetValue(offset); view.syncing=false
-    end)
-    return view,content
-end
-
-local function arrangeScroll(view,content,width,viewHeight,bodyHeight)
-    content:SetSize(width,bodyHeight)
-    view:SetSize(width,viewHeight)
-    local limit=math.max(0,bodyHeight-viewHeight)
-    view:EnableMouseWheel(limit>0)
-    view:SetVerticalScroll(math.min(view:GetVerticalScroll(),limit))
-    local bar=view.scrollbar
-    bar:SetShown(limit>0)
-    if limit>0 then
-        bar:ClearAllPoints(); bar:SetPoint("TOPRIGHT",view,"TOPRIGHT",-6,0); bar:SetHeight(viewHeight)
-        bar:GetThumbTexture():SetSize(6,math.max(12,math.floor(viewHeight*viewHeight/bodyHeight)))
-    end
-    view.syncing=true
-    -- Whole-number range: the bar steps by 1, so a fractional end would be out of reach of a drag.
-    bar:SetMinMaxValues(0,math.ceil(limit)); bar:SetValue(view:GetVerticalScroll())
-    view.syncing=false
-end
-
-local function paintSwatch(button)
-    local checked=not not button:GetChecked()
-    button.mark:SetShown(checked)
-    button.ring:SetShown(checked or button.hovered==true)
-    button.ring:SetVertexColor(unpack(checked and C.text or C.muted))
-end
-
--- Achievement fact for a Settings action; the engine is optional and never breaks the handler.
-local function report(kind)
-    local engine=P.Achievements
-    if engine then pcall(function() engine.report({kind=kind,region=P.manual.region}) end) end
-end
-
-local swatchHitSize,swatchGap=30,8
-local function interfaceSwatch(parent,preset)
-    local button=CreateFrame("CheckButton",nil,parent)
-    button:SetSize(swatchHitSize,swatchHitSize)
-    local circle=CreateFrame("Frame",nil,button)
-    circle:SetSize(20,20); circle:SetPoint("CENTER")
-    local fill=P.Material(circle,"RoundFill")
-    fill:SetVertexColor(unpack(preset.swatch))
-    button.ring=P.Material(circle,"RoundEdge",nil,"ARTWORK")
-    -- Outside the circle, so a pale swatch cannot swallow the ring.
-    button.ring:ClearAllPoints(); button.ring:SetSize(26,26); button.ring:SetPoint("CENTER")
-    button.mark=P.Glyph(circle,"online",12,preset.swatchInk)
-    button.mark:SetPoint("CENTER")
-    button:SetScript("OnClick",function(self)
-        local before=P.db.interfaceColor
-        P.SetInterfaceColor(preset.id)
-        self:SetChecked(true)
-        if P.db.interfaceColor~=before then report("palette") end
-    end)
-    P.BindButtonFeedback(button,paintSwatch)
-    P.Tooltip(button,L(preset.label))
-    button:HookScript("OnHide",P.HideTooltip)
-    P.BindPalette(button,function(self,id)
-        self:SetChecked(id==preset.id)
-        paintSwatch(self)
-    end)
-    return button
-end
 
 function P.CreateSettings(window,S)
     local pane=CreateFrame("Frame",nil,window)
@@ -108,16 +23,8 @@ function P.CreateSettings(window,S)
         f:SetJustifyH("LEFT")
         return f
     end
-    local function slider(parent,enabled)
-        local control=CreateFrame("Slider",nil,parent)
-        control:SetSize(142,24); control:SetOrientation("HORIZONTAL")
-        local track=control:CreateTexture(nil,"BACKGROUND")
-        track:SetPoint("LEFT",0,0); track:SetPoint("RIGHT",0,0); track:SetHeight(3)
-        P.SetPaletteFill(track,enabled and C.controlTrack or C.line)
-        control:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-        local thumb=control:GetThumbTexture(); thumb:SetSize(10,16); P.SetPaletteTint(thumb,enabled and C.teal or C.disabled)
-        if not enabled then control:Disable() end
-        return control
+    local function toggleRow(...)
+        return K.toggleRow(function() pane:Arrange(pane:GetWidth()) end,...)
     end
 
     pane.header=P.PageHeader(pane,66)
@@ -156,104 +63,6 @@ function P.CreateSettings(window,S)
     local B=P.BlacklistBanner
     local function syncBannerButton()
         S.testBannerButton.label:SetText(L(B.testShown() and "Hide test banner" or "Test banner"))
-    end
-
-    local function toggleRow(parent,caption,description,unavailable,get,set,available,onChanged)
-        local control=CreateFrame("CheckButton",nil,parent)
-        local edge=P.Paint(control,C.line)
-        local surface=control:CreateTexture(nil,"BACKGROUND",nil,1)
-        surface:SetPoint("TOPLEFT",edge,"TOPLEFT",1,-1)
-        surface:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
-        P.SetPaletteFill(surface,C.raised)
-        control:SetScript("OnEnter",function(self)
-            if self:IsEnabled() then P.SetPaletteFill(surface,C.hover); self.hovered=true; P.PaintChoice(self) end
-        end)
-        local function clearHover() P.SetPaletteFill(surface,C.raised); control.hovered=false; P.PaintChoice(control) end
-        control:SetScript("OnLeave",clearHover)
-        control:SetScript("OnHide",clearHover)
-        local heading=label(caption,"body",C.text,control)
-        local help=label("","small",C.muted,control)
-        control.label=heading
-        P.Choice(control,"check")
-        local function sync(canToggle)
-            canToggle=canToggle==true
-            local on=canToggle and get()
-            control:SetChecked(on)
-            control.box:SetShown(canToggle)
-            P.SetChoice(control,on)
-            local detail
-            if canToggle then detail=description else detail=unavailable end
-            help:SetText(detail and L(detail) or "")
-            help:SetShown(detail~=nil)
-        end
-        control:SetScript("OnClick",function()
-            local before=get()
-            local changed=set(not before)
-            sync(changed)
-            pane:Arrange(pane:GetWidth())
-            local after=get()
-            if changed and before~=after and onChanged then onChanged(after) end
-        end)
-        control:SetEnabled(available)
-        sync(available)
-        return {control=control,heading=heading,help=help}
-    end
-
-    local function arrangeSlider(x,caption,control,percent,y,limit,maxWidth)
-        local gap,percentWidth=8,40
-        local sliderX=x+math.ceil(caption:GetUnboundedStringWidth())+gap
-        local sliderWidth=math.max(1,math.min(maxWidth or 240,limit-sliderX-percentWidth-gap))
-        position(caption,x,y)
-        caption:SetHeight(32); caption:SetJustifyV("MIDDLE")
-        position(control,sliderX,y+4); control:SetWidth(sliderWidth)
-        position(percent,sliderX+sliderWidth+gap,y)
-        percent:SetHeight(32); percent:SetJustifyV("MIDDLE")
-        percent:SetWidth(percentWidth); percent:SetJustifyH("RIGHT")
-        return sliderX+sliderWidth+gap+percentWidth
-    end
-
-    local function arrangeToggle(x,content,row,y,layout)
-        layout=layout or defaultRow
-        local textWidth=content-54
-        row.heading:SetWidth(textWidth); row.heading:SetWordWrap(true)
-        row.help:SetWidth(textWidth); row.help:SetWordWrap(true)
-        local headingHeight=math.ceil(row.heading:GetStringHeight())
-        local hasHelp=row.help:IsShown()
-        local helpOffset=headingHeight+layout.lineGap
-        local textHeight=hasHelp and helpOffset+math.ceil(row.help:GetStringHeight()) or headingHeight
-        local minHeight=hasHelp and layout.minHeight or layout.singleLineHeight or layout.minHeight
-        local height=math.max(minHeight,textHeight+2*layout.padding)
-        local headingY=(layout.center or not hasHelp) and math.floor((height-textHeight)/2) or layout.padding
-        position(row.control,x,y); row.control:SetSize(content,height)
-        -- Floor removes the half-unit offset of odd-height rows; the box border is in its .tga, so it cannot vanish.
-        row.control.box:ClearAllPoints()
-        row.control.box:SetPoint("TOPRIGHT",row.control,"TOPRIGHT",-14,-math.floor((height-row.control.box:GetHeight())/2))
-        position(row.heading,14,headingY)
-        position(row.help,14,headingY+helpOffset)
-        return y+height
-    end
-
-    -- Volume slider with its % label (control.percent) for one sound channel.
-    local function soundSlider(parent,channel,available)
-        local control=slider(parent,available)
-        control:SetMinMaxValues(0,100)
-        control:SetValueStep(1); control:SetObeyStepOnDrag(true)
-        control:SetValue(channel.volume())
-        control.percent=label(channel.volume().."%","body",C.body,parent)
-        control:SetScript("OnValueChanged",function(_,value)
-            control.percent:SetText(channel.setVolume(value).."%")
-        end)
-        return control
-    end
-
-    -- Flat Test sound button; earns the testSound fact only when the sound played.
-    local function testSoundButton(parent,channel,available)
-        local button=P.Button(parent,L("Test sound"),1,32,function()
-            if channel.preview() then report("testSound") end
-        end)
-        P.RoundButton(button)
-        P.SetEnabled(button,available)
-        return button
     end
 
     local function buildAlerts()

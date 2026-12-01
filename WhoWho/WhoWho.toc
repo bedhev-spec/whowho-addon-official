@@ -12,6 +12,7 @@ RosterModel.lua
 RosterRows.lua
 RosterFilters.lua
 BlacklistBanner.lua
+SettingsControls.lua
 Settings.lua
 CharacterName.lua
 AchievementCatalog.lua
