@@ -210,7 +210,7 @@ for _,fr in ipairs({false,true}) do
             check(metaSize==14 and got[1]==want[1] and got[2]==want[2] and got[3]==want[3] and got[4]==want[4],
                 case[1]..(fr and " FR" or " EN")..": the meta line is body size in the body colour")
             local _,captionSize=assert(c.field(c.p.L("Last 3 Encounters"))):GetFont()
-            check(captionSize==13,case[1]..(fr and " FR" or " EN")..": the history caption is small (13)")
+            check(captionSize==12,case[1]..(fr and " FR" or " EN")..": the history caption is the 12 px column role")
             local _,left=copy:GetPoint()
             check(left==math.ceil(name:GetUnboundedStringWidth())+6,case[1]..(fr and " FR" or " EN")..": Copy sits 6 px after the name")
         end
@@ -291,12 +291,15 @@ do
         "the end column is right-aligned 12 px inside the edge")
 end
 
--- Pinned constants: chip border color and the roster Copy icon size.
+-- Pinned constants: chip border color, the caption style and the roster Copy icon size.
 do
     local c=world({"First Person"},{100})
     c.open()
     local border=c.p.colors.chipBorder
     check(border[1]==0x4A/255 and border[2]==0x55/255 and border[3]==0x59/255 and border[4]==1,"the chip border is 4A5559")
+    assert(c.pane:Refresh(1))
+    local caption=assert(c.field("Last 3 Encounters"))
+    check(caption.fontStyle[1]==c.p.media.."NotoSans-SemiBold.ttf" and caption.fontStyle[2]==12 and caption.textColor[1]==c.p.colors.muted[1],"the history caption is 12 SemiBold muted")
     local roster=c.p.Shell.rows[1].copyButton
     check(roster:GetWidth()==34 and roster.icon:GetWidth()==22,"the roster Copy button keeps its 34 px button and 22 px icon")
 end

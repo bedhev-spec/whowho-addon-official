@@ -102,6 +102,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
             check(top(button)<top(S.editButton) and left(button)+24<=25+width,tag.." check button sits on the name line, inside the pane")
             -- Note: caption, count only with a note, box to the footer.
             check(d.noteLabel:GetText()==p.L("Note"),tag.." note caption")
+            check(d.noteLabel.fontStyle[1]==p.media.."NotoSans-SemiBold.ttf" and d.noteLabel.fontStyle[2]==12 and d.noteLabel.textColor[1]==p.colors.muted[1],tag.." note caption is 12 SemiBold muted")
             local boxTop=top(d.noteLabel)+math.ceil(d.noteLabel:GetStringHeight())
             if hasNote then
                 check(d.noteCount:IsShown() and d.noteCount:GetText()==p.CharacterName.CountScalars(record.note).." / 256",tag.." note count "..tostring(d.noteCount:GetText()))
@@ -163,6 +164,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(select(2,dotsIn(d.leaders,0,pane))==math.huge,locale.." Blacklist draws no row rule without a sighting")
         for _,record in ipairs(A.records) do if record.fullName=="Villain Kin" then record.note="A short note" end end
         S.Select(S.selected)
+        check(d.noteLabel.fontStyle[1]==p.media.."NotoSans-SemiBold.ttf" and d.noteLabel.fontStyle[2]==12 and d.noteLabel.textColor[1]==p.colors.muted[1],locale.." Blacklist note caption is 12 SemiBold muted")
         check(not S.addNote:IsShown() and not d.emptyNote:IsShown() and d.noteLabel:GetText()==p.L("Personal note") and d.noteView:IsShown() and top(d.noteEdge)+d.noteEdge:GetHeight()<=pane-12 and not d.noteCount:IsShown(),locale.." Blacklist note has a caption above a box that stays inside the pane")
         -- Personal reasons are chips like the Encounters detail: 18 px, muted text, wrapping, one per reason, text view hidden.
         local ids={"griefing","sabotage","ninja_looting","camping","harassment","fraud","spam","other"}

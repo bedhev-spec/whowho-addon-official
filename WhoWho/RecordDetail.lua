@@ -337,7 +337,7 @@ function R.Create(w,ctx)
     end
     d.role=P.Label(details,"","body",C.body); d.role:SetHeight(24); d.role:SetPoint("LEFT",d.meta,"RIGHT",32,0); d.role:SetJustifyH("LEFT")
     d.icon=P.RoleIcon(details,d.role,18,4)
-    d.reasonLabel=placeLabel(details,"Reasons",25,0,"small",C.muted)
+    d.reasonLabel=placeLabel(details,"Reasons",25,0,"column",C.muted)
     d.reasonView,d.reasons=readable(details,"body",C.body)
     d.noteView,d.note=readable(details,"body",C.body)
     do
@@ -362,7 +362,7 @@ function R.Create(w,ctx)
     d.attemptHover=CreateFrame("Frame",nil,details); d.attemptHover:EnableMouse(true); d.attemptHover:Hide()
     d.attemptHover:SetScript("OnEnter",function(self) if self.checkHint and not rosterPointerBlocked() then P.ShowTooltip(self,self.checkHint) end end)
     d.attemptHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
-    d.noteLabel=placeLabel(details,"Personal note",25,-336,"small",C.muted)
+    d.noteLabel=placeLabel(details,"Personal note",25,-336,"column",C.muted)
     d.rule1=P.Rule(details,25,160,25); d.rule2=P.Rule(details,25,319,25)
     -- Friends detail: solid row rules (one run per line), note count and the empty-note box.
     d.leaders=P.Dashes(details,math.huge,0,C.rowRule); d.reasonChips=P.ChipFlow(details); d.boxDashes=P.Dashes(details,4,3,C.line)
