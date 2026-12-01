@@ -2,11 +2,12 @@
 local root=arg[1] or "."; local H=dofile(root.."/tests/addon/harness.lua")
 -- Only the first-run achievement banner may use timers (3 s hold, 0.5 s gap or poll); anything else is recorded and fails the spec.
 local badTimers={}
-local function bannerTimers()
-    return {NewTimer=function(delay)
+local function bannerTimers(old)
+    -- Keep the harness poison for every other member (After, NewTicker).
+    return setmetatable({NewTimer=function(delay)
         if delay~=3 and delay~=.5 then badTimers[#badTimers+1]=delay; error("unexpected timer "..tostring(delay)) end
         return {Cancel=function() end}
-    end}
+    end}, getmetatable(old))
 end
 local function seed(count)
     local p,s=H.fresh(root,nil,nil,{region=3,time=100}); s:event("ADDON_LOADED","WhoWho")
@@ -22,7 +23,7 @@ local function setup(db,clock,prefs)
     local p,s,e=H.fresh(root,prefs,nil,config)
     local t={group=0,guild=0,members=0,recent=0,order={},rows={},allies={},units={}}
     e.InCombatLockdown=function() return false end
-    e.C_Timer=bannerTimers()
+    e.C_Timer=bannerTimers(e.C_Timer)
     e.C_Secrets={ShouldUnitIdentityBeSecret=function() return false end}
     e.IsInRaid=function() return false end
     e.GetNumSubgroupMembers=function() t.group=t.group+1; if t.group==1 then t.order[#t.order+1]="group" end; return t.unitCount or 0 end

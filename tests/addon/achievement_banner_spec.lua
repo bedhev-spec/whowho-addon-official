@@ -372,6 +372,86 @@ do
     check(r.title()=="Thanks for Sticking Around" and r.live()==1,"the banner shows anyway")
 end
 
+-- Notice waiter lifetime: a notice that waited out combat, shows, and closes leaves nothing waiting.
+do
+    local r=login{prefs={scale=1,minimapAngle=100},combat=true}
+    local notice
+    r.enter()
+    check(r.e.WhowhoPreviewNewLookNotice==nil and r.p.NewLookNotice.waiting()==true,"combat at login: the notice waits")
+    r.combat=false
+    r.s:event("PLAYER_REGEN_ENABLED")
+    notice=r.e.WhowhoPreviewNewLookNotice
+    check(notice and notice:IsShown() and r.title()==nil and r.p.NewLookNotice.waiting()==true,"the notice shows after combat, the banner waits")
+    notice:Hide()
+    check(r.p.NewLookNotice.waiting()==false,"a closed notice that waited is not waiting")
+    r.advance(.5)
+    check(r.title()=="Thanks for Sticking Around" and r.live()==1,"the banner follows with one timer")
+end
+
+-- The banner may see the end of combat before the notice does: it must still wait for the notice.
+do
+    local r=login{prefs={scale=1,minimapAngle=100},combat=true}
+    r.enter()
+    r.combat=false
+    local banner
+    for _,n in ipairs(r.s.nodes) do
+        if n.events.PLAYER_LEAVING_WORLD and n.events.PLAYER_REGEN_ENABLED then banner=n end
+    end
+    check(banner~=nil,"the banner listens")
+    banner.scripts.OnEvent(banner,"PLAYER_REGEN_ENABLED")
+    check(r.e.WhowhoPreviewNewLookNotice==nil and r.title()==nil and r.announced(THANKS)==false,"banner handler first: nothing over the pending notice")
+    r.s:event("PLAYER_REGEN_ENABLED")
+
+    local notice=r.e.WhowhoPreviewNewLookNotice
+    check(notice and notice:IsShown() and r.title()==nil and r.announced(THANKS)==false,"the notice shows, still no banner over it")
+    notice:Hide()
+    r.advance(.5)
+    check(r.title()=="Thanks for Sticking Around","the banner shows once the notice is closed")
+end
+
+-- PLAYER_REGEN_ENABLED cannot be registered (throws, or returns false): nothing waits for it forever.
+for _,mode in ipairs({"throws","false"}) do
+    local r=login{prefs={scale=1,minimapAngle=100},combat=true,env=function(e)
+        local create=e.CreateFrame
+        e.CreateFrame=function(...)
+            local f=create(...)
+            local register=f.RegisterEvent
+            f.RegisterEvent=function(self,event)
+                if event=="PLAYER_REGEN_ENABLED" then
+                    if mode=="throws" then error("cannot register") end
+                    return false
+                end
+                return register(self,event)
+            end
+            return f
+        end
+    end}
+    check(r.p.NewLookNotice.waiting()==false,"no registered waiter ("..mode.."): the notice is not waiting")
+    r.enter()
+    check(r.title()==nil and r.live()==1,"no registered waiter ("..mode.."): banner held behind one poll timer")
+    r.advance(10)
+    check(r.title()==nil and r.live()==1,"still one poll timer ("..mode..")")
+    r.combat=false
+    r.advance(.5)
+    check(r.title()=="Thanks for Sticking Around","the poll ends the combat hold ("..mode..")")
+end
+
+-- A poll that cannot be armed leaves nothing stuck: banners show once timers work and the notice is closed.
+do
+    local r=login{prefs={scale=1,minimapAngle=100},noTimer=true}
+    r.enter()
+    check(r.title()==nil and r.announced(THANKS)==false,"noTimer: nothing shows behind the notice")
+    r.e.C_Timer={NewTimer=function(delay,cb)
+        local t={due=r.now+delay,cb=cb,delay=delay}
+        function t:Cancel() self.cancelled=true end
+        r.timers[#r.timers+1]=t
+        return t
+    end}
+    r.e.WhowhoPreviewNewLookNotice:Hide()
+    r.p.AchievementBanner.enqueue(BANNER)
+    check(r.title()=="Thanks for Sticking Around","an unarmed poll leaves the banner free to show")
+end
+
 -- Reload: a shown banner never replays; an unshown one shows once.
 do
     local r=login{prefs=seen()}

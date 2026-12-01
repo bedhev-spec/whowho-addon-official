@@ -10,11 +10,12 @@ local function friend(name,source,hint,guid,region)
 end
 -- Only the first-run achievement banner may use timers (3 s hold, 0.5 s gap or poll); anything else is recorded and fails the spec.
 local badTimers={}
-local function bannerTimers()
-    return {NewTimer=function(delay)
+local function bannerTimers(old)
+    -- Keep the harness poison for every other member (After, NewTicker).
+    return setmetatable({NewTimer=function(delay)
         if delay~=3 and delay~=.5 then badTimers[#badTimers+1]=delay; error("unexpected timer "..tostring(delay)) end
         return {Cancel=function() end}
-    end}
+    end}, getmetatable(old))
 end
 local guild=friend("Guild North","Guild",5,"g")
 local recent=friend("Recent North","Recent Allies",true,"r")
@@ -41,7 +42,7 @@ local function setup(preferences)
     local p,s,e=H.fresh(root,preferences,nil,config)
     local state={guildReady=false,recentReady=false,guildCalls=0,memberReads=0,recentCalls=0,rows={},allies={}}
     e.InCombatLockdown=function() return false end
-    e.C_Timer=bannerTimers()
+    e.C_Timer=bannerTimers(e.C_Timer)
     e.C_Club={GetGuildClubId=function() return 5 end,AreMembersReady=function() return state.guildReady end,
         GetClubMembers=function() state.guildCalls=state.guildCalls+1; local ids={}; for i in ipairs(state.rows) do ids[i]=i end; return ids end,
         GetMemberInfo=function(_,id) state.memberReads=state.memberReads+1; return state.rows[id] end}
