@@ -89,7 +89,7 @@ do
     check(f.EnableMouseArgs and f.EnableMouseArgs[1]==false and f.SetMovableArgs==nil,"click-through and fixed")
     check(f.caption:GetText()=="Achievement earned","caption")
     check(f.medallion.texture=="Interface\\AddOns\\WhoWho\\Media\\Achievement-general-thank-you.tga","medallion art from the catalog path")
-    check(f.width==340 and f.medallion.width==52 and f.medallion.height==52,"340 wide with a 52 px medallion")
+    check(f.width==400 and f.medallion.width==68 and f.medallion.height==68,"400 wide with a 68 px medallion")
     local point,anchor,relative,x,y=f:GetPoint()
     check(point=="TOP" and anchor==r.e.UIParent and relative=="TOP" and x==0 and y==-96,"top center, 12% of the screen height down")
 end
@@ -516,6 +516,92 @@ do
     r.advance(40)
     r.report("palette")
     check(r.title()=="True Colors","an idle queue still shows the unlock when the hook fails")
+end
+
+-- Plaque identity: round gold-rimmed fill, warm field, text roles with fixed slots.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    local f,C=r.frame(),r.p.colors
+    local function same(a,b) for i=1,#b do if math.abs(a[i]-b[i])>1e-9 then return false end end return #a==#b end
+    check(f.fill.texture:find("LedgerRoundFill.tga",1,true) and f.rim.texture:find("LedgerRoundEdge.tga",1,true) and f.rimInner.texture:find("LedgerRoundEdge.tga",1,true),"round fill and edge, not the Blacklist chamfer")
+    check(f.fill.sliceMargins[1]==32 and f.rim.sliceMargins[4]==32 and f.rimInner.sliceMargins[2]==32,"nine-slice margin 32")
+    check(same(f.fill.vertexColor,{C.rewardField[1],C.rewardField[2],C.rewardField[3],.95}),"warm field at 95 %")
+    check(same(f.rim.vertexColor,C.reward) and same(f.rimInner.vertexColor,{C.reward[1],C.reward[2],C.reward[3],.35}),"gold outer rim, inner rim at 35 %")
+    check(f.rimInner.points[1][4]==4 and f.rimInner.points[1][5]==-4 and f.rimInner.points[2][4]==-4 and f.rimInner.points[2][5]==4,"inner rim inset 4 px")
+    check(same(C.reward,{224/255,176/255,96/255,1}) and same(C.rewardField,{23/255,20/255,15/255,1}),"reward tokens")
+    local m=f.medallion.points[1]
+    check(m[1]=="LEFT" and m[4]==14 and m[5]==0,"medallion 14 px from the left, centred")
+    check(f.caption.width==280 and f.caption.height==16 and f.caption.SetWordWrapArgs[1]==false and same(f.caption.textColor,C.reward),"caption: fixed 16 px slot, one line, gold")
+    check(select(2,f.caption:GetFont())==12 and f.caption.points[1][4]==96 and f.caption.points[1][5]==-14,"caption: 12 px at (96,-14)")
+    check(f.title.width==280 and f.title.height==26 and f.title.SetWordWrapArgs[1]==false and select(2,f.title:GetFont())==20 and same(f.title.textColor,C.text),"title: fixed 26 px slot, no wrap, Gelasio 20")
+    check(f.title.points[1][2]==f.caption and f.title.points[1][3]=="BOTTOMLEFT" and f.title.points[1][5]==-2,"title 2 px under the caption")
+    check(f.rule.width==280 and f.rule.SetWordWrapArgs[1]==true and f.rule.SetMaxLinesArgs[1]==2 and f.rule.justifyV=="TOP" and same(f.rule.textColor,C.muted),"rule: wraps to 2 lines, muted")
+    check(select(2,f.rule:GetFont())==13 and f.rule.points[1][2]==f.title and f.rule.points[1][5]==-4,"rule: 13 px, 4 px under the title")
+    check(f.rule:GetText()=="Use WhoWho 1.0.","the rule line shows under the title")
+end
+
+-- Rule height: 1 line = 94, 2 lines = 112; a long or unreadable rule gets 2.
+do
+    local short,mid
+    for _,row in ipairs(login().p.AchievementCatalog.list) do
+        local n=#row.line
+        if n<=30 and not short then short=row.id end
+        if n>40 and n<=70 and not mid then mid=row.id end
+    end
+    check(short and mid,"catalog has short and medium rule lines")
+    local function heightOf(id,lines)
+        local r=login{prefs=seen()}
+        r.enter()
+        r.advance(34)
+        local f=r.frame()
+        if lines~=nil then f.rule.GetNumLines=lines end
+        r.p.AchievementBanner.enqueue(id)
+        return f.height,f.rule:GetText()
+    end
+    check(heightOf(short)==94,"one rule line: 94 tall")
+    check(heightOf(mid)==112,"two rule lines: 112 tall")
+    check(heightOf(short,function() return 1 end)==94,"native line count 1: 94")
+    check(heightOf(short,function() return 2 end)==112,"native line count 2: 112")
+    check(heightOf(short,function() return 7 end)==112,"native line count clamps to 2")
+    check(heightOf(short,function() return 0 end)==94,"zero lines falls back to the measured height")
+    check(heightOf(short,function() return 0/0 end)==94,"NaN lines falls back to the measured height")
+    check(heightOf(short,function() error("no API") end)==94,"missing line count falls back to the measured height")
+    local r=login{prefs=seen()}
+    r.enter(); r.advance(34)
+    local f=r.frame()
+    f.rule.GetStringHeight=function() return 51 end
+    r.p.AchievementBanner.enqueue(short)
+    check(f.height==112,"three measured lines clamp to 2: 112 tall")
+    r.advance(33.5)
+    f.rule.GetNumLines=function() return nil end
+    f.rule.GetStringHeight=function() return 0 end
+    r.p.AchievementBanner.enqueue(mid)
+    check(f.height==112,"no usable measure assumes 2 lines")
+end
+
+-- Caption fix: after Show every label is cleared, then set again, so the client lays it out.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.advance(34)
+    local f=r.frame()
+    local log={}
+    local function wrap(node,name,tag)
+        local orig=node[name]
+        node[name]=function(self,v) log[#log+1]=tag..":"..tostring(v); return orig(self,v) end
+    end
+    wrap(f,"Show","Show")
+    for _,key in ipairs({"caption","title","rule"}) do wrap(f[key],"SetText",key) end
+    r.report("testBanner")
+    local function at(entry,from) for i=from or 1,#log do if log[i]==entry then return i end end end
+    local show=at("Show:nil")
+    check(show~=nil,"the banner is shown")
+    for _,key in ipairs({"caption","title","rule"}) do
+        local clear=at(key..":",show)
+        check(clear~=nil and at(key..":"..f[key]:GetText(),clear)~=nil,key.." is cleared then set again after Show")
+    end
+    check(f.caption:GetText()=="Achievement earned" and f.title:GetText()=="False Alarm","texts kept")
 end
 
 -- French.

@@ -10,8 +10,10 @@ local strata="TOOLTIP"
 -- gapSeconds: pause after a banner before the next one.
 local holdSeconds,gapSeconds,pollSeconds=3,30,.5
 local topFraction=.12
-local width,height,medallion,textLeft=340,96,52,92
-local margins={20,20,20,20}
+-- Plaque: 400 wide; the rule line takes 1 or 2 lines of 18 px, so the height is 94 or 112.
+local width,medallion,textLeft,textWidth,lineHeight=400,68,96,280,18
+local baseHeight=76
+local edge=32
 
 local pending,current,frame,events={}
 local soundDone,broken,regen={},false,true
@@ -37,26 +39,47 @@ local function schedule(delay,fn)
     return true
 end
 
+local function slice(texture)
+    texture:SetTextureSliceMargins(edge,edge,edge,edge)
+    return texture
+end
+
+-- Rounded gold plaque on a warm field: a reward, not the Blacklist warning look.
 local function build()
     local f=CreateFrame("Frame","WhowhoAchievementBanner",UIParent)
     f:Hide()
-    f:SetSize(width,height)
+    f:SetSize(width,baseHeight+2*lineHeight)
     f:SetFrameStrata(strata)
     f:EnableMouse(false)
-    f.interior=P.Material(f,"BannerInterior",margins)
-    P.TintMaterial(f.interior,C.teal)
-    P.Material(f,"RimThin",margins,"BORDER")
+    f.fill=slice(P.Material(f,"RoundFill",nil,"BACKGROUND"))
+    f.fill:SetVertexColor(C.rewardField[1],C.rewardField[2],C.rewardField[3],.95)
+    f.rim=slice(P.Material(f,"RoundEdge",nil,"BORDER"))
+    f.rim:SetVertexColor(unpack(C.reward))
+    f.rimInner=slice(f:CreateTexture(nil,"BORDER",nil,1))
+    f.rimInner:SetTexture(P.media.."LedgerRoundEdge.tga")
+    f.rimInner:SetPoint("TOPLEFT",f,"TOPLEFT",4,-4)
+    f.rimInner:SetPoint("BOTTOMRIGHT",f,"BOTTOMRIGHT",-4,4)
+    f.rimInner:SetVertexColor(C.reward[1],C.reward[2],C.reward[3],.35)
     f.medallion=f:CreateTexture(nil,"ARTWORK")
     f.medallion:SetSize(medallion,medallion)
-    f.medallion:SetPoint("LEFT",f,"LEFT",26,0)
-    f.caption=P.Label(f,"","meta",C.copper)
+    f.medallion:SetPoint("LEFT",f,"LEFT",14,0)
+    f.caption=P.Label(f,"","column",C.reward)
     f.title=P.Label(f,"","record",C.text)
     P.FontSize(f.title,20,"brand")
-    for _,label in ipairs({f.caption,f.title}) do
-        label:SetWidth(width-textLeft-24)
+    f.rule=P.Label(f,"","small",C.muted)
+    for _,label in ipairs({f.caption,f.title,f.rule}) do
+        label:SetWidth(textWidth)
         label:SetJustifyH("LEFT")
-        label:SetWordWrap(true)
+        label:SetWordWrap(false)
     end
+    f.caption:SetHeight(16)
+    f.title:SetHeight(26)
+    f.rule:SetWordWrap(true)
+    f.rule:SetMaxLines(2)
+    f.rule:SetJustifyV("TOP")
+    f.caption:SetPoint("TOPLEFT",f,"TOPLEFT",textLeft,-14)
+    f.title:SetPoint("TOPLEFT",f.caption,"BOTTOMLEFT",0,-2)
+    f.rule:SetPoint("TOPLEFT",f.title,"BOTTOMLEFT",0,-4)
     return f
 end
 
@@ -72,12 +95,28 @@ local function paint(row)
     frame.medallion:SetTexture(P.media.."Achievement-"..row.art:gsub("/","-")..".tga")
     frame.caption:SetText(P.L("Achievement earned"))
     frame.title:SetText(P.L(row.title))
-    local block=math.ceil(frame.caption:GetStringHeight())+4+math.ceil(frame.title:GetStringHeight())
-    frame.caption:ClearAllPoints()
-    frame.caption:SetPoint("TOPLEFT",frame,"TOPLEFT",textLeft,-math.max(8,(height-block)/2))
-    frame.title:ClearAllPoints()
-    frame.title:SetPoint("TOPLEFT",frame.caption,"BOTTOMLEFT",0,-4)
+    frame.rule:SetText(P.L(row.line or ""))
     place()
+end
+
+-- Rule lines (1 or 2) as laid out; 2 when the client gives no usable number.
+local function ruleLines(rule)
+    local ok,n=pcall(function() return rule:GetNumLines() end)
+    if not ok or type(n)~="number" or n~=n or n<1 or n==math.huge then
+        local tall
+        ok,tall=pcall(function() return rule:GetStringHeight() end)
+        n=ok and type(tall)=="number" and tall==tall and tall>0 and tall<math.huge and math.ceil(tall/lineHeight) or 2
+    end
+    return math.max(1,math.min(2,math.ceil(n)))
+end
+
+-- The client skips SetText with unchanged text and lays nothing out on a frame never shown: after Show, clear and re-set.
+local function settle()
+    for _,label in ipairs({frame.caption,frame.title,frame.rule}) do
+        local text=label:GetText()
+        if text then label:SetText(""); label:SetText(text) end
+    end
+    frame:SetHeight(baseHeight+lineHeight*ruleLines(frame.rule))
 end
 
 local function release()
@@ -104,6 +143,7 @@ local function display(id,row)
     current=id
     paint(row)
     frame:Show()
+    settle()
     -- On screen: from here a reload never replays it.
     pcall(P.Achievements.markAnnounced,id)
     -- Once per banner: a banner pulled back and shown again stays silent.
