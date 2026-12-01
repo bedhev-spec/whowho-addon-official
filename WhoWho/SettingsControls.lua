@@ -214,7 +214,51 @@ local function testSoundButton(parent,channel,available)
     return button
 end
 
+-- Right-hand pane in the roster detail frame: raised fill, left edge. A section is a title, an optional
+-- meta line and label/value rows (small muted label, semibold value, solid rule), laid out by Arrange.
+local rowPad=6
+local function sidePane(parent)
+    local side=CreateFrame("Frame",nil,parent)
+    P.Paint(side,C.raised); P.PaneEdge(side,"LEFT")
+    side.sections={}
+    function side:Section(key,title,meta,captions)
+        local s=CreateFrame("Frame",nil,self)
+        s.title=label(title,"record",C.text,s)
+        if meta then s.meta=P.Label(s,meta,"meta",C.muted); s.meta:SetJustifyH("LEFT") end
+        s.rows={}
+        for i,caption in ipairs(captions or {}) do
+            local value=P.Label(s,"","action",C.text); value:SetJustifyH("RIGHT")
+            local rule=s:CreateTexture(nil,"BORDER")
+            rule:SetHeight(1); P.SetPaletteFill(rule,C.rowRule)
+            s.rows[i]={caption=label(caption,"small",C.muted,s),value=value,rule=rule}
+        end
+        self.sections[key]=s
+        return s
+    end
+    -- Sets s.bottom, the y under the last row, for content that follows.
+    function side:Arrange(width,height)
+        local inner=width-50
+        for _,s in pairs(self.sections) do
+            s:ClearAllPoints(); s:SetPoint("TOPLEFT"); s:SetSize(width,height)
+            s.title:SetWidth(inner); position(s.title,25,23)
+            local y=23+math.ceil(s.title:GetStringHeight())+8
+            if s.meta then
+                s.meta:SetWidth(inner); position(s.meta,25,y)
+                y=y+math.ceil(s.meta:GetStringHeight())+10
+            end
+            for _,row in ipairs(s.rows) do
+                row.caption:SetWidth(inner-60); position(row.caption,25,y+rowPad)
+                row.value:SetWidth(56); position(row.value,25+inner-56,y+rowPad)
+                row.rule:ClearAllPoints(); row.rule:SetPoint("TOPLEFT",s,"TOPLEFT",25,-(y+2*rowPad+20)); row.rule:SetWidth(inner)
+                y=y+2*rowPad+21
+            end
+            s.bottom=y
+        end
+    end
+    return side
+end
+
 P.SettingsControls={position=position,contentTop=contentTop,scrollPage=scrollPage,arrangeScroll=arrangeScroll,
     swatchHitSize=swatchHitSize,swatchGap=swatchGap,interfaceSwatch=interfaceSwatch,label=label,slider=slider,
     toggleRow=toggleRow,arrangeSlider=arrangeSlider,arrangeToggle=arrangeToggle,soundSlider=soundSlider,
-    testSoundButton=testSoundButton,report=report}
+    testSoundButton=testSoundButton,report=report,sidePane=sidePane}

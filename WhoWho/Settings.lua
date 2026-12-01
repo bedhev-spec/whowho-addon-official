@@ -2,7 +2,7 @@ local P=WhowhoPreview
 local C=P.colors
 local L=P.L
 local K=P.SettingsControls
-local position,contentTop,scrollPage,arrangeScroll=K.position,K.contentTop,K.scrollPage,K.arrangeScroll
+local position,contentTop,scrollPage,arrangeScroll,sidePane=K.position,K.contentTop,K.scrollPage,K.arrangeScroll,K.sidePane
 local swatchHitSize,swatchGap,interfaceSwatch,report=K.swatchHitSize,K.swatchGap,K.interfaceSwatch,K.report
 local slider,arrangeSlider,arrangeToggle,soundSlider,testSoundButton=K.slider,K.arrangeSlider,K.arrangeToggle,K.soundSlider,K.testSoundButton
 
@@ -38,6 +38,7 @@ function P.CreateSettings(window,S)
     title:SetHeight(36); title:SetJustifyV("MIDDLE")
     local tabRule=pane:CreateTexture(nil,"BORDER")
     tabRule:SetHeight(1); tabRule:SetColorTexture(unpack(C.line))
+    local onSelect -- set once the side pane exists
     local function selectPage(key)
         selected=key
         for _,tab in ipairs(tabs) do
@@ -49,6 +50,7 @@ function P.CreateSettings(window,S)
         end
         if key=="general" and pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
         if key=="alerts" and pane.RefreshAlerts then pane:RefreshAlerts() end
+        if onSelect then onSelect() end
     end
     for _,tab in ipairs(tabs) do
         local key,caption=unpack(tab)
@@ -210,6 +212,7 @@ function P.CreateSettings(window,S)
             syncBannerButton()
             if pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
             if pane.RefreshAlerts then pane:RefreshAlerts() end
+            pane:RefreshSummary()
         end)
         ui.colorsTitle=label("Colors","body",C.body,general)
         S.interfaceColorChoices={}
@@ -281,15 +284,52 @@ function P.CreateSettings(window,S)
 
     local alertsUi,friendsUi,generalUi=buildAlerts(),buildFriends(),buildGeneral()
 
+    -- Right-hand pane, as wide as the roster detail pane; none in compact.
+    local side=sidePane(pane)
+    local sideAlerts=side:Section("alerts","Alert preview")
+    local sideFriends=side:Section("friends","Friends",nil,P.RosterModel.presenceChoices)
+    -- Fixed extra examples under the live sample; the narrow layout keeps the single preview.
+    local alertSamples={alertsUi.sample,B.createPreview(sideAlerts,"Jaina Proudmoore","Spam / advertising",nil,"MAGE"),
+        B.createPreview(sideAlerts,"Rexxar","Harassment / toxicity",2,"HUNTER")}
+    local sideGeneral=side:Section("general","WhoWho",L("Version %s",P.version),{"Friends","Blacklist","Guild Blacklist"})
+    local pageCounts={"friend","blacklist","guildBlacklist"}
+    pane.side=side
+
+    -- Recounts the shown tab; the Friends and Blacklist totals are the page headers' own.
+    function pane:RefreshSummary()
+        if not side:IsVisible() then return end
+        if selected=="friends" then
+            local totals={}
+            for _,record in ipairs(S.records) do
+                if record.membership=="friend" then
+                    local _,caption=P.RosterModel.Presence(record)
+                    totals[caption]=(totals[caption] or 0)+1
+                end
+            end
+            for i,caption in ipairs(P.RosterModel.presenceChoices) do sideFriends.rows[i].value:SetText(tostring(totals[caption] or 0)) end
+        elseif selected=="general" then
+            for i,section in ipairs(pageCounts) do sideGeneral.rows[i].value:SetText(tostring(S.PageCount(section) or "—")) end
+        end
+    end
+
+    -- Shows the pane and the tab's section; the banner sample lives in the pane when there is one.
+    local function syncSide()
+        local on=S.DetailWidth()>0
+        side:SetShown(on)
+        for key,section in pairs(side.sections) do section:SetShown(key==selected) end
+        alertsUi.preview:SetShown(not on)
+        local parent=on and sideAlerts or alertsUi.preview
+        if alertsUi.sample:GetParent()~=parent then alertsUi.sample:SetParent(parent) end
+    end
+    onSelect=function() syncSide(); pane:RefreshSummary() end
+
     -- Re-reads the sample name, then re-sizes through the usual layout.
     function pane:RefreshAlerts()
         B.refreshPreview(alertsUi.sample)
         if self:GetWidth()>0 then self:Arrange(self:GetWidth()) end
     end
 
-    local function arrangeAlerts(ui,x,content,right,width,groupY,rowY,viewHeight)
-        local splitPreview=width>=780
-        if splitPreview then content=math.min(content,math.floor(width*.49)); right=x+content end
+    local function arrangeAlerts(ui,x,content,right,width,groupY,rowY,viewHeight,inPane)
         local alertStart=groupY-contentTop
         placeBand(ui.tooltipTitle,x,alertStart,content)
         local bannerY=arrangeToggle(x,content,ui.tooltipRow,rowY-contentTop)+24
@@ -321,19 +361,19 @@ function P.CreateSettings(window,S)
         position(S.achievementTestSoundButton,unlockEnd+8,unlockVolumeY)
         local audioBottom=unlockVolumeY+34
 
-        local previewX=splitPreview and right+20 or x
-        local previewY=splitPreview and alertStart or audioBottom+10
-        local previewWidth=math.max(1,splitPreview and width-previewX-x or content)
-        position(ui.preview,previewX,previewY)
+        if inPane then arrangeScroll(ui.view,ui.content,width,viewHeight,audioBottom+6); return end
+        local previewY=audioBottom+10
+        local previewWidth=math.max(1,content)
+        position(ui.preview,x,previewY)
         position(ui.previewTitle,12,8)
         ui.previewTitle:SetWidth(math.max(1,previewWidth-24))
         local sampleHeight=ui.sample:SizeForWidth(math.max(1,math.min(B.maxWidth,previewWidth-24)))
         local titleBottom=8+math.ceil(ui.previewTitle:GetStringHeight())
-        local previewHeight=math.max(splitPreview and 230 or 126,titleBottom+10+sampleHeight+12)
+        local previewHeight=math.max(126,titleBottom+10+sampleHeight+12)
         ui.preview:SetSize(previewWidth,previewHeight)
         local sampleTop=titleBottom+math.floor((previewHeight-titleBottom-sampleHeight)/2)
         ui.sample:ClearAllPoints(); ui.sample:SetPoint("TOP",ui.preview,"TOP",0,-sampleTop)
-        arrangeScroll(ui.view,ui.content,width,viewHeight,math.max(audioBottom,previewY+previewHeight)+6)
+        arrangeScroll(ui.view,ui.content,width,viewHeight,previewY+previewHeight+6)
     end
 
     local function arrangeFriends(ui,x,content,groupY,rowY)
@@ -342,7 +382,7 @@ function P.CreateSettings(window,S)
         for _,row in ipairs(ui.rows) do y=arrangeToggle(x,content,row,y)+4 end
     end
 
-    local function arrangeGeneral(ui,x,content,right,width,groupY,viewHeight)
+    local function arrangeGeneral(ui,x,content,right,width,groupY,viewHeight,inPane)
         local windowY=groupY-contentTop
         local layout=generalRow
         if content<450 then
@@ -377,14 +417,18 @@ function P.CreateSettings(window,S)
         placeBand(ui.muteTitle,x,muteY,content)
         local y=muteY+layout.titleGap
         for _,row in ipairs(ui.muteRows) do y=arrangeToggle(x,content,row,y,layout)+layout.rowGap end
-        position(ui.version,x,y+4); y=y+24
+        ui.version:SetShown(not inPane) -- the pane carries it
+        if not inPane then position(ui.version,x,y+4); y=y+24 end
         arrangeScroll(ui.view,ui.content,width,viewHeight,y-layout.rowGap+8)
     end
 
     function pane:Arrange(width)
         local x=24
-        local content=math.min(width-2*x,640)
+        local paneWidth=S.DetailWidth()
+        local column=width-paneWidth
+        local content=math.min(column-2*x,640)
         local right=x+content
+        syncSide()
         position(title,x,15)
         local tabX=x
         for _,tab in ipairs(tabs) do
@@ -392,13 +436,25 @@ function P.CreateSettings(window,S)
             position(button,tabX,71)
             tabX=tabX+button:GetWidth()+6
         end
-        position(tabRule,x,110); tabRule:SetWidth(width-2*x)
+        position(tabRule,x,110); tabRule:SetWidth(column-2*x)
 
         local groupY,rowY=135,165
         local viewHeight=math.max(1,self:GetHeight()-contentTop-6)
-        arrangeAlerts(alertsUi,x,content,right,width,groupY,rowY,viewHeight)
+        local inPane=paneWidth>0
+        arrangeAlerts(alertsUi,x,content,right,column,groupY,rowY,viewHeight,inPane)
         arrangeFriends(friendsUi,x,content,groupY,rowY)
-        arrangeGeneral(generalUi,x,content,right,width,groupY,viewHeight)
+        arrangeGeneral(generalUi,x,content,right,column,groupY,viewHeight,inPane)
+        if not inPane then return end
+        side:ClearAllPoints(); side:SetPoint("TOPRIGHT"); side:SetSize(paneWidth,self:GetHeight()); side:Arrange(paneWidth,self:GetHeight())
+        local inner=paneWidth-50
+        local y,bottom=sideAlerts.bottom+8,self:GetHeight()-12
+        for index,frame in ipairs(alertSamples) do
+            local height=frame:SizeForWidth(math.max(1,math.min(B.maxWidth,inner)))
+            frame:ClearAllPoints(); frame:SetPoint("TOPLEFT",sideAlerts,"TOPLEFT",25,-y)
+            -- Only the examples that fit below the title are shown; the live sample always is.
+            if index>1 then frame:SetShown(y+height<=bottom) end
+            y=y+height+10
+        end
     end
     return pane
 end

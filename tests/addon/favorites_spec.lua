@@ -12,7 +12,7 @@ for _,name in ipairs({"Bea North","Cal North","Dee North","Eff North","Fox North
 end
 local blacklist=assert(A.save(nil,"blacklist","Bad North","",nil,{"other"}))
 S.Refresh()
-assert(not S.favoriteBand:IsShown() and S.count:GetText()=="7 friends" and S.pager.label:GetText()=="1–6 of 7")
+assert(not S.favoriteBand:IsShown() and S.count:GetText()=="7 friends" and S.pager.label:GetText()=="1 of 2")
 S.searchBox:SetText("Zen North")
 local button=S.rows[1].favoriteButton
 local emptyU=S.rows[1].favoriteGlyph.texCoord[1]
@@ -23,7 +23,7 @@ assert(S.favoriteBand:IsShown() and S.favoriteBand.caption:GetText()=="Favorites
 S.searchBox:SetText("")
 assert(S.rows[1].record.id==zen.id and S.rows[2].record.id==ari.id and S.otherFriendsBand:IsShown())
 assert(S.otherFriendsBand.caption:GetText()=="Other friends" and S.otherFriendsBand.count:GetText()=="6")
-assert(S.count:GetText()=="7 friends" and S.pager.label:GetText()=="1–5 of 7")
+assert(S.count:GetText()=="7 friends" and S.pager.label:GetText()=="1 of 2")
 local _,_,firstY=S.rows[1]:GetPoint()
 local _,_,labelY=S.otherFriendsBand:GetPoint()
 local _,_,secondY=S.rows[2]:GetPoint()

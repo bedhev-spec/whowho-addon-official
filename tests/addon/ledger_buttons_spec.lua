@@ -64,7 +64,8 @@ for index,entry in ipairs(buttons) do
     local button,min=entry[1],entry[2]
     check(button.rounded=="primary" or button.rounded=="quiet","button "..index.." uses the flat skin")
     check(button.flatFill and #button.flatEdge==1 and not button.skin:IsShown(),"button "..index.." has a fill and one edge ring")
-    check(button:GetHeight()==32,"button "..index.." is 32 px high")
+    local pagerButton=button.iconOnly and button~=S.refreshButton
+    check(button:GetHeight()==(pagerButton and 24 or 32),"button "..index.." is "..(pagerButton and 24 or 32).." px high")
     check(button.scripts.OnClick~=nil,"button "..index.." is clickable")
     -- The caption plus 16 px on each side, never below the caller's minimum; the banner button also fits its other caption.
     -- Refresh rosters is a 32 px square icon button.
@@ -77,7 +78,7 @@ for index,entry in ipairs(buttons) do
         end
         label:SetText(current)
         check(button:GetWidth()==math.max(140,math.ceil(widest)+32),"banner button fits its wider caption")
-    elseif button.iconOnly then check(button:GetWidth()==32 and button.icon and not button.label:IsShown(),"button "..index.." is a 32 px square icon button")
+    elseif button.iconOnly then check(button:GetWidth()==24 and button.icon and not button.label:IsShown(),"button "..index.." is a 24 px square icon button")
     else check(button:GetWidth()==fitWidth(button,min),"button "..index.." is label + 32 wide (min "..min.."), got "..button:GetWidth()) end
     -- Rounded art: a white fill below a white edge ring, both sliced at 5 px and covering the button.
     local fill,ring=button.flatFill,button.flatEdge[1]
@@ -305,12 +306,12 @@ do
     FS.deleteCancel:Click()
     FS.SetSection("encounters")
     local fprev,fnext=frNamed(fp.L("Previous")),frNamed(fp.L("Next"))
-    check(fprev.label:GetText()=="Précédent" and not fprev.label:IsShown() and fprev:GetWidth()==32 and fprev:GetHeight()==32
-        and fnext:GetWidth()==32 and fnext:GetHeight()==32,"French pager buttons stay 32 px squares")
+    check(fprev.label:GetText()=="Précédent" and not fprev.label:IsShown() and fprev:GetWidth()==24 and fprev:GetHeight()==24
+        and fnext:GetWidth()==24 and fnext:GetHeight()==24,"French pager buttons stay 24 px squares")
     check(fprev.icon and fnext.icon and not fprev:IsEnabled(),"French pager buttons keep their chevrons and Previous starts disabled")
 end
 
--- Encounters pager: the list leaves the footer gap above the 32 px Previous and Next buttons.
+-- Encounters pager: the list leaves the footer gap above the 24 px Previous and Next buttons.
 do
     local c=dofile(root.."/tests/addon/encounter_support.lua")(root).world(
         {"Aria Stone","Bram Stone","Cora Stone","Dara Stone","Eli Stone","Fay Stone","Gus Stone","Hana Stone","Ivo Stone"},
@@ -318,9 +319,9 @@ do
     local pane=c.open()
     pane:SetSize(1040,574); pane:Arrange(1040)
     local prev=c.button(c.p.L("Previous"))
-    check(prev:GetHeight()==32,"pager buttons are 32 px high")
-    -- 574 - 16 - 32 - 8 - 150 = 368 px of rows, 50 px each.
-    check(#c.rows()==7,"encounter page holds 7 rows above the 32 px pager, got "..#c.rows())
+    check(prev:GetHeight()==24,"pager buttons are 24 px high")
+    -- 574 - 16 - 24 - 8 - 150 = 376 px of rows, 50 px each.
+    check(#c.rows()==7,"encounter page holds 7 rows above the 24 px pager, got "..#c.rows())
 end
 
 -- The selected filter tab label is copperHover.

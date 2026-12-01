@@ -180,7 +180,7 @@ for _,french in ipairs({false,true}) do
         tag.."the Favorites band counts its friends")
     check(other:IsShown() and other.caption:GetText()==p.L("Other friends") and other.count:GetText()=="13",tag.."the Other friends band counts the rest")
     check(first.caption.SetWordWrapArgs[1]==false and other.caption.SetWordWrapArgs[1]==false,tag.."band captions do not wrap beside a count")
-    check(S.pageSize==5 and S.pager.label:GetText()==(french and "1–5 sur 14" or "1–5 of 14"),
+    check(S.pageSize==5 and S.pager.label:GetText()==(french and "1 sur 3" or "1 of 3"),
         tag.."with a favorites band the page holds one row fewer: "..S.pager.label:GetText())
     check(first:GetWidth()==S.rows[1]:GetWidth() and first.points[1][2]==18,tag.."a band is as wide as the rows")
     check((p.L("Other friends")~="Other friends")==french,tag.."the Other friends caption is localized")
@@ -196,31 +196,31 @@ do
     check(not S.favoriteBand:IsShown() and not S.otherFriendsBand:IsShown(),"no favorites, no bands")
 end
 
--- Pager under the roster lists: "1 of 3", buttons page, the wheel keeps it in step.
+-- Pager under the roster lists: the page holding the first shown row; buttons page, the wheel keeps it in step.
 for _,french in ipairs({false,true}) do
     local tag=french and "FR " or "EN "
     local p,s,_,S,A=start({1280,800},french)
     friends(A,names14)
     S.Refresh()
     local pager=S.pager
-    local function rng(a,b) return (french and "%d–%d sur 14" or "%d–%d of 14"):format(a,b) end
-    check(S.pageSize==6 and pager.label:GetText()==rng(1,6) and pager.prev:IsShown() and pager.next:IsShown(),
-        tag.."14 friends at 6 rows read the range 1–6 of 14: "..pager.label:GetText())
+    local function pg(n) return (french and "%d sur 3" or "%d of 3"):format(n) end
+    check(S.pageSize==6 and pager.label:GetText()==pg(1) and pager.prev:IsShown() and pager.next:IsShown(),
+        tag.."14 friends at 6 rows read page 1 of 3: "..pager.label:GetText())
     check(not pager.prev:IsEnabled() and pager.next:IsEnabled(),tag.."page 1 disables Previous only")
     check(pager.next.points[1][2]+pager.next:GetWidth()==S.list:GetWidth()-24,tag.."the pager ends 24 px from the right edge")
     pager.next:Click()
-    check(S.offset==6 and S.rows[1].record==S.filtered[7] and pager.label:GetText()==rng(7,12),tag.."Next shows the second page")
+    check(S.offset==6 and S.rows[1].record==S.filtered[7] and pager.label:GetText()==pg(2),tag.."Next shows page 2")
     pager.next:Click()
-    check(S.offset==8 and pager.label:GetText()==rng(9,14) and not pager.next:IsEnabled() and pager.prev:IsEnabled(),
+    check(S.offset==8 and pager.label:GetText()==pg(3) and not pager.next:IsEnabled() and pager.prev:IsEnabled(),
         tag.."Next stops on the last page, whose offset shows the final row")
     s:fire(S.list,"OnMouseWheel",1)
-    check(S.offset==7 and pager.label:GetText()==rng(8,13),tag.."the wheel moves the range back one row")
+    check(S.offset==7 and pager.label:GetText()==pg(2),tag.."one wheel row back leaves the last page")
     s:fire(S.list,"OnMouseWheel",-1)
-    check(S.offset==8 and pager.label:GetText()==rng(9,14),tag.."and forward, ending at the total")
+    check(S.offset==8 and pager.label:GetText()==pg(3),tag.."and forward reads the last page again")
     pager.prev:Click()
-    check(S.offset==2 and pager.label:GetText()==rng(3,8),tag.."Previous goes back one page from the shown offset")
+    check(S.offset==6 and pager.label:GetText()==pg(2),tag.."Previous from the last page (3) goes to page 2")
 end
--- Previous and Next step from the shown offset, which the wheel leaves between pages.
+-- Previous and Next step by the shown page, which the wheel leaves between page starts.
 do
     local _,s,_,S,A=start({1280,800})
     local names={}
@@ -230,24 +230,53 @@ do
     local pager=S.pager
     check(not pager.prev:IsEnabled() and pager.next:IsEnabled(),"offset 0 disables Previous only")
     s:fire(S.list,"OnMouseWheel",-1)
-    check(S.offset==1 and pager.label:GetText()=="2–7 of 15" and pager.prev:IsEnabled(),"after one wheel step Previous is enabled")
+    check(S.offset==1 and pager.label:GetText()=="1 of 3" and pager.prev:IsEnabled(),"after one wheel step Previous is enabled and the page holds")
     pager.prev:Click()
-    check(S.offset==0 and pager.label:GetText()=="1–6 of 15","and goes back to the top")
+    check(S.offset==0 and pager.label:GetText()=="1 of 3","and goes back to the top")
     pager.next:Click(); pager.next:Click()
-    check(S.offset==9 and pager.label:GetText()=="10–15 of 15" and not pager.next:IsEnabled(),"Next ends at the total")
+    check(S.offset==9 and pager.label:GetText()=="3 of 3" and not pager.next:IsEnabled(),"Next ends at the total")
     for _=1,6 do s:fire(S.list,"OnMouseWheel",1) end
     check(S.offset==3 and pager.next:IsEnabled(),"the wheel leaves offset 3")
     pager.next:Click()
-    check(S.offset==9,"Next from offset 3 goes one page on, clamped to the end (min(3+6,9))")
+    check(S.offset==6 and pager.label:GetText()=="2 of 3","Next from offset 3 (page 1) goes to page 2")
+    pager.next:Click(); pager.prev:Click()
+    check(S.offset==6 and pager.label:GetText()=="2 of 3","Previous from the end returns by one page")
+    S.offset=6; S.Refresh()
+    check(pager.label:GetText()=="2 of 3","a middle offset reads the middle page")
+    S.offset=3; S.Refresh()
     pager.prev:Click()
-    check(S.offset==3 and pager.label:GetText()=="4–9 of 15","Previous from the end returns by one page")
-    pager.prev:Click()
-    check(S.offset==0,"Previous never goes below the top (max(0,3-6))")
+    check(S.offset==0 and pager.label:GetText()=="1 of 3","Previous from page 1 never goes below the top")
     check(select(3,pager.prev:GetPoint())==8 and select(3,pager.next:GetPoint())==8,"the pager sits 8 px above the bottom")
     S.scrim:Show(); pager.next:Click(); S.scrim:Hide()
     check(S.offset==0,"a blocked pager click does nothing")
 end
--- The label fits the widest range of the total, in both languages.
+-- Round trip 1 -> 2 -> 3 -> 2 -> 1, a wheel row then Next, and a 45-friend last page, both languages.
+for _,french in ipairs({false,true}) do
+    local tag=french and "FR " or "EN "
+    local function pg(n,z) return (french and "%d sur %d" or "%d of %d"):format(n,z) end
+    local _,s,_,S,A=start({1280,800},french)
+    local names={}
+    for i=1,15 do names[i]=string.char(64+i).."ria North" end
+    friends(A,names)
+    S.Refresh()
+    local pager=S.pager
+    local trail={pager.label:GetText()}
+    for _,button in ipairs({pager.next,pager.next,pager.prev,pager.prev}) do button:Click(); trail[#trail+1]=pager.label:GetText() end
+    check(table.concat(trail,",")==table.concat({pg(1,3),pg(2,3),pg(3,3),pg(2,3),pg(1,3)},","),tag.."pages read 1,2,3,2,1: "..table.concat(trail,","))
+    s:fire(S.list,"OnMouseWheel",-1)
+    pager.next:Click()
+    check(S.offset==6 and pager.label:GetText()==pg(2,3),tag.."a wheel row then Next reads page 2")
+    local _,_,_,S2,A2=start({1280,800},french)
+    pager=S2.pager
+    local many={}
+    for i=1,45 do many[i]=string.char(65+(i-1)//26)..string.char(97+(i-1)%26).." North" end
+    friends(A2,many)
+    S2.offset=999; S2.Refresh()
+    check(pager.label:GetText()==pg(8,8),tag.."45 friends end on 8 of 8")
+    pager.prev:Click()
+    check(pager.label:GetText()==pg(7,8),tag.."Previous from the last page reads 7: "..pager.label:GetText())
+end
+-- The label fits two-digit pages, in both languages.
 for _,french in ipairs({false,true}) do
     local tag=french and "FR " or "EN "
     local _,_,_,S,A=start({1280,800},french)
@@ -257,10 +286,10 @@ for _,french in ipairs({false,true}) do
     S.offset=100; S.Refresh()
     local pager=S.pager
     local text=pager.label:GetText()
-    check(text==(french and "101–106 sur 120" or "101–106 of 120"),tag.."three-digit range: "..text)
+    check(text==(french and "17 sur 20" or "17 of 20"),tag.."page 17 of 20: "..text)
     check(pager.label:GetWidth()>=math.ceil(pager.label:GetStringWidth()),tag.."the label fits "..text.." ("..pager.label:GetWidth()..")")
     check(pager.next.points[1][2]+pager.next:GetWidth()==S.list:GetWidth()-24,tag.."the pager still ends 24 px from the right edge")
-    check(pager.prev.points[1][2]+32+pager.label:GetWidth()==pager.next.points[1][2],tag.."the grown label does not overlap Next")
+    check(pager.prev.points[1][2]+24+pager.label:GetWidth()==pager.next.points[1][2],tag.."the grown label does not overlap Next")
     S.offset=0; S.Refresh()
     check(pager.label:GetWidth()>=math.ceil(pager.label:GetStringWidth()),tag.."and the label fits at the top")
 end
@@ -273,9 +302,9 @@ do
     for i=1,14 do assert(A.save(nil,"blacklist","Villain"..string.char(64+i).." Kin","",nil,{"other"})) end
     S.Refresh()
     local pages=math.ceil(14/S.pageSize)
-    check(pages>1 and S.pager.label:GetText()=="1–"..S.pageSize.." of 14" and S.pager.next:IsShown(),"the Blacklist page pages too")
+    check(pages>1 and S.pager.label:GetText()=="1 of "..pages and S.pager.next:IsShown(),"the Blacklist page pages too")
     S.pager.next:Click()
-    check(S.offset==S.pageSize and S.pager.label:GetText()==(S.pageSize+1).."–"..math.min(2*S.pageSize,14).." of 14","and its Next button moves the rows")
+    check(S.offset==S.pageSize and S.pager.label:GetText()=="2 of "..pages,"and its Next button moves the rows")
 end
 
 -- The Status cell is a hit area: tooltip and selection, no hover fill; Unknown shows no box at rest.
@@ -289,15 +318,56 @@ do
     s:fire(hover,"OnEnter")
     check(e.GameTooltip:IsShown() and #hover.children==0 and not hover.hovered,"hovering shows the tooltip and paints nothing")
     check(row.hovered and same(row.background.color,p.colors.hover),"the row keeps its hover fill over the Status cell")
-    s:fire(hover,"OnLeave")
-    check(not e.GameTooltip:IsShown() and not row.hovered and same(row.background.color,p.colors.clear),"leaving the cell hides tooltip and fill")
+    -- Pointer leaves the row for good: the cell's leave clears tooltip and fill.
+    row.pointerOver=false; s:fire(hover,"OnLeave")
+    check(not e.GameTooltip:IsShown() and not row.hovered and same(row.background.color,p.colors.clear),"leaving the cell and the row hides tooltip and fill")
     s:fire(row,"OnEnter")
     check(row.hovered and same(row.background.color,p.colors.hover),"landing on the row repaints its fill")
-    -- Pointer jumps Status -> Copy: still inside the row rectangle, and the row itself gets no event.
-    row.pointerOver=true; s:fire(hover,"OnEnter"); s:fire(hover,"OnLeave"); row.pointerOver=false
-    check(not row.hovered and same(row.background.color,p.colors.clear),"Status, then another child of the row, leaves no stuck fill")
     s:fire(hover,"OnMouseDown","LeftButton"); hover:Click()
     check(S.selectedId==row.record.id,"a click on the Status cell selects the row")
+end
+
+-- Row hover = pointer anywhere in the row rectangle: child enter/leave never flashes it, only leaving the rectangle clears it.
+do
+    local p,s,e,S,A=start({1280,800})
+    friends(A,{"Ari North"})
+    S.Refresh()
+    local row=S.rows[1]
+    local copy,delete,status=row.copyButton,row.deleteButton,row.statusHover
+    local function filled(label,on)
+        check(row.hovered==on and same(row.background.color,on and p.colors.hover or p.colors.clear),label)
+    end
+    local function at(inside) row.pointerOver=inside end
+    -- Mute / Copy / Delete with gaps between them: the row's own OnEnter/OnLeave fire at the gaps.
+    at(true); s:fire(row,"OnEnter"); filled("row body: fill on",true)
+    s:fire(row,"OnLeave"); s:fire(copy,"OnEnter"); filled("row to Copy: fill stays",true)
+    s:fire(copy,"OnLeave"); filled("Copy leave, pointer still in the row: fill stays",true)
+    s:fire(row,"OnEnter"); filled("the gap: fill stays",true)
+    s:fire(row,"OnLeave"); s:fire(delete,"OnEnter"); filled("gap to Delete: fill stays",true)
+    at(false); s:fire(delete,"OnLeave"); filled("Delete leave, pointer outside: fill off",false)
+    -- Status -> Copy -> out leaves no stuck fill.
+    at(true); s:fire(row,"OnEnter"); s:fire(row,"OnLeave"); s:fire(status,"OnEnter"); filled("Status: fill on",true)
+    s:fire(status,"OnLeave"); s:fire(copy,"OnEnter"); filled("Status to Copy: fill stays",true)
+    at(false); s:fire(copy,"OnLeave"); filled("Copy to outside: no stuck fill",false)
+    -- A selected row hovers to selectedHover and returns to its selected fill.
+    S.selectedId=row.record.id; S.Refresh()
+    check(row.selected and same(row.background.color,p.colors.friendSelected),"selected row paints its selected fill")
+    at(true); s:fire(row,"OnEnter"); s:fire(row,"OnLeave"); s:fire(copy,"OnEnter")
+    check(same(row.background.color,p.colors.selectedHover),"selected row hovered over a child paints selectedHover")
+    at(false); s:fire(copy,"OnLeave")
+    check(not row.hovered and same(row.background.color,p.colors.friendSelected),"selected row returns to its selected fill")
+    -- Focus moves from the row to a child while the pointer stays inside: the row's own leave keeps the fill.
+    S.selectedId=nil; S.Refresh()
+    at(true); s:fire(copy,"OnEnter"); s:fire(row,"OnLeave")
+    filled("row leave to a child, pointer inside: fill stays",true)
+    -- A modal blocking the roster clears the fill even with the pointer inside the row.
+    S.scrim:Show(); s:fire(copy,"OnLeave")
+    filled("modal open, Copy leave: fill clears",false)
+    S.scrim:Hide()
+    -- A disabled row takes no hover.
+    S.selectedId=nil; S.Refresh(); row:Disable()
+    at(true); s:fire(copy,"OnEnter"); s:fire(copy,"OnLeave")
+    check(not row.hovered,"disabled row gets no hover from a child")
 end
 
 print(("RESULT roster_rows %d passed"):format(count))

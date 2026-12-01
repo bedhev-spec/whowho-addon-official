@@ -95,7 +95,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
             -- Check status: 24 px refresh glyph at the right edge of the name's first line; the name wraps before it.
             local button=S.checkStatus
             check(button:IsShown() and button:IsEnabled() and button:GetWidth()==24 and button:GetHeight()==24,tag.." check button is 24 px")
-            check(#button.edges==4 and button.edges[1].color[1]==p.colors.line[1] and button.edges[1]:GetHeight()==1 and button.edges[3]:GetWidth()==1,tag.." check button has a 1 px line-coloured border")
+            check(#button.edges==1 and button.edges[1].vertexColor[1]==p.colors.line[1] and button.edges[1].texture==p.media.."LedgerFlatEdge.tga" and button.fill.texture==p.media.."LedgerFlatFill.tga",tag.." check button has the rounded line-coloured edge")
             local nameW=d.name:GetWidth(); d.name:SetWidth(0); local lineHeight=math.ceil(d.name:GetStringHeight()); d.name:SetWidth(nameW)
             check(left(button)==25+width-24 and top(button)==top(d.nameView)+math.floor((lineHeight-24)/2),tag.." check button at the right edge of the name's first line")
             check(d.name:GetWidth()==width-32 and d.nameView:GetWidth()==width-32 and left(d.nameView)+d.nameView:GetWidth()+8==left(button),tag.." the name stops 8 px before the button")

@@ -14,6 +14,8 @@ local function setup(saved)
     p.Toggle()
     local S=p.Shell
     S.window:Show(); S.nav.settings:Click()
+    -- Control geometry is checked on the single column; the side pane has its own spec (settings_pane_spec).
+    S.layoutMode="compact"
     return p,s,S,e
 end
 local TOGGLES={"tooltipMembership","liveSoundToggle","achievementSoundToggle","automaticTarget","automaticMouseover",
@@ -378,7 +380,7 @@ do
                 local sw=S.interfaceColorChoices[preset.id]
                 local px=({sw:GetPoint(1)})[2]
                 local edge=prev==colors and ({colors:GetPoint(1)})[2]+colors:GetUnboundedStringWidth() or ({prev:GetPoint(1)})[2]+prev:GetWidth()
-                check((prev==colors and px>edge or px-edge==p.SettingsControls.swatchGap) and yOf(sw)==yOf(first),"swatch "..preset.id.." sits right of the previous item at "..size[1].." "..language)
+                check((prev==colors and px>edge or px-edge==8) and yOf(sw)==yOf(first),"swatch "..preset.id.." sits right of the previous item at "..size[1].." "..language)
                 prev=sw
             end
             check(({prev:GetPoint(1)})[2]+prev:GetWidth()<=24+math.min(size[1]-48,640),"swatches stay inside the content at "..size[1].." "..language)
@@ -413,7 +415,7 @@ do
             seen=nil
             S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
             for _,node in ipairs(s.nodes) do
-                if node.SizeForWidth and node:IsVisible() then seen=node end
+                if node.SizeForWidth and node:IsVisible() and not seen then seen=node end
             end
             local want=math.min(B.maxWidth,seen:GetParent():GetWidth()-24)
             check(seen:GetWidth()==want,"preview banner is "..want.." wide at "..size[1].." got "..seen:GetWidth())
@@ -451,6 +453,18 @@ do
         caption.GetUnboundedStringWidth=function() return 200 end
         S.settings:Arrange(size[1])
         check(({S.scaleSlider:GetPoint(1)})[2]==24+200+8 and S.scaleSlider:GetWidth()>=60,"a 200 px caption sets the slider start at "..size[1])
+        -- A caption wider than the row squeezes the slider to the raw remainder (floor 1, not a fixed minimum).
+        local pct=S.scaleLabel
+        local limit=({S.scaleSlider:GetPoint(1)})[2]+S.scaleSlider:GetWidth()+8+pct:GetWidth()
+        local wide=limit-24-8-48-30
+        caption.GetUnboundedStringWidth=function() return wide end
+        S.settings:Arrange(size[1])
+        local sx=({S.scaleSlider:GetPoint(1)})[2]
+        check(sx==24+wide+8 and S.scaleSlider:GetWidth()==math.max(1,limit-sx-48) and S.scaleSlider:GetWidth()==30,
+            "a very wide caption leaves the raw slider width at "..size[1].." got "..S.scaleSlider:GetWidth())
+        check(({pct:GetPoint(1)})[2]+pct:GetWidth()<=limit,"percent label stays inside the content with a very wide caption at "..size[1])
+        caption.GetUnboundedStringWidth=nil
+        S.settings:Arrange(size[1])
         caption.GetUnboundedStringWidth=nil
     end
 end
@@ -471,10 +485,12 @@ for _,language in ipairs({"enUS","frFR"}) do
     check(pager.prev.enabled and not pager.next.enabled,language.." last page disables next only")
     pager.next:Click()
     check(#got==2,language.." a disabled button asks nothing")
+    pager:SetPage(99,99)
+    check(pager.label:GetWidth()>=math.ceil(pager.label:GetStringWidth()),language.." the label fits 99 of 99: "..pager.label:GetText())
     pager:SetPage(1,1)
     check(pager.label:GetText()=="" and not pager.prev:IsShown() and not pager.next:IsShown(),language.." one page hides buttons and text")
     pager:Place(24,16)
-    check(pager.prev.points[1][2]==24 and pager.next.points[1][2]==24+32+72 and pager.label.points[1][2]==pager.prev,
+    check(pager.prev.points[1][2]==24 and pager.next.points[1][2]==24+24+72 and pager.label.points[1][2]==pager.prev,
         language.." Place anchors prev, label, next in a row")
     local at=pager.label.points[1]
     check(at[1]=="LEFT" and at[3]=="RIGHT" and at[4]==0 and at[5]==0,language.." the label touches Previous with no offset")

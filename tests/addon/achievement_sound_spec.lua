@@ -25,6 +25,7 @@ local function login(prefs,fn,noApi,locale)
     p.Toggle()
     local S=p.Shell
     S.nav.settings:Click()
+    S.layoutMode="compact" -- row geometry on the single column; the side pane is covered by settings_pane_spec
     local got={}
     p.Achievements.listen(function(id) got[#got+1]=id end)
     clear(got)
@@ -196,10 +197,14 @@ local function overlaps(a,b)
     local l2,t2,r2,b2=bounds(b)
     return l1<r2 and l2<r1 and t1<b2 and t2<b1
 end
-for _,width in ipairs({1000,780,779,640,484,420}) do
+-- Compact widths no longer split at 780; the wide and intermediate pane widths keep the side pane open.
+for _,case in ipairs({{1000,"compact"},{780,"compact"},{779,"compact"},{640,"compact"},{484,"compact"},{420,"compact"},
+    {1064,"wide"},{948,"intermediate"}}) do
+    local width=case[1]
     local _,_,S=login()
+    S.layoutMode=case[2]
     S.settings:Arrange(width)
-    local tag="at "..width..": "
+    local tag="at "..width.." "..case[2]..": "
     local row,slider,label,button=S.achievementSoundToggle,S.achievementVolumeSlider,S.achievementVolumeLabel,S.achievementTestSoundButton
     for name,w in pairs({row=row,slider=slider,label=label,button=button}) do
         check(w:GetWidth()>0 and w:GetHeight()>0 and w:IsVisible(),tag.."achievement "..name.." is sized and visible")
@@ -221,7 +226,7 @@ for _,width in ipairs({1000,780,779,640,484,420}) do
     local _,_,buttonY=button:GetPoint()
     check(sliderY==buttonY-4,tag.."the slider is aligned with the button")
     local _,_,right=bounds(button)
-    check(right<=width-24,tag.."the button stays inside the pane")
+    check(right<=width-S.DetailWidth()-24,tag.."the button stays inside the pane column")
     check(S.achievementSoundToggle:GetWidth()<=width-48,tag.."the row fits the pane")
 end
 

@@ -112,7 +112,7 @@ function S.RosterRowCount()
         at(S.clearSearch,40,rowTop+65)
         at(S.clearFilters,170,rowTop+65)
     end
-    -- Bottom edge of the row area; the pager (32 px, 8 px from the bottom) and the count sit below it.
+    -- Bottom edge of the row area; the pager (24 px, 8 px from the bottom) and the count sit below it.
     S.rowsBottom=S.list:GetHeight()-(P.PagerHeight+16)
     return math.min(#S.rows,math.floor((S.rowsBottom-rowTop)/rowPitch))
 end
@@ -195,6 +195,11 @@ function S.ArrangeFavoriteRows(count, visibleRows, total)
 end
 
 
+-- Right-hand pane width of the current layout: the roster detail and the Settings pane. None in compact.
+function S.DetailWidth()
+    return S.layoutMode=="wide" and D.wideDetailWidth or S.layoutMode=="intermediate" and D.intermediateDetailWidth or 0
+end
+
 function S.Layout()
     if not S.window then return end
     S.layoutViewportWidth,S.layoutViewportHeight=UIParent:GetWidth(),UIParent:GetHeight()
@@ -239,7 +244,7 @@ function S.Layout()
             button.icon:SetPoint("LEFT",15,0); button.label:SetPoint("LEFT",48,0); button.label:SetJustifyH("LEFT")
         end
     end
-    local detailWidth=S.layoutMode=="wide" and D.wideDetailWidth or 300
+    local detailWidth=S.DetailWidth()
     local listWidth=compact and available or available-detailWidth
     at(S.list,inset+navWidth,D.headerHeight); S.list:SetSize(listWidth,D.paneHeight)
 

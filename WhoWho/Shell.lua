@@ -85,6 +85,7 @@ function S.RefreshGuildBlacklist()
     if S.editor then S.editor.RefreshGuildShare() end
     if guildPage() and S.window and S.window:IsVisible() then S.Refresh() end
     if S.settings and S.settings.RefreshGuildAvailability then S.settings:RefreshGuildAvailability() end
+    if S.settings and S.window and S.section=="settings" then S.settings:RefreshSummary() end
 end
 local function requestGuildSync()
     local backend=P.GuildBlacklist
@@ -178,7 +179,9 @@ function S.Select(record)
 end
 local friendsChangedWhileHidden=false
 function S.RefreshFriends()
-    if not S.window or S.section~="friend" then return end
+    if not S.window then return end
+    if S.section=="settings" then S.settings:RefreshSummary() end
+    if S.section~="friend" then return end
     if S.window:IsVisible() then S.Refresh() else friendsChangedWhileHidden=true end
 end
 -- "Today"/"Yesterday" go stale at local midnight: while shown, one timer per day repaints the detail.
@@ -215,13 +218,23 @@ local function refreshAgedRecords()
         S.RefreshBlacklistMetadata()
     end
 end
+-- The page holding the first shown row; the final row's page reads pages/pages.
+function S.RosterPage(total,size,pages) return S.offset>=total-size and pages or math.floor(S.offset/size)+1 end
 -- Entries on this page before search and filters.
-local function pageCount(records)
+local function pageCount(records,section)
     local all=0
-    for _,record in ipairs(records) do if record.membership==S.section then all=all+1 end end
+    for _,record in ipairs(records) do if record.membership==section then all=all+1 end end
     return all
 end
--- The total; "N of M" only while search or a filter narrows. The visible range lives in the pager.
+-- The same totals as the page headers, for Settings. Nil while the guild list is unavailable.
+function S.PageCount(section)
+    if section=="guildBlacklist" then
+        local _,_,scope=guildContext()
+        return scope and #P.GuildBlacklist.list() or nil
+    end
+    return pageCount(S.records,section)
+end
+-- The total; "N of M" only while search or a filter narrows. The pager shows the page.
 local function countText(total,all)
     local friends=S.section=="friend"
     if total<all then
@@ -333,18 +346,11 @@ function S.Refresh(resetSelectionScroll)
         if revision~=paintRevision then return end
         rows.Bind(row,record,S.section,S.selectedId,available,inviteIssue,muted)
     end
-    local total,all=#S.filtered,pageCount(records)
+    local total,all=#S.filtered,pageCount(records,S.section)
     -- The wheel moves one row at a time, so the last page is the one that shows the final row.
     local size=math.max(1,visibleRows); S.pageSize=size
     local pages=math.max(1,math.ceil(total/size))
-    -- The label is the visible row range, like the title count on narrow pages; Encounters keeps "1 of 3".
-    -- The label fits the widest range this total can print; the pager moves when its width changes.
-    local digits=tonumber(("8"):rep(#tostring(total)))
-    S.pager.label:SetText(L("%d–%d of %d",digits,digits,digits))
-    local labelWidth=math.max(72,math.ceil(S.pager.label:GetUnboundedStringWidth())+8)
-    if labelWidth~=S.pager.label:GetWidth() then S.pager.label:SetWidth(labelWidth); S.PlacePager() end
-    S.pager:SetPage(S.offset>=total-size and pages or math.floor(S.offset/size)+1,pages,
-        L("%d–%d of %d",S.offset+1,math.min(S.offset+size,total),total),S.offset>0,S.offset<total-size)
+    S.pager:SetPage(S.RosterPage(total,size,pages),pages,S.offset>0,S.offset<total-size)
     S.count:SetText(countText(total,all))
     S.ArrangeRoster(S.count:GetStringWidth())
     S.ArrangeFavoriteRows(favoriteCount,visibleRows,total)
@@ -386,6 +392,7 @@ function S.Refresh(resetSelectionScroll)
     S.sortButton.label:SetText(L(S.sortByName and "Character · A–Z" or "Character · Z–A"))
     paintNav()
     if S.editor then S.editor.RefreshNameColor() end
+    if S.section=="settings" then S.settings:RefreshSummary() end
 end
 function S.SetSection(section)
     if S.scrim and S.scrim:IsShown() then return end
@@ -833,9 +840,11 @@ function S.Create()
     })
     S.pager=P.Pager(list,function(page)
         if rosterPointerBlocked() then return end
-        -- Step from the shown offset (the wheel leaves it off the page grid); Refresh clamps the end.
-        local size=S.pageSize
-        S.offset=page>S.pager.page and math.min(S.offset+size,#S.filtered-size) or math.max(0,S.offset-size)
+        -- Step by the shown page (the wheel leaves the offset off the page grid); the last page starts at the end offset.
+        local size,total=S.pageSize,#S.filtered
+        local current=S.RosterPage(total,size,math.max(1,math.ceil(total/size)))
+        local target=math.max(1,page>S.pager.page and current+1 or current-1)
+        S.offset=math.max(0,math.min((target-1)*size,total-size))
         S.Refresh()
     end,rosterPointerBlocked)
     list:EnableMouseWheel(true); list:SetScript("OnMouseWheel",function(_, delta) if not rosterPointerBlocked() then S.offset=S.offset-delta; S.Refresh() end end)
