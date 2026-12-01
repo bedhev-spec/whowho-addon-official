@@ -24,6 +24,12 @@ do
         "the active tab has a 2 px bronze underline")
     check(not earlier.underline:IsShown() and not recent.underline:IsShown(),"inactive tabs have no underline")
     check(hour.background.color[1]==fill[1] and earlier.background.color[4]==0,"only the active tab has a fill")
+    c.s:fire(earlier,"OnEnter")
+    check(earlier.label.textColor[1]==c.p.colors.text[1] and earlier.label.textColor[3]==c.p.colors.text[3],"a hovered tab label is the text colour")
+    c.s:fire(earlier,"OnMouseDown","LeftButton")
+    local hoverInk,pressedInk=c.p.colors.copperHover,earlier.label.textColor
+    check(pressedInk[1]==hoverInk[1] and pressedInk[2]==hoverInk[2] and pressedInk[3]==hoverInk[3],"a pressed tab label is copperHover")
+    c.s:fire(earlier,"OnMouseUp","LeftButton"); c.s:fire(earlier,"OnLeave")
     recent:Click()
     check(recent.selected and recent.underline:IsShown() and not hour.underline:IsShown() and hour.background.color[4]==0,
         "selecting another tab moves fill and underline")
@@ -61,6 +67,8 @@ for _,french in ipairs({false,true}) do
     end
     check(french==(L("Character")=="Personnage"),"the language switch took effect")
     check(header.count.justifyH=="RIGHT","the Count header is right-aligned")
+    check(select(3,header:GetPoint())==-135,"the wide Encounters header sits 4 px under the tab row")
+    check(select(3,c.button(L("Previous")):GetPoint())==16,"the wide pager sits 16 px above the bottom")
     local expected={"Just now","1 min ago","3 h ago","2 d ago"}
     if french then expected={"À l’instant","il y a 1 min","il y a 3 h","il y a 2 j"} end
     for i,tab in ipairs({"Last hour","Last hour","Recent","Earlier"}) do
@@ -113,6 +121,7 @@ do
     check(row.count:GetText()=="1 encounter" and row.count.justifyH=="RIGHT","the stacked count is right-aligned text")
     check(x(row.time)==22 and select(3,row.time:GetPoint())<select(3,row.name:GetPoint()),
         "the detail line sits under the name")
+    check(select(3,row:GetPoint())==-133,"the first stacked row sits 2 px under the tab row")
     resize(c,830)
     check(row.zone:IsShown() and row.faction:IsShown() and row.count:GetText()=="1","830 px is the first wide layout")
 end
@@ -224,11 +233,33 @@ do
     check(x(row.faction)+row.faction:GetWidth()==row:GetWidth()-12,"the last wide column ends 12 px inside the row")
     check(row.time:GetWidth()==96 and row.count:GetWidth()==44 and row.faction:GetWidth()==72,
         "Last seen is 96 px, Count 44 px and Faction 72 px")
-    check(select(3,row:GetPoint())==-150,"wide rows start 30 px under the tab rule")
+    check(select(3,row:GetPoint())==-161,"wide rows start 30 px under the tab rule")
     local search=assert(c.find(function(f) return f.kind=="EditBox" end))
     check(search:GetWidth()==260,"the search field is 260 px wide")
+    local function card() return assert(c.find(function(f) return type(f.Display)=="function" end)) end
+    local function geometry(tag,wide)
+        local _,_,cardY=card():GetPoint()
+        local cardBottom=-cardY+card():GetHeight()
+        check(select(3,search:GetPoint())==-71 and select(3,c.button("Last hour"):GetPoint())==-103,tag.." search top 71, tabs top 103")
+        check(cardBottom+16==c.pane:GetHeight(),tag.." the detail card ends 16 px above the pane bottom")
+        if wide then check(cardY==-103 and card():GetHeight()==c.pane:GetHeight()-103-16,tag.." the split card starts at the tab top")
+        else check(card():GetHeight()==222,tag.." the stacked card is 222 px high") end
+    end
+    -- The tab rule and the row rule under the column header share their left and right edges.
+    local function rules(tag)
+        local r=c.rows()[1]
+        local tabRule=assert(c.find(function(f) return f.kind=="Texture" and f:GetHeight()==1 and select(3,f:GetPoint())==-131 end))
+        local rowX=select(2,r:GetPoint())
+        local left,right=select(2,tabRule:GetPoint()),select(2,tabRule:GetPoint())+tabRule:GetWidth()
+        check(left==rowX+select(2,r.rule:GetPoint(1)) and right==rowX+r:GetWidth()+select(2,r.rule:GetPoint(2)),
+            tag.." the tab rule and the row rule share left and right edges")
+    end
+    geometry("wide",true)
+    rules("wide")
     resize(c,829)
     row=c.rows()[1]
+    geometry("stacked",false)
+    rules("stacked")
     check(row:GetHeight()==62 and row.count:GetWidth()==122,"stacked rows are 62 px high with a 122 px count")
     check(select(3,row.time:GetPoint())==-32 and select(3,row.name:GetPoint())==-9,"the stacked detail line sits 32 px down, the name 9")
     -- Hover reads the detail line, not the hidden zone label.

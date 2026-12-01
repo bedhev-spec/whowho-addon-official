@@ -11,7 +11,7 @@ function R.ClassName(token)
     if not token then return L("Class unknown") end
     return L(token:sub(1,1) .. token:sub(2):lower())
 end
-local function displayText(text) return (text:gsub("|","||")) end
+local displayText=P.DisplayText
 local presence=roster.Presence
 
 -- "Seen online" is green in every state; an offline listing keeps its own tint.
@@ -20,12 +20,7 @@ function R.PresenceColor(state,caption)
     if state=="Listed" then return C.listedOffline end
     return C.body
 end
-local function placeLabel(parent, text, x, y, font, color)
-    local label = P.Label(parent, L(text), font, color)
-    label:SetPoint("TOPLEFT", x, y)
-    label:SetJustifyH("LEFT")
-    return label
-end
+local placeLabel=P.PlaceLabel
 local function sameOwner(a,b,guild)
     if a==b then return true end
     if not a or not b then return false end

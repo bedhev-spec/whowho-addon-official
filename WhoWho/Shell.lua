@@ -12,7 +12,7 @@ local paintRevision=0
 local guildScope,guildWriteToken
 local function guildPage() return S.section=="guildBlacklist" end
 local function blacklistPage() return S.section=="blacklist" or guildPage() end
-local function displayText(text) return (text:gsub("|","||")) end
+local displayText=P.DisplayText
 local function guildContext()
     local backend=P.GuildBlacklist
     if backend then return backend.context() end
@@ -34,12 +34,7 @@ local function guildRecords()
     if checkedScope~=scope then return {},nil,checkedStatus end
     return records,scope,checkedStatus,checked==token and peers or nil,checked
 end
-local function placeLabel(parent, text, x, y, font, color)
-    local label = P.Label(parent, L(text), font, color)
-    label:SetPoint("TOPLEFT", x, y)
-    label:SetJustifyH("LEFT")
-    return label
-end
+local placeLabel=P.PlaceLabel
 local edit=P.Field
 local function fieldText(field)
     local value=field:GetText()
@@ -124,7 +119,7 @@ function S.RefreshBlacklistMetadata()
 end
 local deleteBusy = false
 local function showDeleteError(issue)
-    S.deleteDialog:SetHeight(85+S.deleteBodyEnd)
+    S.deleteDialog:SetHeight(97+S.deleteBodyEnd)
     S.deleteError:ClearAllPoints()
     S.deleteError:SetPoint("TOP",0,-(3+S.deleteBodyEnd))
     S.deleteError:SetText(L(issue))
@@ -158,22 +153,22 @@ local function showDeleteDialog(record, target, issue)
     local headingHeight=math.max(24,math.ceil(S.deleteHeading:GetStringHeight()))
     S.deleteHeading:SetHeight(headingHeight)
     S.deleteRule:ClearAllPoints()
-    S.deleteRule:SetPoint("TOPLEFT",24,-(headingHeight+20)); S.deleteRule:SetPoint("TOPRIGHT",-24,-(headingHeight+20))
+    S.deleteRule:SetPoint("TOPLEFT",24,-(headingHeight+30)); S.deleteRule:SetPoint("TOPRIGHT",-24,-(headingHeight+30))
     S.deleteMessage:SetText(body)
     if issue then S.deleteMessage:SetTextColor(r,g,b,a) else S.deleteMessage:SetTextColor(unpack(C.muted)) end
-    local bodyTop=headingHeight+28
+    local bodyTop=headingHeight+38
     local bodyHeight=math.max(48,math.ceil(S.deleteMessage:GetStringHeight()))
     S.deleteMessage:ClearAllPoints()
     S.deleteMessage:SetPoint("TOP",0,-bodyTop)
     S.deleteMessage:SetHeight(bodyHeight)
     S.deleteBodyEnd=bodyTop+bodyHeight
-    S.deleteDialog:SetHeight(60+S.deleteBodyEnd)
+    S.deleteDialog:SetHeight(70+S.deleteBodyEnd)
     S.deleteError:SetText("")
     S.deleteConfirm:SetShown(not issue)
     P.SetEnabled(S.deleteConfirm,not issue)
     S.deleteCancel.label:SetText(L(issue and "Close" or "Cancel"))
     S.deleteCancel:ClearAllPoints()
-    S.deleteCancel:SetPoint("BOTTOM",issue and 0 or -(S.deleteConfirm:GetWidth()+12)/2,12)
+    S.deleteCancel:SetPoint("BOTTOM",issue and 0 or -(S.deleteConfirm:GetWidth()+12)/2,24)
     if issue then showDeleteError(issue) end
     S.deleteDialog:Show()
     S.deleteDialog:Raise()
@@ -330,6 +325,34 @@ local friendsChangedWhileHidden=false
 function S.RefreshFriends()
     if not S.window or S.section~="friend" then return end
     if S.window:IsVisible() then S.Refresh() else friendsChangedWhileHidden=true end
+end
+-- "Today"/"Yesterday" go stale at local midnight: while shown, one timer per day repaints the detail.
+-- shortcut: DST days of 25 h fire an hour early (harmless re-arm), 23 h days an hour late once; the next show or repaint corrects it.
+local midnightGeneration=0
+local function watchMidnight(w)
+    local arm
+    local function fire(mine)
+        if mine~=midnightGeneration then return end
+        renderRecord(S.selected,false); S.ArrangeRecordText()
+        arm(true)
+    end
+    -- again: re-arming from a timer, so an unreadable clock retries instead of stopping the watch.
+    function arm(again)
+        midnightGeneration=midnightGeneration+1
+        local mine=midnightGeneration
+        local nr=P.manual.nativeRead
+        local newTimer=nr.member(C_Timer,"NewTimer")
+        if type(newTimer)~="function" then return end
+        local now=P.manual.encounterLedger.now()
+        local t=now and nr.read(date,"*t",now)
+        if type(t)~="table" or type(t.hour)~="number" or type(t.min)~="number" or type(t.sec)~="number" then
+            if again then pcall(newTimer,60,function() if mine==midnightGeneration then arm(true) end end) end
+            return
+        end
+        pcall(newTimer,86400-(t.hour*3600+t.min*60+t.sec)+1,function() fire(mine) end)
+    end
+    w:HookScript("OnShow",function() arm(false) end)
+    w:HookScript("OnHide",function() midnightGeneration=midnightGeneration+1 end)
 end
 local function refreshAgedRecords()
     if P.manual.refreshSightingAge() then
@@ -494,7 +517,7 @@ function S.Refresh(resetSelectionScroll)
     if S.UpdateBatchRefresh then S.UpdateBatchRefresh() end
     S.searchLabel:SetText(L(guild and "Search guild blacklist" or anyBlacklist and "Search blacklist" or "Search friends"))
     S.columnInvite:SetText(L(anyBlacklist and "Mute" or "Invite"))
-    S.backButton.label:SetText(L(guild and "Back to list" or anyBlacklist and "Back to blacklist" or "Back to friends"))
+    S.backButton.label:SetText(L(guild and "Back to list" or anyBlacklist and "Back to blacklist" or "Back to friends")); P.FitButton(S.backButton,0)
     S.sortButton.label:SetText(L(S.sortByName and "Character · A–Z" or "Character · Z–A"))
     paintNav()
     if S.editor then S.editor.RefreshNameColor() end
@@ -632,6 +655,7 @@ local function createBatchRefreshControls(w,list)
             if needsVisibleLayout or friendsChangedWhileHidden then S.Refresh() end
         end)
         w:HookScript("OnHide",S.UpdateBatchRefresh)
+        watchMidnight(w)
     end
     S.refreshButton.iconOnly=true; S.refreshButton.label:Hide()
     P.ButtonIcon(S.refreshButton,"refreshAll",22)
@@ -912,6 +936,7 @@ function S.Create()
     P.CreateRosterFilters(list,S)
     S.emptyLabel=placeLabel(list,"No friends yet",40,-175,"body",C.muted)
     S.clearSearch=P.Button(list,L("Clear search"),120,30,function() S.searchBox:SetText("") end); S.clearSearch:SetPoint("TOPLEFT",40,-205)
+    P.RoundButton(S.clearSearch); P.FitButton(S.clearSearch,0)
     -- Anchored to Clear search so Layout's empty-state offset moves both.
     S.emptyAdd=P.Button(list,L("Add friend"),136,34,function() S.addButton:Click() end,"Primary")
     S.emptyAdd:SetPoint("TOPLEFT",S.clearSearch,"TOPLEFT"); P.ButtonIcon(S.emptyAdd,"plus"); S.emptyAdd:Hide()
@@ -947,9 +972,10 @@ function S.Create()
     local details=CreateFrame("Frame",nil,w); S.details=details; details:SetPoint("TOPLEFT",D.windowWidth-D.frameInset-D.wideDetailWidth,-D.headerHeight); details:SetSize(D.wideDetailWidth,D.paneHeight); S.detailsPaper=P.Material(details,"Paper"); S.blacklistDetailsBackground=P.Paint(details,C.raised)
     S.blacklistDetailsBackground:Hide(); P.PaneEdge(details,"LEFT")
     S.backButton=P.Button(details,L("Back"),90,32,function() S.compactDetail=false; if S.savedOutside then S.revealSaved=false; S.savedOutside=false; S.Select(nil) else S.Refresh() end end)
-    P.ButtonIcon(S.backButton,"back"); S.backButton:Hide()
+    P.ButtonIcon(S.backButton,"back"); P.RoundButton(S.backButton); S.backButton:Hide()
     S.savedNotice=placeLabel(details,"Saved outside current results",24,-485,"small",C.muted)
     S.returnResults=P.Button(details,L("Return to results"),138,34,function() S.revealSaved=false; S.savedOutside=false; S.compactDetail=false; S.Select(nil) end); S.returnResults:SetPoint("BOTTOMLEFT",24,70)
+    P.RoundButton(S.returnResults); P.FitButton(S.returnResults,0)
     local d={}; S.detail=d
     d.noteEdge,d.noteFill=P.NoteInset(details)
     d.nameView,d.name=readable(details,"record",C.text)
@@ -1017,7 +1043,7 @@ function S.Create()
     do
         S.checkStatus=P.BorderedIconButton(details,L("Check status"),20,"checkStatus",14,function()
             local record=S.selected
-            if not record or record.membership~="friend" then return end
+            if not record or record.membership~="friend" or rosterPointerBlocked() then return end
             local message=P.manual.checkFriend(record)
             S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText()
             local shown=S.selected
@@ -1054,20 +1080,20 @@ function S.Create()
     local dim=P.Material(S.scrim,"Case",caseMargins)
     dim:SetVertexColor(0,0,0,.70)
     S.scrim:Hide()
-    S.copyDialog=P.CreateDialog(w,"WhowhoPreviewCopyDialog",S.scrim); S.copyDialog:SetSize(456,184)
-    placeLabel(S.copyDialog,"Copy name",24,-16,"record",C.text)
-    S.copyRule=P.Rule(S.copyDialog,24,44,24)
-    S.copyBox=edit(S.copyDialog,408,36); S.copyBox:SetPoint("TOPLEFT",24,-58)
+    S.copyDialog=P.CreateDialog(w,"WhowhoPreviewCopyDialog",S.scrim); S.copyDialog:SetSize(456,206)
+    placeLabel(S.copyDialog,"Copy name",24,-19,"record",C.text)
+    S.copyRule=P.Rule(S.copyDialog,24,54,24)
+    S.copyBox=edit(S.copyDialog,408,36); S.copyBox:SetPoint("TOPLEFT",24,-68)
     P.BindPalette(S.copyBox,function(box) box:SetHighlightColor(unpack(C.selection)) end)
-    S.copyHint=placeLabel(S.copyDialog,"The name is selected. Copy it with your system shortcut.",24,-111,"small",C.muted); S.copyHint:SetWidth(408); S.copyHint:SetWordWrap(true); S.copyHint:SetJustifyV("TOP")
-    -- Grow past 184 so a wrapped hint stays 12px above Close (hint top 111, Close 32 + 12 from the bottom).
-    S.copyDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show(); S.copyDialog:SetHeight(math.max(184,167+math.ceil(S.copyHint:GetStringHeight()))) end)
+    S.copyHint=placeLabel(S.copyDialog,"The name is selected. Copy it with your system shortcut.",24,-121,"small",C.muted); S.copyHint:SetWidth(408); S.copyHint:SetWordWrap(true); S.copyHint:SetJustifyV("TOP")
+    -- Grow past 206 so a wrapped hint stays 12px above Close (hint top 121, Close 32 + 24 from the bottom).
+    S.copyDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show(); S.copyDialog:SetHeight(math.max(206,189+math.ceil(S.copyHint:GetStringHeight()))) end)
     S.copyDialog:SetScript("OnHide",function() S.copyBox:ClearFocus(); if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end); S.copyBox:SetScript("OnEscapePressed",function() S.copyDialog:Hide() end); S.copyBox:SetScript("OnEnterPressed",function() S.copyDialog:Hide() end)
     do
-        S.deleteDialog=P.CreateDialog(w,"WhowhoPreviewDeleteDialog",S.scrim); S.deleteDialog:SetSize(384,160)
-        S.deleteHeading=P.Label(S.deleteDialog,"","record",C.text); P.FontSize(S.deleteHeading,16); S.deleteHeading:SetPoint("TOP",0,-14); S.deleteHeading:SetSize(336,24); S.deleteHeading:SetJustifyH("CENTER"); S.deleteHeading:SetWordWrap(true); S.deleteHeading:SetNonSpaceWrap(true)
-        S.deleteRule=P.Rule(S.deleteDialog,24,44,24)
-        S.deleteMessage=P.Label(S.deleteDialog,"","body",C.text); S.deleteMessage:SetPoint("TOP",0,-52); S.deleteMessage:SetSize(336,48); S.deleteMessage:SetJustifyH("CENTER"); S.deleteMessage:SetJustifyV("MIDDLE"); S.deleteMessage:SetWordWrap(true); S.deleteMessage:SetNonSpaceWrap(true)
+        S.deleteDialog=P.CreateDialog(w,"WhowhoPreviewDeleteDialog",S.scrim); S.deleteDialog:SetSize(384,180)
+        S.deleteHeading=P.Label(S.deleteDialog,"","record",C.text); P.FontSize(S.deleteHeading,16); S.deleteHeading:SetPoint("TOP",0,-19); S.deleteHeading:SetSize(336,24); S.deleteHeading:SetJustifyH("CENTER"); S.deleteHeading:SetWordWrap(true); S.deleteHeading:SetNonSpaceWrap(true)
+        S.deleteRule=P.Rule(S.deleteDialog,24,54,24)
+        S.deleteMessage=P.Label(S.deleteDialog,"","body",C.text); S.deleteMessage:SetPoint("TOP",0,-62); S.deleteMessage:SetSize(336,48); S.deleteMessage:SetJustifyH("CENTER"); S.deleteMessage:SetJustifyV("MIDDLE"); S.deleteMessage:SetWordWrap(true); S.deleteMessage:SetNonSpaceWrap(true)
         S.deleteError=P.Label(S.deleteDialog,"","action",C.warning); S.deleteError:SetSize(336,25); S.deleteError:SetJustifyH("CENTER"); S.deleteError:SetWordWrap(true)
         S.deleteDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
         S.deleteDialog:SetScript("OnHide",function() S.deleteTarget=nil; if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end)
@@ -1079,12 +1105,12 @@ function S.Create()
             local ok, issue=deleteRecord(target)
             if not ok then showDeleteError(issue) end
             deleteBusy=false
-        end,"Destructive"); S.deleteConfirm:SetPoint("BOTTOM",56,12)
-        S.deleteCancel=P.Button(S.deleteDialog,L("Cancel"),100,34,function() S.deleteDialog:Hide() end); S.deleteCancel:SetPoint("BOTTOM",-56,12)
+        end,"Destructive"); S.deleteConfirm:SetPoint("BOTTOM",56,24)
+        S.deleteCancel=P.Button(S.deleteDialog,L("Cancel"),100,34,function() S.deleteDialog:Hide() end); S.deleteCancel:SetPoint("BOTTOM",-56,24)
         P.RoundButton(S.deleteConfirm,true); P.RoundButton(S.deleteCancel)
         P.ButtonIcon(S.deleteConfirm,"trash",16); P.FitButton(S.deleteConfirm)
     end
-    local copyClose=P.Button(S.copyDialog,L("Close"),100,30,function() S.copyDialog:Hide() end); copyClose:SetPoint("BOTTOMRIGHT",-24,12)
+    local copyClose=P.Button(S.copyDialog,L("Close"),100,30,function() S.copyDialog:Hide() end); copyClose:SetPoint("BOTTOMRIGHT",-24,24)
     P.RoundButton(copyClose)
     S.editor=P.EditorDialog.Create(w,{
         backdrop=S.scrim,

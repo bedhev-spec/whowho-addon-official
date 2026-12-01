@@ -11,7 +11,7 @@ local inset=24
 local cellInset,cellRight=22,12
 local pagerHeight,footerGap=32,8
 local seenWidth,countWidth,factionWidth,columnGap=96,44,72,12
-local searchTop,tabTop,tabHeight=60,92,28
+local searchTop,tabTop,tabHeight=71,103,28
 
 local D=P.EncounterDetail
 local label,clipped=D.label,D.clipped
@@ -20,8 +20,10 @@ local label,clipped=D.label,D.clipped
 function P.CreateEncounterPane(parent,openBlacklist,blocked)
     local pane=CreateFrame("Frame",nil,parent)
     P.Paint(pane,C.panel)
-    P.PageHeader(pane,55)
-    label(pane,"Encounters","page"):SetPoint("TOPLEFT",inset,-23)
+    pane.header=P.PageHeader(pane,66)
+    local title=label(pane,"Encounters","page")
+    pane.title=title
+    title:SetPoint("TOPLEFT",inset,-15); title:SetHeight(36); title:SetJustifyV("MIDDLE")
 
     local search=P.Field(pane,160,28)
     local hint=label(search,"Search encounters","small",C.muted)
@@ -29,7 +31,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
     local query=""
     local empty=label(pane,"","small",C.muted)
     empty:SetWordWrap(true)
-    P.Rule(pane,inset,tabTop+tabHeight,inset)
+    local tabRule=P.Rule(pane,inset,tabTop+tabHeight,inset)
     local header=CreateFrame("Frame",nil,pane)
     header.name=label(header,"Character","column",C.muted)
     header.time=label(header,"Last seen","column",C.muted)
@@ -435,17 +437,21 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         paneWidth,height=available,paneHeight
         local split=available>=830
         local detailWidth=split and math.min(385,math.floor(available*.38)) or available-2*inset
-        local detailHeight=split and height-110 or math.min(245,math.floor(height*.40))
+        local detailHeight=split and height-tabTop-16 or math.min(222,math.floor(height*.40)-10)
         width=available-2*inset-(split and detailWidth+16 or 0)
         stacked=not split
         search:SetWidth(math.min(260,width))
         search:ClearAllPoints()
         search:SetPoint("TOPLEFT",inset,-searchTop)
         local listTop=tabTop+tabHeight
+        -- Same extent as the row rules (6 px in from the list edges), so the tab rule and the first row rule line up.
+        tabRule:ClearAllPoints()
+        tabRule:SetPoint("TOPLEFT",inset+6,-listTop)
+        tabRule:SetWidth(width-12)
         rowTop,rowHeight=listTop+(stacked and 2 or 30),stacked and 62 or 50
-        local pagerBottom=split and 16 or detailHeight+16
+        local pagerBottom=split and 16 or detailHeight+26
         local footerTop=pagerBottom+pagerHeight
-        detail:Arrange(split and available-detailWidth-inset or inset,split and 94 or height-detailHeight-6,detailWidth,detailHeight)
+        detail:Arrange(split and available-detailWidth-inset or inset,split and tabTop or height-detailHeight-16,detailWidth,detailHeight)
         viewEntry:ClearAllPoints();viewEntry:SetPoint("BOTTOMRIGHT",detail,"BOTTOMRIGHT",-10,8)
         pageSize=math.max(0,math.floor((height-footerTop-footerGap-rowTop)/rowHeight))
         reveal(tab,selected and selected.key or (anchor and anchor.key))

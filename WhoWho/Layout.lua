@@ -398,7 +398,7 @@ function S.Layout()
     end
     at(S.details,inset+(compact and navWidth or navWidth+listWidth),D.headerHeight)
     S.details:SetSize(compact and available or detailWidth,D.paneHeight); S.ArrangeRecordText()
-    at(S.backButton,24,24); S.backButton:SetSize(154,34)
+    at(S.backButton,24,24)
     for _,pane in ipairs({S.settings,S.encounters}) do
         at(pane,inset+navWidth,D.headerHeight); pane:SetSize(available,D.paneHeight); pane:Arrange(available)
     end

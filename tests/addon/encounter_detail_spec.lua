@@ -44,7 +44,7 @@ for _,fr in ipairs({false,true}) do
     c.open()
     assert(c.pane:Refresh(c.rows()[1].entry.row.id))
     local two=L("%d encounters",2)
-    local meta=detailField(c,function(t) return t==L("Mage").." · "..L("Horde").." · "..two end)
+    local meta=detailField(c,function(t) return t==L("Mage").."  ·  "..L("Horde").."  ·  "..two end)
     check(meta,"the meta line reads class, faction and count"..(fr and " in French" or ""))
     check(not detailField(c,function(t) return t:find("Faction",1,true) and t:find("Ended",1,true) end),
         "the old footer is gone")
@@ -62,7 +62,7 @@ do
         source="Target",at=c.now}))
     c.A.refresh()
     c.pane:Refresh()
-    check(detailField(c,function(t) return t=="Mage · Horde · 1 encounter" end),"the meta line shows the learned class and faction")
+    check(detailField(c,function(t) return t=="Mage  ·  Horde  ·  1 encounter" end),"the meta line shows the learned class and faction")
 end
 
 -- A class learned after the faction repaints the meta line (the repaint key carries the class).
@@ -78,9 +78,9 @@ do
         c.pane:Refresh()
     end
     observe(nil)
-    check(detailField(c,function(t) return t=="Horde · 1 encounter" end),"the meta line shows the faction alone first")
+    check(detailField(c,function(t) return t=="Horde  ·  1 encounter" end),"the meta line shows the faction alone first")
     observe("MAGE")
-    check(detailField(c,function(t) return t=="Mage · Horde · 1 encounter" end),"a later class repaints the meta line, faction unchanged")
+    check(detailField(c,function(t) return t=="Mage  ·  Horde  ·  1 encounter" end),"a later class repaints the meta line, faction unchanged")
 end
 
 -- Reasons are small chips, once, between the meta line and the history.
@@ -203,7 +203,14 @@ for _,fr in ipairs({false,true}) do
         check(-metaTop>=-nameTop+name:GetHeight() and -metaTop>=-copyTop+copy:GetHeight(),
             case[1]..(fr and " FR" or " EN")..": the name and button stay clear of the meta line")
         if case[1]=="single" then
-            check(-metaTop==36,case[1]..(fr and " FR" or " EN")..": the meta line top is 36, got "..-metaTop)
+            check(-metaTop==38,case[1]..(fr and " FR" or " EN")..": the meta line top is 38, got "..-metaTop)
+            local _,metaSize=meta:GetFont()
+            local want=c.p.colors.body
+            local got=meta.textColor or {}
+            check(metaSize==14 and got[1]==want[1] and got[2]==want[2] and got[3]==want[3] and got[4]==want[4],
+                case[1]..(fr and " FR" or " EN")..": the meta line is body size in the body colour")
+            local _,captionSize=assert(c.field(c.p.L("Last 3 Encounters"))):GetFont()
+            check(captionSize==13,case[1]..(fr and " FR" or " EN")..": the history caption is small (13)")
             local _,left=copy:GetPoint()
             check(left==math.ceil(name:GetUnboundedStringWidth())+6,case[1]..(fr and " FR" or " EN")..": Copy sits 6 px after the name")
         end
@@ -238,7 +245,7 @@ do
         if ay~=by then return ay>by end
         return ax<bx
     end)
-    local rowsSeen,lastY={},nil
+    local lastY
     for i,chip in ipairs(chips) do
         check(chip:GetWidth()==math.ceil(chip.text:GetUnboundedStringWidth())+16,"chip "..i.." has 8 px of padding each side")
         local _,x,y=chip:GetPoint()

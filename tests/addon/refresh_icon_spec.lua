@@ -88,7 +88,7 @@ do
     addFriend(p,"A")
     check(same(b.icon.vertexColor,C.secondaryText),"enabled glyph is tinted like the secondary label")
     b:Click()
-    check(same(b.flatFill.vertexColor,C.clear) and same(b.icon.vertexColor,C.muted),"disabled button is an outline with a muted glyph")
+    check(same(b.flatFill.vertexColor,C.clear) and same(b.icon.vertexColor,C.disabled),"disabled button is an outline with the shared disabled glyph grey")
     local before=p.db.refreshReadyAt
     b:Click()
     check(p.db.refreshReadyAt==before,"a second click inside the cooldown changes nothing")

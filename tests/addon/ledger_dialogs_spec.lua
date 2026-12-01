@@ -114,7 +114,7 @@ local function run(locale)
     for pass=1,2 do
         S.nav.friend:Click(); S.Select(rowFor("Al Bo").record); rowFor("Al Bo").deleteButton:Click()
         check(msg.fontStyle[2]==14 and msg.fontStyle[1]:find("NotoSans",1,true) and fontSets==0,tag.." open "..pass..": body stays 14 px sans, font never reset")
-        check(head:GetHeight()==24 and S.deleteDialog:GetHeight()==160,tag.." open "..pass..": a short title keeps one line")
+        check(head:GetHeight()==24 and S.deleteDialog:GetHeight()==180,tag.." open "..pass..": a short title keeps one line")
         S.deleteCancel:Click()
     end
     check(p.manual.save(nil,"friend","Alexandrianna Winterweaverton","",nil),tag.." long friend saved")
@@ -125,10 +125,10 @@ local function run(locale)
     local headingH=head:GetHeight()
     check(S.deleteDialog:IsShown() and headingH>24,tag.." a long title wraps instead of clipping, got "..headingH)
     local _,_,msgY=msg:GetPoint()
-    check(-msgY>=14+headingH and S.deleteDialog:GetHeight()==60+(-msgY)+msg:GetHeight() and fontSets==0,tag.." wrapped title clears the body and the dialog grows")
+    check(-msgY>=19+headingH and S.deleteDialog:GetHeight()==70+(-msgY)+msg:GetHeight() and fontSets==0,tag.." wrapped title clears the body and the dialog grows")
     S.deleteCancel:Click()
     S.Select(rowFor("Al Bo").record); rowFor("Al Bo").deleteButton:Click()
-    check(head:GetHeight()==24 and S.deleteDialog:GetHeight()==160,tag.." a short title after a long one returns to one line")
+    check(head:GetHeight()==24 and S.deleteDialog:GetHeight()==180,tag.." a short title after a long one returns to one line")
     S.deleteCancel:Click()
 
     local function ty(w) local _,_,yy=w:GetPoint(); return -yy end
@@ -152,11 +152,11 @@ local function run(locale)
     check(p.manual.save(nil,"friend","Alexandriannaxx Winterweavertonxxxx","",nil),tag.." very long friend saved")
     p.manual.refresh(); S.nav.friend:Click(); S.Refresh()
     S.Select(rowFor("Grimshadow Silentdeath").record); rowFor("Grimshadow Silentdeath").deleteButton:Click()
-    check(S.deleteDialog:IsShown() and head:GetText():find("Grimshadow Silentdeath",1,true) and head:GetHeight()==24 and S.deleteDialog:GetHeight()==160,tag.." a long two-part name fits the title on one line")
-    check(ty(S.deleteRule)>=14+head:GetHeight()+4 and ty(S.deleteRule)+5<=ty(msg),tag.." rule clears the one-line long-name title")
+    check(S.deleteDialog:IsShown() and head:GetText():find("Grimshadow Silentdeath",1,true) and head:GetHeight()==24 and S.deleteDialog:GetHeight()==180,tag.." a long two-part name fits the title on one line")
+    check(ty(S.deleteRule)>=19+head:GetHeight()+4 and ty(S.deleteRule)+5<=ty(msg),tag.." rule clears the one-line long-name title")
     S.deleteCancel:Click()
     S.Select(rowFor("Alexandriannaxx Winterweavertonxxxx").record); rowFor("Alexandriannaxx Winterweavertonxxxx").deleteButton:Click()
-    check(head:GetHeight()>24 and ty(S.deleteRule)>=14+head:GetHeight()+4 and ty(S.deleteRule)+5<=ty(msg),tag.." a much longer name still wraps and the rule clears it")
+    check(head:GetHeight()>24 and ty(S.deleteRule)>=19+head:GetHeight()+4 and ty(S.deleteRule)+5<=ty(msg),tag.." a much longer name still wraps and the rule clears it")
     S.deleteCancel:Click()
     head.GetStringHeight=counted
 
@@ -264,10 +264,10 @@ local function run(locale)
     check(cr:IsShown() and ty(cr)>=16+22+4 and ty(cr)+5<=ty(S.copyBox),tag.." copy rule sits under the title and above the name field")
     S.copyDialog:Hide()
     rowFor("Elan Amber").deleteButton:Click()
-    check(S.deleteRule:IsShown() and ty(S.deleteRule)>=14+head:GetHeight()+4 and ty(S.deleteRule)+5<=ty(msg),tag.." delete rule clears a one-line heading and the body")
+    check(S.deleteRule:IsShown() and ty(S.deleteRule)>=19+head:GetHeight()+4 and ty(S.deleteRule)+5<=ty(msg),tag.." delete rule clears a one-line heading and the body")
     S.deleteCancel:Click()
     rowFor("Alexandrianna Winterweaverton").deleteButton:Click()
-    check(head:GetHeight()>24 and ty(S.deleteRule)>=14+head:GetHeight()+4 and ty(S.deleteRule)+5<=ty(msg),tag.." delete rule clears a wrapped heading and the body")
+    check(head:GetHeight()>24 and ty(S.deleteRule)>=19+head:GetHeight()+4 and ty(S.deleteRule)+5<=ty(msg),tag.." delete rule clears a wrapped heading and the body")
     S.deleteCancel:Click()
     p.GuildBlacklist=relabel
 
@@ -303,6 +303,17 @@ local function run(locale)
         if node.kind=="Button" and node:GetParent()==S.copyDialog then buttons[#buttons+1]=node end
     end
     check(#buttons==1 and buttons[1].label:GetText()==p.L("Close") and buttons[1].rounded=="quiet",tag.." copy dialog has Close only")
+    local copyTitle
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="FontString" and node:GetParent()==S.copyDialog and node:GetText()==p.L("Copy name") then copyTitle=node end
+    end
+    check(copyTitle and ty(copyTitle)==19 and ty(S.copyRule)==54 and ty(S.copyHint)==121 and select(3,buttons[1]:GetPoint())==24,
+        tag.." copy dialog: title top 19, rule 54, hint 121, Close bottom 24 (the editor scale)")
+    S.copyDialog:Hide()
+    rowFor("Elan Amber").deleteButton:Click()
+    check(ty(S.deleteHeading)==19 and ty(S.deleteRule)==S.deleteHeading:GetHeight()+30 and select(3,S.deleteCancel:GetPoint())==24
+        and select(3,S.deleteConfirm:GetPoint())==24,tag.." delete dialog: heading top 19, rule 30 under it, buttons bottom 24")
+    S.deleteCancel:Click()
 end
 run(); run("frFR")
 print("RESULT ledger-dialogs "..count.." passed; simulated, no client look established")

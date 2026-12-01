@@ -106,6 +106,19 @@ do
     check(S.filterChoices.roleFilter.UNASSIGNED.indicator.vertexColor[1]==C.copper[1]
         and S.filterChoices.roleFilter.UNASSIGNED.indicator.vertexColor[2]==C.copper[2],"selected check is bronze")
     check(S.resetFacets.label.textColor[1]==C.muted[1] and S.resetFacets.label.textColor[2]==C.muted[2],"link is muted")
+    -- One accent: active facet and selected choice read bronze (never teal) and follow a preset.
+    local function lum(c) local function lin(v) return v<=.03928 and v/12.92 or ((v+.055)/1.055)^2.4 end return .2126*lin(c[1])+.7152*lin(c[2])+.0722*lin(c[3]) end
+    local function ratio(f,g) local x,y=lum(f),lum(g); if x<y then x,y=y,x end return (x+.05)/(y+.05) end
+    local choice=S.filterChoices.roleFilter.UNASSIGNED
+    for _,id in ipairs({p.defaultInterfaceColor,"cyanSlate","slateBlue","forestGreen","beige","graphite","umber"}) do
+        p.SetInterfaceColor(id)
+        check(role.label.textColor[1]==C.copperHover[1] and role.label.textColor[3]==C.copperHover[3]
+            and choice.label.textColor[2]==C.copperHover[2] and role.label.textColor[3]~=C.teal[3],id.." active facet and selected choice are bronze, not teal")
+        for _,surface in ipairs({"panel","raised","hover","selectedHover","friendSelected"}) do
+            check(ratio(C.copperHover,C[surface])>=4.5,id.." active text reaches 4.5:1 on "..surface)
+        end
+    end
+    p.SetInterfaceColor(p.defaultInterfaceColor)
     S.offset=3
     s:fire(class,"OnEnter")
     check(S.filterMenu:IsShown(),"hover opens a menu")
