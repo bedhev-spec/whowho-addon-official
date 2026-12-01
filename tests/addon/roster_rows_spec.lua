@@ -327,6 +327,14 @@ do
     check(same(row.background.color,p.colors.selectedHover),"selected row hovered over a child paints selectedHover")
     at(false); s:fire(copy,"OnLeave")
     check(not row.hovered and same(row.background.color,p.colors.friendSelected),"selected row returns to its selected fill")
+    -- Focus moves from the row to a child while the pointer stays inside: the row's own leave keeps the fill.
+    S.selectedId=nil; S.Refresh()
+    at(true); s:fire(copy,"OnEnter"); s:fire(row,"OnLeave")
+    filled("row leave to a child, pointer inside: fill stays",true)
+    -- A modal blocking the roster clears the fill even with the pointer inside the row.
+    S.scrim:Show(); s:fire(copy,"OnLeave")
+    filled("modal open, Copy leave: fill clears",false)
+    S.scrim:Hide()
     -- A disabled row takes no hover.
     S.selectedId=nil; S.Refresh(); row:Disable()
     at(true); s:fire(copy,"OnEnter"); s:fire(copy,"OnLeave")
