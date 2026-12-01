@@ -45,6 +45,19 @@ for _,locale in ipairs({"enUS","frFR"}) do
                 if section=="friend" then
                     local _,bx,by=button:GetPoint()
                     check(button:IsShown() and d.nameView:GetWidth()==pane-32 and bx==25+pane-24 and -by==top(d.nameView)+math.floor((lineHeight-24)/2),tag.." Check status stays on the first name line, name 32 px narrower")
+                    -- Longest class, level and role: the meta line ends inside the pane; no gap without an icon.
+                    local keep,level,role=S.selected.class,S.selected.level,S.selected.role
+                    for _,r in ipairs({false,"TANK"}) do
+                        S.selected.class="DEATHKNIGHT"; S.selected.level=60; S.selected.role=r or nil
+                        S.RenderRecord(S.selected,false); S.ArrangeRecordText()
+                        local _,_,_,gap=d.role:GetPoint(#d.role.points)
+                        local roleWidth=d.role:GetWidth(); if roleWidth==0 then roleWidth=d.role:GetStringWidth() end -- unset width = natural text
+                        local edge=25+d.meta:GetStringWidth()+gap+roleWidth
+                        check(edge<=S.details:GetWidth()-25,tag.." meta line ends inside the pane: "..edge.." role "..tostring(r))
+                        check((r or not d.icon:IsShown()) and (not r or d.icon:IsShown()) and gap==(r and 24 or 8),tag.." role gap follows the icon: "..gap)
+                    end
+                    S.selected.class,S.selected.level,S.selected.role=keep,level,role
+                    S.RenderRecord(S.selected,false); S.ArrangeRecordText()
                 else
                     check(not button:IsShown() and d.nameView:GetWidth()==pane,tag.." Blacklist name keeps the full width")
                 end

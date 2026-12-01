@@ -225,6 +225,11 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
     d.leaders.Begin(); d.boxDashes.Begin()
     d.emptyNote:Hide(); S.addNote:Hide(); d.noteCount:Hide()
     at(d.meta,25,y)
+    if friends then -- role text truncates at the pane edge; no blank gap without an icon
+        local gap=d.icon:IsShown() and 24 or 8
+        d.role:ClearAllPoints(); d.role:SetPoint("LEFT",d.meta,"RIGHT",gap,0)
+        d.role:SetWidth(math.max(1,width-d.meta:GetStringWidth()-gap))
+    end
     y=y+math.max(d.meta:GetStringHeight(),friends and d.role:GetStringHeight() or 0)
     y=arrangeToolbar(25,y)
     if friends and d.affiliation:IsShown() then
@@ -335,7 +340,7 @@ function R.Create(w,ctx)
         d.affiliation=placeLabel(details,"",25,-88,"small",C.muted)
         d.affiliation:Hide()
     end
-    d.role=P.Label(details,"","body",C.body); d.role:SetHeight(24); d.role:SetPoint("LEFT",d.meta,"RIGHT",32,0); d.role:SetJustifyH("LEFT")
+    d.role=P.Label(details,"","body",C.body); d.role:SetHeight(24); d.role:SetPoint("LEFT",d.meta,"RIGHT",24,0); d.role:SetJustifyH("LEFT"); d.role:SetWordWrap(false)
     d.icon=P.RoleIcon(details,d.role,18,4)
     d.reasonLabel=placeLabel(details,"Reasons",25,0,"column",C.muted)
     d.reasonView,d.reasons=readable(details,"body",C.body)
