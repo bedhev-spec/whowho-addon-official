@@ -32,9 +32,9 @@ function P.SectionBand(parent)
     return band
 end
 
-P.PagerHeight=32
+P.PagerHeight=24
 
--- Prev/next icon buttons around a "1 of 3" label (SetPage's text overrides it); onPage(page) gets the requested page, unclamped.
+-- Prev/next icon buttons around a "1 of 3" label; onPage(page) gets the requested page, unclamped.
 function P.Pager(parent,onPage,blocked)
     local height=P.PagerHeight
     local pager={page=1,pages=1}
@@ -43,7 +43,7 @@ function P.Pager(parent,onPage,blocked)
         local button=P.Button(parent,P.L(caption),height,height,function() onPage(pager.page+step) end)
         P.RoundButton(button)
         button.label:Hide()
-        button:SetWidth(height)
+        button:SetSize(height,height) -- RoundButton forces 32 px high
         button.iconOnly=true
         P.ButtonIcon(button,glyph,16)
         button:HookScript("OnEnter",function(self)
@@ -69,11 +69,11 @@ function P.Pager(parent,onPage,blocked)
         self.next:SetPoint("BOTTOMLEFT",x+height+self.label:GetWidth(),y)
     end
     -- canPrev and canNext override the page-number rule (the roster wheel leaves offsets between pages).
-    function pager:SetPage(page,pages,text,canPrev,canNext)
+    function pager:SetPage(page,pages,canPrev,canNext)
         self.page,self.pages=page,pages
         self.prev:SetShown(pages>1)
         self.next:SetShown(pages>1)
-        self.label:SetText(pages>1 and (text or P.L("%d of %d",page,pages)) or "")
+        self.label:SetText(pages>1 and P.L("%d of %d",page,pages) or "")
         P.SetEnabled(self.prev,canPrev==nil and page>1 or canPrev==true)
         P.SetEnabled(self.next,canNext==nil and page<pages or canNext==true)
     end

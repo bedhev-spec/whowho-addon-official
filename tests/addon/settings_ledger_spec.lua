@@ -471,10 +471,12 @@ for _,language in ipairs({"enUS","frFR"}) do
     check(pager.prev.enabled and not pager.next.enabled,language.." last page disables next only")
     pager.next:Click()
     check(#got==2,language.." a disabled button asks nothing")
+    pager:SetPage(99,99)
+    check(pager.label:GetWidth()>=math.ceil(pager.label:GetStringWidth()),language.." the label fits 99 of 99: "..pager.label:GetText())
     pager:SetPage(1,1)
     check(pager.label:GetText()=="" and not pager.prev:IsShown() and not pager.next:IsShown(),language.." one page hides buttons and text")
     pager:Place(24,16)
-    check(pager.prev.points[1][2]==24 and pager.next.points[1][2]==24+32+72 and pager.label.points[1][2]==pager.prev,
+    check(pager.prev.points[1][2]==24 and pager.next.points[1][2]==24+24+72 and pager.label.points[1][2]==pager.prev,
         language.." Place anchors prev, label, next in a row")
     local at=pager.label.points[1]
     check(at[1]=="LEFT" and at[3]=="RIGHT" and at[4]==0 and at[5]==0,language.." the label touches Previous with no offset")

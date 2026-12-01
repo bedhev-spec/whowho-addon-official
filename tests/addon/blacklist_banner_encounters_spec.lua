@@ -301,7 +301,8 @@ do
     -- The compact and wide layouts both reserve footer space even when no row is selected.
     prev:Click()
     prev:Click()
-    checkFits(1,nextPage)
+    -- 520 px stacked: 24 px pager leaves 131 px of rows, two 62 px rows (123 px with the 32 px pager held one).
+    checkFits(2,nextPage)
     pane:SetSize(380,740)
     pane:Arrange(380)
     checkFits(5,nextPage)

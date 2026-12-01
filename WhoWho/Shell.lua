@@ -471,14 +471,8 @@ function S.Refresh(resetSelectionScroll)
     -- The wheel moves one row at a time, so the last page is the one that shows the final row.
     local size=math.max(1,visibleRows); S.pageSize=size
     local pages=math.max(1,math.ceil(total/size))
-    -- The label is the visible row range, like the title count on narrow pages; Encounters keeps "1 of 3".
-    -- The label fits the widest range this total can print; the pager moves when its width changes.
-    local digits=tonumber(("8"):rep(#tostring(total)))
-    S.pager.label:SetText(L("%d–%d of %d",digits,digits,digits))
-    local labelWidth=math.max(72,math.ceil(S.pager.label:GetUnboundedStringWidth())+8)
-    if labelWidth~=S.pager.label:GetWidth() then S.pager.label:SetWidth(labelWidth); S.PlacePager() end
-    S.pager:SetPage(S.offset>=total-size and pages or math.floor(S.offset/size)+1,pages,
-        L("%d–%d of %d",S.offset+1,math.min(S.offset+size,total),total),S.offset>0,S.offset<total-size)
+    -- The page holding the first shown row; the final row's page reads pages/pages.
+    S.pager:SetPage(S.offset>=total-size and pages or math.floor(S.offset/size)+1,pages,S.offset>0,S.offset<total-size)
     S.count:SetText(countText(total,all))
     S.ArrangeRoster(S.count:GetStringWidth())
     S.ArrangeFavoriteRows(favoriteCount,visibleRows,total)

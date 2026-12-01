@@ -89,16 +89,17 @@ for _,locale in ipairs({"enUS","frFR"}) do
     -- The title never turns into a range, fitting or not; the pager carries it.
     addBlacklist(p,rows+1,rows+1); S.Refresh()
     expect("%d entries",rows+1)
-    check(S.pager.label:GetText()==p.L("%d–%d of %d",1,rows,rows+1),"the pager shows the range: "..S.pager.label:GetText())
+    check(S.pager.label:GetText()==p.L("%d of %d",1,2),"the pager shows the page: "..S.pager.label:GetText())
     addBlacklist(p,rows+2,rows+8); S.Refresh()
     expect("%d entries",rows+8)
     local total=rows+8
-    local function range(first,last)
+    local pages=math.ceil(total/rows)
+    local function range(page)
         expect("%d entries",total)
-        check(S.pager.label:GetText()==p.L("%d–%d of %d",first,last,total),"pager range "..S.pager.label:GetText())
+        check(S.pager.label:GetText()==p.L("%d of %d",page,pages),"pager page "..S.pager.label:GetText())
     end
-    S.offset=2; S.Refresh(); range(3,rows+2)
-    S.offset=total; S.Refresh(); range(total-rows+1,total)
+    S.offset=2; S.Refresh(); range(1)
+    S.offset=total; S.Refresh(); range(pages)
     addFriends(p,1,7); S.nav.friend:Click(); S.Refresh()
     check(S.visibleRows<7,"friends overflow the rows")
     check(S.count:GetText()==p.L("%d friends",7),"friends keep the friend wording in the intermediate layout")
@@ -143,7 +144,7 @@ do
     S.count.GetStringWidth=function() return room end
     S.Refresh()
     check(S.count:GetText()==p.L("%d entries",400),"guild title keeps the total at a 3-digit offset: "..S.count:GetText())
-    check(S.pager.label:GetText()==p.L("%d–%d of %d",301,300+S.visibleRows,400),"guild pager range at a 3-digit offset: "..S.pager.label:GetText())
+    check(S.pager.label:GetText()==p.L("%d of %d",math.floor(300/S.visibleRows)+1,math.ceil(400/S.visibleRows)),"guild pager page at a 3-digit offset: "..S.pager.label:GetText())
     check(S.count:GetPoint()=="BOTTOMLEFT","a count wider than the room goes bottom left")
     S.count.GetStringWidth=function() return 10 end
     S.Refresh()
@@ -174,13 +175,13 @@ for _,locale in ipairs({"enUS","frFR"}) do
     S.nav.friend:Click(); S.Refresh()
     local rows=S.visibleRows
     check(rows>2 and rows<14,"fixture overflows the rows")
-    check(S.count:GetText()==p.L("%d friends",14) and S.pager.label:GetText()==p.L("%d–%d of %d",1,rows,14),
-        locale.." compact friends total and range without favorites: "..S.count:GetText().." "..S.pager.label:GetText())
+    check(S.count:GetText()==p.L("%d friends",14) and S.pager.label:GetText()==p.L("%d of %d",1,math.ceil(14/rows)),
+        locale.." compact friends total and page without favorites: "..S.count:GetText().." "..S.pager.label:GetText())
     check(p.manual.setFavorite(p.manual.records[1],true),"favorite saved")
     S.Refresh()
     check(S.visibleRows==rows,"favorite keeps the raw row count")
-    check(S.count:GetText()==p.L("%d friends",14) and S.pager.label:GetText()==p.L("%d–%d of %d",1,rows-1,14),
-        locale.." compact friends total and range with a favorite: "..S.count:GetText().." "..S.pager.label:GetText())
+    check(S.count:GetText()==p.L("%d friends",14) and S.pager.label:GetText()==p.L("%d of %d",1,math.ceil(14/(rows-1))),
+        locale.." compact friends total and page with a favorite: "..S.count:GetText().." "..S.pager.label:GetText())
     check(s.forbiddenCalls==0,"favorite range performs no forbidden actions")
 end
 
@@ -202,7 +203,7 @@ do
     -- The scroll limit leaves room for the favorite heading row.
     S.offset=14; S.Refresh()
     check(S.offset==14-(rows-1),"offset clamps to the reduced row count: "..S.offset)
-    check(S.count:GetText()==p.L("%d friends",14) and S.pager.label:GetText()==p.L("%d–%d of %d",S.offset+1,14,14),"last page range: "..S.pager.label:GetText())
+    check(S.count:GetText()==p.L("%d friends",14) and S.pager.label:GetText()==p.L("%d of %d",math.ceil(14/S.pageSize),math.ceil(14/S.pageSize)),"last page: "..S.pager.label:GetText())
     check(S.rows[rows-1].record==S.filtered[14] and S.rows[rows].record==nil,"last friend is on the last bound row")
     -- With rows-1 favorites the first non-favorite sits on the unbound row, so no Other friends band.
     S.offset=0
@@ -229,14 +230,14 @@ do
     setGuild(state,2); S.Refresh(); expect("%d entries",2)
     local rows=S.visibleRows
     setGuild(state,rows); S.Refresh(); expect("%d entries",rows)
-    local function range(first,last,total)
-        check(S.pager.label:GetText()==p.L("%d–%d of %d",first,last,total),"guild pager "..S.pager.label:GetText())
+    local function range(page,total)
+        check(S.pager.label:GetText()==p.L("%d of %d",page,math.ceil(total/rows)),"guild pager "..S.pager.label:GetText())
     end
-    setGuild(state,rows+1); S.Refresh(); expect("%d entries",rows+1); range(1,rows,rows+1)
+    setGuild(state,rows+1); S.Refresh(); expect("%d entries",rows+1); range(1,rows+1)
     setGuild(state,rows+6); S.Refresh()
-    expect("%d entries",rows+6); range(1,rows,rows+6)
-    S.offset=3; S.Refresh(); expect("%d entries",rows+6); range(4,rows+3,rows+6)
-    S.offset=rows+6; S.Refresh(); expect("%d entries",rows+6); range(7,rows+6,rows+6)
+    expect("%d entries",rows+6); range(1,rows+6)
+    S.offset=3; S.Refresh(); expect("%d entries",rows+6); range(1,rows+6)
+    S.offset=rows+6; S.Refresh(); expect("%d entries",rows+6); range(math.ceil((rows+6)/rows),rows+6)
     check(s.forbiddenCalls==0,"guild counts perform no forbidden actions")
 end
 

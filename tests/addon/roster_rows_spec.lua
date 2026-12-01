@@ -180,7 +180,7 @@ for _,french in ipairs({false,true}) do
         tag.."the Favorites band counts its friends")
     check(other:IsShown() and other.caption:GetText()==p.L("Other friends") and other.count:GetText()=="13",tag.."the Other friends band counts the rest")
     check(first.caption.SetWordWrapArgs[1]==false and other.caption.SetWordWrapArgs[1]==false,tag.."band captions do not wrap beside a count")
-    check(S.pageSize==5 and S.pager.label:GetText()==(french and "1–5 sur 14" or "1–5 of 14"),
+    check(S.pageSize==5 and S.pager.label:GetText()==(french and "1 sur 3" or "1 of 3"),
         tag.."with a favorites band the page holds one row fewer: "..S.pager.label:GetText())
     check(first:GetWidth()==S.rows[1]:GetWidth() and first.points[1][2]==18,tag.."a band is as wide as the rows")
     check((p.L("Other friends")~="Other friends")==french,tag.."the Other friends caption is localized")
@@ -196,29 +196,29 @@ do
     check(not S.favoriteBand:IsShown() and not S.otherFriendsBand:IsShown(),"no favorites, no bands")
 end
 
--- Pager under the roster lists: "1 of 3", buttons page, the wheel keeps it in step.
+-- Pager under the roster lists: the page holding the first shown row; buttons page, the wheel keeps it in step.
 for _,french in ipairs({false,true}) do
     local tag=french and "FR " or "EN "
     local p,s,_,S,A=start({1280,800},french)
     friends(A,names14)
     S.Refresh()
     local pager=S.pager
-    local function rng(a,b) return (french and "%d–%d sur 14" or "%d–%d of 14"):format(a,b) end
-    check(S.pageSize==6 and pager.label:GetText()==rng(1,6) and pager.prev:IsShown() and pager.next:IsShown(),
-        tag.."14 friends at 6 rows read the range 1–6 of 14: "..pager.label:GetText())
+    local function pg(n) return (french and "%d sur 3" or "%d of 3"):format(n) end
+    check(S.pageSize==6 and pager.label:GetText()==pg(1) and pager.prev:IsShown() and pager.next:IsShown(),
+        tag.."14 friends at 6 rows read page 1 of 3: "..pager.label:GetText())
     check(not pager.prev:IsEnabled() and pager.next:IsEnabled(),tag.."page 1 disables Previous only")
     check(pager.next.points[1][2]+pager.next:GetWidth()==S.list:GetWidth()-24,tag.."the pager ends 24 px from the right edge")
     pager.next:Click()
-    check(S.offset==6 and S.rows[1].record==S.filtered[7] and pager.label:GetText()==rng(7,12),tag.."Next shows the second page")
+    check(S.offset==6 and S.rows[1].record==S.filtered[7] and pager.label:GetText()==pg(2),tag.."Next shows page 2")
     pager.next:Click()
-    check(S.offset==8 and pager.label:GetText()==rng(9,14) and not pager.next:IsEnabled() and pager.prev:IsEnabled(),
+    check(S.offset==8 and pager.label:GetText()==pg(3) and not pager.next:IsEnabled() and pager.prev:IsEnabled(),
         tag.."Next stops on the last page, whose offset shows the final row")
     s:fire(S.list,"OnMouseWheel",1)
-    check(S.offset==7 and pager.label:GetText()==rng(8,13),tag.."the wheel moves the range back one row")
+    check(S.offset==7 and pager.label:GetText()==pg(2),tag.."one wheel row back leaves the last page")
     s:fire(S.list,"OnMouseWheel",-1)
-    check(S.offset==8 and pager.label:GetText()==rng(9,14),tag.."and forward, ending at the total")
+    check(S.offset==8 and pager.label:GetText()==pg(3),tag.."and forward reads the last page again")
     pager.prev:Click()
-    check(S.offset==2 and pager.label:GetText()==rng(3,8),tag.."Previous goes back one page from the shown offset")
+    check(S.offset==2 and pager.label:GetText()==pg(1),tag.."Previous goes back one page from the shown offset")
 end
 -- Previous and Next step from the shown offset, which the wheel leaves between pages.
 do
@@ -230,24 +230,27 @@ do
     local pager=S.pager
     check(not pager.prev:IsEnabled() and pager.next:IsEnabled(),"offset 0 disables Previous only")
     s:fire(S.list,"OnMouseWheel",-1)
-    check(S.offset==1 and pager.label:GetText()=="2–7 of 15" and pager.prev:IsEnabled(),"after one wheel step Previous is enabled")
+    check(S.offset==1 and pager.label:GetText()=="1 of 3" and pager.prev:IsEnabled(),"after one wheel step Previous is enabled and the page holds")
     pager.prev:Click()
-    check(S.offset==0 and pager.label:GetText()=="1–6 of 15","and goes back to the top")
+    check(S.offset==0 and pager.label:GetText()=="1 of 3","and goes back to the top")
     pager.next:Click(); pager.next:Click()
-    check(S.offset==9 and pager.label:GetText()=="10–15 of 15" and not pager.next:IsEnabled(),"Next ends at the total")
+    check(S.offset==9 and pager.label:GetText()=="3 of 3" and not pager.next:IsEnabled(),"Next ends at the total")
     for _=1,6 do s:fire(S.list,"OnMouseWheel",1) end
     check(S.offset==3 and pager.next:IsEnabled(),"the wheel leaves offset 3")
     pager.next:Click()
     check(S.offset==9,"Next from offset 3 goes one page on, clamped to the end (min(3+6,9))")
     pager.prev:Click()
-    check(S.offset==3 and pager.label:GetText()=="4–9 of 15","Previous from the end returns by one page")
+    check(S.offset==3 and pager.label:GetText()=="1 of 3","Previous from the end returns by one page")
+    S.offset=6; S.Refresh()
+    check(pager.label:GetText()=="2 of 3","a middle offset reads the middle page")
+    S.offset=3; S.Refresh()
     pager.prev:Click()
     check(S.offset==0,"Previous never goes below the top (max(0,3-6))")
     check(select(3,pager.prev:GetPoint())==8 and select(3,pager.next:GetPoint())==8,"the pager sits 8 px above the bottom")
     S.scrim:Show(); pager.next:Click(); S.scrim:Hide()
     check(S.offset==0,"a blocked pager click does nothing")
 end
--- The label fits the widest range of the total, in both languages.
+-- The label fits two-digit pages, in both languages.
 for _,french in ipairs({false,true}) do
     local tag=french and "FR " or "EN "
     local _,_,_,S,A=start({1280,800},french)
@@ -257,10 +260,10 @@ for _,french in ipairs({false,true}) do
     S.offset=100; S.Refresh()
     local pager=S.pager
     local text=pager.label:GetText()
-    check(text==(french and "101–106 sur 120" or "101–106 of 120"),tag.."three-digit range: "..text)
+    check(text==(french and "17 sur 20" or "17 of 20"),tag.."page 17 of 20: "..text)
     check(pager.label:GetWidth()>=math.ceil(pager.label:GetStringWidth()),tag.."the label fits "..text.." ("..pager.label:GetWidth()..")")
     check(pager.next.points[1][2]+pager.next:GetWidth()==S.list:GetWidth()-24,tag.."the pager still ends 24 px from the right edge")
-    check(pager.prev.points[1][2]+32+pager.label:GetWidth()==pager.next.points[1][2],tag.."the grown label does not overlap Next")
+    check(pager.prev.points[1][2]+24+pager.label:GetWidth()==pager.next.points[1][2],tag.."the grown label does not overlap Next")
     S.offset=0; S.Refresh()
     check(pager.label:GetWidth()>=math.ceil(pager.label:GetStringWidth()),tag.."and the label fits at the top")
 end
@@ -273,9 +276,9 @@ do
     for i=1,14 do assert(A.save(nil,"blacklist","Villain"..string.char(64+i).." Kin","",nil,{"other"})) end
     S.Refresh()
     local pages=math.ceil(14/S.pageSize)
-    check(pages>1 and S.pager.label:GetText()=="1–"..S.pageSize.." of 14" and S.pager.next:IsShown(),"the Blacklist page pages too")
+    check(pages>1 and S.pager.label:GetText()=="1 of "..pages and S.pager.next:IsShown(),"the Blacklist page pages too")
     S.pager.next:Click()
-    check(S.offset==S.pageSize and S.pager.label:GetText()==(S.pageSize+1).."–"..math.min(2*S.pageSize,14).." of 14","and its Next button moves the rows")
+    check(S.offset==S.pageSize and S.pager.label:GetText()=="2 of "..pages,"and its Next button moves the rows")
 end
 
 -- The Status cell is a hit area: tooltip and selection, no hover fill; Unknown shows no box at rest.

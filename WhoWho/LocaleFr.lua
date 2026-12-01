@@ -223,7 +223,6 @@ WhowhoPreview.localeFr = {
     ["Not deleted (%s)."] = "Non supprimé (%s).",
     ["Local checks only"] = "Vérifications locales uniquement",
     ["%s  ·  Level %s"] = "%s  ·  Niveau %s",
-    ["%d–%d of %d"] = "%d–%d sur %d",
     ["Filters (%d)"] = "Filtres (%d)",
     ["Copy %s"] = "Copier %s",
     ["Invite %s"] = "Inviter %s",
