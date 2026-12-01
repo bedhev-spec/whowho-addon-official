@@ -372,8 +372,8 @@ end
 -- The same totals as the page headers, for Settings. Nil while the guild list is unavailable.
 function S.PageCount(section)
     if section=="guildBlacklist" then
-        local records,scope=guildRecords()
-        return scope and #records or nil
+        local _,_,scope=guildContext()
+        return scope and #P.GuildBlacklist.list() or nil
     end
     return pageCount(S.records,section)
 end

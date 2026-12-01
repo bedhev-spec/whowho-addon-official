@@ -224,7 +224,7 @@ local function sidePane(parent)
     function side:Section(key,title,meta,captions)
         local s=CreateFrame("Frame",nil,self)
         s.title=label(title,"record",C.text,s)
-        if meta then s.meta=label(meta,"meta",C.muted,s) end
+        if meta then s.meta=P.Label(s,meta,"meta",C.muted); s.meta:SetJustifyH("LEFT") end
         s.rows={}
         for i,caption in ipairs(captions or {}) do
             local value=P.Label(s,"","action",C.text); value:SetJustifyH("RIGHT")

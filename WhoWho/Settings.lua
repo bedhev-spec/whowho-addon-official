@@ -315,7 +315,8 @@ function P.CreateSettings(window,S)
         side:SetShown(on)
         for key,section in pairs(side.sections) do section:SetShown(key==selected) end
         alertsUi.preview:SetShown(not on)
-        alertsUi.sample:SetParent(on and sideAlerts or alertsUi.preview)
+        local parent=on and sideAlerts or alertsUi.preview
+        if alertsUi.sample:GetParent()~=parent then alertsUi.sample:SetParent(parent) end
     end
     onSelect=function() syncSide(); pane:RefreshSummary() end
 
