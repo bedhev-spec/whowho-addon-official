@@ -197,7 +197,50 @@ for _,french in ipairs({false,true}) do
     s:fire(S.list,"OnMouseWheel",-1)
     check(S.offset==8 and pager.label:GetText()==rng(9,14),tag.."and forward, ending at the total")
     pager.prev:Click()
-    check(S.offset==6 and pager.label:GetText()==rng(7,12),tag.."Previous goes back one page")
+    check(S.offset==2 and pager.label:GetText()==rng(3,8),tag.."Previous goes back one page from the shown offset")
+end
+-- Previous and Next step from the shown offset, which the wheel leaves between pages.
+do
+    local _,s,_,S,A=start({1280,800})
+    local names={}
+    for i=1,15 do names[i]=string.char(64+i).."ria North" end
+    friends(A,names)
+    S.Refresh()
+    local pager=S.pager
+    check(not pager.prev:IsEnabled() and pager.next:IsEnabled(),"offset 0 disables Previous only")
+    s:fire(S.list,"OnMouseWheel",-1)
+    check(S.offset==1 and pager.label:GetText()=="2–7 of 15" and pager.prev:IsEnabled(),"after one wheel step Previous is enabled")
+    pager.prev:Click()
+    check(S.offset==0 and pager.label:GetText()=="1–6 of 15","and goes back to the top")
+    pager.next:Click(); pager.next:Click()
+    check(S.offset==9 and pager.label:GetText()=="10–15 of 15" and not pager.next:IsEnabled(),"Next ends at the total")
+    for _=1,6 do s:fire(S.list,"OnMouseWheel",1) end
+    check(S.offset==3 and pager.next:IsEnabled(),"the wheel leaves offset 3")
+    pager.next:Click()
+    check(S.offset==9,"Next from offset 3 goes one page on, clamped to the end (min(3+6,9))")
+    pager.prev:Click()
+    check(S.offset==3 and pager.label:GetText()=="4–9 of 15","Previous from the end returns by one page")
+    pager.prev:Click()
+    check(S.offset==0,"Previous never goes below the top (max(0,3-6))")
+    check(select(3,pager.prev:GetPoint())==8 and select(3,pager.next:GetPoint())==8,"the pager sits 8 px above the bottom")
+    S.scrim:Show(); pager.next:Click(); S.scrim:Hide()
+    check(S.offset==0,"a blocked pager click does nothing")
+end
+-- The label fits the widest range of the total, in both languages.
+for _,french in ipairs({false,true}) do
+    local tag=french and "FR " or "EN "
+    local _,_,_,S,A=start({1280,800},french)
+    local names={}
+    for i=1,120 do names[i]=string.char(65+(i-1)//26)..string.char(97+(i-1)%26).." North" end
+    friends(A,names)
+    S.offset=100; S.Refresh()
+    local pager=S.pager
+    local text=pager.label:GetText()
+    check(text==(french and "101–106 sur 120" or "101–106 of 120"),tag.."three-digit range: "..text)
+    check(pager.label:GetWidth()>=math.ceil(pager.label:GetStringWidth()),tag.."the label fits "..text.." ("..pager.label:GetWidth()..")")
+    check(pager.next.points[1][2]+pager.next:GetWidth()==S.list:GetWidth()-24,tag.."the pager still ends 24 px from the right edge")
+    S.offset=0; S.Refresh()
+    check(pager.label:GetWidth()>=math.ceil(pager.label:GetStringWidth()),tag.."and the label fits at the top")
 end
 do
     local p,_,_,S,A=start({1280,800})

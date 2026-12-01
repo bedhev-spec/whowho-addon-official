@@ -117,6 +117,10 @@ function S.RosterRowCount()
     return math.min(#S.rows,math.floor((S.rowsBottom-rowTop)/rowPitch))
 end
 
+function S.PlacePager()
+    S.pager:Place(S.list:GetWidth()-24-2*P.PagerHeight-S.pager.label:GetWidth(),8)
+end
+
 -- countWidth is the measured width of the plain count text; the range form replaces it when it cannot sit beside the title.
 function S.ArrangeRoster(countWidth)
     local width=S.list:GetWidth()
@@ -131,7 +135,7 @@ function S.ArrangeRoster(countWidth)
     end
     arrangedWidth,arrangedStacked,arrangedFavoriteInset=width,compact,favoriteInset
     arrangedSection,arrangedCompact=S.section,compactCount
-    S.pager:Place(width-24-2*P.PagerHeight-S.pager.label:GetWidth(),8)
+    S.PlacePager()
     S.searchBox:SetWidth(width-((guild or S.facetLinks) and 48 or 184))
     S.searchBox:SetTextInsets(36,blacklist and 34 or 12,4,4)
     S.emptyLabel:SetWidth(width-80); S.emptyLabel:SetWordWrap(true)

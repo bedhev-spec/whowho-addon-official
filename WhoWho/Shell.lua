@@ -472,8 +472,13 @@ function S.Refresh(resetSelectionScroll)
     local size=math.max(1,visibleRows); S.pageSize=size
     local pages=math.max(1,math.ceil(total/size))
     -- The label is the visible row range, like the title count on narrow pages; Encounters keeps "1 of 3".
+    -- The label fits the widest range this total can print; the pager moves when its width changes.
+    local digits=tonumber(("8"):rep(#tostring(total)))
+    S.pager.label:SetText(L("%d–%d of %d",digits,digits,digits))
+    local labelWidth=math.max(72,math.ceil(S.pager.label:GetStringWidth())+8)
+    if labelWidth~=S.pager.label:GetWidth() then S.pager.label:SetWidth(labelWidth); S.PlacePager() end
     S.pager:SetPage(S.offset>=total-size and pages or math.floor(S.offset/size)+1,pages,
-        L("%d–%d of %d",S.offset+1,math.min(S.offset+size,total),total))
+        L("%d–%d of %d",S.offset+1,math.min(S.offset+size,total),total),S.offset>0,S.offset<total-size)
     S.count:SetText(countText(total,all))
     S.ArrangeRoster(S.count:GetStringWidth())
     S.ArrangeFavoriteRows(favoriteCount,visibleRows,total)
@@ -964,9 +969,11 @@ function S.Create()
     })
     S.pager=P.Pager(list,function(page)
         if rosterPointerBlocked() then return end
-        S.offset=(page-1)*S.pageSize; S.Refresh()
+        -- Step from the shown offset (the wheel leaves it off the page grid); Refresh clamps the end.
+        local size=S.pageSize
+        S.offset=page>S.pager.page and math.min(S.offset+size,#S.filtered-size) or math.max(0,S.offset-size)
+        S.Refresh()
     end,rosterPointerBlocked)
-    S.pager.label:SetWidth(96) -- room for "101–106 sur 120"
     list:EnableMouseWheel(true); list:SetScript("OnMouseWheel",function(_, delta) if not rosterPointerBlocked() then S.offset=S.offset-delta; S.Refresh() end end)
     S.footer=placeLabel(w,"",24,-689,"meta",C.muted)
     createBatchRefreshControls(w,list)
