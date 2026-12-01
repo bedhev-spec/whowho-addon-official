@@ -224,7 +224,7 @@ function P.Init()
     pcall(P.NewLookNotice.start,existing)
     -- Apart: a failing install must not skip listen, nor the reverse.
     pcall(function() P.AchievementBanner.install() end)
-    pcall(P.SaveReminder.install)
+    pcall(function() P.SaveReminder.install() end)
     pcall(function() P.Achievements.listen(P.AchievementBanner.enqueue) end)
 end
 function P.Toggle()

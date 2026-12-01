@@ -294,7 +294,7 @@ local function commit(candidate,record,transition,beforePublish)
         A.relogRefresh.forget(record.id)
     end
     publish(candidate)
-    pcall(P.SaveReminder.mark)
+    pcall(function() P.SaveReminder.mark() end)
     if transition=="move" and record.membership=="friend" then report({kind="blacklistRemoved", region=A.region}) end
     for _, item in ipairs(A.records) do if item.id == record.id then return item end end
 end
@@ -332,7 +332,7 @@ function A.setChatMuted(old, expected, isReachable, ownsBinding)
     local record, issue = candidate.setChatMuted(old.id, not expected, at)
     if not record then return nil, P.L("Not saved (%s).",issue) end
     publish(candidate)
-    pcall(P.SaveReminder.mark)
+    pcall(function() P.SaveReminder.mark() end)
     return true
 end
 function A.playerAddIdentity(token, store, region, owns)
@@ -631,7 +631,7 @@ function A.delete(target)
     A.relogRefresh.forget(target.id)
     A.whoLookup.forget(target.id)
     publish(candidate)
-    pcall(P.SaveReminder.mark)
+    pcall(function() P.SaveReminder.mark() end)
     if forgiven then report({kind="blacklistRemoved", region=A.region}) end
     return true
 end

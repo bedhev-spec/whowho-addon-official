@@ -37,7 +37,9 @@ local function attempt()
     due,showing,shownFor=false,true,0
 end
 
+-- A frame is counted for at most 1 s: a long first frame after a loading screen must not cut the banner or jump the clock.
 local function tick(_,dt)
+    if dt>1 then dt=1 end
     if showing then
         shownFor=shownFor+dt
         if shownFor>=showSeconds then hideNow() end
@@ -47,7 +49,11 @@ local function tick(_,dt)
     end
     if unsaved then
         clock=clock+dt
-        if clock>=periodSeconds then clock=0; due=true; pollFor=0; attempt() end
+        if clock>=periodSeconds then
+            clock=0
+            -- A reminder still on screen is this period's: no second one right after it.
+            if not showing then due,pollFor=true,0; attempt() end
+        end
     end
 end
 
@@ -173,6 +179,7 @@ function R.install()
     frame=CreateFrame("Frame","WhowhoSaveReminderClock")
     -- A Blacklist alert has priority: the reminder steps back until it is gone.
     local B=P.BlacklistBanner
+    B.onTestShown=interrupt
     local prior=B.onLiveShown
     B.onLiveShown=function()
         if prior then pcall(prior) end
@@ -180,11 +187,12 @@ function R.install()
     end
     frame:SetScript("OnEvent",function(_,event)
         if event=="PLAYER_LEAVING_WORLD" then away=true; interrupt(); return end
+        if event=="PLAYER_REGEN_DISABLED" then interrupt(); return end
         if event=="PLAYER_ENTERING_WORLD" then away=false end
         attempt()
         sync()
     end)
-    for _,event in ipairs({"PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED"}) do
+    for _,event in ipairs({"PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED","PLAYER_REGEN_DISABLED"}) do
         pcall(frame.RegisterEvent,frame,event)
     end
     -- Installed after the world was entered (late Init): no loading screen is coming.

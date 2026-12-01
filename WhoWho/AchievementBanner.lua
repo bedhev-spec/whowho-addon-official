@@ -217,8 +217,8 @@ end
 local function blocked()
     if away then return "event" end
     if P.manual.nativeRead.read(InCombatLockdown)~=false then return regen and "event" or "poll" end
-    local B=P.BlacklistBanner
-    if P.NewLookNotice.waiting() or B.liveShown() or B.testShown() or P.SaveReminder.shown() then return "poll" end
+    local B,S=P.BlacklistBanner,P.SaveReminder
+    if P.NewLookNotice.waiting() or B.liveShown() or B.testShown() or S and S.shown() then return "poll" end
 end
 
 -- A slot opens: one pending achievement is a single banner, two or more make one summary.

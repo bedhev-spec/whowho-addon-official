@@ -65,6 +65,7 @@ function T.login(o)
     function rig.report(kind) p.Achievements.report({kind=kind,region=3}) end
     function rig.enter() s:event("PLAYER_ENTERING_WORLD") end
     function rig.leave() s:event("PLAYER_LEAVING_WORLD") end
+    function rig.startCombat() rig.combat=true; s:event("PLAYER_REGEN_DISABLED") end
     function rig.endCombat() rig.combat=false; s:event("PLAYER_REGEN_ENABLED") end
     function rig.shown() return p.SaveReminder.shown() end
     -- A committed Friend add through the real save path (names are letters only).

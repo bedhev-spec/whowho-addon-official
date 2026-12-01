@@ -137,6 +137,51 @@ do
     check(t.shown(),"shown once the test banner is gone")
 end
 
+-- The Settings test banner opening takes the reminder down like a live alert; it returns with a fresh 15 seconds.
+do
+    local r=due()
+    local TB=r.p.BlacklistBanner
+    local f=show(r)
+    check(f:IsShown(),"fixture: shown")
+    r.advance(5)
+    TB.toggleTest()
+    check(TB.testShown() and not r.shown() and not f:IsShown(),"the test banner takes the reminder down")
+    r.advance(30)
+    check(not f:IsShown(),"nothing shows over the test banner")
+    TB.hideTest()
+    r.advance(2)
+    check(f:IsShown(),"it returns after the test banner")
+    r.advance(14)
+    check(f:IsShown(),"for a fresh 15 seconds")
+    r.advance(1)
+    check(not f:IsShown(),"and then goes")
+end
+
+-- Combat starting while it shows hides it; it returns after combat with a fresh 15 seconds.
+do
+    local r=due()
+    local f=show(r)
+    r.advance(5)
+    r.startCombat()
+    check(not r.shown() and not f:IsShown(),"combat starting takes the banner down")
+    r.advance(30)
+    check(not f:IsShown(),"it stays away during combat")
+    r.endCombat()
+    check(f:IsShown(),"it returns when combat ends")
+    r.advance(14)
+    check(f:IsShown(),"for a fresh 15 seconds")
+    r.advance(1)
+    check(not f:IsShown(),"and then goes")
+end
+
+-- A failing offset read falls back to a fixed distance from the top.
+do
+    local r=due{env=function(e) e.UIParent.GetHeight=function() return nil end end}
+    local f=show(r)
+    local _,_,_,_,y=f:GetPoint()
+    check(y==-100,"an unreadable screen height puts the banner 100 down")
+end
+
 -- Priority: an achievement banner. The reminder waits for it, and achievements never show over the reminder.
 do
     local r=due()

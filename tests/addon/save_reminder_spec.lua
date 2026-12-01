@@ -39,6 +39,43 @@ do
     counted(9,"failed saves leave the count unchanged")
 end
 
+-- Not changes: observations, online times, class metadata and peer sync write SavedVariables but never mark.
+do
+    local r=login()
+    local p,A,e=r.p,r.p.manual,r.e
+    local ari=assert(A.save(nil,"friend","Ari North","",nil))
+    local marks=0
+    p.SaveReminder.mark=function() marks=marks+1 end
+    local before=e.WhowhoAddressBookDB
+    check(A.publishPlayerEvidence({source="chat",name=ari.fullName,guid="Player-1-0000001",region=3,class="MAGE",at=100})==true
+        and e.WhowhoAddressBookDB~=before,"fixture: a metadata publish wrote")
+    check(marks==0,"a metadata publish is not a change")
+    before=e.WhowhoAddressBookDB
+    local seen=A.observe(ari,"Player-1-0000001","Target",200,"MAGE",60,function() return true end)
+    check(seen==true and e.WhowhoAddressBookDB~=before,"fixture: an observation wrote")
+    check(marks==0,"an observation is not a change")
+    before=e.WhowhoAddressBookDB
+    A.noteOnline(ari.id,3,ari.fullName,"Player-1-0000001",300)
+    check(A.flushOnline()==true and e.WhowhoAddressBookDB~=before,"fixture: the online time wrote")
+    check(marks==0,"flushing online times is not a change")
+end
+
+-- Peer sync: entries and details received into the Guild Blacklist are not the user's change.
+do
+    local G=dofile(root.."/tests/addon/guild_sync_support.lua")(root)
+    local b=G.bus()
+    local a,peer=b:client("Sender"),b:client("Receiver")
+    b:advance(5)
+    local record=G.add(a,"Shared Pal","MAGE")
+    local marks=0
+    peer.p.SaveReminder.mark=function() marks=marks+1 end
+    check(G.share(a,record,assert(a.g.context()),true)=="shared","fixture: shared with details")
+    b:advance(5)
+    local row=G.rows(peer)["Shared Pal"]
+    check(row and row.note=="private note","fixture: the peer received the entry and its details")
+    check(marks==0,"received entries and details are not a change")
+end
+
 -- Guild Blacklist commit points, through the real module.
 do
     local G=dofile(root.."/tests/addon/guild_sync_support.lua")(root)
@@ -55,6 +92,10 @@ do
     check(shared=="shared" and marks==2,"sharing a Personal entry is a change")
     check(a.g.remove("Guild Pal",scope)=="removed" and marks==3,"a Guild Blacklist removal is a change")
     check(a.g.remove("Guild Pal",scope)~="removed" and marks==3,"removing a missing entry is not a change")
+    -- Without the reminder module the Guild Blacklist still saves.
+    a.p.SaveReminder=nil
+    check(a.g.add("Other Pal",{"spam"},nil,scope)=="shared" and a.g.remove("Other Pal",scope)=="removed",
+        "the Guild Blacklist add and removal succeed without the reminder")
 end
 
 -- Clock: first reminder 45 min after the first change, then every 45 min while unsaved.
@@ -186,6 +227,85 @@ do
     r.p.db.saveReminder=true
     r.s:event("PLAYER_REGEN_ENABLED")
     check(not r.shown(),"the missed reminder is dropped, not replayed")
+end
+
+-- A long hold must not stack a second reminder: the period boundary reached while it shows is skipped.
+do
+    local r=login()
+    r.enter(); r.change()
+    r.combat=true
+    r.advance(45*MIN+44*MIN+55)
+    r.endCombat()
+    check(r.shown(),"fixture: shown at 89:55, held 44:55 past due")
+    r.advance(15)
+    check(not r.shown(),"fixture: gone after 15 seconds, across the 90:00 boundary")
+    r.advance(5)
+    check(not r.shown(),"no second reminder right after")
+    r.advance(44*MIN+45)
+    check(r.shown(),"the next one comes a period after 90:00")
+end
+
+-- A long first frame (loading screen) counts for at most 1 second.
+do
+    local r=login()
+    r.enter(); r.change()
+    local f=r.clock()
+    f.scripts.OnUpdate(f,3600)
+    check(not r.shown(),"a huge first frame does not jump the 45 minute clock")
+    r.advance(45*MIN-2)
+    check(not r.shown(),"it counted 1 second")
+    r.advance(1)
+    check(r.shown(),"and the reminder is due 45 minutes on")
+    f.scripts.OnUpdate(f,3600)
+    check(r.shown(),"a huge frame does not cut the 15 seconds short")
+    r.advance(13)
+    check(r.shown(),"it counted 1 second")
+    r.advance(1)
+    check(not r.shown(),"and ends 15 seconds in")
+end
+
+-- An unreadable combat state fails closed.
+do
+    local unreadable=false
+    local r=login{env=function(e) e.InCombatLockdown=function() if not unreadable then return false end end end}
+    r.enter(); r.change()
+    r.advance(45*MIN-4)
+    unreadable=true
+    r.advance(10)
+    check(not r.shown(),"combat state unreadable: not shown")
+    unreadable=false
+    r.advance(2)
+    check(r.shown(),"shown once it reads again")
+end
+
+-- A failing event registration cannot abort the install.
+do
+    local r=login{loggedIn=true,env=function(e)
+        local create=e.CreateFrame
+        e.CreateFrame=function(kind,name,...)
+            local f=create(kind,name,...)
+            if name=="WhowhoSaveReminderClock" then f.RegisterEvent=function() error("blocked") end end
+            return f
+        end
+    end}
+    r.change()
+    r.advance(45*MIN)
+    check(r.shown(),"install finishes when registering events fails")
+end
+
+-- Cross-module calls are guarded: without SaveReminder, saves, the achievement pump and listen still work.
+do
+    local r=login{timers=true,env=function(e) e.WhowhoPreview.SaveReminder=nil end}
+    r.enter()
+    check(r.p.SaveReminder==nil,"fixture: the module is absent during Init")
+    r.change()
+    local ari=r.p.manual.records[1]
+    check(ari and ari.fullName=="Ari North","a save succeeds without the reminder")
+    check(r.p.manual.setFavorite(ari,true) and r.p.manual.delete(r.p.manual.store.get(ari.id)),"favourite and delete succeed too")
+    r.advance(10*MIN)
+    r.report("testBanner")
+    r.advance(2)
+    check(r.title()=="False Alarm","the achievement banner still pumps: listen ran although the install failed")
 end
 
 -- Holds: combat waits for the end of combat, a loading screen for the world.
