@@ -994,7 +994,7 @@ function S.Create()
     d.leaders=P.Dashes(details,1,3,C.rowRule); d.reasonChips=P.ChipFlow(details); d.boxDashes=P.Dashes(details,4,3,C.line)
     d.noteCount=placeLabel(details,"",0,0,"small",C.muted); d.noteCount:SetJustifyH("RIGHT")
     d.emptyNote=placeLabel(details,"No note yet",0,0,"body",C.muted); d.emptyNote:SetJustifyH("CENTER"); d.emptyNote:Hide()
-    S.addNote=P.Button(details,L("Add note"),90,32,function() S.EditSelected() end); P.RoundButton(S.addNote); S.addNote:Hide()
+    S.addNote=P.Button(details,L("Add note"),90,32,function() S.EditSelected() end); P.ButtonIcon(S.addNote,"plus"); P.RoundButton(S.addNote); S.addNote:Hide()
     -- Detail toolbar: 24 px icon-only buttons; .tip names the action and follows the record.
     local function toolbarButton(glyph,click)
         local button=P.BorderedIconButton(details,"",24,glyph,16,click)

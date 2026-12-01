@@ -113,6 +113,10 @@ for _,locale in ipairs({"enUS","frFR"}) do
                 check(not d.noteCount:IsShown(),tag.." no count without a note")
                 check(not d.noteView:IsShown() and not d.noteEdge:IsShown() and d.emptyNote:IsShown() and S.addNote:IsShown(),tag.." empty note prompt")
                 check(d.emptyNote:GetText()==p.L("No note yet") and S.addNote.label:GetText()==p.L("Add note"),tag.." prompt texts")
+                check(S.addNote.icon.texture==p.media.."LedgerActions.tga" and S.addNote.icon.texCoord[1]==6/128 and S.addNote.icon:GetWidth()==16,tag.." Add note has the plus glyph")
+                local ip=S.addNote.icon.points[1]
+                check(ip[1]=="RIGHT" and ip[2]==S.addNote.label and ip[3]=="LEFT",tag.." plus sits before the label")
+                check(S.addNote:GetWidth()>=math.ceil(S.addNote.label:GetUnboundedStringWidth())+S.addNote.icon:GetWidth()+7+32,tag.." Add note is wide enough for icon and label")
                 local n,first,last=dotsIn(d.boxDashes,0,pane)
                 check(n>0 and first==25 and last==25+width,tag.." dashed box spans the pane width")
                 local function column(x) local c=0; for _,t in ipairs(d.boxDashes.pool) do if t:IsShown() and left(t)==x and t:GetHeight()>1 then c=c+1 end end; return c end
