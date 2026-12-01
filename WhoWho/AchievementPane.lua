@@ -21,18 +21,11 @@ local function earnedText(at)
     return date and L("Earned · %s",date) or L("Earned")
 end
 
--- Medallion with a lock badge for locked rows.
+-- Medallion; unearned rows are desaturated and dimmed.
 local function createMedal(row)
     local medal=CreateFrame("Frame",nil,row)
     medal:SetSize(medalSize,medalSize); medal:SetPoint("TOPLEFT",8,-8)
     medal.art=medal:CreateTexture(nil,"ARTWORK"); medal.art:SetAllPoints()
-    local badge=CreateFrame("Frame",nil,medal)
-    badge:SetSize(22,22); badge:SetPoint("BOTTOMRIGHT",2,-2)
-    P.Paint(badge,C.controlBorder)
-    local fill=badge:CreateTexture(nil,"BORDER")
-    fill:SetPoint("TOPLEFT",1,-1); fill:SetPoint("BOTTOMRIGHT",-1,1); P.SetPaletteFill(fill,C.raised)
-    local lock=P.Glyph(badge,"lock",16,C.muted); lock:SetPoint("CENTER")
-    medal.badge=badge
     return medal
 end
 
@@ -88,7 +81,7 @@ local function createNote(parent,glyph,title,line)
     return row
 end
 
--- Colour, badge, bar and status text from the engine state; true when the row is earned.
+-- Colour, bar and status text from the engine state; true when the row is earned.
 local function paintRow(row)
     local state,a,b=Engine.state(row.entry.id)
     local earned,progress,locked=state=="earned",state=="progress",state~="earned" and state~="progress"
@@ -96,9 +89,8 @@ local function paintRow(row)
     art:SetDesaturated(not earned)
     local shade=locked and dim or 1
     art:SetVertexColor(shade,shade,shade,1)
-    row.medal.badge:SetShown(locked)
     P.SetPaletteText(row.title,earned and C.text or C.body)
-    local text,color=L("Locked"),C.muted
+    local text,color=L("Not earned yet"),C.muted
     if earned then text,color=earnedText(a),C.favorite
     elseif progress then text=L("In progress · %d/%d",a,b) end
     row.status:SetText(text); P.SetPaletteText(row.status,color)

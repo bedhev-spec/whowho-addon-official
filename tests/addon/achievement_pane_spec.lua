@@ -148,23 +148,21 @@ for _,language in ipairs({"enUS","frFR"}) do
     local day="02/12/2026"
     local earned=rowOf(rows,"whowho.thanks")
     check(earned.medal.art.desaturated==false and same(earned.medal.art.vertexColor,{1,1,1,1}),"earned medallion is full colour "..language)
-    check(not earned.medal.badge:IsShown() and not earned.track:IsShown(),"earned has no badge and no bar "..language)
+    check(earned.medal.badge==nil and not earned.track:IsShown(),"earned has no badge and no bar "..language)
     check(earned.status:GetText()==(fr and "Obtenu · " or "Earned · ")..day,"earned status "..language..": "..earned.status:GetText())
     check(same(earned.title.textColor,C.text) and same(earned.status.textColor,C.favorite),"earned colours "..language)
     local progress=rowOf(rows,"friend.booked-solid")
     check(progress.medal.art.desaturated==true and same(progress.medal.art.vertexColor,{1,1,1,1}),"progress medallion is desaturated only "..language)
-    check(not progress.medal.badge:IsShown() and progress.track:IsShown() and progress.fill:IsShown(),"progress shows a bar, no badge "..language)
+    check(progress.medal.badge==nil and progress.track:IsShown() and progress.fill:IsShown(),"progress shows a bar, no badge "..language)
     check(progress.status:GetText()==(fr and "En cours · 1/25" or "In progress · 1/25"),"progress status "..language)
     check(progress.fill:GetWidth()==math.floor(progress.track:GetWidth()/25) and progress.track:GetWidth()==progress.statusWidth,"bar is 1/25 of the status column "..language)
     check(same(progress.fill.color,C.copper) and same(progress.title.textColor,C.body),"copper bar "..language)
     local locked=rowOf(rows,"class.rogue")
     check(locked.medal.art.desaturated==true and same(locked.medal.art.vertexColor,{.62,.62,.62,1}),"locked medallion is desaturated and dimmed "..language)
-    check(locked.medal.badge:IsShown() and not locked.track:IsShown() and not locked.fill:IsShown(),"locked shows the badge only "..language)
-    check(locked.status:GetText()==(fr and "Verrouillé" or "Locked"),"locked status "..language)
-    check(same(locked.status.textColor,C.muted),"locked status colour "..language)
-    local glyph
-    for _,child in ipairs(locked.medal.badge.children) do if child.texCoord and child.texture==p.media.."LedgerGlyphs.tga" then glyph=child end end
-    check(glyph and glyph.texCoord[1]==(1*32+4)/128 and glyph.texCoord[3]==(5*32+4)/256,"lock glyph on the badge "..language)
+    check(locked.medal.badge==nil and not locked.track:IsShown() and not locked.fill:IsShown(),"unearned has no lock badge and no bar "..language)
+    for _,child in ipairs(locked.medal.children) do check(child.texture~=p.media.."LedgerGlyphs.tga","no glyph under the medallion "..language) end
+    check(locked.status:GetText()==(fr and "Pas encore obtenu" or "Not earned yet"),"unearned status "..language)
+    check(same(locked.status.textColor,C.muted),"unearned status colour "..language)
 end
 
 -- A state change repaints on Refresh: a locked row becomes earned and the counts follow.
@@ -174,9 +172,9 @@ do
     local pane=S.achievements
     local bands,rows=parts(pane)
     local row=rowOf(rows,"friend.hello-stranger")
-    check(row.status:GetText()=="Locked","Hello, Stranger! starts locked")
+    check(row.status:GetText()=="Not earned yet","Hello, Stranger! starts unearned")
     p.manual.save(nil,"friend","Frab Tester","note")
-    check(row.status:GetText()=="Locked","no repaint before Refresh")
+    check(row.status:GetText()=="Not earned yet","no repaint before Refresh")
     pane:Refresh()
     check(row.status:GetText()=="Earned","earned after Refresh, no date when the clock text is unavailable")
     check(bands[3].count:GetText()=="1 of 10 earned" and pane.count:GetText()=="2 of 33 earned","counts follow the engine")
@@ -370,7 +368,7 @@ do
     local row=rowOf(rows,"friend.hello-stranger")
     local wide=row:GetWidth()
     p.manual.save(nil,"friend","Frab Tester","note")
-    check(row.status:GetText()=="Locked","still stale before the resize")
+    check(row.status:GetText()=="Not earned yet","still stale before the resize")
     e.UIParent:SetSize(724,800)
     S.Layout()
     check(row:GetWidth()<wide and row:GetWidth()==pane:GetWidth()-48,"rows follow the new width")
@@ -398,7 +396,7 @@ do
     S.nav.achievements:Click()
     local row=rowOf(select(2,parts(S.achievements)),"friend.hello-stranger")
     p.manual.save(nil,"friend","Frab Tester","note")
-    check(row.status:GetText()=="Locked","stale until the hook runs")
+    check(row.status:GetText()=="Not earned yet","stale until the hook runs")
     S.RefreshAchievements()
     check(row.status:GetText():find("^Earned")~=nil and S.achievements.count:GetText()=="2 of 33 earned","the hook repaints the shown page")
     S.nav.settings:Click()
@@ -422,7 +420,7 @@ do
     p.manual.save(nil,"friend","Frab Tester","note")
     check(S.achievements:IsShown() and not S.achievements:IsVisible(),"the page is selected but not visible")
     S.RefreshAchievements()
-    check(row.status:GetText()=="Locked" and S.achievements.count:GetText()=="1 of 33 earned","the hook does nothing while the selected page is in a closed window")
+    check(row.status:GetText()=="Not earned yet" and S.achievements.count:GetText()=="1 of 33 earned","the hook does nothing while the selected page is in a closed window")
     p.Toggle()
     check(row.status:GetText():find("^Earned")~=nil,"opening the window shows the new state")
 end
@@ -467,7 +465,7 @@ do
     local _,rows=parts(S.achievements)
     for _,id in ipairs({"friend.tank","friend.healer","friend.dps"}) do
         local row=rowOf(rows,id)
-        check(row.status:GetText()=="Earned" and not row.medal.badge:IsShown(),"unreadable time reads plain Earned: "..id)
+        check(row.status:GetText()=="Earned" and row.medal.badge==nil,"unreadable time reads plain Earned: "..id)
     end
     check(S.achievements.count:GetText()=="4 of 33 earned","unreadable rows still count as earned, got "..S.achievements.count:GetText())
 end
