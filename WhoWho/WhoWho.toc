@@ -20,6 +20,7 @@ AchievementStore.lua
 Achievements.lua
 AchievementBannerFx.lua
 AchievementBanner.lua
+SaveReminder.lua
 GuildBlacklistName.lua
 EditorDialog.lua
 Shell.lua

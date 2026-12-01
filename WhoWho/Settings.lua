@@ -461,6 +461,9 @@ function P.CreateSettings(window,S)
             "Deleting is unavailable.",function() return P.db.skipDeleteConfirmation end,
             function(value) P.db.skipDeleteConfirmation=value; return true end,storeReady)
         S.skipDeleteConfirmation=ui.deleteRow.control
+        ui.saveRow=toggleRow(general,"Save reminder",nil,nil,function() return P.db.saveReminder~=false end,
+            function(value) P.db.saveReminder=value; P.SaveReminder.refresh(); return true end,true)
+        S.saveReminder=ui.saveRow.control
         P.Tooltip(ui.deleteRow.control,L("Guild Blacklist deletion is always confirmed."))
         ui.deleteRow.control:HookScript("OnHide",P.HideTooltip)
         return ui
@@ -557,6 +560,7 @@ function P.CreateSettings(window,S)
         else
             guildBottom=arrangeToggle(x,content,ui.guildBlacklistRow,guildY,compactGeneralRow)
         end
+        guildBottom=arrangeToggle(x,content,ui.saveRow,guildBottom+layout.rowGap,layout)
         local muteY=guildBottom+layout.sectionGap
         position(ui.muteTitle,x,muteY)
         local y=muteY+layout.titleGap

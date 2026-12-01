@@ -157,6 +157,7 @@ function P.Init()
         P.db.muteBlacklistCityTrade=old.muteBlacklistCityTrade==true
         P.db.muteBlacklistGuild=old.muteBlacklistGuild==true
         P.db.tooltipMembership=old.tooltipMembership~=false
+        P.db.saveReminder=old.saveReminder~=false
         if old.newLookNoticeSeen==true then P.db.newLookNoticeSeen=true end
         P.manual.alertSound.setVolume(old.alertSoundVolume==nil and 100 or old.alertSoundVolume)
         P.manual.alertSound.setEnabled(old.alertSoundEnabled==nil or old.alertSoundEnabled==true)
@@ -223,6 +224,7 @@ function P.Init()
     pcall(P.NewLookNotice.start,existing)
     -- Apart: a failing install must not skip listen, nor the reverse.
     pcall(function() P.AchievementBanner.install() end)
+    pcall(P.SaveReminder.install)
     pcall(function() P.Achievements.listen(P.AchievementBanner.enqueue) end)
 end
 function P.Toggle()

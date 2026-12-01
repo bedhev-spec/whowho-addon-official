@@ -472,4 +472,5 @@ WhowhoPreview.localeFr = {
     ["Achievement earned"] = "Succès obtenu",
     ["%d achievements earned"] = "%d succès obtenus",
     ["See the Achievements tab."] = "Voir l’onglet Succès.",
+    ["Save reminder"] = "Rappel de sauvegarde",
 }
