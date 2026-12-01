@@ -86,13 +86,15 @@ do
     local p,_,_,_,calls=login()
     local U=p.manual.achievementSound
     check(U.preview()==true and #calls==1 and calls[1].soundKitID==888 and calls[1].forceNoDuplicates==true
-        and calls[1].volumeOverride==1.2,"the achievement preview plays kit 888 at the 120% cap")
+        and calls[1].volumeOverride==1,"the achievement preview plays kit 888 at full native volume at 100%")
     U.setVolume(25)
-    check(U.preview()==true and calls[2].volumeOverride==.30,"25% previews at 30% of native volume")
+    check(U.preview()==true and calls[2].volumeOverride==.25,"25% previews at 25% of native volume")
     U.setEnabled(false)
     check(U.preview()==true and #calls==3,"the preview plays with the toggle off, like the alert test")
     check(p.manual.alertSound.preview()==true and calls[4].soundKitID==416 and calls[4].volumeOverride==1.2,
-        "the alert channel still plays kit 416 with its own volume")
+        "the alert channel still plays kit 416 with its 1.2 boost")
+    p.manual.alertSound.setVolume(50)
+    check(p.manual.alertSound.preview()==true and calls[5].volumeOverride==.60,"the alert channel at 50% plays .6")
 end
 do
     local p,_,_,_,calls=login()
@@ -144,7 +146,7 @@ do
     U.setEnabled(true); U.setVolume(0)
     check(U.playUnlock()==false and #calls==1,"playUnlock is silent at volume 0")
     U.setVolume(50)
-    check(U.playUnlock()==true and calls[2].volumeOverride==.60,"playUnlock uses the saved volume")
+    check(U.playUnlock()==true and calls[2].volumeOverride==.5,"playUnlock uses the saved volume with no boost")
     p.manual.alertSound.setEnabled(false)
     check(U.playUnlock()==true,"the alert toggle does not gate the achievement sound")
 end
