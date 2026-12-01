@@ -36,11 +36,11 @@ function D.Create(pane,copyRecord)
         self:SetVerticalScroll(math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-delta*32)))
     end)
     local name=label(content,"","record",C.text)
-    local meta=label(content,"","small",C.muted)
+    local meta=label(content,"","body",C.body)
     local chips={}
     local identityRule=P.Rule(content,0,0,0)
     local edge=P.NoteInset(content)
-    local caption=label(content,"Last 3 Encounters","column",C.muted)
+    local caption=label(content,"Last 3 Encounters","small",C.muted)
     local lines,separators={},{}
     for i=1,3 do
         lines[i]={when=label(content,"","small",C.muted),where=label(content,"","body",C.text),
@@ -106,12 +106,12 @@ function D.Create(pane,copyRecord)
         local single=name:GetUnboundedStringWidth()<=nameWidth
         copy:ClearAllPoints()
         copy:SetPoint("TOPLEFT",single and math.ceil(name:GetUnboundedStringWidth())+6 or nameWidth+6,-(copyY+shift))
-        y=math.max(y,copyY+shift+copy:GetHeight())+4
+        y=math.max(y,copyY+shift+copy:GetHeight())+6
         local parts={}
         if className then parts[#parts+1]=className end
         if affiliation~=L("Unknown") then parts[#parts+1]=affiliation end
         parts[#parts+1]=L(group.count==1 and "%d encounter" or "%d encounters",group.count)
-        meta:SetText(table.concat(parts," · "))
+        meta:SetText(table.concat(parts,"  ·  "))
         y=place(meta,0,y,w)+10
         local labels=#reasons>0 and reasons or {L("Unknown")}
         local x,rowY=0,y

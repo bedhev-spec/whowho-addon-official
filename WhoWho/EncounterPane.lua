@@ -437,7 +437,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         paneWidth,height=available,paneHeight
         local split=available>=830
         local detailWidth=split and math.min(385,math.floor(available*.38)) or available-2*inset
-        local detailHeight=split and height-110 or math.min(232,math.floor(height*.40))
+        local detailHeight=split and height-tabTop-16 or math.min(222,math.floor(height*.40)-10)
         width=available-2*inset-(split and detailWidth+16 or 0)
         stacked=not split
         search:SetWidth(math.min(260,width))
@@ -445,9 +445,9 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         search:SetPoint("TOPLEFT",inset,-searchTop)
         local listTop=tabTop+tabHeight
         rowTop,rowHeight=listTop+(stacked and 2 or 30),stacked and 62 or 50
-        local pagerBottom=split and 16 or detailHeight+16
+        local pagerBottom=split and 16 or detailHeight+26
         local footerTop=pagerBottom+pagerHeight
-        detail:Arrange(split and available-detailWidth-inset or inset,split and 94 or height-detailHeight-6,detailWidth,detailHeight)
+        detail:Arrange(split and available-detailWidth-inset or inset,split and tabTop or height-detailHeight-16,detailWidth,detailHeight)
         viewEntry:ClearAllPoints();viewEntry:SetPoint("BOTTOMRIGHT",detail,"BOTTOMRIGHT",-10,8)
         pageSize=math.max(0,math.floor((height-footerTop-footerGap-rowTop)/rowHeight))
         reveal(tab,selected and selected.key or (anchor and anchor.key))
