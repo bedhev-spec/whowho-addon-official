@@ -260,6 +260,7 @@ for _,french in ipairs({false,true}) do
     check(text==(french and "101–106 sur 120" or "101–106 of 120"),tag.."three-digit range: "..text)
     check(pager.label:GetWidth()>=math.ceil(pager.label:GetStringWidth()),tag.."the label fits "..text.." ("..pager.label:GetWidth()..")")
     check(pager.next.points[1][2]+pager.next:GetWidth()==S.list:GetWidth()-24,tag.."the pager still ends 24 px from the right edge")
+    check(pager.prev.points[1][2]+32+pager.label:GetWidth()==pager.next.points[1][2],tag.."the grown label does not overlap Next")
     S.offset=0; S.Refresh()
     check(pager.label:GetWidth()>=math.ceil(pager.label:GetStringWidth()),tag.."and the label fits at the top")
 end
