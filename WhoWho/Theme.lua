@@ -422,10 +422,12 @@ local function updateButton(b)
         else
             color=pressed and C.pressed or hovered and C.hover or color
         end
-        b.background:SetColorTexture(unpack(color))
         if b.edges then
             local edge=not enabled and C.rowRule or pressed and C.copper or C.line
-            for _,t in ipairs(b.edges) do t:SetColorTexture(unpack(edge)) end
+            b.fill:SetVertexColor(unpack(color))
+            for _,t in ipairs(b.edges) do t:SetVertexColor(unpack(edge)) end
+        else
+            b.background:SetColorTexture(unpack(color))
         end
         return
     end
@@ -547,17 +549,12 @@ function P.ButtonIcon(button,glyph,size)
     updateButton(button)
     return button.icon
 end
--- Square icon-only button with a 1 px border (line; copper pressed, rowRule disabled). The caption is hidden.
+-- Icon-only button with the flat skin's rounded 1 px edge (line; copper pressed, rowRule disabled). The caption is hidden.
 function P.BorderedIconButton(parent,caption,box,glyph,iconSize,click)
     local b=P.Button(parent,caption,box,box,click,"action")
     b.label:Hide(); P.ButtonIcon(b,glyph,iconSize)
-    b.edges={}
-    for i=1,4 do
-        local t=b:CreateTexture(nil,"BORDER")
-        if i<3 then t:SetHeight(1); t:SetPoint(i==1 and "TOPLEFT" or "BOTTOMLEFT"); t:SetPoint(i==1 and "TOPRIGHT" or "BOTTOMRIGHT")
-        else t:SetWidth(1); t:SetPoint(i==3 and "TOPLEFT" or "TOPRIGHT"); t:SetPoint(i==3 and "BOTTOMLEFT" or "BOTTOMRIGHT") end
-        b.edges[i]=t
-    end
+    b.fill=P.Material(b,"FlatFill",{5,5,5,5},"BACKGROUND")
+    b.edges={P.Material(b,"FlatEdge",{5,5,5,5},"BORDER")}
     P.BindPalette(b,updateButton)
     return b
 end
