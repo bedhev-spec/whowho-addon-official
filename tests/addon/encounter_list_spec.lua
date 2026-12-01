@@ -131,6 +131,20 @@ for _,french in ipairs({false,true}) do
     box:SetText("x"); box:SetFocus(); box:SetText("")
     c.s:fire(box,"OnEscapePressed")
     check(not box:HasFocus() and box.hint:IsShown(),tag.." Friends: Escape unfocuses and shows the placeholder")
+    for _,pair in ipairs({{"Encounters",search},{"Friends",box}}) do
+        local name,field=pair[1],pair[2]
+        field:SetText(""); field.hint:Hide(); field.focused=true
+        c.s:fire(field,"OnEditFocusLost")
+        check(field.hint:IsShown(),tag.." "..name..": focus-lost shows the placeholder from empty text alone")
+        field:SetText("x"); field.hint:Show(); field.focused=true
+        c.s:fire(field,"OnEditFocusLost")
+        check(not field.hint:IsShown(),tag.." "..name..": focus-lost hides the placeholder when text remains")
+        field:SetText("")
+    end
+    box:SetText("ann"); box:SetFocus()
+    c.s:fire(box,"OnEscapePressed")
+    check(box:GetText()=="ann" and not box:HasFocus() and not box.hint:IsShown(),tag.." Friends: Escape keeps existing text, unfocuses, hint stays hidden")
+    box:SetText("")
 end
 
 -- Column order, relative last seen, zone, right-aligned count; English and French.
