@@ -254,19 +254,54 @@ end
 
 -- The pane follows a layout change while Settings is open.
 do
-    local p,_,S,_,e=boot({1284,800})
+    local p,s,S,_,e=boot({1284,800})
     local side=S.settings.side
+    local sample
+    for _,node in ipairs(s.nodes) do if node.SizeForWidth then sample=node end end
+    local alerts,body=side.sections.alerts,S.tooltipMembership:GetParent()
+    local function inPane() return sample:GetParent()==alerts end
+    local function stacked() return sample:GetParent():GetParent()==body and sample:GetParent()~=alerts end
     S.settingsTabs.general:Click()
     check(side:IsShown() and side:GetWidth()==378,"wide opens with the 378 pane")
+    check(inPane(),"wide: the sample is in the pane")
     e.UIParent:SetSize(1064,800); S.Layout()
     check(S.layoutMode=="intermediate" and side:GetWidth()==300 and side:IsShown(),"intermediate narrows the pane to 300")
+    check(inPane(),"intermediate: the sample stays in the pane")
     e.UIParent:SetSize(724,800); S.Layout()
     check(S.layoutMode=="compact" and not side:IsShown(),"compact removes the pane")
+    check(stacked(),"compact: the sample returns under the stacked preview")
     local count=0
     for _,f in ipairs(fields(S.settings)) do if f:GetText()==p.L("Version %s",p.version) then count=count+1 end end
     check(count==1,"compact shows the version line once")
     e.UIParent:SetSize(1284,800); S.Layout()
     check(S.layoutMode=="wide" and side:IsShown() and side:GetWidth()==378,"wide brings the pane back")
+    check(inPane(),"wide again: the sample is back in the pane")
+    e.UIParent:SetSize(724,800); S.Layout()
+    e.UIParent:SetSize(1064,800); S.Layout()
+    check(S.layoutMode=="intermediate" and inPane(),"compact to intermediate: the sample is in the pane")
+end
+
+-- Nothing is counted while the pane is hidden.
+do
+    local p,_,S,state=boot({724,800})
+    local calls=0
+    local count=S.PageCount
+    S.PageCount=function(...) calls=calls+1; return count(...) end
+    S.settingsTabs.general:Click()
+    S.Refresh(); S.RefreshFriends(); S.RefreshGuildBlacklist()
+    check(calls==0,"compact counts nothing: "..calls)
+    local e2
+    p,_,S,state,e2=boot({1284,800})
+    S.settingsTabs.general:Click()
+    count=S.PageCount
+    S.PageCount=function(...) calls=calls+1; return count(...) end
+    S.Refresh()
+    check(calls>0,"the visible pane counts")
+    calls=0
+    p.Toggle()
+    check(not S.window:IsVisible(),"fixture: window hidden")
+    S.Refresh(); S.RefreshFriends(); S.RefreshGuildBlacklist()
+    check(calls==0,"a hidden window counts nothing: "..calls)
 end
 
 -- Left column: no widget crosses into the pane, and no sibling overlaps a section band, in both languages.
