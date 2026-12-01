@@ -51,6 +51,7 @@ BlacklistChatMute.lua
 EncounterModel.lua
 EncounterDetail.lua
 EncounterPane.lua
+AchievementPane.lua
 BlacklistSightingRead.lua
 BlacklistParty.lua
 BlacklistPlates.lua

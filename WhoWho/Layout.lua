@@ -422,7 +422,7 @@ function S.Layout()
     at(S.details,inset+(compact and navWidth or navWidth+listWidth),D.headerHeight)
     S.details:SetSize(compact and available or detailWidth,D.paneHeight); S.ArrangeRecordText()
     at(S.backButton,24,24)
-    for _,pane in ipairs({S.settings,S.encounters}) do
+    for _,pane in ipairs({S.settings,S.encounters,S.achievements}) do
         at(pane,inset+navWidth,D.headerHeight); pane:SetSize(available,D.paneHeight); pane:Arrange(available)
     end
     if S.filtered then S.Refresh() end

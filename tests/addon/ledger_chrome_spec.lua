@@ -23,7 +23,7 @@ for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
     local C=p.colors
     check(S.layoutMode==mode,mode.." layout mode")
     local compactNav=S.navFrame:GetWidth()==p.LayoutMetrics.compactNavWidth
-    for _,section in ipairs({"friend","blacklist","guildBlacklist","encounters","settings"}) do
+    for _,section in ipairs({"friend","blacklist","guildBlacklist","encounters","achievements","settings"}) do
         S.SetSection(section)
         for key,button in pairs(S.nav) do
             local on=key==section
@@ -85,7 +85,7 @@ for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
     local rimFrame
     for _,node in ipairs(s.nodes) do if node.texture==p.media.."LedgerRim.tga" then rimFrame=node:GetParent() end end
     local above=rimFrame~=nil
-    for _,pane in ipairs({S.navFrame,S.list,S.details,S.settings,S.encounters}) do
+    for _,pane in ipairs({S.navFrame,S.list,S.details,S.settings,S.encounters,S.achievements}) do
         above=above and rimFrame:GetFrameLevel()>pane:GetFrameLevel()
     end
     check(above,"rim frame is drawn above panes ("..mode..")")
