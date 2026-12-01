@@ -907,7 +907,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local details=S.details
     assert(details:IsVisible() and not pane:IsVisible() and details:GetWidth()==pane:GetWidth())
     assert(S.backButton:IsVisible() and S.backButton.label:GetText()==p.L("Back to list"))
-    assert(visibleText(details,p.L("Shared reasons")) and S.detail.reasonLabels[1]==p.L("Repeated camping"))
+    assert(visibleText(details,p.L("Shared reasons")) and visibleText(details,p.L("Repeated camping")) and S.detail.reasonLabels[1]==p.L("Repeated camping"))
     assert(visibleText(details,p.L("Shared note")) and visibleText(details,state.entries[1].note))
     S.backButton:Click()
     assert(not details:IsVisible() and pane:IsVisible() and S.rows[1].selected)
