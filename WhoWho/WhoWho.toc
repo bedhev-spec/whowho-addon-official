@@ -18,6 +18,7 @@ AchievementCatalog.lua
 AchievementRules.lua
 AchievementStore.lua
 Achievements.lua
+AchievementBannerFx.lua
 AchievementBanner.lua
 GuildBlacklistName.lua
 EditorDialog.lua

@@ -783,6 +783,158 @@ do
     check(r.title()=="4 achievements earned" and r.announced(THANKS)==true and r.announced(SOUND)==true,"the refused batch comes back whole")
 end
 
+-- Motion: groups are created once, played on show, stopped on hide and pull-back; they never drive anything.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    local f=r.frame()
+    local C=r.p.colors
+    check(f.fxGroups and #f.fxGroups==15,"15 animation groups: frame 2, medallions 7, glow 1, sweep 2, glints 3")
+    local allPlaying=true
+    for _,g in ipairs(f.fxGroups) do if not (g.playing and g.plays==1 and g.handlers==nil) then allPlaying=false end end
+    check(allPlaying,"every group plays once on show and has no script (nothing is driven by them)")
+    check(r.live()==1,"the animations add no timer: only the 3 s hold")
+    local enter,exit=f.animationGroups[1],f.animationGroups[2]
+    local a,s=enter.animations[1],enter.animations[2]
+    check(a.type=="Alpha" and a.SetFromAlphaArgs[1]==0 and a.SetToAlphaArgs[1]==1 and a.SetDurationArgs[1]==.18 and a.SetSmoothingArgs[1]=="OUT","frame fades in 0 to 1 over .18 s")
+    check(s.type=="Scale" and s.SetScaleFromArgs[1]==.96 and s.SetScaleToArgs[1]==1 and s.SetDurationArgs[1]==.18 and s.SetOriginArgs[1]=="CENTER","frame scales .96 to 1 from the centre")
+    a=exit.animations[1]
+    check(exit.SetToFinalAlphaArgs[1]==true and a.SetStartDelayArgs[1]==2.70 and a.SetDurationArgs[1]==.25 and a.SetFromAlphaArgs[1]==1 and a.SetToAlphaArgs[1]==0,"frame fades out 2.70 to 2.95 s and stays out")
+    check(2.70+.25<3,"the fade ends before the 3 s hide timer")
+    local pop=f.medallion.animationGroups[1]
+    check(pop.animations[1].SetStartDelayArgs[1]==.06 and pop.animations[1].SetScaleFromArgs[1]==.7 and pop.animations[1].SetScaleToArgs[1]==1.08 and pop.animations[1].SetDurationArgs[1]==.20,"medallion pops .7 to 1.08")
+    check(pop.animations[2].SetOrderArgs[1]==2 and pop.animations[2].SetScaleFromArgs[1]==1.08 and pop.animations[2].SetScaleToArgs[1]==1 and pop.animations[2].SetDurationArgs[1]==.10,"then settles to 1")
+    check(f.medals[3].animationGroups and f.discs[2].animationGroups,"summary medallions and discs pop too")
+    local glow=f.glow.animationGroups[1]
+    check(glow.SetToFinalAlphaArgs[1]==true and glow.animations[1].SetStartDelayArgs[1]==.10 and glow.animations[1].SetToAlphaArgs[1]==.9 and glow.animations[2].SetFromAlphaArgs[1]==.9 and glow.animations[2].SetToAlphaArgs[1]==.35 and glow.animations[2].SetDurationArgs[1]==.80,"glow 0 to .9 then rests at .35")
+    check(f.glow.texture:find("LedgerGlow.tga",1,true) and f.glow.SetBlendModeArgs[1]=="ADD" and f.glow.vertexColor[1]==C.reward[1] and f.glow.width==128 and f.glow.height==128,"glow: LedgerGlow, ADD, gold, 128 square")
+    check(f.glow.points[1][1]=="CENTER" and f.glow.points[1][2]==f.medallion,"glow centred on the medallion")
+    check(f.glow.SetAlphaArgs[1]==.35,"the glow rests at .35")
+    local move=f.sweep.animationGroups[1].animations[1]
+    check(move.type=="Translation" and move.SetOffsetArgs[1]==416 and move.SetOffsetArgs[2]==0 and move.SetStartDelayArgs[1]==.30 and move.SetDurationArgs[1]==.65 and move.SetSmoothingArgs[1]=="IN_OUT","sweep crosses the 336 px clip from -40 to 376")
+    local ramp=f.sweep.animationGroups[2].animations
+    check(ramp[1].SetStartDelayArgs[1]==.30 and ramp[1].SetToAlphaArgs[1]==1 and ramp[2].SetOrderArgs[1]==2 and ramp[2].SetToAlphaArgs[1]==0,"sweep fades in then out")
+    check(f.sweep.SetBlendModeArgs[1]=="ADD" and f.sweep.vertexColor[4]==.35 and f.sweep.width==40 and f.sweep.SetAlphaArgs[1]==0,"sweep: ADD, 35 % light, 40 wide, hidden at rest")
+    local shine=f.sweep.parent
+    check(shine.SetClipsChildrenArgs[1]==true and shine.points[1][4]==32 and shine.points[2][4]==-32 and shine.points[1][5]==-3 and shine.points[2][5]==3,"sweep is clipped inside the plaque, past the round ends")
+    check(#f.glints==3,"three glints")
+    local delays={.30,.45,.60}
+    for i,glint in ipairs(f.glints) do
+        local g=glint.animationGroups[1]
+        check(glint.width==18 and glint.height==18 and glint.SetAlphaArgs[1]==0 and #glint.children==2,"glint: 18 px frame of two crossed arms, hidden at rest")
+        check(g.SetToFinalAlphaArgs[1]==true and g.animations[2].SetStartDelayArgs[1]==delays[i] and g.animations[2].SetScaleFromArgs[1]==.2 and g.animations[2].SetScaleToArgs[1]==1 and g.animations[2].SetDurationArgs[1]==.15,"glint "..i.." scales .2 to 1 at its delay")
+        check(g.animations[3].SetOrderArgs[1]==2 and g.animations[3].SetDurationArgs[1]==.20 and g.animations[3].SetToAlphaArgs[1]==0,"glint "..i.." fades out in .20 s")
+        check(glint.points[1][2]==f.glow and glint.points[1][1]=="CENTER","glint anchored to the glow")
+    end
+    check(f.glints[1].points[1][4]==28 and f.glints[1].points[1][5]==26 and f.glints[2].points[1][4]==-30 and f.glints[3].points[1][5]==-22,"glint offsets")
+    check(f.SetAlphaArgs[1]==1,"frame alpha is 1 when playing")
+    r.advance(3)
+    local stopped=true
+    for _,g in ipairs(f.fxGroups) do if g.playing or g.stops<2 then stopped=false end end
+    check(r.title()==nil and stopped,"hiding stops every group")
+    check(f.glow.SetAlphaArgs[1]==.35 and f.SetAlphaArgs[1]==1,"back to the still banner")
+    r.advance(30)
+    r.report("palette")
+    check(r.title()=="True Colors","next banner")
+    local replayed=true
+    for _,g in ipairs(f.fxGroups) do if g.plays~=2 or not g.playing then replayed=false end end
+    check(replayed,"the next banner replays from the start")
+end
+
+-- The glow follows the medallion slot in a summary.
+do
+    local r=login{prefs=seen()}
+    r.report("testBanner")
+    r.enter()
+    local f=r.frame()
+    check(r.title()=="2 achievements earned" and f.glow.width==176 and f.glow.height==128 and f.glow.points[1][2]==f and f.glow.points[1][3]=="LEFT" and f.glow.points[1][4]==68,"summary glow: 176 x 128 on the slot centre")
+    check(#f.glow.points==1,"one anchor after the move")
+end
+
+-- A pulled-back banner stops its groups and replays when it returns, without a second sound.
+do
+    local r=login{prefs=seen()}
+    r.report("testBanner")
+    r.enter()
+    local f=r.frame()
+    r.advance(1)
+    r.p.BlacklistBanner.showLive("Chromie","Griefing")
+    local playing=false
+    for _,g in ipairs(f.fxGroups) do if g.playing then playing=true end end
+    check(r.title()==nil and not playing,"pull-back stops the groups")
+    r.p.BlacklistBanner.hideLive()
+    r.advance(.5)
+    check(r.title()=="2 achievements earned" and f.fxGroups[1].playing and f.fxGroups[1].plays==2 and #r.sounds==1,"returns with a fresh animation, silent")
+end
+
+-- No animation API: the banner is still shown, hidden and counted once, with a still glow.
+do
+    local r=login{prefs=seen(),env=function(e)
+        local create=e.CreateFrame
+        e.CreateFrame=function(kind,name,...)
+            local f=create(kind,name,...)
+            if name=="WhowhoAchievementBanner" then f.CreateAnimationGroup=false end
+            return f
+        end
+    end}
+    local count=0
+    local mark=r.p.Achievements.markAnnounced
+    r.p.Achievements.markAnnounced=function(...) count=count+1; return mark(...) end
+    r.report("testBanner")
+    r.enter()
+    local f=r.frame()
+    check(r.title()=="2 achievements earned" and f.fxGroups==nil and count==2 and #r.sounds==1,"no animation API: shown, announced once each, one sound")
+    check(f.glow.SetAlphaArgs[1]==.35 and f.sweep.SetAlphaArgs[1]==0 and f.glints[1].SetAlphaArgs[1]==0,"a still glow, no sweep or glints")
+    r.advance(3)
+    check(r.title()==nil,"hidden by the 3 s timer")
+    r.advance(30)
+    check(r.live()==0,"no timer left")
+end
+
+-- A group call that throws mid-way (create or Play or Stop) never breaks the banner.
+do
+    local n=0
+    local r=login{prefs=seen(),env=function(e)
+        local create=e.CreateFrame
+        e.CreateFrame=function(kind,name,...)
+            local f=create(kind,name,...)
+            if name=="WhowhoAchievementBanner" then
+                local make=f.CreateAnimationGroup
+                f.CreateAnimationGroup=function(self) n=n+1; if n==2 then error("no more groups") end return make(self) end
+            end
+            return f
+        end
+    end}
+    r.enter()
+    check(r.title()=="Thanks for Sticking Around" and r.frame().fxGroups==nil and r.announced(THANKS)==true and #r.sounds==1,"a throwing group create leaves a still banner")
+    r.advance(3)
+    check(r.title()==nil,"and it still hides")
+
+    local p=login{prefs=seen()}
+    p.enter()
+    local f=p.frame()
+    p.advance(3)
+    f.fxGroups[5].Play=function() error("play failed") end
+    p.advance(30)
+    p.report("palette")
+    check(p.title()=="True Colors" and p.announced("whowho.true-colors")==true and #p.sounds==2,"a throwing Play still shows the banner, once")
+    local stopped=true
+    for _,g in ipairs(f.fxGroups) do if g.playing and g~=f.fxGroups[5] then stopped=false end end
+    check(stopped and f.SetAlphaArgs[1]==1 and f.glow.SetAlphaArgs[1]==.35,"a failed Play leaves the still banner")
+    p.advance(3)
+    check(p.title()==nil,"and it still hides")
+
+    local s=login{prefs=seen()}
+    s.enter()
+    f=s.frame()
+    f.fxGroups[2].Stop=function() error("stop failed") end
+    s.advance(3)
+    check(s.title()==nil,"a throwing Stop still hides the banner")
+    s.advance(30)
+    s.report("palette")
+    check(s.title()=="True Colors","and the queue goes on")
+end
+
 -- French.
 do
     local r=login{locale="frFR"}

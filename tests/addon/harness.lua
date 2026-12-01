@@ -185,6 +185,24 @@ function H.fresh(_, preferences, viewport, manual)
     for _,k in ipairs({"SetMovable","SetClampedToScreen","EnableMouse","EnableMouseWheel","SetMouseClickEnabled","SetMouseMotionEnabled","SetPropagateMouseClicks","SetPropagateMouseMotion","RegisterForDrag","RegisterForClicks","SetAutoFocus","SetMultiLine","SetMaxLetters","SetTextInsets","SetNumeric","SetObeyStepOnDrag","SetMinMaxValues","SetValueStep","SetHitRectInsets","SetAlpha","SetWordWrap","SetNonSpaceWrap","SetClipsChildren","SetMaxLines"}) do
         methods[k]=function(self,...) self[k.."Args"]={...} end
     end
+    -- Animation fakes record settings, Play and Stop only; nothing runs or finishes by itself.
+    function methods:CreateAnimationGroup()
+        local g=setmetatable({animations={},plays=0,stops=0},{__index=methods})
+        self.animationGroups=self.animationGroups or {}
+        self.animationGroups[#self.animationGroups+1]=g
+        return g
+    end
+    function methods:CreateAnimation(kind)
+        local a=setmetatable({type=kind},{__index=methods})
+        self.animations[#self.animations+1]=a
+        return a
+    end
+    function methods:Play() self.playing=true; self.plays=self.plays+1 end
+    function methods:Stop() self.playing=false; self.stops=self.stops+1 end
+    function methods:IsPlaying() return self.playing==true end
+    for _,k in ipairs({"SetOrder","SetDuration","SetStartDelay","SetSmoothing","SetFromAlpha","SetToAlpha","SetScaleFrom","SetScaleTo","SetOrigin","SetOffset","SetToFinalAlpha","SetBlendMode"}) do
+        methods[k]=function(self,...) self[k.."Args"]={...} end
+    end
     function methods:StartMoving() self.moving=true end
     function methods:StopMovingOrSizing() self.moving=false end
     function methods:SetValue(v) self.value=v; if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self,v) end end

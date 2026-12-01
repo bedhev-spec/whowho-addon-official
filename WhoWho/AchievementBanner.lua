@@ -98,6 +98,8 @@ local function build()
         disc:SetPoint("CENTER",medal,"CENTER")
         f.medals[i],f.discs[i]=medal,disc
     end
+    f.slotCenter=slotLeft+slotWidth/2
+    P.AchievementBannerFx.build(f)
     return f
 end
 
@@ -121,6 +123,7 @@ local function arrange(summary)
         frame.medals[i]:Hide()
         frame.discs[i]:Hide()
     end
+    P.AchievementBannerFx.arrange(frame,summary)
     frame.title:SetWidth(summary and summaryTextWidth or textWidth)
     frame.title:ClearAllPoints()
     if summary then
@@ -183,6 +186,7 @@ local function release()
 end
 
 local function finish()
+    P.AchievementBannerFx.stop(frame)
     frame:Hide()
     shown=nil
     if not schedule(gapSeconds,release) then release() end
@@ -204,6 +208,7 @@ local function display(ids)
     paint(rows)
     frame:Show()
     settle()
+    P.AchievementBannerFx.play(frame)
     -- On screen: from here a reload never replays them.
     for _,id in ipairs(ids) do pcall(P.Achievements.markAnnounced,id) end
     -- One sound per banner; a batch pulled back and shown again stays silent.
@@ -261,6 +266,7 @@ function AB.interrupt()
     if not shown then return end
     local ids=shown
     cancel()
+    P.AchievementBannerFx.stop(frame)
     frame:Hide()
     shown=nil
     for i=#ids,1,-1 do table.insert(pending,1,ids[i]) end
