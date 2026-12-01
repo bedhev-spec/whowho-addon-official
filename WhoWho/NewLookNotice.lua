@@ -7,7 +7,7 @@ local frame, waiter
 local function build()
     local f = CreateFrame("Frame", "WhowhoPreviewNewLookNotice", UIParent)
     f:Hide() -- a build that throws midway must leave nothing visible
-    f:SetSize(380, 190); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetToplevel(true); f:EnableMouse(true)
+    f:SetSize(380, 190); f:SetPoint("CENTER"); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true); f:EnableMouse(true)
     P.TintCaseMaterial(P.Material(f, "Case", {16, 72, 16, 40}))
     local rim = CreateFrame("Frame", nil, f); rim:SetAllPoints(f); rim:SetFrameLevel(f:GetFrameLevel() + 3)
     P.Material(rim, "RimThin", {20, 20, 20, 20})
