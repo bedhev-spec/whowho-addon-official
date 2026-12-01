@@ -961,6 +961,40 @@ do
     check(r.title()=="4 achievements earned" and r.announced(THANKS)==true and r.announced(SOUND)==true,"the refused batch comes back whole")
 end
 
+-- Order: every piece has its size, anchor and art before the frame shows, so nothing is drawn at a wrong size first.
+do
+    for _,count in ipairs({1,2}) do
+        local atShow
+        local r=login{prefs=seen(),env=function(e)
+            local create=e.CreateFrame
+            e.CreateFrame=function(kind,name,...)
+                local f=create(kind,name,...)
+                if name=="WhowhoAchievementBanner" then
+                    local show=f.Show
+                    f.Show=function(self,...)
+                        local parts={}
+                        for _,region in ipairs({self.medallion,self.medals[1],self.medals[2],self.discs[1],self.discs[2],self.glow}) do
+                            parts[#parts+1]={width=region.width,height=region.height,points=#region.points,texture=region.texture}
+                        end
+                        atShow={parts=parts,playing=self.animationGroups and self.animationGroups[1].playing}
+                        return show(self,...)
+                    end
+                end
+                return f
+            end
+        end}
+        if count==2 then r.report("testBanner") end
+        r.enter()
+        local p=atShow.parts
+        if count==1 then
+            check(p[1].width==68 and p[1].height==68 and p[1].points==1 and p[1].texture:find("general-thank-you",1,true),"single: medallion sized, anchored and painted before Show")
+        else
+            check(p[2].width==52 and p[3].width==52 and p[2].points==1 and p[3].points==1 and p[2].texture and p[3].texture and p[4].width==56 and p[5].points==1,"summary: medallions and discs sized, anchored and painted before Show")
+        end
+        check(p[6].width and p[6].points==1 and not atShow.playing,"the glow is placed and no animation has started before Show")
+    end
+end
+
 -- Motion: groups are created once, played on show, stopped on hide and pull-back; they never drive anything.
 do
     local r=login{prefs=seen()}
@@ -979,10 +1013,12 @@ do
     a=exit.animations[1]
     check(exit.SetToFinalAlphaArgs[1]==true and a.SetStartDelayArgs[1]==HOLD-.3 and a.SetDurationArgs[1]==.25 and a.SetFromAlphaArgs[1]==1 and a.SetToAlphaArgs[1]==0,"frame fades out in the last 0.3 s of the hold and stays out")
     check(HOLD-.3+.25<HOLD,"the fade ends before the hide timer")
-    local pop=f.medallion.animationGroups[1]
-    check(pop.animations[1].SetStartDelayArgs[1]==.06 and pop.animations[1].SetScaleFromArgs[1]==.7 and pop.animations[1].SetScaleToArgs[1]==1.08 and pop.animations[1].SetDurationArgs[1]==.20,"medallion pops .7 to 1.08")
-    check(pop.animations[2].SetOrderArgs[1]==2 and pop.animations[2].SetScaleFromArgs[1]==1.08 and pop.animations[2].SetScaleToArgs[1]==1 and pop.animations[2].SetDurationArgs[1]==.10,"then settles to 1")
-    check(f.medals[3].animationGroups and f.discs[2].animationGroups,"summary medallions and discs pop too")
+    -- The medallion only fades in: no scale, so it is never larger than its slot, and no delay, so it is never shown early.
+    for _,region in ipairs({f.medallion,f.medals[1],f.medals[2],f.medals[3],f.discs[1],f.discs[2],f.discs[3]}) do
+        local g=region.animationGroups[1]
+        local fade=g.animations[1]
+        check(#region.animationGroups==1 and #g.animations==1 and fade.type=="Alpha" and fade.SetFromAlphaArgs[1]==0 and fade.SetToAlphaArgs[1]==1 and fade.SetDurationArgs[1]==.20 and fade.SetStartDelayArgs==nil,"a region fades in 0 to 1 over .2 s with no scale and no delay")
+    end
     local glow=f.glow.animationGroups[1]
     check(glow.SetToFinalAlphaArgs[1]==true and glow.animations[1].SetStartDelayArgs[1]==.10 and glow.animations[1].SetToAlphaArgs[1]==.9 and glow.animations[2].SetFromAlphaArgs[1]==.9 and glow.animations[2].SetToAlphaArgs[1]==.35 and glow.animations[2].SetDurationArgs[1]==.80,"glow 0 to .9 then rests at .35")
     check(f.glow.texture:find("LedgerGlow.tga",1,true) and f.glow.SetBlendModeArgs[1]=="ADD" and f.glow.vertexColor[1]==C.reward[1] and f.glow.width==128 and f.glow.height==128,"glow: LedgerGlow, ADD, gold, 128 square")
