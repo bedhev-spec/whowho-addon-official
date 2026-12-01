@@ -8,12 +8,12 @@ local function check(cond,msg)
 end
 
 local function setup(saved)
-    local p,s=H.fresh(root,saved,nil,{region=3,time=100})
+    local p,s,e=H.fresh(root,saved,nil,{region=3,time=100})
     s:event("ADDON_LOADED","WhoWho")
     p.Toggle()
     local S=p.Shell
     S.window:Show(); S.nav.settings:Click()
-    return p,s,S
+    return p,s,S,e
 end
 local TOGGLES={"tooltipMembership","liveSoundToggle","achievementSoundToggle","automaticTarget","automaticMouseover",
     "relogRefresh","automaticNameplates","guildBlacklistDefault","muteBlacklistWhispers","muteBlacklistPartyRaid",
@@ -387,6 +387,58 @@ do
     end
 end
 
+do
+    -- The Alerts preview is laid out at the real banner's width; captions size to their text (French too).
+    for _,language in ipairs({"enUS","frFR"}) do
+        local p,s,S,e=setup({language=language})
+        S.settingsTabs.alerts:Click()
+        local B=p.BlacklistBanner
+        B.toggleTest()
+        local real=e.WhowhoBlacklistTestBanner:GetWidth()
+        B.toggleTest()
+        local sizes=function() return {{472,900},{700,900},{1400,900}} end
+        local seen
+        for _,size in ipairs(sizes()) do
+            S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
+            for _,node in ipairs(s.nodes) do
+                if node.SizeForWidth and node:IsVisible() then seen=node end
+            end
+            local want=math.min(B.maxWidth,seen:GetParent():GetWidth()-24)
+            check(seen:GetWidth()==want,"preview banner is "..want.." wide at "..size[1].." got "..seen:GetWidth())
+        end
+        check(real==341 and seen:GetWidth()==real,"preview reaches the real banner width when it fits")
+        local pairsOf={{S.bannerOpacitySlider,S.bannerOpacityLabel},{S.volumeSlider,S.volumeLabel},
+            {S.achievementVolumeSlider,S.achievementVolumeLabel}}
+        for _,size in ipairs({{472,900},{1400,900}}) do
+            S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
+            for i,pair in ipairs(pairsOf) do
+                local slider,percent=pair[1],pair[2]
+                check(slider:GetWidth()>=60,"slider "..i.." keeps a usable width at "..size[1].." "..language.." got "..slider:GetWidth())
+                local sx=({slider:GetPoint(1)})[2]
+                check(sx>24,"slider "..i.." starts after its caption")
+                check(({percent:GetPoint(1)})[2]+percent:GetWidth()<=24+math.min(size[1]-48,640),"percent "..i.." stays inside the content at "..size[1])
+            end
+        end
+    end
+    local p,s,S=setup({language="frFR"})
+    S.settingsTabs.general:Click()
+    for _,size in ipairs({{472,700},{1400,700}}) do
+        S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
+        local caption
+        for _,n in ipairs(s.nodes) do
+            if n.kind=="FontString" and n:IsVisible() and n:GetText()==p.L("Window scale") then caption=n end
+        end
+        check(caption,"scale caption found")
+        check(S.scaleSlider:GetWidth()>=60,"scale slider keeps a usable width in French at "..size[1])
+        check(({S.scaleSlider:GetPoint(1)})[2]>=24+caption:GetUnboundedStringWidth(),
+            "scale slider starts after the French caption at "..size[1])
+        -- A long caption pushes the slider right; no fixed caption width.
+        caption.GetUnboundedStringWidth=function() return 200 end
+        S.settings:Arrange(size[1])
+        check(({S.scaleSlider:GetPoint(1)})[2]==24+200+8 and S.scaleSlider:GetWidth()>=60,"a 200 px caption sets the slider start at "..size[1])
+        caption.GetUnboundedStringWidth=nil
+    end
+end
 check(H.forbiddenCalls==0,"no forbidden native call")
 
 print(("RESULT settings-ledger %d passed"):format(count))
