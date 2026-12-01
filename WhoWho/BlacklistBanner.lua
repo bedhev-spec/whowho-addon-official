@@ -31,7 +31,6 @@ local function applyOpacity(frame,value)
         frame.shadowed=shadowed
         for _,label in ipairs(frame.labels) do
             label:SetShadowColor(0,0,0,shadowed and .8 or 0)
-            label:SetShadowOffset(shadowed and 1 or 0,shadowed and -1 or 0)
         end
     end
 end
@@ -312,6 +311,8 @@ local function styleBanner(frame,allowGroup)
         label:SetJustifyH("CENTER")
         label:SetWordWrap(true)
         label:SetNonSpaceWrap(true)
+        -- Fixed offset: only the shadow alpha follows the opacity, so the lettering never moves.
+        label:SetShadowOffset(1,-1)
     end
     banners[frame]=true
     applyOpacity(frame,P.db.bannerOpacity)
