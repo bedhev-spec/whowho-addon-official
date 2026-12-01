@@ -11,7 +11,9 @@ function R.ClassName(token)
     if not token then return L("Class unknown") end
     return L(token:sub(1,1) .. token:sub(2):lower())
 end
-local function displayText(text) return (text:gsub("|","||")) end
+-- Escapes pipes so client text codes in guild-supplied names and notes stay literal.
+function R.DisplayText(text) return (text:gsub("|","||")) end
+local displayText=R.DisplayText
 local presence=roster.Presence
 
 -- "Seen online" is green in every state; an offline listing keeps its own tint.

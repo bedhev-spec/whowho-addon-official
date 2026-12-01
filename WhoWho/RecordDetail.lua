@@ -16,9 +16,7 @@ local placeLabel,rosterPointerBlocked,showFooter,fieldText
 local function at(widget,x,y)
     widget:ClearAllPoints(); widget:SetPoint("TOPLEFT",x,-y)
 end
-local function guildPage() return S.section=="guildBlacklist" end
-local function blacklistPage() return S.section=="blacklist" or guildPage() end
-local function displayText(text) return (text:gsub("|","||")) end
+local guildPage,blacklistPage,displayText=S.GuildPage,S.BlacklistPage,rows.DisplayText
 -- Title and note keep their full text in the existing record. Overflow can be
 -- read with the wheel while Back and Edit keep their own places.
 local function readable(parent,role,color)
@@ -43,8 +41,8 @@ local function renderBlacklistLastSeen(record)
     local A=P.manual
     local ledger=A.encounterLedger
     local store,revision=A.store,ledger.revision()
-    local at,zone=ledger.latestBlacklistObservation(record)
-    local text=at and P.FormatDate(at)
+    local seen,zone=ledger.latestBlacklistObservation(record)
+    local text=seen and P.FormatDate(seen)
     if text and zone then text=text.." · "..zone:gsub("|","||") end
     if not text and record and record.source and record.observed then text=P.FormatDate(record.observed) end
     if S.section~="blacklist" or S.selected~=record or A.store~=store or ledger.revision()~=revision then return end

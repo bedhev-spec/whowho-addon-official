@@ -9,9 +9,9 @@ local caseMargins={16,72,16,40}
 local roster,rows=P.RosterModel,P.RosterRows
 local paintRevision=0
 local guildScope,guildWriteToken
-local function guildPage() return S.section=="guildBlacklist" end
-local function blacklistPage() return S.section=="blacklist" or guildPage() end
-local function displayText(text) return (text:gsub("|","||")) end
+function S.GuildPage() return S.section=="guildBlacklist" end
+function S.BlacklistPage() return S.section=="blacklist" or S.GuildPage() end
+local guildPage,blacklistPage,displayText=S.GuildPage,S.BlacklistPage,rows.DisplayText
 local function guildContext()
     local backend=P.GuildBlacklist
     if backend then return backend.context() end
