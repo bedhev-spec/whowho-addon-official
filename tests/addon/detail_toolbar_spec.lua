@@ -3,7 +3,18 @@ local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
 local function check(value,label) count=count+1; if not value then print("FAIL "..label); os.exit(1) end end
+local function left(widget) local _,x=widget:GetPoint(); return x end
 local function top(widget) local _,_,y=widget:GetPoint(); return -y end
+-- Four 1 px edges on the button, all painted with the given colour.
+local function bordered(button,color)
+    if not button.edges or #button.edges~=4 then return false end
+    for i,t in ipairs(button.edges) do
+        if #t.points~=2 or not t:IsShown() then return false end
+        if (i<3 and t:GetHeight()~=1) or (i>=3 and t:GetWidth()~=1) then return false end
+        for k=1,3 do if t.color[k]~=color[k] then return false end end
+    end
+    return true
+end
 
 for _,locale in ipairs({"enUS","frFR"}) do
     for _,viewport in ipairs({{1280,800},{1000,800},{700,800}}) do
@@ -50,6 +61,11 @@ for _,locale in ipairs({"enUS","frFR"}) do
             local tip=move.tip; move.tip=nil; s:fire(move,"OnEnter")
             check(not e.GameTooltip:IsShown(),tag.." no tip, no tooltip"); move.tip=tip; s:fire(move,"OnLeave")
             check(edit.icon.vertexColor[1]==p.colors.body[1] and move.icon.vertexColor[1]==p.colors.body[1],tag.." enabled icons use the body tint")
+            check(bordered(edit,p.colors.line) and bordered(move,p.colors.line),tag.." buttons have a visible 1 px line-coloured border")
+            check(edit.icon:GetWidth()>=14 and move.icon:GetWidth()>=14 and edit.icon:IsShown() and move.icon:IsShown(),tag.." icons are 14-16 px and shown")
+            s:fire(edit,"OnMouseDown","LeftButton"); check(bordered(edit,p.colors.bronze),tag.." pressed border is bronze")
+            s:fire(edit,"OnMouseUp","LeftButton"); check(bordered(edit,p.colors.line),tag.." border returns after the press")
+            if not friend then check(move:IsShown() and move.tip==p.L("Make friend") and left(edit)+24+4+24<=S.details:GetWidth()-25,tag.." Make friend is shown inside the pane with its tooltip text") end
             -- Friends note box ends 8 px above the footer line (pane height - 12).
             if friend then check(-d.noteEdge.points[1][3]+d.noteEdge:GetHeight()==S.details:GetHeight()-12-8,tag.." note box runs to the footer") end
             check(edit:IsEnabled() and move:IsEnabled(),tag.." enabled")
@@ -77,6 +93,8 @@ do -- rules: guild hides, draft and no store disable, clicks still work
     local real=A.store
     A.store=nil; S.Select(S.selected)
     check(not S.editButton:IsEnabled() and not S.moveButton:IsEnabled(),"no store disables both")
+    check(bordered(S.editButton,p.colors.rowRule) and bordered(S.moveButton,p.colors.rowRule),"disabled buttons dim the border to rowRule")
+    s:fire(S.editButton,"OnMouseDown","LeftButton"); check(bordered(S.editButton,p.colors.rowRule),"a disabled button has no pressed border"); s:fire(S.editButton,"OnMouseUp","LeftButton")
     A.store=real; S.Select(S.selected)
     -- Disabled icons dim; no store disables Move on a real (non-draft) record too.
     local nonDraft

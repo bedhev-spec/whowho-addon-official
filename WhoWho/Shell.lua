@@ -997,8 +997,7 @@ function S.Create()
     S.addNote=P.Button(details,L("Add note"),90,32,function() S.EditSelected() end); P.RoundButton(S.addNote); S.addNote:Hide()
     -- Detail toolbar: 24 px icon-only buttons; .tip names the action and follows the record.
     local function toolbarButton(glyph,click)
-        local button=P.Button(details,"",24,24,click,"action")
-        button.label:Hide(); P.ButtonIcon(button,glyph,16)
+        local button=P.BorderedIconButton(details,"",24,glyph,16,click)
         button:HookScript("OnEnter",function(self) if self.tip then P.ShowTooltip(self,self.tip) end end)
         button:HookScript("OnLeave",function(self) P.HideTooltip(self) end)
         return button
@@ -1016,7 +1015,7 @@ function S.Create()
         P.SetEnabled(S.addButton,P.manual.store~=nil)
     end
     do
-        S.checkStatus=P.Button(details,L("Check status"),20,20,function()
+        S.checkStatus=P.BorderedIconButton(details,L("Check status"),20,"checkStatus",14,function()
             local record=S.selected
             if not record or record.membership~="friend" then return end
             local message=P.manual.checkFriend(record)
@@ -1024,8 +1023,7 @@ function S.Create()
             local shown=S.selected
             local text,hint=rows.CheckResult(message)
             showFooter(hint or text,not hint and shown and shown.attempt==message and shown.attemptWarning)
-        end,"action")
-        S.checkStatus.label:Hide(); P.ButtonIcon(S.checkStatus,"checkStatus",14)
+        end)
         S.checkStatus:HookScript("OnEnter",function(self)
             if S.selected and S.selected.localChecksOnly then
                 P.ShowTooltip(self,L("Who can't look up this player from your faction. Target them to check what's visible."))

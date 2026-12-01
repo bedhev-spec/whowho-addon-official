@@ -79,6 +79,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
             -- Check status: 20 px, 6 px after the Status value, clockwise-arrow glyph, same rules.
             local button=S.checkStatus
             check(button:IsShown() and button:IsEnabled() and button:GetWidth()==20 and button:GetHeight()==20,tag.." check button is 20 px")
+            check(#button.edges==4 and button.edges[1].color[1]==p.colors.line[1] and button.edges[1]:GetHeight()==1 and button.edges[3]:GetWidth()==1,tag.." check button has a 1 px line-coloured border")
             check(left(d.current)+d.current:GetWidth()+6==left(button),tag.." check button right after the Status value")
             check(math.abs((top(button)+10)-(top(d.heading)+math.ceil(d.heading:GetStringHeight())/2))<=6,tag.." check button centred on the Status line")
             check(button.icon.texture==p.media.."LedgerGlyphs.tga" and math.abs(button.icon.texCoord[1]-(3*32+4)/128)<1e-9
