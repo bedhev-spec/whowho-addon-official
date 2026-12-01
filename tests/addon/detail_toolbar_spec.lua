@@ -5,14 +5,14 @@ local count=0
 local function check(value,label) count=count+1; if not value then print("FAIL "..label); os.exit(1) end end
 local function left(widget) local _,x=widget:GetPoint(); return x end
 local function top(widget) local _,_,y=widget:GetPoint(); return -y end
--- Four 1 px edges on the button, all painted with the given colour.
+-- One rounded 9-slice edge ring (the flat skin's FlatEdge) with a rounded fill, edge tinted with the given colour.
 local function bordered(button,color)
-    if not button.edges or #button.edges~=4 then return false end
-    for i,t in ipairs(button.edges) do
-        if #t.points~=2 or not t:IsShown() then return false end
-        if (i<3 and t:GetHeight()~=1) or (i>=3 and t:GetWidth()~=1) then return false end
-        for k=1,3 do if t.color[k]~=color[k] then return false end end
-    end
+    local t=button.edges and button.edges[1]
+    if not t or #button.edges~=1 or not t:IsShown() or t.allPoints~=button then return false end
+    if not tostring(t.texture):find("LedgerFlatEdge.tga",1,true) or table.concat(t.sliceMargins or {},",")~="5,5,5,5" then return false end
+    local fill=button.fill
+    if not fill or not tostring(fill.texture):find("LedgerFlatFill.tga",1,true) or table.concat(fill.sliceMargins or {},",")~="5,5,5,5" then return false end
+    for k=1,3 do if t.vertexColor[k]~=color[k] then return false end end
     return true
 end
 
@@ -61,10 +61,11 @@ for _,locale in ipairs({"enUS","frFR"}) do
             local tip=move.tip; move.tip=nil; s:fire(move,"OnEnter")
             check(not e.GameTooltip:IsShown(),tag.." no tip, no tooltip"); move.tip=tip; s:fire(move,"OnLeave")
             check(edit.icon.vertexColor[1]==p.colors.body[1] and move.icon.vertexColor[1]==p.colors.body[1],tag.." enabled icons use the body tint")
-            check(bordered(edit,p.colors.line) and bordered(move,p.colors.line),tag.." buttons have a visible 1 px line-coloured border")
+            check(bordered(edit,p.colors.line) and bordered(move,p.colors.line),tag.." buttons have a rounded line-coloured edge")
             check(edit.icon:GetWidth()>=14 and move.icon:GetWidth()>=14 and edit.icon:IsShown() and move.icon:IsShown(),tag.." icons are 14-16 px and shown")
             s:fire(edit,"OnMouseDown","LeftButton"); check(bordered(edit,p.colors.copper),tag.." pressed border is copper")
             s:fire(edit,"OnMouseUp","LeftButton"); check(bordered(edit,p.colors.line),tag.." border returns after the press")
+            s:fire(edit,"OnEnter"); check(bordered(edit,p.colors.line) and edit.fill.vertexColor[4]==p.colors.actionHover[4],tag.." hover keeps the rounded edge and tints the fill"); s:fire(edit,"OnLeave")
             if not friend then check(move:IsShown() and move.tip==p.L("Make friend") and left(edit)+24+4+24<=S.details:GetWidth()-25,tag.." Make friend is shown inside the pane with its tooltip text") end
             -- Friends note box ends 8 px above the footer line (pane height - 12).
             if friend then check(-d.noteEdge.points[1][3]+d.noteEdge:GetHeight()==S.details:GetHeight()-12-8,tag.." note box runs to the footer") end
