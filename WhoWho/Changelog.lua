@@ -25,7 +25,7 @@ M.entries={
             "Amis et liste noire : volets de détails repensés, et les longues listes ont des boutons de page. La molette fonctionne toujours.",
             "Alertes de liste noire : deux motifs au plus, noms aux couleurs de classe, et le calme après un ajout passe de 3 minutes à 90 secondes. Ils savent ce qu’ils ont fait.",
             "Les filtres disent maintenant ce qu’ils filtrent, par exemple Rôle : Soigneur, et chacun a son x pour l’effacer.",
-            "Corrigé : les couleurs de classe sombres sont plus lisibles, l’ambre signale seulement un vrai avertissement, et la ligne Ami ou Sur liste noire du tooltip s’affiche dès le premier survol d’un portrait.",
+            "Corrigé : les couleurs de classe sombres sont plus lisibles, l’ambre signale seulement un vrai avertissement, et la ligne Ami ou sur liste noire du tooltip s’affiche dès le premier survol d’un portrait.",
             "Et cette page, pour ne rien manquer des nouveautés.",
         }},
 }
