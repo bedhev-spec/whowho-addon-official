@@ -59,13 +59,19 @@ local function canAnchor(frame)
         and read(member(frame, "IsAnchoringSecret"), frame) == false
 end
 
+local unitTokens = {"mouseover", "target"}
+
 -- Unit frames build the tooltip for "target" while "mouseover" can lag or stay stale; match by tooltip guid.
 local function tooltipUnit(data, store, region)
     local want = member(data, "guid")
     if not readable(want) then return end
-    for _, token in ipairs({"mouseover", "target"}) do
-        local name, guid = A.playerAddIdentity(token, store, region)
-        if name and guid == want then return token, name, guid end
+    for _, token in ipairs(unitTokens) do
+        local seen = A.unitReader.guid(token)
+        -- Cheap reject: a token with a different readable GUID cannot own this tooltip.
+        if not readable(seen) or seen == want then
+            local name, guid = A.playerAddIdentity(token, store, region)
+            if name and guid == want then return token, name, guid end
+        end
     end
 end
 
