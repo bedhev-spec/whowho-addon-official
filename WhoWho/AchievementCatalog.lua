@@ -52,8 +52,8 @@ section("friends", {
 section("blacklist", {
     {"blacklist.taking-names", "blacklist/list-start", "Taking Names", "Add your first Blacklist entry.", "blacklistCount", nil, 1},
     {"blacklist.little-black-book", "blacklist/little-black-book", "Little Black Book", "Have 10 Blacklist entries.", "blacklistCount", nil, 10},
-    {"blacklist.not-you-again", "blacklist/not-you-again", "Not You Again!", "Meet a blacklisted player again.", "metAgain", "personal", 1},
-    {"blacklist.guild-remembers", "blacklist/not-you-again", "The Guild Remembers", "Meet a player from your Guild Blacklist again.", "metAgain", "guild", 1},
+    {"blacklist.not-you-again", "blacklist/not-you-again", "Not You Again!", "Meet a blacklisted player again, at least 45 min after the last time.", "metAgain", "personal", 1},
+    {"blacklist.guild-remembers", "blacklist/not-you-again", "The Guild Remembers", "Meet a player from your Guild Blacklist again, at least 45 min after the last time.", "metAgain", "guild", 1},
     {"blacklist.everywhere", "blacklist/around-azeroth", "They're Everywhere!", "See, target or hover blacklisted players in 5 different zones.", "zone", "personal", 5},
     {"blacklist.most-wanted", "blacklist/around-azeroth", "Most Wanted", "See, target or hover Guild Blacklist players in 5 different zones.", "zone", "guild", 5},
     {"blacklist.nothing-personal", "blacklist/nothing-personal", "Nothing Personal", "Duel a blacklisted player.", nil, nil, 1, "duels"},
