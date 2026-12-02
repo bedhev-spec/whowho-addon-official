@@ -99,7 +99,7 @@ do
     check(f.medallion.texture=="Interface\\AddOns\\WhoWho\\Media\\Achievement-general-thank-you.tga","medallion art from the catalog path")
     check(f.width==400 and f.medallion.width==68 and f.medallion.height==68,"400 wide with a 68 px medallion")
     local point,anchor,relative,x,y=f:GetPoint()
-    check(point=="TOP" and anchor==r.e.UIParent and relative=="TOP" and x==0 and y==-96,"top center, 12% of the screen height down")
+    check(point=="TOP" and anchor==r.e.UIParent and relative=="TOP" and x==0 and y==-72,"top center, 9% of the screen height down")
 end
 
 -- A save from before A New Chapter gets it on its next load, through the normal banner.
