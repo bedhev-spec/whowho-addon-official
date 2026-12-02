@@ -291,6 +291,7 @@ end
 -- Registers a frame for the opacity setting (interior and label shadow only); it never counts as a live or test alert.
 local function adopt(frame)
     banners[frame]=true
+    for _,label in ipairs(frame.labels) do label:SetShadowOffset(1,-1) end
     applyOpacity(frame,P.db.bannerOpacity)
 end
 B.adopt=adopt

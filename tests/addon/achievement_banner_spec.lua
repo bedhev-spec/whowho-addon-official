@@ -7,6 +7,7 @@ local function check(cond,msg)
     if not cond then print("FAIL "..msg); os.exit(1) end
 end
 local THANKS,BANNER,SOUND="whowho.thanks","whowho.test-banner","whowho.test-sound"
+local HOLD=8
 
 -- One login with a virtual clock. o: prefs, ach (saved achievements), combat, noTimer, soundError, noSound, locale,
 -- loggedIn (already in the world), env (hook run on the environment before the addon loads).
@@ -58,7 +59,15 @@ local function login(o)
         local f=e.WhowhoAchievementBanner
         return f and f:IsShown() and f.title:GetText() or nil
     end
-    function rig.enter() s:event("PLAYER_ENTERING_WORLD") end
+    -- The first entry is followed by the 2 minute login grace, so a spec about anything else starts after it.
+    function rig.pew() s:event("PLAYER_ENTERING_WORLD") end
+    function rig.enterRaw() rig.pew(); s:event("LOADING_SCREEN_DISABLED") end
+    function rig.enter()
+        local first=not rig.entered
+        rig.entered=true
+        rig.enterRaw()
+        if first then rig.advance(120) end
+    end
     function rig.report(kind) p.Achievements.report({kind=kind,region=3}) end
     function rig.announced(id)
         local row=e.WhowhoAchievementDB.regions[3].earned[id]
@@ -102,17 +111,17 @@ do
     check(r.frame().rule:GetText()=="Use WhoWho 1.0." and r.frame().medallion.texture=="Interface\\AddOns\\WhoWho\\Media\\Achievement-general-whowho-1-0.tga","1.0 rule line and art")
 end
 
--- Timing: 3 s per banner, 30 s gap, in unlock order; a duplicate id queues once.
+-- Timing: 8 s per banner, 30 s gap, in unlock order; a duplicate id queues once.
 do
     local r=login{prefs=seen()}
     r.enter()
     r.report("testBanner"); r.report("testSound")
     r.p.AchievementBanner.enqueue(BANNER)
     check(r.title()=="Thanks for Sticking Around","the first banner is on screen")
-    r.advance(2.9)
-    check(r.title()=="Thanks for Sticking Around","still shown at 2.9 s")
+    r.advance(HOLD-.1)
+    check(r.title()=="Thanks for Sticking Around","still shown just before the hold ends")
     r.advance(.1)
-    check(r.title()==nil,"hidden after 3 s")
+    check(r.title()==nil,"hidden after the hold")
     local gap
     for _,t in ipairs(r.timers) do if not t.cancelled and not t.fired then gap=t end end
     check(gap and gap.delay==30,"a 30 s gap timer is armed after the banner")
@@ -122,8 +131,8 @@ do
     check(r.title()=="2 achievements earned","the two queued unlocks follow the gap as one summary")
     check(r.announced(BANNER)==true and r.announced(SOUND)==true,"both are announced when the summary shows")
     check(#r.sounds==2,"one sound for the summary")
-    r.advance(3)
-    check(r.title()==nil,"the summary is hidden after 3 s")
+    r.advance(HOLD)
+    check(r.title()==nil,"the summary is hidden after the hold")
     r.advance(40)
     check(r.live()==0 and #r.sounds==2,"queue drained, duplicate ignored")
     r.p.AchievementBanner.enqueue(nil); r.p.AchievementBanner.enqueue("nope"); r.p.AchievementBanner.enqueue(7)
@@ -172,7 +181,7 @@ do
     check(r.title()=="Thanks for Sticking Around","shown when combat ends")
     local c=login()
     c.enter()
-    c.advance(34)
+    c.advance(HOLD+31)
     c.combat=true
     c.report("testBanner")
     check(c.title()==nil,"an unlock in combat waits")
@@ -215,9 +224,173 @@ end
 -- Already in the world when the addon starts (late init): no loading screen is coming.
 do
     local r=login{prefs=seen(),loggedIn=true}
-    check(r.title()==nil and r.live()==1,"in the world: the first award settles for a moment")
+    check(r.title()==nil and r.live()==1,"in the world: the login grace starts at install")
+    r.advance(119.9)
+    check(r.title()==nil and r.announced(THANKS)==false,"held through the grace")
+    r.advance(.1)
+    check(r.title()=="Thanks for Sticking Around","shown at the end of the grace, without waiting for a loading screen")
+end
+
+-- Login grace: 2 minutes from the first entry hold everything; the queue then shows as one banner or summary.
+do
+    local r=login{prefs=seen()}
+    r.enterRaw()
+    check(r.title()==nil and r.announced(THANKS)==false and r.live()==1,"entered: held behind one grace timer")
+    r.advance(60)
+    r.report("testBanner")
+    check(r.title()==nil and r.live()==1,"an unlock in the grace queues without a second timer")
+    -- Zoning in the grace neither ends nor restarts it.
+    r.s:event("PLAYER_LEAVING_WORLD"); r.enterRaw()
+    r.advance(59.9)
+    check(r.title()==nil and r.announced(THANKS)==false and r.announced(BANNER)==false and #r.sounds==0,"nothing at 119.9 s")
+    r.advance(.1)
+    check(r.title()=="2 achievements earned" and r.announced(THANKS)==true and r.announced(BANNER)==true and #r.sounds==1,"one summary at 120 s")
+    r.advance(HOLD)
+    check(r.title()==nil,"hidden after the hold")
+    -- After the grace: zoning does not re-arm it, an unlock settles for 1 s.
+    r.advance(30)
+    r.s:event("PLAYER_LEAVING_WORLD"); r.enterRaw()
+    check(r.live()==0,"zoning after the grace starts no hold")
+    r.report("testSound")
+    check(r.title()==nil and r.live()==1,"the unlock settles")
     r.advance(1)
-    check(r.title()=="Thanks for Sticking Around","shown without waiting for a loading screen")
+    check(r.title()=="Is This Thing On?","shown 1 s after the unlock")
+end
+
+-- The grace counts from the end of the loading screen (LOADING_SCREEN_DISABLED), not from the entry.
+do
+    local r=login{prefs=seen()}
+    r.pew()
+    r.advance(5)
+    check(r.title()==nil and r.live()==1,"entered, loading screen still up: waiting for it")
+    r.s:event("LOADING_SCREEN_DISABLED")
+    r.advance(119.9)
+    check(r.title()==nil and r.announced(THANKS)==false and r.live()==1,"119.9 s after the loading screen: still held")
+    r.advance(.1)
+    check(r.title()=="Thanks for Sticking Around","120 s after the loading screen: shown")
+end
+
+-- The event never comes: 10 s after the entry the screen is assumed gone and the grace starts.
+do
+    local r=login{prefs=seen()}
+    r.pew()
+    r.advance(9.9)
+    check(r.live()==1,"still waiting for the event")
+    r.advance(.1)
+    check(r.live()==1 and r.title()==nil,"fallback: the grace timer replaces the wait")
+    r.advance(119.9)
+    check(r.title()==nil,"held 119.9 s after the fallback")
+    r.advance(.1)
+    check(r.title()=="Thanks for Sticking Around","shown 120 s after the fallback")
+    -- A late event after the fallback changes nothing.
+    r.s:event("LOADING_SCREEN_DISABLED")
+    check(r.live()==1,"a late event starts nothing")
+end
+
+-- The event cannot be registered: the entry itself starts the grace.
+do
+    local r=login{prefs=seen(),env=function(e)
+        local create=e.CreateFrame
+        e.CreateFrame=function(...)
+            local f=create(...)
+            local register=f.RegisterEvent
+            f.RegisterEvent=function(self,event)
+                if event=="LOADING_SCREEN_DISABLED" then error("cannot register") end
+                return register(self,event)
+            end
+            return f
+        end
+    end}
+    r.pew()
+    r.advance(119.9)
+    check(r.title()==nil,"no event API: held 119.9 s from the entry")
+    r.advance(.1)
+    check(r.title()=="Thanks for Sticking Around","shown 120 s after the entry")
+end
+
+-- Zoning after the grace: the loading hold releases on LOADING_SCREEN_DISABLED, or after the fallback.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.advance(40)
+    r.s:event("PLAYER_LEAVING_WORLD"); r.pew()
+    r.report("testSound")
+    check(r.title()==nil and r.announced(SOUND)==false and r.live()==1,"loading screen up: the unlock waits")
+    r.s:event("LOADING_SCREEN_DISABLED")
+    r.advance(1)
+    check(r.title()=="Is This Thing On?","the loading screen ends: the unlock settles and shows")
+    r.advance(HOLD+30)
+    r.s:event("PLAYER_LEAVING_WORLD"); r.pew()
+    r.report("testBanner")
+    r.advance(9.9)
+    check(r.title()==nil and r.announced(BANNER)==false,"no event: held until the fallback")
+    r.advance(.1)
+    check(r.title()=="False Alarm","the fallback releases the hold")
+    -- A banner on screen while zoning is not waited on.
+    r.s:event("PLAYER_LEAVING_WORLD"); r.pew()
+    check(r.live()==1,"the entry adds no timer beside the banner's own")
+end
+
+-- Combat ending inside the fallback window or the grace does not cancel their timers.
+do
+    local r=login{prefs=seen()}
+    r.pew(); r.advance(2)
+    r.s:event("PLAYER_REGEN_ENABLED")
+    r.advance(8.1)
+    check(r.live()==1,"combat ended in the fallback window: the fallback still fires into the grace")
+    r.advance(120)
+    check(r.title()=="Thanks for Sticking Around","and the banner shows after it")
+    local g=login{prefs=seen()}
+    g.enterRaw(); g.advance(30)
+    g.s:event("PLAYER_REGEN_ENABLED")
+    g.advance(89.9)
+    check(g.title()==nil,"combat ended in the grace: still held at 119.9 s")
+    g.advance(.2)
+    check(g.title()=="Thanks for Sticking Around","the grace ends on time")
+end
+
+-- The fallback wait: one timer, cancelled on leaving, disarmed when it cannot be scheduled.
+do
+    local r=login{prefs=seen()}
+    r.pew(); r.pew()
+    check(r.live()==1,"a second entry while waiting adds no timer")
+    r.advance(3)
+    r.s:event("PLAYER_LEAVING_WORLD")
+    check(r.live()==0,"leaving cancels the fallback")
+    r.advance(30)
+    check(r.live()==0 and r.title()==nil,"nothing fires after leaving")
+    r.pew()
+    check(r.live()==1,"the next entry waits again")
+    local n=login{prefs=seen(),noTimer=true}
+    n.pew()
+    n.e.C_Timer=n.timerApi
+    n.s:event("PLAYER_LEAVING_WORLD"); n.pew()
+    check(n.live()==1,"a failed schedule does not leave the wait armed")
+end
+
+-- A reload in the grace loses nothing: nothing was announced, so the next session shows it after its own grace.
+do
+    local r=login{prefs=seen()}
+    r.enterRaw()
+    r.advance(100)
+    check(r.title()==nil and r.announced(THANKS)==false,"reload at 100 s: nothing was shown or announced")
+    local again=login{prefs=seen(),ach=copy(r.e.WhowhoAchievementDB)}
+    again.enterRaw()
+    again.advance(119.9)
+    check(again.title()==nil,"the new session waits its own 2 minutes")
+    again.advance(.1)
+    check(again.title()=="Thanks for Sticking Around" and again.announced(THANKS)==true,"then shows what the first one held")
+end
+
+-- Combat when the grace ends: held without a timer until combat ends.
+do
+    local r=login{prefs=seen(),combat=true}
+    r.enterRaw()
+    r.advance(120)
+    check(r.title()==nil and r.announced(THANKS)==false and r.live()==0,"grace over, in combat: held for the event")
+    r.combat=false
+    r.s:event("PLAYER_REGEN_ENABLED")
+    check(r.title()=="Thanks for Sticking Around","shown when combat ends")
 end
 
 -- A frame build that throws is not retried and does not create more frames.
@@ -242,7 +415,7 @@ do
     local r=login()
     r.enter()
     r.s:event("PLAYER_LEAVING_WORLD")
-    r.advance(33.5)
+    r.advance(HOLD+30.5)
     check(r.title()==nil,"the banner timer ended during zoning")
     r.report("testBanner")
     check(r.title()==nil and r.announced(BANNER)==false,"no banner between leaving and entering")
@@ -251,7 +424,7 @@ do
     r.enter()
     r.advance(.5)
     check(#r.sounds==2 and r.title()=="False Alarm","entering again duplicates nothing")
-    r.advance(3)
+    r.advance(HOLD)
     check(r.title()==nil and #r.sounds==2,"each banner shown once")
 end
 
@@ -259,7 +432,7 @@ end
 do
     local r=login{prefs=seen()}
     r.enter()
-    r.advance(34)
+    r.advance(HOLD+31)
     local B=r.p.BlacklistBanner
     B.showLive("Chromie","Griefing")
     r.report("testBanner")
@@ -278,7 +451,7 @@ do
     r.advance(.5)
     check(r.title()=="False Alarm","the pulled banner returns")
     check(#r.sounds==2,"the returning banner stays silent: one sound per banner")
-    r.advance(33.5)
+    r.advance(HOLD+30.5)
     check(r.title()==nil and r.live()==0,"drained")
 end
 
@@ -301,15 +474,15 @@ do
     check(q.title()=="3 achievements earned","the pulled banner and the queue come back as one summary")
     check(f.medals[1].texture:find("general-thank-you",1,true) and f.medals[2].texture:find("general-test-alert",1,true) and f.medals[3].texture:find("general-test-sound",1,true),"medallions keep the unlock order")
     check(#q.sounds==2,"one more sound for the summary (it carries unlocks never heard)")
-    q.advance(3)
-    check(q.title()==nil,"hidden after 3 s")
+    q.advance(HOLD)
+    check(q.title()==nil,"hidden after the hold")
 end
 
 -- A Blacklist alert during the gap neither shortens nor restarts it.
 do
     local r=login{prefs=seen()}
     r.enter()
-    r.advance(3)
+    r.advance(HOLD)
     r.report("testBanner")
     r.p.BlacklistBanner.showLive("Chromie","Griefing")
     r.advance(5)
@@ -324,7 +497,7 @@ end
 do
     local r=login{prefs=seen()}
     r.enter()
-    r.advance(34)
+    r.advance(HOLD+31)
     local B=r.p.BlacklistBanner
     B.toggleTest()
     check(B.testShown(),"the test banner is up")
@@ -341,12 +514,12 @@ end
 do
     local r=login{prefs=seen()}
     r.enter()
-    r.advance(34)
+    r.advance(HOLD+31)
     r.report("testBanner")
     r.advance(1)
     local hold
     for _,t in ipairs(r.timers) do if not t.cancelled and not t.fired then hold=t end end
-    check(hold and hold.delay==3,"a 3 s hold timer is armed")
+    check(hold and hold.delay==HOLD,"an 8 s hold timer is armed")
     r.p.BlacklistBanner.showLive("Chromie","Griefing")
     check(hold.cancelled==true,"pulling the banner back cancels its timer")
     hold.cb()
@@ -354,7 +527,7 @@ do
     r.p.BlacklistBanner.hideLive()
     r.advance(.5)
     check(r.title()=="False Alarm","queue unaffected")
-    r.advance(34)
+    r.advance(HOLD+31)
     -- Pulled back while zoning: no timer is armed to replace the hold, so the cancel must come from the pull.
     r.report("testSound")
     r.advance(1)
@@ -365,7 +538,7 @@ do
     check(armed.cancelled==true and r.live()==0 and r.title()==nil,"a pulled banner leaves no timer behind")
     armed.cb()
     check(r.title()==nil and r.live()==0,"its late callback does nothing")
-    r.advance(33.5)
+    r.advance(HOLD+30.5)
     check(r.live()==0,"clean")
 end
 
@@ -377,7 +550,7 @@ do
         local mark=r.p.Achievements.markAnnounced
         r.p.Achievements.markAnnounced=function(id) r.announces[id]=(r.announces[id] or 0)+1; return mark(id) end
         r.enter()
-        r.advance(3)
+        r.advance(HOLD)
         check(r.title()==nil and r.live()==1,"the first banner is gone and only the gap timer runs")
         r.report("testBanner")
         return r
@@ -394,7 +567,7 @@ do
     r.advance(.5)
     check(r.title()=="False Alarm" and r.announced(BANNER)==true and r.announces[BANNER]==1 and #r.sounds==2,"shown once the alert is gone, announced and heard once")
     check(r.live()==1,"only the hold timer runs")
-    r.advance(3)
+    r.advance(HOLD)
     check(r.title()==nil and r.live()==1,"hidden, the next gap armed")
     r.advance(30)
     check(r.live()==0 and r.announces[BANNER]==1 and #r.sounds==2,"drained: nothing repeats")
@@ -412,7 +585,7 @@ do
     z.enter()
     z.advance(.5)
     check(z.announces[BANNER]==1 and #z.sounds==2 and z.live()==1,"entering again duplicates nothing")
-    z.advance(3)
+    z.advance(HOLD)
     z.advance(30)
     check(z.title()==nil and z.live()==0 and z.announces[BANNER]==1,"drained")
 
@@ -440,7 +613,7 @@ do
     c.s:event("PLAYER_REGEN_ENABLED")
     check(c.title()=="False Alarm" and c.announces[BANNER]==1 and #c.sounds==2,"shown once combat ends")
     c.s:event("PLAYER_REGEN_ENABLED")
-    c.advance(3)
+    c.advance(HOLD)
     c.advance(30)
     check(c.title()==nil and c.live()==0 and c.announces[BANNER]==1 and #c.sounds==2,"drained: nothing repeats")
 
@@ -587,7 +760,7 @@ do
     local again=login{prefs=prefs,ach=saved}
     again.enter()
     check(again.title()=="False Alarm","after the reload the unshown banner shows")
-    again.advance(33.5)
+    again.advance(HOLD+30.5)
     check(again.title()==nil and #again.sounds==1,"the shown one does not replay")
     local third=login{prefs=copy(again.p.db),ach=copy(again.e.WhowhoAchievementDB)}
     third.enter()
@@ -614,12 +787,12 @@ do
     check(calls==0,"queued unlocks do not refresh the page")
     r.enter()
     check(r.title()=="3 achievements earned" and calls==1,"one refresh for the summary shown")
-    r.advance(33.5)
+    r.advance(HOLD+30.5)
     r.report("palette")
     r.advance(1)
     check(r.title()=="True Colors" and calls==2,"one refresh per shown banner")
     r.p.Shell.RefreshAchievements=function() error("page broke") end
-    r.advance(33.5)
+    r.advance(HOLD+30.5)
     r.p.AchievementBanner.enqueue(BANNER)
     r.advance(1)
     check(r.title()=="False Alarm" and r.announced(BANNER)==true,"a failing hook breaks nothing")
@@ -665,7 +838,7 @@ do
     local function heightOf(id,lines)
         local r=login{prefs=seen()}
         r.enter()
-        r.advance(34)
+        r.advance(HOLD+31)
         local f=r.frame()
         if lines~=nil then f.rule.GetNumLines=lines end
         r.p.AchievementBanner.enqueue(id)
@@ -681,13 +854,13 @@ do
     check(heightOf(short,function() return 0/0 end)==94,"NaN lines falls back to the measured height")
     check(heightOf(short,function() error("no API") end)==94,"missing line count falls back to the measured height")
     local r=login{prefs=seen()}
-    r.enter(); r.advance(34)
+    r.enter(); r.advance(HOLD+31)
     local f=r.frame()
     f.rule.GetStringHeight=function() return 51 end
     r.p.AchievementBanner.enqueue(short)
     r.advance(1)
     check(f.height==112,"three measured lines clamp to 2: 112 tall")
-    r.advance(33.5)
+    r.advance(HOLD+30.5)
     f.rule.GetNumLines=function() return nil end
     f.rule.GetStringHeight=function() return 0 end
     r.p.AchievementBanner.enqueue(mid)
@@ -699,7 +872,7 @@ end
 do
     local r=login{prefs=seen()}
     r.enter()
-    r.advance(34)
+    r.advance(HOLD+31)
     local f=r.frame()
     local log={}
     local function wrap(node,name,tag)
@@ -773,8 +946,8 @@ do
     check(#r.sounds==1,"one sound for the whole batch")
     check(r.announced(THANKS)==true and r.announced(BANNER)==true and r.announced(SOUND)==true,"every unlock in the batch is announced")
     check(r.live()==1,"one hold timer for the batch")
-    r.advance(3)
-    check(r.title()==nil,"the summary is hidden after 3 s")
+    r.advance(HOLD)
+    check(r.title()==nil,"the summary is hidden after the hold")
     local g
     for _,t in ipairs(r.timers) do if not t.cancelled and not t.fired then g=t end end
     check(g and g.delay==30,"then the 30 s gap")
@@ -796,7 +969,7 @@ do
     r.report("testBanner")
     r.enter()
     check(r.title()=="2 achievements earned","summary first")
-    r.advance(33.5)
+    r.advance(HOLD+30.5)
     r.report("palette")
     r.advance(1)
     local f=r.frame()
@@ -856,8 +1029,8 @@ do
     local f=r.frame()
     check(r.title()=="3 achievements earned" and f.medals[1].texture:find("general-thank-you",1,true) and f.medals[3].texture:find("general-test-sound",1,true),"the same batch returns in order")
     check(#r.sounds==1,"and stays silent")
-    r.advance(3)
-    check(r.title()==nil,"then a normal 3 s banner")
+    r.advance(HOLD)
+    check(r.title()==nil,"then a normal banner")
     -- An unlock that arrived while the batch was held joins it.
     local q=login{prefs=seen()}
     q.report("testBanner")
@@ -880,7 +1053,7 @@ do
     local again=login{prefs=copy(r.p.db),ach=copy(r.e.WhowhoAchievementDB)}
     again.enter()
     check(again.title()=="True Colors" and #again.sounds==1,"after the reload only the unshown unlock shows, as a single")
-    again.advance(33.5)
+    again.advance(HOLD+30.5)
     check(again.title()==nil,"nothing else")
     local third=login{prefs=copy(again.p.db),ach=copy(again.e.WhowhoAchievementDB)}
     third.enter()
@@ -900,6 +1073,40 @@ do
     check(r.title()=="4 achievements earned" and r.announced(THANKS)==true and r.announced(SOUND)==true,"the refused batch comes back whole")
 end
 
+-- Order: every piece has its size, anchor and art before the frame shows, so nothing is drawn at a wrong size first.
+do
+    for _,count in ipairs({1,2}) do
+        local atShow
+        local r=login{prefs=seen(),env=function(e)
+            local create=e.CreateFrame
+            e.CreateFrame=function(kind,name,...)
+                local f=create(kind,name,...)
+                if name=="WhowhoAchievementBanner" then
+                    local show=f.Show
+                    f.Show=function(self,...)
+                        local parts={}
+                        for _,region in ipairs({self.medallion,self.medals[1],self.medals[2],self.discs[1],self.discs[2],self.glow}) do
+                            parts[#parts+1]={width=region.width,height=region.height,points=#region.points,texture=region.texture}
+                        end
+                        atShow={parts=parts,playing=self.animationGroups and self.animationGroups[1].playing}
+                        return show(self,...)
+                    end
+                end
+                return f
+            end
+        end}
+        if count==2 then r.report("testBanner") end
+        r.enter()
+        local p=atShow.parts
+        if count==1 then
+            check(p[1].width==68 and p[1].height==68 and p[1].points==1 and p[1].texture:find("general-thank-you",1,true),"single: medallion sized, anchored and painted before Show")
+        else
+            check(p[2].width==52 and p[3].width==52 and p[2].points==1 and p[3].points==1 and p[2].texture and p[3].texture and p[4].width==56 and p[5].points==1,"summary: medallions and discs sized, anchored and painted before Show")
+        end
+        check(p[6].width and p[6].points==1 and not atShow.playing,"the glow is placed and no animation has started before Show")
+    end
+end
+
 -- Motion: groups are created once, played on show, stopped on hide and pull-back; they never drive anything.
 do
     local r=login{prefs=seen()}
@@ -910,18 +1117,20 @@ do
     local allPlaying=true
     for _,g in ipairs(f.fxGroups) do if not (g.playing and g.plays==1 and g.handlers==nil and next(g.scripts)==nil) then allPlaying=false end end
     check(allPlaying,"every group plays once on show and has no script (nothing is driven by them)")
-    check(r.live()==1,"the animations add no timer: only the 3 s hold")
+    check(r.live()==1,"the animations add no timer: only the 8 s hold")
     local enter,exit=f.animationGroups[1],f.animationGroups[2]
     local a,s=enter.animations[1],enter.animations[2]
     check(a.type=="Alpha" and a.SetFromAlphaArgs[1]==0 and a.SetToAlphaArgs[1]==1 and a.SetDurationArgs[1]==.18 and a.SetSmoothingArgs[1]=="OUT","frame fades in 0 to 1 over .18 s")
     check(s.type=="Scale" and s.SetScaleFromArgs[1]==.96 and s.SetScaleToArgs[1]==1 and s.SetDurationArgs[1]==.18 and s.SetOriginArgs[1]=="CENTER","frame scales .96 to 1 from the centre")
     a=exit.animations[1]
-    check(exit.SetToFinalAlphaArgs[1]==true and a.SetStartDelayArgs[1]==2.70 and a.SetDurationArgs[1]==.25 and a.SetFromAlphaArgs[1]==1 and a.SetToAlphaArgs[1]==0,"frame fades out 2.70 to 2.95 s and stays out")
-    check(2.70+.25<3,"the fade ends before the 3 s hide timer")
-    local pop=f.medallion.animationGroups[1]
-    check(pop.animations[1].SetStartDelayArgs[1]==.06 and pop.animations[1].SetScaleFromArgs[1]==.7 and pop.animations[1].SetScaleToArgs[1]==1.08 and pop.animations[1].SetDurationArgs[1]==.20,"medallion pops .7 to 1.08")
-    check(pop.animations[2].SetOrderArgs[1]==2 and pop.animations[2].SetScaleFromArgs[1]==1.08 and pop.animations[2].SetScaleToArgs[1]==1 and pop.animations[2].SetDurationArgs[1]==.10,"then settles to 1")
-    check(f.medals[3].animationGroups and f.discs[2].animationGroups,"summary medallions and discs pop too")
+    check(exit.SetToFinalAlphaArgs[1]==true and a.SetStartDelayArgs[1]==HOLD-.3 and a.SetDurationArgs[1]==.25 and a.SetFromAlphaArgs[1]==1 and a.SetToAlphaArgs[1]==0,"frame fades out in the last 0.3 s of the hold and stays out")
+    check(HOLD-.3+.25<HOLD,"the fade ends before the hide timer")
+    -- The medallion only fades in: no scale, so it is never larger than its slot, and no delay, so it is never shown early.
+    for _,region in ipairs({f.medallion,f.medals[1],f.medals[2],f.medals[3],f.discs[1],f.discs[2],f.discs[3]}) do
+        local g=region.animationGroups[1]
+        local fade=g.animations[1]
+        check(#region.animationGroups==1 and #g.animations==1 and fade.type=="Alpha" and fade.SetFromAlphaArgs[1]==0 and fade.SetToAlphaArgs[1]==1 and fade.SetDurationArgs[1]==.20 and fade.SetStartDelayArgs==nil,"a region fades in 0 to 1 over .2 s with no scale and no delay")
+    end
     local glow=f.glow.animationGroups[1]
     check(glow.SetToFinalAlphaArgs[1]==true and glow.animations[1].SetStartDelayArgs[1]==.10 and glow.animations[1].SetToAlphaArgs[1]==.9 and glow.animations[2].SetFromAlphaArgs[1]==.9 and glow.animations[2].SetToAlphaArgs[1]==.35 and glow.animations[2].SetDurationArgs[1]==.80,"glow 0 to .9 then rests at .35")
     check(f.glow.texture:find("LedgerGlow.tga",1,true) and f.glow.SetBlendModeArgs[1]=="ADD" and f.glow.vertexColor[1]==C.reward[1] and f.glow.width==128 and f.glow.height==128,"glow: LedgerGlow, ADD, gold, 128 square")
@@ -944,7 +1153,7 @@ do
     end
     check(f.glints[1].points[1][4]==28 and f.glints[1].points[1][5]==26 and f.glints[2].points[1][4]==-30 and f.glints[3].points[1][5]==-22,"glint offsets")
     check(f.SetAlphaArgs[1]==1,"frame alpha is 1 when playing")
-    r.advance(3)
+    r.advance(HOLD)
     local stopped=true
     for _,g in ipairs(f.fxGroups) do if g.playing or g.stops<2 then stopped=false end end
     check(r.title()==nil and stopped,"hiding stops every group")
@@ -1002,8 +1211,8 @@ do
     local f=r.frame()
     check(r.title()=="2 achievements earned" and f.fxGroups==nil and count==2 and #r.sounds==1,"no animation API: shown, announced once each, one sound")
     check(f.glow.SetAlphaArgs[1]==.35 and f.rimLight.SetAlphaArgs[1]==.25 and f.glints[1].SetAlphaArgs[1]==0,"a still glow and rim, no glints")
-    r.advance(3)
-    check(r.title()==nil,"hidden by the 3 s timer")
+    r.advance(HOLD)
+    check(r.title()==nil,"hidden by the hold timer")
     r.advance(30)
     check(r.live()==0,"no timer left")
 end
@@ -1024,13 +1233,13 @@ do
     end}
     r.enter()
     check(r.title()=="Thanks for Sticking Around" and r.frame().fxGroups==nil and r.announced(THANKS)==true and #r.sounds==1,"a throwing group create leaves a still banner")
-    r.advance(3)
+    r.advance(HOLD)
     check(r.title()==nil,"and it still hides")
 
     local p=login{prefs=seen()}
     p.enter()
     local f=p.frame()
-    p.advance(3)
+    p.advance(HOLD)
     f.fxGroups[5].Play=function() error("play failed") end
     p.advance(30)
     p.report("palette")
@@ -1039,14 +1248,14 @@ do
     local stopped=true
     for _,g in ipairs(f.fxGroups) do if g.playing and g~=f.fxGroups[5] then stopped=false end end
     check(stopped and f.SetAlphaArgs[1]==1 and f.glow.SetAlphaArgs[1]==.35,"a failed Play leaves the still banner")
-    p.advance(3)
+    p.advance(HOLD)
     check(p.title()==nil,"and it still hides")
 
     local s=login{prefs=seen()}
     s.enter()
     f=s.frame()
     f.fxGroups[2].Stop=function() error("stop failed") end
-    s.advance(3)
+    s.advance(HOLD)
     check(s.title()==nil,"a throwing Stop still hides the banner")
     s.advance(30)
     s.report("palette")
@@ -1059,7 +1268,7 @@ do
     local function idle()
         local r=login{prefs=seen()}
         r.enter()
-        r.advance(34)
+        r.advance(HOLD+31)
         return r
     end
     local r=idle()
@@ -1074,8 +1283,8 @@ do
     r.advance(.1)
     check(r.title()=="3 achievements earned","a burst of three becomes one summary")
     check(#r.sounds==before+1 and r.announced(BANNER)==true and r.announced(SOUND)==true and r.announced("whowho.true-colors")==true,"one sound, all three announced")
-    check(r.live()==1,"then the 3 s hold only")
-    r.advance(3)
+    check(r.live()==1,"then the 8 s hold only")
+    r.advance(HOLD)
     r.advance(30)
     check(r.title()==nil and r.live()==0,"nothing follows: no unlock was left behind")
 
@@ -1104,7 +1313,7 @@ do
     local sounds=#s.sounds
     t.cb()
     check(s.title()=="True Colors" and s.live()==1 and #s.sounds==sounds,"a stale settle callback does nothing")
-    s.advance(3)
+    s.advance(HOLD)
     check(s.title()==nil,"the banner still hides on time")
 
     -- Zoning during the settle: the banner waits for the world, then shows once with the whole burst.
@@ -1171,7 +1380,7 @@ do
     local g=plain.frame()
     check(plain.title()=="Thanks for Sticking Around" and plain.announced(THANKS)==true and #plain.sounds==1,"a failing static effect piece still shows, announces and plays")
     check(g.glow==nil and g.fxGroups==nil and g.interior and g.rim,"the effects are off, the frame stays")
-    plain.advance(3)
+    plain.advance(HOLD)
     check(plain.title()==nil,"it still hides")
     plain.advance(30)
     plain.report("testBanner"); plain.report("testSound")
@@ -1207,28 +1416,30 @@ do
     local r=login{prefs=seen()}
     r.enter()
     local f,B=r.frame(),r.p.BlacklistBanner
-    local function shadow(opacity,x,y)
+    -- Alpha is the invariant at every opacity; the offset is only asserted where it is visible (below 72 %).
+    local function shadow(opacity,offset)
         for _,label in ipairs({f.caption,f.title,f.rule,f.hint}) do
-            if label.shadowColor[4]~=opacity or label.shadowOffset[1]~=x or label.shadowOffset[2]~=y then return false end
+            if label.shadowColor[4]~=opacity then return false end
+            if offset and (label.shadowOffset[1]~=1 or label.shadowOffset[2]~=-1) then return false end
         end
         return true
     end
-    check(f.interior.SetAlphaArgs[1]==.72 and shadow(0,0,0),"default 72 %: interior at .72, plain lettering")
+    check(f.interior.SetAlphaArgs[1]==.72 and shadow(0),"default 72 %: interior at .72, plain lettering")
     check(f.rim.SetAlphaArgs==nil and f.rimLight.SetAlphaArgs[1]==.25 and f.medallion.SetAlphaArgs==nil,"only the interior follows the setting")
     B.setOpacity(50)
-    check(f.interior.SetAlphaArgs[1]==.5 and shadow(.8,1,-1),"50 %: interior at .5, shadowed lettering, live")
+    check(f.interior.SetAlphaArgs[1]==.5 and shadow(.8,true),"50 %: interior at .5, shadowed lettering, live")
     B.setOpacity(71)
-    check(f.interior.SetAlphaArgs[1]==.71 and shadow(.8,1,-1),"71 %: still shadowed")
+    check(f.interior.SetAlphaArgs[1]==.71 and shadow(.8,true),"71 %: still shadowed")
     B.setOpacity(72)
-    check(f.interior.SetAlphaArgs[1]==.72 and shadow(0,0,0),"72 %: plain again")
+    check(f.interior.SetAlphaArgs[1]==.72 and shadow(0),"72 %: plain again")
     B.setOpacity(100)
-    check(f.interior.SetAlphaArgs[1]==1 and shadow(0,0,0),"100 %: opaque, plain")
+    check(f.interior.SetAlphaArgs[1]==1 and shadow(0),"100 %: opaque, plain")
     local again=login{prefs=seen{bannerOpacity=50}}
     again.enter()
     check(again.frame().interior.SetAlphaArgs[1]==.5 and again.frame().caption.shadowColor[4]==.8,"a saved 50 % applies when the banner is built")
     -- Opacity only: adopting never makes the banner a live or test alert.
     check(r.title()~=nil and not B.liveShown() and not B.testShown(),"a shown achievement banner is neither a live nor a test alert")
-    r.advance(3)
+    r.advance(HOLD)
     r.advance(30)
     r.report("palette")
     r.advance(1)

@@ -1,4 +1,4 @@
--- Achievement banner effects: glow, rim flash, glints, entry pop and exit fade.
+-- Achievement banner effects: glow, rim flash, glints, entry fade and exit fade.
 -- Cosmetic only: every animation call is guarded and nothing here decides when the banner shows, hides or counts as announced.
 local P=WhowhoPreview
 local C=P.colors
@@ -35,11 +35,9 @@ end
 local function groups(f)
     local all={}
     group(all,f,false,{{kind="Alpha",duration=.18,smooth="OUT",from=0,to=1},{kind="Scale",duration=.18,smooth="OUT",from=.96,to=1}})
-    group(all,f,true,{{kind="Alpha",duration=.25,delay=2.70,from=1,to=0}})
+    group(all,f,true,{{kind="Alpha",duration=.25,delay=7.70,from=1,to=0}})
     for _,region in ipairs({f.medallion,f.medals[1],f.medals[2],f.medals[3],f.discs[1],f.discs[2],f.discs[3]}) do
-        group(all,region,false,{
-            {kind="Scale",duration=.20,delay=.06,smooth="OUT",from=.7,to=1.08},
-            {kind="Scale",duration=.10,order=2,smooth="IN_OUT",from=1.08,to=1}})
+        group(all,region,false,{{kind="Alpha",duration=.20,smooth="OUT",from=0,to=1}})
     end
     group(all,f.glow,true,{
         {kind="Alpha",duration=.20,delay=.10,from=0,to=.9},
