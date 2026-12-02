@@ -338,13 +338,16 @@ function P.FontSize(label,size,weight)
     end
     label:SetShadowColor(0,0,0,0); label:SetShadowOffset(0,0)
 end
--- Loads each addon font once at login so the first paint finds it ready.
-P.fontPreload=CreateFrame("Frame"); P.fontPreload:Hide()
-for _,weight in ipairs({"semi","regular","brand"}) do
+-- Loads every (font, size) pair the roles use at login so the first paint finds each glyph ready.
+-- Kept shown but invisible: the client only builds glyphs for strings it actually renders.
+P.fontPreload=CreateFrame("Frame",nil,UIParent); P.fontPreload:SetSize(1,1)
+P.fontPreload:SetPoint("TOPLEFT",UIParent,"TOPLEFT",0,0); P.fontPreload:SetAlpha(0.01)
+for role,spec in pairs(typeRoles) do
     local label=P.fontPreload:CreateFontString(nil,"OVERLAY","GameFontNormal")
-    P.FontSize(label,13,weight~="regular" and weight or nil); label:SetText("Aa")
-    P.fontPreload[weight]=label
+    label:SetPoint("TOPLEFT"); P.FontSize(label,spec[1],spec[2])
+    label:SetText("Aa+?0123456789 ·/"); P.fontPreload[role]=label
 end
+P.fontPreload.semi,P.fontPreload.regular,P.fontPreload.brand=P.fontPreload.name,P.fontPreload.presence,P.fontPreload.brand
 function P.Type(label,role)
     P.FontSize(label,unpack(typeRoles[role]))
 end

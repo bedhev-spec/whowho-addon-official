@@ -71,12 +71,16 @@ local function createNote(parent,glyph,title,line)
     for i=0,ringDots-1 do
         local angle=2*math.pi*i/ringDots
         local dot=circle:CreateTexture(nil,"ARTWORK")
-        dot:SetSize(3,3)
-        dot:SetPoint("TOPLEFT",math.floor(medalSize/2+ringRadius*math.cos(angle)-1),-math.floor(medalSize/2-ringRadius*math.sin(angle)-1))
+        dot:SetSize(4,4)
+        -- Centre-anchored with symmetric rounding so the ring stays round on the pixel grid.
+        local function round(v) return v<0 and -math.floor(-v+0.5) or math.floor(v+0.5) end
+        dot:SetPoint("CENTER",round(ringRadius*math.cos(angle)),round(ringRadius*math.sin(angle)))
         P.SetPaletteFill(dot,C.controlBorder)
     end
     local mark=P.Label(circle,glyph,"record",C.muted)
     mark:SetPoint("CENTER")
+    -- First paint can beat the font load: redraw the glyph each time the circle is shown.
+    circle:SetScript("OnShow",function() mark:SetText(""); mark:SetText(glyph) end)
     row.circle=circle
     return row
 end

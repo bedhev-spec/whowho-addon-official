@@ -321,7 +321,7 @@ local function ringOf(note)
         if child.kind=="Texture" then
             dots=dots+1
             local _,x,y=child:GetPoint()
-            check(x>=0 and x+3<=64 and -y>=0 and -y+3<=64,"ring dot inside the circle")
+            check(math.abs(x)+2<=32 and math.abs(y)+2<=32,"ring dot inside the circle")
         elseif child.kind=="FontString" then mark=child end
     end
     return dots,mark
