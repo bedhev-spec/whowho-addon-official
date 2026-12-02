@@ -19,7 +19,7 @@ function P.CreateSettings(window,S)
     local pane=CreateFrame("Frame",nil,window)
     P.Paint(pane,C.panel)
     local selected="alerts"
-    local tabs={{"alerts","Alerts"},{"friends","Friends"},{"general","General"}}
+    local tabs={{"alerts","Alerts"},{"friends","Friends"},{"general","General"},{"changelog","Change log"}}
     local pages={}
     S.settingsTabs={}
     local function label(text,role,color,parent) return K.label(text,role,color,parent or pane) end
@@ -285,7 +285,22 @@ function P.CreateSettings(window,S)
         return ui
     end
 
-    local alertsUi,friendsUi,generalUi=buildAlerts(),buildFriends(),buildGeneral()
+    -- Read-only note box: every release, newest first.
+    local function buildChangelog()
+        local page=pages.changelog
+        local ui={blocks={}}
+        ui.edge=P.NoteInset(page)
+        ui.view,ui.content=scrollPage(page)
+        for i,entry in ipairs(P.Changelog.entries) do
+            local heading=P.Label(ui.content,L("Version %s",entry.version),"section",C.text)
+            local body=P.Label(ui.content,"- "..table.concat(P.Changelog.lines(entry),"\n- "),"body",C.body)
+            for _,text in ipairs({heading,body}) do text:SetJustifyH("LEFT"); text:SetWordWrap(true) end
+            ui.blocks[i]={heading=heading,body=body}
+        end
+        return ui
+    end
+
+    local alertsUi,friendsUi,generalUi,changelogUi=buildAlerts(),buildFriends(),buildGeneral(),buildChangelog()
 
     -- Right-hand pane, as wide as the roster detail pane; none in compact.
     local side=sidePane(pane)
@@ -318,7 +333,10 @@ function P.CreateSettings(window,S)
     -- Shows the pane and the tab's section; the banner sample lives in the pane when there is one.
     local function syncSide()
         local on=S.DetailWidth()>0
-        side:SetShown(on)
+        -- The change log has no side pane: its box and the tab rule take the whole width.
+        local paneWidth=on and selected~="changelog" and S.DetailWidth() or 0
+        side:SetShown(paneWidth>0)
+        tabRule:SetWidth(math.max(1,pane:GetWidth()-paneWidth-48))
         for key,section in pairs(side.sections) do section:SetShown(key==selected) end
         alertsUi.preview:SetShown(not on)
         local parent=on and sideAlerts or alertsUi.preview
@@ -426,6 +444,28 @@ function P.CreateSettings(window,S)
         arrangeScroll(ui.view,ui.content,width,viewHeight,y-layout.rowGap+8)
     end
 
+    -- Note-box insets: 13 px to the text, 7 px above and below; the text narrows only when the bar shows.
+    local function arrangeChangelog(ui,x,width,top,height)
+        position(ui.edge,x,top); ui.edge:SetSize(width,height)
+        local viewHeight=math.max(1,height-14)
+        local textWidth=math.max(1,width-26)
+        local function flow()
+            local y=0
+            for _,block in ipairs(ui.blocks) do
+                if y>0 then y=y+16 end
+                block.heading:SetWidth(textWidth); position(block.heading,0,y)
+                y=y+math.ceil(block.heading:GetStringHeight())+6
+                block.body:SetWidth(textWidth); position(block.body,0,y)
+                y=y+math.ceil(block.body:GetStringHeight())
+            end
+            return y
+        end
+        local bodyHeight=flow()
+        if bodyHeight>viewHeight then textWidth=math.max(1,textWidth-14); bodyHeight=flow() end
+        position(ui.view,x+13,top+7)
+        arrangeScroll(ui.view,ui.content,math.max(1,width-14),viewHeight,bodyHeight)
+    end
+
     function pane:Arrange(width)
         local x=24
         local paneWidth=S.DetailWidth()
@@ -440,7 +480,7 @@ function P.CreateSettings(window,S)
             position(button,tabX,71)
             tabX=tabX+button:GetWidth()+6
         end
-        position(tabRule,x,110); tabRule:SetWidth(column-2*x)
+        position(tabRule,x,110)
 
         local groupY,rowY=135,165
         local viewHeight=math.max(1,self:GetHeight()-contentTop-6)
@@ -448,6 +488,7 @@ function P.CreateSettings(window,S)
         arrangeAlerts(alertsUi,x,content,right,column,groupY,rowY,viewHeight,inPane)
         arrangeFriends(friendsUi,x,content,groupY,rowY)
         arrangeGeneral(generalUi,x,content,right,column,groupY,viewHeight,inPane)
+        arrangeChangelog(changelogUi,x,math.max(1,width-2*x),groupY,math.max(1,self:GetHeight()-groupY-x))
         if not inPane then return end
         side:ClearAllPoints(); side:SetPoint("TOPRIGHT"); side:SetSize(paneWidth,self:GetHeight()); side:Arrange(paneWidth,self:GetHeight())
         local inner=paneWidth-50
