@@ -103,7 +103,7 @@ do
     check(w2.facts[1].guild==false,"a personal row reports guild=false")
 end
 
--- again is an end-to-start gap of more than 600 s.
+-- again is an end-to-start gap of at least 2700 s (45 min); the merge window stays 600 s start to start.
 local function pair(guild,secondStart,firstDur)
     local w=boot()
     meet(w,who(1,guild),1000,firstDur or 100,"target","ZoneA")
@@ -111,18 +111,22 @@ local function pair(guild,secondStart,firstDur)
     return w
 end
 do
-    local w=pair(false,1701)
+    local w=pair(false,3800)
     check(w.facts[1].again==false,"the first encounter is not an again")
-    check(w.facts[2].again==true,"601 s after the previous end is an again")
+    check(w.facts[2].again==true,"2700 s after the previous end is an again")
     check(state(w,AGAIN)=="earned" and state(w,GUILD_AGAIN)=="locked","personal again earns Not You Again! only")
     check(stored(w)==2,"both encounters stored")
-    w=pair(true,1701)
+    w=pair(true,3800)
     check(state(w,GUILD_AGAIN)=="earned" and state(w,AGAIN)=="locked","guild again earns The Guild Remembers only")
+    w=pair(false,3799)
+    check(w.facts[2].again==false and state(w,AGAIN)=="locked","2699 s after the previous end is not an again")
+    w=pair(true,3799)
+    check(state(w,GUILD_AGAIN)=="locked","2699 s gives no guild again")
+    w=pair(false,1701)
+    check(w.facts[2].again==false and state(w,AGAIN)=="locked","601 s after the previous end is not an again")
+    check(stored(w)==2,"a start 701 s after the previous start is still a new row")
     w=pair(false,1700)
-    check(w.facts[2].again==false and state(w,AGAIN)=="locked","exactly 600 s after the previous end is not an again")
-    check(stored(w)==2,"a start 600 s after the previous start is a new row")
-    w=pair(true,1650)
-    check(state(w,GUILD_AGAIN)=="locked","less than 600 s gives no guild again")
+    check(stored(w)==2 and w.facts[2].again==false,"a start 700 s after the previous start is a new row, not an again")
     -- The gap runs from the previous end, not its start.
     w=pair(false,2000,900)
     check(w.facts[2].again==false and state(w,AGAIN)=="locked","a second start inside a long previous encounter is not an again")
@@ -134,13 +138,13 @@ do
     -- Three encounters: the gap is against the latest previous end.
     w=boot()
     meet(w,who(1),1000,100,"target","ZoneA")
-    meet(w,who(1),2000,100,"target","ZoneA")
-    meet(w,who(1),3000,10,"target","ZoneA")
+    meet(w,who(1),4000,100,"target","ZoneA")
+    meet(w,who(1),7000,10,"target","ZoneA")
     check(w.facts[2].again==true and w.facts[3].again==true,"each stored row compares with its predecessor")
     w=boot()
     meet(w,who(1),1000,100,"target","ZoneA")
     meet(w,who(1),2000,1500,"target","ZoneA")
-    meet(w,who(1),3600,10,"target","ZoneA")
+    meet(w,who(1),5000,10,"target","ZoneA")
     check(w.facts[3].again==false,"the latest previous end decides, not the oldest")
 end
 
@@ -169,9 +173,9 @@ do
     -- A merge after an older again row still reports again=false.
     local w3=boot()
     meet(w3,who(1),1000,10,"target","ZoneA")
-    meet(w3,who(1),2000,10,"target","ZoneA")
+    meet(w3,who(1),4000,10,"target","ZoneA")
     check(w3.facts[2].again==true,"the second row is an again")
-    meet(w3,who(1),2300,10,"target","ZoneA")
+    meet(w3,who(1),4300,10,"target","ZoneA")
     check(stored(w3)==2 and w3.facts[3].again==false,"merging into the again row reports again=false")
 end
 
@@ -235,18 +239,18 @@ local function row(n,o)
     list[#list+1]=r
 end
 seed={version=1,nextId=1,regions={}}
--- Personal: five zones; player 1 comes again (gap 601) and player 2 only 600 s after the end.
+-- Personal: five zones; player 1 comes again (gap 2700) and player 2 only 600 s after the end (merge-sized, not an again).
 row(1,{start=5000,dur=100,kind="target",zone="Z1"})
-row(1,{start=5701,kind="target",zone="Z1"})
+row(1,{start=7800,kind="target",zone="Z1"})
 row(2,{start=6000,dur=100,kind="mouseover",zone="Z2"})
 row(2,{start=6700,kind="nameplate",zone="Z3"})
 row(3,{start=7000,kind="roster",zone="Z4"})
 row(4,{start=8000,kind="target"})
 row(5,{start=9000,kind="target",zone="Z5"})
 row(16,{start=9500,kind="target",zone="Z6"})
--- Guild: five zones and one again.
+-- Guild: five zones and one again (gap 2700).
 row(6,{guild=true,start=10000,dur=100,kind="target",zone="G1"})
-row(6,{guild=true,start=10701,kind="target",zone="G2"})
+row(6,{guild=true,start=12800,kind="target",zone="G2"})
 for n=7,9 do row(n,{guild=true,start=11000+n,kind="mouseover",zone="G"..n}) end
 row(10,{guild=true,start=12000,kind="nameplate",zone="G10"})
 -- Another region: ignored.
@@ -314,6 +318,23 @@ do
     check(progress(w,EVERYWHERE)==4,"four near zones: progress 4 after the sweep")
     check(state(w,MOST_WANTED)=="locked","a roster-only guild row gives no zone")
     check(state(w,AGAIN)=="locked","no gap, no again")
+end
+
+-- Sweep gap runs from the previous end: a 1 h first row ends at 4600, so 2699 s later is no again, 2700 s is.
+do
+    seed={version=1,nextId=1,regions={}}
+    row(1,{start=1000,dur=3600,kind="target",zone="Short"})
+    row(1,{start=7299,kind="target",zone="Short"})
+    row(2,{start=1000,dur=3600,kind="target",zone="Edge"})
+    row(2,{start=7300,kind="target",zone="Edge"})
+    local w=boot(seed)
+    local again={}
+    for _,fact in ipairs(w.sweep) do
+        if fact.kind=="encounter" then again[#again+1]=fact.zone..tostring(fact.again) end
+    end
+    table.sort(again)
+    check(table.concat(again,",")=="Edgefalse,Edgetrue,Shortfalse,Shortfalse","the sweep gap is end to start: 2699 s no, 2700 s yes, got "..table.concat(again,","))
+    check(state(w,AGAIN)=="earned","the 2700 s sweep pair earns Not You Again!")
 end
 
 -- Other regions are ignored; without a stored ledger the sweep adds no encounter facts.

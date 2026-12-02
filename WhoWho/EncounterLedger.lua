@@ -7,6 +7,7 @@ A.encounterLedger=E
 local active, updates, aliases, db={},{},{},nil
 local hour, day, limit=3600,86400,500
 local countInterval=600
+local againGap=45*60
 local revision=0
 local read=A.nativeRead.read
 
@@ -222,12 +223,12 @@ function E.observe(id,target,mouseover,elapsed,zone,group,nameplate,roster,class
 end
 
 -- Achievement fact of a stored row; prevEnd is the end of the same player's previous stored row.
--- again is an end-to-start gap, the merge window runs start to start.
+-- again is an end-to-start gap of at least againGap; the merge window (countInterval) runs start to start.
 local function factOf(row,prevEnd)
     return {kind="encounter",region=row.region,zone=row.zone,
         near=(row.target or row.mouseover or row.nameplate)==true,
         guild=row.playerId>=guildBase,
-        again=prevEnd~=nil and row.startedAt-prevEnd>countInterval}
+        again=prevEnd~=nil and row.startedAt-prevEnd>=againGap}
 end
 
 -- End of the same player's previous stored row (rows are newest first), and whether row is still stored.
