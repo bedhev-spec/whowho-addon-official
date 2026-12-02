@@ -11,7 +11,7 @@ local clock,shownFor,pollFor=0,0,0
 -- fallbackFor: seconds since an entry whose LOADING_SCREEN_DISABLED has not come (nil = no wait); the event is unproven in the client.
 local fallbackSeconds,fallbackFor=10,nil
 -- away: loading screen (true until the first entry).
--- lsd: LOADING_SCREEN_DISABLED registered; it ends the loading hold, the entry only when it did not register.
+-- lsd: LOADING_SCREEN_DISABLED registered; it ends the loading hold, or the fallback after the entry; unregistered, the entry ends it.
 local away,frame,lsd=true
 local present,dismiss,sync
 

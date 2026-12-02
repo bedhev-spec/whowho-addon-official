@@ -431,6 +431,14 @@ do
     check(not r.shown(),"held during the fallback")
     r.advance(1.5)
     check(r.shown(),"shown after the fallback")
+    -- Off the 2 s poll phase: the fallback itself shows it at 10 s, not the next poll.
+    local o=login()
+    o.enter(); o.change()
+    o.leave()
+    o.advance(45*MIN+1)
+    o.s:event("PLAYER_ENTERING_WORLD")
+    o.advance(10)
+    check(o.shown(),"shown at the end of the fallback")
     -- The event inside the window shows it at the event, once.
     local s=login()
     s.enter(); s.change()
