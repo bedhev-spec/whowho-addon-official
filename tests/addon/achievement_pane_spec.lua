@@ -320,8 +320,7 @@ local function ringOf(note)
     for _,child in ipairs(note.circle.children) do
         if child.kind=="Texture" then
             dots=dots+1
-            local _,x,y=child:GetPoint()
-            check(math.abs(x)+1<=32 and math.abs(y)+1<=32,"ring dot inside the circle")
+            check(child.texture and child.texture:find("LedgerRing.tga",1,true),"ring uses the ring texture")
         elseif child.kind=="FontString" then mark=child end
     end
     return dots,mark
@@ -340,11 +339,11 @@ for _,language in ipairs({"enUS","frFR"}) do
         check(note.line:GetText()==(fr and "D’autres succès « %s » à venir" or "More %s achievements to come"):format(names[i]),"placeholder text "..i.." "..language..": "..note.line:GetText())
         check(note.title==nil and note.entry==nil,"placeholder "..i.." is not an achievement "..language)
         local dots,mark=ringOf(note)
-        check(dots==32 and mark and mark:GetText()=="+","placeholder "..i.." draws a dashed ring and a plus "..language)
+        check(dots==1 and mark and mark:GetText()=="+","placeholder "..i.." draws a dashed ring and a plus "..language)
         check(note.circle:GetWidth()==64 and note.circle:GetHeight()==64,"placeholder circle is medallion sized "..language)
     end
     local dots,mark=ringOf(soonRow)
-    check(dots==32 and mark and mark:GetText()=="?","Coming soon draws a dashed ring and a question mark "..language)
+    check(dots==1 and mark and mark:GetText()=="?","Coming soon draws a dashed ring and a question mark "..language)
     check(soon.caption:GetText()==(fr and "Bientôt" or "Coming soon") and not soon.count:IsShown(),"Coming soon band, no count "..language)
     check(soonRow.title:GetText()==(fr and "Nouvelles sections" or "New sections"),"Coming soon title "..language)
     check(soonRow.line:GetText()==(fr and "De nouvelles sections et de nouveaux succès arriveront avec les prochaines mises à jour." or "New sections and achievements arrive with future updates."),"Coming soon line "..language)
