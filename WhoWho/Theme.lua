@@ -14,7 +14,7 @@ P.colors = {
     chipBorder=rgb("4A5559"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
     danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"), dangerEdge=rgb("6E2F2A"), copperEdge=rgb("8E6C50"),
     secondary=rgb("263033"), secondaryHover=rgb("2E393D"), secondaryPressed=rgb("1E272A"), secondaryEdge=rgb("66777D"), secondaryText=rgb("E4E8E6"),
-    noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), gold=rgb("F2EEE5"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
+    noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), favorite=rgb("E2C79F"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
     text=rgb("F2EEE5"), priest=rgb("FFF1CE"), body=rgb("D5DBD9"), muted=rgb("B0BCBC"), disabled=rgb("889396"),
     selection=rgb("345863"), teal=rgb("9CDCE0"), online=rgb("B7D58D"), listedOffline=rgb("B0BCBC"), deleteGlyph=rgb("C98279"),
     tooltipFriendRim=rgb("8EE69B"), tooltipBlacklistRim=rgb("FF958A"),

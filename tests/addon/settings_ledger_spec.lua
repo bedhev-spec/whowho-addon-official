@@ -234,10 +234,12 @@ do
     check(band.caption:GetText()=="Favorites" and band.count:GetText()=="3" and band.count:IsShown(),"caption and count are set")
     local cap=band.caption.points[#band.caption.points]
     check(cap[1]=="RIGHT" and cap[2]==band.count and cap[3]=="LEFT","a shown count bounds the caption on the right")
+    check(band.caption.SetWordWrapArgs[1]==false,"a bounded caption clips instead of wrapping")
     band:SetCount(nil)
     check(not band.count:IsShown(),"a nil count hides it")
     local lastCap=band.caption.points[#band.caption.points]
     check(#band.caption.points==1 and lastCap[1]=="LEFT","a hidden count leaves the caption unbounded")
+    check(band.caption.SetWordWrapArgs[1]==true,"an unbounded caption wraps again")
 end
 
 do
@@ -467,5 +469,32 @@ do
     end
 end
 check(H.forbiddenCalls==0,"no forbidden native call")
+-- P.Pager: page text, enable rules and click targets, in both languages.
+for _,language in ipairs({"enUS","frFR"}) do
+    local p,_,S=setup({language=language})
+    local got,blocked={},false
+    local pager=p.Pager(S.settings,function(page) got[#got+1]=page end,function() return blocked end)
+    local of=language=="frFR" and "2 sur 3" or "2 of 3"
+    pager:SetPage(2,3)
+    check(pager.label:GetText()==of and pager.prev.enabled and pager.next.enabled,language.." middle page: text "..of..", both enabled")
+    pager.prev:Click(); pager.next:Click()
+    check(got[1]==1 and got[2]==3,language.." prev asks page 1, next asks page 3")
+    pager:SetPage(1,3)
+    check(not pager.prev.enabled and pager.next.enabled,language.." page 1 disables prev only")
+    pager:SetPage(3,3)
+    check(pager.prev.enabled and not pager.next.enabled,language.." last page disables next only")
+    pager.next:Click()
+    check(#got==2,language.." a disabled button asks nothing")
+    pager:SetPage(99,99)
+    check(pager.label:GetWidth()>=math.ceil(pager.label:GetStringWidth()),language.." the label fits 99 of 99: "..pager.label:GetText())
+    pager:SetPage(1,1)
+    check(pager.label:GetText()=="" and not pager.prev:IsShown() and not pager.next:IsShown(),language.." one page hides buttons and text")
+    pager:Place(24,16)
+    check(pager.prev.points[1][2]==24 and pager.next.points[1][2]==24+24+72 and pager.label.points[1][2]==pager.prev,
+        language.." Place anchors prev, label, next in a row")
+    local at=pager.label.points[1]
+    check(at[1]=="LEFT" and at[3]=="RIGHT" and at[4]==0 and at[5]==0,language.." the label touches Previous with no offset")
+    check((pager.label.SetWordWrapArgs or {})[1]==false,language.." the page text never wraps")
+end
 
 print(("RESULT settings-ledger %d passed"):format(count))

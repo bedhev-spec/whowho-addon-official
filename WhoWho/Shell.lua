@@ -363,6 +363,8 @@ local function refreshAgedRecords()
         S.RefreshBlacklistMetadata()
     end
 end
+-- The page holding the first shown row; the final row's page reads pages/pages.
+function S.RosterPage(total,size,pages) return S.offset>=total-size and pages or math.floor(S.offset/size)+1 end
 -- Entries on this page before search and filters.
 local function pageCount(records,section)
     local all=0
@@ -377,10 +379,8 @@ function S.PageCount(section)
     end
     return pageCount(S.records,section)
 end
-local function countText(total,visibleRows,compactCount,guild,all)
-    if (compactCount or guild) and total>visibleRows then
-        return L("%d–%d of %d",S.offset+1,math.min(S.offset+visibleRows,total),total)
-    end
+-- The total; "N of M" only while search or a filter narrows. The pager shows the page.
+local function countText(total,all)
     local friends=S.section=="friend"
     if total<all then
         if friends then return L(all==1 and "%d of %d friend" or "%d of %d friends",total,all) end
@@ -477,6 +477,7 @@ function S.Refresh(resetSelectionScroll)
     for i,row in ipairs(S.rows) do
         local record=i<=visibleRows and S.filtered[S.offset+i] or nil
         local available,inviteIssue,muted
+        row.compact=S.compactRows
         if guild then
             available=writeToken~=nil
         elseif personal then
@@ -491,13 +492,17 @@ function S.Refresh(resetSelectionScroll)
         rows.Bind(row,record,S.section,S.selectedId,available,inviteIssue,muted)
     end
     local total,all=#S.filtered,pageCount(records,S.section)
-    S.count:SetText(countText(total,visibleRows,false,guild,all))
-    local _,compactCount=S.ArrangeRoster(S.count:GetStringWidth())
-    S.ArrangeFavoriteRows(favoriteCount,visibleRows)
+    -- The wheel moves one row at a time, so the last page is the one that shows the final row.
+    local size=math.max(1,visibleRows); S.pageSize=size
+    local pages=math.max(1,math.ceil(total/size))
+    S.pager:SetPage(S.RosterPage(total,size,pages),pages,S.offset>0,S.offset<total-size)
+    S.count:SetText(countText(total,all))
+    S.ArrangeRoster(S.count:GetStringWidth())
+    S.ArrangeFavoriteRows(favoriteCount,visibleRows,total)
     for _,row in ipairs(S.rows) do
-        rows.FitName(row,row.note:GetWidth(),not blacklist)
+        rows.FitName(row,row.subWidth,not blacklist)
+        rows.PlaceSubLine(row)
     end
-    S.count:SetText(countText(total,visibleRows,compactCount,guild,all))
     local rosterPage=S.section=="friend" or S.section=="blacklist" or guild
     local noResults=total==0 and rosterPage
     S.emptyLabel:SetText(L(emptyText(guild,status,scope,records,all))); S.emptyLabel:SetShown(noResults)
@@ -870,7 +875,7 @@ function S.Create()
     w:SetScale(P.db.scale or 1); w:Hide()
     table.insert(UISpecialFrames, "WhowhoPreviewWindow")
     local badge = w:CreateTexture(nil, "ARTWORK"); badge:SetSize(58,58); badge:SetPoint("TOPLEFT",24,-7); badge:SetTexture(P.media.."MascotBadge.tga")
-    local brand=P.Label(w,"WhoWho","brand",C.gold); brand:SetPoint("LEFT",badge,"RIGHT",12,0)
+    local brand=P.Label(w,"WhoWho","brand",C.text); brand:SetPoint("LEFT",badge,"RIGHT",12,0)
     -- Footer band: neutral fill under the panes with a bronze top rule.
     S.footerBand=w:CreateTexture(nil,"BORDER"); P.SetPaletteFill(S.footerBand,C.raised)
     S.footerBand:SetPoint("TOPLEFT",D.frameInset,-(D.headerHeight+D.paneHeight)); S.footerBand:SetPoint("BOTTOMRIGHT",-D.frameInset,D.frameInset)
@@ -964,20 +969,29 @@ function S.Create()
     S.sortButton.label:SetPoint("LEFT",8,0)
     S.sortCaret=P.ActionGlyph(S.sortButton,"caret",14,C.muted)
     S.sortCaret:SetPoint("LEFT",S.sortButton.label,"RIGHT",6,0)
-    S.columnPresence=placeLabel(list,"Presence",369,-123,"column",C.muted)
+    S.columnRole=placeLabel(list,"Role",300,-123,"column",C.muted)
+    S.columnPresence=placeLabel(list,"Status",369,-123,"column",C.muted)
     S.columnCopy=P.Label(list,L("Copy"),"column",C.muted); S.columnCopy:SetPoint("TOP",list,"TOPRIGHT",-87,-123)
     S.columnInvite=P.Label(list,L("Invite"),"column",C.muted); S.columnInvite:SetPoint("TOP",list,"TOPRIGHT",-43,-123)
     S.columnCopy:Hide(); S.columnInvite:Hide()
     S.rosterRule=P.Rule(list,24,149,24)
     do
-        S.favoriteHeading=P.Label(list,L("Favorites"),"section",C.gold)
-        S.otherFriendsHeading=P.Label(list,L("Other Friends"),"section",C.muted)
-        S.favoriteHeading:Hide(); S.otherFriendsHeading:Hide()
+        S.favoriteBand=P.SectionBand(list); S.otherFriendsBand=P.SectionBand(list)
+        S.favoriteBand:Hide(); S.otherFriendsBand:Hide()
     end
     S.rows=rows.Create(list,{
         blocked=rosterPointerBlocked, select=selectRow, copy=copyRosterRow,
         favorite=favoriteRosterRow, inviteOrMute=inviteOrMuteRosterRow, delete=deleteRosterRow,
     })
+    S.pager=P.Pager(list,function(page)
+        if rosterPointerBlocked() then return end
+        -- Step by the shown page (the wheel leaves the offset off the page grid); the last page starts at the end offset.
+        local size,total=S.pageSize,#S.filtered
+        local current=S.RosterPage(total,size,math.max(1,math.ceil(total/size)))
+        local target=math.max(1,page>S.pager.page and current+1 or current-1)
+        S.offset=math.max(0,math.min((target-1)*size,total-size))
+        S.Refresh()
+    end,rosterPointerBlocked)
     list:EnableMouseWheel(true); list:SetScript("OnMouseWheel",function(_, delta) if not rosterPointerBlocked() then S.offset=S.offset-delta; S.Refresh() end end)
     S.footer=placeLabel(w,"",24,-689,"meta",C.muted)
     createBatchRefreshControls(w,list)

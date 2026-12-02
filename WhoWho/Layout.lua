@@ -8,6 +8,30 @@ end
 -- headerTop is the list header's row inset, so the detail name shares the page title's band.
 local headerTop,headerHeight,actionInset=15,36,12
 local rowTop,rowPitch=150,D.rowHeight
+-- Friends columns, right to left: actions (invite starts 114 px in), a 16 px gap, Status, Role. The name keeps the rest.
+local roleWidth,minStatusWidth,columnGap,actionsEdge,minNameWidth=84,104,8,130,120
+local statusRuler
+-- The Status column fits the widest caption in the current language (French "Aperçu en ligne" outgrows 104 px).
+local function statusColumnWidth()
+    statusRuler=statusRuler or P.Label(S.list,"","body")
+    local widest=minStatusWidth
+    for _,caption in ipairs(P.RosterModel.presenceChoices) do
+        statusRuler:SetText(L(caption))
+        widest=math.max(widest,math.ceil(statusRuler:GetUnboundedStringWidth()))
+    end
+    statusRuler:SetText("")
+    return widest
+end
+local function friendColumns(rowWidth,nameX)
+    local statusLeft=rowWidth-actionsEdge-statusColumnWidth()
+    local roleLeft=statusLeft-columnGap-roleWidth
+    return roleLeft,statusLeft,roleLeft-columnGap-nameX
+end
+-- Narrow lists fold Role and Status into the sub-line (plan: Fixed columns would leave the name about 38 px at 480).
+local function compactRows(width)
+    local _,_,nameWidth=friendColumns(width-36,52)
+    return nameWidth<minNameWidth
+end
 local arrangedWidth,arrangedStacked,arrangedFavoriteInset,arrangedSection,arrangedCompact
 local headerWidth,headerSection
 local function arrangeFacetLinks(top)
@@ -32,6 +56,7 @@ local function arrangeFacetLinks(top)
 end
 function S.RosterRowCount()
     local width=S.list:GetWidth()
+    S.compactRows=S.section=="friend" and compactRows(width)
     local guild=S.section=="guildBlacklist"
     local blacklist=guild or S.section=="blacklist"
     if width~=headerWidth or S.section~=headerSection or S.facetLayoutDirty then
@@ -88,84 +113,82 @@ function S.RosterRowCount()
         at(S.clearSearch,40,rowTop+65)
         at(S.clearFilters,170,rowTop+65)
     end
-    local bottomInset=52
-    if S.facetLinks then
-        if S.section=="friend" then bottomInset=1
-        elseif S.section=="blacklist" then bottomInset=49 end
-    end
-    -- Bottom edge of the row area; the count or pager sits below it.
-    S.rowsBottom=S.list:GetHeight()-bottomInset
+    -- Bottom edge of the row area; the pager (24 px, 8 px from the bottom) and the count sit below it.
+    S.rowsBottom=S.list:GetHeight()-(P.PagerHeight+16)
     return math.min(#S.rows,math.floor((S.rowsBottom-rowTop)/rowPitch))
 end
 
--- countWidth is the measured width of the plain count text; the range form replaces it when it cannot sit beside the title.
+function S.PlacePager()
+    S.pager:Place(S.list:GetWidth()-24-2*P.PagerHeight-S.pager.label:GetWidth(),8)
+end
+
+-- countWidth is the measured width of the plain count text; it decides whether the count drops below the title.
 function S.ArrangeRoster(countWidth)
     local width=S.list:GetWidth()
-    local cramped=width<535
     local guild=S.section=="guildBlacklist"
     local blacklist=guild or S.section=="blacklist"
     local compactCount=width<490 or (blacklist and width-200-S.pageTitle:GetWidth()<(countWidth or 128)+16)
     local favoriteInset=S.section=="friend" and 30 or 0
-    local presenceX=math.min(math.floor((width-48)*0.542)+24,width-309)
-    if not cramped and not blacklist then
-        for _,row in ipairs(S.rows) do
-            if row.record then
-                local _,_,_,gap=row.role:GetPoint()
-                local endX=22+favoriteInset+row.meta:GetStringWidth()+gap+row.role:GetStringWidth()
-                if endX+8>presenceX-18 then cramped=true; break end
-            end
-        end
-    end
-    if width==arrangedWidth and cramped==arrangedStacked and favoriteInset==arrangedFavoriteInset
+    local compact=S.section=="friend" and compactRows(width)
+    if width==arrangedWidth and compact==arrangedStacked and favoriteInset==arrangedFavoriteInset
         and S.section==arrangedSection and compactCount==arrangedCompact then
-        return cramped,compactCount
+        return compact,compactCount
     end
-    arrangedWidth,arrangedStacked,arrangedFavoriteInset=width,cramped,favoriteInset
+    arrangedWidth,arrangedStacked,arrangedFavoriteInset=width,compact,favoriteInset
     arrangedSection,arrangedCompact=S.section,compactCount
+    S.PlacePager()
     S.searchBox:SetWidth(width-((guild or S.facetLinks) and 48 or 184))
     S.searchBox:SetTextInsets(36,blacklist and 34 or 12,4,4)
     S.emptyLabel:SetWidth(width-80); S.emptyLabel:SetWordWrap(true)
-    at(S.columnPresence,presenceX,rowTop-27); S.columnPresence:SetShown(not cramped and not blacklist)
+    local rowWidth,nameX=width-36,22+favoriteInset
+    local roleLeft,statusLeft,columnName=friendColumns(rowWidth,nameX)
+    at(S.columnRole,18+roleLeft,rowTop-27); S.columnRole:SetShown(not compact and not blacklist)
+    at(S.columnPresence,18+statusLeft,rowTop-27); S.columnPresence:SetShown(not compact and not blacklist)
+    local nameWidth=columnName
+    if guild then nameWidth=rowWidth-50-nameX
+    elseif blacklist or compact then nameWidth=rowWidth-122-nameX end
     S.count:ClearAllPoints()
     if compactCount and not (S.facetLinks and S.section=="friend") then S.count:SetPoint("BOTTOMLEFT",24,actionInset)
     elseif S.facetLinks and S.section=="friend" and width<470 then S.count:SetPoint("LEFT",S.refreshButton,"RIGHT",10,0)
     else S.count:SetPoint("LEFT",S.pageTitle,"RIGHT",16,0) end
     for _,row in ipairs(S.rows) do
-        row:SetSize(width-36,rowPitch)
-        local nameWidth=(cramped and width-172 or presenceX-54)-favoriteInset
-        if blacklist then nameWidth=width-(guild and 108 or 180) end
-        row.name:SetWidth(nameWidth); row.note:SetWidth(nameWidth)
-        at(row.name,22+favoriteInset,blacklist and 15 or 9)
-        at(row.note,22+favoriteInset,blacklist and 44 or 54)
-        row.meta:ClearAllPoints(); row.meta:SetPoint("LEFT",22+favoriteInset,0)
-        row.note:SetShown(blacklist or not cramped)
-        row.status:SetShown(not blacklist)
-        row.role:SetShown(true)
-        row.status:ClearAllPoints()
-        local presenceY=cramped and -24 or 0
-        row.status:SetPoint("LEFT",(cramped and 45 or presenceX+4)-(cramped and 23 or 22),presenceY)
-        row.status:SetPoint("RIGHT",row.inviteButton,"LEFT",-16,presenceY)
-        P.Type(row.status,cramped and "meta" or "body")
+        row:SetSize(rowWidth,rowPitch)
+        row.name:SetWidth(nameWidth); row.note:SetWidth(nameWidth); row.subWidth=nameWidth
+        at(row.name,nameX,9)
+        at(row.note,nameX,32)
+        local columns=not blacklist and not compact
+        row.role:SetShown(columns); row.status:SetShown(not blacklist)
+        -- Role text leaves 20 px on its left for the role icon.
+        row.role:ClearAllPoints(); row.role:SetPoint("LEFT",roleLeft+20,0); row.role:SetWidth(roleWidth-20)
+        row.status:ClearAllPoints(); row.status:SetHeight(24)
+        row.status:SetPoint("LEFT",statusLeft,0)
+        row.status:SetPoint("RIGHT",row.inviteButton,"LEFT",-16,0)
     end
-    return cramped,compactCount
+    return compact,compactCount
 end
 
-function S.ArrangeFavoriteRows(count, visibleRows)
-    if not S.favoriteHeading then return end
+-- Both bands plus the gap (22+8+22) fit the one row Refresh reserves for them.
+local bandGap=8
+local function placeBand(band,caption,count,y)
+    band:SetCaption(L(caption)); band:SetCount(count)
+    band:SetWidth(S.list:GetWidth()-36); at(band,18,y)
+    return y+P.SectionBandHeight
+end
+-- Favorites and Other friends bands with their counts; total is the filtered list length.
+function S.ArrangeFavoriteRows(count, visibleRows, total)
+    if not S.favoriteBand then return end
     local y=rowTop
-    S.otherFriendsHeading:Hide()
-    S.favoriteHeading:SetShown(count>0)
+    S.otherFriendsBand:Hide()
+    S.favoriteBand:SetShown(count>0)
     local boundary=count-S.offset
     if count>0 then
-        S.favoriteHeading:SetText(L(boundary>0 and "Favorites" or "Other Friends"))
-        at(S.favoriteHeading,40,y+3)
-        y=y+23
+        if boundary>0 then y=placeBand(S.favoriteBand,"Favorites",count,y)
+        else y=placeBand(S.favoriteBand,"Other friends",total-count,y) end
     end
     for i,row in ipairs(S.rows) do
         if count>0 and i==boundary+1 and i>1 and i<=visibleRows and S.filtered[S.offset+i] then
-            at(S.otherFriendsHeading,40,y+3)
-            S.otherFriendsHeading:Show()
-            y=y+23
+            y=placeBand(S.otherFriendsBand,"Other friends",total-count,y+bandGap)
+            S.otherFriendsBand:Show()
         end
         at(row,18,y)
         y=y+rowPitch

@@ -35,7 +35,7 @@ assert(s2.forbiddenCalls==0 and #p2.manual.records==1)
 local restored=p2.manual.records[1]
 assert(restored.id==id and restored.class=="MAGE" and restored.level==42 and not restored.presence and not restored.presenceReport)
 -- After a reload the saved online time keeps the status as "Seen online" with its date.
-assert(p2.Shell.rows[1].meta:GetText()=="Mage · 42" and p2.Shell.rows[1].status:GetText()=="Seen online")
+assert(p2.Shell.rows[1].note:GetText()=="Mage 42" and p2.Shell.rows[1].status:GetText()=="Seen online")
 p2.Shell.rows[1]:Click(); assert(p2.Shell.detail.current:GetText()=="Seen online" and p2.Shell.detail.observation:GetText()==p2.FormatDate(100))
 assert(savedDB.regions[3][id].lastKnown.class.source=="Recent Allies" and savedDB.regions[3][id].lastKnown.level.at==100)
 assert(not p2.manual.store.find(3,"Ari North","wrong"))

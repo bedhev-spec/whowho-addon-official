@@ -457,7 +457,7 @@ for _,choice in ipairs(choices) do
     S.nav.friend:Click()
     assert(selectedRow:IsVisible() and selectedRow.selected and selectedRow.leadingEdge:IsShown())
     sameColor(selectedRow.background.color,colors.friendSelected)
-    sameColor(selectedRow.leadingEdge.color,colors.selectedRule)
+    sameColor(selectedRow.leadingEdge.color,colors.copper)
     do -- the dark Shaman blue is lifted to 4.5:1 on this palette's lightest row fill
         local function lum(c) local t={} for i=1,3 do t[i]=c[i]<=.03928 and c[i]/12.92 or ((c[i]+.055)/1.055)^2.4 end return .2126*t[1]+.7152*t[2]+.0722*t[3] end
         local light=0

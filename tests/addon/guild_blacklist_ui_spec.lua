@@ -543,10 +543,10 @@ do
     for i=25,1,-1 do state.entries[#state.entries+1]={name=string.format("Target%02d Stone",i)} end
     S.RefreshGuildBlacklist()
     local visible=S.visibleRows
-    assert(visibleText(pane,"Target01 Stone") and visibleText(pane,("1–%d of 25"):format(visible)))
+    assert(visibleText(pane,"Target01 Stone") and visibleText(pane,("1 of %d"):format(math.ceil(25/visible))))
     local count=#s.nodes
     s:fire(pane,"OnMouseWheel",-1)
-    assert(visibleText(pane,("2–%d of 25"):format(visible+1)) and visibleText(pane,"Target02 Stone"))
+    assert(visibleText(pane,("1 of %d"):format(math.ceil(25/visible))) and visibleText(pane,"Target02 Stone"))
     for _=1,30 do s:fire(pane,"OnMouseWheel",-1) end
     assert(visibleText(pane,"Target25 Stone") and S.offset==25-visible and #s.nodes==count)
     S.sortButton:Click()
