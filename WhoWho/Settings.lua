@@ -105,7 +105,7 @@ function P.CreateSettings(window,S)
         ui.volume=label("Volume","body",C.body,content)
         local tooltip=A.playerTooltip
         ui.tooltipTitle=band("Mouseover tooltip",content)
-        ui.tooltipRow=toggleRow(content,"Show Friend and Blacklisted labels","Adds a colored membership line to the player tooltip.",
+        ui.tooltipRow=toggleRow(content,"Show Friend and Blacklist on tooltips","A player's tooltip shows Friend or Blacklisted, with the Blacklist reasons.",
             "Membership labels are unavailable.",tooltip.enabled,tooltip.setEnabled,tooltip.available())
         S.tooltipMembership=ui.tooltipRow.control
         local sound=A.alertSound
