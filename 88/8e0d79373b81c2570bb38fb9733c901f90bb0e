@@ -1,0 +1,23 @@
+tests/addon/achievement_settings_spec.lua
+  s_9375c24e009025::t_746adbf9e4efa3 164-180
+tests/addon/player_menu_spec.lua
+  s_9375c24e009025::t_681e271952fe17 373-380
+tests/addon/settings_changelog_spec.lua
+  s_9375c24e009025::t_b53a6827a61ab2 185-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "888e0d79373b81c2570bb38fb9733c901f90bb0e",
+  "prompts": {},
+  "sessions": {
+    "s_9375c24e009025": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd7c7d1e-90b0-40e1-84a8-1435b030069b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Bryan Dhaeseleer <bryan.dhaeseleer@immoweb.be>"
+    }
+  }
+}
