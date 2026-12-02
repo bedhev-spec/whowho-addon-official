@@ -128,5 +128,55 @@ local before = #sends
 S.checkStatus:Click()
 assert(#sends == before and S.footer:GetText() == S.detail.attempt:GetText() and S.footer:GetText() ~= p.L("Checking Who…"))
 
+-- The held text is consumed by the first settle.
+startCheck(); noMatch(); S.footer:SetText(p.L("Checking Who…"))
+S.WhoSettled(S.selected, A.targetCheck.attempts[id]); assert(S.footer:GetText() == p.L("Checking Who…"), "a hold settles once")
+S.ResetFooter()
+-- Another entry's Who end leaves the held text alone.
+startCheck(); S.WhoSettled({id="other"}, A.targetCheck.attempts[id])
+assert(S.footer:GetText() == p.L("Checking Who…"), "another id leaves the footer")
+noMatch(); settled("Who found no exact match.", false)
+
+-- A Who ended by combat shows the hint, not the plain result.
+startCheck(); s:event("PLAYER_REGEN_DISABLED")
+assert(not A.whoLookup.running(id) and S.footer:GetText() ~= p.L("Checking Who…"))
+local hint = S.footer:GetText()
+local hintText, hintHint = p.RosterRows.CheckResult(A.targetCheck.attempts[id].message)
+assert(hintHint and hint == p.L(hintHint) and hint ~= S.detail.attempt:GetText(), "combat end shows the hint: " .. hint)
+
+-- A Who started elsewhere does not rewrite a footer that never showed the progress text.
+config.time = config.time + 20
+S.checkStatus:Click(); noMatch(); S.checkStatus:Click()
+local plain = S.footer:GetText()
+assert(plain ~= p.L("Checking Who…") and not A.whoLookup.running(id))
+config.time = config.time + 20
+A.checkFriend(S.selected); assert(A.whoLookup.running(id))
+S.footer:SetText(plain); noMatch()
+assert(S.footer:GetText() == plain, "no hold without the progress text")
+
+-- A Who ending after its entry was deleted drops the progress text.
+S.addButton:Click(); S.editor.controls.formName:SetText("Gone Soon"); S.editor.controls.formSave:Click()
+startCheck(); local gone = S.selected; local goneId = S.selectedId
+assert(A.delete(gone)); noMatch()
+assert(S.footer:GetText() ~= p.L("Checking Who…") and not A.whoLookup.running(goneId), "deleted entry clears the progress")
+S.WhoSettled(gone, A.targetCheck.attempts[goneId] or {message="x"})
+
+-- A throwing repaint cannot skip the footer; a missing hook cannot throw.
+S.addButton:Click(); S.editor.controls.formName:SetText("Third Name"); S.editor.controls.formSave:Click()
+startCheck()
+local refresh = S.RefreshFriends
+S.RefreshFriends = function() error("repaint failed") end
+pcall(noMatch)
+S.RefreshFriends = refresh
+assert(S.footer:GetText() ~= p.L("Checking Who…"), "footer settles before repaint")
+startCheck()
+local hook = S.WhoSettled; S.WhoSettled = nil
+noMatch(); S.WhoSettled = hook
+assert(not filter and not A.whoLookup.running(S.selectedId), "no hook: the Who still ends")
+startCheck()
+S.WhoSettled = function() error("hook failed") end
+noMatch(); S.WhoSettled = hook
+assert(not filter and not A.whoLookup.running(S.selectedId), "a throwing hook: the Who still ends")
+
 assert(s.forbiddenCalls == 0)
 print("RESULT Friend Check status footer follows every Who outcome passed in simulation")

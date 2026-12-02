@@ -417,8 +417,11 @@ function R.Create(w,ctx)
     end
     -- A Who still running leaves its progress text in the footer; the settled result replaces that text only.
     function S.WhoSettled(subject,attempt)
-        local held=whoFooter; whoFooter=nil
-        if not held or held.id~=subject.id or S.footer:GetText()~=held.text then return end
+        local held=whoFooter
+        if not held or held.id~=subject.id then return end
+        whoFooter=nil
+        if S.footer:GetText()~=held.text then return end
+        if not attempt then S.ResetFooter(); return end
         local text,hint=rows.CheckResult(attempt.message)
         S.footer:SetText(L(hint or text))
         S.footer:SetTextColor(unpack(not hint and attempt.warning and C.warning or C.muted))
