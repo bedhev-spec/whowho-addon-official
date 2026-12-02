@@ -1530,6 +1530,17 @@ do
     d.frame().pointerOver=false
     d.frame().scripts.OnMouseUp(d.frame(),"LeftButton")
     check(dOpens==0 and d.title()~=nil,"a release off the banner does nothing")
+    -- An unreadable hover (IsMouseOver throws or returns nil) counts as not over the banner.
+    for _,reader in ipairs({function() error("hover broke") end,function() return nil end}) do
+        local u=login{prefs=seen()}
+        u.enter()
+        local uOpens=0
+        u.p.Shell.Open=function() uOpens=uOpens+1 end
+        local uf=u.frame()
+        uf.IsMouseOver=reader
+        uf.scripts.OnMouseUp(uf,"LeftButton")
+        check(uOpens==0 and u.title()~=nil and uf:IsShown(),"an unreadable hover leaves the banner shown and the window closed")
+    end
     local m=login{prefs=seen()}
     m.enter()
     m.p.Shell.Open=function() error("open failed") end
