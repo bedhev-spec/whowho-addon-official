@@ -1,0 +1,23 @@
+WhoWho/RecordDetail.lua
+  s_9375c24e009025::t_b104376e84a2b4 63-68,122
+WhoWho/Shell.lua
+  s_9375c24e009025::t_de1cd44fc02447 350,365
+tests/addon/shell_refresh_spec.lua
+  s_9375c24e009025::t_af80e3fab98528 335-360
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2bf7c3b82dada7f8ab1f66e23123da04650f61b0",
+  "prompts": {},
+  "sessions": {
+    "s_9375c24e009025": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd7c7d1e-90b0-40e1-84a8-1435b030069b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Bryan Dhaeseleer <bryan.dhaeseleer@immoweb.be>"
+    }
+  }
+}
