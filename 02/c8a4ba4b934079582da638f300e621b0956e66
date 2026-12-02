@@ -1,0 +1,29 @@
+WhoWho/AchievementCatalog.lua
+  s_9375c24e009025::t_46719c1d42ed09 27
+WhoWho/AchievementRules.lua
+  s_9375c24e009025::t_f05eff4895083d 46
+WhoWho/LocaleFr.lua
+  s_9375c24e009025::t_88bd94f9b558f0 411-412,480
+WhoWho/Settings.lua
+  s_9375c24e009025::t_b640f7320ac509 53,283
+tests/addon/achievement_catalog_spec.lua
+  s_9375c24e009025::t_5d9b91e95fe53c 13,24,27,73
+tests/addon/achievement_rules_spec.lua
+  s_9375c24e009025::t_c66a2843126cab 173,175,207
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "02c8a4ba4b934079582da638f300e621b0956e66",
+  "prompts": {},
+  "sessions": {
+    "s_9375c24e009025": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd7c7d1e-90b0-40e1-84a8-1435b030069b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Bryan Dhaeseleer <bryan.dhaeseleer@immoweb.be>"
+    }
+  }
+}
