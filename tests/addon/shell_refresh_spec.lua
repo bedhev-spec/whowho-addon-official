@@ -305,7 +305,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     addFriends(p,1,1); addBlacklist(p,1,1); setGuild(state,1)
     local d,C=S.detail,p.colors
     local hidden={"meta","role","heading","current","observationLabel","observation","attemptLabel","attempt",
-        "noteLabel","noteView","reasonLabel","reasonView","affiliation","factionLabel","rule1","rule2","icon"}
+        "noteLabel","noteView","reasonLabel","reasonView","affiliation","rule1","rule2","icon"}
     local function page(nav,english,placeholder)
         S.nav[nav]:Click(); S.Select(nil)
         check(S.searchLabel:GetText()==p.L(placeholder),locale.." "..nav.." search placeholder: "..S.searchLabel:GetText())
@@ -322,7 +322,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
             check(not button:IsShown(),locale.." "..nav.." empty pane hides its buttons")
         end
         S.Select(S.filtered[1])
-        check(d.name:GetText()==S.filtered[1].fullName and d.rule1:IsShown(),locale.." "..nav.." selection restores the pane")
+        check(d.name:GetText()==S.filtered[1].fullName and d.rule1:IsShown()==(nav=="friend"),locale.." "..nav.." selection restores the pane")
         check(d.name:IsVisible() and not d.prompt:IsShown(),locale.." "..nav.." selection restores the name and hides the prompt")
     end
     page("friend","Select a friend to see details","Search friends")

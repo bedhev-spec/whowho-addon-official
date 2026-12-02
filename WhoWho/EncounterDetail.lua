@@ -40,7 +40,7 @@ function D.Create(pane,copyRecord)
     local chips=P.ChipFlow(content)
     local identityRule=P.Rule(content,0,0,0)
     local edge=P.NoteInset(content)
-    local caption=label(content,"Last 3 Encounters","small",C.muted)
+    local caption=label(content,"Last 3 Encounters","column",C.muted)
     local lines,separators={},{}
     for i=1,3 do
         lines[i]={when=label(content,"","small",C.muted),where=label(content,"","body",C.text),

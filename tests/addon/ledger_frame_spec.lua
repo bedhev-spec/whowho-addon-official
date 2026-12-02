@@ -65,7 +65,7 @@ local function coord(name)
     return p.Glyph(S.window,name,20,p.colors.muted).texCoord
 end
 -- name -> cell; v is read from the 256 px atlas, u from the 128 px width.
-local cells={blacklist=1,friends=0,chevronUp=9,chevronDown=10,trash=16,guildBlacklist=17,refreshAll=18,checkStatus=19,
+local cells={blacklist=1,friends=0,chevronUp=9,chevronDown=10,trash=16,guildBlacklist=17,refreshAll=18,
     trophy=20,lock=21,chevronLeft=22,chevronRight=23}
 for name,cell in pairs(cells) do
     local c=coord(name)

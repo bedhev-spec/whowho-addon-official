@@ -159,7 +159,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(not e.GameTooltip:IsShown(),"the Checked tooltip closes")
         -- A check that found nothing is not a failure, even when the check flags a warning: not amber.
         attempt(pair[1],true)
-        check(colored(d.attempt,p.colors.body),locale.." a no-data result is not amber: "..pair[1])
+        check(colored(d.attempt,p.colors.text),locale.." a no-data result is not amber: "..pair[1])
     end
     for _,message in ipairs(plainAlready) do
         local text,hint=rows.CheckResult(message)

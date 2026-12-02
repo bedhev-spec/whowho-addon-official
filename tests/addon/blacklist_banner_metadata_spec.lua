@@ -34,8 +34,8 @@ do
     s:set("target",first.fullName,first.guid,true)
     check(calls==2 and e.WhowhoAddressBookDB==saved and known(A,first).faction.at==100,
         "polling and repeated identical metadata perform no new SavedVariables writes")
-    check(p.Shell.detail.factionLabel:IsShown() and p.Shell.detail.affiliation:GetText()=="Horde",
-        "selected Blacklist entry displays verified faction under its own label")
+    check(p.Shell.detail.meta:GetText()=="Mage  ·  Horde" and not p.Shell.detail.affiliation:IsShown(),
+        "selected Blacklist entry displays verified faction beside its class")
     s:event("PLAYER_LOGOUT")
     local previous=e.WhowhoEncounterDB
     local restored,_,re,A2=fresh(nil,nil,previous,saved)
@@ -51,7 +51,7 @@ do
         if row.record and row.record.id==first.id then restoredRow=row end
     end
     check(restoredRow and restoredRow.name.textColor[1]==.4
-        and restored.Shell.detail.factionLabel:IsShown() and restored.Shell.detail.affiliation:GetText()=="Horde",
+        and restored.Shell.detail.meta:GetText()=="Mage  ·  Horde",
         "Blacklist restores color and faction without retargeting after reload")
     local shell=restored.Shell
     restoredRow.deleteButton:Click()

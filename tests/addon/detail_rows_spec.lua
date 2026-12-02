@@ -1,4 +1,4 @@
--- Friends detail rows: dotted row rules, Check status beside Status, note caption, count and empty-note box. Simulated.
+-- Friends detail rows: solid row rules, Check status beside the name, note caption, count and empty-note box. Simulated.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
@@ -6,10 +6,10 @@ local function check(value,label) count=count+1; if not value then print("FAIL "
 local function top(widget) local _,_,y=widget:GetPoint(); return -y end
 local function left(widget) local _,x=widget:GetPoint(); return x end
 local function textBottom(label) return top(label)+math.ceil(label:GetStringHeight()) end
--- Shown 18 px chips (frames with a caption) directly under the detail pane.
+-- Shown 20 px chips (frames with a caption) directly under the detail pane.
 local function chipsShown(S)
     local n={}
-    for _,f in ipairs(S.details.children) do if type(f.text)=="table" and f:IsShown() and f:GetHeight()==18 then n[#n+1]=f end end
+    for _,f in ipairs(S.details.children) do if type(f.text)=="table" and f:IsShown() and f:GetHeight()==20 then n[#n+1]=f end end
     return n
 end
 local NOW=os.time{year=2026,month=11,day=30,hour=14,min=0}
@@ -66,39 +66,46 @@ for _,locale in ipairs({"enUS","frFR"}) do
             local expected=fr and seenText:gsub("^Today","Aujourd'hui"):gsub("^Never","Jamais") or seenText
             check(d.observation:GetText()==expected,tag.." last seen value "..d.observation:GetText())
             if checkText then check(d.attempt:GetText()==(fr and "Non vérifié" or checkText),tag.." checked value "..d.attempt:GetText()) end
-            -- Each row: muted label left, value right-aligned, one dotted rule under the whole row (none between label and value).
+            -- Each row: muted 13 Regular label left; value right-aligned in 14 SemiBold text ink (status colours aside); one solid rule under the whole row.
             local rules={}
-            for _,row in ipairs({{d.heading,d.current,26},{d.observationLabel,d.observation,0},{d.attemptLabel,d.attempt,0}}) do
+            local textInk={p.colors.text,p.colors.online,p.colors.warning,p.colors.listedOffline}
+            for _,row in ipairs({{d.heading,d.current},{d.observationLabel,d.observation},{d.attemptLabel,d.attempt}}) do
                 local label,value=row[1],row[2]
                 check(left(label)==25 and label.textColor[1]==p.colors.muted[1],tag.." label is muted at the left edge "..label:GetText())
-                check(value.justifyH=="RIGHT" and left(value)+value:GetWidth()==25+width-row[3],tag.." value ends at the right edge "..label:GetText())
+                check(label.fontStyle[1]==p.media.."NotoSans-Regular.ttf" and label.fontStyle[2]==13,tag.." label stays 13 Regular "..label:GetText())
+                check(value.fontStyle[1]==p.media.."NotoSans-SemiBold.ttf" and value.fontStyle[2]==14,tag.." value is 14 SemiBold "..label:GetText())
+                local ink=false
+                for _,color in ipairs(textInk) do if value.textColor[1]==color[1] and value.textColor[2]==color[2] and value.textColor[3]==color[3] then ink=true end end
+                check(ink and value.textColor[1]~=label.textColor[1],tag.." value ink differs from its label "..label:GetText())
+                check(value.justifyH=="RIGHT" and left(value)+value:GetWidth()==25+width,tag.." value ends at the right edge "..label:GetText())
+                -- Every value box is built alike, so the Status value sits level with its label like the other rows.
+                check(value.justifyV~="MIDDLE" and value:GetHeight()==d.observation:GetHeight() and top(value)-top(label)==top(d.observation)-top(d.observationLabel),tag.." value aligned with its label "..label:GetText())
                 local below=math.max(textBottom(label),textBottom(value))
-                local n,first,last=dotsIn(d.leaders,below,below+10)
-                local ys={}
-                for _,t in ipairs(d.leaders.pool) do if t:IsShown() and top(t)>=below and top(t)<below+10 then ys[top(t)]=true end end
-                local ruleY,rows=nil,0
-                for y in pairs(ys) do ruleY=y; rows=rows+1 end
-                check(rows==1 and ruleY>=below+4 and ruleY<=below+8,tag.." one rule 6 px-ish under the row "..label:GetText())
-                check(first==25 and last<=25+width and last>=25+width-3,tag.." rule spans the full width "..label:GetText().." "..first..","..last)
-                local between=0
-                for _,t in ipairs(d.leaders.pool) do if t:IsShown() and top(t)<ruleY and top(t)>=ruleY-12 and top(t)~=ruleY then between=between+1 end end
-                check(between==0,tag.." no dots between label and value "..label:GetText())
+                local solid,ruleY={},nil
+                for _,t in ipairs(d.leaders.pool) do if t:IsShown() and top(t)>=below and top(t)<below+10 then solid[#solid+1]=t; ruleY=top(t) end end
+                check(#solid==1 and ruleY>=below+4 and ruleY<=below+8,tag.." one rule 6 px-ish under the row "..label:GetText())
+                check(left(solid[1])==25 and solid[1]:GetWidth()==width and solid[1]:GetHeight()==1,tag.." solid rule is one texture across the full width "..label:GetText())
                 rules[#rules+1]=ruleY
             end
             check(rules[1]<rules[2] and rules[2]<rules[3] and top(d.noteLabel)>rules[3],tag.." rules fall in row order above the note")
+            -- One line: a separator ends the meta before the role. Second line: no separator, the role sits under the meta.
+            local oneLine=d.role.points[1][3]=="RIGHT"
+            check(d.role:GetText()==p.L("No role") and d.role.points[1][3]==(oneLine and "RIGHT" or "BOTTOMLEFT") and (d.meta:GetText():find("  ·$")~=nil)==oneLine,tag.." separator only when the role shares the meta line")
 
-            -- Check status: 20 px, 6 px after the Status value, clockwise-arrow glyph, same rules.
+            -- Check status: 24 px refresh glyph at the right edge of the name's first line; the name wraps before it.
             local button=S.checkStatus
-            check(button:IsShown() and button:IsEnabled() and button:GetWidth()==20 and button:GetHeight()==20,tag.." check button is 20 px")
+            check(button:IsShown() and button:IsEnabled() and button:GetWidth()==24 and button:GetHeight()==24,tag.." check button is 24 px")
             check(#button.edges==1 and button.edges[1].vertexColor[1]==p.colors.line[1] and button.edges[1].texture==p.media.."LedgerFlatEdge.tga" and button.fill.texture==p.media.."LedgerFlatFill.tga",tag.." check button has the rounded line-coloured edge")
-            check(left(d.current)+d.current:GetWidth()+6==left(button),tag.." check button right after the Status value")
-            check(math.abs((top(button)+10)-(top(d.heading)+math.ceil(d.heading:GetStringHeight())/2))<=6,tag.." check button centred on the Status line")
-            check(button.icon.texture==p.media.."LedgerGlyphs.tga" and math.abs(button.icon.texCoord[1]-(3*32+4)/128)<1e-9
-                and math.abs(button.icon.texCoord[3]-(4*32+4)/256)<1e-9,tag.." glyph checkStatus")
+            local nameW=d.name:GetWidth(); d.name:SetWidth(0); local lineHeight=math.ceil(d.name:GetStringHeight()); d.name:SetWidth(nameW)
+            check(left(button)==25+width-24 and top(button)==top(d.nameView)+math.floor((lineHeight-24)/2),tag.." check button at the right edge of the name's first line")
+            check(d.name:GetWidth()==width-32 and d.nameView:GetWidth()==width-32 and left(d.nameView)+d.nameView:GetWidth()+8==left(button),tag.." the name stops 8 px before the button")
+            check(button.icon:GetWidth()==16 and button.icon.texture==p.media.."LedgerGlyphs.tga" and math.abs(button.icon.texCoord[1]-(2*32+4)/128)<1e-9
+                and math.abs(button.icon.texCoord[3]-(4*32+4)/256)<1e-9,tag.." glyph refreshAll at 16 px")
             s:fire(button,"OnEnter"); check(e.GameTooltip:GetText()==p.L("Checks local sources, then tries Who for this saved Friend."),tag.." tooltip"); s:fire(button,"OnLeave")
-            check(top(button)>=top(S.editButton)+24 and left(button)+20<=25+width,tag.." check button inside the pane below the toolbar")
+            check(top(button)<top(S.editButton) and left(button)+24<=25+width,tag.." check button sits on the name line, inside the pane")
             -- Note: caption, count only with a note, box to the footer.
             check(d.noteLabel:GetText()==p.L("Note"),tag.." note caption")
+            check(d.noteLabel.fontStyle[1]==p.media.."NotoSans-SemiBold.ttf" and d.noteLabel.fontStyle[2]==12 and d.noteLabel.textColor[1]==p.colors.muted[1],tag.." note caption is 12 SemiBold muted")
             local boxTop=top(d.noteLabel)+math.ceil(d.noteLabel:GetStringHeight())
             if hasNote then
                 check(d.noteCount:IsShown() and d.noteCount:GetText()==p.CharacterName.CountScalars(record.note).." / 256",tag.." note count "..tostring(d.noteCount:GetText()))
@@ -154,10 +161,15 @@ for _,locale in ipairs({"enUS","frFR"}) do
         -- Blacklist keeps its own layout; Friend-only pieces stay hidden.
         assert(A.save(nil,"blacklist","Villain Kin","",nil,{"other"}))
         S.Refresh(); S.nav.blacklist:Click(); S.Select(S.filtered[1])
-        check(not S.checkStatus:IsShown() and not S.addNote:IsShown() and not d.emptyNote:IsShown() and not d.noteCount:IsShown(),locale.." Blacklist hides the Friend pieces")
-        check(select(2,dotsIn(d.leaders,0,pane))==math.huge and select(2,dotsIn(d.boxDashes,0,pane))==math.huge,locale.." Blacklist draws no row rules or dashes")
-        check(d.noteLabel:GetText()==p.L("Personal note") and d.noteView:IsShown() and top(d.noteEdge)+d.noteEdge:GetHeight()<=pane-12,locale.." Blacklist note unchanged")
-        -- Personal reasons are chips like the Encounters detail: 18 px, muted text, wrapping, one per reason, text view hidden.
+        check(not S.checkStatus:IsShown() and not d.noteCount:IsShown() and not d.rule1:IsShown(),locale.." Blacklist hides Check status, the count and the toolbar rule")
+        -- Like the prototype, a Blacklist entry without a note shows the dashed box with Add note.
+        check(S.addNote:IsShown() and d.emptyNote:IsShown() and not d.noteView:IsShown() and select(2,dotsIn(d.boxDashes,0,pane))<math.huge,locale.." Blacklist without a note shows the dashed Add note box")
+        check(select(2,dotsIn(d.leaders,0,pane))==math.huge,locale.." Blacklist draws no row rule without a sighting")
+        for _,record in ipairs(A.records) do if record.fullName=="Villain Kin" then record.note="A short note" end end
+        S.Select(S.selected)
+        check(d.noteLabel.fontStyle[1]==p.media.."NotoSans-SemiBold.ttf" and d.noteLabel.fontStyle[2]==12 and d.noteLabel.textColor[1]==p.colors.muted[1],locale.." Blacklist note caption is 12 SemiBold muted")
+        check(not S.addNote:IsShown() and not d.emptyNote:IsShown() and d.noteLabel:GetText()==p.L("Personal note") and d.noteView:IsShown() and top(d.noteEdge)+d.noteEdge:GetHeight()<=pane-12 and not d.noteCount:IsShown(),locale.." Blacklist note has a caption above a box that stays inside the pane")
+        -- Personal reasons are chips like the Encounters detail: 20 px, body text on a hover fill with a control border, wrapping, one per reason, text view hidden.
         local ids={"griefing","sabotage","ninja_looting","camping","harassment","fraud","spam","other"}
         assert(A.save(nil,"blacklist","Chip Kin","",nil,ids))
         S.Refresh(); for _,item in ipairs(S.filtered) do if item.fullName=="Chip Kin" then S.Select(item) end end
@@ -166,16 +178,16 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(#shown==8 and not d.reasonView:IsShown(),locale.." one chip per reason, no text view")
         local rowsSeen,lastTop={},nil
         for i,chip in ipairs(shown) do
-            check(chip.text:GetText()==A.reasonLabel(ids[i]) and chip.text.textColor[1]==p.colors.muted[1],locale.." chip "..i.." keeps order and muted text")
+            check(chip.text:GetText()==A.reasonLabel(ids[i]) and chip.text.textColor[1]==p.colors.body[1] and chip:GetHeight()==20 and chip.text.fontStyle[2]==12 and chip.text.fontStyle[1]==p.media.."NotoSans-Regular.ttf",locale.." chip "..i.." keeps order, 12 Regular body text, 20 px")
             check(chip:GetWidth()==math.min(width,math.ceil(chip.text:GetUnboundedStringWidth())+16) and left(chip)>=25 and left(chip)+chip:GetWidth()<=25+width,locale.." chip "..i.." has 8 px padding and fits the pane")
             if top(chip)~=lastTop then rowsSeen[#rowsSeen+1]=top(chip); lastTop=top(chip) end
             if i>1 and top(shown[i-1])==top(chip) then check(left(chip)==left(shown[i-1])+shown[i-1]:GetWidth()+6,locale.." chips are 6 px apart") end
         end
-        check(#rowsSeen>=2 and rowsSeen[2]-rowsSeen[1]==24,locale.." chips wrap onto 24 px rows")
-        check(top(shown[1])>=textBottom(d.reasonLabel) and top(d.noteLabel)>=top(shown[#shown])+18 and top(d.noteEdge)+d.noteEdge:GetHeight()<=pane-12,locale.." chips sit between the caption and the note, inside the pane")
+        check(#rowsSeen>=2 and rowsSeen[2]-rowsSeen[1]==26,locale.." chips wrap onto 26 px rows")
+        check(top(shown[1])>=textBottom(d.reasonLabel) and top(d.noteLabel)>=top(shown[#shown])+20 and top(d.noteEdge)+d.noteEdge:GetHeight()<=pane-12,locale.." chips sit between the caption and the note, inside the pane")
         local fills={}
         for _,t in ipairs(shown[1].children) do if t.kind=="Texture" and t.color then fills[#fills+1]=t end end
-        check(#fills>=2 and fills[1].color[1]==p.colors.chipBorder[1] and fills[2].color[1]==p.colors.raised[1],locale.." chip border and fill colours")
+        check(#fills>=2 and fills[1].color[1]==p.colors.controlBorder[1] and fills[2].color[1]==p.colors.hover[1],locale.." chip border and fill colours")
         -- A one-reason entry shows exactly one chip.
         for _,item in ipairs(S.filtered) do if item.fullName=="Villain Kin" then S.Select(item) end end
         check(#chipsShown(S)==1,locale.." a one-reason entry shows one chip")
@@ -207,7 +219,7 @@ do -- rules: draft and missing store disable Check status; hidden without a sele
     check(not S.checkStatus:IsEnabled(),"no store disables Check status")
     check(not S.addNote:IsEnabled() and S.checkStatus.icon.vertexColor[1]==p.colors.disabled[1],"no store disables Add note and dims the Check status icon")
     A.store=real; S.Select(S.selected)
-    check(S.addNote:IsEnabled() and S.checkStatus.icon.vertexColor[1]==p.colors.muted[1],"a store enables Add note and tints the icon muted")
+    check(S.addNote:IsEnabled() and S.checkStatus.icon.vertexColor[1]==p.colors.body[1],"a store enables Add note and tints the icon body")
     -- Add note shares Edit's guards: a scrim and a guild page block it.
     S.scrim:Show(); S.addNote:Click()
     check(not S.editor.IsShown(),"a scrim blocks Add note"); S.scrim:Hide()

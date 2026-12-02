@@ -85,7 +85,7 @@ assert(#sends == 1 and sends[1].name == "Ornek Val" and sends[1].origin == 2 and
     "an unreadable target must not prevent Add Friend from reaching Who")
 assert(unreadableIdentityReads == 0)
 assert(S.detail.attempt:GetText() == "Checking Who…")
-attemptColor(p.colors.body)
+attemptColor(p.colors.text)
 S.checkStatus:Click(); assert(#sends == 1)
 
 rows = { lookupRow("Ornek Val") }
@@ -112,7 +112,7 @@ do
     local before=A.store
     assert(A.flushOnline()==false and A.store==before and A.store.get(id).lastKnown==nil, "a Who time for an unidentified Friend is not saved")
 end
-attemptColor(p.colors.body)
+attemptColor(p.colors.text)
 assert(S.selected.class == "SHAMAN" and S.selected.level == 41 and A.store.get(id).lastKnown == nil)
 e.IsInRaid=function() return false end
 e.GetNumSubgroupMembers=function() return 0 end
@@ -141,7 +141,7 @@ rows = {}
 assert(chat(firstFrame, "0 players total") and chat(secondFrame, "0 players total"))
 flush()
 assert(not filter and S.detail.current:GetText() == "Seen online" and S.detail.attempt:GetText() == "Who found no exact match.")
-attemptColor(p.colors.body)
+attemptColor(p.colors.text)
 
 config.time=160
 S.checkStatus:Click(); assert(#sends == 4)
@@ -182,7 +182,7 @@ config.time=840
 e.LFGWhoListFrame={IsForbidden=function() return false end, IsVisible=function() return true end}
 S.checkStatus:Click(); assert(#sends == 7 and not filter)
 assert(S.detail.attempt:GetText() == "Not checked")
-attemptColor(p.colors.body) -- a check that found nothing is not amber
+attemptColor(p.colors.text) -- a check that found nothing is not amber
 e.LFGWhoListFrame=nil
 S.checkStatus:Click(); assert(#sends == 8 and filter)
 s:event("PLAYER_LEAVING_WORLD")
@@ -235,12 +235,12 @@ S.Select(cooldownRecord)
 attemptColor(p.colors.warning)
 S.Select(nil)
 assert(S.detail.attempt:GetText()=="")
-attemptColor(p.colors.body)
+attemptColor(p.colors.text)
 S.Select(cooldownRecord)
 config.time=920
 S.checkStatus:Click(); assert(#sends == 12 and sends[12].name == "New Friend" and filter)
 assert(S.detail.attempt:GetText()=="Checking Who…")
-attemptColor(p.colors.body)
+attemptColor(p.colors.text)
 s:event("PLAYER_LEAVING_WORLD")
 
 config.time=940
@@ -306,7 +306,7 @@ for _,completedPair in ipairs({false,true}) do
     assert(#sends==previousSends+1 and not A.whoLookup.hasReports() and S.detail.current:GetText()=="Seen online"
         and S.detail.attempt:GetText()=="Not checked",
         "leaving combat cannot retry a cancelled Who request or publish a previously completed pair")
-    attemptColor(p.colors.body) -- a check that found nothing is not amber
+    attemptColor(p.colors.text) -- a check that found nothing is not amber
 end
 
 local function checkFailure(owner,key,override,caption)
@@ -317,7 +317,7 @@ local function checkFailure(owner,key,override,caption)
     owner[key]=original
     assert(#sends==previousSends and not filter and not A.whoLookup.running(S.selectedId))
     assert(S.detail.attempt:GetText()==caption)
-    attemptColor(caption=="Not checked" and p.colors.body or p.colors.warning)
+    attemptColor(caption=="Not checked" and p.colors.text or p.colors.warning)
 end
 checkFailure(e.C_FriendList,"SendWho",function() error("simulated rejection") end,"Who gave no clear answer.")
 checkFailure(e.C_FriendList,"SendWho",function() end,"Who gave no clear answer.")
@@ -325,7 +325,7 @@ checkFailure(e.C_Timer,"NewTimer",function() end,"Not checked")
 inCombat=true
 S.checkStatus:Click()
 assert(S.detail.attempt:GetText()=="Not checked")
-attemptColor(p.colors.body) -- a check that found nothing is not amber
+attemptColor(p.colors.text) -- a check that found nothing is not amber
 inCombat=false
 
 for _,unavailableEvent in ipairs({"PLAYER_REGEN_DISABLED","PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD"}) do
@@ -600,6 +600,9 @@ assert(S.selected.fullName=="New Friend" and S.checkStatus:IsShown() and S.check
 S.moveButton:Click()
 form.reasonOptions.other:Click()
 form.formSave:Click()
+assert(S.section=="friend" and not (S.selected and S.selected.fullName=="New Friend"), "a move keeps the Friends list")
+S.nav.blacklist:Click()
+for _, record in ipairs(S.filtered) do if record.fullName=="New Friend" then S.Select(record) end end
 assert(S.section=="blacklist" and S.selected.fullName=="New Friend" and not S.checkStatus:IsShown())
 assert(#sends==beforeMove and not filter, "moving a Friend does not request Who during Save")
 
@@ -670,7 +673,7 @@ S.checkStatus:Click()
 A.refresh=refresh
 assert(cancelled and #sends==previousSends+1 and not filter and timers[#timers].cancelled)
 assert(S.detail.attempt:GetText()=="Not checked")
-attemptColor(p.colors.body) -- a check that found nothing is not amber
+attemptColor(p.colors.text) -- a check that found nothing is not amber
 
 -- A fresh sighting of a connected player skips Who and says so; a disconnected one still runs it.
 do
@@ -692,7 +695,7 @@ do
         and S.detail.attempt:GetText()=="Seen nearby in the last 5 minutes.",
         "a fresh connected sighting skips Who and says so")
     assert(S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes."))
-    attemptColor(p.colors.body)
+    attemptColor(p.colors.text)
     -- The seen check runs before the Who-tab gate.
     e.LFGWhoListFrame={IsForbidden=function() return false end, IsVisible=function() return true end}
     S.checkStatus:Click()

@@ -61,6 +61,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(seenOnline==(locale=="frFR" and "Aperçu en ligne" or "Seen online"),"Seen online wording in "..locale)
     check(offline~=seenOnline and unknown~=seenOnline and offline==(locale=="frFR" and "Hors ligne" or "Offline"),"other wording stays")
     local c=p.colors
+    -- The detail values read in text ink where the list column keeps body.
+    local function detailInk(color) return color==c.body and c.text or color end
     local cases={
         {{presence="Online",connectionEvidence=true},seenOnline,c.online},
         {{presence="Offline",connectionEvidence=true},offline,c.body},
@@ -79,7 +81,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         S.Refresh(); S.Select(A.records[1])
         check(S.rows[1].status:GetText()==case[2],locale.." row caption "..index)
         check(S.detail.current:GetText()==case[2],locale.." detail caption "..index)
-        check(isColor(S.rows[1].status,case[3]) and isColor(S.detail.current,case[3]),locale.." presence color "..index)
+        check(isColor(S.rows[1].status,case[3]) and isColor(S.detail.current,detailInk(case[3])),locale.." presence color "..index)
         check(S.rows[1].statusIcon==nil and S.detail.statusIcon==nil,"no presence icon exists")
     end
     check(id==A.records[1].id,"the same Friend carried every case")
@@ -95,7 +97,7 @@ check(A.targetCheck.check(A.store.get(ari))=="Target observed.","a disconnected 
 check(item(A,ari).presence=="Seen" and not item(A,ari).onlineAt,"a disconnected target records no online time")
 S.Refresh(); S.Select(item(A,ari))
 check(S.rows[1].status:GetText()=="Unknown" and S.detail.current:GetText()=="Unknown","a disconnected sighting reads Unknown in the row and detail")
-check(isColor(S.rows[1].status,p.colors.body) and isColor(S.detail.current,p.colors.body),"a disconnected sighting is not green")
+check(isColor(S.rows[1].status,p.colors.body) and isColor(S.detail.current,p.colors.text),"a disconnected sighting is not green")
 s:fire(S.rows[1].statusHover,"OnEnter")
 check(e.GameTooltip:GetText()=="No verified online/offline information is available for this player.","and the Unknown tooltip")
 s:fire(S.rows[1].statusHover,"OnLeave")
@@ -112,7 +114,7 @@ do
     local function last(frame) return frame.points[#frame.points] end
     local row=S.rows[1]
     check(row.status.points[1][2]==last(S.columnPresence)[2]-18,"the row presence text starts 18 left of its column")
-    check(last(S.detail.current)[2]+S.detail.current:GetWidth()+6==last(S.checkStatus)[2],"the detail presence value ends 6 px before the check button")
+    check(last(S.detail.current)[2]+S.detail.current:GetWidth()==S.details:GetWidth()-25,"the detail presence value ends at the right edge, like the other rows")
     -- A narrow list drops the Status column and puts the status in the sub-line, with no hover area.
     local width,height=S.list:GetWidth(),S.list:GetHeight()
     S.list:SetSize(500,height); S.Refresh()
