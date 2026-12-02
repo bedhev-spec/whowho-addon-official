@@ -6,6 +6,7 @@ WhowhoPreview.localeFr = {
     ["Alerts"] = "Alertes",
     ["Friends"] = "Amis",
     ["General"] = "Général",
+    ["Change log"] = "Nouveautés",
     ["Window"] = "Fenêtre",
     ["Window scale"] = "Échelle de la fenêtre",
     ["Colors"] = "Couleurs",
