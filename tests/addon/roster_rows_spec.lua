@@ -145,7 +145,7 @@ for _,french in ipairs({false,true}) do
     S.SetSection("blacklist")
     local row=S.rows[1]
     local record=row.record
-    local reasons=A.reasonText(row.record.reasonIds)
+    local reasons=A.reasonText(row.record.reasonIds," · ")
     check(row.note:GetText()==reasons and row.note:GetText()~="","a Personal row shows its reasons: "..row.note:GetText())
     check(row:GetHeight()==56 and not S.columnRole:IsShown() and not row.status:IsShown() and not row.role:IsShown(),
         tag.."a Personal row is two lines without Friends columns")
@@ -168,6 +168,44 @@ for _,french in ipairs({false,true}) do
     p.RosterRows.Bind(row,guild,"guildBlacklist",nil,true,nil,true)
     check(row.note:GetText()==reasons and row.deleteButton:IsShown() and not row.copyButton:IsShown() and not row.inviteButton:IsShown(),
         tag.."a Guild row shows reasons and Delete only")
+end
+-- Reasons in the sub-line: at most two, then "+N"; narrow rows cut the reasons, never "+N" or "Chat muted".
+local allIds={"griefing","sabotage","ninja_looting","camping","harassment","fraud","spam","other"}
+for _,french in ipairs({false,true}) do
+    local tag=french and "FR " or "EN "
+    local p,_,_,S,A=start({1280,800},french)
+    local R=p.RosterRows
+    local function label(i) return A.reasonLabel(allIds[i]) end
+    local function ids(n) local t={}; for i=1,n do t[i]=allIds[i] end; return t end
+    S.SetSection("blacklist")
+    local row=S.rows[1]
+    local function line(n,section,muted)
+        R.Bind(row,{id=section=="guildBlacklist" and "guild:9" or "p:9",fullName="Vex Kin",reasonIds=n>0 and ids(n) or nil},
+            section,nil,true,nil,muted)
+        return row.note:GetText()
+    end
+    check(line(0,"blacklist",false)=="",tag.."no reasons: empty line")
+    check(line(0,"blacklist",true)==p.L("Chat muted"),tag.."no reasons, muted: only Chat muted")
+    check(line(1,"blacklist",false)==label(1),tag.."1 reason")
+    check(line(2,"blacklist",false)==label(1).." · "..label(2),tag.."2 reasons joined with a dot")
+    check(line(3,"blacklist",false)==label(1).." · "..label(2).." · +1",tag.."3 reasons: two then +1: "..line(3,"blacklist",false))
+    check(line(8,"blacklist",false)==label(1).." · "..label(2).." · +6",tag.."8 reasons: two then +6")
+    check(line(8,"blacklist",true)==label(1).." · "..label(2).." · +6 · "..p.L("Chat muted"),tag.."Personal muted keeps +N then Chat muted")
+    check(line(8,"guildBlacklist",true)==label(1).." · "..label(2).." · +6",tag.."Guild row: same format, never Chat muted")
+    -- Narrow: the reasons are cut with an ellipsis, "+6 · Chat muted" stays whole.
+    local full=label(1).." · "..label(2).." · +6 · "..p.L("Chat muted")
+    row.note:SetText(full)
+    local fullWidth=row.note:GetUnboundedStringWidth()
+    row.subWidth=math.floor(fullWidth)-20
+    local narrow=line(8,"blacklist",true)
+    check(narrow:find("… · +6 · "..p.L("Chat muted"),1,true) and narrow~=full and narrow:sub(1,#label(1))==label(1),
+        tag.."narrow row cuts the reasons, keeps the tail: "..narrow)
+    row.note:SetText(narrow)
+    check(row.note:GetUnboundedStringWidth()<=row.subWidth,tag.."the narrow text fits")
+    row.subWidth=1
+    check(line(8,"blacklist",true)==full,tag.."no room even for the tail: text left to the client clip")
+    row.subWidth=math.ceil(fullWidth)
+    check(line(8,"blacklist",true)==full,tag.."a row that fits is untouched")
 end
 -- Section bands: Favorites and Other friends with their counts.
 for _,french in ipairs({false,true}) do

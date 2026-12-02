@@ -139,12 +139,21 @@ end
 -- Line under the name. Friends: "Class Level · note". Compact rows fold Role in and split the line around the
 -- coloured Status label: prefix "Class Level · Role ·", Status, suffix "· note" (see R.PlaceSubLine).
 -- Blacklists: the reasons, plus "Chat muted" for a muted Personal entry.
+local maxReasons=2
 local function subLine(record,blacklist,compact,muted)
     local parts={}
     local function add(text) if text and text~="" then parts[#parts+1]=text end end
     if blacklist then
-        add(P.manual.reasonText(record.reasonIds))
+        local ids=record.reasonIds
+        local head=P.manual.reasonText(ids)
+        if head~="" then
+            head=P.manual.reasonText({unpack(ids,1,maxReasons)}," · ")
+            add(head)
+            if #ids>maxReasons then add("+" .. (#ids-maxReasons)) end
+        end
         if muted then add(L("Chat muted")) end
+        local tail=head~="" and table.concat(parts," · ",2) or ""
+        return table.concat(parts," · "),"",head,tail
     else
         add(R.ClassName(record.class) .. (record.level and (" " .. record.level) or ""))
         local note=record.note and record.note:match("[^\r\n]+")
@@ -155,6 +164,22 @@ local function subLine(record,blacklist,compact,muted)
         add(note)
     end
     return table.concat(parts," · "),""
+end
+
+-- Blacklist sub-line too wide: cut the reasons with "…" and keep "+N" / "Chat muted" whole when they fit.
+local function fitReasons(row,line,head,tail)
+    local width=row.subWidth
+    if not width or tail=="" or head=="" then return line end
+    local function wide(text) row.note:SetText(text); return row.note:GetUnboundedStringWidth()>width end
+    if not wide(line) then return line end
+    local cut=#head
+    while cut>1 do
+        cut=cut-1
+        while cut>1 and head:byte(cut+1)>=128 and head:byte(cut+1)<192 do cut=cut-1 end
+        local text=head:sub(1,cut) .. "… · " .. tail
+        if not wide(text) then return text end
+    end
+    return line
 end
 
 local subGap=4
@@ -257,8 +282,8 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         local compact=not blacklist and row.compact==true
         row.role:SetText(blacklist and "" or L(roleNames[record.role] or ""))
         P.ShowRoleIcon(row.roleIcon,not blacklist and not compact and record.role or nil)
-        local line,suffix=subLine(record,blacklist,compact,personal and row.chatMuted==true)
-        row.note:SetText(line); row.suffix:SetText(suffix)
+        local line,suffix,head,tail=subLine(record,blacklist,compact,personal and row.chatMuted==true)
+        row.note:SetText(blacklist and fitReasons(row,line,head,tail) or line); row.suffix:SetText(suffix)
         if blacklist then
             row.status:SetText("")
         else
