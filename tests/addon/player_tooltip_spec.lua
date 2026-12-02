@@ -137,20 +137,65 @@ tooltip.AddLine = function() error("unavailable") end
 assert(not show({guid=guid}))
 tooltip.AddLine = addLine
 expect("Blacklisted · Ninja looting (+2)", p.colors.deleteGlyph)
-local reads = 0
-e.UnitGUID = function()
-    reads = reads + 1
-    return reads == 3 and "replaced" or guid
+do -- unit frame hover: tooltip built for "target" while "mouseover" is absent or stale
+    local units = {}
+    local exists, getName, getGuid = e.UnitExists, e.GetUnitName, e.UnitGUID
+    e.UnitExists = function(t) return units[t] ~= nil end
+    local tokenNameReads = {}
+    e.GetUnitName = function(t) tokenNameReads[t] = (tokenNameReads[t] or 0) + 1; return units[t] and units[t][1] end
+    e.UnitGUID = function(t) return units[t] and units[t][2] end
+    local alden, other, friendUnit = {"Alden Vale", "g2"}, {"Far North", "g9"}, {"Kind Soul", "g5"}
+    local function blacklistShown() local l = show({guid="g2"}); return l and l[1] == "Blacklisted · Ninja looting (+2)" end
+    units = {target=alden}
+    assert(blacklistShown(), "portrait first hover: mouseover absent, target matches")
+    assert(#lines == 1)
+    units = {mouseover=alden, target=alden}
+    assert(blacklistShown() and #lines == 1, "health bar hover")
+    tokenNameReads = {}
+    units = {mouseover=other, target=alden}
+    assert(blacklistShown(), "stale mouseover on another player, target matches")
+    assert(not tokenNameReads.mouseover, "different readable GUID is rejected before the identity read")
+    tokenNameReads = {}
+    units = {mouseover={"Some Creature", "Creature-0-1-2-3-4-5"}, target=alden}
+    assert(blacklistShown() and not tokenNameReads.mouseover, "non-player GUID is rejected before the identity read")
+    units = {mouseover=alden}
+    assert(blacklistShown(), "plain mouseover")
+    units = {mouseover=alden, target=other}
+    assert(blacklistShown(), "order independence")
+    units = {mouseover=other, target=other}
+    assert(not show({guid="g2"}), "tooltip guid matches neither unit")
+    add("Kind Soul", "friend", true, "g5")
+    units = {target=friendUnit}
+    local friendLine = show({guid="g5"})
+    assert(friendLine and friendLine[1] == "Friend")
+    units = {target={"Stranger Nobody", "g77"}}
+    assert(not show({guid="g77"}), "non-saved player unaffected")
+    assert(not show({guid="g2"}), "no styling leak to the next tooltip")
+    units = {target=alden}
+    combat = true; assert(not show({guid="g2"})); combat = false
+    units = {target={"Alden Vale", s.secret}}
+    assert(not show({guid="g2"}), "secret target GUID gives no styling")
+    units = {target=alden}
+    safe = false; assert(not show({guid="g2"}), "unsafe target identity gives no styling"); safe = true
+    e.UnitExists, e.GetUnitName, e.UnitGUID = exists, getName, getGuid
 end
-assert(not show({guid=guid}))
-e.UnitGUID = function() return guid end
-reads = 0
-e.UnitGUID = function()
-    reads = reads + 1
-    if reads == 3 then primary = {guid="unrelated-tooltip"} end
-    return guid
+for swapAt=1,4 do -- identity replaced at any GUID read, including the cheap pre-read
+    local reads = 0
+    e.UnitGUID = function()
+        reads = reads + 1
+        return reads == swapAt and "replaced" or guid
+    end
+    assert(not show({guid=guid}), swapAt)
 end
-assert(not show({guid=guid})) -- tooltip replacement during final identity read
+for swapAt=1,4 do -- tooltip replacement during the identity reads
+    local reads = 0
+    e.UnitGUID = function()
+        reads = reads + 1
+        if reads == swapAt then primary = {guid="unrelated-tooltip"} end
+        return guid
+    end
+    assert(not show({guid=guid}), swapAt)
+end
 e.UnitGUID = function() return guid end
 config.region = 4
 assert(not show({guid=guid}))
@@ -286,6 +331,25 @@ callback(tooltip, {guid="appended"})
 assert(not owned:IsShown(), "the rim must clear when its saved record is deleted")
 add(name, "blacklist", true, guid)
 expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
+do -- target-resolved tooltip draws the rim and owns it by token
+    local exists, getName, getGuid, secrets = e.UnitExists, e.GetUnitName, e.UnitGUID, e.C_Secrets
+    local present, hidden = {target=true}, {}
+    e.UnitExists = function(t) return present[t] == true end
+    e.GetUnitName = function(t) return present[t] and name or nil end
+    e.UnitGUID = function(t) return present[t] and guid or nil end
+    e.C_Secrets = {ShouldUnitIdentityBeSecret=function(t) return hidden[t] == true end}
+    hidden.mouseover = true -- a hidden mouseover must not veto a safe target
+    expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
+    callback(tooltip, {guid="appended"})
+    assert(owned:IsShown() and #lines == 1, "target-owned rim survives an unrelated callback")
+    hidden.mouseover = nil
+    present.mouseover = true -- same player now also mouseover: token changes
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "rim owned by target clears once mouseover resolves the tooltip")
+    present.mouseover = nil; hidden.target = true
+    assert(not show({guid=guid}) and not owned:IsShown(), "unsafe target gives no rim")
+    e.UnitExists, e.GetUnitName, e.UnitGUID, e.C_Secrets = exists, getName, getGuid, secrets
+end
 toggle:Click()
 assert(not owned:IsShown() and not show({guid=guid}))
 
