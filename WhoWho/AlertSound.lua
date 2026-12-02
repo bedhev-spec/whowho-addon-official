@@ -11,8 +11,8 @@ end
 
 local function always() return true end
 
--- One sound channel: its own kit, saved volume and toggle, and reentrancy guard.
-local function channel(kit,volumeKey,enabledKey)
+-- One sound channel: its own kit, saved volume, toggle and gain (the volume override at 100%), and reentrancy guard.
+local function channel(kit,volumeKey,enabledKey,gain)
     local S={}
     local playing=false
 
@@ -57,7 +57,7 @@ local function channel(kit,volumeKey,enabledKey)
                 local ok,result=pcall(fn,{
                     soundKitID=kit,
                     forceNoDuplicates=true,
-                    volumeOverride=volume*1.2/100,
+                    volumeOverride=volume*gain/100,
                 })
                 played=ok and result~=false
             end
@@ -72,13 +72,13 @@ local function channel(kit,volumeKey,enabledKey)
     return S,play
 end
 
-local alert,alertPlay=channel(murlocAggro,"alertSoundVolume","alertSoundEnabled")
+local alert,alertPlay=channel(murlocAggro,"alertSoundVolume","alertSoundEnabled",1.2)
 A.alertSound=alert
 function alert.playBanner(ownsBanner)
     alertPlay(ownsBanner)
 end
 
-local achievement,achievementPlay=channel(levelUp,"achievementSoundVolume","achievementSoundEnabled")
+local achievement,achievementPlay=channel(levelUp,"achievementSoundVolume","achievementSoundEnabled",1)
 A.achievementSound=achievement
 -- Unlock sound: only while the toggle is on and the volume is above 0.
 function achievement.playUnlock()

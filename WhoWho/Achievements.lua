@@ -11,12 +11,17 @@ local store, region, regionNow, clock
 local index, ids, progress, queue = {}, {}, {}, {}
 local listener, emitting
 
--- Rows by fact kind, in catalog order; pending rows have no rule and never enter.
+-- A veteran-only row is hidden unless the save belongs to a veteran.
+local function hiddenRow(row)
+    return row.veteran == true and not (store and store.veteran())
+end
+
+-- Rows by fact kind, in catalog order; pending and hidden rows never enter.
 local function buildIndex()
     index, ids = {}, {}
     for _, row in ipairs(Catalog.list) do
         local rule = Rules.rules[row.rule]
-        if rule then
+        if rule and not hiddenRow(row) then
             ids[#ids + 1] = row.id
             for kind in pairs(rule.kinds) do
                 if Rules.listens(row, kind) then
@@ -35,13 +40,15 @@ function E.init(options)
     if emitting then return type(options) == "table" and options.saved or nil end
     store, region, regionNow, clock = nil, nil, nil, nil
     progress, queue, listener, emitting = {}, {}, nil, false
-    buildIndex()
-    if type(options) ~= "table" then return nil end
+    if type(options) ~= "table" then buildIndex(); return nil end
     local keep, opened = Store.open(options.saved)
+    -- The verdict is recorded as soon as the save is readable, even if the region is not.
+    if opened then opened.recordVeteran(options.veteran) end
     if opened and opened.usable(options.region) and type(options.regionNow) == "function"
         and type(options.now) == "function" then
         store, region, regionNow, clock = opened, options.region, options.regionNow, options.now
     end
+    buildIndex()
     return keep
 end
 
@@ -135,6 +142,12 @@ end
 -- Call once the unlock is on screen; it will not be emitted again after a reload.
 function E.markAnnounced(id)
     return store ~= nil and store.markAnnounced(region, id)
+end
+
+-- True for a row the page must skip, in its rows and in every "N of M" count (veteran-only row, non-veteran save).
+function E.hidden(id)
+    local row = Catalog.byId[id]
+    return row ~= nil and hiddenRow(row)
 end
 
 -- "earned", at / "progress", n, target / "locked". Progress of a measure lives in memory only.

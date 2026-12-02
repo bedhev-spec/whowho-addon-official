@@ -202,4 +202,26 @@ check(table.concat(rs.unannounced(3,{"r.one","r.two"}),",")=="r.two","announced 
 check(rs.keyCount(3,"r.zones")==2 and rs.earn(3,"r.one",999)==false,"keys survive and earn stays once")
 check(same(reloaded,saved),"reopening changes nothing")
 
+-- Veteran flag: recorded once from the hint or an earned Thanks, never re-guessed.
+do
+    local fresh,fs=Store.open(nil)
+    check(fresh.veteran==nil and fs.veteran()==false,"open alone records nothing")
+    fs.recordVeteran(false)
+    check(fresh.veteran==false and fs.veteran()==false,"no hint, no Thanks: not a veteran")
+    fs.recordVeteran(true)
+    check(fresh.veteran==false,"a recorded flag is never re-guessed")
+    local vet,vs=Store.open(nil)
+    vs.recordVeteran(true)
+    check(vet.veteran==true and vs.veteran()==true,"the hint makes a veteran")
+    local old,os_=Store.open({version=1,regions={[4]={earned={["whowho.thanks"]={at=5,announced=true}},keys={}}}})
+    os_.recordVeteran(false)
+    check(old.veteran==true and os_.veteran(),"an earned Thanks in any region makes a veteran")
+    local junk,js=Store.open({version=1,regions={[4]="junk",[5]={earned="x"}}})
+    js.recordVeteran(nil)
+    check(junk.veteran==false,"unreadable buckets do not break the flag")
+    local odd,ods=Store.open({version=1,regions={},veteran="yes"})
+    ods.recordVeteran(true)
+    check(odd.veteran==true,"a non-boolean flag is replaced")
+end
+
 print(string.format("RESULT achievement-store %d passed 0 failed",count))

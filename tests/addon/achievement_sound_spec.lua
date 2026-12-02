@@ -37,9 +37,20 @@ do
     local p=login()
     check(p.db.achievementSoundEnabled==true and p.db.achievementSoundVolume==100,"a fresh save defaults to on at 100%")
     check(p.manual.achievementSound.enabled() and p.manual.achievementSound.volume()==100,"the channel reads the defaults")
-    local old=login({scale=.9,alertSoundVolume=40,alertSoundEnabled=false})
-    check(old.db.achievementSoundEnabled==true and old.db.achievementSoundVolume==100,"an old save without the keys gets the defaults")
+    local old,_,OS=login({scale=.9,alertSoundVolume=40,alertSoundEnabled=false})
+    check(old.db.achievementSoundEnabled==false and old.db.achievementSoundVolume==40,"missing keys copy the alert sound off and its volume")
     check(old.db.alertSoundVolume==40 and old.db.alertSoundEnabled==false,"the alert keys of an old save are untouched")
+    check(not OS.achievementSoundToggle.checked and OS.achievementVolumeSlider:GetValue()==40
+        and OS.achievementVolumeLabel:GetText()=="40%","Settings shows the copied values")
+    local loud,_,LS=login({alertSoundVolume=65,alertSoundEnabled=true})
+    check(loud.db.achievementSoundEnabled==true and loud.db.achievementSoundVolume==65,"missing keys copy the alert sound on and a non-default volume")
+    check(LS.achievementSoundToggle.checked and LS.achievementVolumeLabel:GetText()=="65%","Settings shows the copied on state")
+    local quiet=login({alertSoundVolume=0})
+    check(quiet.db.achievementSoundVolume==0 and quiet.db.achievementSoundEnabled==true,"a muted alert volume is copied too")
+    local mixed=login({alertSoundEnabled=false,alertSoundVolume=30,achievementSoundVolume=80})
+    check(mixed.db.achievementSoundVolume==80 and mixed.db.achievementSoundEnabled==false,"each missing key copies on its own, a present one is kept")
+    local apart=login({alertSoundEnabled=false,alertSoundVolume=30,achievementSoundEnabled=true,achievementSoundVolume=90})
+    check(apart.db.achievementSoundEnabled==true and apart.db.achievementSoundVolume==90,"present achievement keys are not overwritten by the alert setup")
     local kept=login({achievementSoundEnabled=false,achievementSoundVolume=35})
     check(kept.db.achievementSoundEnabled==false and kept.db.achievementSoundVolume==35,"P.Init keeps saved achievement keys")
     local high=login({achievementSoundVolume=140})
@@ -76,13 +87,15 @@ do
     local p,_,_,_,calls=login()
     local U=p.manual.achievementSound
     check(U.preview()==true and #calls==1 and calls[1].soundKitID==888 and calls[1].forceNoDuplicates==true
-        and calls[1].volumeOverride==1.2,"the achievement preview plays kit 888 at the 120% cap")
+        and calls[1].volumeOverride==1,"the achievement preview plays kit 888 at full native volume at 100%")
     U.setVolume(25)
-    check(U.preview()==true and calls[2].volumeOverride==.30,"25% previews at 30% of native volume")
+    check(U.preview()==true and calls[2].volumeOverride==.25,"25% previews at 25% of native volume")
     U.setEnabled(false)
     check(U.preview()==true and #calls==3,"the preview plays with the toggle off, like the alert test")
     check(p.manual.alertSound.preview()==true and calls[4].soundKitID==416 and calls[4].volumeOverride==1.2,
-        "the alert channel still plays kit 416 with its own volume")
+        "the alert channel still plays kit 416 with its 1.2 boost")
+    p.manual.alertSound.setVolume(50)
+    check(p.manual.alertSound.preview()==true and calls[5].volumeOverride==.60,"the alert channel at 50% plays .6")
 end
 do
     local p,_,_,_,calls=login()
@@ -134,7 +147,7 @@ do
     U.setEnabled(true); U.setVolume(0)
     check(U.playUnlock()==false and #calls==1,"playUnlock is silent at volume 0")
     U.setVolume(50)
-    check(U.playUnlock()==true and calls[2].volumeOverride==.60,"playUnlock uses the saved volume")
+    check(U.playUnlock()==true and calls[2].volumeOverride==.5,"playUnlock uses the saved volume with no boost")
     p.manual.alertSound.setEnabled(false)
     check(U.playUnlock()==true,"the alert toggle does not gate the achievement sound")
 end

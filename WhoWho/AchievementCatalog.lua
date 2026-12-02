@@ -8,18 +8,19 @@ P.AchievementCatalog = C
 local list, byId = {}, {}
 C.list, C.byId = list, byId
 
--- Entry: {id, art, title, line, rule, arg, target, pending signal}.
+-- Entry: {id, art, title, line, rule, arg, target, pending signal, veteran-only}.
 local function section(name, entries)
     for _, e in ipairs(entries) do
         local row = {section=name, id=e[1], art=e[2], title=e[3], line=e[4],
-            rule=e[5], arg=e[6], target=e[7], pending=e[8]}
+            rule=e[5], arg=e[6], target=e[7], pending=e[8], veteran=e[9]}
         list[#list + 1] = row
         byId[row.id] = row
     end
 end
 
 section("whowho", {
-    {"whowho.thanks", "general/thank-you", "Thanks for Sticking Around", "Use WhoWho after the Ledger update.", "once", "load", 1},
+    {"whowho.new-chapter", "general/whowho-1-0", "A New Chapter", "Use WhoWho 1.0.", "once", "load", 1},
+    {"whowho.thanks", "general/thank-you", "Thanks for Sticking Around", "Used WhoWho before 1.0.", "once", "load", 1, nil, true},
     {"whowho.test-banner", "general/test-alert", "False Alarm", "Show the test banner in Settings.", "once", "testBanner", 1},
     {"whowho.test-sound", "general/test-sound", "Is This Thing On?", "Play the test sound in Settings.", "once", "testSound", 1},
     {"whowho.true-colors", "general/true-colors", "True Colors", "Change the WhoWho colors in Settings.", "once", "palette", 1},
@@ -34,7 +35,7 @@ section("classes", {
     {"class.druid", "classe/druid", "A Furry Good Friend", "Have a Druid friend.", "friendClass", "DRUID", 1},
     {"class.warlock", "classe/warlock", "Questionable Company", "Have a Warlock friend.", "friendClass", "WARLOCK", 1},
     {"class.hunter", "classe/hunt", "Two for the Price of One", "Have a Hunter friend.", "friendClass", "HUNTER", 1},
-    {"class.reunion", "classe/class-reunion", "Class Reunion", "Have a friend of every class.", "friendClasses", nil, 9},
+    {"class.reunion", "classe/class-reunion", "Class Reunion", "Have a friend of every class at the same time.", "friendClasses", nil, 9},
 })
 section("friends", {
     {"friend.hello-stranger", "friend/hello-stranger", "Hello, Stranger!", "Add your first friend.", "friendCount", nil, 1},
@@ -46,7 +47,7 @@ section("friends", {
     {"friend.tank", "friend/tank", "Decoy for Rent", "Have a Tank friend.", "friendRole", "TANK", 1},
     {"friend.healer", "friend/heal", "Never Sick Again", "Have a Healer friend.", "friendRole", "HEALER", 1},
     {"friend.dps", "friend/dps", "Pulls Before the Tank", "Have a DPS friend.", "friendRole", "DAMAGER", 1},
-    {"friend.trinity", "friend/role-trinity", "The Holy Trinity", "Have a Tank, a Healer and a DPS friend.", "friendRoles", nil, 3},
+    {"friend.trinity", "friend/role-trinity", "The Holy Trinity", "Have a Tank, a Healer and a DPS friend at the same time.", "friendRoles", nil, 3},
 })
 section("blacklist", {
     {"blacklist.taking-names", "blacklist/list-start", "Taking Names", "Add your first Blacklist entry.", "blacklistCount", nil, 1},

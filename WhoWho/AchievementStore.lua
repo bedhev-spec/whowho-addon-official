@@ -48,6 +48,17 @@ function S.open(saved)
         return b
     end
 
+    function store.veteran() return saved.veteran == true end
+    -- Records the veteran flag once and never re-guesses it. hint: older WhoWho data existed at the first load.
+    -- A save that already earned Thanks belongs to a veteran.
+    function store.recordVeteran(hint)
+        if type(saved.veteran) == "boolean" then return end
+        local flag = hint == true
+        for _, b in pairs(regions) do
+            if type(b) == "table" and type(b.earned) == "table" and b.earned["whowho.thanks"] ~= nil then flag = true end
+        end
+        saved.veteran = flag
+    end
     -- False for a region that is not a positive integer or whose bucket has the wrong type.
     function store.usable(region)
         return positiveInteger(region) and (regions[region] == nil or bucket(region) ~= nil)
