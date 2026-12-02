@@ -100,6 +100,27 @@ do
 end
 
 do
+    -- Age reads lastObservedAt, not startedAt: the two differ by 2 h.
+    local p,s,e,A=fresh()
+    p.Toggle()
+    p.Shell.SetSection("encounters")
+    local ledger,pane=A.encounterLedger,p.Shell.encounters
+    local id=ledger.start({id=1,name="Élodie Pâlemont",guid="one"},3,700)
+    ledger.observe(id,true,false,7200,"Durotar")
+    s.advance(8100)
+    assert(pane:Refresh(id))
+    local function age()
+        for _,child in ipairs(pane.children) do
+            if child.entry and child.selected then return child.time:GetText() end
+        end
+    end
+    check((age() or ""):match("^5 min ago"),"the stacked row ages from the last observation, got "..tostring(age()))
+    e.UIParent:SetSize(1280,800)
+    p.Shell.Layout()
+    check(age()=="5 min ago","the wide row ages from the last observation, got "..tostring(age()))
+end
+
+do
     local p,s,e,A=fresh()
     local zone,raid,group="Durotar"
     e.GetRealZoneText=function() return zone end

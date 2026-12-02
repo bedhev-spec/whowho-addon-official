@@ -205,4 +205,44 @@ do
     A.counts=counts
 end
 
+-- Banner class source: saved lastKnown, then the roster's saved class, then Who's; only strings count.
+do
+    local p,s,e,A=fresh()
+    local R=p.BlacklistSightingRead
+    local rec=s:add("Source Person","src")
+    local function item()
+        for _,x in ipairs(A.records) do if x.id==rec.id then return x end end
+    end
+    local function class(lookup) return (R.savedSighting(A.store,A.region,rec.fullName,"src",lookup) or {}).class end
+    item().blacklistWhoClass,item().blacklistSavedClass="ROGUE","PRIEST"
+    check(class()=="PRIEST","the roster's saved class outranks a class found by Who")
+    item().blacklistSavedClass=nil
+    check(class()=="ROGUE","a Who class applies while nothing is saved")
+    assert(A.store.observeBlacklist(rec.id,{region=3,name=rec.fullName,guid="src",class="MAGE",source="Target",at=100}))
+    item().blacklistSavedClass="PRIEST"
+    check(class()=="MAGE","the saved lastKnown class outranks the roster's classes")
+    local real=A.store
+    local function withKnown(known)
+        local function wrap(fn) return function(...)
+            local r,issue=fn(...)
+            if r then r.lastKnown=known end
+            return r,issue
+        end end
+        return setmetatable({get=wrap(real.get),find=wrap(real.find)},{__index=real})
+    end
+    check(R.savedSighting(withKnown({class={value=7}}),A.region,rec.fullName,"src").class==nil,
+        "a non-string saved lastKnown class is never passed to the banner")
+    for _,bad in ipairs({5,"MAGE"}) do
+        check(R.savedSighting(withKnown({class=bad}),A.region,rec.fullName,"src").class=="PRIEST",
+            "a non-table saved lastKnown class falls through to the roster class without error")
+    end
+    item().blacklistSavedClass,item().blacklistWhoClass={},{}
+    check(R.savedSighting(withKnown(nil),A.region,rec.fullName,"src").class==nil,
+        "a non-string roster class is never passed to the banner")
+    check(R.savedSighting(A.store,A.region,"Guild Only","gg",function() return "gid","Reason",{},{} end).class==nil,
+        "a non-string guild class is never passed to the banner")
+    check(R.savedSighting(A.store,A.region,"Guild Only","gg",function() return "gid","Reason",{},"DRUID" end).class=="DRUID",
+        "a string guild class reaches the banner")
+end
+
 print("RESULT blacklist-sighting reads simulated "..T.count().." passed")

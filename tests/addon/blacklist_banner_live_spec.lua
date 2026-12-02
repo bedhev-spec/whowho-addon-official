@@ -707,4 +707,18 @@ do
         "passive warnings neither publish Friends status nor persist or send anything")
 end
 
+do
+    -- A throwing shown-hook must not break the banner.
+    local p,s,e=fresh()
+    local B=p.BlacklistBanner
+    B.onLiveShown=function() error("live hook") end
+    local owns=B.showLive("Hook Person","Griefing")
+    check(B.liveShown() and type(owns)=="function" and owns()==true,
+        "a throwing live hook leaves the banner shown and its ownership closure returned")
+    B.hideLive()
+    B.onTestShown=function() error("test hook") end
+    B.toggleTest()
+    check(B.testShown(),"a throwing test hook leaves the Test banner shown")
+end
+
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")
