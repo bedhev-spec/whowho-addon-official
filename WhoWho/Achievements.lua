@@ -11,6 +11,17 @@ local store, region, regionNow, clock
 local index, ids, progress, queue = {}, {}, {}, {}
 local listener, emitting
 
+-- Last swallowed error and where it happened; read with /dump WhowhoPreview.Achievements.lastError.
+function E.fail(where, err)
+    E.lastError = where .. ": " .. string.sub(tostring(err), 1, 200)
+end
+
+-- pcall that records a failure instead of dropping it.
+local function guard(where, fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then E.fail(where, err) end
+end
+
 -- A veteran-only row is hidden unless the save belongs to a veteran.
 local function hiddenRow(row)
     return row.veteran == true and not (store and store.veteran())
@@ -96,9 +107,9 @@ local function apply(fact, at)
                 if summary == nil then
                     summary = Rules.summarize(fact.store, region) or false
                 end
-                if summary then pcall(measured, row, rule, summary, at) end
+                if summary then guard("measure", measured, row, rule, summary, at) end
             else
-                pcall(keyed, row, rule, fact, at)
+                guard("key", keyed, row, rule, fact, at)
             end
         end
     end
@@ -108,7 +119,7 @@ local function body(list)
     if not store or regionNow() ~= region then return end
     local at = clock()
     if not Store.validTime(at) then return end
-    for _, fact in ipairs(list) do pcall(apply, fact, at) end
+    for _, fact in ipairs(list) do guard("apply", apply, fact, at) end
 end
 
 -- A report made by the listener lands in the queue; the running loop delivers it next.
@@ -117,13 +128,13 @@ local function flush()
     emitting = true
     while #queue > 0 do
         local id = table.remove(queue, 1)
-        pcall(listener, id)
+        guard("listener", listener, id)
     end
     emitting = false
 end
 
 function E.reportAll(list)
-    pcall(body, list)
+    guard("report", body, list)
     flush()
 end
 

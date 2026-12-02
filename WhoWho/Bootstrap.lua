@@ -203,7 +203,7 @@ function P.Init()
     end
     P.Launcher.Create()
     -- Last, in one pcall: nothing in the achievement sweep can break boot.
-    pcall(function()
+    local sweepOk,sweepErr=pcall(function()
         local A=P.manual
         local region=A.region
         local read=A.nativeRead.read
@@ -219,13 +219,15 @@ function P.Init()
         end
         P.Achievements.reportAll(facts)
     end)
+    if not sweepOk then pcall(function() P.Achievements.fail("sweep",sweepErr) end) end
     -- Apart from the sweep: a failing sweep step must not disable The Fellowship.
     pcall(P.manual.friendGroup.install)
     pcall(P.NewLookNotice.start,existing)
     -- Apart: a failing install must not skip listen, nor the reverse.
     pcall(function() P.AchievementBanner.install() end)
     pcall(function() P.SaveReminder.install() end)
-    pcall(function() P.Achievements.listen(P.AchievementBanner.enqueue) end)
+    local listenOk,listenErr=pcall(function() P.Achievements.listen(P.AchievementBanner.enqueue) end)
+    if not listenOk then pcall(function() P.Achievements.fail("listen",listenErr) end) end
 end
 function P.Toggle()
     -- A user-invoked slash command can expose the read-only error even when
