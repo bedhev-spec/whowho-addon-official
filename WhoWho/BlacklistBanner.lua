@@ -415,6 +415,7 @@ function B.toggleTest()
     test:Show()
     openingTest=false
     testChanged()
+    if B.onTestShown then pcall(B.onTestShown) end
     A.alertSound.playBanner(ownsAppearance)
 end
 

@@ -279,6 +279,9 @@ function P.CreateSettings(window,S)
             "Deleting is unavailable.",function() return P.db.skipDeleteConfirmation end,
             function(value) P.db.skipDeleteConfirmation=value; return true end,storeReady)
         S.skipDeleteConfirmation=ui.deleteRow.control
+        ui.saveRow=toggleRow(general,"Save reminder",nil,nil,function() return P.db.saveReminder~=false end,
+            function(value) P.db.saveReminder=value; pcall(function() P.SaveReminder.refresh() end); return true end,true)
+        S.saveReminder=ui.saveRow.control
         return ui
     end
 
@@ -413,6 +416,7 @@ function P.CreateSettings(window,S)
         else
             guildBottom=arrangeToggle(x,content,ui.guildBlacklistRow,guildY,compactGeneralRow)
         end
+        guildBottom=arrangeToggle(x,content,ui.saveRow,guildBottom+layout.rowGap,layout)
         local muteY=guildBottom+layout.sectionGap
         placeBand(ui.muteTitle,x,muteY,content)
         local y=muteY+layout.titleGap
