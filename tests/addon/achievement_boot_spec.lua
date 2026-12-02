@@ -270,6 +270,16 @@ do
     check(p.manual.friendGroup.frame~=nil,"the group listener is installed after a failed sweep")
 end
 
+-- Boot-level failures are kept in lastError, not dropped.
+do
+    local p=login{hook=function(p) p.Achievements.reportAll=function() error("sweep failed") end end}
+    check(p.Achievements.lastError and p.Achievements.lastError:find("^sweep: ") and p.Achievements.lastError:find("sweep failed"),"a failed sweep sets lastError")
+    p=login{hook=function(p) p.Achievements.listen=function() error("listen failed") end end}
+    check(p.Achievements.lastError and p.Achievements.lastError:find("^listen: ") and p.Achievements.lastError:find("listen failed"),"a failed listen sets lastError")
+    p=login{}
+    check(p.Achievements.lastError==nil,"a clean login leaves lastError nil")
+end
+
 -- Veterans: only older WhoWho data makes one; the verdict is saved once.
 do
     local p,_,e=login{}

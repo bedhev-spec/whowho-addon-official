@@ -592,4 +592,35 @@ do
     check(s5.veteran==true and not E5.hidden("whowho.thanks"),"a non-boolean flag is replaced")
 end
 
+-- Swallowed failures leave lastError with their site; the other facts still apply.
+do
+    local p,E,_,_,store,got=boot()
+    listen(E,got)
+    check(E.lastError==nil,"no error, no lastError")
+    E.report(fact("testBanner"))
+    check(E.lastError==nil and #got==1,"a clean report leaves lastError nil")
+    local rules=p.AchievementRules
+    rules.rules.metAgain.key=function() error("key boom") end
+    E.reportAll({fact("encounter",{again=true}),fact("testSound")})
+    check(E.lastError and E.lastError:find("^key: ") and E.lastError:find("key boom"),"key site, got "..tostring(E.lastError))
+    check(#got==2 and got[2]=="whowho.test-sound","a throwing rule skips only its row")
+    rules.rules.friendCount.measure=function() error("measure boom") end
+    E.reportAll({fact("roster",{store=store}),fact("palette")})
+    check(E.lastError:find("^measure: ") and E.lastError:find("measure boom"),"measure site, got "..tostring(E.lastError))
+    check(#got==3 and got[3]=="whowho.true-colors","a throwing measure skips only its row")
+    local summarize=rules.summarize
+    rules.summarize=function() error("apply boom") end
+    E.reportAll({fact("roster",{store=store}),fact("blacklistRemoved")})
+    check(E.lastError:find("^apply: ") and E.lastError:find("apply boom"),"apply site, got "..tostring(E.lastError))
+    check(#got==4 and got[4]=="blacklist.forgive","a throwing apply skips only its fact")
+    rules.summarize=summarize
+    E.listen(function(id) got[#got+1]=id; error("listener boom") end)
+    local before=#got
+    E.reportAll({fact("load")})
+    check(E.lastError:find("^listener: ") and E.lastError:find("listener boom"),"listener site, got "..tostring(E.lastError))
+    check(#got>=before+2,"a throwing listener does not stop the queue")
+    E.fail("x",string.rep("a",500))
+    check(#E.lastError<=210,"lastError is capped")
+end
+
 print(string.format("RESULT achievement-engine %d passed 0 failed",count))
