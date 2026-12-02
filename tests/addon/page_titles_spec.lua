@@ -37,7 +37,7 @@ for _,language in ipairs({"enUS","frFR"}) do
         end
         local rule=find(settings,function(f) return f.kind=="Texture" and f:GetHeight()==1 and select(3,f:GetPoint())==-110 end)
         local view=find(settings,function(f) return f.kind=="ScrollFrame" end)
-        local group=find(settings,function(f) return f.kind=="FontString" and f:GetText()==p.L("Update Friends automatically") end)
+        local group=find(settings,function(f) return f.caption and f.caption:GetText()==p.L("Update Friends automatically") end)
         check(tabY==-71 and rule and view and select(3,view:GetPoint())==-123 and group and select(3,group:GetPoint())==-135
             and select(3,S.automaticTarget:GetPoint())==-165,
             "Settings tabs at 71, tab rule 110, content top 123, first group 135, first row 165"..tag)

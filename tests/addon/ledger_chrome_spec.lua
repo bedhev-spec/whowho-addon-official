@@ -112,18 +112,20 @@ for _,vw in ipairs({1284,724}) do
 end
 
 do
-    local p,s,e,S=boot({1284,800})
+    -- Compact has no side pane, so the version stays the last line of General (the pane carries it otherwise).
+    local p,s,e,S=boot({724,800})
+    check(S.layoutMode=="compact","the viewport is a compact layout")
     S.SetSection("settings")
     S.settings:Arrange(S.settings:GetWidth())
     local found
     for _,node in ipairs(s.nodes) do
-        if node.kind=="FontString" and node:GetText()==p.L("Version %s",p.version) then found=node end
+        if node.kind=="FontString" and node:GetText()==p.L("Version %s",p.version) and not found then found=node end
     end
     check(found,"Settings General shows the version line")
     check(found:GetText():find(p.version,1,true),"version line carries the build string")
     local content,title=found:GetParent()
     for _,node in ipairs(s.nodes) do
-        if node.kind=="FontString" and node:GetText()==p.L("Window") and node:GetParent()==content then title=node end
+        if node.topEdge and node.caption:GetText()==p.L("Window") and node:GetParent()==content then title=node end
     end
     check(title,"version line shares its parent with the General section titles")
     local _,_,vy=found:GetPoint()

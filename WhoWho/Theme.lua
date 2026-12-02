@@ -14,7 +14,7 @@ P.colors = {
     chipBorder=rgb("4A5559"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
     danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"), dangerEdge=rgb("6E2F2A"), copperEdge=rgb("8E6C50"),
     secondary=rgb("263033"), secondaryHover=rgb("2E393D"), secondaryPressed=rgb("1E272A"), secondaryEdge=rgb("66777D"), secondaryText=rgb("E4E8E6"),
-    noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), gold=rgb("F2EEE5"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
+    noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), favorite=rgb("E2C79F"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
     text=rgb("F2EEE5"), priest=rgb("FFF1CE"), body=rgb("D5DBD9"), muted=rgb("B0BCBC"), disabled=rgb("889396"),
     selection=rgb("345863"), teal=rgb("9CDCE0"), online=rgb("B7D58D"), listedOffline=rgb("B0BCBC"), deleteGlyph=rgb("C98279"),
     tooltipFriendRim=rgb("8EE69B"), tooltipBlacklistRim=rgb("FF958A"),
@@ -396,7 +396,7 @@ local function updateButton(b)
         end
         b.underline:SetShown(selected)
         b.background:SetColorTexture(unpack(selected and C.selected or C.clear))
-        b.label:SetTextColor(unpack(pressed and C.copperHover or (hovered or selected) and C.text or C.body))
+        b.label:SetTextColor(unpack(pressed and C.copperHover or (hovered or selected) and C.text or C.muted))
         return
     end
     if b.rounded then
@@ -423,10 +423,12 @@ local function updateButton(b)
         else
             color=pressed and C.pressed or hovered and C.hover or color
         end
-        b.background:SetColorTexture(unpack(color))
         if b.edges then
             local edge=not enabled and C.rowRule or pressed and C.copper or C.line
-            for _,t in ipairs(b.edges) do t:SetColorTexture(unpack(edge)) end
+            b.fill:SetVertexColor(unpack(color))
+            for _,t in ipairs(b.edges) do t:SetVertexColor(unpack(edge)) end
+        else
+            b.background:SetColorTexture(unpack(color))
         end
         return
     end
@@ -548,17 +550,12 @@ function P.ButtonIcon(button,glyph,size)
     updateButton(button)
     return button.icon
 end
--- Square icon-only button with a 1 px border (line; copper pressed, rowRule disabled). The caption is hidden.
+-- Icon-only button with the flat skin's rounded 1 px edge (line; copper pressed, rowRule disabled). The caption is hidden.
 function P.BorderedIconButton(parent,caption,box,glyph,iconSize,click)
     local b=P.Button(parent,caption,box,box,click,"action")
     b.label:Hide(); P.ButtonIcon(b,glyph,iconSize)
-    b.edges={}
-    for i=1,4 do
-        local t=b:CreateTexture(nil,"BORDER")
-        if i<3 then t:SetHeight(1); t:SetPoint(i==1 and "TOPLEFT" or "BOTTOMLEFT"); t:SetPoint(i==1 and "TOPRIGHT" or "BOTTOMRIGHT")
-        else t:SetWidth(1); t:SetPoint(i==3 and "TOPLEFT" or "TOPRIGHT"); t:SetPoint(i==3 and "BOTTOMLEFT" or "BOTTOMRIGHT") end
-        b.edges[i]=t
-    end
+    b.fill=P.Material(b,"FlatFill",{5,5,5,5},"BACKGROUND")
+    b.edges={P.Material(b,"FlatEdge",{5,5,5,5},"BORDER")}
     P.BindPalette(b,updateButton)
     return b
 end
@@ -629,7 +626,7 @@ end
 function P.PaintChoice(button)
     local enabled=button:IsEnabled()
     local active=enabled and button.hovered
-    button.background:SetColorTexture(unpack(C.clear))
+    if button.background then button.background:SetColorTexture(unpack(C.clear)) end
     button.label:SetTextColor(unpack(active and C.text or enabled and C.body or C.muted))
     local box=button.box
     if not box then return end
@@ -676,6 +673,17 @@ function P.Field(parent,width,height,multiline)
     box:SetScript("OnEditFocusGained",function(self) setFieldSkin(self,true) end)
     box:SetScript("OnEditFocusLost",function(self) setFieldSkin(self,false) end)
     if multiline then box:SetMultiLine(true) end
+    return box
+end
+-- Search box shared by the list pages: magnifier, and a placeholder shown only while empty and unfocused.
+function P.SearchField(parent,placeholder,width)
+    local box=P.Field(parent,width,36)
+    box:SetTextInsets(36,12,4,4)
+    box.icon=P.Glyph(box,"search",20,C.muted); box.icon:SetPoint("LEFT",10,0)
+    box.hint=P.PlaceLabel(box,placeholder,36,-10,"small",C.muted); box.hint:SetWordWrap(false)
+    function box:UpdateHint() self.hint:SetShown((P.manual.text(self:GetText()) or "")=="" and not self:HasFocus()) end
+    box:HookScript("OnEditFocusGained",function(self) self.hint:Hide() end)
+    box:HookScript("OnEditFocusLost",function(self) self.hint:SetShown((P.manual.text(self:GetText()) or "")=="") end)
     return box
 end
 local tooltipOwner

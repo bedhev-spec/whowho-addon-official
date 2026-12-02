@@ -270,11 +270,12 @@ local p9,s9,e9,S9=fresh({region=3,time=100},{484,800})
 assert(p9.manual.save(nil,"friend","Élan Amber","",nil)); S9.Refresh()
 local row=S9.rows[1]
 s9:fire(row.statusHover,"OnEnter"); check(e9.GameTooltip:IsShown(),"presence tooltip opens before rebind")
-for i=1,6 do assert(p9.manual.save(nil,"friend",("Person%02d Linden"):format(i),"",nil)) end
+for i=1,7 do assert(p9.manual.save(nil,"friend",("Person%02d Linden"):format(i),"",nil)) end
 S9.Refresh()
-check(S9.count:IsVisible() and S9.count:GetText()=="1–5 of 7" and S9.refreshNow:IsVisible(), "minimum-width roster shows the visible range beside Refresh rosters")
+check(S9.count:IsVisible() and S9.count:GetText()=="8 friends" and S9.pager.label:GetText()=="1 of 2" and S9.refreshNow:IsVisible(), "minimum-width roster shows the total beside Refresh rosters and the range in the pager")
 local function press(widget) s9:fire(widget,"OnMouseDown","LeftButton") end
-local function release(widget) s9:fire(widget,"OnMouseUp","LeftButton"); widget:Click() end
+-- The Presence hit area is a bare frame and has no OnMouseUp, unlike the row buttons.
+local function release(widget) if widget~=row.statusHover then s9:fire(widget,"OnMouseUp","LeftButton") end; widget:Click() end
 local beforeScroll=row.record.id
 press(row.statusHover)
 s9:fire(S9.list,"OnMouseWheel",-1); check(not e9.GameTooltip:IsShown(),"scroll and row rebinding clear presence tooltip")
@@ -293,21 +294,21 @@ check(not S9.copyDialog:IsVisible(),"a Copy press cannot use the Friend rebound 
 press(row.copyButton); release(row.copyButton)
 check(S9.copyDialog:IsVisible() and S9.copyBox:GetText()==row.record.fullName,"a new Copy gesture uses the visible Friend")
 S9.copyDialog:Hide()
-check(S9.count:GetText()=="2–6 of 7", "mouse wheel updates the visible range")
-s9:fire(S9.list,"OnMouseWheel",-5); check(S9.count:GetText()=="3–7 of 7", "roster range stops at the final entry")
+check(S9.count:GetText()=="8 friends" and S9.pager.label:GetText()=="1 of 2", "mouse wheel one row keeps the page number")
+s9:fire(S9.list,"OnMouseWheel",-5); check(S9.pager.label:GetText()=="2 of 2", "the final entry reads the last page")
 do
     local box=S9.searchBox
     local function refire() box.scripts.OnTextChanged(box,false) end
     local refires=0
     check(S9.offset==2,"roster scrolled to the end before the refire checks")
     refire()
-    check(S9.offset==2 and S9.count:GetText()=="3–7 of 7","an unchanged-text refire keeps the scroll offset")
+    check(S9.offset==2 and S9.pager.label:GetText()=="2 of 2","an unchanged-text refire keeps the scroll offset")
     local setShown=box.SetShown
     box.SetShown=function(self,...) setShown(self,...); refires=refires+1; refire() end
     s9:fire(S9.list,"OnMouseWheel",1)
-    check(refires>0 and S9.offset==1 and S9.count:GetText()=="2–6 of 7","a wheel step survives the refire fired during Refresh")
+    check(refires>0 and S9.offset==1 and S9.pager.label:GetText()=="1 of 2","a wheel step survives the refire fired during Refresh")
     s9:fire(S9.list,"OnMouseWheel",1)
-    check(S9.offset==0 and S9.count:GetText()=="1–5 of 7","further wheel steps still advance")
+    check(S9.offset==0 and S9.pager.label:GetText()=="1 of 2","further wheel steps still advance")
     s9:fire(S9.list,"OnMouseWheel",-1)
     box.SetShown=nil
     check(S9.offset==1,"the wheel scrolls both ways with the refire active")
@@ -322,14 +323,15 @@ do
     refire(); check(S9.offset==1,"a refire after the page switch keeps the restored offset")
     box:SetText("Pers"); check(S9.offset==0 and S9.lastQuery=="Pers","a real change after the page switch resets the offset")
     box:SetText("nomatch"); S9.clearSearch:Click()
-    check(box:GetText()=="" and S9.offset==0 and S9.count:GetText()=="1–5 of 7","Clear search restores the full list")
+    check(box:GetText()=="" and S9.offset==0 and S9.pager.label:GetText()=="1 of 2","Clear search restores the full list")
 end
 S9.searchBox:SetText("Élan Amber"); row=S9.rows[1]
-check(S9.count:GetText()=="1 of 7 friends", "filtering shows matching and total friends")
+check(S9.count:GetText()=="1 of 8 friends", "filtering shows matching and total friends")
 local _,copyX=row.copyButton:GetPoint(); local _,inviteX=row.inviteButton:GetPoint(); local _,deleteX=row.deleteButton:GetPoint()
 check(copyX-inviteX==36 and deleteX-copyX==36 and row.copyButton:GetWidth()==34 and row.inviteButton:GetWidth()==34 and row.deleteButton:GetWidth()==34,"compact invite, copy, delete actions have separate full hit targets")
-local _,statusAnchor,statusEdge,statusGap=row.status:GetPoint(2)
-check(statusAnchor==row.inviteButton and statusEdge=="LEFT" and statusGap==-16,"presence clears leftmost action")
+local _,statusAnchor,_,statusX=row.status:GetPoint(1)
+check(statusAnchor==row.note and statusX+row.status:GetWidth()<=row.subWidth and 22+row.subWidth<=row:GetWidth()+inviteX-row.inviteButton:GetWidth(),
+    "compact presence stays inside the name column, left of the first action")
 row.copyButton:Click(); check(S9.copyBox:GetText()=="Élan Amber","compact Copy retains exact recipient"); S9.copyDialog:Hide()
 row.deleteButton:Click(); check(S9.deleteHeading:GetText():find("Élan Amber|r?",1,true) and S9.deleteTarget.id==row.record.id,"compact Delete retains exact recipient"); S9.deleteCancel:Click()
 row.record.fullName="Alexandrianna Winterweaverton"; row.deleteButton:Click()
@@ -339,7 +341,7 @@ local _,_,wrappedErrorY=S9.deleteError:GetPoint()
 check(S9.deleteDialog:GetHeight()==97+(S9.deleteHeading:GetHeight()+38)+S9.deleteMessage:GetHeight() and wrappedErrorY==-(3+(S9.deleteHeading:GetHeight()+38)+S9.deleteMessage:GetHeight()),"wrapped heading and failure occupy separate space"); S9.deleteCancel:Click()
 assert(p9.manual.save(nil,"blacklist","Joan North","Private note",nil,{"spam","other"}))
 S9.SetSection("blacklist"); row=S9.rows[1]
-check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising, Other" and row.meta:GetText()=="",
+check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising, Other",
     "compact Blacklist lists the saved reasons beneath the name")
 check(not row.classMarker:IsShown() and not row.status:IsShown()
     and not row.statusHover:IsShown() and not S9.columnPresence:IsShown(),
@@ -347,7 +349,7 @@ check(not row.classMarker:IsShown() and not row.status:IsShown()
 check(22+row.note:GetWidth()+8==row:GetWidth()+inviteX-row.inviteButton:GetWidth(),
     "Blacklist text leaves a gap before the first row action")
 e9.UIParent:SetSize(1920,1200); S9.Layout()
-check(row.meta:GetText()=="" and row.note:IsVisible() and row.note:GetText()=="Spam / advertising, Other"
+check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising, Other"
     and not S9.columnPresence:IsShown() and not row.classMarker:IsShown() and not row.status:IsShown(),
     "wide Blacklist shows the same name and reasons without placeholder columns")
 check(S9.count:GetPoint()=="LEFT" and not S9.refreshNow:IsVisible(), "wide count returns beside the heading and Blacklist hides Refresh rosters")
@@ -373,7 +375,7 @@ check(S9.columnPresence:IsShown() and S9.rows[1].status:IsShown() and not S9.che
 S9.rows[1]:Click()
 check(S9.checkStatus:IsShown() and details.meta:IsShown(),"selecting a Friend restores its status control")
 e9.UIParent:SetSize(484,800); S9.Layout(); S9.SetSection("friend"); row=S9.rows[1]
-check(row.meta:GetText()=="Class unknown" and row.meta:GetWidth()==0, "recycled Friends row keeps its original metadata")
+check(row.note:GetText()=="Class unknown ·" and row.status:GetText()=="Unknown" and row.suffix:GetText()=="", "recycled Friends row keeps its original sub-line")
 local p10,s10,e10,S10=fresh({region=3,time=100})
 e10.UIParent:SetSize(484,800); S10.Layout()
 e10.UIParent:SetSize(1920,1200); S10.Layout()
@@ -393,12 +395,12 @@ s10:fire(tank,"OnLeave"); check(tank.background.color[4]==0 and tank.box.edge.ve
 c.formCancel:Click()
 S10.addButton:Click(); c.formName:SetText(" \tÉlodie\194\160O'Brie-Mont\r\n"); c.roleOptions.DAMAGER:Click(); c.formNote:SetText("note"); c.formSave:Click()
 check(S10.selected.fullName=="Élodie O'Brie-Mont" and S10.selected.role=="DAMAGER" and S10.selected.note=="note","pasted NBSP and outer whitespace save exact token spelling")
-check(S10.rows[1].name:GetText()==S10.selected.fullName and S10.rows[1].name:GetWidth()>0 and S10.rows[1].name:GetHeight()==24 and S10.rows[1].name.justifyV=="MIDDLE", "saved row binds visible-sized name")
+check(S10.rows[1].name:GetText()==S10.selected.fullName and S10.rows[1].name:GetWidth()>0 and S10.rows[1].name:GetHeight()==22 and S10.rows[1].name.justifyV=="MIDDLE", "saved row binds visible-sized name")
 check(S10.rows[1].name.fontStyle[1]==p10.media.."NotoSans-SemiBold.ttf" and S10.rows[1].name.fontStyle[2]==15 and S10.rows[1].name.textColor[4]==1, "saved name uses the normal readable font and opaque ink")
-check(S10.rows[1].role:GetText()=="DPS" and S10.rows[1].note:GetText()=="note", "row retains the chosen role and note")
+check(S10.rows[1].role:GetText()=="DPS" and S10.rows[1].note:GetText()=="Class unknown · note", "row retains the chosen role and note")
 S10.editButton:Click()
 c.formNote:SetText("First paragraph\n\nSecond paragraph"); c.formSave:Click()
-check(S10.rows[1].note:GetText()=="First paragraph" and S10.detail.note:GetText()=="First paragraph\n\nSecond paragraph",
+check(S10.rows[1].note:GetText()=="Class unknown · First paragraph" and S10.detail.note:GetText()=="First paragraph\n\nSecond paragraph",
     "multiline writing stays complete in detail and fits a single roster line")
 S10.rows[1].copyButton:Click(); check(S10.copyBox:GetText()=="Élodie O'Brie-Mont","copy matches normalized saved name"); S10.copyDialog:Hide()
 S10.addButton:Click(); c.formName:SetText("Élodie\226\128\175O'Brie-Mont"); local snapshot=e10.WhowhoAddressBookDB; c.formSave:Click()
@@ -467,11 +469,11 @@ do
     shell.settingsTabs.general:Click()
     local toggle=shell.skipDeleteConfirmation
     local _,x,y=toggle:GetPoint()
-    check(toggle:IsVisible() and not toggle:GetChecked() and toggle.state:GetText()=="Off","skip confirmation defaults Off")
+    check(toggle:IsVisible() and not toggle:GetChecked() and not toggle.selected,"skip confirmation defaults Off")
     check(x+toggle:GetWidth()<shell.settings:GetWidth() and -y+toggle:GetHeight()<shell.settings:GetHeight(),
         "delete toggle fits the minimum-width Settings panel")
     toggle:Click()
-    check(toggle:GetChecked() and toggle.state:GetText()=="On" and env.WhowhoPreviewDB.skipDeleteConfirmation==true,
+    check(toggle:GetChecked() and toggle.selected and env.WhowhoPreviewDB.skipDeleteConfirmation==true,
         "Skip delete confirmation saves the explicit opt-in")
     shell.nav.friend:Click()
     sim:fire(button,"OnMouseDown","LeftButton")

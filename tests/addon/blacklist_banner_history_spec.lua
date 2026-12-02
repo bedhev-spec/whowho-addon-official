@@ -475,16 +475,16 @@ do
     local nextPage,pageLabel
     for _,child in ipairs(pane.children) do
         if child.label and child.label:GetText()=="Next" then nextPage=child end
-        if child.kind=="FontString" and child:GetText()=="1 of 3" then pageLabel=child end
+        if child.kind=="FontString" and child:GetText()=="1 of 4" then pageLabel=child end
     end
     assert(nextPage and pageLabel)
     nextPage:Click()
-    check(pageLabel:GetText()=="2 of 3","paging can move away from a selected row")
+    check(pageLabel:GetText()=="2 of 4","paging can move away from a selected row")
 
     local newest=ledger.start({id=8,name="Eight Person",guid="g8"},3,100)
     ledger.observe(newest,true,false,0,"Orgrimmar")
     s:fire(pane,"OnUpdate",1)
-    check(pageLabel:GetText()=="2 of 3","a background encounter update preserves the current page")
+    check(pageLabel:GetText()=="2 of 4","a background encounter update preserves the current page")
     local _,_,byId=ledger.groups(3,100)
     p.Shell.OpenEncounter({id=newest,key=byId[newest].episodeKeys[newest]},function() return true end)
     local function visibleSelection(id)
@@ -492,9 +492,9 @@ do
             if child.selected and child.entry and child.entry.row.id==id and child:IsShown() then return true end
         end
     end
-    check(pageLabel:GetText()=="1 of 3" and visibleSelection(newest),
+    check(pageLabel:GetText()=="1 of 4" and visibleSelection(newest),
         "explicit encounter navigation reveals the exact requested row")
-    check(pane:Refresh(1) and pageLabel:GetText()=="3 of 3" and visibleSelection(1),
+    check(pane:Refresh(1) and pageLabel:GetText()=="4 of 4" and visibleSelection(1),
         "an explicit refresh with an ID can reveal a row on another page")
     e.GetServerTime=function() return 30*86400+96 end
     s:fire(pane,"OnUpdate",1)

@@ -41,7 +41,12 @@ function H.fresh(_, preferences, viewport, manual)
     function methods:GetPoint(i) return e.unpack(self.points[i or 1] or {}) end
     function methods:ClearAllPoints() self.points={}; self.allPoints=nil end
     function methods:SetAllPoints(target) self.allPoints=target or self.parent end
-    function methods:SetParent(p) self.parent=p end
+    function methods:SetParent(p)
+        local old=self.parent
+        if old and old.children then for i,c in ipairs(old.children) do if c==self then table.remove(old.children,i); break end end end
+        self.parent=p
+        if p and p.children then p.children[#p.children+1]=self end
+    end
     function methods:GetParent() return self.parent end
     function methods:SetScript(k,fn)
         self.handlers=self.handlers or {}

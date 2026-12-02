@@ -270,7 +270,7 @@ do
         "wheel paging stays in the same tab and clears the off-page selection")
     while prev:IsEnabled() do prev:Click() end
     check(recent.selected and not prev:IsEnabled(),"Previous stops at the tab's first page")
-    checkFits(3,nextPage)
+    checkFits(2,nextPage)
 
     local first=rows()[1]
     first.time.IsTruncated=function() return true end
@@ -301,6 +301,7 @@ do
     -- The compact and wide layouts both reserve footer space even when no row is selected.
     prev:Click()
     prev:Click()
+    -- 520 px stacked under the Friends-like header: the 24 px pager still leaves one row.
     checkFits(1,nextPage)
     pane:SetSize(380,740)
     pane:Arrange(380)
