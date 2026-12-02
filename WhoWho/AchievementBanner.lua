@@ -9,7 +9,7 @@ P.AchievementBanner=AB
 local strata="TOOLTIP"
 -- gapSeconds: pause after a banner before the next one.
 local holdSeconds,gapSeconds,pollSeconds,settleSeconds,graceSeconds=8,30,.5,1,120
-local topFraction=.12
+local topFraction=.09
 -- Frame: 400 wide; the rule line takes 1 or 2 lines of 18 px, so the height is 94 or 112.
 local width,medallion,textLeft,textWidth,lineHeight=400,68,96,280,18
 local baseHeight=76
