@@ -32,9 +32,15 @@ You can also target a player and click **Add entry** in **Personal Blacklist** t
 
 Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber under **Settings → General**. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too, and Ctrl-click still opens its encounter.
 
+## Achievements
+
+Earn achievements as you use WhoWho, for example by making a friend of each class or running into the same blacklisted player again. They are grouped into WhoWho, Classes, Friends, and Blacklist. A banner announces each new one; click it to open **Achievements**. To mute its sound, turn off **Play sound with achievements** under **Settings → Alerts**.
+
 ## Screenshots
 
-![Friends roster with filters, presence, and a selected friend's details](.github/readme/friends.png)
+The screenshots use made-up names.
+
+![Friends roster with favorites, roles, status, and a selected friend's details](.github/readme/friends.png)
 
 ### Personal and Guild Blacklists
 
@@ -46,11 +52,15 @@ Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber u
 
 ### Encounters
 
-![Encounter history with last-seen times, locations, counts, and factions](.github/readme/encounters.png)
+![Encounter history with last-seen times, zones, counts, and factions, and a player's last three encounters](.github/readme/encounters.png)
+
+### Achievements
+
+![Achievements page with earned and locked achievements by group](.github/readme/achievements.png)
 
 ### Settings
 
-![Alert settings for tooltip labels, banner opacity, and sound](.github/readme/settings.png)
+![Alert settings for tooltip labels, banner opacity, and sounds, with a preview of alert banners](.github/readme/settings.png)
 
 ## FAQ
 

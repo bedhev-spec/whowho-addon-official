@@ -32,11 +32,15 @@ Vous pouvez aussi cibler un joueur et cliquer sur **Ajouter** dans la liste noir
 
 Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée, et le Ctrl-clic ouvre toujours sa rencontre.
 
+## Succès
+
+Obtenez des succès en utilisant WhoWho, par exemple en vous faisant un ami de chaque classe ou en recroisant le même joueur de votre liste noire. Ils sont regroupés en WhoWho, Classes, Amis et Liste noire. Une bannière annonce chaque nouveau succès ; cliquez dessus pour ouvrir **Succès**. Pour couper le son, désactivez **Jouer un son avec les succès** dans **Paramètres → Alertes**.
+
 ## Captures d’écran
 
-Les captures montrent l’interface en anglais.
+Les captures montrent l’interface en anglais, avec des noms fictifs.
 
-![Liste d’amis avec les filtres, le statut et les détails d’un ami](.github/readme/friends.png)
+![Liste d’amis avec les favoris, les rôles, le statut et les détails d’un ami](.github/readme/friends.png)
 
 ### Listes noires personnelle et de guilde
 
@@ -48,11 +52,15 @@ Les captures montrent l’interface en anglais.
 
 ### Rencontres
 
-![Historique des rencontres avec les heures, les lieux, les compteurs et les factions](.github/readme/encounters.png)
+![Historique des rencontres avec les heures, les zones, les compteurs et les factions, et les trois dernières rencontres d’un joueur](.github/readme/encounters.png)
+
+### Succès
+
+![Page Succès avec les succès obtenus et à obtenir, par groupe](.github/readme/achievements.png)
 
 ### Paramètres
 
-![Réglages des mentions dans les infobulles, de l’opacité de la bannière et du son](.github/readme/settings.png)
+![Réglages des mentions dans les infobulles, de l’opacité de la bannière et des sons, avec un aperçu des bannières d’alerte](.github/readme/settings.png)
 
 ## Questions fréquentes
 
