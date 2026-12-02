@@ -1,11 +1,11 @@
--- Achievement unlock banner: one session queue, one banner at a time, click-through and fixed.
+-- Achievement unlock banner: one session queue, one banner at a time, fixed; a left click opens the Achievements page.
 -- Holds for 2 minutes after the first loading screen of a login or reload, while the world loads, in combat, behind the new-look notice and behind a Blacklist alert or its test banner.
 local P=WhowhoPreview
 local C=P.colors
 local AB={}
 P.AchievementBanner=AB
 
--- Above every other addon frame (the Blacklist banner and the notice use FULLSCREEN_DIALOG); never takes the mouse.
+-- Above every other addon frame (the Blacklist banner and the notice use FULLSCREEN_DIALOG).
 local strata="TOOLTIP"
 -- gapSeconds: pause after a banner before the next one.
 local holdSeconds,gapSeconds,pollSeconds,settleSeconds,graceSeconds=8,30,.5,1,120
@@ -52,7 +52,8 @@ local function build()
     f:Hide()
     f:SetSize(width,baseHeight+2*lineHeight)
     f:SetFrameStrata(strata)
-    f:EnableMouse(false)
+    f:EnableMouse(true)
+    f:SetScript("OnMouseUp",function(_,button) if P.manual.text(button)=="LeftButton" then AB.click() end end)
     f.interior=P.Material(f,"BannerInterior",margins)
     P.TintMaterial(f.interior,C.teal)
     f.rim=P.Material(f,"RimThin",margins,"BORDER")
@@ -185,6 +186,15 @@ local function finish()
     frame:Hide()
     shown=nil
     if not schedule(gapSeconds,release) then release() end
+end
+
+-- Left click: open the window (allowed in combat, like the minimap button) on the Achievements page when it exists, then end the banner as if its hold ran out.
+function AB.click()
+    if not shown then return end
+    local S=P.Shell
+    if S and S.Open and pcall(S.Open) and S.RefreshAchievements and S.SetSection then pcall(S.SetSection,"achievements") end
+    cancel()
+    finish()
 end
 
 -- True when the banner is on screen. Without a timer it cannot be hidden again, so it is not shown.

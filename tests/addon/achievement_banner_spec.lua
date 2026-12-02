@@ -94,7 +94,7 @@ do
     check(#r.sounds==1 and r.sounds[1].soundKitID==888,"the unlock sound plays once")
     local f=r.frame()
     check(f:GetFrameStrata()=="TOOLTIP","highest strata")
-    check(f.EnableMouseArgs and f.EnableMouseArgs[1]==false and f.SetMovableArgs==nil,"click-through and fixed")
+    check(f.EnableMouseArgs and f.EnableMouseArgs[1]==true and f.SetMovableArgs==nil,"takes the mouse, not movable")
     check(f.caption:GetText()=="Achievement earned","caption")
     check(f.medallion.texture=="Interface\\AddOns\\WhoWho\\Media\\Achievement-general-thank-you.tga","medallion art from the catalog path")
     check(f.width==400 and f.medallion.width==68 and f.medallion.height==68,"400 wide with a 68 px medallion")
@@ -1444,6 +1444,85 @@ do
     r.report("palette")
     r.advance(1)
     check(r.title()=="True Colors","the next achievement is not held by its own banner")
+end
+
+-- Click: left opens the window on the Achievements page and ends the banner like its hold; right is ignored.
+do
+    local function rig(o)
+        local r=login(o)
+        local S=r.p.Shell
+        r.opened,r.sections=0,{}
+        S.Open=o and o.open or function() r.opened=r.opened+1 end
+        S.RefreshAchievements=function() end
+        S.SetSection=function(section) r.sections[#r.sections+1]=section end
+        r.click=function(button) r.frame().scripts.OnMouseUp(r.frame(),button or "LeftButton") end
+        return r
+    end
+    local r=rig{prefs=seen()}
+    r.enter()
+    local f=r.frame()
+    r.click("RightButton"); r.click("MiddleButton")
+    check(r.title()=="Thanks for Sticking Around" and r.opened==0 and #r.sections==0,"other buttons are ignored")
+    r.report("testBanner")
+    r.click()
+    check(r.opened==1 and r.sections[1]=="achievements" and #r.sections==1,"left click opens the window on the Achievements section")
+    check(r.title()==nil and not f:IsShown(),"the banner is hidden by the click")
+    check(r.announced(THANKS)==true and #r.sounds==1,"nothing re-announced or replayed")
+    local gap
+    for _,t in ipairs(r.timers) do if not t.cancelled and not t.fired then gap=t end end
+    check(r.live()==1 and gap and gap.delay==30,"the hold timer is cancelled and the 30 s gap runs")
+    r.advance(29.9)
+    check(r.title()==nil,"the next banner waits out the gap")
+    r.advance(.1)
+    check(r.title()=="False Alarm","the queued banner follows after the gap")
+    r.click()
+    check(r.opened==2,"the next banner is clickable too")
+    r.advance(40)
+    check(r.title()==nil and r.live()==0 and #r.sounds==2,"queue drained, nothing shown twice")
+    f.scripts.OnMouseUp(f,"LeftButton")
+    check(r.opened==2 and r.live()==0,"a click on a hidden banner does nothing")
+end
+
+-- Click on a summary, in combat, with the real window closed then open, and with the page or the shell missing.
+do
+    local q=login{prefs=seen()}
+    q.report("testBanner"); q.report("testSound")
+    q.enter()
+    local S=q.p.Shell
+    local sections={}
+    S.RefreshAchievements=function() end
+    S.SetSection=function(section) sections[#sections+1]=section end
+    check(q.title()=="3 achievements earned","summary on screen")
+    q.combat=true
+    q.frame().scripts.OnMouseUp(q.frame(),"LeftButton")
+    check(S.window and S.window:IsShown() and sections[1]=="achievements","summary click opens the real window in combat, from closed")
+    check(q.title()==nil and q.announced(BANNER)==true,"summary ended, still announced")
+    local w=S.window
+    q.combat=false
+    q.advance(40)
+    q.report("palette")
+    q.advance(1.5)
+    check(q.title()=="True Colors" and w:IsShown(),"a later banner shows over the open window")
+    q.frame().scripts.OnMouseUp(q.frame(),"LeftButton")
+    check(w:IsShown() and #sections==2,"click with the window already open keeps it open")
+
+    local n=login{prefs=seen()}
+    n.enter()
+    local S2=n.p.Shell
+    S2.Open=function() end; S2.RefreshAchievements=nil; S2.SetSection=function() error("no page") end
+    n.frame().scripts.OnMouseUp(n.frame(),"LeftButton")
+    check(n.title()==nil,"no Achievements page: the window just opens, banner ends")
+    local m=login{prefs=seen()}
+    m.enter()
+    m.p.Shell.Open=function() error("open failed") end
+    m.p.Shell.RefreshAchievements=function() end; m.p.Shell.SetSection=function() error("no") end
+    m.frame().scripts.OnMouseUp(m.frame(),"LeftButton")
+    check(m.title()==nil,"a failing open still ends the banner")
+    local k=login{prefs=seen()}
+    k.enter()
+    k.p.Shell=nil
+    k.frame().scripts.OnMouseUp(k.frame(),"LeftButton")
+    check(k.title()==nil,"no shell: nothing breaks, banner ends")
 end
 
 -- French.
