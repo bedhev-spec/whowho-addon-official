@@ -341,10 +341,11 @@ do
             and -sampleY+sample:GetHeight()<=title:GetParent():GetHeight()-4
             and relative==sample.character and anchor=="BOTTOM" and gap<=-4,
             "the framed Settings sample clears its own heading and separates the two text blocks")
-        local body=sample:GetParent():GetParent()
+        -- Wide: the sample sits in the side pane; the scroll body is found from its own caption.
+        local caption=assert(visibleField(pane,function(t) return t=="Banner opacity" end))
+        local body=caption:GetParent()
         local view=body:GetParent()
         local slider,percent=p.Shell.bannerOpacitySlider,p.Shell.bannerOpacityLabel
-        local caption=assert(visibleField(body,function(t) return t=="Banner opacity" end))
         local _,captionX,captionY=caption:GetPoint()
         local _,sliderX,sliderY=slider:GetPoint()
         local _,percentX,percentY=percent:GetPoint()
@@ -375,16 +376,18 @@ do
     check(first==50 and last==100 and slider.SetValueStepArgs[1]==1
         and p.db.bannerOpacity==72 and slider:GetValue()==72 and percent:GetText()=="72%",
         "the 50–100 percent slider defaults old saves to 72%")
-    local function shadow(frame,opacity,x,y)
-        for _,label in ipairs({frame.character,frame.reasons}) do
-            if label.shadowColor[4]~=opacity or label.shadowOffset[1]~=x or label.shadowOffset[2]~=y then
+    local function shadow(frame,opacity)
+        -- frame.labels also holds the group banner's `more` line.
+        for _,label in ipairs(frame.labels) do
+            if label.shadowColor[4]~=opacity or label.shadowOffset[1]~=1 or label.shadowOffset[2]~=-1 then
                 return false
             end
         end
         return true
     end
+    check(live.more and #live.labels==3 and #sample.labels==2,"the live banner styles its group line with the other labels")
     check(sample.interior:IsShown() and sample.rim:IsShown() and sample.interior.SetAlphaArgs[1]==.72
-        and shadow(sample,0,0,0),"the default draws the interior at 72% with plain lettering")
+        and shadow(sample,0),"the default draws the interior at 72% with an inactive shadow")
     local function adjusted(frame,alpha)
         return frame.interior:IsShown() and frame.rim:IsShown()
             and frame.interior.texture==p.media.."LedgerBannerInterior.tga"
@@ -396,12 +399,12 @@ do
     end
     slider:SetValue(50)
     check(adjusted(sample,.5) and adjusted(live,.5) and live.SetAlphaArgs[1]==1
-        and shadow(sample,.8,1,-1) and shadow(live,.8,1,-1)
+        and shadow(sample,.8) and shadow(live,.8)
         and e.WhowhoPreviewDB.bannerOpacity==50 and percent:GetText()=="50%",
         "50% updates preview and live interiors and adds a dark shadow without dimming text")
     B.fade(.5)
     slider:SetValue(100)
-    check(adjusted(sample,1) and adjusted(live,1) and live.SetAlphaArgs[1]==.5 and shadow(live,0,0,0)
+    check(adjusted(sample,1) and adjusted(live,1) and live.SetAlphaArgs[1]==.5 and shadow(live,0)
         and percent:GetText()=="100%",
         "100% makes the background fully opaque before fade and preserves a live fade in progress")
     S.testBannerButton:Click()
@@ -416,14 +419,14 @@ do
     end
     s:fire(test,"OnUpdate",8.25)
     slider:SetValue(50)
-    check(adjusted(test,.5) and test.SetAlphaArgs[1]==.5 and shadow(test,.8,1,-1),
+    check(adjusted(test,.5) and test.SetAlphaArgs[1]==.5 and shadow(test,.8),
         "drag-preview opacity updates without restarting the test fade")
     s:fire(test,"OnUpdate",.25)
     check(not test:IsShown(),"the test expires on schedule after an opacity change")
     slider:SetValue(72)
     check(sample.interior:IsShown() and sample.interior.SetAlphaArgs[1]==.72
-        and sample.interior.desaturated and shadow(sample,0,0,0),
-        "returning to the default restores 72% with the selected tint and clears the shadow")
+        and sample.interior.desaturated and shadow(sample,0),
+        "returning to the default restores 72% with the selected tint and clears the shadow alpha without moving the offset")
     slider:SetValue(85)
     local reloaded=fresh(e.WhowhoPreviewDB)
     reloaded.Toggle()

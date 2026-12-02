@@ -9,7 +9,7 @@ local tabsBySection,tabLabels,tabHelp,tabEmpty,endedHelp=M.tabsBySection,M.tabLa
 local relativeTime,zoneName,factionName=M.relativeTime,M.zoneName,M.factionName
 local inset=24
 local cellInset,cellRight=22,12
-local pagerHeight,footerGap=32,8
+local pagerHeight,footerGap=P.PagerHeight,8
 local seenWidth,countWidth,factionWidth,columnGap=96,44,72,12
 -- Same rhythm as the Friends header: search 14 under the band, tab row 38 below it, list 32 under the tab rule.
 local searchTop,tabTop,tabHeight,detailTop,listGap=80,118,28,103,32
@@ -78,9 +78,6 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
     end)
     copy:HookScript("OnLeave",clearPress)
     copy:HookScript("OnHide",clearPress)
-    local pageLabel=label(pane,"","small",C.muted)
-    pageLabel:SetSize(72,pagerHeight)
-    pageLabel:SetJustifyH("CENTER")
 
     local function clearPresses(viewOnly)
         clearPress(viewEntry)
@@ -116,23 +113,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         pane:PaintPage()
     end
 
-    -- Square icon button; the caption stays as its name and tooltip but is not drawn.
-    local function pagerButton(caption,glyph,step)
-        local button=P.Button(pane,L(caption),pagerHeight,pagerHeight,function() pageBy(step) end)
-        P.RoundButton(button)
-        button.label:Hide()
-        button:SetWidth(pagerHeight)
-        button.iconOnly=true
-        P.ButtonIcon(button,glyph,16)
-        button:HookScript("OnEnter",function(self)
-            if self:IsVisible() and not blocked() then P.ShowTooltip(self,L(caption)) end
-        end)
-        button:HookScript("OnLeave",P.HideTooltip)
-        button:HookScript("OnHide",P.HideTooltip)
-        return button
-    end
-    local prev=pagerButton("Previous","chevronLeft",-1)
-    local nextPage=pagerButton("Next","chevronRight",1)
+    local pager=P.Pager(pane,function(page) pageBy(page-tabs[current].page) end,blocked)
     pane:EnableMouseWheel(true)
     pane:SetScript("OnMouseWheel",function(_,delta)
         if delta~=0 then pageBy(delta>0 and -1 or 1) end
@@ -347,11 +328,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
             button.selected=button==tab
             P.UpdateButton(button)
         end
-        prev:SetShown(pages>1)
-        nextPage:SetShown(pages>1)
-        pageLabel:SetText(pages>1 and L("%d of %d",tab.page,pages) or "")
-        P.SetEnabled(prev,tab.page>1)
-        P.SetEnabled(nextPage,tab.page<pages)
+        pager:SetPage(tab.page,pages)
         local emptyText=not E.available() and "Encounter history is unavailable."
             or (query~="" and "No matching encounters.")
             or (current==3 and not lastTime and "No completed encounters.")
@@ -467,12 +444,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
             button:SetPoint("TOPLEFT",tabX,-tabTop)
             tabX=tabX+button:GetWidth()+6
         end
-        prev:ClearAllPoints()
-        prev:SetPoint("BOTTOMLEFT",inset,pagerBottom)
-        pageLabel:ClearAllPoints()
-        pageLabel:SetPoint("LEFT",prev,"RIGHT",0,0)
-        nextPage:ClearAllPoints()
-        nextPage:SetPoint("BOTTOMLEFT",inset+pagerHeight+pageLabel:GetWidth(),pagerBottom)
+        pager:Place(inset,pagerBottom)
         empty:SetWidth(width-32)
         empty:ClearAllPoints()
         empty:SetPoint("TOPLEFT",inset+16,-(listTop+listGap+25))

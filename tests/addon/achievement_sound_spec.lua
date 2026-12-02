@@ -25,6 +25,7 @@ local function login(prefs,fn,noApi,locale)
     p.Toggle()
     local S=p.Shell
     S.nav.settings:Click()
+    S.layoutMode="compact" -- row geometry on the single column; the side pane is covered by settings_pane_spec
     local got={}
     p.Achievements.listen(function(id) got[#got+1]=id end)
     clear(got)
@@ -196,10 +197,14 @@ local function overlaps(a,b)
     local l2,t2,r2,b2=bounds(b)
     return l1<r2 and l2<r1 and t1<b2 and t2<b1
 end
-for _,width in ipairs({1000,780,779,640,484,420}) do
+-- Compact widths no longer split at 780; the wide and intermediate pane widths keep the side pane open.
+for _,case in ipairs({{1000,"compact"},{780,"compact"},{779,"compact"},{640,"compact"},{484,"compact"},{420,"compact"},
+    {1064,"wide"},{948,"intermediate"}}) do
+    local width=case[1]
     local _,_,S=login()
+    S.layoutMode=case[2]
     S.settings:Arrange(width)
-    local tag="at "..width..": "
+    local tag="at "..width.." "..case[2]..": "
     local row,slider,label,button=S.achievementSoundToggle,S.achievementVolumeSlider,S.achievementVolumeLabel,S.achievementTestSoundButton
     for name,w in pairs({row=row,slider=slider,label=label,button=button}) do
         check(w:GetWidth()>0 and w:GetHeight()>0 and w:IsVisible(),tag.."achievement "..name.." is sized and visible")
@@ -221,14 +226,14 @@ for _,width in ipairs({1000,780,779,640,484,420}) do
     local _,_,buttonY=button:GetPoint()
     check(sliderY==buttonY-4,tag.."the slider is aligned with the button")
     local _,_,right=bounds(button)
-    check(right<=width-24,tag.."the button stays inside the pane")
+    check(right<=width-S.DetailWidth()-24,tag.."the button stays inside the pane column")
     check(S.achievementSoundToggle:GetWidth()<=width-48,tag.."the row fits the pane")
 end
 
 -- Section title and button: title aligned with the alert "Sound" title, 58px below the alert button, same width rule.
 local function titled(content,text)
     for _,child in ipairs(content.children) do
-        if child.kind=="FontString" and child:GetText()==text then return child end
+        if child.caption and child.caption:GetText()==text then return child end
     end
 end
 for _,locale in ipairs({"enUS","frFR"}) do
@@ -245,8 +250,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(unlockX==soundX,tag.."the achievement title aligns with the alert Sound title")
         check(unlockY==alertY-58,tag.."the achievement title sits 58px below the alert sound row")
         local button,alert=S.achievementTestSoundButton,S.testSoundButton
-        check(button:GetWidth()>=button.label:GetUnboundedStringWidth()+16 and button:GetWidth()>=108,tag.."the achievement button fits its label")
+        check(button:GetWidth()>=button.label:GetUnboundedStringWidth()+32,tag.."the achievement button fits its label")
         check(button:GetWidth()==alert:GetWidth(),tag.."the achievement button width follows the alert button rule")
+        check(alert:GetWidth()==math.ceil(alert.label:GetUnboundedStringWidth())+32,tag.."the Test sound width is exactly label+32, no minimum")
     end
 end
 
@@ -270,7 +276,7 @@ end
 do
     local p,_,S=login(nil,nil,false,"frFR")
     check(caption(S.achievementSoundToggle)=="Jouer un son avec les succès","the toggle caption is French")
-    check(S.achievementTestSoundButton.label:GetText()=="Tester le son","the test button is French")
+    check(S.achievementTestSoundButton.label:GetText()=="Tester","the test button is French")
     check(p.L("Achievement sound")=="Son des succès","the section title is French")
     check(p.L("Achievement sound is unavailable.")=="Le son des succès est indisponible.","the unavailable text is French")
     local _,_,S2=login(nil,nil,true,"frFR")

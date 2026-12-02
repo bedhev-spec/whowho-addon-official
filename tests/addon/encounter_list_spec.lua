@@ -226,7 +226,7 @@ do
     check(row.zone:IsShown() and row.faction:IsShown() and row.count:GetText()=="1","830 px is the first wide layout")
 end
 
--- Pager: 32 px icon buttons around "1 of 4", disabled at the ends; the wheel pages as before.
+-- Pager: 24 px icon buttons around "1 of 4", disabled at the ends; the wheel pages as before.
 do
     local names={}
     for i=1,7 do names[i]=string.char(64+i).." Person" end
@@ -234,8 +234,8 @@ do
     for i=1,7 do c.record(c.people[i],2*day+i*100) end
     c.open()
     local prev,nextPage,label=c.button("Previous"),c.button("Next"),assert(c.field("1 of 4"))
-    check(prev:GetWidth()==32 and prev:GetHeight()==32 and nextPage:GetWidth()==32 and nextPage:GetHeight()==32
-        and not prev.label:IsShown() and not nextPage.label:IsShown(),"the pager buttons are 32 px squares without a caption")
+    check(prev:GetWidth()==24 and prev:GetHeight()==24 and nextPage:GetWidth()==24 and nextPage:GetHeight()==24
+        and not prev.label:IsShown() and not nextPage.label:IsShown(),"the pager buttons are 24 px squares without a caption")
     check(prev.icon.texCoord[1]==(2*32+4)/128 and prev.icon.texCoord[3]==(5*32+4)/256,"Previous draws the left chevron")
     check(nextPage.icon.texCoord[1]==(3*32+4)/128 and nextPage.icon.texCoord[3]==(5*32+4)/256,"Next draws the right chevron")
     check(not prev:IsEnabled() and nextPage:IsEnabled(),"Previous is disabled on the first page")

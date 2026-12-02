@@ -641,7 +641,7 @@ s:fire(toggle,"OnEnter"); toggleColor(p.colors.hover)
 for _,checked in ipairs({not initial,initial}) do
     toggle:Click()
     assert(toggle:GetChecked()==checked and p.manual.automaticTargetEnabled()==checked)
-    assert(toggle.state:GetText()==p.L(checked and "On" or "Off"))
+    assert(toggle.selected==checked)
     toggleColor(p.colors.hover)
 end
 s:fire(toggle,"OnLeave"); toggleColor(p.colors.raised)

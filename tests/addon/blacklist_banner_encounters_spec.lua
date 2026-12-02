@@ -301,10 +301,11 @@ do
     -- The compact and wide layouts both reserve footer space even when no row is selected.
     prev:Click()
     prev:Click()
+    -- 520 px stacked under the Friends-like header: the 24 px pager still leaves one row.
     checkFits(1,nextPage)
     pane:SetSize(380,740)
     pane:Arrange(380)
-    checkFits(4,nextPage)
+    checkFits(5,nextPage)
     pane:SetSize(1040,608)
     pane:Arrange(1040)
     checkFits(7,nextPage)

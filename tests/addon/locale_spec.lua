@@ -272,7 +272,7 @@ end
 assert(count==3)
 S.nav.settings:Click()
 assert(S.settingsTabs.alerts.label:GetText()=="Alertes" and S.settingsTabs.general.label:GetText()=="Général")
-assert(S.testSoundButton.label:GetText()=="Tester le son" and S.liveSoundToggle.state:GetText()=="Activé")
+assert(S.testSoundButton.label:GetText()=="Tester" and S.liveSoundToggle.box and not S.liveSoundToggle.state)
 local function verifySoundControls()
     local _,sliderX,sliderY=S.volumeSlider:GetPoint()
     local _,percentX,percentY=S.volumeLabel:GetPoint()
@@ -396,7 +396,7 @@ local banners={}
 for _,widget in ipairs(s.nodes) do
     if widget.texture==p.media.."LedgerBannerInterior.tga" then banners[#banners+1]=widget end
 end
-assert(#banners==2) -- Existing sample and movable test banner share styling.
+assert(#banners==4) -- Three Settings samples and the movable test banner share styling.
 local canvas,rim,mascot,listPanel
 for _,node in ipairs(s.nodes) do
     if node:GetParent()==window and node.texture==p.media.."LedgerCase.tga" then canvas=node end
@@ -407,7 +407,7 @@ end
 assert(canvas and rim and mascot and listPanel)
 local scaleTrack
 for _,node in ipairs(S.scaleSlider.children) do
-    if node.kind=="Texture" and node.color then scaleTrack=node end
+    if node.kind=="Texture" and node.color and node~=S.scaleSlider.fill then scaleTrack=node end
 end
 assert(scaleTrack)
 local originalWarning,originalOnline,originalDelete={table.unpack(colors.warning)},{table.unpack(colors.online)},{table.unpack(colors.deleteGlyph)}
@@ -441,8 +441,9 @@ for _,choice in ipairs(choices) do
     sameColor(S.addButton.label.textColor,colors.ink)
     sameColor(S.refreshButton.flatEdge[1].vertexColor,colors.secondaryEdge)
     sameColor(scaleTrack.color,colors.controlTrack)
+    sameColor(S.scaleSlider.fill.color,colors.copper)
     checkMaterialTint(S.searchBox.fieldSkin,"718086",colors.controlBorder)
-    sameColor(S.scaleSlider:GetThumbTexture().vertexColor,colors.teal)
+    sameColor(S.scaleSlider:GetThumbTexture().vertexColor,colors.copper)
     assert(not rim.vertexColor and not mascot.vertexColor)
     sameColor(railColors(S,p),choice[5] and rgb(choice[5]) or {0,0,0,0})
     for _,material in ipairs(banners) do
@@ -456,7 +457,7 @@ for _,choice in ipairs(choices) do
     S.nav.friend:Click()
     assert(selectedRow:IsVisible() and selectedRow.selected and selectedRow.leadingEdge:IsShown())
     sameColor(selectedRow.background.color,colors.friendSelected)
-    sameColor(selectedRow.leadingEdge.color,colors.selectedRule)
+    sameColor(selectedRow.leadingEdge.color,colors.copper)
     do -- the dark Shaman blue is lifted to 4.5:1 on this palette's lightest row fill
         local function lum(c) local t={} for i=1,3 do t[i]=c[i]<=.03928 and c[i]/12.92 or ((c[i]+.055)/1.055)^2.4 end return .2126*t[1]+.7152*t[2]+.0722*t[3] end
         local light=0
