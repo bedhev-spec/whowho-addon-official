@@ -29,7 +29,13 @@ local function savedSighting(store,region,name,guid,guildLookup)
     if record then
         local reasons=A.reasonText(record.reasonIds," · ")
         local seen=type(record.lastKnown)=="table" and type(record.lastKnown.class)=="table" and record.lastKnown.class.value
-        local class=record.blacklistSavedClass or record.blacklistWhoClass or seen
+        local class=seen
+        -- A class found by Who lives only on the roster item (blacklistWhoClass), and only while no saved class exists.
+        if not class then
+            for _,item in ipairs(A.records) do
+                if item.id==record.id then class=item.blacklistSavedClass or item.blacklistWhoClass break end
+            end
+        end
         return {id=record.id,name=record.fullName,guid=guid,reasons=reasons,shown=A.reasonText(record.reasonIds," · ",shownReasons),
             class=type(class)=="string" and class or nil},record.lastKnown
     end
@@ -72,6 +78,8 @@ local function readSighting(token, source, store, region, sampled, metadata, own
     local evidence,changed,waitingForClock=A.captureBlacklistMetadata(token,store,region,name,guid,source,owns,ownedFields)
     if not changed then
         -- A guild match has no saved entry to settle it: it is complete once both fields are read.
+        -- A first sighting has no stored class yet: the validated unit read just taken colours this banner.
+        if not sighting.class and evidence and evidence.class then sighting.class=evidence.class end
         sighting.incomplete=not (sighting.guild and evidence and evidence.class and evidence.faction) or nil
         sighting.retry=sighting.incomplete and not repeated and metadata.retried~="cancelled" and (evidence~=nil or waitingForClock)
         return sighting,evidence,sighting

@@ -125,4 +125,60 @@ do
     check(same(e.WhowhoBlacklistLiveBanner.character,p.NameColor(nil,false,"WARLOCK")),"a Guild Blacklist class colours the live name")
 end
 
+-- First-ever sighting: no stored class yet, the live unit read colours the banner and is saved once.
+local function firstSight(token,liveClass,secretClass)
+    local p,s,e=classWorld()
+    e.UnitFactionGroup=function() return "Horde" end
+    local reads=0
+    e.UnitClass=function() reads=reads+1; if secretClass then return s.secret,s.secret end; return "Mage",liveClass end
+    local record=s:add("First Seen","fs")
+    s:set(token,"First Seen","fs",true)
+    return p,s,e,record,reads
+end
+for _,token in ipairs({"target","mouseover"}) do
+    local p,s,e,record=firstSight(token,"MAGE")
+    local live=e.WhowhoBlacklistLiveBanner
+    check(shown(live) and same(live.character,p.NameColor(nil,false,"MAGE")),"a first sighting from "..token.." is coloured")
+    local saved=p.manual.store.get(record.id).lastKnown.class
+    check(saved and saved.value=="MAGE","the first "..token.." sighting saves the class")
+end
+do
+    local p,s,e=firstSight("target",nil,true)
+    check(shown(e.WhowhoBlacklistLiveBanner) and same(e.WhowhoBlacklistLiveBanner.character,p.NameColor()),"a secret unit class leaves the first banner plain")
+end
+do
+    local p,s,e=classWorld()
+    e.UnitFactionGroup=function() return "Horde" end
+    local reads=0
+    e.UnitClass=function() reads=reads+1; return "Warlock","WARLOCK" end
+    sawClass(p,s,"Stored Mage","sm","MAGE")
+    local live=e.WhowhoBlacklistLiveBanner
+    check(same(live.character,p.NameColor(nil,false,"MAGE")),"a stored class wins over the unit read")
+end
+do
+    local p,s,e=classWorld()
+    e.UnitFactionGroup=function() return "Horde" end
+    e.UnitClass=function() return "Warlock","WARLOCK" end
+    local key=p.GuildBlacklistName.Key
+    p.GuildBlacklist.bannerLookup=function()
+        return function(name)
+            if key(name)==key("Guild Warlock") then return "guild:1","Griefing",take(1),nil end
+        end
+    end
+    e.IsControlKeyDown=function() return true end
+    s:set("target","Guild Warlock","gw",true)
+    check(same(e.WhowhoBlacklistLiveBanner.character,p.NameColor(nil,false,"WARLOCK")),"a guild entry without a class takes the unit class")
+end
+
+-- A class found by Who lives only on the roster item: it colours the first alert.
+do
+    local p,s,e=classWorld()
+    local record=s:add("Who Found","wf")
+    for _,item in ipairs(p.manual.records) do
+        if item.id==record.id then item.blacklistWhoClass="WARLOCK" end
+    end
+    s:set("target","Who Found","wf",true)
+    check(same(e.WhowhoBlacklistLiveBanner.character,p.NameColor(nil,false,"WARLOCK")),"a Who-found class colours the banner")
+end
+
 print("RESULT blacklist-banner polish simulated "..T.count().." passed")
