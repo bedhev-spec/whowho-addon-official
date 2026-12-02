@@ -24,6 +24,7 @@ section("whowho", {
     {"whowho.test-banner", "general/test-alert", "False Alarm", "Show the test banner in Settings.", "once", "testBanner", 1},
     {"whowho.test-sound", "general/test-sound", "Is This Thing On?", "Play the test sound in Settings.", "once", "testSound", 1},
     {"whowho.true-colors", "general/true-colors", "True Colors", "Change the WhoWho colors in Settings.", "once", "palette", 1},
+    {"whowho.whats-up-doc", "general/whats-up-doc", "What's Up, Doc?", "Open the Changelog to find out.", "once", "changelog", 1},
 })
 section("classes", {
     {"class.mage", "classe/mage", "Never Thirsty Again!", "Have a Mage friend.", "friendClass", "MAGE", 1},
