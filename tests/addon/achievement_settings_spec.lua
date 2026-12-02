@@ -161,6 +161,23 @@ do
     check(list(got)==COLORS,"Default to another preset earns True Colors, got "..list(got))
 end
 
+-- Change log tab: opening it earns What's Up, Doc? once; the other tabs earn nothing.
+do
+    local DOC="whowho.whats-up-doc"
+    local p,_,S,got=login()
+    for _,tab in ipairs({"friends","general","alerts"}) do S.settingsTabs[tab]:Click() end
+    check(#got==0 and not earned(p,DOC),"the other tabs earn nothing, got "..list(got))
+    S.settingsTabs.changelog:Click()
+    check(list(got)==DOC and earned(p,DOC),"opening the Change log earns What's Up, Doc?, got "..list(got))
+    S.settingsTabs.general:Click(); S.settingsTabs.changelog:Click()
+    check(list(got)==DOC,"opening it again earns nothing new, got "..list(got))
+    local q,_,T=login()
+    local seen={}
+    q.Achievements={report=function(fact) seen[#seen+1]=fact.kind end}
+    T.settingsTabs.changelog:Click()
+    check(list(seen)=="changelog","opening the tab reports one changelog fact, got "..list(seen))
+end
+
 -- The engine is looked up per click; without one, or with one that throws, the handlers still work.
 do
     local p,e,S,got=login()

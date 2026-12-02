@@ -182,4 +182,13 @@ for _,locale in ipairs({"enUS","frFR"}) do
 end
 
 check(H.forbiddenCalls==0,"no forbidden native call")
+-- Save reminder row: subtitle in English and French.
+for locale,text in pairs({
+    enUS="Reminds you to save every 45 minutes if a change was detected. WoW still saves for you when you leave the game.",
+    frFR="Te rappelle de sauvegarder toutes les 45 minutes si un changement a été détecté. WoW sauvegarde quand même quand tu quittes le jeu."}) do
+    local _,_,S=boot(nil,locale)
+    S.settingsTabs.general:Click()
+    check(field(S.settings,text),"save reminder subtitle shown in "..locale)
+end
+
 print(("RESULT settings-changelog %d passed"):format(count))

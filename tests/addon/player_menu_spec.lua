@@ -370,6 +370,14 @@ do
     ownReader.identitySafe=function() return true end
     ownReader.name=function(token) return token=="player" and chatName or ownName(token) end
     assert(not next(buildChat(chatContext(chatName))),"no quick add for your own chat name")
+    -- Other players, unreadable names and an unsafe identity keep the menu.
+    ownReader.name=function(token) return token=="player" and "Someone Else" or ownName(token) end
+    assert(next(buildChat(chatContext(chatName))),"another character name keeps the menu")
+    ownReader.name=function() return nil end
+    assert(next(buildChat(chatContext(chatName))),"an unreadable own name keeps the menu")
+    ownReader.identitySafe=function() return false end
+    ownReader.name=function(token) return token=="player" and chatName or ownName(token) end
+    assert(next(buildChat(chatContext(chatName))),"an unsafe own identity keeps the menu")
     ownReader.identitySafe,ownReader.name=ownSafe,ownName
     buildChat(chatContext(chatName)).Blacklist()
     assert(form.form:IsShown() and form.formName:GetText()==chatName and classRequests==0)
