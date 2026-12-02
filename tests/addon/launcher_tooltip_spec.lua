@@ -18,6 +18,7 @@ for _,case in ipairs({
     local tag=" "..case[1]
     check(tip:IsShown() and tip:GetText()==case[2].."\n"..case[3].."\n"..case[4],"title and two hint lines"..tag)
     check(#tip.addedLines==2,"two added lines"..tag)
+    check(tip.showLines[#tip.showLines]==2,"last Show after both hint lines"..tag)
     check(tip.tooltipArgs.r==1 and tip.tooltipArgs.g==0.9 and tip.tooltipArgs.b==0.7,"title keeps its colour"..tag)
     for i=2,3 do
         local line=tip.addedLines[i-1]

@@ -124,7 +124,7 @@ function H.fresh(_, preferences, viewport, manual)
         self.text=text:sub(1,a)..value..text:sub(b+1); self.cursor=a+#value; self.highlight=nil
         if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self,true) end
     end
-    function methods:Show() local old=self.shown; self.shown=true; if not old and self.scripts.OnShow then self.scripts.OnShow(self) end end
+    function methods:Show() if self.kind=="GameTooltip" then self.showLines=self.showLines or {}; table.insert(self.showLines,#(self.addedLines or {})) end local old=self.shown; self.shown=true; if not old and self.scripts.OnShow then self.scripts.OnShow(self) end end
     function methods:Hide() local old=self.shown; self.shown=false; if old and self.scripts.OnHide then self.scripts.OnHide(self) end end
     function methods:IsShown() return self.shown end
     function methods:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
