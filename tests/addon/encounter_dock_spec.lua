@@ -96,4 +96,44 @@ do
         "the split detail docks at the intermediate width")
 end
 
+-- No selection: the docked pane stays, empty but for the Friends-style prompt; a selection replaces it.
+for _,french in ipairs({false,true}) do
+    local tag=french and "FR" or "EN"
+    local c=world({"Aria Stone"},{100})
+    if french then
+        c.e.GetLocale=function() return "frFR" end
+        c.p.InitLanguage()
+    end
+    c.e.UIParent:SetSize(1280,800)
+    c.open()
+    local F=c.p.Shell
+    F.Layout()
+    local card=panel(c)
+    local scroll=assert(S.find(card,function(f) return f.kind=="ScrollFrame" end))
+    local text=french and "Sélectionnez une rencontre pour voir les détails" or "Select an encounter to see details"
+    local function prompt() return T.visibleField(card,function(t) return t==text end) end
+    local hint=prompt()
+    check(card:IsVisible() and card:GetHeight()==c.pane:GetHeight() and leftEdge(card):IsShown(),tag.." the empty detail pane shows at full height")
+    check(hint and not scroll:IsShown() and not c.button(c.p.L("View Blacklist entry")):IsVisible(),tag.." the empty pane holds only its prompt")
+    local friend=F.detail.prompt
+    local point,x,y=hint:GetPoint()
+    local friendPoint,friendX,friendY=friend:GetPoint()
+    check(point==friendPoint and x==friendX and y==friendY and x==25 and hint:GetWidth()==friend:GetWidth(),
+        tag.." the prompt sits where the Friends prompt sits")
+    check(hint.fontStyle[2]==friend.fontStyle[2] and sameColor(hint.textColor,c.p.colors.muted) and hint.SetWordWrapArgs[1]==true,
+        tag.." the prompt is muted body text that wraps")
+    assert(c.pane:Refresh(1))
+    check(card:IsVisible() and not prompt() and scroll:IsVisible() and c.field("Aria Stone") and c.button(c.p.L("View Blacklist entry")):IsVisible(),
+        tag.." a selection fills the pane")
+    c.button(c.p.L("Earlier")):Click()
+    check(card:IsVisible() and prompt() and not scroll:IsShown() and not c.button(c.p.L("View Blacklist entry")):IsVisible(),
+        tag.." clearing the selection returns to the prompt")
+    c.e.UIParent:SetSize(724,800)
+    F.Layout()
+    check(not card:IsVisible() and not prompt(),tag.." a compact shell hides the empty detail")
+    c.e.UIParent:SetSize(1280,800)
+    F.Layout()
+    check(card:IsVisible() and prompt(),tag.." back in the wide shell the empty pane returns")
+end
+
 print(string.format("RESULT encounter-dock %d passed",T.count()))

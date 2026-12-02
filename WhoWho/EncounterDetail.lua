@@ -29,6 +29,9 @@ function D.Create(pane,copyRecord)
     local panel=CreateFrame("Frame",nil,pane)
     P.Paint(panel,C.raised)
     local paneEdge=P.PaneEdge(panel,"LEFT")
+    local prompt=label(panel,"Select an encounter to see details","body",C.muted)
+    prompt:SetWordWrap(true); prompt:SetJustifyV("TOP")
+    prompt:SetPoint("TOPLEFT",25,-23) -- as the Friends prompt: its first line centres on the page title
     local view=CreateFrame("ScrollFrame",nil,panel)
     local content=CreateFrame("Frame",nil,view)
     view:SetScrollChild(content)
@@ -50,7 +53,7 @@ function D.Create(pane,copyRecord)
     end
     local copy=P.CopyNameButton(content,L("Copy name"),copyRecord,copySize,copyIcon)
     P.Tooltip(copy,L("Copy name"))
-    local bound,paintedGroup,paintedKey
+    local bound,paintedGroup,paintedKey,docked
     local function place(field,x,y,w)
         field:ClearAllPoints(); field:SetPoint("TOPLEFT",x,-y)
         field:SetWidth(w); field:SetWordWrap(true); field:SetNonSpaceWrap(true)
@@ -60,8 +63,9 @@ function D.Create(pane,copyRecord)
         return y+h
     end
     -- docked: the full-height side pane with the Friends detail margins; otherwise the stacked card.
-    function panel:Arrange(x,y,w,h,docked)
-        paintedGroup=nil
+    function panel:Arrange(x,y,w,h,dock)
+        paintedGroup,docked=nil,dock
+        prompt:SetWidth(w-50)
         self:ClearAllPoints(); self:SetPoint("TOPLEFT",x,-y); self:SetSize(w,h)
         paneEdge:SetShown(docked)
         local pad,top,bottom=docked and 25 or 18,docked and 20 or 18,docked and 68 or 52
@@ -73,7 +77,9 @@ function D.Create(pane,copyRecord)
     end
     -- reasons: saved reason labels (empty when none resolve); className is nil when the class is unknown.
     function panel:Display(group,reasons,affiliation,className)
-        self:SetShown(group~=nil)
+        -- Docked, the empty pane stays with its prompt; the stacked card hides.
+        self:SetShown(group~=nil or docked==true)
+        prompt:SetShown(group==nil); view:SetShown(group~=nil)
         if not group then
             bound,paintedGroup=nil,nil
             return

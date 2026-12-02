@@ -296,6 +296,7 @@ WhowhoPreview.localeFr = {
     ["Shaman"] = "Chaman",
     ["Warrior"] = "Guerrier",
     ["Select a friend to see details"] = "Sélectionnez un ami pour voir les détails",
+    ["Select an encounter to see details"] = "Sélectionnez une rencontre pour voir les détails",
     ["Select an entry to see details"] = "Sélectionnez une entrée pour voir les détails",
     ["Select a guild entry to see details"] = "Sélectionnez une entrée de guilde pour voir les détails",
     ["Not checked"] = "Non vérifié",
