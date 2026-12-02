@@ -8,9 +8,12 @@ P.SaveReminder=R
 local periodSeconds,showSeconds,pollSeconds=45*60,15,2
 local unsaved,due,showing=false,false,false
 local clock,shownFor,pollFor=0,0,0
+-- fallbackFor: seconds since an entry whose LOADING_SCREEN_DISABLED has not come (nil = no wait); the event is unproven in the client.
+local fallbackSeconds,fallbackFor=10,nil
 -- away: loading screen (true until the first entry).
-local away,frame=true
-local present,dismiss
+-- lsd: LOADING_SCREEN_DISABLED registered; it ends the loading hold, or the fallback after the entry; unregistered, the entry ends it.
+local away,frame,lsd=true
+local present,dismiss,sync
 
 local function enabled() return P.db~=nil and P.db.saveReminder~=false end
 
@@ -19,6 +22,8 @@ local function inCombat() return P.manual.nativeRead.read(InCombatLockdown)~=fal
 -- Something keeps the reminder from showing: a loading screen, combat, or a banner or notice that has priority.
 local function blocked()
     if away or inCombat() then return true end
+    -- UIParent hidden (Alt+Z, cinematic): the clock keeps polling.
+    if P.manual.nativeRead.read(UIParent.IsVisible,UIParent)~=true then return true end
     local B=P.BlacklistBanner
     return P.AchievementBanner.active() or B.liveShown() or B.testShown() or P.NewLookNotice.waiting()
 end
@@ -40,6 +45,10 @@ end
 -- A frame is counted for at most 1 s: a long first frame after a loading screen must not cut the banner or jump the clock.
 local function tick(_,dt)
     if dt>1 then dt=1 end
+    if fallbackFor then
+        fallbackFor=fallbackFor+dt
+        if fallbackFor>=fallbackSeconds then fallbackFor,away=nil,false; attempt(); sync() end
+    end
     if showing then
         shownFor=shownFor+dt
         if shownFor>=showSeconds then hideNow() end
@@ -58,9 +67,9 @@ local function tick(_,dt)
 end
 
 -- Runs the clock only while changes are unsaved and the setting is on, or while the banner is up.
-local function sync()
+function sync()
     if not frame then return end
-    local run=showing or enabled() and (unsaved or due)
+    local run=showing or fallbackFor~=nil or enabled() and (unsaved or due)
     frame:SetScript("OnUpdate",run and tick or nil)
 end
 
@@ -188,14 +197,16 @@ function R.install()
         interrupt()
     end
     frame:SetScript("OnEvent",function(_,event)
-        if event=="PLAYER_LEAVING_WORLD" then away=true; interrupt(); return end
+        if event=="PLAYER_LEAVING_WORLD" then away,fallbackFor=true,nil; interrupt(); return end
         if event=="PLAYER_REGEN_DISABLED" then interrupt(); return end
-        if event=="PLAYER_ENTERING_WORLD" then away=false end
+        if event=="PLAYER_ENTERING_WORLD" and lsd then fallbackFor=0; sync(); return end
+        if event=="PLAYER_ENTERING_WORLD" or event=="LOADING_SCREEN_DISABLED" then away,fallbackFor=false,nil end
         attempt()
         sync()
     end)
-    for _,event in ipairs({"PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED","PLAYER_REGEN_DISABLED"}) do
-        pcall(frame.RegisterEvent,frame,event)
+    for _,event in ipairs({"PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","LOADING_SCREEN_DISABLED","PLAYER_REGEN_ENABLED","PLAYER_REGEN_DISABLED"}) do
+        local ok,registered=pcall(frame.RegisterEvent,frame,event)
+        if event=="LOADING_SCREEN_DISABLED" then lsd=ok and registered~=false end
     end
     -- Installed after the world was entered (late Init): no loading screen is coming.
     if P.manual.nativeRead.read(IsLoggedIn)==true then away=false end

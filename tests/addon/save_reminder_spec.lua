@@ -376,4 +376,117 @@ do
     check(r.shown(),"already in the world: shown without a loading screen event")
 end
 
+-- UIParent hidden (Alt+Z, cinematic): a due reminder waits for it.
+do
+    local r=login()
+    r.enter(); r.change()
+    r.e.UIParent:Hide()
+    r.advance(45*MIN)
+    check(not r.shown() and not (r.card() and r.card():IsShown()),"UIParent hidden: not shown")
+    r.advance(10)
+    check(not r.shown(),"still held")
+    r.e.UIParent:Show()
+    r.advance(2)
+    check(r.shown() and r.card():IsShown(),"UIParent shown: shown at the next poll")
+end
+
+-- A reminder due across a zone waits for LOADING_SCREEN_DISABLED, not the entry.
+do
+    local r=login()
+    r.enter(); r.change()
+    r.leave()
+    r.advance(45*MIN)
+    r.s:event("PLAYER_ENTERING_WORLD")
+    r.advance(4)
+    check(not r.shown(),"entered, loading screen still up: not shown")
+    r.s:event("LOADING_SCREEN_DISABLED")
+    check(r.shown(),"shown when the loading screen ends")
+    local f=login{env=function(e)
+        local create=e.CreateFrame
+        e.CreateFrame=function(...)
+            local n=create(...)
+            local register=n.RegisterEvent
+            n.RegisterEvent=function(self,event)
+                if event=="LOADING_SCREEN_DISABLED" then error("cannot register") end
+                return register(self,event)
+            end
+            return n
+        end
+    end}
+    f.s:event("PLAYER_ENTERING_WORLD"); f.change()
+    f.leave()
+    f.advance(45*MIN)
+    f.s:event("PLAYER_ENTERING_WORLD")
+    check(f.shown(),"event not registered: the entry releases it")
+end
+
+-- LOADING_SCREEN_DISABLED registered but never fires: the entry releases the reminder after 10 s.
+do
+    local r=login()
+    r.enter(); r.change()
+    r.leave()
+    r.advance(45*MIN)
+    r.s:event("PLAYER_ENTERING_WORLD")
+    r.advance(9)
+    check(not r.shown(),"held during the fallback")
+    r.advance(1.5)
+    check(r.shown(),"shown after the fallback")
+    -- Off the 2 s poll phase: the fallback itself shows it at 10 s, not the next poll.
+    local o=login()
+    o.enter(); o.change()
+    o.leave()
+    o.advance(45*MIN+1)
+    o.s:event("PLAYER_ENTERING_WORLD")
+    o.advance(10)
+    check(o.shown(),"shown at the end of the fallback")
+    -- The event inside the window shows it at the event, once.
+    local s=login()
+    s.enter(); s.change()
+    s.leave()
+    s.advance(45*MIN)
+    s.s:event("PLAYER_ENTERING_WORLD")
+    s.advance(5)
+    s.s:event("LOADING_SCREEN_DISABLED")
+    check(s.shown(),"shown at the event")
+    s.advance(15)
+    check(not s.shown(),"hidden after its 15 s")
+    s.advance(10)
+    check(not s.shown(),"the fallback does not show it a second time")
+    -- Leaving during the wait stays away.
+    local l=login()
+    l.enter(); l.change()
+    l.leave()
+    l.advance(45*MIN)
+    l.s:event("PLAYER_ENTERING_WORLD")
+    l.advance(5)
+    l.leave()
+    l.advance(8)
+    check(not l.shown(),"leaving during the fallback: still away")
+end
+
+-- After Show every label is cleared and set again (the client skips unchanged text and lays nothing out on a frame never shown).
+do
+    local r=login()
+    r.enter(); r.change()
+    r.advance(45*MIN)
+    check(r.shown(),"first show")
+    r.advance(15)
+    local card,log=r.card(),{}
+    local function wrap(node,name,tag)
+        local orig=node[name]
+        node[name]=function(self,v) log[#log+1]=tag..":"..tostring(v); return orig(self,v) end
+    end
+    wrap(card,"Show","Show")
+    for _,key in ipairs({"title","rule"}) do wrap(card[key],"SetText",key) end
+    r.advance(45*MIN-10)
+    check(r.shown(),"second show")
+    local function at(entry,from) for i=from or 1,#log do if log[i]==entry then return i end end end
+    local show=at("Show:nil")
+    check(show~=nil,"the card is shown")
+    for _,key in ipairs({"title","rule"}) do
+        local clear=at(key..":",show)
+        check(clear~=nil and at(key..":"..card[key]:GetText(),clear)~=nil,key.." is cleared then set again after Show")
+    end
+end
+
 print(string.format("RESULT save-reminder %d passed 0 failed",T.count))

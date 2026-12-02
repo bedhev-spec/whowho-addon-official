@@ -595,11 +595,7 @@ do
     y.s:event("PLAYER_LEAVING_WORLD")
     y.advance(5)
     y.enter()
-    check(y.title()==nil and y.announced(BANNER)==false and y.live()==1,"entered mid-gap: still waiting on the gap timer")
-    y.advance(17.9)
-    check(y.title()==nil,"nothing before the gap ends")
-    y.advance(.1)
-    check(y.title()=="False Alarm" and y.announces[BANNER]==1 and #y.sounds==2 and y.live()==1,"shown when the gap ends")
+    check(y.title()=="False Alarm" and y.announces[BANNER]==1 and #y.sounds==2 and y.live()==1,"entered mid-gap: the gap timer is dropped at the entry, shown once the loading screen ends")
 
     -- Combat that starts in the gap and is still on when it ends.
     local c=gapRig()
@@ -1566,6 +1562,76 @@ do
     q.report("testBanner"); q.report("testSound")
     q.enter()
     check(q.title()=="3 succès obtenus" and q.frame().hint:GetText()=="Voir l’onglet Succès.","French summary title and hint")
+end
+
+-- UIParent hidden (Alt+Z, cinematic): nothing shows, is announced or plays until it is visible again.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.advance(HOLD+31)
+    local before=#r.sounds
+    r.e.UIParent:Hide()
+    r.report("testBanner")
+    r.advance(5)
+    check(r.title()==nil and r.announced(BANNER)==false and #r.sounds==before,"UIParent hidden: not shown, not announced, no sound")
+    r.e.UIParent:Show()
+    r.advance(.5)
+    check(r.title()=="False Alarm" and r.announced(BANNER)==true and #r.sounds==before+1,"UIParent shown: shows once with one sound")
+    r.advance(HOLD)
+    check(r.title()==nil and #r.sounds==before+1,"and is not repeated")
+end
+
+-- A poll or settle timer live at the world entry does not show before LOADING_SCREEN_DISABLED.
+do
+    for _,kind in ipairs({"poll","settle"}) do
+        local r=login{prefs=seen()}
+        r.enter()
+        local before=#r.sounds
+        r.advance(HOLD+31)
+        if kind=="poll" then r.e.UIParent:Hide() end
+        r.report("testBanner")
+        if kind=="poll" then r.e.UIParent:Show() end
+        check(r.live()==1 and r.title()==nil,kind..": a timer is pending")
+        r.s:event("PLAYER_LEAVING_WORLD"); r.pew()
+        r.advance(2)
+        check(r.title()==nil and r.announced(BANNER)==false and r.live()==1,kind..": held across the entry, only the fallback runs")
+        r.s:event("LOADING_SCREEN_DISABLED")
+        r.advance(.5)
+        check(r.title()=="False Alarm" and r.announced(BANNER)==true and #r.sounds==before+1,kind..": shown once the loading screen ends")
+    end
+    -- The event cannot be registered: the entry itself releases the hold.
+    local r=login{prefs=seen(),env=function(e)
+        local create=e.CreateFrame
+        e.CreateFrame=function(...)
+            local f=create(...)
+            local register=f.RegisterEvent
+            f.RegisterEvent=function(self,event)
+                if event=="LOADING_SCREEN_DISABLED" then error("cannot register") end
+                return register(self,event)
+            end
+            return f
+        end
+    end}
+    r.pew()
+    r.advance(120+HOLD+31)
+    r.report("testBanner")
+    r.s:event("PLAYER_LEAVING_WORLD"); r.pew()
+    r.advance(1)
+    check(r.title()=="False Alarm","no event API: the entry releases a pending banner")
+end
+
+-- An entry without a leaving event (idle) still holds a new unlock until the loading screen ends.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.advance(HOLD+31)
+    r.pew()
+    r.report("testBanner")
+    r.advance(2)
+    check(r.title()==nil and r.announced(BANNER)==false,"entry without leaving: held until the loading screen ends")
+    r.s:event("LOADING_SCREEN_DISABLED")
+    r.advance(1)
+    check(r.title()=="False Alarm" and r.announced(BANNER)==true,"shown at LOADING_SCREEN_DISABLED")
 end
 
 print(string.format("RESULT achievement-banner %d passed 0 failed",count))
