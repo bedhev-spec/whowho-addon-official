@@ -226,7 +226,7 @@ function P.Init()
     -- Apart: a failing install must not skip listen, nor the reverse.
     pcall(function() P.AchievementBanner.install() end)
     pcall(function() P.SaveReminder.install() end)
-    local listenOk,listenErr=pcall(function() P.Achievements.listen(P.AchievementBanner.enqueue) end)
+    local listenOk,listenErr=pcall(function() P.AchievementBanner.listen(P.Achievements.listen) end)
     if not listenOk then pcall(function() P.Achievements.fail("listen",listenErr) end) end
 end
 function P.Toggle()

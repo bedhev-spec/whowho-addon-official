@@ -1,5 +1,5 @@
 -- Achievement unlock banner: one session queue, one banner at a time, fixed at 90 % opacity; a left click opens the Achievements page.
--- Holds for 2 minutes after the first loading screen of a login or reload, while the world loads, in combat, behind the new-look notice, the save reminder and a Blacklist alert or its test banner.
+-- Holds the login catch-up (not live unlocks) for 2 minutes after the first loading screen of a login or reload; everything waits while the world loads, in combat, behind the new-look notice, the save reminder and a Blacklist alert or its test banner.
 local P=WhowhoPreview
 local C=P.colors
 local AB={}
@@ -21,9 +21,10 @@ local summaryLeft,summaryTextWidth,summaryHeight=138,238,94
 local pending,shown,frame,events={}
 local soundDone,broken,regen={},false,true
 -- busy: settling, showing, in the gap or holding; waiting: holding for a trigger; away: loading screen (true until the first entry).
--- grace: the login hold, started once per session; its timer is the only one alive while it lasts.
+-- grace: the login hold, started once per session, on its own timer; it holds only the catch-up (early) ids.
+-- early: catch-up ids (boot replay while the engine's listen runs, or queued before the grace starts); a live unlock is never held by the grace.
 local busy,waiting,away,generation,timer=false,false,true,0,nil
-local grace,graceStarted=false,false
+local grace,graceStarted,early,booting=false,false,{},false
 -- fallbackSeconds: wait for LOADING_SCREEN_DISABLED after an entry before assuming the screen is gone; armed: that wait runs; lsd: the event registered.
 local fallbackSeconds,armed,lsd=10,false,false
 local pump,resume
@@ -229,11 +230,17 @@ local function display(ids)
     return true
 end
 
--- Once per session: hold everything for graceSeconds. Without a timer there is no hold.
+-- Once per session: hold the catch-up ids for graceSeconds. Without a timer there is no hold.
+-- Its own timer: a live banner in the grace uses the shared one. At its end a fallback wait (armed) or a busy slot pumps on its own.
 local function startGrace()
     if graceStarted then return end
     graceStarted=true
-    grace=schedule(graceSeconds,function() grace=false; resume() end)
+    local newTimer=P.manual.nativeRead.member(C_Timer,"NewTimer")
+    grace=type(newTimer)=="function" and (pcall(newTimer,graceSeconds,function()
+        grace=false
+        if armed then return end
+        if waiting then resume() elseif not busy then pump() end
+    end)) or false
 end
 
 -- The loading screen is gone: the first time starts the login grace, later ones release the loading hold.
@@ -241,13 +248,12 @@ local function ready()
     armed=false
     away=false
     startGrace()
-    if grace then return end
     if waiting then resume() else pump() end
 end
 
 -- "event": a game event resumes; "poll": another banner or the notice has no event, so a timer rechecks.
 local function blocked()
-    if away or grace then return "event" end
+    if away then return "event" end
     -- UIParent hidden (Alt+Z, cinematic): a banner shown now is lost unseen.
     if P.manual.nativeRead.read(UIParent.IsVisible,UIParent)~=true then return "poll" end
     if P.manual.nativeRead.read(InCombatLockdown)~=false then return regen and "event" or "poll" end
@@ -256,11 +262,18 @@ local function blocked()
 end
 
 -- A slot opens: one pending achievement is a single banner, two or more make one summary.
+-- In the grace the catch-up ids stay queued (its timer pumps them) and only live unlocks show.
 function pump()
     if busy then return end
-    local ids={}
-    for _,id in ipairs(pending) do if P.AchievementCatalog.byId[id] then ids[#ids+1]=id end end
-    pending=ids
+    local kept,ids,held={},{},{}
+    for _,id in ipairs(pending) do
+        if P.AchievementCatalog.byId[id] then
+            kept[#kept+1]=id
+            local list=grace and early[id] and held or ids
+            list[#list+1]=id
+        end
+    end
+    pending=kept
     if not ids[1] then return end
     local kind=blocked()
     if kind then
@@ -268,8 +281,10 @@ function pump()
         busy,waiting=true,true
         return
     end
-    pending={}
-    if not display(ids) then pending=ids end
+    pending=held
+    if not display(ids) then
+        for i=#ids,1,-1 do table.insert(pending,1,ids[i]) end
+    end
 end
 
 function resume()
@@ -281,14 +296,24 @@ end
 -- The engine listener: only queues. A free slot settles first, so unlocks of one report become one banner.
 function AB.enqueue(id)
     if type(id)~="string" or not P.AchievementCatalog.byId[id] then return end
+    -- Catch-up: the boot replay, or anything found before the loading screen ends (the load itself, not a player action).
+    if booting or not graceStarted then early[id]=true end
     for _,queued in ipairs(pending) do if queued==id then return end end
     pending[#pending+1]=id
-    if not busy and not blocked() and schedule(settleSeconds,resume) then busy=true; return end
+    if not busy and not (grace and early[id]) and not blocked() and schedule(settleSeconds,resume) then busy=true; return end
     pump()
 end
 
--- True while a banner is settling, showing, in its gap or holding; the save reminder waits for it.
-function AB.active() return busy end
+-- Boot: the ids the engine replays while its listen runs (saved unannounced ones and the boot sweep) are catch-up.
+function AB.listen(listen)
+    booting=true
+    local ok,err=pcall(listen,AB.enqueue)
+    booting=false
+    if not ok then error(err,0) end
+end
+
+-- True while a banner is settling, showing, in its gap or holding, or catch-up waits for the grace; the save reminder waits for it.
+function AB.active() return busy or grace and pending[1]~=nil end
 
 -- A Blacklist alert took the stage: pull the banner back to the queue front until it is gone.
 function AB.interrupt()
@@ -318,8 +343,8 @@ function AB.install()
         end
         if event=="PLAYER_ENTERING_WORLD" then
             if armed then return end
-            -- A banner on screen keeps its timer: there the entry alone releases the hold. The login grace is never cancelled.
-            if lsd and not shown and not grace then
+            -- A banner on screen keeps its timer: there the entry alone releases the hold. The login grace runs on its own timer.
+            if lsd and not shown then
                 -- A poll, settle or gap timer would show at the entry: drop it, keep the ids, and let ready() resume.
                 if timer then cancel(); busy,waiting=true,true end
                 armed,away=true,true
@@ -329,8 +354,8 @@ function AB.install()
             ready()
             return
         end
-        -- The grace and fallback timers end their own holds; a resume now would cancel them.
-        if grace or armed then return end
+        -- The fallback timer ends its own hold; a resume now would cancel it.
+        if armed then return end
         if waiting then resume() else pump() end
     end)
     for _,event in ipairs({"PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","LOADING_SCREEN_DISABLED","PLAYER_REGEN_ENABLED"}) do

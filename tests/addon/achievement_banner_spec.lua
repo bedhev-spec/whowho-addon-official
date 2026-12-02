@@ -231,20 +231,23 @@ do
     check(r.title()=="Thanks for Sticking Around","shown at the end of the grace, without waiting for a loading screen")
 end
 
--- Login grace: 2 minutes from the first entry hold everything; the queue then shows as one banner or summary.
+-- Login grace: 2 minutes from the first entry hold the catch-up of the boot pass; a live unlock in it still shows.
 do
     local r=login{prefs=seen()}
     r.enterRaw()
     check(r.title()==nil and r.announced(THANKS)==false and r.live()==1,"entered: held behind one grace timer")
     r.advance(60)
     r.report("testBanner")
-    check(r.title()==nil and r.live()==1,"an unlock in the grace queues without a second timer")
+    check(r.title()==nil and r.live()==2,"a live unlock in the grace settles beside the grace timer")
+    r.advance(1)
+    check(r.title()=="False Alarm" and r.announced(BANNER)==true and r.announced(THANKS)==false and #r.sounds==1,"the live unlock shows alone; the catch-up stays held")
+    r.advance(HOLD+30)
     -- Zoning in the grace neither ends nor restarts it.
     r.s:event("PLAYER_LEAVING_WORLD"); r.enterRaw()
-    r.advance(59.9)
-    check(r.title()==nil and r.announced(THANKS)==false and r.announced(BANNER)==false and #r.sounds==0,"nothing at 119.9 s")
+    r.advance(59.9-HOLD-30-1)
+    check(r.title()==nil and r.announced(THANKS)==false and #r.sounds==1,"catch-up still held at 119.9 s")
     r.advance(.1)
-    check(r.title()=="2 achievements earned" and r.announced(THANKS)==true and r.announced(BANNER)==true and #r.sounds==1,"one summary at 120 s")
+    check(r.title()=="Thanks for Sticking Around" and r.announced(THANKS)==true and #r.sounds==2,"the catch-up shows at 120 s")
     r.advance(HOLD)
     check(r.title()==nil,"hidden after the hold")
     -- After the grace: zoning does not re-arm it, an unlock settles for 1 s.
@@ -255,6 +258,30 @@ do
     check(r.title()==nil and r.live()==1,"the unlock settles")
     r.advance(1)
     check(r.title()=="Is This Thing On?","shown 1 s after the unlock")
+end
+
+-- Live unlocks in the grace (a Settings tab, an encounter) alert once each, while the boot catch-up stays quiet until the grace ends.
+do
+    local DOC,AGAIN,TRUE="whowho.whats-up-doc","blacklist.not-you-again","whowho.true-colors"
+    -- Catch-up: Thanks (saved unannounced) and True Colors (found by the boot sweep: a non-default palette).
+    local r=login{prefs=seen{interfaceColor="umber"}}
+    r.enterRaw()
+    r.advance(10)
+    check(r.title()==nil and r.announced(THANKS)==false and r.announced(TRUE)==false and #r.sounds==0,"boot catch-up is held in the grace")
+    r.p.Toggle(); r.p.Shell.nav.settings:Click(); r.p.Shell.settingsTabs.changelog:Click()
+    check(r.announced(DOC)==false,"the Change log unlock is earned")
+    r.advance(1)
+    check(r.title()=="What's Up, Doc?" and r.announced(DOC)==true and #r.sounds==1,"a Settings unlock in the grace shows at once, alone")
+    r.advance(HOLD+30)
+    r.p.Achievements.report({kind="encounter",region=3,again=true})
+    r.advance(1)
+    check(r.title()=="Not You Again!" and r.announced(AGAIN)==true and #r.sounds==2,"an encounter unlock in the grace shows too")
+    r.advance(HOLD+30)
+    check(r.title()==nil and r.announced(THANKS)==false and r.announced(TRUE)==false,"the catch-up still waits for the grace")
+    r.advance(120-10-2*(1+HOLD+30))
+    check(r.title()=="2 achievements earned" and r.announced(THANKS)==true and r.announced(TRUE)==true and #r.sounds==3,"the catch-up shows as one summary when the grace ends")
+    r.advance(HOLD+40)
+    check(r.title()==nil and r.live()==0 and #r.sounds==3,"nothing repeats")
 end
 
 -- The grace counts from the end of the loading screen (LOADING_SCREEN_DISABLED), not from the entry.
