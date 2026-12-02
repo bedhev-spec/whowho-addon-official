@@ -1445,7 +1445,7 @@ do
         S.Open=o and o.open or function() r.opened=r.opened+1 end
         S.RefreshAchievements=function() end
         S.SetSection=function(section) r.sections[#r.sections+1]=section end
-        r.click=function(button) r.frame().scripts.OnMouseUp(r.frame(),button or "LeftButton") end
+        r.click=function(button) r.frame().pointerOver=true; r.frame().scripts.OnMouseUp(r.frame(),button or "LeftButton") end
         return r
     end
     local r=rig{prefs=seen()}
@@ -1484,6 +1484,7 @@ do
     S.SetSection=function(section) sections[#sections+1]=section end
     check(q.title()=="3 achievements earned","summary on screen")
     q.combat=true
+    q.frame().pointerOver=true
     q.frame().scripts.OnMouseUp(q.frame(),"LeftButton")
     check(S.window and S.window:IsShown() and sections[1]=="achievements","summary click opens the real window in combat, from closed")
     check(q.title()==nil and q.announced(BANNER)==true,"summary ended, still announced")
@@ -1493,24 +1494,64 @@ do
     q.report("palette")
     q.advance(1.5)
     check(q.title()=="True Colors" and w:IsShown(),"a later banner shows over the open window")
+    q.frame().pointerOver=true
     q.frame().scripts.OnMouseUp(q.frame(),"LeftButton")
     check(w:IsShown() and #sections==2,"click with the window already open keeps it open")
 
     local n=login{prefs=seen()}
     n.enter()
     local S2=n.p.Shell
-    S2.Open=function() end; S2.RefreshAchievements=nil; S2.SetSection=function() error("no page") end
+    local noPage=0
+    S2.Open=function() end; S2.RefreshAchievements=nil; S2.SetSection=function() noPage=noPage+1 end
+    n.frame().pointerOver=true
     n.frame().scripts.OnMouseUp(n.frame(),"LeftButton")
-    check(n.title()==nil,"no Achievements page: the window just opens, banner ends")
+    check(n.title()==nil and noPage==0,"no Achievements page: the window just opens, no section set, banner ends")
+    local t=login{prefs=seen()}
+    t.enter()
+    local S3,opens=t.p.Shell,0
+    S3.Open=function() opens=opens+1 end; S3.RefreshAchievements=function() end; S3.SetSection=function() error("section broke") end
+    t.frame().pointerOver=true
+    t.frame().scripts.OnMouseUp(t.frame(),"LeftButton")
+    check(t.title()==nil and opens==1,"a throwing SetSection still ends the banner, window open")
+    -- The banner is over before the window opens: an interrupt raised by Open finds nothing to pull back.
+    local e=login{prefs=seen()}
+    e.enter()
+    local ef,hiddenAtOpen=e.frame()
+    e.p.Shell.Open=function() hiddenAtOpen=not ef:IsShown(); e.p.AchievementBanner.interrupt() end
+    e.p.Shell.RefreshAchievements=function() end; e.p.Shell.SetSection=function() end
+    ef.pointerOver=true
+    ef.scripts.OnMouseUp(ef,"LeftButton")
+    check(hiddenAtOpen==true and e.title()==nil,"the banner is gone before Open runs; a re-entrant interrupt re-shows nothing")
+    -- Release off the banner (dragged away): nothing happens, the banner stays.
+    local d=login{prefs=seen()}
+    d.enter()
+    local dOpens=0
+    d.p.Shell.Open=function() dOpens=dOpens+1 end
+    d.frame().pointerOver=false
+    d.frame().scripts.OnMouseUp(d.frame(),"LeftButton")
+    check(dOpens==0 and d.title()~=nil,"a release off the banner does nothing")
+    -- An unreadable hover (IsMouseOver throws or returns nil) counts as not over the banner.
+    for _,reader in ipairs({function() error("hover broke") end,function() return nil end}) do
+        local u=login{prefs=seen()}
+        u.enter()
+        local uOpens=0
+        u.p.Shell.Open=function() uOpens=uOpens+1 end
+        local uf=u.frame()
+        uf.IsMouseOver=reader
+        uf.scripts.OnMouseUp(uf,"LeftButton")
+        check(uOpens==0 and u.title()~=nil and uf:IsShown(),"an unreadable hover leaves the banner shown and the window closed")
+    end
     local m=login{prefs=seen()}
     m.enter()
     m.p.Shell.Open=function() error("open failed") end
     m.p.Shell.RefreshAchievements=function() end; m.p.Shell.SetSection=function() error("no") end
+    m.frame().pointerOver=true
     m.frame().scripts.OnMouseUp(m.frame(),"LeftButton")
     check(m.title()==nil,"a failing open still ends the banner")
     local k=login{prefs=seen()}
     k.enter()
     k.p.Shell=nil
+    k.frame().pointerOver=true
     k.frame().scripts.OnMouseUp(k.frame(),"LeftButton")
     check(k.title()==nil,"no shell: nothing breaks, banner ends")
 end
