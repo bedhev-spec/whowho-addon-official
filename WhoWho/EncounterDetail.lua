@@ -28,10 +28,13 @@ end
 function D.Create(pane,copyRecord)
     local panel=CreateFrame("Frame",nil,pane)
     P.Paint(panel,C.raised)
+    local paneEdge=P.PaneEdge(panel,"LEFT")
+    local prompt=label(panel,"Select an encounter to see details","body",C.muted)
+    prompt:SetWordWrap(true); prompt:SetJustifyV("TOP")
+    prompt:SetPoint("TOPLEFT",25,-23) -- as the Friends prompt: its first line centres on the page title
     local view=CreateFrame("ScrollFrame",nil,panel)
     local content=CreateFrame("Frame",nil,view)
     view:SetScrollChild(content)
-    view:SetPoint("TOPLEFT",18,-18)
     view:SetScript("OnMouseWheel",function(self,delta)
         self:SetVerticalScroll(math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-delta*32)))
     end)
@@ -50,7 +53,7 @@ function D.Create(pane,copyRecord)
     end
     local copy=P.CopyNameButton(content,L("Copy name"),copyRecord,copySize,copyIcon)
     P.Tooltip(copy,L("Copy name"))
-    local bound,paintedGroup,paintedKey
+    local bound,paintedGroup,paintedKey,docked
     local function place(field,x,y,w)
         field:ClearAllPoints(); field:SetPoint("TOPLEFT",x,-y)
         field:SetWidth(w); field:SetWordWrap(true); field:SetNonSpaceWrap(true)
@@ -59,17 +62,28 @@ function D.Create(pane,copyRecord)
         field:SetHeight(h)
         return y+h
     end
-    function panel:Arrange(x,y,w,h)
-        paintedGroup=nil
+    -- docked: the full-height side pane with the Friends detail margins; otherwise the stacked card.
+    function panel:Arrange(x,y,w,h,dock)
+        paintedGroup,docked=nil,dock
+        prompt:SetWidth(w-50)
         self:ClearAllPoints(); self:SetPoint("TOPLEFT",x,-y); self:SetSize(w,h)
-        view:SetSize(w-36,math.max(1,h-70))
+        paneEdge:SetShown(docked)
+        local pad,top,bottom=docked and 25 or 18,docked and 20 or 18,docked and 68 or 52
+        view:ClearAllPoints(); view:SetPoint("TOPLEFT",pad,-top)
+        view:SetSize(w-2*pad,math.max(1,h-top-bottom))
+    end
+    -- The no-selection prompt: the pane says why there is nothing to select when the tab has no encounters.
+    function panel:SetPrompt(text)
+        prompt:SetText(L(text))
     end
     function panel:SetNameColor(r,g,b,a)
         name:SetTextColor(r,g,b,a)
     end
     -- reasons: saved reason labels (empty when none resolve); className is nil when the class is unknown.
     function panel:Display(group,reasons,affiliation,className)
-        self:SetShown(group~=nil)
+        -- Docked, the empty pane stays with its prompt; the stacked card hides.
+        self:SetShown(group~=nil or docked==true)
+        prompt:SetShown(group==nil); view:SetShown(group~=nil)
         if not group then
             bound,paintedGroup=nil,nil
             return
