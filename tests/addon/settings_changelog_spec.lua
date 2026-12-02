@@ -57,7 +57,8 @@ local CAPTION={enUS="Change log",frFR="Nouveautés"}
 for _,locale in ipairs({"enUS","frFR"}) do
     for _,mode in ipairs(MODES) do
         local name,viewport,sideWidth=unpack(mode)
-        local p,s,S=boot(viewport,locale)
+        -- A fixed short log: the layout must not depend on the shipped text, which grows every release.
+        local p,s,S=boot(viewport,locale,many(1))
         local tag=name.." "..viewport[1].." "..locale..": "
         local C,M=p.colors,p.Changelog
         local pane,tab=S.settings,S.settingsTabs.changelog
@@ -99,7 +100,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(vx==x+13 and vy==y+7 and vh==h-14 and vx+vw<x+w,tag.."the text sits inside the note insets")
         check(view.SetClipsChildrenArgs[1]==true,tag.."the view clips its text")
 
-        -- Content: the shipped entry in the client language, as read-only text.
+        -- Content: the entry in the client language, as read-only text.
         local body=field(pane,"- "..table.concat(locale=="frFR" and M.entries[1].fr or M.entries[1].en,"\n- "))
         check(body and body:GetParent()==content and same(body.textColor,C.body),tag.."the lines use the note text colour")
         check(heading:GetWidth()==w-26 and body:GetWidth()==w-26,tag.."text width without a bar")
