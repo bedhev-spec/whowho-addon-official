@@ -376,4 +376,73 @@ do
     check(r.shown(),"already in the world: shown without a loading screen event")
 end
 
+-- UIParent hidden (Alt+Z, cinematic): a due reminder waits for it.
+do
+    local r=login()
+    r.enter(); r.change()
+    r.e.UIParent:Hide()
+    r.advance(45*MIN)
+    check(not r.shown() and not (r.card() and r.card():IsShown()),"UIParent hidden: not shown")
+    r.advance(10)
+    check(not r.shown(),"still held")
+    r.e.UIParent:Show()
+    r.advance(2)
+    check(r.shown() and r.card():IsShown(),"UIParent shown: shown at the next poll")
+end
+
+-- A reminder due across a zone waits for LOADING_SCREEN_DISABLED, not the entry.
+do
+    local r=login()
+    r.enter(); r.change()
+    r.leave()
+    r.advance(45*MIN)
+    r.s:event("PLAYER_ENTERING_WORLD")
+    r.advance(4)
+    check(not r.shown(),"entered, loading screen still up: not shown")
+    r.s:event("LOADING_SCREEN_DISABLED")
+    check(r.shown(),"shown when the loading screen ends")
+    local f=login{env=function(e)
+        local create=e.CreateFrame
+        e.CreateFrame=function(...)
+            local n=create(...)
+            local register=n.RegisterEvent
+            n.RegisterEvent=function(self,event)
+                if event=="LOADING_SCREEN_DISABLED" then error("cannot register") end
+                return register(self,event)
+            end
+            return n
+        end
+    end}
+    f.s:event("PLAYER_ENTERING_WORLD"); f.change()
+    f.leave()
+    f.advance(45*MIN)
+    f.s:event("PLAYER_ENTERING_WORLD")
+    check(f.shown(),"event not registered: the entry releases it")
+end
+
+-- After Show every label is cleared and set again (the client skips unchanged text and lays nothing out on a frame never shown).
+do
+    local r=login()
+    r.enter(); r.change()
+    r.advance(45*MIN)
+    check(r.shown(),"first show")
+    r.advance(15)
+    local card,log=r.card(),{}
+    local function wrap(node,name,tag)
+        local orig=node[name]
+        node[name]=function(self,v) log[#log+1]=tag..":"..tostring(v); return orig(self,v) end
+    end
+    wrap(card,"Show","Show")
+    for _,key in ipairs({"title","rule"}) do wrap(card[key],"SetText",key) end
+    r.advance(45*MIN-10)
+    check(r.shown(),"second show")
+    local function at(entry,from) for i=from or 1,#log do if log[i]==entry then return i end end end
+    local show=at("Show:nil")
+    check(show~=nil,"the card is shown")
+    for _,key in ipairs({"title","rule"}) do
+        local clear=at(key..":",show)
+        check(clear~=nil and at(key..":"..card[key]:GetText(),clear)~=nil,key.." is cleared then set again after Show")
+    end
+end
+
 print(string.format("RESULT save-reminder %d passed 0 failed",T.count))

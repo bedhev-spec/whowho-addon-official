@@ -248,6 +248,8 @@ end
 -- "event": a game event resumes; "poll": another banner or the notice has no event, so a timer rechecks.
 local function blocked()
     if away or grace then return "event" end
+    -- UIParent hidden (Alt+Z, cinematic): a banner shown now is lost unseen.
+    if P.manual.nativeRead.read(UIParent.IsVisible,UIParent)~=true then return "poll" end
     if P.manual.nativeRead.read(InCombatLockdown)~=false then return regen and "event" or "poll" end
     local B,S=P.BlacklistBanner,P.SaveReminder
     if P.NewLookNotice.waiting() or B.liveShown() or B.testShown() or S and S.shown() then return "poll" end
@@ -316,8 +318,10 @@ function AB.install()
         end
         if event=="PLAYER_ENTERING_WORLD" then
             if armed then return end
-            -- A live timer (a banner on screen) is not shared: there the entry alone releases the hold.
-            if lsd and not timer then
+            -- A banner on screen keeps its timer: there the entry alone releases the hold. The login grace is never cancelled.
+            if lsd and not shown and not grace then
+                -- A poll, settle or gap timer would show at the entry: drop it, keep the ids, and let ready() resume.
+                if timer then cancel(); busy,waiting=true,true end
                 armed=true
                 if schedule(fallbackSeconds,ready) then return end
                 armed=false
