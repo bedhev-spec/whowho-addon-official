@@ -126,8 +126,15 @@ for _,french in ipairs({false,true}) do
     check(card:IsVisible() and not prompt() and scroll:IsVisible() and c.field("Aria Stone") and c.button(c.p.L("View Blacklist entry")):IsVisible(),
         tag.." a selection fills the pane")
     c.button(c.p.L("Earlier")):Click()
-    check(card:IsVisible() and prompt() and not scroll:IsShown() and not c.button(c.p.L("View Blacklist entry")):IsVisible(),
-        tag.." clearing the selection returns to the prompt")
+    local none=c.p.L("No earlier encounters.")
+    check(card:IsVisible() and not prompt() and T.visibleField(card,function(t) return t==none end) and not scroll:IsShown()
+        and not c.button(c.p.L("View Blacklist entry")):IsVisible(),tag.." an empty tab says there are no encounters in it")
+    c.button(c.p.L("Recent")):Click()
+    none=c.p.L("No recent encounters.")
+    check(T.visibleField(card,function(t) return t==none end),tag.." the empty detail names the tab, here Recent")
+    c.button(c.p.L("Last hour")):Click()
+    check(card:IsVisible() and prompt() and not T.visibleField(card,function(t) return t==none end) and not scroll:IsShown(),
+        tag.." a tab with encounters but no selection returns to the prompt")
     c.e.UIParent:SetSize(724,800)
     F.Layout()
     check(not card:IsVisible() and not prompt(),tag.." a compact shell hides the empty detail")

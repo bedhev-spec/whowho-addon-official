@@ -72,6 +72,10 @@ function D.Create(pane,copyRecord)
         view:ClearAllPoints(); view:SetPoint("TOPLEFT",pad,-top)
         view:SetSize(w-2*pad,math.max(1,h-top-bottom))
     end
+    -- The no-selection prompt: the pane says why there is nothing to select when the tab has no encounters.
+    function panel:SetPrompt(text)
+        prompt:SetText(L(text))
+    end
     function panel:SetNameColor(r,g,b,a)
         name:SetTextColor(r,g,b,a)
     end

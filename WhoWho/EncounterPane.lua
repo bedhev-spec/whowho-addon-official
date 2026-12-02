@@ -334,6 +334,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
             or (current==3 and not lastTime and "No completed encounters.")
             or tabEmpty[current]
         empty:SetText(L(emptyText))
+        detail:SetPrompt(#tab.entries==0 and emptyText or "Select an encounter to see details")
         empty:SetShown(#tab.entries==0)
         header:SetShown(visible>0 and not stacked)
         local priorColorPass=colorPass
