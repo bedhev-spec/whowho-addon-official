@@ -138,7 +138,7 @@ do
         local first=next(names)
         check(first==name and next(names,first)==nil,
             "manual save and delete churn keeps only the unexpired deadline")
-        s.advance(180)
+        s.advance(90)
     end
     check(#A.records==0 and not s.observer:GetScript("OnUpdate"),
         "manual cooldown pruning needs no sightings or idle observer updates")
@@ -173,11 +173,11 @@ do
     local live=e.WhowhoBlacklistLiveBanner
     check(shown(live) and live.character:GetText()=="Other Person","new-entry cooldown is per character")
     s:set("target",nil,nil,true)
-    s:tick(100)
+    s:tick(50)
     saved=assert(A.save(saved,"blacklist",saved.fullName,"edited note",nil,{"other"}))
-    s:tick(79.75)
+    s:tick(39.75)
     s:set("target","New Person","new",true)
-    check(not shown(live),"the new entry stays quiet just before three minutes")
+    check(not shown(live),"the new entry stays quiet just before 90 seconds")
     s:tick(.25)
     check(shown(live) and live.character:GetText()=="New Person",
         "the new-entry cooldown ending alerts for a player still in view")
@@ -191,7 +191,7 @@ do
     local p,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
     local friend=s:add("Former Friend","former",nil,"friend")
     assert(A.save(friend,"blacklist",friend.fullName,"",nil,{"other"},true))
-    s.advance(180)
+    s.advance(90)
     s:set("target",friend.fullName,friend.guid,true)
     check(shown(e.WhowhoBlacklistLiveBanner),"a fresh encounter is eligible at the exact new-entry deadline")
 end
@@ -240,7 +240,7 @@ do
     local live=e.WhowhoBlacklistLiveBanner
     check(not shown(live),"a readable save before a sighting leaves the earlier untimed deadline deferred")
     s:set("target",nil,nil,true)
-    s:tick(170)
+    s:tick(80)
     s:set("target","New Person","new",true)
     check(not shown(live),"the deferred deadline lasts the full new-entry window once the native clock is readable")
     s:set("target",nil,nil,true)
