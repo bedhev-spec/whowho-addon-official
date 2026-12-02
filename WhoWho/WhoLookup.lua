@@ -83,6 +83,11 @@ local function repaint()
     P.Shell.RefreshFriends()
 end
 
+-- Tells the footer its held Who text is done; attempt is nil when the entry is gone.
+local function settled(id, attempt)
+    pcall(P.Shell.WhoSettled, {id=id}, attempt)
+end
+
 local function ownsSubject(work)
     local subject = work.subject
     if work.blacklist then return subject and blacklistRecord(subject) ~= nil end
@@ -137,7 +142,7 @@ local function finish(work, message, accept, validNoMatch)
         if blacklistWork == work then blacklistWork = nil end
         return
     end
-    if not ownsSubject(work) then return end
+    if not ownsSubject(work) then settled(work.id); return end
     local subject = work.subject
     local row
     if accept and work.row and context(subject.region) then
@@ -148,12 +153,13 @@ local function finish(work, message, accept, validNoMatch)
         end
     end
     if row and not context(subject.region) then row = nil end
-    if not ownsSubject(work) then return end
+    if not ownsSubject(work) then settled(work.id); return end
     if row then A.noteOnline(subject.id, subject.region, subject.fullName, subject.guid, row.at) end
     reports[subject.id] = row
     work.attempt.message = row and "Exact Who result found." or message
     work.attempt.observed = row ~= nil
     work.attempt.warning = not row and not validNoMatch
+    settled(work.id, work.attempt)
     repaint()
 end
 
@@ -364,7 +370,7 @@ function lookup.request(subject)
     if subject.membership ~= "friend" then return end
     local attempt = A.targetCheck.attempts[subject.id]
     if not attempt then return end
-    return request({subject=subject, attempt=attempt})
+    return request({subject=subject, id=subject.id, attempt=attempt})
 end
 
 function lookup.requestBlacklist(subject, notify)

@@ -244,10 +244,8 @@ do
         "selecting a saved entry uses its latest retained observation time and zone without a unit search")
     local _,_,fieldY=field:GetPoint()
     local _,_,notesY=S.detail.noteEdge:GetPoint()
-    local _,_,factionY=S.detail.factionLabel:GetPoint()
-    check(field.SetWordWrapArgs[1] and fieldY<notesY-S.detail.noteEdge:GetHeight()
-        and factionY<fieldY-field:GetStringHeight(),
-        "compact Blacklist positions Last seen between the note and faction without overlap")
+    check(field.SetWordWrapArgs[1] and -fieldY+field:GetStringHeight()<=-notesY,
+        "compact Blacklist positions Last seen above the note without overlap")
 
     e.GetRealZoneText=function() return "Ashenvale" end
     s.advance(22)

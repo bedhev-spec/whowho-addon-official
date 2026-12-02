@@ -39,7 +39,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
             local nameX=select(2,d.nameView:GetPoint())
             check(select(2,edit:GetPoint())==nameX,tag.." left-aligned with the name")
             -- 12 px under the meta line, 8 px above what follows.
-            local metaBottom=top(d.meta)+math.max(d.meta:GetStringHeight(),section=="friend" and d.role:GetStringHeight() or 0)
+            local stacked=section=="friend" and d.role.points[1][1]=="TOPLEFT" -- the role sits on its own line when it does not fit beside the meta
+            local metaBottom=top(d.meta)+(stacked and d.meta:GetStringHeight()+d.role:GetHeight() or math.max(d.meta:GetStringHeight(),section=="friend" and d.role:GetStringHeight() or 0))
             check(top(edit)==metaBottom+12,tag.." toolbar 12 px under the meta line, got "..(top(edit)-metaBottom))
             check(top(edit)+24+8<=top(d.rule1)-5,tag.." toolbar clears the rule by 8 px")
             if d.affiliation:IsShown() and section=="friend" then check(top(edit)+24+8<=top(d.affiliation),tag.." toolbar clears the affiliation") end
@@ -130,8 +131,8 @@ do -- rules: guild hides, draft and no store disable, clicks still work
         list=function() return entries end,peerCount=function() end,requestSync=function() end}
     S.nav.guildBlacklist:Click(); S.RefreshGuildBlacklist(); S.Select(S.filtered[1])
     check(S.selected and S.selected.membership=="guildBlacklist" and not S.editButton:IsShown() and not S.moveButton:IsShown(),"guild pages hide the toolbar")
-    -- With no toolbar the rule sits 6 px lower than the meta bottom, plus its own 5 px offset.
-    check(math.abs(-S.detail.rule1.points[1][3]-(-S.detail.meta.points[1][3]+S.detail.meta:GetStringHeight()+6+5))<1e-6,"guild page keeps a 6 px pad where the toolbar was")
+    -- No toolbar rule on Blacklist pages; the reasons caption keeps a 6 px pad where the toolbar was, plus the 4 px gap.
+    check(not S.detail.rule1:IsShown() and math.abs(-S.detail.reasonLabel.points[1][3]-(-S.detail.meta.points[1][3]+S.detail.meta:GetStringHeight()+6+4))<1e-6,"guild page keeps a 6 px pad where the toolbar was")
     S.nav.blacklist:Click()
     -- A friend saved outside the search keeps the notice, return button and rule where they were.
     S.nav.friend:Click(); S.searchBox:SetText("zzz")

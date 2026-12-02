@@ -11,7 +11,7 @@ P.colors = {
     selected=rgb("18292D"), friendSelected=rgb("23363A"), hover=rgb("2A3439"), pressed=rgb("121C20"),
     selectedHover=rgb("21383E"), selectedPressed=rgb("142226"),
     line=rgb("465055"), rowRule=rgb("343F44"), selectedRule=rgb("79BCC1"),
-    chipBorder=rgb("4A5559"), copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
+    copper=rgb("B08A68"), copperHover=rgb("C29A78"), copperPressed=rgb("A28062"),
     danger=rgb("8C3D36"), dangerHover=rgb("A84C43"), dangerPressed=rgb("6F302B"), dangerEdge=rgb("6E2F2A"), copperEdge=rgb("8E6C50"),
     secondary=rgb("263033"), secondaryHover=rgb("2E393D"), secondaryPressed=rgb("1E272A"), secondaryEdge=rgb("66777D"), secondaryText=rgb("E4E8E6"),
     noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), favorite=rgb("E2C79F"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
@@ -361,7 +361,7 @@ function P.PlaceLabel(parent,text,x,y,font,color)
     return label
 end
 function P.DisplayText(text) return (text:gsub("|","||")) end
-local glyphIndices={friends=0,blacklist=1,encounters=2,settings=3,search=4,filter=5,online=6,unknown=7,copy=14,trash=16,guildBlacklist=17,refreshAll=18,checkStatus=19,trophy=20,lock=21,chevronLeft=22,chevronUp=9,chevronDown=10,chevronRight=23}
+local glyphIndices={friends=0,blacklist=1,encounters=2,settings=3,search=4,filter=5,online=6,unknown=7,copy=14,trash=16,guildBlacklist=17,refreshAll=18,trophy=20,lock=21,chevronLeft=22,chevronUp=9,chevronDown=10,chevronRight=23}
 function P.Glyph(parent, name, size, color)
     local icon=parent:CreateTexture(nil,"ARTWORK")
     icon:SetSize(size,size); icon:SetTexture(P.media .. "LedgerGlyphs.tga")
@@ -559,19 +559,19 @@ function P.BorderedIconButton(parent,caption,box,glyph,iconSize,click)
     P.BindPalette(b,updateButton)
     return b
 end
--- Wrapping 18 px chips (caption on a bordered fill); Set lays labels out from x0,y and returns the bottom edge.
-local chipHeight,chipPad,chipGap=18,8,6
+-- Wrapping 20 px chips (caption on a bordered fill); Set lays labels out from x0,y and returns the bottom edge.
+local chipHeight,chipPad,chipGap=20,8,6
 function P.ChipFlow(parent)
     local pool,flow={},{}
     local function chip(index)
         if pool[index] then return pool[index] end
         local frame=CreateFrame("Frame",nil,parent)
         frame:SetHeight(chipHeight)
-        P.Paint(frame,C.chipBorder)
+        P.Paint(frame,C.controlBorder)
         local inner=frame:CreateTexture(nil,"BORDER")
         inner:SetPoint("TOPLEFT",1,-1); inner:SetPoint("BOTTOMRIGHT",-1,1)
-        P.SetPaletteFill(inner,C.raised)
-        frame.text=P.Label(frame,"","meta",C.muted)
+        P.SetPaletteFill(inner,C.hover)
+        frame.text=P.Label(frame,"","meta",C.body)
         frame.text:SetPoint("CENTER")
         frame.text:SetWordWrap(false)
         pool[index]=frame

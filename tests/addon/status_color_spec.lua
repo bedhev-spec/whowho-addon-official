@@ -123,7 +123,7 @@ do
     S.checkStatus:Click()
     local record=S.selected
     check(S.footer:GetText()~="You targeted them." and colored(S.footer,p.colors.muted),"a check that found nothing is muted: "..S.footer:GetText())
-    check(record.attemptWarning==true and S.detail.attempt:GetText()=="Not checked" and colored(S.detail.attempt,p.colors.body),
+    check(record.attemptWarning==true and S.detail.attempt:GetText()=="Not checked" and colored(S.detail.attempt,p.colors.text),
         "a check that found nothing is not amber in the detail")
     units.target={name="Ari North",guid="other"}
     S.checkStatus:Click()

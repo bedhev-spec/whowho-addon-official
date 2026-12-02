@@ -145,7 +145,7 @@ for _,french in ipairs({false,true}) do
     S.SetSection("blacklist")
     local row=S.rows[1]
     local record=row.record
-    local reasons=A.reasonText(row.record.reasonIds)
+    local reasons=A.reasonText(row.record.reasonIds," · ")
     check(row.note:GetText()==reasons and row.note:GetText()~="","a Personal row shows its reasons: "..row.note:GetText())
     check(row:GetHeight()==56 and not S.columnRole:IsShown() and not row.status:IsShown() and not row.role:IsShown(),
         tag.."a Personal row is two lines without Friends columns")
@@ -168,6 +168,140 @@ for _,french in ipairs({false,true}) do
     p.RosterRows.Bind(row,guild,"guildBlacklist",nil,true,nil,true)
     check(row.note:GetText()==reasons and row.deleteButton:IsShown() and not row.copyButton:IsShown() and not row.inviteButton:IsShown(),
         tag.."a Guild row shows reasons and Delete only")
+end
+-- Reasons in the sub-line: at most two, then "+N"; narrow rows cut the reasons, never "+N" or "Chat muted".
+local allIds={"griefing","sabotage","ninja_looting","camping","harassment","fraud","spam","other"}
+for _,french in ipairs({false,true}) do
+    local tag=french and "FR " or "EN "
+    local p,_,_,S,A=start({1280,800},french)
+    local R=p.RosterRows
+    local function label(i) return A.reasonLabel(allIds[i]) end
+    local function ids(n) local t={}; for i=1,n do t[i]=allIds[i] end; return t end
+    S.SetSection("blacklist")
+    local row=S.rows[1]
+    local muted=p.L("Chat muted")
+    -- Bind, then place at a given width the way Refresh does (Arrange sets the width between the two).
+    local function paint(reasonIds,section,isMuted,width)
+        R.Bind(row,{id=section=="guildBlacklist" and "guild:9" or "p:9",fullName="Vex Kin",reasonIds=reasonIds},
+            section,nil,true,nil,isMuted)
+        row.subWidth=width or 10000
+        R.PlaceSubLine(row)
+        return row.note:GetText()
+    end
+    local function line(n,section,isMuted,width) return paint(n>0 and ids(n) or nil,section,isMuted,width) end
+    local function widthOf(text) row.note:SetText(text); return row.note:GetUnboundedStringWidth() end
+    check(line(0,"blacklist",false)=="",tag.."no reasons: empty line")
+    check(line(0,"blacklist",true)==muted,tag.."no reasons, muted: only Chat muted")
+    check(line(1,"blacklist",false)==label(1),tag.."1 reason")
+    check(line(2,"blacklist",false)==label(1).." · "..label(2),tag.."2 reasons joined with a dot")
+    check(line(3,"blacklist",false)==label(1).." · "..label(2).." · +1",tag.."3 reasons: two then +1")
+    check(line(8,"blacklist",false)==label(1).." · "..label(2).." · +6",tag.."8 reasons: two then +6")
+    check(line(8,"blacklist",true)==label(1).." · "..label(2).." · +6 · "..muted,tag.."Personal muted keeps +N then Chat muted")
+    check(line(8,"guildBlacklist",true)==label(1).." · "..label(2).." · +6",tag.."Guild row: same format, never Chat muted")
+    -- Narrow: the reasons are cut with an ellipsis, "+6 · Chat muted" stays whole.
+    local full=label(1).." · "..label(2).." · +6 · "..muted
+    local fullWidth=widthOf(full)
+    local narrow=line(8,"blacklist",true,math.floor(fullWidth)-20)
+    check(narrow:find("… · +6 · "..muted,1,true) and narrow~=full and narrow:sub(1,#label(1))==label(1),
+        tag.."narrow row cuts the reasons, keeps the tail: "..narrow)
+    check(widthOf(narrow)<=math.floor(fullWidth)-20,tag.."the narrow text fits")
+    check(line(8,"blacklist",true,widthOf(narrow))==narrow,tag.."a width equal to the text keeps that cut")
+    check(line(8,"blacklist",true,1)==full,tag.."no room even for the tail: text left to the client clip")
+    check(line(8,"blacklist",true,math.ceil(fullWidth))==full,tag.."a row that fits is untouched")
+    -- Only the first character of the reasons fits.
+    local one=label(1):sub(1,1).."… · +6 · "..muted
+    check(line(8,"blacklist",true,widthOf(one))==one,tag.."one character of the reasons still shows")
+    check(line(8,"blacklist",true,widthOf(one)-0.5)==full,tag.."below one character the line is left whole")
+    -- Without a tail (1-2 reasons, not muted) there is nothing to protect: never cut.
+    check(line(2,"blacklist",false,1)==label(1).." · "..label(2),tag.."2 reasons without a tail are left to the client clip")
+    check(line(1,"blacklist",false,1)==label(1),tag.."1 reason without a tail is left whole")
+    -- 1-2 reasons plus Chat muted, narrow.
+    local two=label(1).." · "..label(2).." · "..muted
+    local w=math.floor(widthOf(two))-15
+    local cut2=line(2,"blacklist",true,w)
+    check(cut2:find("… · "..muted,1,true) and cut2~=two and widthOf(cut2)<=w,tag.."2 reasons + muted narrow: "..cut2)
+    local cut1=line(1,"blacklist",true,math.floor(widthOf(label(1).." · "..muted))-8)
+    check(cut1:find("… · "..muted,1,true) and cut1:sub(1,1)==label(1):sub(1,1),tag.."1 reason + muted narrow: "..cut1)
+    -- Guild narrow: the tail is "+6" only.
+    local gfull=label(1).." · "..label(2).." · +6"
+    local gw=math.floor(widthOf(gfull))-20
+    local gcut=line(8,"guildBlacklist",true,gw)
+    check(gcut:sub(-#"… · +6")=="… · +6" and gcut~=gfull and not gcut:find(muted,1,true) and widthOf(gcut)<=gw,
+        tag.."Guild narrow keeps +6 only: "..gcut)
+    -- Without a tail (2 reasons, not muted) nothing is cut even when a cut would fit.
+    local pair=label(1).." · "..label(2)
+    check(line(2,"blacklist",false,math.floor(widthOf(pair))-20)==pair,tag.."no tail: the reasons are left whole")
+    -- The harness counts a character once; count bytes so a cut inside a multibyte letter would fit and show.
+    local byteWidth=function(self) return #self:GetText() end
+    row.note.GetUnboundedStringWidth=byteWidth
+    local accented={"harassment","other","spam","fraud"}
+    local whole=paint(accented,"blacklist",true,10000)
+    for width=1,#whole do
+        local text=paint(accented,"blacklist",true,width)
+        check(utf8.len(text)~=nil and (text==whole or #text<=width),tag.."byte sweep "..width..": valid UTF-8 that fits: "..text)
+    end
+    row.note.GetUnboundedStringWidth=nil
+    -- A head that starts with a separator must not collapse to a bare ellipsis.
+    local reasonText=A.reasonText
+    A.reasonText=function() return " · Long reason name here" end
+    local lead=paint(ids(3),"blacklist",false,10000)
+    for width=1,math.ceil(widthOf(lead)) do
+        check(paint(ids(3),"blacklist",false,width):sub(1,3)~="…",tag.."a cut never leaves a bare ellipsis at width "..width)
+    end
+    A.reasonText=reasonText
+    -- Sweep every width: valid UTF-8, no dangling separator or space before the ellipsis, fits unless left whole.
+    local sets={allIds,{"harassment","other","spam","fraud"},{"harassment","other"},{"other","harassment","fraud"}}
+    for _,set in ipairs(sets) do
+        for _,isMuted in ipairs({false,true}) do
+            local whole=paint(set,"blacklist",isMuted,10000)
+            local top=math.ceil(widthOf(whole))
+            for width=1,top do
+                local text=paint(set,"blacklist",isMuted,width)
+                local sane=utf8.len(text)~=nil and not text:find("·…",1,true) and not text:find(" …",1,true)
+                    and not text:find("· ·",1,true)
+                check(sane,tag.."sweep "..width..": clean text: "..text)
+                check(text==whole or widthOf(text)<=width,tag.."sweep "..width..": fits or left whole: "..text)
+            end
+        end
+    end
+end
+-- Real flow: the cut follows the width of this paint (Bind runs before Arrange), also across sections.
+for _,french in ipairs({false,true}) do
+    local tag=french and "FR " or "EN "
+    local p,_,_,S,A=start({1280,800},french)
+    assert(A.save(nil,"blacklist","Villain Kin","note",nil,allIds))
+    assert(A.save(nil,"friend","Ari North","keep note"))
+    p.GuildBlacklist={canShareNote=function() return false end,requestSync=function() end,list=function()
+        return {{name="Gil Kin",reasonIds=allIds}}
+    end,context=function() return "g","ready","read:g" end}
+    S.SetSection("blacklist")
+    local row=S.rows[1]
+    local function fits() row.note:SetText(row.note:GetText()); return row.note:GetUnboundedStringWidth()<=row.subWidth end
+    local function ellipsis() return row.note:GetText():find("…",1,true)~=nil end
+    local height=S.list:GetHeight()
+    local wide=row.note:GetText()
+    check(row.subWidth>0 and not ellipsis() and fits(),tag.."wide list: whole line, one paint")
+    S.list:SetSize(380,height); S.Refresh()
+    check(ellipsis() and fits() and row.note:GetText():find("+6",1,true),tag.."shrink: cut after ONE paint: "..row.note:GetText())
+    S.list:SetSize(700,height); S.Refresh()
+    check(row.note:GetText()==wide,tag.."grow: whole line again after ONE paint: "..row.note:GetText())
+    S.list:SetSize(380,height); S.Refresh()
+    check(ellipsis() and fits(),tag.."shrunk again")
+    local personalWidth=row.subWidth
+    S.SetSection("guildBlacklist")
+    row=S.rows[1]
+    check(row.record and row.record.membership=="guildBlacklist" and row.subWidth~=personalWidth,tag.."Guild row has its own width")
+    check(fits() and row.note:GetText():find("+6",1,true) and not row.note:GetText():find(p.L("Chat muted"),1,true),
+        tag.."Guild switch: fits its own width after ONE paint: "..row.note:GetText())
+    S.SetSection("blacklist")
+    row=S.rows[1]
+    check(fits() and row.subWidth==personalWidth and ellipsis(),tag.."back to Personal: fits after ONE paint")
+    -- A row recycled from Blacklist to Friends drops the stale reasons.
+    S.SetSection("friend")
+    row=S.rows[1]
+    local friendLine=row.note:GetText() .. " " .. row.suffix:GetText()
+    check(row.record and row.record.fullName=="Ari North" and friendLine:find(p.L("Class unknown"),1,true) and friendLine:find("keep note",1,true),tag.."Friends row shows class and note: "..friendLine)
+    check(not friendLine:find("+",1,true) and not friendLine:find(A.reasonLabel(allIds[1]),1,true),tag.."Friends row shows no Blacklist reasons: "..friendLine)
 end
 -- Section bands: Favorites and Other friends with their counts.
 for _,french in ipairs({false,true}) do

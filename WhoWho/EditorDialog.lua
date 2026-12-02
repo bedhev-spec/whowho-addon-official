@@ -411,7 +411,7 @@ function P.EditorDialog.Create(parent, options)
             local saved, issue=options.save(original,section,name,note,role,reasons,moving,saveEvidence,ownsSave)
             if ownsSave and not ownsSave() then return end
             if not saved then controls.formError:SetText(L(issue)); return end
-            controls.form:Hide(); options.onSaved(saved,guildScope,approval,lookupClass); return
+            controls.form:Hide(); options.onSaved(saved,guildScope,approval,lookupClass,moving); return
         end
     end
     controls.formSave=P.Button(controls.form,L("Save"),94,34,function()

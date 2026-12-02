@@ -294,6 +294,7 @@ local function commit(candidate,record,transition,beforePublish)
         A.relogRefresh.forget(record.id)
     end
     publish(candidate)
+    pcall(function() P.SaveReminder.mark() end)
     if transition=="move" and record.membership=="friend" then report({kind="blacklistRemoved", region=A.region}) end
     for _, item in ipairs(A.records) do if item.id == record.id then return item end end
 end
@@ -331,6 +332,7 @@ function A.setChatMuted(old, expected, isReachable, ownsBinding)
     local record, issue = candidate.setChatMuted(old.id, not expected, at)
     if not record then return nil, P.L("Not saved (%s).",issue) end
     publish(candidate)
+    pcall(function() P.SaveReminder.mark() end)
     return true
 end
 function A.playerAddIdentity(token, store, region, owns)
@@ -595,10 +597,16 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     end
     return saved
 end
-function A.reasonText(ids, separator)
+-- With a limit, labels past it collapse into a language-neutral "+N".
+function A.reasonText(ids, separator, limit)
     if not book.validReasons(ids) then return "" end
     local labels = {}
     for _, id in ipairs(ids) do labels[#labels+1] = A.reasonLabel(id) end
+    if limit and #labels > limit then
+        local rest = #labels - limit
+        for i = #labels, limit + 1, -1 do labels[i] = nil end
+        labels[#labels+1] = "+" .. rest
+    end
     return table.concat(labels, separator or ", ")
 end
 A.reasons = book.reasons
@@ -629,6 +637,7 @@ function A.delete(target)
     A.relogRefresh.forget(target.id)
     A.whoLookup.forget(target.id)
     publish(candidate)
+    pcall(function() P.SaveReminder.mark() end)
     if forgiven then report({kind="blacklistRemoved", region=A.region}) end
     return true
 end

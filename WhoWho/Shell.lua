@@ -6,13 +6,12 @@ P.Shell = S
 local C = P.colors
 local D = P.LayoutMetrics
 local caseMargins={16,72,16,40}
-local roleNames=P.roleNames
 local roster,rows=P.RosterModel,P.RosterRows
 local paintRevision=0
 local guildScope,guildWriteToken
-local function guildPage() return S.section=="guildBlacklist" end
-local function blacklistPage() return S.section=="blacklist" or guildPage() end
-local displayText=P.DisplayText
+function S.GuildPage() return S.section=="guildBlacklist" end
+function S.BlacklistPage() return S.section=="blacklist" or S.GuildPage() end
+local guildPage,blacklistPage,displayText=S.GuildPage,S.BlacklistPage,P.DisplayText
 local function guildContext()
     local backend=P.GuildBlacklist
     if backend then return backend.context() end
@@ -41,23 +40,6 @@ local function fieldText(field)
     value=P.manual.text(value)
     return value or ""
 end
--- Title and note keep their full text in the existing record. Overflow can be
--- read with the wheel while Back and Edit keep their own places.
-local function readable(parent,role,color)
-    local view=CreateFrame("ScrollFrame",nil,parent)
-    local content=CreateFrame("Frame",nil,view)
-    view:SetScrollChild(content)
-    local label=placeLabel(content,"",0,0,role,color)
-    label:SetWordWrap(true); label:SetNonSpaceWrap(true); label:SetJustifyV("TOP")
-    view:SetScript("OnMouseWheel",function(self,delta)
-        local limit=math.max(0,content:GetHeight()-self:GetHeight())
-        local offset=math.min(limit,math.max(0,self:GetVerticalScroll()-delta*32))
-        self:SetVerticalScroll(offset)
-        if self.scrollbar then self.scrollbar:SetValue(offset) end
-    end)
-    view.content=content
-    return view,label
-end
 local function rosterPointerBlocked()
     return S.scrim:IsShown() or (S.filterMenu:IsShown() and S.filterMenu:IsMouseOver())
 end
@@ -74,9 +56,6 @@ local function selectRow(row)
     end
     S.compactDetail=true
     S.Select(record)
-end
-local function colorName(label,record,whiteRosterName,verifiedClass)
-    label:SetTextColor(P.NameColor(record,whiteRosterName,verifiedClass))
 end
 -- A peer can delete and re-add the entry, so its open confirmation closes once it is unlisted.
 local function closeStaleGuildDelete()
@@ -193,130 +172,6 @@ local function quickDeleteTime()
     local now=P.manual.nativeRead.read(GetTime)
     if type(now)=="number" and now==now and now>=0 and now<math.huge then return now end
 end
-local function renderBlacklistLastSeen(record)
-    local A=P.manual
-    local ledger=A.encounterLedger
-    local store,revision=A.store,ledger.revision()
-    local at,zone=ledger.latestBlacklistObservation(record)
-    local text=at and P.FormatDate(at)
-    if text and zone then text=text.." · "..zone:gsub("|","||") end
-    if not text and record and record.source and record.observed then text=P.FormatDate(record.observed) end
-    if S.section~="blacklist" or S.selected~=record or A.store~=store or ledger.revision()~=revision then return end
-    local d=S.detail
-    local shown,value=text~=nil,text or ""
-    local changed=d.observation:IsShown()~=shown or d.observation:GetText()~=value
-    d.observationLabel:SetText(L("Last seen"))
-    d.observationLabel:SetShown(shown)
-    d.observation:SetShown(shown)
-    d.observation:SetText(value)
-    return changed
-end
-function S.RefreshBlacklistLastSeen()
-    if S.section~="blacklist" or not S.details or not S.details:IsVisible() then return end
-    if renderBlacklistLastSeen(S.selected) then S.ArrangeRecordText() end
-end
-local function renderRecord(record, resetScroll)
-    local d=S.detail
-    if resetScroll then
-        d.nameView:SetVerticalScroll(0); d.reasonView:SetVerticalScroll(0); d.noteView:SetVerticalScroll(0)
-    end
-    local guild,blacklist=guildPage(),blacklistPage()
-    P.SetEnabled(S.editButton,not guild and record~=nil and P.manual.store~=nil)
-    S.editButton:SetShown(not guild and record~=nil)
-    S.editButton.icon:SetVertexColor(unpack(S.editButton:IsEnabled() and C.body or C.disabled))
-    local draft=record and record.identityState=="unresolved"
-    S.checkStatus:SetShown(not blacklist and record~=nil)
-    do
-        P.SetEnabled(S.checkStatus,P.manual.store~=nil and record~=nil and record.membership=="friend" and not draft)
-        P.SetGlyph(S.checkStatus.icon,"checkStatus",S.checkStatus:IsEnabled() and C.muted or C.disabled)
-    end
-    if S.moveButton then
-        P.SetEnabled(S.moveButton,not guild and record~=nil and not draft and P.manual.store~=nil)
-        S.moveButton:SetShown(not guild and record~=nil)
-        local toBlacklist=record==nil or record.membership=="friend"
-        S.moveButton.tip=L(toBlacklist and "Move to Blacklist" or "Make friend")
-        P.SetGlyph(S.moveButton.icon,toBlacklist and "blacklist" or "friends",S.moveButton:IsEnabled() and C.body or C.disabled)
-    end
-    d.attempt:SetTextColor(unpack(C.body))
-    -- With nothing selected the pane shows only its one-line prompt.
-    for _,field in ipairs({d.role,d.heading,d.current,d.attemptLabel,d.attempt,d.observationLabel,d.observation}) do
-        field:SetShown(not blacklist and record~=nil)
-    end
-    d.meta:SetShown(record~=nil)
-    d.nameView:SetShown(record~=nil); d.prompt:SetShown(record==nil)
-    d.rule1:SetShown(record~=nil)
-    d.rule2:SetShown(not blacklist or record~=nil)
-    d.reasonLabel:SetShown(blacklist and record~=nil or false)
-    d.reasonView:SetShown(blacklist and record~=nil or false)
-    d.reasonLabel:SetText(L(guild and "Shared reasons" or "Reasons"))
-    d.noteLabel:SetShown(not blacklist or record~=nil)
-    d.noteView:SetShown(not blacklist or record~=nil)
-    d.noteLabel:SetText(L(guild and "Shared note" or blacklist and "Personal note" or "Note"))
-    local hasNote=record and record.note and record.note~=""
-    d.noteCount:SetText(hasNote and not blacklist and (P.CharacterName.CountScalars(record.note) or #record.note).." / 256" or "")
-    P.SetEnabled(S.addNote,S.editButton:IsEnabled())
-    d.reasons:SetText(""); d.reasonLabels=nil
-    if d.affiliation then
-        local affiliation=not blacklist and record and (record.faction or record.quickAddFaction) or nil
-        if affiliation and record.localChecksOnly then affiliation=affiliation.." · "..L("Local checks only") end
-        if blacklist and not guild and record then affiliation=L(record.blacklistFaction or "Unknown") end
-        if not blacklist and record and record.ruleset then
-            local ruleset=L(record.ruleset)
-            affiliation=affiliation and affiliation.." · "..ruleset or ruleset
-        end
-        d.factionLabel:SetShown(blacklist and not guild and record~=nil or false)
-        d.affiliation:SetText(affiliation or "")
-        d.affiliation:SetShown(affiliation~=nil)
-    end
-    if not record then
-        rows.BindPresenceHover(d.statusHover,d.current,nil); rows.BindCheckHover(d.attemptHover,d.attempt,nil)
-        d.name:SetText(""); d.prompt:SetText(L(guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details")); d.meta:SetText(""); d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
-        if blacklist and not guild then renderBlacklistLastSeen(nil) end
-    else
-        local class=roster.DisplayClass(record,blacklist and not guild)
-        d.name:SetText(guild and displayText(record.fullName) or record.fullName)
-        -- Guild colors rely only on the shared class, while personal rows keep the established white fallback.
-        colorName(d.name,not guild and record or nil,true,blacklist and class or nil)
-        d.meta:SetText(blacklist and rows.ClassName(class) or L("%s  ·  Level %s",rows.ClassName(class),tostring(record.level or "?")))
-        d.role:SetText(blacklist and "" or L(roleNames[record.role] or "No role"))
-        local note=record.note and record.note~="" and record.note or L(guild and "No shared note." or "No note")
-        d.note:SetText(guild and displayText(note) or note)
-        if blacklist then
-            local reasons=P.manual.reasonText(record.reasonIds)
-            if reasons=="" then
-                if guild then reasons=L("No shared reasons.")
-                elseif record.reasonIds==nil or (type(record.reasonIds)=="table" and next(record.reasonIds)==nil) then
-                    reasons=L("No reason recorded. Edit to choose one.")
-                else reasons=L("Edit to choose a valid reason.") end
-            end
-            d.reasons:SetText(reasons)
-            local ids=record.reasonIds
-            if not guild and P.manual.validReasons(ids) and #ids>0 then
-                d.reasonLabels={}
-                for i,id in ipairs(ids) do d.reasonLabels[i]=P.manual.reasonLabel(id) end
-            end
-            d.icon:Hide()
-            rows.BindPresenceHover(d.statusHover,d.current,nil); rows.BindCheckHover(d.attemptHover,d.attempt,nil)
-            if not guild then renderBlacklistLastSeen(record) end
-            return
-        end
-        local state,caption=roster.Presence(record)
-        -- Last seen shows the online time when the status rests on it, else the sighting.
-        local observation=record.onlineAt or record.observed
-        observation=observation and rows.RecentDate(observation) or L("Never")
-        d.observationLabel:SetText(L("Last seen"))
-        local checked,checkHint=rows.CheckResult(record.attempt or "Not checked")
-        local attempt=P.FormatDate(L(checked))
-        -- A check that found nothing is "Not checked", not a failure: only real failures stay amber.
-        if record.membership=="friend" and not draft and not checkHint and record.attemptWarning then d.attempt:SetTextColor(unpack(C.warning)) end
-        local color=rows.PresenceColor(state,caption)
-        d.current:SetText(L(caption))
-        d.current:SetTextColor(unpack(color)); d.observation:SetText(observation); d.attempt:SetText(draft and L("Edit to add the full name.") or attempt)
-        rows.BindCheckHover(d.attemptHover,d.attempt,not draft and checkHint and L(checkHint) or nil)
-        rows.BindPresenceHover(d.statusHover,d.current,record)
-        P.ShowRoleIcon(d.icon,record.role)
-    end
-end
 function S.Select(record)
     P.ClearTooltip()
     S.selected=record; S.selectedId=record and record.id or nil
@@ -336,7 +191,7 @@ local function watchMidnight(w)
     local arm
     local function fire(mine)
         if mine~=midnightGeneration then return end
-        renderRecord(S.selected,false); S.ArrangeRecordText()
+        S.RenderRecord(S.selected,false); S.ArrangeRecordText()
         arm(true)
     end
     -- again: re-arming from a timer, so an unreadable clock retries instead of stopping the watch.
@@ -472,7 +327,7 @@ function S.Refresh(resetSelectionScroll)
     S.revealSaved=state.revealSaved; S.savedOutside=state.savedOutside; S.compactDetail=state.compactDetail
     -- A guild snapshot can replace the selected row while preserving its scoped identity.
     local resetScroll=resetSelectionScroll or (not guild and selectionChanged and S.selected~=nil)
-    if resetSelectionScroll or selectionChanged or guild then renderRecord(S.selected,resetScroll) end
+    if resetSelectionScroll or selectionChanged or guild then S.RenderRecord(S.selected,resetScroll) end
     if revision~=paintRevision then return end
     for i,row in ipairs(S.rows) do
         local record=i<=visibleRows and S.filtered[S.offset+i] or nil
@@ -994,96 +849,7 @@ function S.Create()
     list:EnableMouseWheel(true); list:SetScript("OnMouseWheel",function(_, delta) if not rosterPointerBlocked() then S.offset=S.offset-delta; S.Refresh() end end)
     S.footer=placeLabel(w,"",24,-689,"meta",C.muted)
     createBatchRefreshControls(w,list)
-    local details=CreateFrame("Frame",nil,w); S.details=details; details:SetPoint("TOPLEFT",D.windowWidth-D.frameInset-D.wideDetailWidth,-D.headerHeight); details:SetSize(D.wideDetailWidth,D.paneHeight); S.detailsPaper=P.Material(details,"Paper"); S.blacklistDetailsBackground=P.Paint(details,C.raised)
-    S.blacklistDetailsBackground:Hide(); P.PaneEdge(details,"LEFT")
-    S.backButton=P.Button(details,L("Back"),90,32,function() S.compactDetail=false; if S.savedOutside then S.revealSaved=false; S.savedOutside=false; S.Select(nil) else S.Refresh() end end)
-    P.ButtonIcon(S.backButton,"back"); P.RoundButton(S.backButton); S.backButton:Hide()
-    S.savedNotice=placeLabel(details,"Saved outside current results",24,-485,"small",C.muted)
-    S.returnResults=P.Button(details,L("Return to results"),138,34,function() S.revealSaved=false; S.savedOutside=false; S.compactDetail=false; S.Select(nil) end); S.returnResults:SetPoint("BOTTOMLEFT",24,70)
-    P.RoundButton(S.returnResults); P.FitButton(S.returnResults,0)
-    local d={}; S.detail=d
-    d.noteEdge,d.noteFill=P.NoteInset(details)
-    d.nameView,d.name=readable(details,"record",C.text)
-    d.meta=placeLabel(details,"",25,-64,"body",C.body)
-    d.prompt=placeLabel(details,"",25,-64,"body",C.muted); d.prompt:SetWordWrap(true); d.prompt:SetJustifyV("TOP")
-    do
-        d.affiliation=placeLabel(details,"",25,-88,"small",C.muted)
-        d.affiliation:Hide()
-        d.factionLabel=placeLabel(details,"Faction",25,0,"small",C.muted); d.factionLabel:Hide()
-    end
-    d.role=P.Label(details,"","body",C.body); d.role:SetHeight(24); d.role:SetPoint("LEFT",d.meta,"RIGHT",32,0); d.role:SetJustifyH("LEFT")
-    d.icon=P.RoleIcon(details,d.role,18,4)
-    d.reasonLabel=placeLabel(details,"Reasons",25,0,"small",C.muted)
-    d.reasonView,d.reasons=readable(details,"body",C.body)
-    d.noteView,d.note=readable(details,"body",C.body)
-    do
-        local bar=CreateFrame("Slider",nil,details)
-        bar:SetOrientation("VERTICAL"); bar:SetWidth(12)
-        bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-        P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
-        bar:SetScript("OnValueChanged",function(_,value) d.noteView:SetVerticalScroll(value) end)
-        bar:Hide(); d.noteView.scrollbar=bar
-    end
-    d.heading=placeLabel(details,"Status",25,-177,"small",C.muted)
-    do
-        d.statusHover=CreateFrame("Frame",nil,details); d.statusHover:EnableMouse(true)
-        d.statusHover:SetScript("OnEnter",function(self) local hint=S.selected and rows.PresenceHint(S.selected); if hint and not rosterPointerBlocked() then P.ShowTooltip(self,hint) end end)
-        d.statusHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
-    end
-    d.current=placeLabel(details,"",49,-215,"body",C.body)
-    d.current:SetHeight(24); d.current:SetJustifyV("MIDDLE")
-    d.observationLabel=placeLabel(details,"Last seen",25,-248,"small",C.muted)
-    d.observation=placeLabel(details,"",116,-247,"body",C.body)
-    d.attemptLabel=placeLabel(details,"Checked",25,-274,"small",C.muted)
-    d.attempt=placeLabel(details,"",116,-273,"body",C.body)
-    d.attemptHover=CreateFrame("Frame",nil,details); d.attemptHover:EnableMouse(true); d.attemptHover:Hide()
-    d.attemptHover:SetScript("OnEnter",function(self) if self.checkHint and not rosterPointerBlocked() then P.ShowTooltip(self,self.checkHint) end end)
-    d.attemptHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
-    d.noteLabel=placeLabel(details,"Personal note",25,-336,"small",C.muted)
-    d.rule1=P.Rule(details,25,160,25); d.rule2=P.Rule(details,25,319,25)
-    -- Friends detail: dotted row rules, note count and the empty-note box.
-    d.leaders=P.Dashes(details,1,3,C.rowRule); d.reasonChips=P.ChipFlow(details); d.boxDashes=P.Dashes(details,4,3,C.line)
-    d.noteCount=placeLabel(details,"",0,0,"small",C.muted); d.noteCount:SetJustifyH("RIGHT")
-    d.emptyNote=placeLabel(details,"No note yet",0,0,"body",C.muted); d.emptyNote:SetJustifyH("CENTER"); d.emptyNote:Hide()
-    S.addNote=P.Button(details,L("Add note"),90,32,function() S.EditSelected() end); P.ButtonIcon(S.addNote,"plus"); P.RoundButton(S.addNote); S.addNote:Hide()
-    -- Detail toolbar: 24 px icon-only buttons; .tip names the action and follows the record.
-    local function toolbarButton(glyph,click)
-        local button=P.BorderedIconButton(details,"",24,glyph,16,click)
-        button:HookScript("OnEnter",function(self) if self.tip then P.ShowTooltip(self,self.tip) end end)
-        button:HookScript("OnLeave",function(self) P.HideTooltip(self) end)
-        return button
-    end
-    function S.EditSelected() if S.selected and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end
-    S.editButton=toolbarButton("edit",S.EditSelected)
-    do
-        S.moveButton=toolbarButton("blacklist",function()
-            if not S.selected or guildPage() or rosterPointerBlocked() then return end
-            if S.selected.membership=="friend" then S.editor.Open(S.selected,"blacklist",fieldText(S.searchBox),false,true); return end
-            local moved, issue=P.manual.move(S.selected)
-            if not moved then showFooter(issue,true); return end
-            S.SetSection(moved.membership); S.revealSaved=true; S.Select(moved)
-        end)
-        P.SetEnabled(S.addButton,P.manual.store~=nil)
-    end
-    do
-        S.checkStatus=P.BorderedIconButton(details,L("Check status"),20,"checkStatus",14,function()
-            local record=S.selected
-            if not record or record.membership~="friend" or rosterPointerBlocked() then return end
-            local message=P.manual.checkFriend(record)
-            S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText()
-            local shown=S.selected
-            local text,hint=rows.CheckResult(message)
-            showFooter(hint or text,not hint and shown and shown.attempt==message and shown.attemptWarning)
-        end)
-        S.checkStatus:HookScript("OnEnter",function(self)
-            if S.selected and S.selected.localChecksOnly then
-                P.ShowTooltip(self,L("Who can't look up this player from your faction. Target them to check what's visible."))
-            else
-                P.ShowTooltip(self,L("Checks local sources, then tries Who for this saved Friend."))
-            end
-        end)
-        S.checkStatus:HookScript("OnLeave",function(self) P.HideTooltip(self) end)
-    end
+    P.RecordDetail.Create(w,{placeLabel=placeLabel,rosterPointerBlocked=rosterPointerBlocked,showFooter=showFooter,fieldText=fieldText})
     do
         P.RoundButton(S.addButton,true)
         P.RoundButton(S.emptyAdd,true)
@@ -1147,10 +913,13 @@ function S.Create()
             P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show()
         end,
         onHide=function() if not S.copyDialog:IsShown() then S.scrim:Hide() end end,
-        onSaved=function(record,guildScope,approval,lookupClass)
+        onSaved=function(record,guildScope,approval,lookupClass,moving)
             local result=guildScope and shareGuildBlacklist(record,guildScope,approval)
-            if S.section~=record.membership then S.SetSection(record.membership) end
-            S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(record)
+            if moving then S.SelectAfterMove(record)
+            else
+                if S.section~=record.membership then S.SetSection(record.membership) end
+                S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(record)
+            end
             if lookupClass then S.ResetFooter(); lookupSavedBlacklistClass(record) end
             if result and result~="shared" and result~="unchanged" then
                 guildShareNotice=showFooter(personalSaveMessage(result),true)

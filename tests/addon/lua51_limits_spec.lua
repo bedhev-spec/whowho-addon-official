@@ -75,7 +75,7 @@ local found,files=scan(p,s.nodes)
 print("closures walked "..#found)
 for i=1,math.min(5,#found) do print(("upvalues %d %s"):format(found[i].n,found[i].where)) end
 check(#found>1000,"walker reaches a meaningful number of closures")
-for _,file in ipairs({"Shell.lua","Settings.lua","EditorDialog.lua","GuildBlacklist.lua"}) do
+for _,file in ipairs({"Shell.lua","RecordDetail.lua","Settings.lua","EditorDialog.lua","GuildBlacklist.lua"}) do
     check(files[file],"walker reaches "..file)
 end
 check(withinLimit(found[1].n),"no addon function exceeds the Lua 5.1 upvalue limit")
