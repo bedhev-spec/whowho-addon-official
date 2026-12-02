@@ -14,6 +14,9 @@ local function allowsLiveBanner()
         and kind~="party" and kind~="raid"
 end
 
+-- The banner shows this many reasons, then "+N"; the full text stays in `reasons` for change checks.
+local shownReasons=2
+
 local function guildMatch(store,region,name,guid,lookup)
     if not lookup then return end
     local personal,issue=store.find(region,name,guid)
@@ -25,13 +28,17 @@ local function savedSighting(store,region,name,guid,guildLookup)
     local record=ledger.findBlacklist(store,region,name,guid)
     if record then
         local reasons=A.reasonText(record.reasonIds," · ")
-        return {id=record.id,name=record.fullName,guid=guid,reasons=reasons},record.lastKnown
+        return {id=record.id,name=record.fullName,guid=guid,reasons=reasons,shown=A.reasonText(record.reasonIds," · ",shownReasons)},record.lastKnown
     end
-    local id,reasons=guildMatch(store,region,name,guid,guildLookup)
+    local id,reasons,ids=guildMatch(store,region,name,guid,guildLookup)
     if not id then return false end
-    local source=P.L("Guild Blacklist")
-    if reasons~="" then source=source.." · "..reasons end
-    return {id=id,name=name,guid=guid,reasons=source,guild=true}
+    local source,shown=P.L("Guild Blacklist"),P.L("Guild Blacklist")
+    if reasons~="" then
+        source=source.." · "..reasons
+        local capped=A.reasonText(ids," · ",shownReasons)
+        shown=capped~="" and shown.." · "..capped or source
+    end
+    return {id=id,name=name,guid=guid,reasons=source,shown=shown,guild=true}
 end
 
 local function same(a,b)
