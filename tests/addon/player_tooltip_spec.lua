@@ -137,6 +137,38 @@ tooltip.AddLine = function() error("unavailable") end
 assert(not show({guid=guid}))
 tooltip.AddLine = addLine
 expect("Blacklisted · Ninja looting (+2)", p.colors.deleteGlyph)
+do -- unit frame hover: tooltip built for "target" while "mouseover" is absent or stale
+    local units = {}
+    local exists, getName, getGuid = e.UnitExists, e.GetUnitName, e.UnitGUID
+    e.UnitExists = function(t) return units[t] ~= nil end
+    e.GetUnitName = function(t) return units[t] and units[t][1] end
+    e.UnitGUID = function(t) return units[t] and units[t][2] end
+    local alden, other, friendUnit = {"Alden Vale", "g2"}, {"Far North", "g9"}, {"Kind Soul", "g5"}
+    local function blacklistShown() local l = show({guid="g2"}); return l and l[1] == "Blacklisted · Ninja looting (+2)" end
+    units = {target=alden}
+    assert(blacklistShown(), "portrait first hover: mouseover absent, target matches")
+    assert(#lines == 1)
+    units = {mouseover=alden, target=alden}
+    assert(blacklistShown() and #lines == 1, "health bar hover")
+    units = {mouseover=other, target=alden}
+    assert(blacklistShown(), "stale mouseover on another player, target matches")
+    units = {mouseover=alden}
+    assert(blacklistShown(), "plain mouseover")
+    units = {mouseover=alden, target=other}
+    assert(blacklistShown(), "order independence")
+    units = {mouseover=other, target=other}
+    assert(not show({guid="g2"}), "tooltip guid matches neither unit")
+    add("Kind Soul", "friend", true, "g5")
+    units = {target=friendUnit}
+    local friendLine = show({guid="g5"})
+    assert(friendLine and friendLine[1] == "Friend")
+    units = {target={"Stranger Nobody", "g77"}}
+    assert(not show({guid="g77"}), "non-saved player unaffected")
+    assert(not show({guid="g2"}), "no styling leak to the next tooltip")
+    units = {target=alden}
+    combat = true; assert(not show({guid="g2"})); combat = false
+    e.UnitExists, e.GetUnitName, e.UnitGUID = exists, getName, getGuid
+end
 local reads = 0
 e.UnitGUID = function()
     reads = reads + 1
