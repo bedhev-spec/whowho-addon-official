@@ -41,12 +41,28 @@ do
     end
     check(interior and rim,"the banner field and the bronze rim")
     check(f.close and f.close:IsShown() and f.close.width==24,"a small close button")
-    r.p.BlacklistBanner.setOpacity(50)
-    check(f.interior.SetAlphaArgs and f.interior.SetAlphaArgs[1]==.5,"the Blacklist banner opacity setting applies to its field")
+    check(f.interior.SetAlphaArgs[1]==.9 and f.rim.SetAlphaArgs==nil,"fixed 90 % field, no alpha on the rim")
     local fr=due{locale="frFR"}
     local card=show(fr)
     check(card.title:GetText()=="Sauvegardez vos données","French title")
     check(card.rule:GetText()=="Sauvegardez à l'avance avec /reload. Cliquez pour recharger.","French line")
+end
+
+-- Opacity: fixed 90 % whatever the Blacklist banner slider says; plain lettering, constant 1,-1 offset.
+do
+    local r=due{prefs={bannerOpacity=50}}
+    local f=show(r)
+    local function plain()
+        for _,label in ipairs({f.title,f.rule}) do
+            if label.shadowColor[4]~=0 or label.shadowOffset[1]~=1 or label.shadowOffset[2]~=-1 then return false end
+        end
+        return true
+    end
+    check(f.interior.SetAlphaArgs[1]==.9 and plain(),"a saved 50 % slider does not touch it: interior .9, plain lettering")
+    for _,value in ipairs({30,50,71,72,100}) do
+        r.p.BlacklistBanner.setOpacity(value)
+        check(f.interior.SetAlphaArgs[1]==.9 and plain(),value.." %: the slider never reaches the save reminder")
+    end
 end
 
 -- Click reloads the UI once, from the click only.

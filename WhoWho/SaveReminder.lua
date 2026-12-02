@@ -95,7 +95,7 @@ function R.refresh()
     if enabled() then sync() else stop() end
 end
 
--- The achievement banner look (Blacklist alert field and rim), 400 wide, with the addon logo medallion.
+-- The achievement banner look (Blacklist alert field and rim, fixed at 90 % opacity), 400 wide, with the addon logo medallion.
 -- Unlike achievements it takes the mouse: a click reloads, the close button dismisses it.
 local C=P.colors
 local width,height,medallion,textLeft,textWidth=400,94,68,96,262
@@ -136,7 +136,9 @@ local function build()
     P.ButtonIcon(f.close,"close",14)
     f.close:SetPoint("TOPRIGHT",f,"TOPRIGHT",-10,-10)
     f.labels={f.title,f.rule}
-    P.BlacklistBanner.adopt(f)
+    -- Not registered with the Blacklist banner opacity setting: always 90 %, plain lettering.
+    f.interior:SetAlpha(.9)
+    for _,label in ipairs(f.labels) do label:SetShadowOffset(1,-1); label:SetShadowColor(0,0,0,0) end
     return f
 end
 
