@@ -1,4 +1,4 @@
--- Achievement unlock banner: one session queue, one banner at a time, fixed; a left click opens the Achievements page.
+-- Achievement unlock banner: one session queue, one banner at a time, fixed at 90 % opacity; a left click opens the Achievements page.
 -- Holds for 2 minutes after the first loading screen of a login or reload, while the world loads, in combat, behind the new-look notice and behind a Blacklist alert or its test banner.
 local P=WhowhoPreview
 local C=P.colors
@@ -94,7 +94,9 @@ local function build()
     end
     f.slotCenter=slotLeft+slotWidth/2
     f.labels={f.caption,f.title,f.rule,f.hint}
-    P.BlacklistBanner.adopt(f)
+    -- Not registered with the Blacklist banner opacity setting: always 90 %, plain lettering.
+    f.interior:SetAlpha(.9)
+    for _,label in ipairs(f.labels) do label:SetShadowOffset(1,-1); label:SetShadowColor(0,0,0,0) end
     P.AchievementBannerFx.build(f)
     return f
 end

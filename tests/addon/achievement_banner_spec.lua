@@ -1411,33 +1411,23 @@ do
     check(sub[f.rimLight]==1 and sub[f.rim]==nil and f.rimLight.layer==f.rim.layer,"rim light is sublevel 1 of the rim layer")
 end
 
--- Opacity: the banner follows the Alerts setting live; the labels get the alert's shadow below 72 %.
+-- Opacity: fixed 90 % whatever the Alerts slider says; plain lettering, constant 1,-1 offset.
 do
-    local r=login{prefs=seen()}
+    local r=login{prefs=seen{bannerOpacity=50}}
     r.enter()
     local f,B=r.frame(),r.p.BlacklistBanner
-    -- Alpha is the invariant at every opacity; the offset is only asserted where it is visible (below 72 %).
-    local function shadow(opacity,offset)
+    local function plain()
         for _,label in ipairs({f.caption,f.title,f.rule,f.hint}) do
-            if label.shadowColor[4]~=opacity then return false end
-            if offset and (label.shadowOffset[1]~=1 or label.shadowOffset[2]~=-1) then return false end
+            if label.shadowColor[4]~=0 or label.shadowOffset[1]~=1 or label.shadowOffset[2]~=-1 then return false end
         end
         return true
     end
-    check(f.interior.SetAlphaArgs[1]==.72 and shadow(0),"default 72 %: interior at .72, plain lettering")
-    check(f.rim.SetAlphaArgs==nil and f.rimLight.SetAlphaArgs[1]==.25 and f.medallion.SetAlphaArgs==nil,"only the interior follows the setting")
-    B.setOpacity(50)
-    check(f.interior.SetAlphaArgs[1]==.5 and shadow(.8,true),"50 %: interior at .5, shadowed lettering, live")
-    B.setOpacity(71)
-    check(f.interior.SetAlphaArgs[1]==.71 and shadow(.8,true),"71 %: still shadowed")
-    B.setOpacity(72)
-    check(f.interior.SetAlphaArgs[1]==.72 and shadow(0),"72 %: plain again")
-    B.setOpacity(100)
-    check(f.interior.SetAlphaArgs[1]==1 and shadow(0),"100 %: opaque, plain")
-    local again=login{prefs=seen{bannerOpacity=50}}
-    again.enter()
-    check(again.frame().interior.SetAlphaArgs[1]==.5 and again.frame().caption.shadowColor[4]==.8,"a saved 50 % applies when the banner is built")
-    -- Opacity only: adopting never makes the banner a live or test alert.
+    check(f.interior.SetAlphaArgs[1]==.9 and plain(),"a saved 50 % slider does not touch it: interior .9, plain lettering")
+    check(f.rim.SetAlphaArgs==nil and f.rimLight.SetAlphaArgs[1]==.25 and f.medallion.SetAlphaArgs==nil,"only the interior has an alpha")
+    for _,value in ipairs({30,50,71,72,100}) do
+        B.setOpacity(value)
+        check(f.interior.SetAlphaArgs[1]==.9 and plain(),value.." %: the slider never reaches the achievement banner")
+    end
     check(r.title()~=nil and not B.liveShown() and not B.testShown(),"a shown achievement banner is neither a live nor a test alert")
     r.advance(HOLD)
     r.advance(30)
