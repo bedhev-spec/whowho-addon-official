@@ -79,6 +79,9 @@ local function chatIdentity(context)
         or member(context, "bnetIDAccount") ~= nil then return end
     local name = completeChatName(member(context, "name"))
     if not name then return end
+    -- Never offer to add yourself (same rule as the unit menus).
+    local reader = A.unitReader
+    if reader.identitySafe("player") and reader.name("player") == name then return end
     local line = member(context, "lineID")
     if type(line) == "string" and line:match("^%d+$") then line = tonumber(line) end
     if type(line) ~= "number" or line < 1 or line % 1 ~= 0 then line = nil end

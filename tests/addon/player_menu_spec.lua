@@ -366,6 +366,11 @@ do
     assert(not next(buildChat(chatContext(s.secret))))
     local bnet=chatContext(chatName); bnet.bnetIDAccount=12
     assert(not next(buildChat(bnet)))
+    local ownReader,ownSafe,ownName=p.manual.unitReader,p.manual.unitReader.identitySafe,p.manual.unitReader.name
+    ownReader.identitySafe=function() return true end
+    ownReader.name=function(token) return token=="player" and chatName or ownName(token) end
+    assert(not next(buildChat(chatContext(chatName))),"no quick add for your own chat name")
+    ownReader.identitySafe,ownReader.name=ownSafe,ownName
     buildChat(chatContext(chatName)).Blacklist()
     assert(form.form:IsShown() and form.formName:GetText()==chatName and classRequests==0)
     form.formCancel:Click()
