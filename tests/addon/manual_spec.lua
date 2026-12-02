@@ -343,7 +343,7 @@ local _,_,wrappedErrorY=S9.deleteError:GetPoint()
 check(S9.deleteDialog:GetHeight()==97+(S9.deleteHeading:GetHeight()+38)+S9.deleteMessage:GetHeight() and wrappedErrorY==-(3+(S9.deleteHeading:GetHeight()+38)+S9.deleteMessage:GetHeight()),"wrapped heading and failure occupy separate space"); S9.deleteCancel:Click()
 assert(p9.manual.save(nil,"blacklist","Joan North","Private note",nil,{"spam","other"}))
 S9.SetSection("blacklist"); row=S9.rows[1]
-check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising, Other",
+check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising · Other",
     "compact Blacklist lists the saved reasons beneath the name")
 check(not row.classMarker:IsShown() and not row.status:IsShown()
     and not row.statusHover:IsShown() and not S9.columnPresence:IsShown(),
@@ -351,7 +351,7 @@ check(not row.classMarker:IsShown() and not row.status:IsShown()
 check(22+row.note:GetWidth()+8==row:GetWidth()+inviteX-row.inviteButton:GetWidth(),
     "Blacklist text leaves a gap before the first row action")
 e9.UIParent:SetSize(1920,1200); S9.Layout()
-check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising, Other"
+check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising · Other"
     and not S9.columnPresence:IsShown() and not row.classMarker:IsShown() and not row.status:IsShown(),
     "wide Blacklist shows the same name and reasons without placeholder columns")
 check(S9.count:GetPoint()=="LEFT" and not S9.refreshNow:IsVisible(), "wide count returns beside the heading and Blacklist hides Refresh rosters")
