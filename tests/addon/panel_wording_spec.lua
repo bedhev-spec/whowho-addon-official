@@ -232,7 +232,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     c.formCancel:Click()
     S.SetSection("blacklist"); S.addButton:Click()
     check(c.nameLabel:GetText()==(fr and "Nom du personnage" or "Character name"),locale.." Blacklist name label")
-    check(c.formHint:GetText()==(fr and "Signale ce personnage dans les infobulles et les alertes." or "Flags this character in tooltips and alerts."),
+    check(c.formHint:GetText()==(fr and "Signale ce personnage dans les tooltips et les alertes." or "Flags this character in tooltips and alerts."),
         locale.." Add entry subtitle: "..c.formHint:GetText())
     check(shown(fr and "Note personnelle" or "Personal note") and shown(fr and "facultatif" or "optional"),locale.." note label with its tag")
     c.formCancel:Click()

@@ -10,7 +10,7 @@ Téléchargez `WhoWho-*.zip` depuis les [versions publiées sur GitHub](https://
 
 ## Amis, listes noires et rencontres
 
-Retrouvez les joueurs avec qui vous avez aimé jouer dans **Amis**. Vous pouvez les mettre en favoris, noter comment vous les avez rencontrés et voir quand vous les avez croisés pour la dernière fois.
+Retrouvez les joueurs avec qui vous avez aimé jouer dans **Amis**. Vous pouvez les ajouter aux favoris, noter comment vous les avez rencontrés et voir quand vous les avez croisés pour la dernière fois.
 
 Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Les joueurs de la liste repérés pendant les 8 premières secondes de la bannière s’y ajoutent sous la forme `+N autres à proximité`. Faites glisser la bannière pour la déplacer, ou faites un Ctrl-clic dessus pour ouvrir la rencontre. Vous pouvez aussi la retrouver plus tard dans **Rencontres**.
 
@@ -60,7 +60,7 @@ Les captures montrent l’interface en anglais, avec des noms fictifs.
 
 ### Paramètres
 
-![Réglages des mentions dans les infobulles, de l’opacité de la bannière et des sons, avec un aperçu des bannières d’alerte](.github/readme/settings.png)
+![Réglages des mentions dans les tooltips, de l’opacité de la bannière et des sons, avec un aperçu des bannières d’alerte](.github/readme/settings.png)
 
 ## Questions fréquentes
 
@@ -72,7 +72,7 @@ Pour chaque bannière, WhoWho consulte d’abord votre **liste noire personnelle
 
 Pour un ami déjà ajouté, **Vérifier l’état** peut aussi le retrouver dans votre groupe ou raid actuel.
 
-Un ami s’affiche **Aperçu en ligne** quand WhoWho a la preuve qu’il était en ligne : vous l’avez vu comme cible, survol ou barre de nom connectés, vous avez ouvert son menu de joueur alors qu’il était connecté, ou il vous a envoyé un message de discussion ; ou un résultat de groupe, de guilde, d’Alliés récents, de **Actualiser** ou de **Who** l’indiquait en ligne. WhoWho garde la dernière fois où il l’a vu en ligne et réaffiche cette date après un rechargement. Un résultat Hors ligne n’est pas conservé après un rechargement. Un résultat Who n’est conservé que pour les amis que WhoWho a déjà identifiés, par exemple en les voyant dans le monde, le groupe, la guilde, Alliés récents ou la discussion.
+Un ami s’affiche **Aperçu en ligne** quand WhoWho a la preuve qu’il était en ligne : vous l’avez vu comme cible, survol ou barre de nom connectés, vous avez ouvert son menu de joueur alors qu’il était connecté, ou il vous a envoyé un message de discussion ; ou un résultat de groupe, de guilde, d’Alliés récents, d’**Actualiser** ou de **Who** l’indiquait en ligne. WhoWho garde la dernière fois où il l’a vu en ligne et réaffiche cette date après un rechargement. Un résultat Hors ligne n’est pas conservé après un rechargement. Un résultat Who n’est conservé que pour les amis que WhoWho a déjà identifiés, par exemple en les voyant dans le monde, le groupe, la guilde, Alliés récents ou la discussion.
 
 ### WhoWho peut-il trouver des joueurs de la faction adverse ?
 

@@ -97,11 +97,11 @@ check(C.byId["blacklist.most-wanted"].art==C.byId["blacklist.everywhere"].art,"m
 -- Wording the design overrides.
 local L=p.localeFr
 check(C.byId["blacklist.guild-remembers"].line=="Meet a player from your Guild Blacklist again, at least 45 min after the last time."
-    and L["Meet a player from your Guild Blacklist again, at least 45 min after the last time."]=="Recroiser un joueur de la Liste noire de guilde au moins 45 min après la dernière fois.","guild remembers line")
+    and L["Meet a player from your Guild Blacklist again, at least 45 min after the last time."]=="Recroiser un joueur de la liste noire de guilde au moins 45 min après la dernière fois.","guild remembers line")
 check(C.byId["blacklist.everywhere"].line=="See, target or hover blacklisted players in 5 different zones."
-    and L[C.byId["blacklist.everywhere"].line]=="Voir, cibler ou survoler des joueurs de la Liste noire dans 5 zones différentes.","everywhere line")
+    and L[C.byId["blacklist.everywhere"].line]=="Voir, cibler ou survoler des joueurs de la liste noire dans 5 zones différentes.","everywhere line")
 check(C.byId["blacklist.most-wanted"].line=="See, target or hover Guild Blacklist players in 5 different zones."
-    and L[C.byId["blacklist.most-wanted"].line]=="Voir, cibler ou survoler des joueurs de la Liste noire de guilde dans 5 zones différentes.","most wanted line")
+    and L[C.byId["blacklist.most-wanted"].line]=="Voir, cibler ou survoler des joueurs de la liste noire de guilde dans 5 zones différentes.","most wanted line")
 -- Measured on the current Friends list, so earned class achievements cannot make "4/9" look wrong.
 check(C.byId["class.reunion"].line=="Have a friend of every class at the same time."
     and L[C.byId["class.reunion"].line]=="Avoir en même temps un ami de chaque classe.","reunion line says at the same time")
