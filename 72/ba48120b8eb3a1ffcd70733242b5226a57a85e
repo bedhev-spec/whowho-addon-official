@@ -1,0 +1,23 @@
+WhoWho/EncounterDetail.lua
+  s_876a5cf9dce948::t_e795e7a3673ab3 75-78
+WhoWho/EncounterPane.lua
+  s_876a5cf9dce948::t_cfaf405ad3f170 337
+tests/addon/encounter_dock_spec.lua
+  s_876a5cf9dce948::t_19407826e6b0b2 129-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "72ba48120b8eb3a1ffcd70733242b5226a57a85e",
+  "prompts": {},
+  "sessions": {
+    "s_876a5cf9dce948": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7882337b-83dc-46d2-9310-c9250792dc56",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Bryan Dhaeseleer <bryan.dhaeseleer@immoweb.be>"
+    }
+  }
+}
