@@ -126,7 +126,7 @@ do
     check(w.facts[2].again==false and state(w,AGAIN)=="locked","601 s after the previous end is not an again")
     check(stored(w)==2,"a start 701 s after the previous start is still a new row")
     w=pair(false,1700)
-    check(stored(w)==2 and w.facts[2].again==false,"a start 600 s after the previous start is a new row, not an again")
+    check(stored(w)==2 and w.facts[2].again==false,"a start 700 s after the previous start is a new row, not an again")
     -- The gap runs from the previous end, not its start.
     w=pair(false,2000,900)
     check(w.facts[2].again==false and state(w,AGAIN)=="locked","a second start inside a long previous encounter is not an again")
@@ -318,6 +318,23 @@ do
     check(progress(w,EVERYWHERE)==4,"four near zones: progress 4 after the sweep")
     check(state(w,MOST_WANTED)=="locked","a roster-only guild row gives no zone")
     check(state(w,AGAIN)=="locked","no gap, no again")
+end
+
+-- Sweep gap runs from the previous end: a 1 h first row ends at 4600, so 2699 s later is no again, 2700 s is.
+do
+    seed={version=1,nextId=1,regions={}}
+    row(1,{start=1000,dur=3600,kind="target",zone="Short"})
+    row(1,{start=7299,kind="target",zone="Short"})
+    row(2,{start=1000,dur=3600,kind="target",zone="Edge"})
+    row(2,{start=7300,kind="target",zone="Edge"})
+    local w=boot(seed)
+    local again={}
+    for _,fact in ipairs(w.sweep) do
+        if fact.kind=="encounter" then again[#again+1]=fact.zone..tostring(fact.again) end
+    end
+    table.sort(again)
+    check(table.concat(again,",")=="Edgefalse,Edgetrue,Shortfalse,Shortfalse","the sweep gap is end to start: 2699 s no, 2700 s yes, got "..table.concat(again,","))
+    check(state(w,AGAIN)=="earned","the 2700 s sweep pair earns Not You Again!")
 end
 
 -- Other regions are ignored; without a stored ledger the sweep adds no encounter facts.
