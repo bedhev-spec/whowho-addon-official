@@ -145,9 +145,8 @@ local function subLine(record,blacklist,compact,muted)
     local function add(text) if text and text~="" then parts[#parts+1]=text end end
     if blacklist then
         local ids=record.reasonIds
-        local head=P.manual.reasonText(ids)
+        local head=P.manual.validReasons(ids) and P.manual.reasonText({unpack(ids,1,maxReasons)}," · ") or ""
         if head~="" then
-            head=P.manual.reasonText({unpack(ids,1,maxReasons)}," · ")
             add(head)
             if #ids>maxReasons then add("+" .. (#ids-maxReasons)) end
         end
@@ -167,17 +166,19 @@ local function subLine(record,blacklist,compact,muted)
 end
 
 -- Blacklist sub-line too wide: cut the reasons with "…" and keep "+N" / "Chat muted" whole when they fit.
-local function fitReasons(row,line,head,tail)
-    local width=row.subWidth
-    if not width or tail=="" or head=="" then return line end
+-- Runs in PlaceSubLine, after Arrange has set the width of this paint.
+local function fitReasons(row,width)
+    local line,head,tail=row.reasonLine,row.reasonHead,row.reasonTail
+    if tail=="" or head=="" then return line end
     local function wide(text) row.note:SetText(text); return row.note:GetUnboundedStringWidth()>width end
     if not wide(line) then return line end
     local cut=#head
     while cut>1 do
         cut=cut-1
         while cut>1 and head:byte(cut+1)>=128 and head:byte(cut+1)<192 do cut=cut-1 end
-        local text=head:sub(1,cut) .. "… · " .. tail
-        if not wide(text) then return text end
+        local piece=head:sub(1,cut):gsub("%s*\194\183%s*$",""):gsub("%s+$","")
+        local text=piece .. "… · " .. tail
+        if piece~="" and not wide(text) then return text end
     end
     return line
 end
@@ -191,6 +192,7 @@ function R.PlaceSubLine(row)
     local kind=compact and "meta" or "body"
     if row.statusType~=kind then row.statusType=kind; P.Type(row.status,kind) end
     local width=row.subWidth
+    if row.reasonLine then row.note:SetText(fitReasons(row,width)) end
     row.note:SetWidth(width)
     row.note:SetShown(true)
     row.suffix:Hide()
@@ -283,7 +285,8 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         row.role:SetText(blacklist and "" or L(roleNames[record.role] or ""))
         P.ShowRoleIcon(row.roleIcon,not blacklist and not compact and record.role or nil)
         local line,suffix,head,tail=subLine(record,blacklist,compact,personal and row.chatMuted==true)
-        row.note:SetText(blacklist and fitReasons(row,line,head,tail) or line); row.suffix:SetText(suffix)
+        row.note:SetText(line); row.suffix:SetText(suffix)
+        if blacklist then row.reasonLine,row.reasonHead,row.reasonTail=line,head,tail else row.reasonLine=nil end
         if blacklist then
             row.status:SetText("")
         else
@@ -301,6 +304,7 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         row.role:SetText("")
         row.roleIcon:Hide()
         row.note:SetText("")
+        row.reasonLine=nil
         row.suffix:SetText("")
         row.status:SetText("")
         row.name:SetTextColor(P.NameColor())
