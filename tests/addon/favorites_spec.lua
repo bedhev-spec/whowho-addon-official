@@ -23,6 +23,15 @@ assert(not S.rosterRule:IsShown() and S.favoriteBand:IsShown() and S.favoriteBan
 S.searchBox:SetText("")
 assert(S.rows[1].record.id==zen.id and S.rows[2].record.id==ari.id and S.otherFriendsBand:IsShown())
 assert(S.otherFriendsBand.caption:GetText()=="Other friends" and S.otherFriendsBand.count:GetText()=="6")
+-- Scrolled past the favourites: the Other friends band is on top, the rule stays hidden.
+S.offset=1; S.Refresh()
+assert(S.offset==1 and not S.rosterRule:IsShown() and S.favoriteBand:IsShown() and S.favoriteBand.caption:GetText()=="Other friends")
+S.offset=0; S.Refresh()
+-- Filter with no favourite match while one exists: the rule returns.
+S.searchBox:SetText("Bea North")
+assert(S.rows[1].record.fullName=="Bea North" and S.rosterRule:IsShown() and not S.favoriteBand:IsShown())
+S.searchBox:SetText("")
+assert(not S.rosterRule:IsShown() and S.favoriteBand:IsShown() and S.rows[1].record.id==zen.id)
 assert(S.count:GetText()=="7 friends" and S.pager.label:GetText()=="1 of 2")
 local _,_,firstY=S.rows[1]:GetPoint()
 local _,_,labelY=S.otherFriendsBand:GetPoint()
