@@ -28,9 +28,12 @@ local function savedSighting(store,region,name,guid,guildLookup)
     local record=ledger.findBlacklist(store,region,name,guid)
     if record then
         local reasons=A.reasonText(record.reasonIds," · ")
-        return {id=record.id,name=record.fullName,guid=guid,reasons=reasons,shown=A.reasonText(record.reasonIds," · ",shownReasons)},record.lastKnown
+        local seen=type(record.lastKnown)=="table" and type(record.lastKnown.class)=="table" and record.lastKnown.class.value
+        local class=record.blacklistSavedClass or record.blacklistWhoClass or seen
+        return {id=record.id,name=record.fullName,guid=guid,reasons=reasons,shown=A.reasonText(record.reasonIds," · ",shownReasons),
+            class=type(class)=="string" and class or nil},record.lastKnown
     end
-    local id,reasons,ids=guildMatch(store,region,name,guid,guildLookup)
+    local id,reasons,ids,class=guildMatch(store,region,name,guid,guildLookup)
     if not id then return false end
     local source,shown=P.L("Guild Blacklist"),P.L("Guild Blacklist")
     if reasons~="" then
@@ -38,7 +41,7 @@ local function savedSighting(store,region,name,guid,guildLookup)
         local capped=A.reasonText(ids," · ",shownReasons)
         shown=capped~="" and shown.." · "..capped or source
     end
-    return {id=id,name=name,guid=guid,reasons=source,shown=shown,guild=true}
+    return {id=id,name=name,guid=guid,reasons=source,shown=shown,guild=true,class=type(class)=="string" and class or nil}
 end
 
 local function same(a,b)

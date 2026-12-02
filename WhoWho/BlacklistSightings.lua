@@ -480,7 +480,7 @@ function B.installSightings()
                 local encounter=entry.encounter
                 local ledgerRevision=ledger.revision()
                 if encounter and not ledger.matchesGroup(region,nil,encounter.id,encounter.key) then encounter=nil end
-                local ownsAppearance=B.showLive(saved.name,saved.shown,encounter)
+                local ownsAppearance=B.showLive(saved.name,saved.shown,encounter,saved.class)
                 if not ownsAppearance then break end
                 if not allowsLiveBanner() then clearPlates(); suspend(); return end
                 advance()

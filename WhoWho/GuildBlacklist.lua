@@ -592,7 +592,7 @@ function G.bannerLookup(region)
         if entry then
             local ids={}
             for index,reason in ipairs(entry.reasonIds or {}) do ids[index]=reason end
-            return key..":"..identity, A.reasonText(entry.reasonIds," · "), ids
+            return key..":"..identity, A.reasonText(entry.reasonIds," · "), ids, entry.class
         end
     end, owns
 end

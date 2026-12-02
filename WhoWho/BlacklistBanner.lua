@@ -366,11 +366,13 @@ local function frameForTest(isTest)
     return frame
 end
 
-local function paint(frame,name,reasons)
+-- A frame is reused: the name colour is set on every paint (class when known and readable, else plain).
+local function paint(frame,name,reasons,class)
     resetTransition(frame)
     frame.groupProgress=nil
     frame.more:Hide()
     frame.character:SetText((name:gsub("|","||")))
+    frame.character:SetTextColor(P.NameColor(nil,false,class))
     frame.reasons:SetText(reasons)
     frame:SetAlpha(1)
     arrange(frame)
@@ -411,12 +413,12 @@ function B.toggleTest()
     A.alertSound.playBanner(ownsAppearance)
 end
 
-function B.showLive(name,reasons,encounter)
+function B.showLive(name,reasons,encounter,class)
     if B.testShown() then return false end
     if not live then live=frameForTest(false) end
     local owner={}
     livePaint=owner
-    paint(live,name,reasons)
+    paint(live,name,reasons,class)
     if live.bindEncounter then live:bindEncounter(encounter) end
     live:Show()
     return function()

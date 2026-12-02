@@ -1,5 +1,5 @@
 -- Simulated widgets and native reads. Real game defaults and placement need client validation.
--- Banner polish: reasons capped at two plus "+N".
+-- Banner polish: reasons capped at two plus "+N"; class-coloured live names.
 local root=arg[1] or "."
 local T=dofile(root.."/tests/addon/banner_support.lua")(root)
 local check,fresh,shown=T.check,T.fresh,T.shown
@@ -65,6 +65,64 @@ do
     s:tick(.18)
     check(live.more:IsShown() and live.more:GetText()=="+1 other nearby"
         and live.reasons:GetText()=="Griefing · Gameplay sabotage · +1","the group line stays unchanged")
+end
+
+-- The live name takes a known, readable class colour; everything else stays plain.
+local function same(label,r,g,b)
+    local c=label.textColor
+    return c and c[1]==r and c[2]==g and c[3]==b
+end
+local function classWorld()
+    local p,s,e=fresh()
+    e.C_ClassColor={GetClassColor=function(class) return class=="MAGE" and {r=.4,g=.8,b=1} or class=="WARLOCK" and {r=.8,g=.6,b=1} or nil end}
+    return p,s,e
+end
+local function sawClass(p,s,name,guid,class)
+    local record=s:add(name,guid,take(2))
+    if class then
+        assert(p.manual.store.observeBlacklist(record.id,{region=3,name=name,guid=guid,class=class,faction="Horde",source="Target",at=100}))
+        p.manual.refresh()
+    end
+    s:set("target",name,guid,true)
+    return record
+end
+do
+    local p,s,e=classWorld()
+    sawClass(p,s,"Known Mage","km","MAGE")
+    local live=e.WhowhoBlacklistLiveBanner
+    check(shown(live) and same(live.character,p.NameColor(nil,false,"MAGE")) and not same(live.character,p.NameColor()),
+        "a saved class colours the live name")
+    p.BlacklistBanner.showLive("Plain Person","Griefing")
+    check(same(live.character,p.NameColor()),"a reused frame does not keep the previous class colour")
+    p.BlacklistBanner.showLive("Other Mage","Griefing",nil,"MAGE")
+    check(same(live.character,p.NameColor(nil,false,"MAGE")),"showLive colours from the class it is given")
+    p.BlacklistBanner.showLive("Odd Class","Griefing",nil,"NOTACLASS")
+    check(same(live.character,p.NameColor()),"an unknown class token stays plain")
+    p.BlacklistBanner.toggleTest()
+    check(same(e.WhowhoBlacklistTestBanner.character,p.NameColor()),"the Test banner name stays plain")
+end
+do
+    local p,s,e=classWorld()
+    sawClass(p,s,"Unknown Class","uc")
+    check(same(e.WhowhoBlacklistLiveBanner.character,p.NameColor()),"an unknown class leaves the name plain")
+end
+do
+    local p,s,e=classWorld()
+    e.C_ClassColor={GetClassColor=function() return s.secret end}
+    sawClass(p,s,"Hidden Color","hc","MAGE")
+    check(same(e.WhowhoBlacklistLiveBanner.character,p.NameColor()),"an unreadable class colour leaves the name plain")
+end
+do
+    local p,s,e=classWorld()
+    local key=p.GuildBlacklistName.Key
+    p.GuildBlacklist.bannerLookup=function()
+        return function(name)
+            if key(name)==key("Guild Warlock") then return "guild:1","Griefing",take(1),"WARLOCK" end
+        end
+    end
+    e.IsControlKeyDown=function() return true end
+    s:set("target","Guild Warlock","gw",true)
+    check(same(e.WhowhoBlacklistLiveBanner.character,p.NameColor(nil,false,"WARLOCK")),"a Guild Blacklist class colours the live name")
 end
 
 print("RESULT blacklist-banner polish simulated "..T.count().." passed")
