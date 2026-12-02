@@ -97,7 +97,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(x==24 and w==width-48,tag.."the box takes the whole Settings width inside the 24 px padding")
         check(y==135 and y+h==height-24,tag.."the box runs from under the tabs to the bottom padding")
         local vx,vy,vw,vh=rect(view)
-        check(vx==x+13 and vy==y+7 and vh==h-14 and vx+vw<x+w,tag.."the text sits inside the note insets")
+        check(vx==x+13 and vy==y+7 and vh==h-14 and vw==w-14,tag.."the text sits inside the note insets")
         check(view.SetClipsChildrenArgs[1]==true,tag.."the view clips its text")
 
         -- Content: the entry in the client language, as read-only text.
@@ -106,7 +106,10 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(heading:GetWidth()==w-26 and body:GetWidth()==w-26,tag.."text width without a bar")
         local _,_,headingY=heading:GetPoint()
         local _,_,bodyY=body:GetPoint()
-        check(headingY==0 and -bodyY>=math.ceil(heading:GetStringHeight()),tag.."the lines follow their heading")
+        check(headingY==0 and -bodyY==math.ceil(heading:GetStringHeight())+6,tag.."the lines sit 6 px under their heading")
+        for _,text in ipairs({heading,body}) do
+            check(text.justifyH=="LEFT" and text.SetWordWrapArgs[1]==true,tag.."the text is left-aligned and wraps")
+        end
         local inputs,texts=0,0
         walk(page,function(node)
             if node.kind=="EditBox" then inputs=inputs+1 end
@@ -139,6 +142,10 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local _,_,y2=second:GetPoint()
     local _,_,y3=last:GetPoint()
     check(y1==0 and -y2>0 and -y3>-y2,tag.."entries run newest first")
+    local firstBody=field(pane,locale=="frFR" and "- Ligne française 1\n- Deuxième ligne" or "- English line 1\n- Second line")
+    local _,_,bodyY=firstBody:GetPoint()
+    check(-bodyY==math.ceil(first:GetStringHeight())+6,tag.."6 px between a heading and its lines")
+    check(-y2==-bodyY+math.ceil(firstBody:GetStringHeight())+16,tag.."16 px between two entries")
     check(field(pane,locale=="frFR" and "- Ligne française 1\n- Deuxième ligne" or "- English line 1\n- Second line"),tag.."lines in the client language")
     local content=first:GetParent()
     local view=content:GetParent()
@@ -162,6 +169,16 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(S.DetailWidth()==378 and not pane.side:IsShown() and first:GetWidth()==width-40,tag.."widening on the tab keeps the side pane hidden")
     S.settingsTabs.general:Click()
     check(pane.side:IsShown() and pane.side.sections.general:IsShown(),tag.."General gets its side pane back")
+end
+
+-- The shipped log: the tab opens and lists every version.
+for _,locale in ipairs({"enUS","frFR"}) do
+    local p,s,S=boot({484,800},locale)
+    S.settingsTabs.changelog:Click()
+    check(#p.Changelog.entries>=1,"shipped "..locale..": the log has entries")
+    for _,entry in ipairs(p.Changelog.entries) do
+        check(field(S.settings,p.L("Version %s",entry.version)),"shipped "..locale..": version "..entry.version.." is listed")
+    end
 end
 
 check(H.forbiddenCalls==0,"no forbidden native call")
