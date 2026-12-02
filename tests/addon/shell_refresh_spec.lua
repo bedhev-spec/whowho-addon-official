@@ -332,6 +332,32 @@ for _,locale in ipairs({"enUS","frFR"}) do
     page("guildBlacklist","Select a guild entry to see details","Search guild blacklist")
     if locale=="frFR" then check(S.searchLabel:GetText()=="Rechercher dans la liste noire de guilde","French guild search placeholder") end
 end
+-- An empty page has nothing to select: its pane says so, and the hint returns with the first entry.
+for _,locale in ipairs({"enUS","frFR"}) do
+    local p,s,S,state=fresh({1280,800},locale)
+    local d=S.detail
+    local function prompt(nav,english,why)
+        S.Refresh()
+        check(S.selected==nil and d.prompt:GetText()==p.L(english),locale.." "..nav.." "..why..": "..tostring(d.prompt:GetText()))
+    end
+    local cases={
+        {"friend","Select a friend to see details",function() addFriends(p,1,1) end,function() p.manual.delete(p.manual.records[1]) end},
+        {"blacklist","Select an entry to see details",function() addBlacklist(p,1,1) end,function() p.manual.delete(p.manual.records[1]) end},
+        {"guildBlacklist","Select a guild entry to see details",function() setGuild(state,1) end,function() setGuild(state,0) end},
+    }
+    for _,case in ipairs(cases) do
+        local nav,hint,add,remove=case[1],case[2],case[3],case[4]
+        S.nav[nav]:Click(); S.Select(nil)
+        prompt(nav,"No entries yet","empty list")
+        if locale=="frFR" then check(d.prompt:GetText()=="Aucune entrée pour l’instant",nav.." French empty hint") end
+        add(); S.Select(nil)
+        prompt(nav,hint,"first entry")
+        search(S,"zzzz"); prompt(nav,hint,"filter without a match keeps the hint")
+        search(S,"")
+        remove(); S.Select(nil)
+        prompt(nav,"No entries yet","last entry gone")
+    end
+end
 -- The compact layout shifts the empty prompt below the back-button band.
 do
     local p,_,S=fresh({500,800})
