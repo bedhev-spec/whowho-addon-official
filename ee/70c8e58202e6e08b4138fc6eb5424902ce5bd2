@@ -1,0 +1,23 @@
+WhoWho/AchievementPane.lua
+  s_9375c24e009025::t_2af1b878b61597 69-71
+tests/addon/achievement_pane_spec.lua
+  s_9375c24e009025::t_0a4b3b244a1966 323,342,346
+tools/make_ring.py
+  s_9375c24e009025::t_d2b245671f27f9 1-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ee70c8e58202e6e08b4138fc6eb5424902ce5bd2",
+  "prompts": {},
+  "sessions": {
+    "s_9375c24e009025": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd7c7d1e-90b0-40e1-84a8-1435b030069b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Bryan Dhaeseleer <bryan.dhaeseleer@immoweb.be>"
+    }
+  }
+}
