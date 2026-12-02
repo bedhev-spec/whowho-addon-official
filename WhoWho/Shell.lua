@@ -909,9 +909,10 @@ function S.Create()
         S.guildPeers=placeLabel(list,"",24,-64,"meta",C.muted)
         S.guildPeers:Hide()
     end
-    S.searchBox=edit(list,310,36); S.searchBox:SetPoint("TOPLEFT",24,-78); S.lastQuery=""
+    S.searchBox=P.SearchField(list,"Search friends",310); S.searchBox:SetPoint("TOPLEFT",24,-78); S.lastQuery=""
+    S.searchIcon,S.searchLabel=S.searchBox.icon,S.searchBox.hint
     S.searchBox:SetScript("OnTextChanged",function(self)
-        if S.searchLabel then S.searchLabel:SetShown(fieldText(self)=="" and not self:HasFocus()) end
+        self:UpdateHint()
         if S.switchingPage then return end
         -- The client refires this script during layout without a text change; that must not reset scroll.
         local query=fieldText(self)
@@ -920,15 +921,11 @@ function S.Create()
         S.offset=0; S.revealSaved=false; S.savedOutside=false; S.Refresh()
     end)
     S.searchBox:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
-    S.searchBox:SetTextInsets(36,12,4,4); S.searchIcon=P.Glyph(S.searchBox,"search",20,C.muted); S.searchIcon:SetPoint("LEFT",10,0)
-    S.searchLabel=placeLabel(S.searchBox,"Search friends",36,-10,"small",C.muted)
     S.searchClear=P.Button(S.searchBox,"",28,28,function()
         if not rosterPointerBlocked() then S.searchBox:SetText("") end
     end,"action")
     S.searchClear:SetPoint("RIGHT",-4,0); P.ButtonIcon(S.searchClear,"close",16)
     P.Tooltip(S.searchClear,L("Clear search")); S.searchClear:Hide()
-    S.searchBox:HookScript("OnEditFocusGained",function() S.searchLabel:Hide() end)
-    S.searchBox:HookScript("OnEditFocusLost",function(self) S.searchLabel:SetShown(fieldText(self)=="") end)
     S.addButton=P.Button(list,L("Add friend"),136,34,function(self)
         if not self:IsVisible() or rosterPointerBlocked() then return end
         if guildPage() then

@@ -8,6 +8,15 @@ local function friend(name,source,hint,guid,region)
     if source then assert(store.observe(r.id,r.region,name,guid or name,source,100,nil,nil,hint)) end
     return r.id
 end
+-- Only the first-run achievement banner may use timers (3 s hold, 30 s gap or 0.5 s poll); anything else is recorded and fails the spec.
+local badTimers={}
+local function bannerTimers(old)
+    -- Keep the harness poison for every other member (After, NewTicker).
+    return setmetatable({NewTimer=function(delay)
+        if delay~=8 and delay~=.5 and delay~=30 and delay~=120 and delay~=10 then badTimers[#badTimers+1]=delay; error("unexpected timer "..tostring(delay)) end
+        return {Cancel=function() end}
+    end}, getmetatable(old))
+end
 local guild=friend("Guild North","Guild",5,"g")
 local recent=friend("Recent North","Recent Allies",true,"r")
 local both=friend("Both North","Guild",5,"b")
@@ -33,6 +42,7 @@ local function setup(preferences)
     local p,s,e=H.fresh(root,preferences,nil,config)
     local state={guildReady=false,recentReady=false,guildCalls=0,memberReads=0,recentCalls=0,rows={},allies={}}
     e.InCombatLockdown=function() return false end
+    e.C_Timer=bannerTimers(e.C_Timer)
     e.C_Club={GetGuildClubId=function() return 5 end,AreMembersReady=function() return state.guildReady end,
         GetClubMembers=function() state.guildCalls=state.guildCalls+1; local ids={}; for i in ipairs(state.rows) do ids[i]=i end; return ids end,
         GetMemberInfo=function(_,id) state.memberReads=state.memberReads+1; return state.rows[id] end}
@@ -237,4 +247,5 @@ do
     assert(held==100)
 end
 assert(equal(database,durableBefore))
+assert(#badTimers==0,"no timer outside the achievement banner")
 print("RESULT relog-refresh extended simulated passed; no client capability established")

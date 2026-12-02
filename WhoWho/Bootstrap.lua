@@ -125,6 +125,9 @@ function P.Init()
     local old=WhowhoPreviewDB
     -- An older save, with settings or address book data, gets the new-look notice once.
     local existing=next(old)~=nil or type(WhowhoAddressBookDB)=="table" and next(WhowhoAddressBookDB)~=nil
+    -- Older WhoWho data before the achievement save exists: the player is a veteran (recorded once).
+    local function used(saved) return type(saved)=="table" and next(saved)~=nil end
+    local veteran=used(old) or used(WhowhoAddressBookDB) or used(WhowhoGuildBlacklistDB) or used(WhowhoEncounterDB)
     local scale=clampScale(old.scale)
     local angle=finite(old.minimapAngle) and old.minimapAngle % 360 or 225
     local automaticTarget=old.automaticTarget~=false
@@ -134,7 +137,8 @@ function P.Init()
     local skipDeleteConfirmation=old.skipDeleteConfirmation==true
     local position=old.position
     if type(position)~="table" or not points[position.point] or not points[position.relativePoint] or not finite(position.x) or not finite(position.y) then position=nil end
-    WhowhoPreviewDB={scale=scale,minimapAngle=angle,position=position}; P.db=WhowhoPreviewDB
+    -- lastVersion: for upgrade detection later; nothing reads it yet.
+    WhowhoPreviewDB={scale=scale,minimapAngle=angle,position=position,lastVersion=P.version}; P.db=WhowhoPreviewDB
     P.SetInterfaceColor(old.interfaceColor)
     P.InitLanguage()
     P.BlacklistBanner.setOpacity(old.bannerOpacity)
@@ -156,8 +160,10 @@ function P.Init()
         if old.newLookNoticeSeen==true then P.db.newLookNoticeSeen=true end
         P.manual.alertSound.setVolume(old.alertSoundVolume==nil and 100 or old.alertSoundVolume)
         P.manual.alertSound.setEnabled(old.alertSoundEnabled==nil or old.alertSoundEnabled==true)
-        P.manual.achievementSound.setVolume(old.achievementSoundVolume==nil and 100 or old.achievementSoundVolume)
-        P.manual.achievementSound.setEnabled(old.achievementSoundEnabled==nil or old.achievementSoundEnabled==true)
+        -- Missing achievement keys start from the alert sound setup, then stay independent.
+        local alertSound=P.manual.alertSound
+        P.manual.achievementSound.setVolume(old.achievementSoundVolume==nil and alertSound.volume() or old.achievementSoundVolume)
+        P.manual.achievementSound.setEnabled(old.achievementSoundEnabled==nil and alertSound.enabled() or old.achievementSoundEnabled==true)
         P.manual.batchRefresh.restore(old.refreshReadyAt)
         P.manual.init()
         P.manual.encounterLedger.init(WhowhoEncounterDB)
@@ -200,7 +206,7 @@ function P.Init()
         local A=P.manual
         local region=A.region
         local read=A.nativeRead.read
-        WhowhoAchievementDB=P.Achievements.init{saved=WhowhoAchievementDB,region=region,regionNow=A.currentRegion,
+        WhowhoAchievementDB=P.Achievements.init{saved=WhowhoAchievementDB,veteran=veteran,region=region,regionNow=A.currentRegion,
             now=function() return read(GetServerTime) end}
         local facts={{kind="load",region=region}}
         local color=P.db.interfaceColor
@@ -215,6 +221,9 @@ function P.Init()
     -- Apart from the sweep: a failing sweep step must not disable The Fellowship.
     pcall(P.manual.friendGroup.install)
     pcall(P.NewLookNotice.start,existing)
+    -- Apart: a failing install must not skip listen, nor the reverse.
+    pcall(function() P.AchievementBanner.install() end)
+    pcall(function() P.Achievements.listen(P.AchievementBanner.enqueue) end)
 end
 function P.Toggle()
     -- A user-invoked slash command can expose the read-only error even when

@@ -6,7 +6,7 @@ local ledger=A.encounterLedger
 local read=A.nativeRead.read
 local reader=A.unitReader
 local bannerCooldown=30
-local newEntryCooldown=180
+local newEntryCooldown=90
 local rosterSettleTime=1
 -- One table: installSightings functions are close to the Lua 5.1 limit of 60 upvalues.
 local limits={absenceGrace=5,pollInterval=.25,pendingLifetime=12,pendingLimit=8,blockedLimit=48}
