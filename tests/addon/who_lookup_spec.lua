@@ -718,5 +718,42 @@ do
     e.UnitIsConnected=function() return true end
 end
 
+do -- A made-up name: the client routes its Who result to WHO_LIST_UPDATE, which the Group Finder Who tab
+   -- answers with ShowUIPanel(LFGParentFrame). Neither adding the Friend nor the personal refresh may open it.
+    local panel={events={WHO_LIST_UPDATE=true}, opened=0}
+    function panel:IsForbidden() return false end
+    function panel:IsVisible() return false end
+    function panel:IsEventRegistered(event) return self.events[event]==true end
+    function panel:RegisterEvent(event) self.events[event]=true end
+    function panel:UnregisterEvent(event) self.events[event]=nil end
+    e.LFGWhoListFrame=panel
+    local function clientAnswersInUI()
+        rows={}
+        if panel.events.WHO_LIST_UPDATE then panel.opened=panel.opened+1 end
+    end
+    config.time=config.time+100
+    local count=#sends
+    S.addButton:Click(); form.formName:SetText("Fictif Inconnu"); form.formSave:Click()
+    assert(#sends==count+1 and sends[#sends].name=="Fictif Inconnu" and filter)
+    assert(not panel.events.WHO_LIST_UPDATE, "the Who tab does not hear the lookup's own result")
+    clientAnswersInUI()
+    timers[#timers].callback()
+    assert(panel.opened==0 and panel.events.WHO_LIST_UPDATE and not filter,
+        "adding a made-up Friend opens no Group Finder and gives the Who tab its event back")
+    config.time=config.time+20
+    S.checkStatus:Click()
+    assert(#sends==count+2 and sends[#sends].name=="Fictif Inconnu" and not panel.events.WHO_LIST_UPDATE)
+    clientAnswersInUI()
+    timers[#timers].callback()
+    assert(panel.opened==0 and panel.events.WHO_LIST_UPDATE and not filter,
+        "the personal refresh of a made-up Friend opens no Group Finder after the timeout")
+    config.time=config.time+20
+    S.checkStatus:Click(); assert(#sends==count+3 and not panel.events.WHO_LIST_UPDATE)
+    s:event("PLAYER_LEAVING_WORLD")
+    assert(panel.events.WHO_LIST_UPDATE and not filter, "a cancelled lookup gives the Who tab its event back")
+    s:event("PLAYER_ENTERING_WORLD")
+    e.LFGWhoListFrame=nil
+end
+
 assert(s.forbiddenCalls == 0)
 print("RESULT Friends and Blacklist Who fallback, exact pairing, cancellation, expiry, faction checks and toggle feedback passed in simulation")
