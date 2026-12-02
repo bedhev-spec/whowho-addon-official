@@ -179,6 +179,7 @@ function S.ArrangeFavoriteRows(count, visibleRows, total)
     local y=rowTop
     S.otherFriendsBand:Hide()
     S.favoriteBand:SetShown(count>0)
+    S.rosterRule:SetShown(count<=0) -- the band has its own top edge
     local boundary=count-S.offset
     if count>0 then
         if boundary>0 then y=placeBand(S.favoriteBand,"Favorites",count,y)
