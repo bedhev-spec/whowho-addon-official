@@ -1,0 +1,38 @@
+tests/addon/achievement_banner_spec.lua
+  s_9375c24e009025::t_d172d42c9d30da 459,463-480
+  s_9375c24e009025::t_6c70f912082a88 458
+  s_9375c24e009025::t_f92b6e5dc5b1f9 460-462
+  s_64d0de6ea8d391::t_6415c052cf0b4f 440,444-445,447-448,453-455
+WhoWho/AchievementBanner.lua
+  s_9375c24e009025::t_4c0447c9160ee4 318,337,339,372
+WhoWho/BlacklistBanner.lua
+  s_9375c24e009025::t_c7ea8cd34afc9e 146-150,425,437
+WhoWho/SaveReminder.lua
+  s_9375c24e009025::t_89af16f0a4e6bf 193
+tests/addon/blacklist_banner_live_spec.lua
+  s_9375c24e009025::t_88f239b98013d8 714-716,718-719,722
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f1e56fcda6386995d0f1394a818d1273931d67cc",
+  "prompts": {},
+  "sessions": {
+    "s_64d0de6ea8d391": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-aca6128f2ece209b2",
+        "model": "unknown"
+      },
+      "human_author": "Bryan Dhaeseleer <bryan.dhaeseleer@immoweb.be>"
+    },
+    "s_9375c24e009025": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd7c7d1e-90b0-40e1-84a8-1435b030069b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Bryan Dhaeseleer <bryan.dhaeseleer@immoweb.be>"
+    }
+  }
+}
