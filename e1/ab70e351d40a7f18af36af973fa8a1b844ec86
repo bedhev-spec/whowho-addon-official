@@ -1,0 +1,21 @@
+WhoWho/PlayerMenu.lua
+  s_9375c24e009025::t_8a0783b08549fd 82-84
+tests/addon/player_menu_spec.lua
+  s_9375c24e009025::t_ea89bc31e8bd39 369-373
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e1ab70e351d40a7f18af36af973fa8a1b844ec86",
+  "prompts": {},
+  "sessions": {
+    "s_9375c24e009025": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd7c7d1e-90b0-40e1-84a8-1435b030069b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Bryan Dhaeseleer <bryan.dhaeseleer@immoweb.be>"
+    }
+  }
+}
