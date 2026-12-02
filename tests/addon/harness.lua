@@ -73,7 +73,7 @@ function H.fresh(_, preferences, viewport, manual)
             assert(type(v)=="string","GameTooltip text must be string")
             for i,x in pairs({r=r,g=g,b=b,alpha=alpha}) do assert(type(x)=="number","GameTooltip "..i.." must be number") end
             assert(wrap==nil or type(wrap)=="boolean","GameTooltip wrap must be boolean")
-            self.tooltipArgs={r=r,g=g,b=b,alpha=alpha,wrap=wrap}
+            self.tooltipArgs={r=r,g=g,b=b,alpha=alpha,wrap=wrap}; self.addedLines=nil
         end
         self.text=tostring(v or ""); self.highlight=nil; self.cursor=#self.text
         if self.SetMultiLineArgs and self.SetMultiLineArgs[1] then
@@ -181,7 +181,7 @@ function H.fresh(_, preferences, viewport, manual)
     function methods:GetChecked() return self.checked end
     function methods:SetOwner(owner,anchor) self.owner=owner; self.ownerAnchor=anchor end
     function methods:GetOwner() return self.owner end
-    function methods:AddLine(v) self.text=(self.text or "").."\n"..v end
+    function methods:AddLine(v,r,g,b) self.text=(self.text or "").."\n"..v; self.addedLines=self.addedLines or {}; table.insert(self.addedLines,{v,r,g,b}) end
     function methods:SetScrollChild(v) self.scrollChild=v end
     function methods:SetVerticalScroll(v) self.verticalScroll=v; if self.scripts.OnVerticalScroll then self.scripts.OnVerticalScroll(self,v) end end
     function methods:GetVerticalScroll() return self.verticalScroll or 0 end
