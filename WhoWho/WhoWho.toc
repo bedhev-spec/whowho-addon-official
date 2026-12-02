@@ -8,10 +8,12 @@ Theme.lua
 Locale.lua
 LocaleFr.lua
 LayoutMetrics.lua
+ListWidgets.lua
 RosterModel.lua
 RosterRows.lua
 RosterFilters.lua
 BlacklistBanner.lua
+SettingsControls.lua
 Settings.lua
 CharacterName.lua
 AchievementCatalog.lua
@@ -52,6 +54,7 @@ BlacklistChatMute.lua
 EncounterModel.lua
 EncounterDetail.lua
 EncounterPane.lua
+AchievementPane.lua
 BlacklistSightingRead.lua
 BlacklistParty.lua
 BlacklistPlates.lua

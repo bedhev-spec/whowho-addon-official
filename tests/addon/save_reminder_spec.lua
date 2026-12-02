@@ -210,7 +210,7 @@ do
     r.enter(); r.change()
     S.nav.settings:Click(); S.settingsTabs.general:Click()
     local box=S.saveReminder
-    check(box:IsVisible() and box:GetChecked() and box.state:GetText()=="On","the checkbox shows On by default")
+    check(box:IsVisible() and box:GetChecked() and box.selected,"the checkbox is checked by default")
     box:Click()
     check(r.p.db.saveReminder==false and not r.running() and not box:GetChecked(),"clicking turns it off and stops the clock")
     box:Click()

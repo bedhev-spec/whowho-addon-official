@@ -543,10 +543,10 @@ do
     for i=25,1,-1 do state.entries[#state.entries+1]={name=string.format("Target%02d Stone",i)} end
     S.RefreshGuildBlacklist()
     local visible=S.visibleRows
-    assert(visibleText(pane,"Target01 Stone") and visibleText(pane,("1–%d of 25"):format(visible)))
+    assert(visibleText(pane,"Target01 Stone") and visibleText(pane,("1 of %d"):format(math.ceil(25/visible))))
     local count=#s.nodes
     s:fire(pane,"OnMouseWheel",-1)
-    assert(visibleText(pane,("2–%d of 25"):format(visible+1)) and visibleText(pane,"Target02 Stone"))
+    assert(visibleText(pane,("1 of %d"):format(math.ceil(25/visible))) and visibleText(pane,"Target02 Stone"))
     for _=1,30 do s:fire(pane,"OnMouseWheel",-1) end
     assert(visibleText(pane,"Target25 Stone") and S.offset==25-visible and #s.nodes==count)
     S.sortButton:Click()
@@ -1231,14 +1231,12 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local p,s,e,S,state=fresh(nil,nil,locale)
     S.nav.settings:Click(); S.settingsTabs.general:Click()
     local skip=S.skipDeleteConfirmation
-    assert(visibleText(skip,french and "S'applique aux amis et à la liste noire personnelle."
-        or "Applies to Friends and Personal Blacklist."))
+    -- The guild note is part of the help text, not a tooltip.
+    assert(visibleText(skip,french and "S'applique aux amis et à la liste noire personnelle. La suppression dans la liste noire de guilde est toujours confirmée."
+        or "Applies to Friends and Personal Blacklist. Guild Blacklist deletion is always confirmed."))
     s:fire(skip,"OnEnter")
-    assert(e.GameTooltip:IsShown() and e.GameTooltip:GetText()==(french
-        and "La suppression dans la liste noire de guilde est toujours confirmée."
-        or "Guild Blacklist deletion is always confirmed."))
-    s:fire(skip,"OnLeave")
     assert(not e.GameTooltip:IsShown())
+    s:fire(skip,"OnLeave")
 
     state.entries={{name="Lune Stone"}}
     S.nav.guildBlacklist:Click()

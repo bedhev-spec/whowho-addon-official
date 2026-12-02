@@ -23,7 +23,7 @@ for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
     local C=p.colors
     check(S.layoutMode==mode,mode.." layout mode")
     local compactNav=S.navFrame:GetWidth()==p.LayoutMetrics.compactNavWidth
-    for _,section in ipairs({"friend","blacklist","guildBlacklist","encounters","settings"}) do
+    for _,section in ipairs({"friend","blacklist","guildBlacklist","encounters","achievements","settings"}) do
         S.SetSection(section)
         for key,button in pairs(S.nav) do
             local on=key==section
@@ -85,7 +85,7 @@ for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
     local rimFrame
     for _,node in ipairs(s.nodes) do if node.texture==p.media.."LedgerRim.tga" then rimFrame=node:GetParent() end end
     local above=rimFrame~=nil
-    for _,pane in ipairs({S.navFrame,S.list,S.details,S.settings,S.encounters}) do
+    for _,pane in ipairs({S.navFrame,S.list,S.details,S.settings,S.encounters,S.achievements}) do
         above=above and rimFrame:GetFrameLevel()>pane:GetFrameLevel()
     end
     check(above,"rim frame is drawn above panes ("..mode..")")
@@ -112,18 +112,20 @@ for _,vw in ipairs({1284,724}) do
 end
 
 do
-    local p,s,e,S=boot({1284,800})
+    -- Compact has no side pane, so the version stays the last line of General (the pane carries it otherwise).
+    local p,s,e,S=boot({724,800})
+    check(S.layoutMode=="compact","the viewport is a compact layout")
     S.SetSection("settings")
     S.settings:Arrange(S.settings:GetWidth())
     local found
     for _,node in ipairs(s.nodes) do
-        if node.kind=="FontString" and node:GetText()==p.L("Version %s",p.version) then found=node end
+        if node.kind=="FontString" and node:GetText()==p.L("Version %s",p.version) and not found then found=node end
     end
     check(found,"Settings General shows the version line")
     check(found:GetText():find(p.version,1,true),"version line carries the build string")
     local content,title=found:GetParent()
     for _,node in ipairs(s.nodes) do
-        if node.kind=="FontString" and node:GetText()==p.L("Window") and node:GetParent()==content then title=node end
+        if node.topEdge and node.caption:GetText()==p.L("Window") and node:GetParent()==content then title=node end
     end
     check(title,"version line shares its parent with the General section titles")
     local _,_,vy=found:GetPoint()
