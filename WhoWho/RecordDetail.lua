@@ -13,6 +13,7 @@ R.headerTop,R.headerHeight,R.actionInset=15,36,12
 local headerTop,headerHeight,actionInset=R.headerTop,R.headerHeight,R.actionInset
 -- Shell helpers handed over by R.Create.
 local placeLabel,rosterPointerBlocked,showFooter,fieldText
+local whoFooter
 local function at(widget,x,y)
     widget:ClearAllPoints(); widget:SetPoint("TOPLEFT",x,-y)
 end
@@ -414,6 +415,14 @@ function R.Create(w,ctx)
         end)
         P.SetEnabled(S.addButton,P.manual.store~=nil)
     end
+    -- A Who still running leaves its progress text in the footer; the settled result replaces that text only.
+    function S.WhoSettled(subject,attempt)
+        local held=whoFooter; whoFooter=nil
+        if not held or held.id~=subject.id or S.footer:GetText()~=held.text then return end
+        local text,hint=rows.CheckResult(attempt.message)
+        S.footer:SetText(L(hint or text))
+        S.footer:SetTextColor(unpack(not hint and attempt.warning and C.warning or C.muted))
+    end
     do
         S.checkStatus=P.BorderedIconButton(details,L("Check status"),24,"refreshAll",16,function()
             local record=S.selected
@@ -422,7 +431,8 @@ function R.Create(w,ctx)
             S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText()
             local shown=S.selected
             local text,hint=rows.CheckResult(message)
-            showFooter(hint or text,not hint and shown and shown.attempt==message and shown.attemptWarning)
+            local footer=showFooter(hint or text,not hint and shown and shown.attempt==message and shown.attemptWarning)
+            whoFooter=P.manual.whoLookup.running(record.id) and {id=record.id,text=footer} or nil
         end)
         S.checkStatus:HookScript("OnEnter",function(self)
             if S.selected and S.selected.localChecksOnly then

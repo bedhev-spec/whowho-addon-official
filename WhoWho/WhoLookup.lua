@@ -155,6 +155,7 @@ local function finish(work, message, accept, validNoMatch)
     work.attempt.observed = row ~= nil
     work.attempt.warning = not row and not validNoMatch
     repaint()
+    P.Shell.WhoSettled(subject, work.attempt)
 end
 
 local function settle(work)
