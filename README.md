@@ -38,7 +38,7 @@ Earn achievements as you use WhoWho, for example by making a friend of each clas
 
 ## Screenshots
 
-The screenshots use made-up names.
+The screenshots show the English interface, with made-up names.
 
 ![Friends roster with favorites, roles, status, and a selected friend's details](.github/readme/friends.png)
 
