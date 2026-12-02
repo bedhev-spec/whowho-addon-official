@@ -232,6 +232,10 @@ do
     end
     check(R.savedSighting(withKnown({class={value=7}}),A.region,rec.fullName,"src").class==nil,
         "a non-string saved lastKnown class is never passed to the banner")
+    for _,bad in ipairs({5,"MAGE"}) do
+        check(R.savedSighting(withKnown({class=bad}),A.region,rec.fullName,"src").class=="PRIEST",
+            "a non-table saved lastKnown class falls through to the roster class without error")
+    end
     item().blacklistSavedClass,item().blacklistWhoClass={},{}
     check(R.savedSighting(withKnown(nil),A.region,rec.fullName,"src").class==nil,
         "a non-string roster class is never passed to the banner")
