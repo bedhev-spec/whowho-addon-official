@@ -316,6 +316,7 @@ function P.PaneEdge(frame,side)
     local line=frame:CreateTexture(nil,"BORDER")
     line:SetWidth(1); line:SetPoint("TOP"..side); line:SetPoint("BOTTOM"..side)
     line:SetColorTexture(unpack(C.line))
+    return line
 end
 local typeRoles={
     brand={27,"brand"}, page={26,"brand"}, record={22,"brand"}, name={15,"semi"},

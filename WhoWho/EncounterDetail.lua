@@ -28,10 +28,10 @@ end
 function D.Create(pane,copyRecord)
     local panel=CreateFrame("Frame",nil,pane)
     P.Paint(panel,C.raised)
+    local paneEdge=P.PaneEdge(panel,"LEFT")
     local view=CreateFrame("ScrollFrame",nil,panel)
     local content=CreateFrame("Frame",nil,view)
     view:SetScrollChild(content)
-    view:SetPoint("TOPLEFT",18,-18)
     view:SetScript("OnMouseWheel",function(self,delta)
         self:SetVerticalScroll(math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-delta*32)))
     end)
@@ -59,10 +59,14 @@ function D.Create(pane,copyRecord)
         field:SetHeight(h)
         return y+h
     end
-    function panel:Arrange(x,y,w,h)
+    -- docked: the full-height side pane with the Friends detail margins; otherwise the stacked card.
+    function panel:Arrange(x,y,w,h,docked)
         paintedGroup=nil
         self:ClearAllPoints(); self:SetPoint("TOPLEFT",x,-y); self:SetSize(w,h)
-        view:SetSize(w-36,math.max(1,h-70))
+        paneEdge:SetShown(docked)
+        local pad,top,bottom=docked and 25 or 18,docked and 20 or 18,docked and 68 or 52
+        view:ClearAllPoints(); view:SetPoint("TOPLEFT",pad,-top)
+        view:SetSize(w-2*pad,math.max(1,h-top-bottom))
     end
     function panel:SetNameColor(r,g,b,a)
         name:SetTextColor(r,g,b,a)

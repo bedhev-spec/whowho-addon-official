@@ -65,8 +65,8 @@ for _,french in ipairs({false,true}) do
     check(select(2,search:GetPoint())==select(2,F.searchBox:GetPoint()) and select(3,search:GetPoint())==select(3,F.searchBox:GetPoint()),
         tag.." search x and y equal the Friends search")
     local pane=c.pane
-    local rowsWidth=pane:GetWidth()-48-math.min(385,math.floor(pane:GetWidth()*.38))-16
-    check(search:GetWidth()==rowsWidth and F.searchBox:GetWidth()==F.list:GetWidth()-48,tag.." each search spans its list width inside the 24 px insets")
+    local rowsWidth=pane:GetWidth()-48-F.DetailWidth()
+    check(search:GetWidth()==rowsWidth and F.searchBox:GetWidth()==F.list:GetWidth()-48 and rowsWidth==F.searchBox:GetWidth(),tag.." each search spans its list width inside the 24 px insets")
     check(search.icon:GetWidth()==20 and search.icon:GetHeight()==20 and search.icon:GetPoint()=="LEFT"
         and select(2,search.icon:GetPoint())==10 and select(2,F.searchIcon:GetPoint())==10,tag.." the magnifier is 20 px, 10 px in")
     local a,b=search.SetTextInsetsArgs,F.searchBox.SetTextInsetsArgs
@@ -85,7 +85,7 @@ for _,french in ipairs({false,true}) do
     check(select(2,empty:GetPoint())==select(2,friendEmpty:GetPoint()) and select(3,empty:GetPoint())==-(178+25),
         tag.." the empty text sits 40 px in and 25 px under the list top, as in Friends")
     check(empty.fontStyle and friendEmpty.fontStyle and empty.fontStyle[2]==friendEmpty.fontStyle[2],tag.." the empty text has the Friends body size")
-    check(empty:GetWidth()==pane:GetWidth()-48-math.min(385,math.floor(pane:GetWidth()*.38))-16-32,tag.." the empty text wraps 40 px in from the list edges")
+    check(empty:GetWidth()==rowsWidth-32,tag.." the empty text wraps 40 px in from the list edges")
 end
 
 -- Typing and focus drive the placeholder; Encounters also filters, Escape clears it.
@@ -187,13 +187,13 @@ do
     local c=world({"Élodiemarguerite Pâlemontdurand"},{100})
     c.open()
     local row
-    for _,px in ipairs({830,950,1064}) do
+    for _,px in ipairs({830,880,1064}) do
         resize(c,px)
         row=c.rows()[1]
         local nameWidth=row.name:GetWidth()
         check(nameWidth>=87 and nameWidth<=157,"the name column stays within 87 to 157 px at "..px.." px")
-        if px==830 then check(nameWidth==87,"the narrowest list gets the 87 px name column") end
-        if px==950 then check(nameWidth==131,"the name column grows 0.6 px per list px between 87 and 157, got "..nameWidth) end
+        if px==830 then check(nameWidth==105,"the narrowest split list gets a 105 px name column") end
+        if px==880 then check(nameWidth==135,"the name column grows 0.6 px per list px between 87 and 157, got "..nameWidth) end
         if px==1064 then check(nameWidth==157,"the widest list gets the 157 px name column") end
     end
     check(row.name:GetUnboundedStringWidth()>row.name:GetWidth(),"the long name does not fit its column")
@@ -330,7 +330,7 @@ do
     c.open()
     resize(c,1064)
     local row=c.rows()[1]
-    check(row:GetHeight()==50 and row:GetWidth()==1064-48-385-16,"wide rows are 50 px high")
+    check(row:GetHeight()==50 and row:GetWidth()==1064-48-300,"wide rows are 50 px high")
     check(x(row.faction)+row.faction:GetWidth()==row:GetWidth()-12,"the last wide column ends 12 px inside the row")
     check(row.time:GetWidth()==96 and row.count:GetWidth()==44 and row.faction:GetWidth()==72,
         "Last seen is 96 px, Count 44 px and Faction 72 px")
@@ -342,9 +342,8 @@ do
         local _,_,cardY=card():GetPoint()
         local cardBottom=-cardY+card():GetHeight()
         check(select(3,search:GetPoint())==-80 and select(3,c.button("Last hour"):GetPoint())==-118,tag.." search top 80, tabs top 118")
-        check(cardBottom+16==c.pane:GetHeight(),tag.." the detail card ends 16 px above the pane bottom")
-        if wide then check(cardY==-103 and card():GetHeight()==c.pane:GetHeight()-103-16,tag.." the split card keeps its own top at 103")
-        else check(card():GetHeight()==222,tag.." the stacked card is 222 px high") end
+        if wide then check(cardY==0 and card():GetHeight()==c.pane:GetHeight(),tag.." the docked detail takes the full pane height")
+        else check(cardBottom+16==c.pane:GetHeight() and card():GetHeight()==222,tag.." the stacked card is 222 px high, 16 px above the pane bottom") end
     end
     -- The tab rule and the row rule under the column header share their left and right edges.
     local function rules(tag)

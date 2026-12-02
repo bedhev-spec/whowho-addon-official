@@ -12,7 +12,7 @@ local cellInset,cellRight=22,12
 local pagerHeight,footerGap=P.PagerHeight,8
 local seenWidth,countWidth,factionWidth,columnGap=96,44,72,12
 -- Same rhythm as the Friends header: search 14 under the band, tab row 38 below it, list 32 under the tab rule.
-local searchTop,tabTop,tabHeight,detailTop,listGap=80,118,28,103,32
+local searchTop,tabTop,tabHeight,listGap=80,118,28,32
 
 local D=P.EncounterDetail
 local label,clipped=D.label,D.clipped
@@ -42,7 +42,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
     local current,paintedTab=1,nil
     local selected,selectedEpisode,selectedSlot
     local lastRevision,lastRegion,lastTime,nextBoundary
-    local width,height,stacked,rowTop,rowHeight,paneWidth
+    local width,height,stacked,rowTop,rowHeight,paneWidth,dockedWidth
     local pageSize=0
     local paintPass,colorPass=0,0
     -- Stores the key under a left press on button.encounterPress so a click acts only on what was pressed.
@@ -407,14 +407,17 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
 
     function pane:Arrange(available)
         local paneHeight=self:GetHeight()
-        if paneWidth==available and height==paneHeight then return end
+        local docked=P.Shell.DetailWidth()
+        if paneWidth==available and height==paneHeight and dockedWidth==docked then return end
         local tab=tabs[current]
         local anchor=firstVisible(tab)
-        paneWidth,height=available,paneHeight
+        paneWidth,height,dockedWidth=available,paneHeight,docked
         local split=available>=830
-        local detailWidth=split and math.min(385,math.floor(available*.38)) or available-2*inset
-        local detailHeight=split and height-detailTop-16 or math.min(222,math.floor(height*.40)-10)
-        width=available-2*inset-(split and detailWidth+16 or 0)
+        -- Split: the detail docks like the Friends pane, full height at the right edge; a compact shell still wide
+        -- enough to split takes the intermediate width.
+        local detailWidth=split and (docked>0 and docked or P.LayoutMetrics.intermediateDetailWidth) or available-2*inset
+        local detailHeight=split and height or math.min(222,math.floor(height*.40)-10)
+        width=available-2*inset-(split and detailWidth or 0)
         stacked=not split
         search:SetWidth(width)
         search:ClearAllPoints()
@@ -427,8 +430,8 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         rowTop,rowHeight=listTop+(stacked and 2 or listGap),stacked and 62 or 50
         local pagerBottom=split and 16 or detailHeight+26
         local footerTop=pagerBottom+pagerHeight
-        detail:Arrange(split and available-detailWidth-inset or inset,split and detailTop or height-detailHeight-16,detailWidth,detailHeight)
-        viewEntry:ClearAllPoints();viewEntry:SetPoint("BOTTOMRIGHT",detail,"BOTTOMRIGHT",-10,8)
+        detail:Arrange(split and available-detailWidth or inset,split and 0 or height-detailHeight-16,detailWidth,detailHeight,split)
+        viewEntry:ClearAllPoints();viewEntry:SetPoint("BOTTOMRIGHT",detail,"BOTTOMRIGHT",split and -25 or -10,split and 24 or 8)
         pageSize=math.max(0,math.floor((height-footerTop-footerGap-rowTop)/rowHeight))
         reveal(tab,selected and selected.key or (anchor and anchor.key))
 
