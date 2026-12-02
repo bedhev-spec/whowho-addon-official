@@ -126,21 +126,25 @@ do
 end
 
 -- First-ever sighting: no stored class yet, the live unit read colours the banner and is saved once.
+-- opens counts publishes through the engine report; reads counts UnitClass calls.
 local function firstSight(token,liveClass,secretClass)
     local p,s,e=classWorld()
     e.UnitFactionGroup=function() return "Horde" end
-    local reads=0
-    e.UnitClass=function() reads=reads+1; if secretClass then return s.secret,s.secret end; return "Mage",liveClass end
+    local reads={n=0}
+    e.UnitClass=function() reads.n=reads.n+1; if secretClass then return s.secret,s.secret end; return "Mage",liveClass end
     local record=s:add("First Seen","fs")
+    local opens={n=0}
+    p.Achievements={report=function(fact) if fact.kind=="roster" then opens.n=opens.n+1 end end}
     s:set(token,"First Seen","fs",true)
-    return p,s,e,record,reads
+    return p,s,e,record,reads,opens
 end
 for _,token in ipairs({"target","mouseover"}) do
-    local p,s,e,record=firstSight(token,"MAGE")
+    local p,s,e,record,reads,opens=firstSight(token,"MAGE")
     local live=e.WhowhoBlacklistLiveBanner
     check(shown(live) and same(live.character,p.NameColor(nil,false,"MAGE")),"a first sighting from "..token.." is coloured")
     local saved=p.manual.store.get(record.id).lastKnown.class
     check(saved and saved.value=="MAGE","the first "..token.." sighting saves the class")
+    check(reads.n==1 and opens.n==1,"the first "..token.." sighting reads the class and saves it once")
 end
 do
     local p,s,e=firstSight("target",nil,true)
