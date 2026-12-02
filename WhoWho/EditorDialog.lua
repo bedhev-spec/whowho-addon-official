@@ -424,7 +424,7 @@ function P.EditorDialog.Create(parent, options)
             if not wasSavingGuild then savingGuild=false end
             error(issue,0)
         end
-    end,"Primary"); controls.formSave:SetPoint("BOTTOMRIGHT",-24,24)
+    end); controls.formSave:SetPoint("BOTTOMRIGHT",-24,24)
     controls.formName:SetScript("OnEnterPressed",function()
         if draft.formSection~="blacklist" then controls.formSave:Click() end
     end)

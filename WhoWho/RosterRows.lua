@@ -317,10 +317,9 @@ local function createRow(parent,actions)
     bindClick(row,row,actions.select)
     row:HookScript("OnHide",function() row.inputOwner=(row.inputOwner or 0)+1 end)
     P.RosterRowChrome(row)
-    -- Edge to edge, a bottom rule and a copper selection edge, unlike the inset Encounters rows.
+    -- Edge to edge, a bottom rule, unlike the inset Encounters rows.
     row.background:ClearAllPoints(); row.background:SetPoint("TOPLEFT"); row.background:SetPoint("BOTTOMRIGHT",0,1)
     row.rule:ClearAllPoints(); row.rule:SetPoint("BOTTOMLEFT"); row.rule:SetPoint("BOTTOMRIGHT")
-    P.SetPaletteFill(row.leadingEdge,C.copper)
     row.name=placeLabel(row,"",22,-9,"name",C.text); row.name:SetHeight(22); row.name:SetJustifyV("MIDDLE"); row.name:SetWordWrap(false)
     row.classMarker=P.Label(row,"(?)","meta",C.muted)
     row.classMarker:SetPoint("LEFT",row.name,"RIGHT",classMarkerGap,0)

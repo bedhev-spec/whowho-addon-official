@@ -43,7 +43,7 @@ end
 -- Tooltip: title, help and a state line for ready, cooldown, running and blocked, in both languages.
 for _,case in ipairs({
     {"enUS","Refresh rosters","Ready in 30 s","Refreshing…","Refresh is unavailable right now."},
-    {"frFR","Actualiser","Prêt dans 30 s",nil,"Actualisation indisponible pour l'instant."},
+    {"frFR","Actualiser","Prêt dans 30 s",nil,"Actualisation indisponible pour l’instant."},
 }) do
     local locale,title,cooling,busyLine,blockedLine=case[1],case[2],case[3],case[4],case[5]
     local p,s,e,S,config=fresh(nil,locale)

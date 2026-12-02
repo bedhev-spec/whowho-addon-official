@@ -63,7 +63,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
             check(d.heading:GetText()==p.L("Status") and d.observationLabel:GetText()==p.L("Last seen") and d.attemptLabel:GetText()==p.L("Checked"),tag.." labels")
             check(top(d.heading)<top(d.observationLabel) and top(d.observationLabel)<top(d.attemptLabel) and top(d.attemptLabel)<top(d.noteLabel),tag.." row order")
             check(textBottom(d.heading)<=top(d.observationLabel) and textBottom(d.observationLabel)<=top(d.attemptLabel) and textBottom(d.attemptLabel)<=top(d.noteLabel),tag.." rows do not overlap")
-            local expected=fr and seenText:gsub("^Today","Aujourd'hui"):gsub("^Never","Jamais") or seenText
+            local expected=fr and seenText:gsub("^Today","Aujourd’hui"):gsub("^Never","Jamais") or seenText
             check(d.observation:GetText()==expected,tag.." last seen value "..d.observation:GetText())
             if checkText then check(d.attempt:GetText()==(fr and "Non vérifié" or checkText),tag.." checked value "..d.attempt:GetText()) end
             -- Each row: muted 13 Regular label left; value right-aligned in 14 SemiBold text ink (status colours aside); one solid rule under the whole row.

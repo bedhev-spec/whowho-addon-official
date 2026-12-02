@@ -337,7 +337,7 @@ for _,language in ipairs({"enUS","frFR"}) do
     local names=fr and {"WhoWho","Classes","Amis","Liste noire"} or {"WhoWho","Classes","Friends","Blacklist"}
     check(#notes==4 and #rows==visibleTotal(p),"four placeholders beside the shown rows "..language)
     for i,note in ipairs(notes) do
-        check(note.line:GetText()==(fr and "D’autres succès %s à venir" or "More %s achievements to come"):format(names[i]),"placeholder text "..i.." "..language..": "..note.line:GetText())
+        check(note.line:GetText()==(fr and "D’autres succès « %s » à venir" or "More %s achievements to come"):format(names[i]),"placeholder text "..i.." "..language..": "..note.line:GetText())
         check(note.title==nil and note.entry==nil,"placeholder "..i.." is not an achievement "..language)
         local dots,mark=ringOf(note)
         check(dots==20 and mark and mark:GetText()=="+","placeholder "..i.." draws a dashed ring and a plus "..language)

@@ -82,8 +82,10 @@ assert(not show(s.secret))
 assert(not show({})) -- primary data without a unit identity
 name, guid = "Alden Vale", "g2"
 expect("Blacklisted · Griefing", p.colors.deleteGlyph)
+assert(store.edit(blacklisted.id, {reasonIds={"ninja_looting", "griefing"}}, 100))
+expect("Blacklisted · Ninja looting · Griefing", p.colors.deleteGlyph)
 assert(store.edit(blacklisted.id, {reasonIds={"ninja_looting", "griefing", "other"}}, 100))
-expect("Blacklisted · Ninja looting (+2)", p.colors.deleteGlyph)
+expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph)
 local find = store.find
 store.find = function(...)
     local record = find(...)
@@ -136,7 +138,7 @@ local addLine = tooltip.AddLine
 tooltip.AddLine = function() error("unavailable") end
 assert(not show({guid=guid}))
 tooltip.AddLine = addLine
-expect("Blacklisted · Ninja looting (+2)", p.colors.deleteGlyph)
+expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph)
 do -- unit frame hover: tooltip built for "target" while "mouseover" is absent or stale
     local units = {}
     local exists, getName, getGuid = e.UnitExists, e.GetUnitName, e.UnitGUID
@@ -145,7 +147,7 @@ do -- unit frame hover: tooltip built for "target" while "mouseover" is absent o
     e.GetUnitName = function(t) tokenNameReads[t] = (tokenNameReads[t] or 0) + 1; return units[t] and units[t][1] end
     e.UnitGUID = function(t) return units[t] and units[t][2] end
     local alden, other, friendUnit = {"Alden Vale", "g2"}, {"Far North", "g9"}, {"Kind Soul", "g5"}
-    local function blacklistShown() local l = show({guid="g2"}); return l and l[1] == "Blacklisted · Ninja looting (+2)" end
+    local function blacklistShown() local l = show({guid="g2"}); return l and l[1] == "Blacklisted · Ninja looting · Griefing · +1" end
     units = {target=alden}
     assert(blacklistShown(), "portrait first hover: mouseover absent, target matches")
     assert(#lines == 1)
@@ -201,7 +203,7 @@ config.region = 4
 assert(not show({guid=guid}))
 config.region = 3
 
-expect("Blacklisted · Ninja looting (+2)", p.colors.deleteGlyph)
+expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph)
 callback(tooltip, {guid="appended"})
 assert(#lines == 1 and chromeCalls == 0 and #tooltip.children == 0)
 assert(store.move(blacklisted.id, "friend", 100))

@@ -41,7 +41,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(d.attemptLabel:GetText()==(fr and "Vérifié" or "Checked"),locale.." Checked label: "..d.attemptLabel:GetText())
     check(d.observation:GetText()==(fr and "Jamais" or "Never"),locale.." Last seen without a sighting: "..d.observation:GetText())
     check(d.attempt:GetText()==(fr and "Non vérifié" or "Not checked"),locale.." no check yet")
-    local today,yesterday,older=(fr and "Aujourd'hui " or "Today "),(fr and "Hier " or "Yesterday "),"20/11/2026 09:05"
+    local today,yesterday,older=(fr and "Aujourd’hui " or "Today "),(fr and "Hier " or "Yesterday "),"20/11/2026 09:05"
     local function seen(name,at)
         local record=friend(p,name)
         A.noteOnline(record.id,3,name,record.guid,at)
@@ -218,7 +218,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local c=S.editor.controls
     S.addButton:Click()
     check(c.nameLabel:GetText()==(fr and "Nom du personnage" or "Character name"),locale.." name label: "..c.nameLabel:GetText())
-    check(shown(fr and "Nom complet tel qu'affiché en jeu" or "Full name as shown in game"),locale.." name hint")
+    check(shown(fr and "Nom complet tel qu’affiché en jeu" or "Full name as shown in game"),locale.." name hint")
     check(shown(fr and "facultatif" or "optional"),locale.." optional tag on the note")
     check(not c.nameLabel:GetText():find("required",1,true) and not c.nameLabel:GetText():find("requis",1,true),locale.." no required tag")
     check(c.formHint:GetText()=="",locale.." Friends editor has no subtitle: "..c.formHint:GetText())
@@ -250,7 +250,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local ari=friend(p,"Al Bo")
     S.Select(ari); S.rows[1].deleteButton:Click()
     check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Al Bo\194\160?" or "Delete Al Bo?"),locale.." Friends title: "..S.deleteHeading:GetText())
-    check(S.deleteMessage:GetText()==(fr and "Retiré de votre liste d'amis." or "Removed from your friends list."),locale.." Friends body")
+    check(S.deleteMessage:GetText()==(fr and "Retiré de votre liste d’amis." or "Removed from your friends list."),locale.." Friends body")
     check(S.deleteConfirm.label:GetText()==(fr and "Supprimer" or "Delete"),locale.." Friends button")
     check(S.deleteHeading:GetHeight()==24 and S.deleteDialog:GetHeight()==180,locale.." a short title keeps the one-line dialog")
     local oneLine=S.deleteDialog:GetHeight()

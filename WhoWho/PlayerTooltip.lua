@@ -40,9 +40,7 @@ end
 
 local function blacklistText(text, ids)
     if not A.validReasons(ids) then return text end
-    text = text .. " · " .. A.reasonLabel(ids[1])
-    if #ids > 1 then text = text .. (" (+%d)"):format(#ids - 1) end
-    return text
+    return text .. " · " .. A.reasonText(ids, " · ", 2)
 end
 
 local function isPrimary(tooltip, data)

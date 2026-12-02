@@ -45,7 +45,7 @@ do
     local fr=due{locale="frFR"}
     local card=show(fr)
     check(card.title:GetText()=="Sauvegardez vos données","French title")
-    check(card.rule:GetText()=="Sauvegardez à l'avance avec /reload. Cliquez pour recharger.","French line")
+    check(card.rule:GetText()=="Sauvegardez à l’avance avec /reload. Cliquez pour recharger.","French line")
 end
 
 -- Opacity: fixed 90 % whatever the Blacklist banner slider says; plain lettering, constant 1,-1 offset.
