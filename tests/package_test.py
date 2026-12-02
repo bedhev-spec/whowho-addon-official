@@ -1,6 +1,7 @@
 """Verify both release archive inventories, contents and version fields."""
 
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -18,6 +19,10 @@ version_header = next(line for line in source_toc if line.startswith('## Version
 source_version = version_header.removeprefix('## Version:').strip()
 assert '## Title: WhoWho' in source_toc
 assert r'## IconTexture: Interface\AddOns\WhoWho\Media\MascotMain' in source_toc
+
+# Every achievement art path in the catalog has its texture in the package.
+for art in re.findall(r'^\s*\{"[a-z-]+\.[a-z-]+", "([a-z]+/[a-z0-9-]+)"', expected['WhoWho/AchievementCatalog.lua'].decode('utf-8'), re.M):
+    assert f'WhoWho/Media/Achievement-{art.replace("/", "-")}.tga' in expected, art
 
 command = [sys.executable, str(ROOT / 'tools/package.py')]
 with TemporaryDirectory(prefix='whowho-package-') as output:

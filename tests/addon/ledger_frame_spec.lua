@@ -37,8 +37,8 @@ for _,viewport in ipairs({{1284,800},{1054,800},{724,800}}) do
     check(left(X.details)+X.details:GetWidth()==w-I,"details end flush with the rim before the right edge"..tag)
     check(compact==(left(X.details)==I+nav),"details overlay the list only when compact"..tag)
     if compact then check(left(X.list)+X.list:GetWidth()==w-I,"compact list ends at the inset"..tag) end
-    for _,pane in ipairs({X.settings,X.encounters}) do
-        check(left(pane)==I+nav and left(pane)+pane:GetWidth()==w-I,"settings and encounters panes are inset"..tag)
+    for _,pane in ipairs({X.settings,X.encounters,X.achievements}) do
+        check(left(pane)==I+nav and left(pane)+pane:GetWidth()==w-I,"settings, encounters and achievements panes are inset"..tag)
     end
 end
 

@@ -72,7 +72,7 @@ Vous pouvez ajouter des joueurs des deux factions. WhoWho peut repérer un joueu
 
 ### Combien de temps durent les alertes et quand peuvent-elles se répéter ?
 
-La bannière reste visible pendant 8 secondes avant de s’estomper, et chaque nom ajouté relance ce délai. Après une alerte, WhoWho attend au moins 30 secondes avant de vous alerter à nouveau pour le même joueur. Quand vous ajoutez un joueur à votre liste noire personnelle, ou à la liste noire de guilde de votre propre initiative, le délai est de 3 minutes pour ce joueur. Si le joueur est encore en vue à la fin du délai, WhoWho vous alerte à ce moment-là ; sinon, il vous alerte quand il le repère à nouveau lors d’une nouvelle rencontre. Une exception : si un joueur de votre liste noire rejoint votre groupe ou votre raid pendant un délai, WhoWho vous alerte quand même, au maximum une fois toutes les 30 secondes par joueur.
+La bannière reste visible pendant 8 secondes avant de s’estomper, et chaque nom ajouté relance ce délai. Après une alerte, WhoWho attend au moins 30 secondes avant de vous alerter à nouveau pour le même joueur. Quand vous ajoutez un joueur à votre liste noire personnelle, ou à la liste noire de guilde de votre propre initiative, le délai est de 1 min 30 pour ce joueur. Si le joueur est encore en vue à la fin du délai, WhoWho vous alerte à ce moment-là ; sinon, il vous alerte quand il le repère à nouveau lors d’une nouvelle rencontre. Une exception : si un joueur de votre liste noire rejoint votre groupe ou votre raid pendant un délai, WhoWho vous alerte quand même, au maximum une fois toutes les 30 secondes par joueur.
 
 ### Que signifie Total dans Rencontres ?
 

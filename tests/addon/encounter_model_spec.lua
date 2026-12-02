@@ -18,13 +18,13 @@ end
 do
     local c=many(7,2*day)
     c.open()
-    local pageLabel=assert(c.field("1 of 3"),"seven groups make three pages")
+    local pageLabel=assert(c.field("1 of 4"),"seven groups make four pages of two rows")
     check(c.button("Earlier").selected,"old groups open on Earlier")
-    c.button("Next"):Click(); c.button("Next"):Click()
-    check(pageLabel:GetText()=="3 of 3" and #c.rows()==1,"the last page shows the oldest group")
+    c.button("Next"):Click(); c.button("Next"):Click(); c.button("Next"):Click()
+    check(pageLabel:GetText()=="4 of 4" and #c.rows()==1,"the last page shows the oldest group")
     c.now=c.now+28*day-500
     c.pane:Refresh()
-    check(pageLabel:GetText()=="2 of 2" and #c.rows()==1 and c.rows()[1].entry.row.name=="D Person",
+    check(pageLabel:GetText()=="2 of 2" and #c.rows()==2 and c.rows()[1].entry.row.name=="C Person",
         "retention keeps the viewer on the last page that remains")
 end
 

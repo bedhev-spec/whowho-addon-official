@@ -20,6 +20,8 @@ AchievementCatalog.lua
 AchievementRules.lua
 AchievementStore.lua
 Achievements.lua
+AchievementBannerFx.lua
+AchievementBanner.lua
 GuildBlacklistName.lua
 EditorDialog.lua
 Shell.lua
@@ -52,6 +54,7 @@ BlacklistChatMute.lua
 EncounterModel.lua
 EncounterDetail.lua
 EncounterPane.lua
+AchievementPane.lua
 BlacklistSightingRead.lua
 BlacklistParty.lua
 BlacklistPlates.lua

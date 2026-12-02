@@ -1,0 +1,339 @@
+-- Achievement unlock banner: one session queue, one banner at a time, fixed at 90 % opacity; a left click opens the Achievements page.
+-- Holds for 2 minutes after the first loading screen of a login or reload, while the world loads, in combat, behind the new-look notice and behind a Blacklist alert or its test banner.
+local P=WhowhoPreview
+local C=P.colors
+local AB={}
+P.AchievementBanner=AB
+
+-- Above every other addon frame (the Blacklist banner and the notice use FULLSCREEN_DIALOG).
+local strata="TOOLTIP"
+-- gapSeconds: pause after a banner before the next one.
+local holdSeconds,gapSeconds,pollSeconds,settleSeconds,graceSeconds=8,30,.5,1,120
+local topFraction=.09
+-- Frame: 400 wide; the rule line takes 1 or 2 lines of 18 px, so the height is 94 or 112.
+local width,medallion,textLeft,textWidth,lineHeight=400,68,96,280,18
+local baseHeight=76
+local margins={20,20,20,20}
+-- Summary: up to 3 medallions in a 112 px slot, the text to its right, fixed 94 tall.
+local maxMedals,summaryMedallion,discSize,medalStep,slotLeft,slotWidth=3,52,56,30,12,112
+local summaryLeft,summaryTextWidth,summaryHeight=138,238,94
+
+local pending,shown,frame,events={}
+local soundDone,broken,regen={},false,true
+-- busy: settling, showing, in the gap or holding; waiting: holding for a trigger; away: loading screen (true until the first entry).
+-- grace: the login hold, started once per session; its timer is the only one alive while it lasts.
+local busy,waiting,away,generation,timer=false,false,true,0,nil
+local grace,graceStarted=false,false
+-- fallbackSeconds: wait for LOADING_SCREEN_DISABLED after an entry before assuming the screen is gone; armed: that wait runs; lsd: the event registered.
+local fallbackSeconds,armed,lsd=10,false,false
+local pump,resume
+
+local function cancel()
+    generation=generation+1
+    local old=timer
+    timer=nil
+    if old then pcall(function() old:Cancel() end) end
+end
+
+-- One timer at a time (callers cancel first); a stale callback sees a newer generation and does nothing.
+local function schedule(delay,fn)
+    local newTimer=P.manual.nativeRead.member(C_Timer,"NewTimer")
+    if type(newTimer)~="function" then return false end
+    local mine=generation
+    local ok,handle=pcall(newTimer,delay,function() if mine==generation then timer=nil; fn() end end)
+    if not ok then return false end
+    timer=handle
+    return true
+end
+
+-- The Blacklist banner frame (teal field, bronze rim); the reward shows in the medallion, its gold glow, the caption and a rim flash.
+local function build()
+    local f=CreateFrame("Frame","WhowhoAchievementBanner",UIParent)
+    f:Hide()
+    f:SetSize(width,baseHeight+2*lineHeight)
+    f:SetFrameStrata(strata)
+    f:EnableMouse(true)
+    f:SetScript("OnMouseUp",function(_,button) if P.manual.text(button)=="LeftButton" then AB.click() end end)
+    f.interior=P.Material(f,"BannerInterior",margins)
+    P.TintMaterial(f.interior,C.teal)
+    f.rim=P.Material(f,"RimThin",margins,"BORDER")
+    f.medallion=f:CreateTexture(nil,"ARTWORK")
+    f.medallion:SetSize(medallion,medallion)
+    f.medallion:SetPoint("LEFT",f,"LEFT",14,0)
+    f.caption=P.Label(f,"","column",C.reward)
+    f.title=P.Label(f,"","record",C.text)
+    P.FontSize(f.title,20,"brand")
+    f.rule=P.Label(f,"","small",C.muted)
+    for _,label in ipairs({f.caption,f.title,f.rule}) do
+        label:SetWidth(textWidth)
+        label:SetJustifyH("LEFT")
+        label:SetWordWrap(false)
+    end
+    f.caption:SetHeight(16)
+    f.title:SetHeight(26)
+    f.rule:SetWordWrap(true)
+    f.rule:SetMaxLines(2)
+    f.rule:SetJustifyV("TOP")
+    f.rule:SetPoint("TOPLEFT",f.title,"BOTTOMLEFT",0,-4)
+    f.hint=P.Label(f,"","small",C.muted)
+    f.hint:SetSize(summaryTextWidth,lineHeight)
+    f.hint:SetJustifyH("LEFT")
+    f.hint:SetWordWrap(false)
+    f.hint:SetPoint("TOPLEFT",f.title,"BOTTOMLEFT",0,-4)
+    -- Summary medallions, first unlocked in front; each sits on a disc that cuts a ring where they overlap.
+    f.medals,f.discs={}, {}
+    for i=1,maxMedals do
+        local disc=f:CreateTexture(nil,"ARTWORK",nil,7-2*i)
+        disc:SetTexture(P.media.."LedgerBannerInterior.tga")
+        disc:SetSize(discSize,discSize)
+        P.TintMaterial(disc,C.teal)
+        local medal=f:CreateTexture(nil,"ARTWORK",nil,8-2*i)
+        medal:SetSize(summaryMedallion,summaryMedallion)
+        disc:SetPoint("CENTER",medal,"CENTER")
+        f.medals[i],f.discs[i]=medal,disc
+    end
+    f.slotCenter=slotLeft+slotWidth/2
+    f.labels={f.caption,f.title,f.rule,f.hint}
+    -- Not registered with the Blacklist banner opacity setting: always 90 %, plain lettering.
+    f.interior:SetAlpha(.9)
+    for _,label in ipairs(f.labels) do label:SetShadowOffset(1,-1); label:SetShadowColor(0,0,0,0) end
+    P.AchievementBannerFx.build(f)
+    return f
+end
+
+-- Top center, a fixed share of the screen height from the top edge.
+local function place()
+    local screen=UIParent:GetHeight()
+    local offset=type(screen)=="number" and screen==screen and screen>0 and screen<math.huge and screen*topFraction or 100
+    frame:ClearAllPoints()
+    frame:SetPoint("TOP",UIParent,"TOP",0,-offset)
+end
+
+local function artPath(row) return P.media.."Achievement-"..row.art:gsub("/","-")..".tga" end
+
+-- Shows the pieces of one arrangement: one achievement with its rule line, or a summary of several.
+local function arrange(summary)
+    frame.medallion:SetShown(not summary)
+    frame.caption:SetShown(not summary)
+    frame.rule:SetShown(not summary)
+    frame.hint:SetShown(summary)
+    for i=1,maxMedals do
+        frame.medals[i]:Hide()
+        frame.discs[i]:Hide()
+    end
+    P.AchievementBannerFx.arrange(frame,summary)
+    frame.title:SetWidth(summary and summaryTextWidth or textWidth)
+    frame.title:ClearAllPoints()
+    if summary then
+        frame.title:SetPoint("TOPLEFT",frame,"TOPLEFT",summaryLeft,-(summaryHeight-(26+4+lineHeight))/2)
+    else
+        frame.caption:SetPoint("TOPLEFT",frame,"TOPLEFT",textLeft,-14)
+        frame.title:SetPoint("TOPLEFT",frame.caption,"BOTTOMLEFT",0,-2)
+    end
+end
+
+-- rows: the achievements of one banner; 2 or more make the summary.
+local function paint(rows)
+    local summary=#rows>1
+    arrange(summary)
+    if summary then
+        frame.title:SetText(P.L("%d achievements earned",#rows))
+        frame.hint:SetText(P.L("See the Achievements tab."))
+        local n=math.min(#rows,maxMedals)
+        local left=slotLeft+(slotWidth-(summaryMedallion+(n-1)*medalStep))/2
+        for i=1,n do
+            frame.medals[i]:SetTexture(artPath(rows[i]))
+            frame.medals[i]:ClearAllPoints()
+            frame.medals[i]:SetPoint("LEFT",frame,"LEFT",left+(i-1)*medalStep,0)
+            frame.medals[i]:Show()
+            frame.discs[i]:Show()
+        end
+    else
+        local row=rows[1]
+        frame.medallion:SetTexture(artPath(row))
+        frame.caption:SetText(P.L("Achievement earned"))
+        frame.title:SetText(P.L(row.title))
+        frame.rule:SetText(P.L(row.line or ""))
+    end
+    place()
+end
+
+-- Rule lines (1 or 2) as laid out; 2 when the client gives no usable number.
+local function ruleLines(rule)
+    local ok,n=pcall(function() return rule:GetNumLines() end)
+    if not ok or type(n)~="number" or n~=n or n<1 or n==math.huge then
+        local tall
+        ok,tall=pcall(function() return rule:GetStringHeight() end)
+        n=ok and type(tall)=="number" and tall==tall and tall>0 and tall<math.huge and math.ceil(tall/lineHeight) or 2
+    end
+    return math.max(1,math.min(2,math.ceil(n)))
+end
+
+-- The client skips SetText with unchanged text and lays nothing out on a frame never shown: after Show, clear and re-set.
+local function settle()
+    for _,label in ipairs({frame.caption,frame.title,frame.rule,frame.hint}) do
+        local text=label:GetText()
+        if text and text~="" then label:SetText(""); label:SetText(text) end
+    end
+    frame:SetHeight(frame.hint:IsShown() and summaryHeight or baseHeight+lineHeight*ruleLines(frame.rule))
+end
+
+local function release()
+    busy=false
+    pump()
+end
+
+local function finish()
+    P.AchievementBannerFx.stop(frame)
+    frame:Hide()
+    shown=nil
+    if not schedule(gapSeconds,release) then release() end
+end
+
+-- Left release over the banner: end it first (a banner shown while the window opens is never hidden unseen), then open the window (allowed in combat, like the minimap button) on the Achievements page when it exists.
+function AB.click()
+    if not shown or P.manual.nativeRead.read(frame.IsMouseOver,frame)~=true then return end
+    cancel()
+    finish()
+    local S=P.Shell
+    if S and S.Open and pcall(S.Open) and S.RefreshAchievements and S.SetSection then pcall(S.SetSection,"achievements") end
+end
+
+-- True when the banner is on screen. Without a timer it cannot be hidden again, so it is not shown.
+local function display(ids)
+    -- A build that throws is not retried: each try would create another global-named frame.
+    if not frame and not broken then
+        local ok,built=pcall(build)
+        if ok then frame=built else broken=true end
+    end
+    if not frame then return false end
+    if not schedule(holdSeconds,finish) then return false end
+    local rows,fresh={},false
+    for i,id in ipairs(ids) do rows[i]=P.AchievementCatalog.byId[id]; fresh=fresh or not soundDone[id] end
+    busy=true
+    shown=ids
+    paint(rows)
+    frame:Show()
+    settle()
+    P.AchievementBannerFx.play(frame)
+    -- On screen: from here a reload never replays them.
+    for _,id in ipairs(ids) do pcall(P.Achievements.markAnnounced,id) end
+    -- One sound per banner; a batch pulled back and shown again stays silent.
+    local sound=P.manual.achievementSound
+    if sound and fresh then
+        for _,id in ipairs(ids) do soundDone[id]=true end
+        pcall(sound.playUnlock)
+    end
+    local refresh=P.Shell and P.Shell.RefreshAchievements
+    if refresh then pcall(refresh) end
+    return true
+end
+
+-- Once per session: hold everything for graceSeconds. Without a timer there is no hold.
+local function startGrace()
+    if graceStarted then return end
+    graceStarted=true
+    grace=schedule(graceSeconds,function() grace=false; resume() end)
+end
+
+-- The loading screen is gone: the first time starts the login grace, later ones release the loading hold.
+local function ready()
+    armed=false
+    away=false
+    startGrace()
+    if grace then return end
+    if waiting then resume() else pump() end
+end
+
+-- "event": a game event resumes; "poll": another banner or the notice has no event, so a timer rechecks.
+local function blocked()
+    if away or grace then return "event" end
+    if P.manual.nativeRead.read(InCombatLockdown)~=false then return regen and "event" or "poll" end
+    local B=P.BlacklistBanner
+    if P.NewLookNotice.waiting() or B.liveShown() or B.testShown() then return "poll" end
+end
+
+-- A slot opens: one pending achievement is a single banner, two or more make one summary.
+function pump()
+    if busy then return end
+    local ids={}
+    for _,id in ipairs(pending) do if P.AchievementCatalog.byId[id] then ids[#ids+1]=id end end
+    pending=ids
+    if not ids[1] then return end
+    local kind=blocked()
+    if kind then
+        if kind=="poll" and not schedule(pollSeconds,resume) then return end
+        busy,waiting=true,true
+        return
+    end
+    pending={}
+    if not display(ids) then pending=ids end
+end
+
+function resume()
+    cancel()
+    busy,waiting=false,false
+    pump()
+end
+
+-- The engine listener: only queues. A free slot settles first, so unlocks of one report become one banner.
+function AB.enqueue(id)
+    if type(id)~="string" or not P.AchievementCatalog.byId[id] then return end
+    for _,queued in ipairs(pending) do if queued==id then return end end
+    pending[#pending+1]=id
+    if not busy and not blocked() and schedule(settleSeconds,resume) then busy=true; return end
+    pump()
+end
+
+-- A Blacklist alert took the stage: pull the banner back to the queue front until it is gone.
+function AB.interrupt()
+    if not shown then return end
+    local ids=shown
+    cancel()
+    P.AchievementBannerFx.stop(frame)
+    frame:Hide()
+    shown=nil
+    for i=#ids,1,-1 do table.insert(pending,1,ids[i]) end
+    busy=false
+    pump()
+end
+
+function AB.install()
+    if events then return end
+    events=CreateFrame("Frame")
+    events:SetScript("OnEvent",function(_,event)
+        if event=="PLAYER_LEAVING_WORLD" then
+            if armed then armed=false; cancel() end
+            away=true
+            return
+        end
+        if event=="LOADING_SCREEN_DISABLED" then
+            if armed then cancel(); ready() end
+            return
+        end
+        if event=="PLAYER_ENTERING_WORLD" then
+            if armed then return end
+            -- A live timer (a banner on screen) is not shared: there the entry alone releases the hold.
+            if lsd and not timer then
+                armed=true
+                if schedule(fallbackSeconds,ready) then return end
+                armed=false
+            end
+            ready()
+            return
+        end
+        -- The grace and fallback timers end their own holds; a resume now would cancel them.
+        if grace or armed then return end
+        if waiting then resume() else pump() end
+    end)
+    for _,event in ipairs({"PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","LOADING_SCREEN_DISABLED","PLAYER_REGEN_ENABLED"}) do
+        local ok,registered=pcall(events.RegisterEvent,events,event)
+        -- Without the event a combat hold has no end signal, so it polls instead.
+        if event=="PLAYER_REGEN_ENABLED" then regen=ok and registered~=false end
+        -- Unproven in the client: without it the entry waits a fallback delay instead.
+        if event=="LOADING_SCREEN_DISABLED" then lsd=ok and registered~=false end
+    end
+    -- Installed after the world was entered (late Init): no loading screen is coming.
+    if P.manual.nativeRead.read(IsLoggedIn)==true then away=false; startGrace() end
+    P.BlacklistBanner.onLiveShown=AB.interrupt
+end

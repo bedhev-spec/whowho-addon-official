@@ -18,6 +18,7 @@ P.colors = {
     text=rgb("F2EEE5"), priest=rgb("FFF1CE"), body=rgb("D5DBD9"), muted=rgb("B0BCBC"), disabled=rgb("889396"),
     selection=rgb("345863"), teal=rgb("9CDCE0"), online=rgb("B7D58D"), listedOffline=rgb("B0BCBC"), deleteGlyph=rgb("C98279"),
     tooltipFriendRim=rgb("8EE69B"), tooltipBlacklistRim=rgb("FF958A"),
+    reward=rgb("E0B060"),
     clear={0,0,0,0}, actionHover={1,1,1,.075}, actionPressed={176/255,138/255,104/255,.24}
 }
 local C = P.colors
@@ -672,6 +673,17 @@ function P.Field(parent,width,height,multiline)
     box:SetScript("OnEditFocusGained",function(self) setFieldSkin(self,true) end)
     box:SetScript("OnEditFocusLost",function(self) setFieldSkin(self,false) end)
     if multiline then box:SetMultiLine(true) end
+    return box
+end
+-- Search box shared by the list pages: magnifier, and a placeholder shown only while empty and unfocused.
+function P.SearchField(parent,placeholder,width)
+    local box=P.Field(parent,width,36)
+    box:SetTextInsets(36,12,4,4)
+    box.icon=P.Glyph(box,"search",20,C.muted); box.icon:SetPoint("LEFT",10,0)
+    box.hint=P.PlaceLabel(box,placeholder,36,-10,"small",C.muted); box.hint:SetWordWrap(false)
+    function box:UpdateHint() self.hint:SetShown((P.manual.text(self:GetText()) or "")=="" and not self:HasFocus()) end
+    box:HookScript("OnEditFocusGained",function(self) self.hint:Hide() end)
+    box:HookScript("OnEditFocusLost",function(self) self.hint:SetShown((P.manual.text(self:GetText()) or "")=="") end)
     return box
 end
 local tooltipOwner

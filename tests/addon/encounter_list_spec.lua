@@ -47,6 +47,106 @@ do
         "search is a row under the title band, above the tabs")
 end
 
+-- The search field is the Friends one: same helper, geometry, magnifier and placeholder; header rhythm and empty text match Friends.
+for _,french in ipairs({false,true}) do
+    local c=world({},{})
+    if french then
+        c.e.GetLocale=function() return "frFR" end
+        c.p.InitLanguage()
+    end
+    c.e.UIParent:SetSize(1280,800)
+    c.open()
+    c.p.Shell.Layout()
+    local F=c.p.Shell
+    local search=assert(c.find(function(f) return f.kind=="EditBox" end))
+    local tag=french and "FR" or "EN"
+    check(search.icon and F.searchBox.icon and search.hint and F.searchBox.hint,tag.." both searches come from the shared helper")
+    check(search:GetHeight()==F.searchBox:GetHeight() and search:GetHeight()==36,tag.." search height equals Friends (36)")
+    check(select(2,search:GetPoint())==select(2,F.searchBox:GetPoint()) and select(3,search:GetPoint())==select(3,F.searchBox:GetPoint()),
+        tag.." search x and y equal the Friends search")
+    local pane=c.pane
+    local rowsWidth=pane:GetWidth()-48-math.min(385,math.floor(pane:GetWidth()*.38))-16
+    check(search:GetWidth()==rowsWidth and F.searchBox:GetWidth()==F.list:GetWidth()-48,tag.." each search spans its list width inside the 24 px insets")
+    check(search.icon:GetWidth()==20 and search.icon:GetHeight()==20 and search.icon:GetPoint()=="LEFT"
+        and select(2,search.icon:GetPoint())==10 and select(2,F.searchIcon:GetPoint())==10,tag.." the magnifier is 20 px, 10 px in")
+    local a,b=search.SetTextInsetsArgs,F.searchBox.SetTextInsetsArgs
+    check(a[1]==36 and a[1]==b[1] and a[3]==b[3] and a[4]==b[4],tag.." text insets leave room for the magnifier like Friends")
+    local text="Search encounters"
+    check(french==(search.hint:GetText()=="Chercher une rencontre") and search.hint:GetText()==(french and "Chercher une rencontre" or text) and search.hint:IsShown()
+        and select(2,search.hint:GetPoint())==select(2,F.searchLabel:GetPoint()) and select(3,search.hint:GetPoint())==select(3,F.searchLabel:GetPoint()),
+        tag.." the placeholder reads "..search.hint:GetText().." at the Friends offset")
+    c.s:fire(search,"OnEditFocusGained")
+    check(not search.hint:IsShown(),tag.." the placeholder hides on focus")
+    c.s:fire(search,"OnEditFocusLost")
+    check(search.hint:IsShown(),tag.." the placeholder returns when empty and unfocused")
+    local empty=assert(c.find(function(f) return f.kind=="FontString" and f:GetText()==c.p.L("No encounters in the last hour.") end))
+    local friendEmpty=F.emptyLabel
+    -- Friends puts it 25 px under its list top (178); Encounters rows start at 178 too.
+    check(select(2,empty:GetPoint())==select(2,friendEmpty:GetPoint()) and select(3,empty:GetPoint())==-(178+25),
+        tag.." the empty text sits 40 px in and 25 px under the list top, as in Friends")
+    check(empty.fontStyle and friendEmpty.fontStyle and empty.fontStyle[2]==friendEmpty.fontStyle[2],tag.." the empty text has the Friends body size")
+    check(empty:GetWidth()==pane:GetWidth()-48-math.min(385,math.floor(pane:GetWidth()*.38))-16-32,tag.." the empty text wraps 40 px in from the list edges")
+end
+
+-- Typing and focus drive the placeholder; Encounters also filters, Escape clears it.
+for _,french in ipairs({false,true}) do
+    local c=world({"Aria Stone","Bram Stone"},{30,100})
+    if french then
+        c.e.GetLocale=function() return "frFR" end
+        c.p.InitLanguage()
+    end
+    c.e.UIParent:SetSize(1280,800)
+    c.open()
+    c.p.Shell.Layout()
+    local F=c.p.Shell
+    local tag=french and "FR" or "EN"
+    local function shown(name)
+        return c.find(function(f) return f.kind=="FontString" and f:GetText()==name and f:IsVisible() end)~=nil
+    end
+    local search=assert(c.find(function(f) return f.kind=="EditBox" end))
+    check(shown("Aria Stone") and shown("Bram Stone"),tag.." both encounters list before filtering")
+    search:SetFocus()
+    check(not search.hint:IsShown(),tag.." Encounters: focus hides the placeholder")
+    search:SetText("bram")
+    check(not search.hint:IsShown() and shown("Bram Stone") and not shown("Aria Stone"),tag.." Encounters: typing hides the placeholder and filters")
+    search:SetText("")
+    check(search:HasFocus() and not search.hint:IsShown() and shown("Aria Stone"),tag.." Encounters: clearing text while focused keeps the placeholder hidden")
+    search:ClearFocus()
+    check(search.hint:IsShown(),tag.." Encounters: losing focus with empty text shows the placeholder")
+    search:ClearFocus(); search:SetText("x")
+    check(not search.hint:IsShown(),tag.." Encounters: typing while unfocused hides the placeholder")
+    search:SetFocus()
+    c.s:fire(search,"OnEscapePressed")
+    check(search:GetText()=="" and not search:HasFocus() and search.hint:IsShown(),tag.." Encounters: Escape clears the text and shows the placeholder")
+
+    local box=F.searchBox
+    box:SetFocus()
+    check(not box.hint:IsShown(),tag.." Friends: focus hides the placeholder")
+    box:SetText("x")
+    check(not box.hint:IsShown() and F.lastQuery=="x",tag.." Friends: typing hides the placeholder and applies the query")
+    box:SetText("")
+    check(box:HasFocus() and not box.hint:IsShown() and F.lastQuery=="",tag.." Friends: clearing text while focused keeps the placeholder hidden")
+    box:ClearFocus()
+    check(box.hint:IsShown(),tag.." Friends: losing focus with empty text shows the placeholder")
+    box:SetText("x"); box:SetFocus(); box:SetText("")
+    c.s:fire(box,"OnEscapePressed")
+    check(not box:HasFocus() and box.hint:IsShown(),tag.." Friends: Escape unfocuses and shows the placeholder")
+    for _,pair in ipairs({{"Encounters",search},{"Friends",box}}) do
+        local name,field=pair[1],pair[2]
+        field:SetText(""); field.hint:Hide(); field.focused=true
+        c.s:fire(field,"OnEditFocusLost")
+        check(field.hint:IsShown(),tag.." "..name..": focus-lost shows the placeholder from empty text alone")
+        field:SetText("x"); field.hint:Show(); field.focused=true
+        c.s:fire(field,"OnEditFocusLost")
+        check(not field.hint:IsShown(),tag.." "..name..": focus-lost hides the placeholder when text remains")
+        field:SetText("")
+    end
+    box:SetText("ann"); box:SetFocus()
+    c.s:fire(box,"OnEscapePressed")
+    check(box:GetText()=="ann" and not box:HasFocus() and not box.hint:IsShown(),tag.." Friends: Escape keeps existing text, unfocuses, hint stays hidden")
+    box:SetText("")
+end
+
 -- Column order, relative last seen, zone, right-aligned count; English and French.
 for _,french in ipairs({false,true}) do
     local c=world({"Aria Stone","Bram Stone","Cora Stone","Dara Stone"},{30,100,3*3600+10,2*day},"Durotar")
@@ -67,7 +167,7 @@ for _,french in ipairs({false,true}) do
     end
     check(french==(L("Character")=="Personnage"),"the language switch took effect")
     check(header.count.justifyH=="RIGHT","the Count header is right-aligned")
-    check(select(3,header:GetPoint())==-135,"the wide Encounters header sits 4 px under the tab row")
+    check(select(3,header:GetPoint())==-150,"the wide Encounters header sits 4 px under the tab row (tabs at 118)")
     check(select(3,c.button(L("Previous")):GetPoint())==16,"the wide pager sits 16 px above the bottom")
     local expected={"Just now","1 min ago","3 h ago","2 d ago"}
     if french then expected={"À l’instant","il y a 1 min","il y a 3 h","il y a 2 j"} end
@@ -121,32 +221,33 @@ do
     check(row.count:GetText()=="1 encounter" and row.count.justifyH=="RIGHT","the stacked count is right-aligned text")
     check(x(row.time)==22 and select(3,row.time:GetPoint())<select(3,row.name:GetPoint()),
         "the detail line sits under the name")
-    check(select(3,row:GetPoint())==-133,"the first stacked row sits 2 px under the tab row")
+    check(select(3,row:GetPoint())==-148,"the first stacked row sits 2 px under the tab row")
     resize(c,830)
     check(row.zone:IsShown() and row.faction:IsShown() and row.count:GetText()=="1","830 px is the first wide layout")
 end
 
--- Pager: 24 px icon buttons around "1 of 3", disabled at the ends; the wheel pages as before.
+-- Pager: 24 px icon buttons around "1 of 4", disabled at the ends; the wheel pages as before.
 do
     local names={}
     for i=1,7 do names[i]=string.char(64+i).." Person" end
     local c=world(names)
     for i=1,7 do c.record(c.people[i],2*day+i*100) end
     c.open()
-    local prev,nextPage,label=c.button("Previous"),c.button("Next"),assert(c.field("1 of 3"))
+    local prev,nextPage,label=c.button("Previous"),c.button("Next"),assert(c.field("1 of 4"))
     check(prev:GetWidth()==24 and prev:GetHeight()==24 and nextPage:GetWidth()==24 and nextPage:GetHeight()==24
         and not prev.label:IsShown() and not nextPage.label:IsShown(),"the pager buttons are 24 px squares without a caption")
     check(prev.icon.texCoord[1]==(2*32+4)/128 and prev.icon.texCoord[3]==(5*32+4)/256,"Previous draws the left chevron")
     check(nextPage.icon.texCoord[1]==(3*32+4)/128 and nextPage.icon.texCoord[3]==(5*32+4)/256,"Next draws the right chevron")
     check(not prev:IsEnabled() and nextPage:IsEnabled(),"Previous is disabled on the first page")
     nextPage:Click()
-    check(label:GetText()=="2 of 3" and prev:IsEnabled() and nextPage:IsEnabled(),"the page text follows the buttons")
+    check(label:GetText()=="2 of 4" and prev:IsEnabled() and nextPage:IsEnabled(),"the page text follows the buttons")
     nextPage:Click()
-    check(label:GetText()=="3 of 3" and not nextPage:IsEnabled(),"Next is disabled on the last page")
+    nextPage:Click()
+    check(label:GetText()=="4 of 4" and not nextPage:IsEnabled(),"Next is disabled on the last page")
     c.s:routePointer({c.pane},"OnMouseWheel",1)
-    check(label:GetText()=="2 of 3","the wheel still pages backwards")
+    check(label:GetText()=="3 of 4","the wheel still pages backwards")
     c.s:routePointer({c.pane},"OnMouseWheel",-1)
-    check(label:GetText()=="3 of 3","the wheel still pages forwards")
+    check(label:GetText()=="4 of 4","the wheel still pages forwards")
 end
 
 -- A minute roll-over dismisses a tooltip only when it quotes the old age (the Last seen text was clipped).
@@ -233,22 +334,22 @@ do
     check(x(row.faction)+row.faction:GetWidth()==row:GetWidth()-12,"the last wide column ends 12 px inside the row")
     check(row.time:GetWidth()==96 and row.count:GetWidth()==44 and row.faction:GetWidth()==72,
         "Last seen is 96 px, Count 44 px and Faction 72 px")
-    check(select(3,row:GetPoint())==-161,"wide rows start 30 px under the tab rule")
+    check(select(3,row:GetPoint())==-178,"wide rows start 32 px under the tab rule, as Friends rows do")
     local search=assert(c.find(function(f) return f.kind=="EditBox" end))
-    check(search:GetWidth()==260,"the search field is 260 px wide")
+    check(search:GetWidth()==row:GetWidth(),"the search field spans the list width")
     local function card() return assert(c.find(function(f) return type(f.Display)=="function" end)) end
     local function geometry(tag,wide)
         local _,_,cardY=card():GetPoint()
         local cardBottom=-cardY+card():GetHeight()
-        check(select(3,search:GetPoint())==-71 and select(3,c.button("Last hour"):GetPoint())==-103,tag.." search top 71, tabs top 103")
+        check(select(3,search:GetPoint())==-80 and select(3,c.button("Last hour"):GetPoint())==-118,tag.." search top 80, tabs top 118")
         check(cardBottom+16==c.pane:GetHeight(),tag.." the detail card ends 16 px above the pane bottom")
-        if wide then check(cardY==-103 and card():GetHeight()==c.pane:GetHeight()-103-16,tag.." the split card starts at the tab top")
+        if wide then check(cardY==-103 and card():GetHeight()==c.pane:GetHeight()-103-16,tag.." the split card keeps its own top at 103")
         else check(card():GetHeight()==222,tag.." the stacked card is 222 px high") end
     end
     -- The tab rule and the row rule under the column header share their left and right edges.
     local function rules(tag)
         local r=c.rows()[1]
-        local tabRule=assert(c.find(function(f) return f.kind=="Texture" and f:GetHeight()==1 and select(3,f:GetPoint())==-131 end))
+        local tabRule=assert(c.find(function(f) return f.kind=="Texture" and f:GetHeight()==1 and select(3,f:GetPoint())==-146 end))
         local rowX=select(2,r:GetPoint())
         local left,right=select(2,tabRule:GetPoint()),select(2,tabRule:GetPoint())+tabRule:GetWidth()
         check(left==rowX+select(2,r.rule:GetPoint(1)) and right==rowX+r:GetWidth()+select(2,r.rule:GetPoint(2)),

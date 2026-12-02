@@ -85,7 +85,7 @@ do
     check(type(db)=="table" and db.version==1 and type(db.regions)=="table","fresh install creates the table")
     local row=earned(e)["whowho.thanks"]
     check(row and row.at==1000 and row.announced==false,"Thanks earned at the server time, unannounced")
-    check(ids(earned(e))=="whowho.thanks","an empty book earns nothing else")
+    check(ids(earned(e))=="whowho.new-chapter,whowho.thanks","an empty book earns only the two load awards")
     check(next(db.regions[3].keys)==nil,"no key sets saved")
     check(p.Achievements.state("whowho.thanks")=="earned","engine is on")
     check(p.initialized and p.Launcher.button~=nil,"boot completed")
@@ -105,12 +105,12 @@ end
 -- First load awards what the address book already meets; drafts and one-part names give nothing.
 do
     local p,_,e=login{db=deepCopy(fullBook)}
-    check(ids(earned(e))=="blacklist.taking-names,friend.hello-stranger,friend.tank,whowho.thanks","existing roster earns at first load, got "..ids(earned(e)))
+    check(ids(earned(e))=="blacklist.taking-names,friend.hello-stranger,friend.tank,whowho.new-chapter,whowho.thanks","existing roster earns at first load, got "..ids(earned(e)))
     local state,n=p.Achievements.state("friend.booked-solid")
     check(state=="progress" and n==1,"only the one complete resolved friend counts")
     local got={}
     p.Achievements.listen(function(id) got[#got+1]=id end)
-    check(table.concat(got,",")=="whowho.thanks,friend.hello-stranger,friend.tank,blacklist.taking-names","all four wait for the listener, got "..table.concat(got,","))
+    check(table.concat(got,",")=="whowho.new-chapter,whowho.thanks,friend.hello-stranger,friend.tank,blacklist.taking-names","all five wait for the listener, got "..table.concat(got,","))
 end
 do
     local _,_,e=login{db=book(function(store)
@@ -118,7 +118,7 @@ do
         add(store,{fullName="Draftbl",membership="blacklist",identityState="unresolved",region=false,guid=false,reasonIds={"griefing"}})
         add(store,{fullName="Solo",guid="Player-solo",role="DAMAGER"})
     end)}
-    check(ids(earned(e))=="whowho.thanks","drafts and one-part names earn only Thanks, got "..ids(earned(e)))
+    check(ids(earned(e))=="whowho.new-chapter,whowho.thanks","drafts and one-part names earn only the load awards, got "..ids(earned(e)))
 end
 
 -- A second boot fed copies of the first session's tables earns nothing new and keeps announced flags.
@@ -135,16 +135,16 @@ do
     local got={}
     p2.Achievements.listen(function(id) got[#got+1]=id end)
     local seen=table.concat(got,",")
-    check(seen=="whowho.true-colors,friend.hello-stranger,friend.tank,blacklist.taking-names","only the unannounced ids replay, got "..seen)
+    check(seen=="whowho.new-chapter,whowho.true-colors,friend.hello-stranger,friend.tank,blacklist.taking-names","only the unannounced ids replay, got "..seen)
 end
 
 -- Palette: a saved non-default preset earns True Colors at load; the default or none does not.
 do
     local _,_,e=login{prefs={interfaceColor="cyanSlate"},db=deepCopy(emptyBook)}
-    check(ids(earned(e))=="whowho.thanks,whowho.true-colors","saved non-default palette earns True Colors, got "..ids(earned(e)))
+    check(ids(earned(e))=="whowho.new-chapter,whowho.thanks,whowho.true-colors","saved non-default palette earns True Colors, got "..ids(earned(e)))
     for _,prefs in ipairs({{interfaceColor="default"},{},{interfaceColor="noSuchPreset"},{interfaceColor=7}}) do
         local p,_,e2=login{prefs=prefs,db=deepCopy(emptyBook)}
-        check(ids(earned(e2))=="whowho.thanks","the default palette does not earn True Colors, got "..ids(earned(e2)))
+        check(ids(earned(e2))=="whowho.new-chapter,whowho.thanks","the default palette does not earn True Colors, got "..ids(earned(e2)))
         p.SetInterfaceColor("cyanSlate")
         check(not earned(e2)["whowho.true-colors"],"P.SetInterfaceColor never earns it by itself")
     end
@@ -178,7 +178,9 @@ end
 do
     local p,_,e=login{db="not a book"}
     check(p.manual.store==nil and p.manual.region==3,"address book did not open")
-    check(ids(earned(e))=="whowho.thanks","Thanks without a roster")
+    check(ids(earned(e))=="whowho.new-chapter","a fresh install without a roster earns A New Chapter only")
+    local _,_,ev=login{db="not a book",prefs={scale=1}}
+    check(ids(earned(ev))=="whowho.new-chapter,whowho.thanks","Thanks without a roster, for a veteran")
 end
 
 -- The achievement table is a SavedVariable, after the four existing ones.
@@ -205,12 +207,14 @@ do
     check(e4.WhowhoAchievementDB==ach and next(ach.regions)==nil,"a secret server time earns and writes nothing")
 end
 
--- No region: the engine stays off and the saved table is untouched.
+-- No region: the engine stays off and the saved table is untouched, except the one veteran flag.
 do
     local ach={version=1,regions={[3]={earned={["friend.tank"]={at=5,announced=true}},keys={}}}}
     local before=deepCopy(ach)
     local p,_,e=login{noRegion=true,ach=ach}
     check(p.initialized and p.manual.region==nil,"booted without a region")
+    check(ach.veteran==false,"the veteran verdict is recorded without a region")
+    ach.veteran=nil
     check(e.WhowhoAchievementDB==ach and same(ach,before),"the saved table is kept as it was")
     check(p.Achievements.state("friend.tank")=="locked" and p.Achievements.markAnnounced("friend.tank")==false,"engine is off")
     local _,_,e2=login{noRegion=true}
@@ -264,6 +268,54 @@ end
 do
     local p=login{hook=function(p) p.Achievements.reportAll=function() error("sweep failed") end end}
     check(p.manual.friendGroup.frame~=nil,"the group listener is installed after a failed sweep")
+end
+
+-- Veterans: only older WhoWho data makes one; the verdict is saved once.
+do
+    local p,_,e=login{}
+    check(e.WhowhoAchievementDB.veteran==false and ids(earned(e))=="whowho.new-chapter","a fresh install is not a veteran: A New Chapter, no Thanks")
+    check(p.Achievements.hidden("whowho.thanks") and p.Achievements.state("whowho.thanks")=="locked","Thanks is hidden and locked")
+    -- Next load: the first session left its saves behind; the verdict must not flip.
+    local ach,prefs=deepCopy(e.WhowhoAchievementDB),deepCopy(e.WhowhoPreviewDB)
+    local p2,_,e2=login{ach=ach,prefs=prefs,db=deepCopy(p.manual.store.export())}
+    check(e2.WhowhoAchievementDB.veteran==false and ids(earned(e2))=="whowho.new-chapter" and p2.Achievements.hidden("whowho.thanks"),"the saved verdict is not re-guessed")
+    local _,_,ev=login{prefs={scale=0.9}}
+    check(ev.WhowhoAchievementDB.veteran==true and ids(earned(ev))=="whowho.new-chapter,whowho.thanks","older settings make a veteran")
+    _,_,ev=login{db=deepCopy(emptyBook)}
+    check(ev.WhowhoAchievementDB.veteran==true and ids(earned(ev))=="whowho.new-chapter,whowho.thanks","an older address book makes a veteran")
+    _,_,ev=login{hook=function(_,e) e.WhowhoGuildBlacklistDB={version=1,scopes={}} end}
+    check(ev.WhowhoAchievementDB.veteran==true,"an older guild blacklist makes a veteran")
+    _,_,ev=login{hook=function(_,e) e.WhowhoEncounterDB={version=1,nextId=1,regions={}} end}
+    check(ev.WhowhoAchievementDB.veteran==true,"an older encounter save makes a veteran")
+    local rc,_,er=login{ach={version=1,regions={[3]={earned={["whowho.thanks"]={at=7,announced=true}},keys={}}}}}
+    check(er.WhowhoAchievementDB.veteran==true and earned(er)["whowho.thanks"].at==7 and not rc.Achievements.hidden("whowho.thanks"),"an rc save with Thanks keeps it")
+    local pn,_,en=login{noRegion=true}
+    check(en.WhowhoAchievementDB.veteran==false and next(en.WhowhoAchievementDB.regions)==nil,"no region: the engine is off, only the flag is written")
+    check(pn.Achievements.hidden("whowho.thanks")==true,"no region: Thanks stays hidden for a non-veteran")
+    -- A fresh install whose first session had no region is not a veteran in session 2.
+    local ns=deepCopy(en.WhowhoAchievementDB)
+    local p2n,_,e2n=login{ach=ns,prefs=deepCopy(en.WhowhoPreviewDB)}
+    check(e2n.WhowhoAchievementDB.veteran==false and ids(earned(e2n))=="whowho.new-chapter" and p2n.Achievements.hidden("whowho.thanks") and p2n.Achievements.state("whowho.thanks")=="locked","session 2 keeps the fresh install a non-veteran")
+end
+
+-- A New Chapter goes to everyone at the first load of this version; rc saves get it on their next load.
+do
+    local _,_,e=login{}
+    check(earned(e)["whowho.new-chapter"] and earned(e)["whowho.new-chapter"].announced==false,"a fresh install earns A New Chapter")
+    local rc=login{ach={version=1,veteran=true,regions={[3]={earned={["whowho.thanks"]={at=7,announced=true}},keys={}}}}}
+    local got={}
+    rc.Achievements.listen(function(id) got[#got+1]=id end)
+    check(table.concat(got,",")=="whowho.new-chapter","an rc save gets A New Chapter, unannounced, on its next load, got "..table.concat(got,","))
+end
+
+-- lastVersion: saved with the settings on every load; older settings without it still load.
+do
+    local p,_,e=login{prefs={scale=0.75}}
+    check(p.version~=nil and e.WhowhoPreviewDB.lastVersion==p.version and p.db.scale==0.75,"lastVersion is saved with the settings")
+    local _,_,e2=login{prefs={scale=0.75,lastVersion="0.9.0"}}
+    check(e2.WhowhoPreviewDB.lastVersion~="0.9.0" and e2.WhowhoPreviewDB.lastVersion~=nil,"a stale lastVersion is replaced by the current one")
+    local _,_,e3=login{}
+    check(e3.WhowhoPreviewDB.lastVersion~=nil and e3.WhowhoPreviewDB.scale~=nil,"a fresh install saves it too")
 end
 
 print(string.format("RESULT achievement-boot %d passed 0 failed",count))

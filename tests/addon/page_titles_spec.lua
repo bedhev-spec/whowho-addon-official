@@ -24,6 +24,8 @@ for _,language in ipairs({"enUS","frFR"}) do
         end
         S.nav.encounters:Click(); S.Layout()
         pages[#pages+1]={"encounters",title(S.encounters.title,S.encounters.header)}
+        S.nav.achievements:Click(); S.Layout()
+        pages[#pages+1]={"achievements",title(S.achievements.title,S.achievements.header)}
         S.nav.settings:Click(); S.Layout()
         pages[#pages+1]={"settings",title(S.settings.title,S.settings.header)}
         local settings=S.settings

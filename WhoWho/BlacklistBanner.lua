@@ -292,6 +292,14 @@ local function installLiveMouse(frame)
     end)
 end
 
+-- Registers a frame for the opacity setting (interior and label shadow only); it never counts as a live or test alert.
+local function adopt(frame)
+    banners[frame]=true
+    for _,label in ipairs(frame.labels) do label:SetShadowOffset(1,-1) end
+    applyOpacity(frame,P.db.bannerOpacity)
+end
+B.adopt=adopt
+
 local function styleBanner(frame,allowGroup)
     local content=CreateFrame("Frame",nil,frame)
     content:SetPoint("CENTER",frame,"CENTER")
@@ -319,8 +327,7 @@ local function styleBanner(frame,allowGroup)
         -- Fixed offset: only the shadow alpha follows the opacity, so the lettering never moves.
         label:SetShadowOffset(1,-1)
     end
-    banners[frame]=true
-    applyOpacity(frame,P.db.bannerOpacity)
+    adopt(frame)
 end
 
 -- Proper nouns, never localized; the neutral name covers an unreadable faction.
@@ -419,9 +426,14 @@ function B.showLive(name,reasons,encounter)
     paint(live,name,reasons)
     if live.bindEncounter then live:bindEncounter(encounter) end
     live:Show()
+    if B.onLiveShown then pcall(B.onLiveShown) end
     return function()
         return visibleForSound(live) and livePaint==owner
     end
+end
+
+function B.liveShown()
+    return live~=nil and live:IsShown()
 end
 
 function B.addLive(count,owns)

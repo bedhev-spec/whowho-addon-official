@@ -383,6 +383,7 @@ function S.Refresh(resetSelectionScroll)
     S.list:SetShown(rosterPage and not (compact and S.compactDetail))
     S.details:SetShown(rosterPage and (not compact or S.compactDetail))
     S.settings:SetShown(S.section=="settings"); S.encounters:SetShown(S.section=="encounters")
+    S.achievements:SetShown(S.section=="achievements")
     S.backButton:SetShown(rosterPage and compact and S.compactDetail)
     S.addButton:SetShown(rosterPage)
     if S.UpdateBatchRefresh then S.UpdateBatchRefresh() end
@@ -746,6 +747,7 @@ function S.Create()
     P.PaneEdge(nav,"RIGHT")
     local sections={{"friend","Friends","friends"},{"blacklist","Blacklist","blacklist"},{"encounters","Encounters","encounters"},{"settings","Settings","settings"}}
     table.insert(sections,3,{"guildBlacklist","Guild Blacklist","guildBlacklist","Guild\nBlacklist"})
+    table.insert(sections,5,{"achievements","Achievements","trophy","Achieve-\nments"})
     for i,item in ipairs(sections) do
         local button=P.Button(nav,L(item[2]),140,38,function() S.SetSection(item[1]) end,"nav")
         button.caption=item[2]; button.compactCaption=item[4]
@@ -762,9 +764,10 @@ function S.Create()
         S.guildPeers=placeLabel(list,"",24,-64,"meta",C.muted)
         S.guildPeers:Hide()
     end
-    S.searchBox=edit(list,310,36); S.searchBox:SetPoint("TOPLEFT",24,-78); S.lastQuery=""
+    S.searchBox=P.SearchField(list,"Search friends",310); S.searchBox:SetPoint("TOPLEFT",24,-78); S.lastQuery=""
+    S.searchIcon,S.searchLabel=S.searchBox.icon,S.searchBox.hint
     S.searchBox:SetScript("OnTextChanged",function(self)
-        if S.searchLabel then S.searchLabel:SetShown(fieldText(self)=="" and not self:HasFocus()) end
+        self:UpdateHint()
         if S.switchingPage then return end
         -- The client refires this script during layout without a text change; that must not reset scroll.
         local query=fieldText(self)
@@ -773,15 +776,11 @@ function S.Create()
         S.offset=0; S.revealSaved=false; S.savedOutside=false; S.Refresh()
     end)
     S.searchBox:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
-    S.searchBox:SetTextInsets(36,12,4,4); S.searchIcon=P.Glyph(S.searchBox,"search",20,C.muted); S.searchIcon:SetPoint("LEFT",10,0)
-    S.searchLabel=placeLabel(S.searchBox,"Search friends",36,-10,"small",C.muted)
     S.searchClear=P.Button(S.searchBox,"",28,28,function()
         if not rosterPointerBlocked() then S.searchBox:SetText("") end
     end,"action")
     S.searchClear:SetPoint("RIGHT",-4,0); P.ButtonIcon(S.searchClear,"close",16)
     P.Tooltip(S.searchClear,L("Clear search")); S.searchClear:Hide()
-    S.searchBox:HookScript("OnEditFocusGained",function() S.searchLabel:Hide() end)
-    S.searchBox:HookScript("OnEditFocusLost",function(self) S.searchLabel:SetShown(fieldText(self)=="") end)
     S.addButton=P.Button(list,L("Add friend"),136,34,function(self)
         if not self:IsVisible() or rosterPointerBlocked() then return end
         if guildPage() then
@@ -858,6 +857,7 @@ function S.Create()
     end
     S.settings=P.CreateSettings(w,S)
     S.encounters=P.CreateEncounterPane(w,openEncounterBlacklist,rosterPointerBlocked)
+    S.achievements=P.CreateAchievementPane(w)
     S.scrim=CreateFrame("Frame",nil,w)
     S.scrim:SetAllPoints(w)
     -- Keep the scrim above the filter menu's child choices as well as its triggers.
@@ -939,8 +939,13 @@ function S.Open()
     refreshAgedRecords()
     S.RefreshBlacklistMetadata(); S.RefreshBlacklistLastSeen()
     if S.section=="encounters" then S.encounters:Refresh() end
+    if S.section=="achievements" then S.achievements:Refresh() end
     S.RefreshGuildBlacklist()
     if reopening then requestGuildSync() end
+end
+-- Hook for the unlock banner: repaints the Achievements page only while it is on screen.
+function S.RefreshAchievements()
+    if S.achievements and S.achievements:IsVisible() then S.achievements:Refresh() end
 end
 function S.OpenPlayerAdd(section, name, evidence, owns)
     S.Open()
