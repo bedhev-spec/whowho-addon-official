@@ -594,7 +594,7 @@ end
 
 -- Swallowed failures leave lastError with their site; the other facts still apply.
 do
-    local p,E,_,_,store,got=boot()
+    local p,E,_,ctl,store,got=boot()
     listen(E,got)
     check(E.lastError==nil,"no error, no lastError")
     E.report(fact("testBanner"))
@@ -619,8 +619,16 @@ do
     E.reportAll({fact("load")})
     check(E.lastError:find("^listener: ") and E.lastError:find("listener boom"),"listener site, got "..tostring(E.lastError))
     check(#got>=before+2,"a throwing listener does not stop the queue")
+    local validTime=p.AchievementStore.validTime
+    p.AchievementStore.validTime=function() error("report boom") end
+    E.reportAll({fact("load")})
+    check(E.lastError:find("^report: ") and E.lastError:find("report boom"),"report site, got "..tostring(E.lastError))
+    p.AchievementStore.validTime=validTime
+    ctl.time=ctl.time+1
+    E.report(fact("friendGroup"))
+    check(got[#got]=="friend.fellowship","engine keeps working after a report failure")
     E.fail("x",string.rep("a",500))
-    check(#E.lastError<=210,"lastError is capped")
+    check(#E.lastError==#"x: "+200,"lastError is capped to the site plus 200 characters")
 end
 
 print(string.format("RESULT achievement-engine %d passed 0 failed",count))
