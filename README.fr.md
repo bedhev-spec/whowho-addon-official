@@ -34,7 +34,7 @@ Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphi
 
 ## Succès
 
-Obtenez des succès en utilisant WhoWho, par exemple en vous faisant un ami de chaque classe ou en recroisant le même joueur de votre liste noire. Ils sont regroupés en WhoWho, Classes, Amis et Liste noire. Une bannière annonce chaque nouveau succès ; cliquez dessus pour ouvrir **Succès**. Pour couper le son, désactivez **Jouer un son avec les succès** dans **Paramètres → Alertes**.
+Obtenez des succès en utilisant WhoWho, par exemple en vous faisant un ami de chaque classe ou en recroisant le même joueur de votre liste noire. Ils sont regroupés en WhoWho, Classes, Amis et Liste noire. Une bannière annonce les nouveaux succès ; cliquez dessus pour ouvrir **Succès**. Pour couper le son, désactivez **Jouer un son avec les succès** dans **Paramètres → Alertes**.
 
 ## Captures d’écran
 

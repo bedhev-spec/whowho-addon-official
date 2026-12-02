@@ -34,7 +34,7 @@ Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber u
 
 ## Achievements
 
-Earn achievements as you use WhoWho, for example by making a friend of each class or running into the same blacklisted player again. They are grouped into WhoWho, Classes, Friends, and Blacklist. A banner announces each new one; click it to open **Achievements**. To mute its sound, turn off **Play sound with achievements** under **Settings → Alerts**.
+Earn achievements as you use WhoWho, for example by making a friend of each class or running into the same blacklisted player again. They are grouped into WhoWho, Classes, Friends, and Blacklist. A banner announces new achievements; click it to open **Achievements**. To mute its sound, turn off **Play sound with achievements** under **Settings → Alerts**.
 
 ## Screenshots
 
