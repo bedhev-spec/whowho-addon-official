@@ -528,6 +528,7 @@ function S.Refresh(resetSelectionScroll)
     S.list:SetShown(rosterPage and not (compact and S.compactDetail))
     S.details:SetShown(rosterPage and (not compact or S.compactDetail))
     S.settings:SetShown(S.section=="settings"); S.encounters:SetShown(S.section=="encounters")
+    S.achievements:SetShown(S.section=="achievements")
     S.backButton:SetShown(rosterPage and compact and S.compactDetail)
     S.addButton:SetShown(rosterPage)
     if S.UpdateBatchRefresh then S.UpdateBatchRefresh() end
@@ -891,6 +892,7 @@ function S.Create()
     P.PaneEdge(nav,"RIGHT")
     local sections={{"friend","Friends","friends"},{"blacklist","Blacklist","blacklist"},{"encounters","Encounters","encounters"},{"settings","Settings","settings"}}
     table.insert(sections,3,{"guildBlacklist","Guild Blacklist","guildBlacklist","Guild\nBlacklist"})
+    table.insert(sections,5,{"achievements","Achievements","trophy","Achieve-\nments"})
     for i,item in ipairs(sections) do
         local button=P.Button(nav,L(item[2]),140,38,function() S.SetSection(item[1]) end,"nav")
         button.caption=item[2]; button.compactCaption=item[4]
@@ -1089,6 +1091,7 @@ function S.Create()
     end
     S.settings=P.CreateSettings(w,S)
     S.encounters=P.CreateEncounterPane(w,openEncounterBlacklist,rosterPointerBlocked)
+    S.achievements=P.CreateAchievementPane(w)
     S.scrim=CreateFrame("Frame",nil,w)
     S.scrim:SetAllPoints(w)
     -- Keep the scrim above the filter menu's child choices as well as its triggers.
@@ -1167,8 +1170,13 @@ function S.Open()
     refreshAgedRecords()
     S.RefreshBlacklistMetadata(); S.RefreshBlacklistLastSeen()
     if S.section=="encounters" then S.encounters:Refresh() end
+    if S.section=="achievements" then S.achievements:Refresh() end
     S.RefreshGuildBlacklist()
     if reopening then requestGuildSync() end
+end
+-- Hook for the unlock banner: repaints the Achievements page only while it is on screen.
+function S.RefreshAchievements()
+    if S.achievements and S.achievements:IsVisible() then S.achievements:Refresh() end
 end
 function S.OpenPlayerAdd(section, name, evidence, owns)
     S.Open()
