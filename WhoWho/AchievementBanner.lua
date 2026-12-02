@@ -315,7 +315,7 @@ end
 -- True while a banner is settling, showing, in its gap or holding, or catch-up waits for the grace; the save reminder waits for it.
 function AB.active() return busy or grace and pending[1]~=nil end
 
--- A Blacklist alert took the stage: pull the banner back to the queue front until it is gone.
+-- A Blacklist alert or its test banner took the stage, or the world is left: pull the banner back to the queue front until it is clear.
 function AB.interrupt()
     if not shown then return end
     local ids=shown
@@ -334,7 +334,9 @@ function AB.install()
     events:SetScript("OnEvent",function(_,event)
         if event=="PLAYER_LEAVING_WORLD" then
             if armed then armed=false; cancel() end
+            -- Away first: the banner pulled back must not re-show on this loading screen. Its hold would run out unseen.
             away=true
+            AB.interrupt()
             return
         end
         if event=="LOADING_SCREEN_DISABLED" then
@@ -367,5 +369,5 @@ function AB.install()
     end
     -- Installed after the world was entered (late Init): no loading screen is coming.
     if P.manual.nativeRead.read(IsLoggedIn)==true then away=false; startGrace() end
-    P.BlacklistBanner.onLiveShown=AB.interrupt
+    P.BlacklistBanner.onStage(AB.interrupt)
 end

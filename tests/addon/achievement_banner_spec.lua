@@ -437,22 +437,47 @@ do
     check(r.frame()==nil and r.live()==0 and r.announced(THANKS)==false and #r.sounds==0,"nothing shown, announced or armed")
 end
 
--- Zoning: nothing starts between leaving and entering; a banner is neither dropped nor repeated.
+-- Zoning: a banner on screen is pulled back, nothing starts between leaving and entering, nothing is dropped or repeated.
 do
     local r=login()
     r.enter()
+    check(r.title()=="Thanks for Sticking Around" and #r.sounds==1,"on screen before zoning")
+    r.advance(2)
     r.s:event("PLAYER_LEAVING_WORLD")
+    check(r.title()==nil and r.live()==0,"leaving pulls the banner back and stops its hold")
+    -- A loading screen longer than the rest of the hold.
     r.advance(HOLD+30.5)
-    check(r.title()==nil,"the banner timer ended during zoning")
     r.report("testBanner")
     check(r.title()==nil and r.announced(BANNER)==false,"no banner between leaving and entering")
     r.enter()
-    check(r.title()=="False Alarm","shown after entering")
+    check(r.title()=="2 achievements earned","the pulled-back banner shows again after entering, with the new unlock")
+    r.advance(HOLD-.1)
+    check(r.title()=="2 achievements earned","shown for a full hold")
     r.enter()
     r.advance(.5)
-    check(#r.sounds==2 and r.title()=="False Alarm","entering again duplicates nothing")
-    r.advance(HOLD)
-    check(r.title()==nil and #r.sounds==2,"each banner shown once")
+    check(#r.sounds==2,"entering again duplicates nothing; the re-shown unlock stays silent")
+    r.advance(HOLD+40)
+    check(r.title()==nil and #r.sounds==2 and r.announced(THANKS)==true and r.announced(BANNER)==true and r.live()==0,"each shown once")
+end
+
+-- The Blacklist test banner wins like a live alert: one on screen pulls the banner back, never two at once.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    local B=r.p.BlacklistBanner
+    r.advance(3)
+    check(r.title()=="Thanks for Sticking Around" and #r.sounds==1,"in its hold")
+    B.toggleTest()
+    check(B.testShown() and r.title()==nil,"the test banner pulls the achievement banner back")
+    r.advance(HOLD+31)
+    check(B.testShown()~=(r.title()~=nil),"never both on screen")
+    if B.testShown() then B.hideTest() end
+    r.advance(.5)
+    check(not B.testShown() and r.title()=="Thanks for Sticking Around","shown again once the test banner is gone")
+    r.advance(HOLD+40)
+    local unlock=0
+    for _,o in ipairs(r.sounds) do if o.soundKitID==888 then unlock=unlock+1 end end
+    check(r.title()==nil and unlock==1 and r.announced(THANKS)==true and r.live()==0,"one unlock sound, announced, nothing left")
 end
 
 -- Blacklist alerts win: held while one is visible, resumed after; one on screen pulls the banner back.

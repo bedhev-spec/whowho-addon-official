@@ -143,6 +143,11 @@ local function startDrag(frame)
     if frame.transition then frame.content:SetScale(restScale) end
 end
 
+-- Every banner that yields to a Blacklist alert or its test banner subscribes here; a throwing one skips only itself.
+local stageHooks={}
+function B.onStage(fn) if type(fn)=="function" then stageHooks[#stageHooks+1]=fn end end
+local function stageTaken() for _,fn in ipairs(stageHooks) do pcall(fn) end end
+
 local function testChanged()
     if B.settingsTestChanged then B.settingsTestChanged() end
     if B.sightingsTestChanged then B.sightingsTestChanged() end
@@ -417,7 +422,7 @@ function B.toggleTest()
     test:Show()
     openingTest=false
     testChanged()
-    if B.onTestShown then pcall(B.onTestShown) end
+    stageTaken()
     A.alertSound.playBanner(ownsAppearance)
 end
 
@@ -429,7 +434,7 @@ function B.showLive(name,reasons,encounter,class)
     paint(live,name,reasons,class)
     if live.bindEncounter then live:bindEncounter(encounter) end
     live:Show()
-    if B.onLiveShown then pcall(B.onLiveShown) end
+    stageTaken()
     return function()
         return visibleForSound(live) and livePaint==owner
     end
