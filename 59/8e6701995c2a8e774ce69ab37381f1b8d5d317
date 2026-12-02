@@ -1,0 +1,24 @@
+tests/addon/achievement_banner_spec.lua
+  s_9375c24e009025::t_1de774c5ae30d0 234,241-244,247-248,250
+  s_9375c24e009025::t_dd4039a8896621 263-286
+WhoWho/AchievementBanner.lua
+  s_9375c24e009025::t_afda8d4ed535a8 2,24-25,27,233-234,238-243,256,265,268-276,284-287,299-300,303,307-316,346-347,357-358
+WhoWho/Bootstrap.lua
+  s_9375c24e009025::t_5114598a6a1867 229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "598e6701995c2a8e774ce69ab37381f1b8d5d317",
+  "prompts": {},
+  "sessions": {
+    "s_9375c24e009025": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd7c7d1e-90b0-40e1-84a8-1435b030069b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Bryan Dhaeseleer <bryan.dhaeseleer@immoweb.be>"
+    }
+  }
+}
