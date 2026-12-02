@@ -597,10 +597,16 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     end
     return saved
 end
-function A.reasonText(ids, separator)
+-- With a limit, labels past it collapse into a language-neutral "+N".
+function A.reasonText(ids, separator, limit)
     if not book.validReasons(ids) then return "" end
     local labels = {}
     for _, id in ipairs(ids) do labels[#labels+1] = A.reasonLabel(id) end
+    if limit and #labels > limit then
+        local rest = #labels - limit
+        for i = #labels, limit + 1, -1 do labels[i] = nil end
+        labels[#labels+1] = "+" .. rest
+    end
     return table.concat(labels, separator or ", ")
 end
 A.reasons = book.reasons
