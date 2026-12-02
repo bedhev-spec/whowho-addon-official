@@ -1,0 +1,31 @@
+WhoWho/Changelog.lua
+  s_6c34a07ae7f0fe::t_f8cef0025f2829 28
+README.fr.md
+  s_6c34a07ae7f0fe::t_7e9a7cba398189 63
+  s_6c34a07ae7f0fe::t_6c08d077d3d834 75
+  s_6c34a07ae7f0fe::t_5483878f1630e4 13
+WhoWho/LocaleFr.lua
+  s_6c34a07ae7f0fe::t_0943641d0fd3c4 390
+  s_6c34a07ae7f0fe::t_544a1d5291f31d 27-28
+  s_6c34a07ae7f0fe::t_ffaa5cfcc93d73 178
+  s_6c34a07ae7f0fe::t_79cad17100f6b7 208
+  s_6c34a07ae7f0fe::t_bf8cd7224d97e3 451,453,455,457,459,461,463,465,467,469
+tests/addon/achievement_catalog_spec.lua
+  s_6c34a07ae7f0fe::t_a1d052dc9514c2 100,102,104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "24b63f348749dd186169ed6398eaebe65a00096c",
+  "prompts": {},
+  "sessions": {
+    "s_6c34a07ae7f0fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f4914da7-536d-457a-b561-875e4e2c6125",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "Bryan Dhaeseleer <bryan.dhaeseleer@immoweb.be>"
+    }
+  }
+}
