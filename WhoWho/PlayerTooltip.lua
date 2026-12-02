@@ -67,8 +67,8 @@ local function tooltipUnit(data, store, region)
     if not readable(want) then return end
     for _, token in ipairs(unitTokens) do
         local seen = A.unitReader.guid(token)
-        -- Cheap reject: a token with a different readable GUID cannot own this tooltip.
-        if not readable(seen) or seen == want then
+        -- Skip a token whose GUID differs from the tooltip GUID; the read returns nil when unreadable.
+        if seen == want then
             local name, guid = A.playerAddIdentity(token, store, region)
             if name and guid == want then return token, name, guid end
         end
