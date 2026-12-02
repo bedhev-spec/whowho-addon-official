@@ -8,8 +8,8 @@ local function check(cond,msg)
 end
 
 for _,case in ipairs({
-    {"enUS","WhoWho Preview","Click to open or show","Drag to move"},
-    {"frFR","Aperçu de WhoWho","Cliquez pour ouvrir ou afficher","Faites glisser pour déplacer"},
+    {"enUS","WhoWho","Click to open or show","Drag to move"},
+    {"frFR","WhoWho","Cliquez pour ouvrir ou afficher","Faites glisser pour déplacer"},
 }) do
     local p,s,e=H.fresh(root,{language=case[1]},{1284,800},{region=3,time=100})
     e.GetLocale=function() return case[1] end; s:event("ADDON_LOADED","WhoWho")

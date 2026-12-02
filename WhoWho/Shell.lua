@@ -803,13 +803,13 @@ function S.Create()
             if name and not changed then S.editor.OpenForPlayer("blacklist",name,evidence); return end
         end
         S.editor.Open(nil,S.section,fieldText(S.searchBox),#S.filtered==0)
-    end,"Primary"); S.addButton:SetPoint("TOPRIGHT",-24,-25); P.ButtonIcon(S.addButton,"plus")
+    end); S.addButton:SetPoint("TOPRIGHT",-24,-25); P.ButtonIcon(S.addButton,"plus")
     P.CreateRosterFilters(list,S)
     S.emptyLabel=placeLabel(list,"No friends yet",40,-175,"body",C.muted)
     S.clearSearch=P.Button(list,L("Clear search"),120,30,function() S.searchBox:SetText("") end); S.clearSearch:SetPoint("TOPLEFT",40,-205)
     P.RoundButton(S.clearSearch); P.FitButton(S.clearSearch,0)
     -- Anchored to Clear search so Layout's empty-state offset moves both.
-    S.emptyAdd=P.Button(list,L("Add friend"),136,34,function() S.addButton:Click() end,"Primary")
+    S.emptyAdd=P.Button(list,L("Add friend"),136,34,function() S.addButton:Click() end)
     S.emptyAdd:SetPoint("TOPLEFT",S.clearSearch,"TOPLEFT"); P.ButtonIcon(S.emptyAdd,"plus"); S.emptyAdd:Hide()
     S.sortButton=P.Button(list,L("Character · A–Z"),190,30,function()
         if S.scrim:IsShown() or S.filterMenu:IsShown() then return end

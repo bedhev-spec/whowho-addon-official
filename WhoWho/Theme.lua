@@ -290,7 +290,7 @@ function P.RosterRowChrome(row)
     row.rule=P.Rule(row,6,0,6,C.rowRule)
     local edge=row:CreateTexture(nil,"BORDER")
     edge:SetPoint("TOPLEFT",fill,"TOPLEFT"); edge:SetPoint("BOTTOMLEFT",fill,"BOTTOMLEFT")
-    edge:SetWidth(3); P.SetPaletteFill(edge,C.selectedRule); edge:Hide()
+    edge:SetWidth(3); P.SetPaletteFill(edge,C.copper); edge:Hide()
     row.leadingEdge=edge
 end
 -- Pooled 1 px dashes along horizontal or vertical runs; Begin hides the last set, the pool only grows.

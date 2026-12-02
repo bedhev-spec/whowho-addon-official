@@ -180,7 +180,7 @@ do
     p.manual.checkFriend=realCheck
 end
 S.checkStatus:Click()
-local whoFeedback="Who est indisponible pour l'autre faction."
+local whoFeedback="Who est indisponible pour l’autre faction."
 assert(S.footer:IsVisible() and S.footer:GetText()==whoFeedback and S.detail.attempt:GetText()==whoFeedback)
 for _,width in ipairs({1000,484}) do
     e.UIParent:SetSize(width,800)
@@ -188,7 +188,7 @@ for _,width in ipairs({1000,484}) do
     local _,labelX=S.detail.observationLabel:GetPoint()
     local _,valueX=S.detail.observation:GetPoint()
     assert(labelX==25 and valueX+S.detail.observation:GetWidth()<=25+S.details:GetWidth()-50+25 and valueX>labelX)
-    assert(S.detail.observationLabel:IsVisible() and S.detail.observationLabel:GetText()=="Vu le")
+    assert(S.detail.observationLabel:IsVisible() and S.detail.observationLabel:GetText()=="Dernière vue")
     assert(labelX+S.detail.observationLabel:GetUnboundedStringWidth()<valueX)
 end
 

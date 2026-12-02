@@ -50,6 +50,9 @@ do
             and edgePoint=="TOPLEFT" and edgeFill==selected.background and edgeTop=="TOPLEFT"
             and edgeEnd=="BOTTOMLEFT" and edgeEndFill==edgeFill and edgeBottom=="BOTTOMLEFT",
             "the selection mark shares the fill's left edge and height")
+        local edgeColor,copper=selected.leadingEdge.color,p.colors.copper
+        check(edgeColor and edgeColor[1]==copper[1] and edgeColor[2]==copper[2] and edgeColor[3]==copper[3],
+            "the Encounters selection edge is copper like Friends and Blacklist")
         local namePoint,nameX,nameY=name:GetPoint()
         local timePoint,timeX,timeY=time:GetPoint()
         local countPoint,countX,countY=count:GetPoint()

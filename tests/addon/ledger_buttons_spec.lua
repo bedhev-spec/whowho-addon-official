@@ -280,7 +280,7 @@ do
     fc.formName:SetText("Elan Amber"); fc.formSave:Click()
     FS.addButton:Click()
     fc.formName:SetText("Elan Amber"); fc.formName:ClearFocus(); fc.formSave:Click()
-    check(save.label:GetText()=="Ouvrir l'entrée existante" and save:GetWidth()==math.ceil(save.label:GetUnboundedStringWidth())+32,
+    check(save.label:GetText()=="Ouvrir l’entrée existante" and save:GetWidth()==math.ceil(save.label:GetUnboundedStringWidth())+32,
         "French Open existing is label + 32 wide")
     _,cancelX=fc.formCancel:GetPoint()
     check(cancelX==-(save:GetWidth()+36),"Cancel follows the Open existing width")
