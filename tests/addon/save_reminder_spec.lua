@@ -420,6 +420,42 @@ do
     check(f.shown(),"event not registered: the entry releases it")
 end
 
+-- LOADING_SCREEN_DISABLED registered but never fires: the entry releases the reminder after 10 s.
+do
+    local r=login()
+    r.enter(); r.change()
+    r.leave()
+    r.advance(45*MIN)
+    r.s:event("PLAYER_ENTERING_WORLD")
+    r.advance(9)
+    check(not r.shown(),"held during the fallback")
+    r.advance(1.5)
+    check(r.shown(),"shown after the fallback")
+    -- The event inside the window shows it at the event, once.
+    local s=login()
+    s.enter(); s.change()
+    s.leave()
+    s.advance(45*MIN)
+    s.s:event("PLAYER_ENTERING_WORLD")
+    s.advance(5)
+    s.s:event("LOADING_SCREEN_DISABLED")
+    check(s.shown(),"shown at the event")
+    s.advance(15)
+    check(not s.shown(),"hidden after its 15 s")
+    s.advance(10)
+    check(not s.shown(),"the fallback does not show it a second time")
+    -- Leaving during the wait stays away.
+    local l=login()
+    l.enter(); l.change()
+    l.leave()
+    l.advance(45*MIN)
+    l.s:event("PLAYER_ENTERING_WORLD")
+    l.advance(5)
+    l.leave()
+    l.advance(8)
+    check(not l.shown(),"leaving during the fallback: still away")
+end
+
 -- After Show every label is cleared and set again (the client skips unchanged text and lays nothing out on a frame never shown).
 do
     local r=login()

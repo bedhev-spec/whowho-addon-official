@@ -322,7 +322,7 @@ function AB.install()
             if lsd and not shown and not grace then
                 -- A poll, settle or gap timer would show at the entry: drop it, keep the ids, and let ready() resume.
                 if timer then cancel(); busy,waiting=true,true end
-                armed=true
+                armed,away=true,true
                 if schedule(fallbackSeconds,ready) then return end
                 armed=false
             end

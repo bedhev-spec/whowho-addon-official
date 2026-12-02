@@ -8,10 +8,12 @@ P.SaveReminder=R
 local periodSeconds,showSeconds,pollSeconds=45*60,15,2
 local unsaved,due,showing=false,false,false
 local clock,shownFor,pollFor=0,0,0
+-- fallbackFor: seconds since an entry whose LOADING_SCREEN_DISABLED has not come (nil = no wait); the event is unproven in the client.
+local fallbackSeconds,fallbackFor=10,nil
 -- away: loading screen (true until the first entry).
 -- lsd: LOADING_SCREEN_DISABLED registered; it ends the loading hold, the entry only when it did not register.
 local away,frame,lsd=true
-local present,dismiss
+local present,dismiss,sync
 
 local function enabled() return P.db~=nil and P.db.saveReminder~=false end
 
@@ -43,6 +45,10 @@ end
 -- A frame is counted for at most 1 s: a long first frame after a loading screen must not cut the banner or jump the clock.
 local function tick(_,dt)
     if dt>1 then dt=1 end
+    if fallbackFor then
+        fallbackFor=fallbackFor+dt
+        if fallbackFor>=fallbackSeconds then fallbackFor,away=nil,false; attempt(); sync() end
+    end
     if showing then
         shownFor=shownFor+dt
         if shownFor>=showSeconds then hideNow() end
@@ -61,9 +67,9 @@ local function tick(_,dt)
 end
 
 -- Runs the clock only while changes are unsaved and the setting is on, or while the banner is up.
-local function sync()
+function sync()
     if not frame then return end
-    local run=showing or enabled() and (unsaved or due)
+    local run=showing or fallbackFor~=nil or enabled() and (unsaved or due)
     frame:SetScript("OnUpdate",run and tick or nil)
 end
 
@@ -191,9 +197,10 @@ function R.install()
         interrupt()
     end
     frame:SetScript("OnEvent",function(_,event)
-        if event=="PLAYER_LEAVING_WORLD" then away=true; interrupt(); return end
+        if event=="PLAYER_LEAVING_WORLD" then away,fallbackFor=true,nil; interrupt(); return end
         if event=="PLAYER_REGEN_DISABLED" then interrupt(); return end
-        if event=="PLAYER_ENTERING_WORLD" and not lsd or event=="LOADING_SCREEN_DISABLED" then away=false end
+        if event=="PLAYER_ENTERING_WORLD" and lsd then fallbackFor=0; sync(); return end
+        if event=="PLAYER_ENTERING_WORLD" or event=="LOADING_SCREEN_DISABLED" then away,fallbackFor=false,nil end
         attempt()
         sync()
     end)

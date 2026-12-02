@@ -1620,4 +1620,18 @@ do
     check(r.title()=="False Alarm","no event API: the entry releases a pending banner")
 end
 
+-- An entry without a leaving event (idle) still holds a new unlock until the loading screen ends.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    r.advance(HOLD+31)
+    r.pew()
+    r.report("testBanner")
+    r.advance(2)
+    check(r.title()==nil and r.announced(BANNER)==false,"entry without leaving: held until the loading screen ends")
+    r.s:event("LOADING_SCREEN_DISABLED")
+    r.advance(1)
+    check(r.title()=="False Alarm" and r.announced(BANNER)==true,"shown at LOADING_SCREEN_DISABLED")
+end
+
 print(string.format("RESULT achievement-banner %d passed 0 failed",count))
