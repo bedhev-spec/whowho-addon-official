@@ -5,12 +5,13 @@ local check,login=T.check,T.login
 local MIN=60
 local MEDALLION="Interface\\AddOns\\WhoWho\\Media\\Achievement-general-whowho-1-0.tga"
 
--- A login with an unsaved change and the world entered; the reminder falls due 45 minutes on.
+-- A login with an unsaved change and the world entered; the 2 minute login grace and the first-run banner have drained, and the reminder falls due 45 minutes on.
 local function due(o)
     o=o or {}
     o.timers=true
     local r=login(o)
     r.enter()
+    r.advance(180)
     r.change()
     return r
 end
@@ -191,7 +192,7 @@ do
     check(r.title()=="False Alarm","fixture: an achievement banner is on screen")
     r.advance(1)
     check(not r.shown(),"the reminder waits while the achievement banner is up")
-    r.advance(3)
+    r.advance(8)
     check(r.title()==nil and not r.shown(),"and through its 30 s gap")
     r.advance(30)
     check(r.shown(),"it shows once the achievement banner is done")
@@ -223,8 +224,8 @@ end
 do
     local r=login{timers=true}
     r.enter()
-    r.advance(2)
-    check(r.title()=="Thanks for Sticking Around","fixture: an achievement banner is up")
+    r.advance(122)
+    check(r.title()=="Thanks for Sticking Around","fixture: an achievement banner is up after the login grace")
     r.p.BlacklistBanner.showLive("Chromie","Griefing")
     check(r.title()==nil,"the alert pulls it back")
 end
@@ -244,6 +245,19 @@ do
     check(built==1 and not r.shown(),"a failing build shows nothing")
     r.advance(45*MIN)
     check(built==1,"and a failed build is not retried at the next period")
+end
+
+-- A change made inside the achievement login grace is not held by it: its reminder comes 45 minutes after the change.
+do
+    local r=login{timers=true}
+    r.enter()
+    r.advance(30)
+    r.change()
+    check(r.title()==nil and r.running(),"fixture: in the grace, the clock runs for the change")
+    r.advance(45*MIN-1)
+    check(not r.shown(),"not before 45 minutes after the change")
+    r.advance(1)
+    check(r.shown() and r.card():IsShown(),"shown 45 minutes after the change, although the grace ended meanwhile")
 end
 
 print(string.format("RESULT save-reminder-banner %d passed 0 failed",T.count))

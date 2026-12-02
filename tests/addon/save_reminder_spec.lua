@@ -302,6 +302,18 @@ do
     local ari=r.p.manual.records[1]
     check(ari and ari.fullName=="Ari North","a save succeeds without the reminder")
     check(r.p.manual.setFavorite(ari,true) and r.p.manual.delete(r.p.manual.store.get(ari.id)),"favourite and delete succeed too")
+    local bad=assert(r.p.manual.save(nil,"blacklist","Bad North","",nil,{"other"}))
+    local A=r.p.manual
+    local realMute=A.chatMute
+    A.chatMute={available=function() return true end,canMute=function() return true end,muted=function() return false end}
+    check(A.setChatMuted(A.store.get(bad.id),false,function() return true end,function() return true end),"a chat mute change succeeds too")
+    A.chatMute=realMute
+    r.p.Toggle()
+    r.p.Shell.nav.settings:Click()
+    r.p.Shell.settingsTabs.general:Click()
+    local toggle=r.p.Shell.saveReminder
+    local off=toggle:GetChecked()
+    check(pcall(toggle.Click,toggle) and r.p.db.saveReminder==false and toggle:GetChecked()~=off,"the Settings toggle still stores the value")
     r.advance(10*MIN)
     r.report("testBanner")
     r.advance(2)
