@@ -270,6 +270,7 @@ for _,french in ipairs({false,true}) do
     local tag=french and "FR " or "EN "
     local p,_,_,S,A=start({1280,800},french)
     assert(A.save(nil,"blacklist","Villain Kin","note",nil,allIds))
+    assert(A.save(nil,"friend","Ari North","keep note"))
     p.GuildBlacklist={canShareNote=function() return false end,requestSync=function() end,list=function()
         return {{name="Gil Kin",reasonIds=allIds}}
     end,context=function() return "g","ready","read:g" end}
@@ -295,6 +296,12 @@ for _,french in ipairs({false,true}) do
     S.SetSection("blacklist")
     row=S.rows[1]
     check(fits() and row.subWidth==personalWidth and ellipsis(),tag.."back to Personal: fits after ONE paint")
+    -- A row recycled from Blacklist to Friends drops the stale reasons.
+    S.SetSection("friend")
+    row=S.rows[1]
+    local friendLine=row.note:GetText() .. " " .. row.suffix:GetText()
+    check(row.record and row.record.fullName=="Ari North" and friendLine:find(p.L("Class unknown"),1,true) and friendLine:find("keep note",1,true),tag.."Friends row shows class and note: "..friendLine)
+    check(not friendLine:find("+",1,true) and not friendLine:find(A.reasonLabel(allIds[1]),1,true),tag.."Friends row shows no Blacklist reasons: "..friendLine)
 end
 -- Section bands: Favorites and Other friends with their counts.
 for _,french in ipairs({false,true}) do
