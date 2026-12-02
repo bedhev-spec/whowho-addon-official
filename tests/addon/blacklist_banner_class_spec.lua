@@ -153,6 +153,24 @@ do
         "a readable save preserves an unexpired deadline across delete and re-add by exact name")
 end
 
+-- A new-entry deadline is armed only for the current book and region.
+do
+    local p,s,_,A=fresh({automaticTarget=false,automaticMouseover=false})
+    local cooldowns=upvalue(upvalue(p.BlacklistBanner.deferNewBlacklist,"startCooldown"),"cooldowns")
+    local defer=p.BlacklistBanner.deferNewBlacklist
+    local record=s:add("Fresh Person","fresh")
+    local function armed() return next(cooldowns[3] or {})~=nil or next(cooldowns[4] or {})~=nil end
+    check(not defer(record,{}) and not armed(),"another book arms no deadline")
+    local bookRegion=A.region
+    A.region=4
+    check(not defer(record,A.store) and not armed(),"a book region that differs from the record arms no deadline")
+    A.region=bookRegion
+    s.region(4)
+    check(not defer(record,A.store) and not armed(),"a client region that differs from the record arms no deadline")
+    s.region(3)
+    check(defer(record,A.store) and armed(),"the current book and region arm the deadline")
+end
+
 do
     local p,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
     s:add("Other Person","other")

@@ -161,6 +161,17 @@ assert(A.delete(gone)); noMatch()
 assert(S.footer:GetText() ~= p.L("Checking Who…") and not A.whoLookup.running(goneId), "deleted entry clears the progress")
 S.WhoSettled(gone, A.targetCheck.attempts[goneId] or {message="x"})
 
+-- An entry lost while an accepted result is stamped still releases the progress text.
+S.addButton:Click(); S.editor.controls.formName:SetText("Mid Fade"); S.editor.controls.formSave:Click()
+startCheck()
+local fading, fadingId, plainDate = S.selected, S.selectedId, e.date
+e.date = function(...) A.delete(fading); return plainDate(...) end
+rows = {lookupRow("Mid Fade")}
+chat(firstFrame, "[41:Mid Fade]: Level 41 Tauren Shaman - Stranglethorn Vale"); chat(firstFrame, "1 players total"); flush()
+e.date = plainDate
+assert(not filter and not A.whoLookup.running(fadingId) and S.footer:GetText() ~= p.L("Checking Who…"),
+    "an entry lost during the result releases the progress text")
+
 -- A throwing repaint cannot skip the footer; a missing hook cannot throw.
 S.addButton:Click(); S.editor.controls.formName:SetText("Third Name"); S.editor.controls.formSave:Click()
 startCheck()
