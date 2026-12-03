@@ -236,7 +236,10 @@ for _,locale in ipairs({"enUS","frFR"}) do
     -- The Changelog achievement line and the change log entry name the tab and the labels as the UI shows them.
     local p=setup(locale)
     check(p.L("Open the Changelog to find out.")==(fr and "Ouvrir les Nouveautés pour le découvrir." or "Open the Changelog to find out."),locale.." Changelog achievement line")
-    local lines=table.concat(fr and p.Changelog.entries[1].fr or p.Changelog.entries[1].en,"\n")
+    -- By version, not position: each release adds an entry at the top.
+    local entry
+    for _,e in ipairs(p.Changelog.entries) do if e.version=="1.0.0" then entry=e end end
+    local lines=table.concat(fr and entry.fr or entry.en,"\n")
     check(lines:find(fr and "la ligne Ami ou Sur liste noire du tooltip" or "Friend or Blacklisted tooltip line",1,true),locale.." change log names the tooltip labels as shown")
 end
 
