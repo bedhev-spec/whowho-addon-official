@@ -123,7 +123,17 @@ function P.EditorDialog.Create(parent, options)
     controls.nameLabel=placeLabel(controls.form,"Character name",24,-80,"section",C.text)
     controls.nameHint=placeLabel(controls.form,"Full name as shown in game",24,-100,"small",C.muted)
     controls.formName=edit(controls.form,392,38); controls.formName:SetPoint("TOPLEFT",24,-(104+D))
-    controls.formName:SetScript("OnTextChanged",function()
+    local stripping
+    controls.formName:SetScript("OnTextChanged",function(self,userInput)
+        if stripping then return end
+        if userInput then -- character names are letters only; prefilled text is not touched
+            local text,cursor=self:GetText(),self:GetCursorPosition()
+            if text:find("%d") then
+                local _,before=text:sub(1,cursor):gsub("%d","")
+                stripping=true; self:SetText((text:gsub("%d",""))); stripping=false
+                self:SetCursorPosition(cursor-before)
+            end
+        end
         formRevision=formRevision+1
         if draft.nameLoading then return end
         if draft.nameError then draft.nameError=false; clearDuplicate(); controls.formError:SetText("") end
