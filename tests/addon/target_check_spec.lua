@@ -128,4 +128,22 @@ assert(class==nil and level==42)
 target.class="MAGE"
 class, level=unit.metadata("target")
 assert(class=="MAGE" and level==42 and s.forbiddenCalls==0)
+-- A Friend typed in lowercase is checked against the capitalized world name; its saved spelling stays.
+do
+    e.GetUnitName=function() return target.name end; e.UnitGUID=function() return target.guid end
+    e.UnitLevel=function() return target.level end; e.UnitIsPlayer=function() return true end
+    e.C_Secrets={ShouldUnitIdentityBeSecret=function() return false end}
+    local lower=assert(A.store.add({fullName="case north",region=3,identityState="resolved",membership="friend",guid="cg",note=""},100))
+    A.refresh(); for _,item in ipairs(A.records) do if item.id==lower.id then S.Select(item) end end
+    target={name="Case North",guid="cg",class="MAGE",level=33}; S.checkStatus:Click()
+    assert(S.selected.level==33 and S.selected.fullName=="case north","target check matches across case and keeps the saved spelling")
+    assert(S.selected.onlineAt,"the online time recorded under the world name shows on the lowercase record")
+    -- Adding a lowercase Blacklist entry while targeting the capitalized name captures the class like an exact-case add.
+    S.nav.blacklist:Click(); S.addButton:Click(); local bf=S.editor.controls
+    target={name="Bad West",guid="bw",class="MAGE",level=20}
+    bf.formName:SetText("bad west"); bf.reasonOptions.other:Click(); bf.formSave:Click()
+    local saved=assert(e.WhowhoAddressBookDB.regions[3][S.selected.id])
+    assert(saved.fullName=="bad west" and saved.lastKnown and saved.lastKnown.class and saved.lastKnown.class.value=="MAGE",
+        "a lowercase Blacklist add reads the capitalized target")
+end
 print("RESULT target-check simulated passed; no client capability established")

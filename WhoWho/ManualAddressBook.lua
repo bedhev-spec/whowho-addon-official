@@ -6,6 +6,10 @@ local book = namespace.AddressBook
 P.manual = A
 P.version = "0.0.0-dev"
 
+-- Case-folded name equality for matching a saved record against a name from the world, events or Who.
+function A.sameName(a, b)
+    return type(a) == "string" and type(b) == "string" and P.GuildBlacklistName.Key(a) == P.GuildBlacklistName.Key(b)
+end
 function A.text(value)
     if not A.nativeRead.readable(value) or type(value) ~= "string" then return nil end
     return value
@@ -64,7 +68,7 @@ local function refresh(at, metadataOnly)
         if record.membership == "friend" then
             local seen = onlineSession[record.id]
             local saved = record.lastKnown and record.lastKnown.onlineAt
-            if seen and seen.region == record.region and seen.name == record.fullName and (not saved or seen.at > saved) then saved = seen.at end
+            if seen and seen.region == record.region and A.sameName(seen.name, record.fullName) and (not saved or seen.at > saved) then saved = seen.at end
             item.onlineAt = saved
         end
         if A.targetCheck then
@@ -442,7 +446,7 @@ function A.tryBlacklistMetadata(subject, owns)
         if not owned() then return end
         local token = source:lower()
         local name, guid = A.playerAddIdentity(token, store, region)
-        if name == subject.fullName then
+        if A.sameName(name, subject.fullName) then
             local record = store.find(region, name, guid)
             if not record or record.id ~= subject.id or (matchedGuid and matchedGuid ~= guid) then return end
             matchedGuid = guid
@@ -503,7 +507,7 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     local quickAdd = not old and evidence and evidence.quickAdd
     local direct = quickAdd and evidence.direct
     local sameStore = quickAdd and evidence.store == store
-    local picked = quickAdd and evidence.name == name and evidence.region == region
+    local picked = quickAdd and A.sameName(evidence.name, name) and evidence.region == region
     if moving then
         record, issue = candidate.move(old.id, "blacklist", at, reasons)
         if record then record, issue = candidate.edit(old.id, { note=note, reasonIds=reasons }, at) end

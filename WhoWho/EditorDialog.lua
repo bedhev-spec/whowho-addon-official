@@ -59,7 +59,7 @@ function P.EditorDialog.Create(parent, options)
         local A=P.manual
         if not store or region~=draft.region or not Name.IsComplete(name) then return end
         local evidence=draft.addEvidence
-        if evidence and (evidence.name~=name or evidence.region~=region) then evidence=nil end
+        if evidence and (not P.manual.sameName(evidence.name,name) or evidence.region~=region) then evidence=nil end
         local saved,issue=store.find(region,name,evidence and evidence.guid)
         if issue=="conflict" then return end
         if saved and draft.formRecord then
@@ -331,7 +331,7 @@ function P.EditorDialog.Create(parent, options)
         local complete=Name.IsComplete(name)
         local editingId=draft.formRecord and draft.formRecord.id
         for _, existing in ipairs(options.records) do if complete and existing.identityState~="unresolved"
-            and existing~=draft.formRecord and (not editingId or existing.id~=editingId) and existing.fullName==name then
+            and existing~=draft.formRecord and (not editingId or existing.id~=editingId) and P.GuildBlacklistName.Key(existing.fullName)==P.GuildBlacklistName.Key(name) then
             draft.nameError=true; draft.duplicateTarget={id=existing.id,fullName=existing.fullName,region=existing.region,guid=existing.guid}
             controls.formError:SetText(L(existing.membership=="blacklist" and "Already in Blacklist: %s" or "Already in Friends: %s",existing.fullName))
             controls.formSave.label:SetText(L("Open existing"))
@@ -478,7 +478,7 @@ function P.EditorDialog.Create(parent, options)
         if not record and noResults then
             local full=Name.NormalizeManual(query)
             if full then
-                local exists=false; for _, existing in ipairs(options.records) do if existing.fullName==full then exists=true; break end end
+                local exists=false; for _, existing in ipairs(options.records) do if P.GuildBlacklistName.Key(existing.fullName)==P.GuildBlacklistName.Key(full) then exists=true; break end end
                 if not exists then candidate=full end
             end
         end

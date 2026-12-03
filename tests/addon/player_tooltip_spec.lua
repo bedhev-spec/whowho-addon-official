@@ -78,6 +78,12 @@ assert(not show({guid="g2"})) -- a different tooltip cannot borrow mouseover ide
 assert(not show({guid=guid}, {}))
 assert(not show({guid=guid}, tooltip, false))
 assert(not show({guid=s.secret}))
+do -- A lowercase-typed Friend still gets the badge for the capitalized world name.
+    local oldName, oldGuid, reads = name, guid, nameReads
+    add("case west", "friend", true, "g7"); name, guid = "Case West", "g7"
+    expect("Friend", p.colors.online)
+    name, guid, nameReads = oldName, oldGuid, reads
+end
 assert(not show(s.secret))
 assert(not show({})) -- primary data without a unit identity
 name, guid = "Alden Vale", "g2"

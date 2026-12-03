@@ -36,7 +36,7 @@ local function savedSighting(store,region,name,guid,guildLookup)
                 if item.id==record.id then class=item.blacklistSavedClass or item.blacklistWhoClass break end
             end
         end
-        return {id=record.id,name=record.fullName,guid=guid,reasons=reasons,shown=A.reasonText(record.reasonIds," · ",shownReasons),
+        return {id=record.id,name=name,guid=guid,reasons=reasons,shown=A.reasonText(record.reasonIds," · ",shownReasons),
             class=type(class)=="string" and class or nil},record.lastKnown
     end
     local id,reasons,ids,class=guildMatch(store,region,name,guid,guildLookup)

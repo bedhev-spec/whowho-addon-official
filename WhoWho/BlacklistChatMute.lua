@@ -126,7 +126,7 @@ local function matches(event, author, zoneChannelID, channelIndex, guid)
     if read(GetCurrentRegion) ~= region or A.store ~= store or A.region ~= region or revision ~= started then return false end
     -- Native reads can dispatch other callbacks; use the current indexed record afterwards.
     record = store.find(region, author, guid)
-    return M.canMute(record) and record.fullName == author and M.muted(record)
+    return M.canMute(record) and P.GuildBlacklistName.Key(record.fullName) == P.GuildBlacklistName.Key(author) and M.muted(record)
         and ledger.matchesChatGuid(store, record, guid, now) and revision == started
 end
 

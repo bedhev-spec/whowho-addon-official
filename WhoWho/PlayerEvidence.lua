@@ -131,7 +131,7 @@ end
 local function savedEvidence(record, owns)
     local known = record and record.lastKnown
     if record and record.identityState == "resolved" and known and known.id == record.id
-        and known.name == record.fullName and known.region == record.region and reader.playerGuid(known.guid)
+        and A.sameName(known.name, record.fullName) and known.region == record.region and reader.playerGuid(known.guid)
         and (not record.guid or record.guid == known.guid) then
         local class = known.class and classToken(known.class.value)
         local level = known.level and positiveInteger(known.level.value)
@@ -259,7 +259,7 @@ function evidence.refreshCaptured(observation, name, store, region, owns)
         return store and A.store == store and A.region == region and read(GetCurrentRegion) == region
             and A.store == store and A.region == region and (not owns or owns())
     end
-    if not observation or observation.name ~= name or observation.region ~= region
+    if not observation or not A.sameName(observation.name, name) or observation.region ~= region
         or observation.current or observation.validate
         or (observation.source ~= "Target" and observation.source ~= "Player menu")
         or not readable(observation.guid) or type(observation.guid) ~= "string" or observation.guid == ""

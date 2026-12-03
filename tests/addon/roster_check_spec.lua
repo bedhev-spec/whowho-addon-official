@@ -368,4 +368,21 @@ members[1]={name="Former North",guid="former",presence=1,classID=1,level=32}; cf
 assert(W.selected.presenceReport.source=="Guild" and ae.WhowhoAddressBookDB.regions[3][W.selected.id].lastKnown.sources.guild.absentAt==106)
 members[1]={name="Other North",guid="other"}; cfg.time=106; W.checkStatus:Click()
 assert((W.selected.presenceReport and W.selected.presenceReport.absent) and ae.WhowhoAddressBookDB.regions[3][W.selected.id].lastKnown.sources.guild.absentAt==106)
+-- A lowercase-typed Friend matches the capitalized Party unit and keeps its saved spelling.
+do
+    local cp,cs,ce=H.fresh(root,nil,nil,{region=3,time=100})
+    ce.issecrettable=function() return false end
+    ce.InCombatLockdown=function() return false end
+    ce.C_Secrets={ShouldUnitIdentityBeSecret=function() return false end}
+    ce.IsInRaid=function() return false end; ce.GetNumSubgroupMembers=function() return 1 end
+    ce.UnitExists=function(unit) return unit=="party1" end
+    ce.UnitIsUnit=function() return false end
+    ce.GetUnitName=function() return "Case North" end; ce.UnitGUID=function() return "cg" end
+    ce.UnitClass=function() return "Mage","MAGE" end; ce.UnitLevel=function() return 42 end
+    ce.UnitIsConnected=function() return true end
+    cs:event("ADDON_LOADED","WhoWho"); cp.Toggle(); local CS=cp.Shell
+    CS.addButton:Click(); local cf=CS.editor.controls; cf.formName:SetText("case north"); cf.formSave:Click()
+    assert(CS.selected.fullName=="case north" and CS.selected.presenceReport and CS.selected.presenceReport.online==true
+        and CS.selected.level==42,"the Party check matches across case and keeps the saved spelling")
+end
 print("RESULT roster simulated passed; no client capability established")

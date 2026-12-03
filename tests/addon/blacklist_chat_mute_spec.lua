@@ -129,7 +129,6 @@ assert(discarded and replacement==nil)
 assert(incoming(filter,primaryName,primaryGuid,nil,unusedBody),"one whisper may surface in two chat frames")
 for _,case in ipairs({
     {"Élan",primaryGuid},
-    {"élan North",primaryGuid},
     {"Elan North",primaryGuid},
     {"Élan  North",primaryGuid},
     {"Élan North-Realm",primaryGuid},
@@ -153,6 +152,8 @@ for _,case in ipairs({
     local result,rewritten=incoming(filter,case[1],case[2],case[3],unusedBody)
     assert(not result and rewritten==nil)
 end
+-- Names fold case: the same GUID under a differently cased spelling is still the saved player.
+assert(incoming(filter,"élan North",primaryGuid,nil,unusedBody))
 assert(incoming(filter,primaryName,primaryGuid,SAY,unusedBody))
 assert(incoming(filter,primaryName,primaryGuid,YELL,unusedBody))
 for _,event in ipairs(groupEvents) do assert(not incoming(filter,primaryName,primaryGuid,event,unusedBody)) end
