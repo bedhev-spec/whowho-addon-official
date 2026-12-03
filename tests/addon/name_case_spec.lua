@@ -86,5 +86,26 @@ form.formName:SetText("BAD ACTOR"); form.formNote:SetText("x"); form.reasonOptio
 form.formName:SetText("Someone Else")
 check(form.form:IsShown() and form.formError:GetText()=="" and form.formSave.label:GetText()~="Open existing",
     "typing a different name after the duplicate clears it")
+-- The typed text is normalized like the saved name before Open existing compares it.
+form.formCancel:Click()
+S.SetSection("friend"); S.addButton:Click()
+form.formName:SetText("  veyra   ASHFALL\194\160"); form.formNote:SetText("x"); form.formName:ClearFocus(); form.formSave:Click()
+check(form.formSave.label:GetText()=="Open existing","spaced, NBSP and mixed-case duplicate is detected")
+form.formSave:Click()
+check(not form.form:IsShown() and S.selected and S.selected.id==typed.id,"Open existing opens the entry for a spaced, NBSP and mixed-case name")
+-- A record whose region changed after detection is stale.
+S.SetSection("blacklist"); S.SetSection("friend"); S.addButton:Click()
+form.formName:SetText("VEYRA ASHFALL"); form.formNote:SetText("x"); form.formName:ClearFocus(); form.formSave:Click()
+check(form.formSave.label:GetText()=="Open existing","duplicate detected before the region changes")
+for i,record in ipairs(S.records) do
+    if record.id==typed.id then
+        local moved={}; for k,v in pairs(record) do moved[k]=v end
+        moved.region=4; S.records[i]=moved; break
+    end
+end
+S.selected=nil
+form.formSave:Click()
+check(form.form:IsShown() and form.formError:GetText()=="Entry changed; search again." and S.selected==nil,
+    "a record in another region cannot be opened as the duplicate")
 check(s.forbiddenCalls==0,"zero forbidden actions")
 print(("RESULT name case %d checks passed"):format(count))
