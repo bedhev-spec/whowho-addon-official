@@ -208,7 +208,7 @@ local function publishRoster(record, source, guid, online, class, level, validat
         if online == true then A.noteOnline(record.id, record.region, record.fullName, guid, stamp) end
         local previous = check.roster[record.id]
         local savedClass, savedLevel = (stronger and stronger.class) or class, (stronger and stronger.level) or level
-        if online ~= nil and same(record, previous) then
+        if same(record, previous) then
             savedClass, savedLevel = savedClass or previous.class, savedLevel or previous.level
         end
         check.roster[record.id] = {id=record.id, region=record.region, name=record.fullName, guid=guid,

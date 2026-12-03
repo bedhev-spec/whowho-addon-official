@@ -16,6 +16,8 @@ local contextRevision = 0
 local blacklistInWorld = true
 local blacklistWorldEvents
 local reports = {}
+-- Class and level a Who result gave this session; a later Who that finds nothing never erases them.
+local known = {}
 
 local function number(value)
     return type(value) == "number" and value == value and value >= 0 and value < math.huge
@@ -148,6 +150,20 @@ local function unmuteWhoPanel()
     if frame and pcall(function() frame:RegisterEvent("WHO_LIST_UPDATE") end) then mutedWhoPanel = nil end
 end
 
+-- Who rows carry no guid: the save needs one already known for this Friend. Only the level is saved;
+-- the class stays in the session, since a saved class counts as guid-verified (guild share, Chat fill).
+local function keepKnown(subject, row, validate)
+    if not (row.class or row.level) then return end
+    local before = known[subject.id] -- a move or delete forgets it, so it is always this subject's
+    known[subject.id] = {subject=subject, class=row.class or before and before.class,
+        level=row.level or before and before.level}
+    local saved = A.store and A.store.get(subject.id)
+    local guid = subject.guid or (saved and saved.lastKnown and saved.lastKnown.guid)
+    if type(guid) == "string" and guid ~= "" then
+        pcall(A.observe, subject, guid, "Who", row.at, nil, row.level, validate)
+    end
+end
+
 local function finish(work, message, accept, validNoMatch)
     if pending ~= work then return end
     pending = nil
@@ -171,7 +187,12 @@ local function finish(work, message, accept, validNoMatch)
     end
     if row and not context(subject.region) then row = nil end
     if not ownsSubject(work) then settled(work.id); return end
-    if row then A.noteOnline(subject.id, subject.region, subject.fullName, subject.guid, row.at) end
+    if row then
+        A.noteOnline(subject.id, subject.region, subject.fullName, subject.guid, row.at)
+        keepKnown(subject, row, function() return context(subject.region) and ownsSubject(work) end)
+        -- The save can reenter native readers and refresh.
+        if not ownsSubject(work) then settled(work.id); return end
+    end
     reports[subject.id] = row
     work.attempt.message = row and "Exact Who result found." or message
     work.attempt.observed = row ~= nil
@@ -443,7 +464,7 @@ function lookup.enterWorld()
 end
 
 function lookup.forget(id)
-    reports[id] = nil
+    reports[id], known[id] = nil, nil
     if blacklistWork and blacklistWork.subject and blacklistWork.subject.id == id then blacklistWork.subject = nil end
     if pending and pending.subject and pending.subject.id == id then pending.subject = nil end
 end
@@ -453,6 +474,11 @@ function lookup.hasReports()
 end
 
 function lookup.apply(item, at)
+    local kept = known[item.id]
+    if kept and item.membership == "friend" and same(item, kept.subject) then
+        item.class, item.level = item.class or kept.class, item.level or kept.level
+        if item.class then item.evidenceName = item.fullName end
+    end
     local report = reports[item.id]
     if not report then return end
     if report.subject.membership == "blacklist" then

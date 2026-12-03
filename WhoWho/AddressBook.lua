@@ -1,7 +1,7 @@
 -- Offline data core. Native adapters must filter restricted values before entry.
 local AddressBook = {}
 local observationPriority = {Target=2, Mouseover=2, Party=2, Raid=2, Nameplate=2,
-    ["Player menu"]=2, ["Chat menu"]=1, Chat=1, Guild=1, ["Recent Allies"]=1, ["Native Friends"]=1}
+    ["Player menu"]=2, ["Chat menu"]=1, Chat=1, Guild=1, ["Recent Allies"]=1, ["Native Friends"]=1, Who=0}
 local factionSource = {Target=true, Mouseover=true, Party=true, Raid=true, Nameplate=true, ["Player menu"]=true}
 local function classToken(value) return type(value) == "string" and value:match("^[A-Z]+$") end
 local function factionToken(value) return value == "Alliance" or value == "Horde" end
