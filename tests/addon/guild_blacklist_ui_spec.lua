@@ -52,7 +52,7 @@ local function fresh(preferences,viewport,locale)
             return "missing"
         end,
         add=function(name,reasons,note,scope)
-            assert(state.status=="ready" and state.scope==scope)
+            if state.status~="ready" or (state.writeToken or state.scope)~=scope then return "unavailable" end
             state.guildAdds[#state.guildAdds+1]={name=name,reasons=reasons,note=note,
                 personal=p.manual.store and p.manual.store.find(p.manual.region,name)}
             if state.result then return state.result end
@@ -1263,6 +1263,45 @@ for _,locale in ipairs({"enUS","frFR"}) do
         and "Entrée ajoutée. Supprimée de la liste de guilde."
         or "Saved to your Blacklist. Deleted from guild list."))
     assert(s.forbiddenCalls==0)
+end
+
+-- A sharing pause rotates the write token; Add keeps the typed entry and saves once the list is writable.
+do
+    local function open(pause)
+        local p,s,_,S,state=fresh()
+        S.nav.guildBlacklist:Click(); S.addButton:Click()
+        local c=S.editor.controls
+        assert(c.form:IsShown())
+        c.formName:SetText("Paused Stone"); c.reasonOptions.other:Click()
+        pause(state)
+        return p,s,S,state,c
+    end
+    local _,s,S,state,c=open(function(st) st.status="unavailable" end)
+    S.RefreshGuildBlacklist()
+    c.formSave:Click()
+    assert(c.form:IsShown() and #state.guildAdds==0 and c.formName:GetText()=="Paused Stone"
+        and c.formError:GetText()=="Guild Blacklist is unavailable.","an unavailable list keeps the message and the typed entry")
+    state.status,state.writeToken="ready","resumed-write-token"
+    S.RefreshGuildBlacklist()
+    c.formSave:Click()
+    assert(not c.form:IsShown() and #state.guildAdds==1 and state.guildAdds[1].name=="Paused Stone"
+        and #state.entries==1 and s.forbiddenCalls==0,"the same form saves after the pause ends with a new token")
+
+    _,s,S,state,c=open(function(st) st.writeToken="rotated-write-token" end)
+    c.formSave:Click()
+    assert(not c.form:IsShown() and #state.guildAdds==1 and #state.entries==1,"a token rotated while open still saves")
+
+    S.editor.Open(nil,"blacklist",nil,nil,nil,"read:stale")
+    assert(not c.form:IsShown(),"a stale guild scope opens no direct Add")
+    state.status="unavailable"
+    S.editor.Open(nil,"blacklist",nil,nil,nil,"read:guild-a")
+    assert(not c.form:IsShown(),"a paused guild list opens no direct Add")
+
+    _,s,S,state,c=open(function(st) st.scope="guild-b" end)
+    S.RefreshGuildBlacklist()
+    c.formSave:Click()
+    assert(c.form:IsShown() and #state.guildAdds==0 and #state.entries==0
+        and c.formError:GetText()=="Guild Blacklist is unavailable.","a guild change while open still refuses")
 end
 
 print("RESULT Guild Blacklist navigation, consent, personal save, sharing, and layout passed in simulation")

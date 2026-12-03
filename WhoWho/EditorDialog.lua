@@ -208,6 +208,12 @@ function P.EditorDialog.Create(parent, options)
         local scope,status=P.GuildBlacklist.context()
         if status=="ready" then return scope end
     end
+    -- Identifies the guild across sharing pauses, which replace the write token.
+    local function guildReadScope()
+        if not P.GuildBlacklist then return end
+        local _,status,scope=P.GuildBlacklist.context()
+        if status=="ready" then return scope end
+    end
     local function noteShareable(note)
         local backend=P.GuildBlacklist
         return backend and backend.canShareNote and backend.canShareNote(note)==true
@@ -443,7 +449,7 @@ function P.EditorDialog.Create(parent, options)
 
     local function open(record, section, query, noResults, moving, directGuildScope, name, evidence, fromPlayerMenu)
         if savingGuild then return end
-        if directGuildScope and (controls.form:IsShown() or guildContext()~=directGuildScope or controls.form:IsShown()) then return end
+        if directGuildScope and (controls.form:IsShown() or guildReadScope()~=directGuildScope or controls.form:IsShown()) then return end
         formRevision=formRevision+1
         draft.formRecord = record; draft.formSection=section; draft.formRoleValue=record and record.role or nil; draft.moving=moving
         draft.region=P.manual.region

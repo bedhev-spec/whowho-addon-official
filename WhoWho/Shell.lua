@@ -677,10 +677,10 @@ local function saveGuildBlacklist(name,reasons,sharedNote,scope,alsoPersonal,not
     end
     local function ownsGuild()
         if ownsSave and not ownsSave() then return false end
-        local current,status=backend.context()
+        local current,status,readScope=backend.context()
         local nativeRegion=A.nativeRead.read(GetCurrentRegion)
         return nativeRegion==region and A.region==region and (not ownsSave or ownsSave())
-            and current==scope and status=="ready" and guildPage() and S.editor.IsShown()
+            and current and readScope==scope and status=="ready" and guildPage() and S.editor.IsShown()
             and S.list:IsVisible() and ownsPersonal()
     end
     if not ownsGuild() then return nil,unavailable end
@@ -698,7 +698,8 @@ local function saveGuildBlacklist(name,reasons,sharedNote,scope,alsoPersonal,not
         personalSaved=true
     end
     local ok,result
-    if ownsGuild() then ok,result=pcall(backend.add,name,reasons,sharedNote,scope,ownsGuild) end
+    -- A paused transport resumes with a new write token; scope still identifies the same guild.
+    if ownsGuild() then ok,result=pcall(backend.add,name,reasons,sharedNote,(backend.context()),ownsGuild) end
     if ok and (result=="shared" or result=="unchanged") then
         S.RefreshGuildBlacklist()
         return true
@@ -788,10 +789,10 @@ function S.Create()
         if guildPage() then
             local expected,revision=guildWriteToken,paintRevision
             if S.searchBox:HasFocus() then S.searchBox:ClearFocus() end
-            local token,status=guildContext()
-            if not expected or token~=expected or status~="ready" then S.Refresh(); return end
+            local token,status,scope=guildContext()
+            if not expected or token~=expected or status~="ready" or not scope then S.Refresh(); return end
             if revision==paintRevision and guildPage() and self:IsVisible() and not rosterPointerBlocked() then
-                S.editor.Open(nil,"blacklist",nil,nil,nil,token)
+                S.editor.Open(nil,"blacklist",nil,nil,nil,scope)
             end
             return
         end
