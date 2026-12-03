@@ -315,7 +315,7 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
     if overflow then
         local contentHeight=math.ceil(d.note:GetStringHeight())
         at(bar,25+width-17,noteY); bar:SetHeight(height)
-        bar:GetThumbTexture():SetSize(6,math.max(12,height*height/contentHeight))
+        P.SettingsControls.sizeThumb(bar,height,contentHeight)
         local offset=d.noteView:GetVerticalScroll()
         -- Whole-number range: the bar steps by 1.
         P.SettingsControls.syncBar(d.noteView,offset,math.ceil(contentHeight-height))

@@ -9,7 +9,27 @@ local function position(widget,x,y)
     widget:ClearAllPoints(); widget:SetPoint("TOPLEFT",x,-y)
 end
 
--- Thin Ledger scrollbar for a ScrollFrame, hidden until its owner shows it; dragging scrolls the view.
+-- A click on the rail outside the thumb puts the thumb's centre under the cursor.
+-- shortcut: whether the native Slider also jumps is unproven; both land on the same value.
+local function jumpToCursor(bar)
+    local top,thumbHeight=bar:GetTop(),bar:GetThumbTexture():GetHeight()
+    local lo,hi=bar:GetMinMaxValues()
+    local travel=bar:GetHeight()-thumbHeight
+    if not top or travel<=0 or hi<=lo then return end
+    local _,cursor=GetCursorPosition()
+    local offset=top-cursor/bar:GetEffectiveScale()
+    local thumbTop=(bar:GetValue()-lo)/(hi-lo)*travel
+    if offset>=thumbTop and offset<=thumbTop+thumbHeight then return end
+    local fraction=math.max(0,math.min(1,(offset-thumbHeight/2)/travel))
+    bar:SetValue(math.floor(lo+fraction*(hi-lo)+.5))
+end
+
+-- Brighter while the pointer is over the bar or a press is held.
+local function paintThumb(bar)
+    P.SetPaletteTint(bar:GetThumbTexture(),(bar.hovered or bar.pressed) and C.text or C.muted)
+end
+
+-- Ledger scrollbar for a ScrollFrame, hidden until its owner shows it: a dark rail with a lighter thumb.
 -- Raised above the view's content and widened so no row swallows the grab.
 local function scrollBar(parent,view)
     local bar=CreateFrame("Slider",nil,parent)
@@ -19,12 +39,26 @@ local function scrollBar(parent,view)
     bar:EnableMouse(true); bar:SetHitRectInsets(-4,-4,0,0)
     -- Above the scroll-child rows, below the modal scrim.
     bar:SetFrameLevel(view:GetFrameLevel()+5)
+    bar.rail=bar:CreateTexture(nil,"BACKGROUND")
+    bar.rail:SetPoint("TOPLEFT",2,0); bar.rail:SetPoint("BOTTOMRIGHT",-2,0)
+    P.SetPaletteFill(bar.rail,C.controlTrack)
     bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-    P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
+    paintThumb(bar)
     -- Programmatic range/value syncs must not scroll the view again.
     bar:SetScript("OnValueChanged",function(_,value) if not view.syncing then view:SetVerticalScroll(math.max(0,value)) end end)
+    bar:SetScript("OnEnter",function(self) self.hovered=true; paintThumb(self) end)
+    bar:SetScript("OnLeave",function(self) self.hovered=false; paintThumb(self) end)
+    bar:SetScript("OnMouseDown",function(self) self.pressed=true; paintThumb(self); jumpToCursor(self) end)
+    bar:SetScript("OnMouseUp",function(self) self.pressed=false; paintThumb(self) end)
+    bar:SetScript("OnHide",function(self) self.hovered=false; self.pressed=false; paintThumb(self) end)
     bar:Hide(); view.scrollbar=bar
     return bar
+end
+
+-- Thumb length follows the visible share but stays 24..75 % of the track: a long thumb leaves no room to drag.
+local function sizeThumb(bar,viewHeight,bodyHeight)
+    local length=math.min(math.floor(viewHeight*.75),math.max(24,math.floor(viewHeight*viewHeight/bodyHeight)))
+    bar:GetThumbTexture():SetSize(6,math.min(viewHeight,math.max(1,length)))
 end
 
 -- Range and value change together under the guard: the client clamps and fires OnValueChanged on a new range.
@@ -60,7 +94,7 @@ local function arrangeScroll(view,content,width,viewHeight,bodyHeight)
     bar:SetShown(limit>0)
     if limit>0 then
         bar:ClearAllPoints(); bar:SetPoint("TOPRIGHT",view,"TOPRIGHT",-6,0); bar:SetHeight(viewHeight)
-        bar:GetThumbTexture():SetSize(6,math.max(12,math.floor(viewHeight*viewHeight/bodyHeight)))
+        sizeThumb(bar,viewHeight,bodyHeight)
     end
     -- Whole-number range: the bar steps by 1, so a fractional end would be out of reach of a drag.
     syncBar(view,view:GetVerticalScroll(),math.ceil(limit))
@@ -273,7 +307,7 @@ local function sidePane(parent)
     return side
 end
 
-P.SettingsControls={scrollBar=scrollBar,syncBar=syncBar,position=position,contentTop=contentTop,scrollPage=scrollPage,arrangeScroll=arrangeScroll,
+P.SettingsControls={scrollBar=scrollBar,sizeThumb=sizeThumb,syncBar=syncBar,position=position,contentTop=contentTop,scrollPage=scrollPage,arrangeScroll=arrangeScroll,
     swatchHitSize=swatchHitSize,swatchGap=swatchGap,interfaceSwatch=interfaceSwatch,label=label,slider=slider,
     toggleRow=toggleRow,arrangeSlider=arrangeSlider,arrangeToggle=arrangeToggle,soundSlider=soundSlider,
     testSoundButton=testSoundButton,report=report,sidePane=sidePane}

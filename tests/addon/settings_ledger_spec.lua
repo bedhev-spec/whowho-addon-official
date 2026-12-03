@@ -308,6 +308,55 @@ do
     check(not bar:IsShown() and view:GetVerticalScroll()==0,"no overflow: bar hidden, view at the top")
 end
 do
+    -- A visible rail, a brighter thumb that never fills the track, hover/press highlight and click-to-position.
+    local p,s,S,e=setup()
+    S.settingsTabs.general:Click()
+    local view
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="ScrollFrame" and node.scrollbar and node:IsVisible() then view=node end
+    end
+    local bar=view.scrollbar
+    local same=function(a,b) for i=1,3 do if math.abs(a[i]-b[i])>1e-6 then return false end end return true end
+    S.settings:SetSize(900,3000); S.settings:Arrange(900)
+    check(bar.rail and not bar.rail:IsVisible(),"no overflow: the rail is hidden with the bar")
+    S.settings:SetSize(900,300); S.settings:Arrange(900)
+    local thumb,height=bar:GetThumbTexture(),view:GetHeight()
+    check(bar.rail:IsVisible() and same(bar.rail.color,p.colors.controlTrack),"the rail shows with the bar in the track colour")
+    check(same(thumb.vertexColor,p.colors.muted),"the idle thumb uses the brighter muted role")
+    p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,310)
+    check(thumb:GetHeight()<=math.floor(300*.75),"a small overflow leaves a thumb of at most 75 % of the track, got "..thumb:GetHeight())
+    p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,30000)
+    check(thumb:GetHeight()==24,"a huge overflow keeps a 24 px thumb, got "..thumb:GetHeight())
+    S.settings:Arrange(900)
+    -- Hover and press brighten the thumb; leaving, releasing or hiding restores it.
+    s:fire(bar,"OnEnter")
+    check(same(thumb.vertexColor,p.colors.text),"hovering the bar brightens the thumb")
+    s:fire(bar,"OnLeave")
+    check(same(thumb.vertexColor,p.colors.muted),"leaving the bar restores the thumb")
+    s:fire(bar,"OnMouseDown"); s:fire(bar,"OnLeave")
+    check(same(thumb.vertexColor,p.colors.text),"a held press keeps the thumb bright outside the bar")
+    s:fire(bar,"OnMouseUp")
+    check(same(thumb.vertexColor,p.colors.muted),"releasing restores the thumb")
+    s:fire(bar,"OnEnter"); s:fire(bar,"OnMouseDown"); bar:Hide()
+    check(same(thumb.vertexColor,p.colors.muted) and not bar.hovered and not bar.pressed,"hiding the bar clears hover and press")
+    bar:Show()
+    -- Click on the rail: the thumb centre goes under the cursor; a click on the thumb leaves the value alone.
+    local range=select(2,bar:GetMinMaxValues())
+    local T=thumb:GetHeight()
+    bar.top=600
+    local sets=0; local rawSet=view.SetVerticalScroll
+    view.SetVerticalScroll=function(self,v) sets=sets+1; return rawSet(self,v) end
+    local function click(offset) e.GetCursorPosition=function() return 0,600-offset end; bar:SetValue(0); sets=0; s:fire(bar,"OnMouseDown"); s:fire(bar,"OnMouseUp") end
+    click(height/2)
+    local mid=math.floor(range*(height/2-T/2)/(height-T)+.5)
+    check(range>0 and bar:GetValue()==mid and view:GetVerticalScroll()==mid and mid>0 and mid<range and sets==1,"a click mid-rail moves the view once to "..mid.." got "..bar:GetValue())
+    click(height-2)
+    check(bar:GetValue()==range and view:GetVerticalScroll()==range,"a click at the rail's end scrolls to the end")
+    click(T/2)
+    check(bar:GetValue()==0 and sets==0,"a click on the thumb leaves the view alone")
+    view.SetVerticalScroll=nil
+end
+do
     -- The view scroll keeps the raw overflow; only the bar range is rounded up.
     local _,s,S=setup()
     S.settingsTabs.general:Click()

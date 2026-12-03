@@ -246,6 +246,7 @@ for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
     check(pane.content:GetHeight()==y and pane.view:GetHeight()==pane:GetHeight()-72-6,"scroll body"..tag)
     check(pane.view.scrollbar:IsShown() and pane.view.EnableMouseWheelArgs[1]==true,"visible scrollbar and wheel"..tag)
     check(select(3,pane.view:GetPoint())==-72,"list starts under the header"..tag)
+    check(pane.view.scrollbar.rail and pane.view.scrollbar.rail:IsVisible(),"the list scrollbar shows its rail"..tag)
     for _,row in ipairs(rows) do
         check(84+row.textWidth+12<=contentWidth-12-row.statusWidth,"text clears status "..row.entry.id..tag)
         check(row.statusWidth>=112 and row.status:GetWidth()==row.statusWidth and row.status:GetUnboundedStringWidth()<=row.statusWidth,"status keeps its width "..row.entry.id..tag)
