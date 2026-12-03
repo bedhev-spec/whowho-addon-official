@@ -87,5 +87,27 @@ nf.SetTextColor=setColor
 form.form:Hide(); S.records[1].fullName="Zed9 Bar"; S.nav.friend:Click(); S.editButton:Click()
 check(S.editor.controls.formName:GetText()=="Zed9 Bar","prefilled name with a digit is left as is")
 S.editor.controls.form:Hide()
+-- A saved name keeps its own rules: the typed-name check never blocks editing an existing entry.
+S.records[1].fullName="Zed|9 Bar"; S.nav.friend:Click(); S.editButton:Click()
+S.editor.controls.formSave:Click()
+check(S.editor.controls.formError:GetText()~="Names can't contain quotes or vertical bars, or be this long.","a saved name is not re-judged")
+S.editor.controls.form:Hide()
+-- Names with quotes, bars or over 160 bytes cannot pass Who or guild sync: refuse them with matching advice, then accept the fix.
+S.nav.friend:Click()
+for _,case in ipairs({{"Fo|o Bar","bar"},{'Fo"o Bar',"quote"},{("A"):rep(161).." Bar","length"}}) do
+    for _,section in ipairs({"friend","blacklist"}) do
+        S.nav[section]:Click(); S.addButton:Click(); form=S.editor.controls
+        local total=#S.records
+        form.formName:SetText(case[1]); form.formNote:SetText("kept")
+        if section=="blacklist" then form.reasonOptions.other:Click() end
+        form.formSave:Click()
+        check(form.formError:GetText()=="Names can't contain quotes or vertical bars, or be this long."
+            and form.form:IsShown() and #S.records==total and form.formNote:GetText()=="kept",
+            "unsupported name refused with its own advice: "..section.." "..case[2])
+        form.formName:SetText("Fixed Name"); form.formSave:Click()
+        check(not form.form:IsShown() and #S.records==total+1,"the corrected name saves: "..section.." "..case[2])
+        for _,r in ipairs(S.records) do if r.fullName=="Fixed Name" then assert(p.manual.delete(r)) end end
+    end
+end
 check(s.forbiddenCalls==0,"zero forbidden actions")
 print(("RESULT editor form %d checks passed"):format(count))

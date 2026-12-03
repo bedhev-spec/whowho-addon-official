@@ -203,10 +203,17 @@ function P.EditorDialog.Create(parent, options)
     controls.formNote,controls.noteView=noteField(controls.form,392,196)
     controls.formError=placeLabel(controls.form,"",24,-(453+D),"action",C.warning); controls.formError:SetWidth(392); controls.formError:SetWordWrap(true)
     local guildChoice,guildHelp,guildNoteHelp
-    local function guildContext()
+    -- Identifies the guild across sharing pauses, which replace the write token.
+    local function guildReadScope()
         if not P.GuildBlacklist then return end
-        local scope,status=P.GuildBlacklist.context()
+        local _,status,scope=P.GuildBlacklist.context()
         if status=="ready" then return scope end
+    end
+    -- The guild a share choice binds to: its read scope, which a sharing pause keeps while the write token changes.
+    local function guildShareScope()
+        if not P.GuildBlacklist then return end
+        local _,status,scope=P.GuildBlacklist.context()
+        if status=="ready" or scope~=nil and scope==draft.guildScope then return scope end
     end
     local function noteShareable(note)
         local backend=P.GuildBlacklist
@@ -271,14 +278,14 @@ function P.EditorDialog.Create(parent, options)
                 setGuildShare(nil)
                 return
             end
-            local scope=guildContext()
+            local scope=guildShareScope()
             setGuildShare(scope,scope==draft.guildScope and not draft.shareGuild)
         end)
         setGuildShare(nil)
     end
     function editor.RefreshGuildShare()
         if not controls.form:IsVisible() or not draft.canShareGuild then return end
-        local scope=guildContext()
+        local scope=guildShareScope()
         if scope~=draft.guildScope then setGuildShare(scope,false) end
     end
     local errorHover=CreateFrame("Frame",nil,controls.form); errorHover:SetAllPoints(controls.formError); errorHover:EnableMouse(true)
@@ -322,8 +329,13 @@ function P.EditorDialog.Create(parent, options)
         local mayDraft=draft.formSection=="friend" and not draft.moving
         if draft.formRecord and draft.formRecord.identityState~="unresolved" then
             if name~=draft.formRecord.fullName then controls.formError:SetText(L("Name is fixed for this saved character.")); return end
-        elseif draft.formRecord and name==draft.formRecord.fullName then name=Name.NormalizeManual(name,mayDraft) -- an untouched old draft keeps its spelling
-        else name=Name.NormalizeTyped(name,mayDraft) end
+        else
+            if draft.formRecord and name==draft.formRecord.fullName then name=Name.NormalizeManual(name,mayDraft) -- an untouched old draft keeps its spelling
+            else name=Name.NormalizeTyped(name,mayDraft) end
+            if name and Name.Unsupported(name) then
+                draft.nameError=true; controls.formError:SetText(L("Names can't contain quotes or vertical bars, or be this long.")); controls.formName:SetFocus(); return
+            end
+        end
         if not name then draft.nameError=true; controls.formError:SetText(L("Enter two name parts separated by a space.")); controls.formName:SetFocus(); return end
         if not count or (count>256 and note~=draft.noteOriginal) then controls.formError:SetText(L("Note must be valid text of at most 256 characters.")); return end
         local reasons
@@ -415,7 +427,7 @@ function P.EditorDialog.Create(parent, options)
             local saveEvidence=evidence
             if quickAdd and not P.manual.sameName(enteredName,evidence.name) then saveEvidence={quickAdd=true,source=evidence.source} end
             local approval
-            if guildScope and guildContext()==guildScope and draft.shareGuild and draft.guildScope==guildScope then
+            if guildScope and guildReadScope()==guildScope and draft.shareGuild and draft.guildScope==guildScope then
                 approval={reasonIds={}}
                 for i,id in ipairs(reasons) do approval.reasonIds[i]=id end
                 if noteShareable(note) then approval.note=note end
@@ -445,7 +457,7 @@ function P.EditorDialog.Create(parent, options)
 
     local function open(record, section, query, noResults, moving, directGuildScope, name, evidence, fromPlayerMenu)
         if savingGuild then return end
-        if directGuildScope and (controls.form:IsShown() or guildContext()~=directGuildScope or controls.form:IsShown()) then return end
+        if directGuildScope and (controls.form:IsShown() or guildReadScope()~=directGuildScope or controls.form:IsShown()) then return end
         formRevision=formRevision+1
         draft.formRecord = record; draft.formSection=section; draft.formRoleValue=record and record.role or nil; draft.moving=moving
         draft.region=P.manual.region
@@ -502,7 +514,7 @@ function P.EditorDialog.Create(parent, options)
         local initialNote=P.manual.text(controls.formNote:GetText())
         draft.noteAccepted=initialNote or ""; draft.noteOriginal=draft.noteAccepted; draft.noteCursor=controls.formNote:GetCursorPosition(); draft.noteLoading=false
         controls.formCounter:SetText(tostring(Name.CountScalars(draft.noteAccepted) or 0) .. " / 256")
-        setGuildShare(draft.canShareGuild and guildContext() or nil,P.db.guildBlacklistDefaultWithNote)
+        setGuildShare(draft.canShareGuild and guildShareScope() or nil,P.db.guildBlacklistDefaultWithNote)
         controls.formError:SetText(""); controls.form:Show(); controls.form:Raise()
         if record and record.identityState~="unresolved" then controls.formNote:SetFocus() else controls.formName:SetFocus() end
         if name then controls.formName:SetCursorPosition(#name) end

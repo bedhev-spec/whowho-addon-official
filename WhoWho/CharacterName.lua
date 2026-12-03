@@ -71,6 +71,12 @@ function Name.NormalizeTyped(text, allowDraft)
     local name=Name.NormalizeManual(text,allowDraft)
     return name and (name:gsub("[^ ]+",WhowhoPreview.GuildBlacklistName.UpperFirst))
 end
+-- Longest name guild sync carries, in bytes.
+Name.MAX_BYTES = 160
+-- Typed names a later stage refuses: guild sync takes no "|" and at most MAX_BYTES, Who takes no '"'. Real names have none.
+function Name.Unsupported(name)
+    return #name>Name.MAX_BYTES or name:find('["|]')~=nil
+end
 function Name.IsComplete(name)
     return type(name)=="string" and Name.NormalizeManual(name)==name
 end
