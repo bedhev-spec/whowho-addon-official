@@ -152,6 +152,7 @@ assert(A.store.get(wid).lastKnown.level.value == 41 and A.store.get(wid).lastKno
 config.time = 1650
 whoFinds(who, 42, false)
 assert(S.selected.level == 42 and S.selected.class == "SHAMAN", "a later Who row without a class token keeps the session class")
+assert(S.selected.evidenceName == who, "a kept session class carries its evidence name")
 -- Blacklist: the guild share reads only the saved class, so a Who class never reaches it.
 assert(A.save(S.selected, "blacklist", who, "", nil, {"other"}, true)); assert(A.store.get(wid).membership == "blacklist" and A.store.get(wid).lastKnown.class == nil)
 assert(A.move(select(wid)))
@@ -185,4 +186,30 @@ for _, change in ipairs({{guid="other"}, {fullName="Aël Bruneforêt"}, {members
     assert(not item.class and not item.level, "Who data does not apply to a different subject")
 end
 
-print("RESULT keep_known_level 35 passed in simulation")
+-- Reentry: a delete during the Who save leaves no report behind.
+do
+    local name = "Ôrlane Vertepierre"
+    config.time = 2100
+    local rid = addFriend(name)
+    assert(A.store.observe(rid, 3, name, "G-9", "Chat", 90, "MAGE", nil)); A.refresh()
+    local saved = select(rid)
+    config.time = 2200
+    rows = {whoRow(name, 44)}
+    S.checkStatus:Click()
+    assert(filter and chat(("[%d:%s]: Level %d Tauren Shaman - Stranglethorn Vale"):format(44, name, 44)) and chat("1 players total"))
+    local armed = true
+    p.Achievements = {report=function(fact)
+        if armed and fact.kind == "roster" then
+            armed = false
+            for _, item in ipairs(A.records) do if item.id == rid then A.delete(item) end end
+        end
+    end}
+    flush()
+    assert(not armed and not A.store.get(rid), "the Friend is deleted during the Who save")
+    local ghost = {}
+    for k, v in pairs(saved) do ghost[k] = v end
+    ghost.class, ghost.level = nil, nil
+    assert(A.whoLookup.apply(ghost, 2200) == nil, "no Who report is left for a deleted Friend")
+end
+
+print("RESULT keep_known_level 40 passed in simulation")
