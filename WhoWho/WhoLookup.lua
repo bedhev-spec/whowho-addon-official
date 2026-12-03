@@ -150,17 +150,17 @@ local function unmuteWhoPanel()
     if frame and pcall(function() frame:RegisterEvent("WHO_LIST_UPDATE") end) then mutedWhoPanel = nil end
 end
 
--- Who rows carry no guid: the save needs one already known for this Friend.
+-- Who rows carry no guid: the save needs one already known for this Friend. Only the level is saved;
+-- the class stays in the session, since a saved class counts as guid-verified (guild share, Chat fill).
 local function keepKnown(subject, row, validate)
     if not (row.class or row.level) then return end
-    local before = known[subject.id]
-    if before and not same(subject, before.subject) then before = nil end
+    local before = known[subject.id] -- a move or delete forgets it, so it is always this subject's
     known[subject.id] = {subject=subject, class=row.class or before and before.class,
         level=row.level or before and before.level}
     local saved = A.store and A.store.get(subject.id)
     local guid = subject.guid or (saved and saved.lastKnown and saved.lastKnown.guid)
     if type(guid) == "string" and guid ~= "" then
-        pcall(A.observe, subject, guid, "Who", row.at, row.class, row.level, validate)
+        pcall(A.observe, subject, guid, "Who", row.at, nil, row.level, validate)
     end
 end
 
@@ -190,6 +190,8 @@ local function finish(work, message, accept, validNoMatch)
     if row then
         A.noteOnline(subject.id, subject.region, subject.fullName, subject.guid, row.at)
         keepKnown(subject, row, function() return context(subject.region) and ownsSubject(work) end)
+        -- The save can reenter native readers and refresh.
+        if not ownsSubject(work) then settled(work.id); return end
     end
     reports[subject.id] = row
     work.attempt.message = row and "Exact Who result found." or message

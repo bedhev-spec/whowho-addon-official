@@ -46,9 +46,10 @@ local function flush()
     for _, callback in ipairs(callbacks) do callback() end
 end
 local function chat(text) return filter and filter(firstFrame, "CHAT_MSG_SYSTEM", text) or false end
-local function whoRow(name)
-    return { fullName=name, level=41, raceStr="Tauren", classStr="Shaman", area="Stranglethorn Vale",
-        fullGuildName="", filename="SHAMAN" }
+-- file=false: a row whose class has no usable token.
+local function whoRow(name, level, file)
+    return { fullName=name, level=level or 41, raceStr="Tauren", classStr="Shaman", area="Stranglethorn Vale",
+        fullGuildName="", filename=file == false and "" or file or "SHAMAN" }
 end
 
 s:event("ADDON_LOADED", "WhoWho"); p.Toggle()
@@ -67,11 +68,12 @@ end
 local function select(id)
     for _, item in ipairs(A.records) do if item.id == id then S.Select(item); return item end end
 end
-local function whoFinds(name)
-    rows = {whoRow(name)}
+local function whoFinds(name, level, file)
+    level = level or 41
+    rows = {whoRow(name, level, file)}
     S.checkStatus:Click()
     assert(filter, "the Who check starts")
-    assert(chat("[41:" .. name .. "]: Level 41 Tauren Shaman - Stranglethorn Vale") and chat("1 players total"))
+    assert(chat(("[%d:%s]: Level %d Tauren Shaman - Stranglethorn Vale"):format(level, name, level)) and chat("1 players total"))
     flush()
     assert(not filter)
 end
@@ -137,4 +139,50 @@ A.targetCheck.check(record)
 assert(A.targetCheck.roster[gid] and A.targetCheck.roster[gid].level == 50,
     "a Guild report without presence or level keeps the earlier level")
 
-print("RESULT keep_known_level 21 passed in simulation")
+-- Only the Who level is saved; the Who class stays in the session.
+local who = "Ïsolde Brumevent"
+config.time = 1500
+local wid = addFriend(who)
+assert(A.store.observe(wid, 3, who, "G-3", "Native Friends", 90, nil, 10)); A.refresh(); select(wid)
+config.time = 1600
+whoFinds(who)
+assert(S.selected.class == "SHAMAN" and S.selected.level == 41)
+assert(A.store.get(wid).lastKnown.level.value == 41 and A.store.get(wid).lastKnown.class == nil,
+    "a Who class is shown but never saved")
+config.time = 1650
+whoFinds(who, 42, false)
+assert(S.selected.level == 42 and S.selected.class == "SHAMAN", "a later Who row without a class token keeps the session class")
+-- Blacklist: the guild share reads only the saved class, so a Who class never reaches it.
+assert(A.save(S.selected, "blacklist", who, "", nil, {"other"}, true)); assert(A.store.get(wid).membership == "blacklist" and A.store.get(wid).lastKnown.class == nil)
+assert(A.move(select(wid)))
+assert(S.Refresh and select(wid).membership == "friend" and not select(wid).class,
+    "a Friend that left and came back shows no session data from before")
+assert(A.store.observe(wid, 3, who, "G-3", "Chat", 1700, "MAGE", nil), "a Who class never blocks the Chat class fill")
+A.refresh(); assert(select(wid).class == "MAGE")
+
+-- A Who level (rank 1) never replaces a Target level (rank 2).
+local target = "Zoé Hautrive"
+config.time = 1800
+local tid = addFriend(target)
+assert(A.store.observe(tid, 3, target, "G-4", "Target", 90, "MAGE", 50)); A.refresh(); select(tid)
+config.time = 1900
+whoFinds(target, 41)
+local level = A.store.get(tid).lastKnown.level
+assert(level.value == 50 and level.source == "Target" and S.selected.level == 50, "Who does not overwrite a Target level")
+
+-- What Who gave one subject never applies to another record, even with the same id.
+config.time = 2000
+select(pid)
+whoFinds(plain, 41)
+local mine = select(pid)
+assert(mine.class == "SHAMAN" and mine.level == 41)
+for _, change in ipairs({{guid="other"}, {fullName="Aël Bruneforêt"}, {membership="blacklist"}, {region=1}}) do
+    local item = {}
+    for k, v in pairs(mine) do item[k] = v end
+    item.class, item.level, item.evidenceName = nil, nil, nil
+    for k, v in pairs(change) do item[k] = v end
+    A.whoLookup.apply(item, 2000)
+    assert(not item.class and not item.level, "Who data does not apply to a different subject")
+end
+
+print("RESULT keep_known_level 35 passed in simulation")
