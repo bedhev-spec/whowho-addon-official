@@ -152,7 +152,13 @@ assert(A.store.get(wid).lastKnown.level.value == 41 and A.store.get(wid).lastKno
 config.time = 1650
 whoFinds(who, 42, false)
 assert(S.selected.level == 42 and S.selected.class == "SHAMAN", "a later Who row without a class token keeps the session class")
-assert(S.selected.evidenceName == who, "a kept session class carries its evidence name")
+do -- Past the report lifetime only the kept class remains; it still carries its evidence name.
+    local c = {}
+    for k, v in pairs(S.selected) do c[k] = v end
+    c.class, c.level, c.evidenceName = nil, nil, nil
+    A.whoLookup.apply(c, 1650 + 100000)
+    assert(c.class == "SHAMAN" and c.evidenceName == who, "a kept session class carries its evidence name")
+end
 -- Blacklist: the guild share reads only the saved class, so a Who class never reaches it.
 assert(A.save(S.selected, "blacklist", who, "", nil, {"other"}, true)); assert(A.store.get(wid).membership == "blacklist" and A.store.get(wid).lastKnown.class == nil)
 assert(A.move(select(wid)))
@@ -198,6 +204,7 @@ do
     S.checkStatus:Click()
     assert(filter and chat(("[%d:%s]: Level %d Tauren Shaman - Stranglethorn Vale"):format(44, name, 44)) and chat("1 players total"))
     local armed = true
+    local achievements = p.Achievements
     p.Achievements = {report=function(fact)
         if armed and fact.kind == "roster" then
             armed = false
@@ -205,6 +212,7 @@ do
         end
     end}
     flush()
+    p.Achievements = achievements
     assert(not armed and not A.store.get(rid), "the Friend is deleted during the Who save")
     local ghost = {}
     for k, v in pairs(saved) do ghost[k] = v end
