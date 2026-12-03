@@ -339,9 +339,14 @@ function P.FontSize(label,size,weight)
     label:SetShadowColor(0,0,0,0); label:SetShadowOffset(0,0)
 end
 -- Loads every (font, size) pair the roles use at login so the first paint finds each glyph ready.
--- Kept shown but invisible: the client only builds glyphs for strings it actually renders.
+-- Shown near-invisible because the client only builds glyphs for strings it actually renders.
 P.fontPreload=CreateFrame("Frame",nil,UIParent); P.fontPreload:SetSize(1,1)
 P.fontPreload:SetPoint("TOPLEFT",UIParent,"TOPLEFT",0,0); P.fontPreload:SetAlpha(0.01)
+-- OnUpdate runs before each draw: hide on the third one, after two drawn frames, so nothing stays on the game screen.
+P.fontPreload:SetScript("OnUpdate",function(self)
+    self.ticks=(self.ticks or 0)+1
+    if self.ticks>2 then self:SetScript("OnUpdate",nil); self:Hide() end
+end)
 for role,spec in pairs(typeRoles) do
     local label=P.fontPreload:CreateFontString(nil,"OVERLAY","GameFontNormal")
     label:SetPoint("TOPLEFT"); P.FontSize(label,spec[1],spec[2])
