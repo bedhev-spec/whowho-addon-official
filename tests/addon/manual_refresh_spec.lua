@@ -470,7 +470,7 @@ end
 -- A lowercase-typed Friend listed twice under one GUID is listed, not absent.
 do
     local initial, ids=seed(1)
-    initial.regions[3][ids[1]].fullName="person1 north"
+    initial.regions[3][ids[1]].fullName="person1 North"
     local app, _, env, data, clock=setup(initial)
     local A=app.manual
     env.UnitIsPlayer=function() return false end
@@ -478,6 +478,21 @@ do
     clock.time=101
     A.relogRefresh.manual(function() return true end)
     assert(not A.relogRefresh.absent[ids[1]],"a duplicate Guild listing matches across case")
+end
+-- A mixed-case Friend listed by two group units under one GUID is listed, not absent.
+do
+    local initial, ids=seed(1)
+    initial.regions[3][ids[1]].fullName="PERSON1 north"
+    local app, _, env, data, clock=setup(initial)
+    local A=app.manual
+    env.UnitIsPlayer=function() return false end
+    data.units.party1={name="Person1 North",guid="g1",online=true}
+    data.units.party2={name="Person1 North",guid="g1",online=true}
+    data.unitCount=2
+    data.rows={}
+    clock.time=101
+    A.relogRefresh.manual(function() return true end)
+    assert(not A.relogRefresh.absent[ids[1]],"a duplicate group listing matches across case")
 end
 -- A login Recent Allies attempt matches a lowercase-typed Friend by its saved hint.
 do
