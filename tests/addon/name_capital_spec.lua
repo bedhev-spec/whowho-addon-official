@@ -17,6 +17,10 @@ for _,case in ipairs({
     {"bryan lebo","Bryan Lebo"},{"margôt durand","Margôt Durand"},{"élise d'arcy","Élise D'arcy"},
     {"bRYAN lebo","BRYAN Lebo"},{"  zoë   ñandú ","Zoë Ñandú"},{"ÿvain ølaf","Ÿvain Ølaf"},{"σοφία δημητρίου","Σοφία Δημητρίου"},
     {"Élodie Pâlemont","Élodie Pâlemont"},{"ăbel ćorić","Ăbel Ćorić"},{"Ăbel Ćorić","Ăbel Ćorić"},{"1abc -x","1abc -x"},{"ßeta ǆa","ßeta ǆa"},
+    -- Greek accented vowels (fold exceptions), 3-byte and 4-byte first letters (Vietnamese, Deseret, Adlam).
+    {"άλεξ όλγα","Άλεξ Όλγα"},{"ύλη ώρα","Ύλη Ώρα"},{"ạnh ếm","Ạnh Ếm"},{"𐐨ab 𐐩cd","𐐀ab 𐐁cd"},{"𞤢ab 𞤣cd","𞤀ab 𞤁cd"},
+    -- Cherokee and Georgian letters stay as typed: their fold ranges point the other way or have no capital.
+    {"Ꭰab Ᏸcd","Ꭰab Ᏸcd"},{"ꭰab ᏸcd","ꭰab ᏸcd"},{"აab ჽcd","აab ჽcd"},{"Აab Ⴀcd","Აab Ⴀcd"},
 }) do
     check(N.NormalizeTyped(case[1])==case[2],"typed '"..case[1].."' becomes '"..case[2].."', got '"..tostring(N.NormalizeTyped(case[1])).."'")
 end

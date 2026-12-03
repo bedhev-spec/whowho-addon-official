@@ -241,12 +241,21 @@ function Name.Key(validatedName)
     return (validatedName:gsub("[A-Z\194-\244][\128-\191]*", foldUtf8))
 end
 
--- The capital of a lowercase scalar: the inverse of the fold ranges (the exceptions are many-to-one), plus lone ÿ.
+-- Letters the ranges cannot reach: ÿ and the accented Greek vowels (their folds are exceptions).
+local loneUpper = { [0xFF] = 0x178, [0x3AC] = 0x386, [0x3CC] = 0x38C, [0x3CD] = 0x38E, [0x3CE] = 0x38F }
+
+-- Ranges folding a small letter to a capital (Cherokee) or a Mtavruli to its Mkhedruli (Georgian): inverting
+-- them would lowercase Cherokee or turn Mkhedruli into Mtavruli, so those letters stay as typed.
+local notInverted = { [0x13F8] = true, [0x1C90] = true, [0x1CBD] = true, [0xAB70] = true }
+
+-- The capital of a lowercase scalar: the inverse of the fold ranges (the exceptions are many-to-one), plus lone letters.
 local function upperScalar(scalar)
-    if scalar == 0xFF then return 0x178 end
+    if loneUpper[scalar] then return loneUpper[scalar] end
     for _, range in ipairs(ranges) do
         local upper = scalar - range[4]
-        if upper >= range[1] and upper <= range[2] and foldedScalar(upper) == scalar then return upper end
+        if not notInverted[range[1]] and upper >= range[1] and upper <= range[2] and foldedScalar(upper) == scalar then
+            return upper
+        end
     end
 end
 
