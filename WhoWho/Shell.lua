@@ -646,7 +646,10 @@ local function shareGuildBlacklist(saved,scope,approval)
     local record=P.manual.store.get(saved.id)
     if not record or record.region~=saved.region or record.fullName~=saved.fullName
         or record.guid~=saved.guid or record.membership~="blacklist" then return "unavailable" end
-    local ok,result=pcall(backend.share,record,scope,approval)
+    -- scope is the guild's read scope; a paused transport resumes with a new write token.
+    local token,status,readScope=backend.context()
+    if status~="ready" or not token or readScope~=scope then return "unavailable" end
+    local ok,result=pcall(backend.share,record,token,approval)
     return ok and result or "unavailable"
 end
 local guildAddErrors={
