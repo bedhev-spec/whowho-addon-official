@@ -103,21 +103,35 @@ config.time = 400
 before = #sends
 S.checkStatus:Click()
 check(#sends == before and item().presenceReport and item().presenceReport.source == "Party", "an unreadable group keeps the report and sends no Who")
--- A Recent Allies report held back by the Party check shows again once the Friend left the group.
+-- An older cached Recent Allies report does not come back after the Party check and block Who.
 do
     A.whoLookup.cancel(); flush()
     e.IsInRaid = function() return false end
+    party.party1 = {name="Ornek Val", guid="g1"}
     A.targetCheck.roster[id], A.targetCheck.latest[id], A.relogRefresh.reports[id] = nil, nil, nil
     A.targetCheck.cached[id] = {id=id, region=3, name="Ornek Val", guid="g1", online=true, at=100}
     A.targetCheck.latest[id] = "cached"
-    check(item().presenceReport and item().presenceReport.source == "Recent Allies", "the cached Recent Allies report shows")
     config.time = 500
     S.checkStatus:Click()
-    check(item().presenceReport and item().presenceReport.source == "Party", "the Party check outranks it")
+    check(item().presenceReport and item().presenceReport.source == "Party", "the Party check outranks the cached report")
+    A.whoLookup.cancel(); flush()
     party.party1 = nil
     config.time = 600
+    before = #sends
     S.checkStatus:Click()
-    check(item().presenceReport and item().presenceReport.source == "Recent Allies", "it shows again after the Friend left the party")
+    check(#sends == before + 1 and sends[#sends].name == "Ornek Val", "one Who is sent for the Friend who left the party")
+    check(not (item().presenceReport and item().presenceReport.source == "Recent Allies"), "the older cached report stays hidden")
+end
+
+-- A later target check stays the latest evidence when the group report goes.
+do
+    local R = A.relogRefresh
+    A.targetCheck.roster[id] = {source="Party", name="Ornek Val"}
+    A.targetCheck.cached[id] = {id=id, region=3, name="Ornek Val", guid="g1", online=true, at=100}
+    A.targetCheck.latest[id] = "target"
+    R.groupLeft(id)
+    check(A.targetCheck.roster[id] == nil and A.targetCheck.latest[id] == "target", "latest stays target")
+    A.targetCheck.latest[id] = nil
 end
 
 -- Leaving the group clears Party and Raid reports only.
@@ -140,6 +154,7 @@ end
 -- A fault while dropping the report cannot leave the check stuck busy.
 do
     local R = A.relogRefresh
+    A.whoLookup.cancel(); flush()
     local real = R.groupLeft
     R.groupLeft = function() error("fault") end
     party.party1 = nil

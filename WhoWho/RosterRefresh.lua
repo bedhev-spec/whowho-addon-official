@@ -19,8 +19,8 @@ function refresh.groupLeft(id)
     local check = A.targetCheck
     if fromGroup(check.roster[id]) then
         check.roster[id] = nil
-        -- A Recent Allies report the Party report outranked is the newest evidence left.
-        if check.latest[id] == "roster" then check.latest[id] = check.cached[id] and "cached" or nil end
+        -- Only the roster marker goes; an older cached report must not come back and block Who.
+        if check.latest[id] == "roster" then check.latest[id] = nil end
     end
 end
 
