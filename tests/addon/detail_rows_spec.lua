@@ -158,29 +158,65 @@ for _,locale in ipairs({"enUS","frFR"}) do
         for _=1,60 do s:fire(d.noteView,"OnMouseWheel",-1) end
         check(d.noteView:GetVerticalScroll()==d.noteView:GetVerticalScrollRange(),locale.." long note scrolls to its end")
         check(top(d.noteView)+d.noteView:GetHeight()<=top(d.noteEdge)+d.noteEdge:GetHeight() and left(bar)+12<=25+width+1,locale.." scrollbar and view inside the box")
-        -- Note bar: draggable (mouse, wide grab, above the view), no wheel feedback loop.
+        -- Note bar: a plain track with a draggable button thumb (mouse, wide grab, above the view), no wheel feedback loop.
+        local thumb=bar.thumb
         local grab=bar.SetHitRectInsetsArgs
-        check(bar.EnableMouseArgs and bar.EnableMouseArgs[1]==true and grab and grab[1]<0 and grab[2]<0,locale.." note bar takes the mouse with a wide grab")
+        check(bar.kind=="Frame" and thumb.kind=="Button" and bar.EnableMouseArgs and bar.EnableMouseArgs[1]==true and grab and grab[1]<0 and grab[2]<0,locale.." note track takes the mouse with a wide grab")
+        check(thumb.EnableMouseArgs[1]==true and thumb.SetHitRectInsetsArgs[1]<0 and thumb:GetFrameLevel()==bar:GetFrameLevel()+1,locale.." note thumb takes the mouse above its track")
         check(bar:GetFrameLevel()>d.noteView.scrollChild:GetFrameLevel()+1,locale.." note bar sits above the view content")
-        check(bar:GetFrameLevel()<S.scrim:GetFrameLevel(),locale.." note bar stays under the modal scrim")
-        check(bar:GetFrameLevel()<S.filterShield:GetFrameLevel(),locale.." note bar stays under the filter shield")
+        check(thumb:GetFrameLevel()<S.scrim:GetFrameLevel() and bar:GetFrameLevel()<S.scrim:GetFrameLevel(),locale.." note bar stays under the modal scrim")
+        check(thumb:GetFrameLevel()<S.filterShield:GetFrameLevel() and bar:GetFrameLevel()<S.filterShield:GetFrameLevel(),locale.." note bar stays under the filter shield")
         do
-            -- A shorter note after a reset: the client clamps the stale bar value on the new range; the view must stay at the top.
-            local rawRange=bar.SetMinMaxValues
-            bar.SetMinMaxValues=function(self,lo,hi) rawRange(self,lo,hi); if self.value and self.value>hi then self:SetValue(hi) end end
-            bar.value=500; bar.SetMinMaxValuesArgs=nil; d.noteView:SetVerticalScroll(0)
+            -- A shorter note after a reset: the new range replaces the stale one and the view stays at the top.
+            d.noteView:SetVerticalScroll(0); bar.range=500; bar.thumbTop=bar:GetHeight()
             S.ArrangeRecordText()
-            bar.SetMinMaxValues=nil
-            check(d.noteView:GetVerticalScroll()==0 and bar:GetValue()==0,locale.." a new range does not scroll the reset note")
-            check(bar.SetMinMaxValuesArgs and bar.SetMinMaxValuesArgs[1]==0 and bar.SetMinMaxValuesArgs[2]==math.ceil(math.ceil(d.note:GetStringHeight())-d.noteView:GetHeight()),locale.." the note bar range is the note overflow")
+            local overflow=math.ceil(d.note:GetStringHeight())-d.noteView:GetHeight()
+            check(d.noteView:GetVerticalScroll()==0 and bar.thumbTop==0,locale.." a new range does not scroll the reset note")
+            check(bar.range==overflow,locale.." the note bar range is the note overflow")
         end
-        d.noteView:SetVerticalScroll(0); bar:SetValue(15)
-        check(d.noteView:GetVerticalScroll()==15,locale.." dragging the note bar scrolls the note")
+        local T=thumb:GetHeight()
+        local travel=bar:GetHeight()-T
+        local range=bar.range
+        -- Drag with the thumb: keeps the grab offset, scrolls by range / travel, a bare press does nothing.
+        bar.top=500
+        local cursor=0
+        e.GetCursorPosition=function() return 0,(500-cursor)*bar:GetEffectiveScale() end
         local sets=0; local rawSet=d.noteView.SetVerticalScroll
         d.noteView.SetVerticalScroll=function(self,v) sets=sets+1; return rawSet(self,v) end
+        d.noteView:SetVerticalScroll(15); p.SettingsControls.syncBar(d.noteView,15); sets=0
+        local at=bar.thumbTop
+        cursor=at+T/2; s.leftDown=true; s:fire(thumb,"OnMouseDown","LeftButton")
+        thumb.scripts.OnUpdate(thumb,0)
+        check(sets==0 and d.noteView:GetVerticalScroll()==15 and bar.thumbTop==at,locale.." pressing the note thumb without moving does not scroll the note")
+        cursor=at+T/2+10; thumb.scripts.OnUpdate(thumb,0)
+        check(math.abs(d.noteView:GetVerticalScroll()-(15+10*range/travel))<=1 and sets==1,locale.." dragging the note thumb 10 px scrolls the note by 10 * range / travel once")
+        cursor=at+T/2+5000; thumb.scripts.OnUpdate(thumb,0)
+        check(d.noteView:GetVerticalScroll()==range and bar.thumbTop==travel,locale.." dragging the note thumb past the end clamps at the end")
+        s.leftDown=false; thumb.scripts.OnUpdate(thumb,0)
+        check(not bar.dragging and thumb.scripts.OnUpdate==nil,locale.." a release outside ends the note drag")
+        d.noteView:SetVerticalScroll(0); p.SettingsControls.syncBar(d.noteView,0)
+        sets=0
         s:fire(d.noteView,"OnMouseWheel",1)
         d.noteView.SetVerticalScroll=nil
-        check(sets==1 and bar:GetValue()==d.noteView:GetVerticalScroll(),locale.." a wheel step scrolls once and moves the bar")
+        check(sets==1 and bar.thumbTop==0,locale.." a wheel step scrolls once and keeps the thumb in step")
+        s:fire(d.noteView,"OnMouseWheel",-1)
+        check(d.noteView:GetVerticalScroll()==32 and bar.thumbTop==travel*32/range,locale.." a wheel step down moves the thumb with the note")
+        -- Note bar look: a rail with the bar, a thumb of 24 px to 75 % of the track, a brighter thumb on hover, a click on the rail pages the note.
+        do
+            local fill=thumb.fill
+            local same=function(a,b) for i=1,3 do if math.abs(a[i]-b[i])>1e-6 then return false end end return true end
+            check(bar:IsShown() and bar.rail and bar.rail.parent==bar and bar.rail:IsShown() and same(bar.rail.color or {},p.colors.line),locale.." the note bar shows a rail")
+            check(thumb:GetHeight()>=24 and thumb:GetHeight()<=math.floor(bar:GetHeight()*.75),locale.." the note thumb stays between 24 px and 75 % of the track")
+            s:fire(thumb,"OnEnter")
+            check(same(fill.vertexColor,p.colors.text),locale.." hovering the note thumb brightens it")
+            s:fire(thumb,"OnLeave")
+            check(same(fill.vertexColor,p.colors.muted),locale.." leaving the note thumb restores it")
+            d.noteView:SetVerticalScroll(0); p.SettingsControls.syncBar(d.noteView,0)
+            cursor=bar:GetHeight()-1
+            s.leftDown=true; s:fire(bar,"OnMouseDown","LeftButton"); s:fire(bar,"OnMouseUp","LeftButton"); s.leftDown=false
+            check(range>0 and d.noteView:GetVerticalScroll()==math.min(range,math.floor(.95*bar:GetHeight()+.5)),locale.." a click below the note thumb pages the note down")
+            d.noteView:SetVerticalScroll(0); p.SettingsControls.syncBar(d.noteView,0)
+        end
         -- Blacklist keeps its own layout; Friend-only pieces stay hidden.
         assert(A.save(nil,"blacklist","Villain Kin","",nil,{"other"}))
         S.Refresh(); S.nav.blacklist:Click(); S.Select(S.filtered[1])

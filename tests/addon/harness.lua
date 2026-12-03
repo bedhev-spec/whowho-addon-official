@@ -107,6 +107,8 @@ function H.fresh(_, preferences, viewport, manual)
     end
     function methods:IsMouseOver() return self.pointerOver==true end
     function methods:IsDraggingThumb() return self.draggingThumb==true end
+    function methods:GetTop() return self.top end
+    function methods:GetMinMaxValues() local a=self.SetMinMaxValuesArgs or {0,1}; return a[1],a[2] end
     function methods:SetFocus()
         if not self.enabled then return end
         for _,other in ipairs(s.nodes) do if other~=self and other.focused then other:ClearFocus() end end

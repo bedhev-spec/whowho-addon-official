@@ -196,13 +196,20 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(content:GetHeight()==lastRows,tag.."the scroll height covers the last bullet of the last version")
     check(content:GetHeight()>view:GetHeight() and bar:IsShown() and view.EnableMouseWheelArgs[1]==true,tag.."an overflowing log scrolls")
     local range=view:GetVerticalScrollRange()
-    check(bar.SetMinMaxValuesArgs[2]==math.ceil(range),tag.."the bar range is the overflow")
+    check(bar.range==range,tag.."the bar range is the overflow")
+    local travel=bar:GetHeight()-bar.thumb:GetHeight()
     s:fire(view,"OnMouseWheel",-1)
-    check(view:GetVerticalScroll()==32 and bar:GetValue()==32,tag.."the wheel scrolls the text and the bar")
+    check(view:GetVerticalScroll()==32 and bar.thumbTop==travel*32/range,tag.."the wheel scrolls the text and moves the thumb")
     for _=1,2000 do s:fire(view,"OnMouseWheel",-1) end
-    check(view:GetVerticalScroll()==range,tag.."scrolling stops at the end")
-    bar:SetValue(0)
-    check(view:GetVerticalScroll()==0,tag.."dragging the bar scrolls the text")
+    check(view:GetVerticalScroll()==range and bar.thumbTop==travel,tag.."scrolling stops at the end")
+    local cursor=bar.thumbTop+3
+    bar.top=500; e.GetCursorPosition=function() return 0,(500-cursor)*bar:GetEffectiveScale() end
+    s.leftDown=true; s:fire(bar.thumb,"OnMouseDown","LeftButton")
+    bar.thumb.scripts.OnUpdate(bar.thumb,0)
+    check(view:GetVerticalScroll()==range,tag.."pressing the thumb without moving leaves the text alone")
+    cursor=-5000; bar.thumb.scripts.OnUpdate(bar.thumb,0)
+    s.leftDown=false; s:fire(bar.thumb,"OnMouseUp","LeftButton")
+    check(view:GetVerticalScroll()==0 and bar.thumbTop==0,tag.."dragging the thumb to the top scrolls the text to the start")
 
     -- Resizing on the tab: the box follows and the side pane stays away.
     e.UIParent:SetSize(724,800); S.Layout()

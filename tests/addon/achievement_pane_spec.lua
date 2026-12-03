@@ -222,7 +222,7 @@ end
 
 -- Scrolling list: rows follow their band in 80 px steps, the page scrolls and keeps its scrollbar.
 for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
-    local p,_,_,S=boot({case[2],800})
+    local p,s,e,S=boot({case[2],800})
     S.nav.achievements:Click()
     local pane=S.achievements
     local bands,rows,notes,soon,soonRow=parts(pane)
@@ -246,6 +246,22 @@ for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
     check(pane.content:GetHeight()==y and pane.view:GetHeight()==pane:GetHeight()-72-6,"scroll body"..tag)
     check(pane.view.scrollbar:IsShown() and pane.view.EnableMouseWheelArgs[1]==true,"visible scrollbar and wheel"..tag)
     check(select(3,pane.view:GetPoint())==-72,"list starts under the header"..tag)
+    check(pane.view.scrollbar.rail and pane.view.scrollbar.rail:IsVisible(),"the list scrollbar shows its rail"..tag)
+    do
+        -- The list thumb: a press alone leaves the list where it is; a drag moves it by range / travel.
+        local view,bar=pane.view,pane.view.scrollbar
+        local travel=bar:GetHeight()-bar.thumb:GetHeight()
+        check(bar.range==pane.content:GetHeight()-view:GetHeight() and travel>0,"the list bar ranges over the overflow"..tag)
+        local cursor=3
+        bar.top=600; e.GetCursorPosition=function() return 0,(600-cursor)*bar:GetEffectiveScale() end
+        s.leftDown=true; s:fire(bar.thumb,"OnMouseDown","LeftButton")
+        bar.thumb.scripts.OnUpdate(bar.thumb,0)
+        check(view:GetVerticalScroll()==0 and bar.thumbTop==0,"pressing the list thumb does not scroll the list"..tag)
+        cursor=33; bar.thumb.scripts.OnUpdate(bar.thumb,0)
+        check(view:GetVerticalScroll()==math.floor(30*bar.range/travel+.5),"dragging the list thumb 30 px scrolls it by 30 * range / travel"..tag)
+        s.leftDown=false; s:fire(bar.thumb,"OnMouseUp","LeftButton")
+        check(not bar.dragging,"releasing the list thumb ends the drag"..tag)
+    end
     for _,row in ipairs(rows) do
         check(84+row.textWidth+12<=contentWidth-12-row.statusWidth,"text clears status "..row.entry.id..tag)
         check(row.statusWidth>=112 and row.status:GetWidth()==row.statusWidth and row.status:GetUnboundedStringWidth()<=row.statusWidth,"status keeps its width "..row.entry.id..tag)

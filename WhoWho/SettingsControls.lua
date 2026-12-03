@@ -9,29 +9,147 @@ local function position(widget,x,y)
     widget:ClearAllPoints(); widget:SetPoint("TOPLEFT",x,-y)
 end
 
--- Thin Ledger scrollbar for a ScrollFrame, hidden until its owner shows it; dragging scrolls the view.
--- Raised above the view's content and widened so no row swallows the grab.
+-- Ledger scrollbar for a ScrollFrame: a plain track Frame with a Button thumb, built like Blizzard's ScrollBar
+-- (Blizzard_SharedXML/Shared/Scroll/ScrollBar.lua). The view's scroll offset is the only state; the thumb is placed from it.
+local pageStep,pageDelay,pageRepeat=.95,.5,.1
+
+-- Brighter while the pointer is over the thumb or it is being dragged.
+local function paintThumb(bar)
+    local thumb=bar.thumb
+    P.SetPaletteTint(thumb.fill,(thumb.hovered or bar.dragging) and C.text or C.muted)
+end
+
+-- Cursor distance below the track top in track units; the effective scale covers UI and window scale.
+local function cursorOffset(bar)
+    local top=bar:GetTop()
+    if not top then return nil end
+    local _,y=GetCursorPosition()
+    return top-y/bar:GetEffectiveScale()
+end
+
+local function placeThumb(bar,offset)
+    local travel,range=bar:GetHeight()-bar.thumb:GetHeight(),bar.range
+    local top=(range>0 and travel>0) and math.max(0,math.min(travel,travel*offset/range)) or 0
+    bar.thumbTop=top
+    bar.thumb:ClearAllPoints(); bar.thumb:SetPoint("TOP",bar,"TOP",0,-top)
+end
+
+local function scrollTo(bar,offset)
+    offset=math.max(0,math.min(bar.range,offset))
+    bar.view:SetVerticalScroll(offset); placeThumb(bar,offset)
+end
+
+-- Ends a drag or a held track click; also the reset for hide and a lost mouse-up.
+local function endPress(bar)
+    bar.dragging=false
+    bar.thumb:SetScript("OnUpdate",nil); bar:SetScript("OnUpdate",nil)
+    paintThumb(bar)
+end
+
+-- While the thumb is held it follows the cursor, keeping the offset grabbed at the press (Blizzard OnThumbMouseDown).
+local function dragThumb(thumb)
+    local bar=thumb:GetParent()
+    if not IsMouseButtonDown("LeftButton") then return endPress(bar) end
+    local _,y=GetCursorPosition()
+    if y==bar.lastY then return end
+    bar.lastY=y
+    local offset,travel=cursorOffset(bar),bar:GetHeight()-thumb:GetHeight()
+    if not offset or travel<=0 then return end
+    local top=math.max(0,math.min(travel,offset-bar.grab))
+    -- The raw end: a fractional overflow would round short of it.
+    scrollTo(bar,top>=travel and bar.range or math.min(bar.range,math.floor(bar.range*top/travel+.5)))
+end
+
+-- Track click: which way the cursor lies from the thumb (-1 up, 1 down, nil on the thumb).
+local function cursorSide(bar)
+    local offset=cursorOffset(bar)
+    if not offset then return nil end
+    if offset<bar.thumbTop then return -1 end
+    if offset>bar.thumbTop+bar.thumb:GetHeight() then return 1 end
+end
+
+local function pageView(bar,direction)
+    scrollTo(bar,math.floor(bar.view:GetVerticalScroll()+direction*pageStep*bar:GetHeight()+.5))
+end
+
+-- Page toward the cursor, then repeat after a delay while it stays past the thumb (Blizzard OnTrackMouseDown).
+local function pressTrack(bar,button)
+    if button~="LeftButton" or bar.range<=0 then return end
+    local direction=cursorSide(bar)
+    if not direction then return end
+    pageView(bar,direction)
+    local elapsed,delay=0,pageDelay
+    bar:SetScript("OnUpdate",function(self,dt)
+        if not IsMouseButtonDown("LeftButton") then return endPress(self) end
+        elapsed=elapsed+dt
+        if elapsed>delay then
+            elapsed,delay=0,pageRepeat
+            if cursorSide(self)==direction then pageView(self,direction) end
+        end
+    end)
+end
+
+local function pressThumb(thumb,button)
+    if button~="LeftButton" then return end
+    local bar=thumb:GetParent()
+    local offset=cursorOffset(bar)
+    if not offset then return end
+    bar.grab,bar.dragging=offset-bar.thumbTop,true
+    bar.lastY=select(2,GetCursorPosition())
+    paintThumb(bar); thumb:SetScript("OnUpdate",dragThumb)
+end
+
+-- Hidden until its owner shows it: a dark rail with a lighter thumb, raised above the view's rows.
 local function scrollBar(parent,view)
-    local bar=CreateFrame("Slider",nil,parent)
-    bar:SetOrientation("VERTICAL"); bar:SetWidth(12)
-    bar:SetValueStep(1); bar:SetObeyStepOnDrag(true)
-    -- EnableMouse is required: Blizzard's MinimalSliderTemplate sets it explicitly.
-    bar:EnableMouse(true); bar:SetHitRectInsets(-4,-4,0,0)
+    local bar=CreateFrame("Frame",nil,parent)
+    bar:SetWidth(12); bar:EnableMouse(true); bar:SetHitRectInsets(-4,-4,0,0)
     -- Above the scroll-child rows, below the modal scrim.
     bar:SetFrameLevel(view:GetFrameLevel()+5)
-    bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-    P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
-    -- Programmatic range/value syncs must not scroll the view again.
-    bar:SetScript("OnValueChanged",function(_,value) if not view.syncing then view:SetVerticalScroll(math.max(0,value)) end end)
+    bar.view,bar.range,bar.thumbTop=view,0,0
+    bar.rail=bar:CreateTexture(nil,"BACKGROUND")
+    bar.rail:SetPoint("TOPLEFT",2,0); bar.rail:SetPoint("BOTTOMRIGHT",-2,0)
+    -- C.line is the same dark grey on every palette; controlTrack is as bright as the thumb on most.
+    P.SetPaletteFill(bar.rail,C.line)
+    local thumb=CreateFrame("Button",nil,bar)
+    thumb:SetSize(6,24); thumb:SetPoint("TOP",bar,"TOP")
+    thumb:EnableMouse(true); thumb:SetHitRectInsets(-7,-7,0,0)
+    thumb:SetFrameLevel(bar:GetFrameLevel()+1)
+    thumb.fill=thumb:CreateTexture(nil,"ARTWORK"); thumb.fill:SetAllPoints()
+    thumb.fill:SetTexture("Interface\\Buttons\\WHITE8X8")
+    bar.thumb=thumb
+    paintThumb(bar)
+    bar:SetScript("OnMouseDown",pressTrack)
+    bar:SetScript("OnMouseUp",function(self,button) if button=="LeftButton" then endPress(self) end end)
+    thumb:SetScript("OnMouseDown",pressThumb)
+    thumb:SetScript("OnMouseUp",function(self,button) if button=="LeftButton" then endPress(self:GetParent()) end end)
+    thumb:SetScript("OnEnter",function(self) self.hovered=true; paintThumb(self:GetParent()) end)
+    thumb:SetScript("OnLeave",function(self) self.hovered=false; paintThumb(self:GetParent()) end)
+    local function reset(self) self.thumb.hovered=false; endPress(self) end
+    bar:SetScript("OnHide",reset)
+    thumb:SetScript("OnHide",function(self) reset(self:GetParent()) end)
     bar:Hide(); view.scrollbar=bar
     return bar
 end
 
--- Range and value change together under the guard: the client clamps and fires OnValueChanged on a new range.
+-- Thumb length follows the visible share but stays 24..75 % of the track: a long thumb leaves no room to drag.
+local function sizeThumb(bar,viewHeight,bodyHeight)
+    local length=math.min(math.floor(viewHeight*.75),math.max(24,math.floor(viewHeight*viewHeight/bodyHeight)))
+    bar.thumb:SetSize(6,math.min(viewHeight,math.max(1,length)))
+end
+
+-- Moves the thumb to the view's offset; a range, when given, is the scrollable overflow in pixels.
 local function syncBar(view,offset,range)
-    view.syncing=true
-    if range then view.scrollbar:SetMinMaxValues(0,range) end
-    view.scrollbar:SetValue(offset); view.syncing=false
+    local bar=view.scrollbar
+    if range then bar.range=range end
+    placeThumb(bar,offset)
+    -- A new range or thumb size moved the thumb under a held cursor: grab again so the next move does not jump.
+    -- A cursor pinned past the track keeps its overshoot, so the thumb stays at the end until it comes back.
+    if range and bar.dragging then
+        local at=cursorOffset(bar)
+        if not at then return endPress(bar) end
+        local want=at-bar.grab
+        if want>=0 and want<=bar:GetHeight()-bar.thumb:GetHeight() then bar.grab=at-bar.thumbTop end
+    end
 end
 
 local contentTop=123
@@ -60,10 +178,9 @@ local function arrangeScroll(view,content,width,viewHeight,bodyHeight)
     bar:SetShown(limit>0)
     if limit>0 then
         bar:ClearAllPoints(); bar:SetPoint("TOPRIGHT",view,"TOPRIGHT",-6,0); bar:SetHeight(viewHeight)
-        bar:GetThumbTexture():SetSize(6,math.max(12,math.floor(viewHeight*viewHeight/bodyHeight)))
+        sizeThumb(bar,viewHeight,bodyHeight)
     end
-    -- Whole-number range: the bar steps by 1, so a fractional end would be out of reach of a drag.
-    syncBar(view,view:GetVerticalScroll(),math.ceil(limit))
+    syncBar(view,view:GetVerticalScroll(),limit)
 end
 
 local function paintSwatch(button)
@@ -273,7 +390,7 @@ local function sidePane(parent)
     return side
 end
 
-P.SettingsControls={scrollBar=scrollBar,syncBar=syncBar,position=position,contentTop=contentTop,scrollPage=scrollPage,arrangeScroll=arrangeScroll,
+P.SettingsControls={scrollBar=scrollBar,sizeThumb=sizeThumb,syncBar=syncBar,position=position,contentTop=contentTop,scrollPage=scrollPage,arrangeScroll=arrangeScroll,
     swatchHitSize=swatchHitSize,swatchGap=swatchGap,interfaceSwatch=interfaceSwatch,label=label,slider=slider,
     toggleRow=toggleRow,arrangeSlider=arrangeSlider,arrangeToggle=arrangeToggle,soundSlider=soundSlider,
     testSoundButton=testSoundButton,report=report,sidePane=sidePane}

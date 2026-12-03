@@ -5,7 +5,7 @@ local check,login=T.check,T.login
 local MIN=60
 local MEDALLION="Interface\\AddOns\\WhoWho\\Media\\Achievement-general-whowho-1-0.tga"
 
--- A login with an unsaved change and the world entered; the 2 minute login grace and the first-run banner have drained, and the reminder falls due 45 minutes on.
+-- A login with an unsaved change and the world entered; the 15 s login grace and the first-run banner have drained, and the reminder falls due 45 minutes on.
 local function due(o)
     o=o or {}
     o.timers=true
@@ -240,7 +240,7 @@ end
 do
     local r=login{timers=true}
     r.enter()
-    r.advance(122)
+    r.advance(17)
     check(r.title()=="Thanks for Sticking Around","fixture: an achievement banner is up after the login grace")
     r.p.BlacklistBanner.showLive("Chromie","Griefing")
     check(r.title()==nil,"the alert pulls it back")
@@ -267,7 +267,7 @@ end
 do
     local r=login{timers=true}
     r.enter()
-    r.advance(30)
+    r.advance(10)
     r.change()
     check(r.title()==nil and r.running(),"fixture: in the grace, the clock runs for the change")
     r.advance(45*MIN-1)

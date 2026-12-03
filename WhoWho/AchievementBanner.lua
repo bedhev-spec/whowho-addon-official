@@ -1,5 +1,5 @@
 -- Achievement unlock banner: one session queue, one banner at a time, fixed at 90 % opacity; a left click opens the Achievements page.
--- Holds the login catch-up (not live unlocks) for 2 minutes after the first loading screen of a login or reload; everything waits while the world loads, in combat, behind the new-look notice, the save reminder and a Blacklist alert or its test banner.
+-- Holds the login catch-up (not live unlocks) for 15 seconds after the first loading screen of a login or reload; everything waits while the world loads, in combat, behind the new-look notice, the save reminder and a Blacklist alert or its test banner.
 local P=WhowhoPreview
 local C=P.colors
 local AB={}
@@ -8,7 +8,7 @@ P.AchievementBanner=AB
 -- Above every other addon frame (the Blacklist banner and the notice use FULLSCREEN_DIALOG).
 local strata="TOOLTIP"
 -- gapSeconds: pause after a banner before the next one.
-local holdSeconds,gapSeconds,pollSeconds,settleSeconds,graceSeconds=8,30,.5,1,120
+local holdSeconds,gapSeconds,pollSeconds,settleSeconds,graceSeconds=8,30,.5,1,15
 local topFraction=.09
 -- Frame: 400 wide; the rule line takes 1 or 2 lines of 18 px, so the height is 94 or 112.
 local width,medallion,textLeft,textWidth,lineHeight=400,68,96,280,18

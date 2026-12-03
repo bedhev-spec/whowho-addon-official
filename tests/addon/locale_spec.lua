@@ -169,8 +169,17 @@ assert(S.editButton:IsVisible() and S.moveButton:IsVisible())
 -- No footer buttons: a long note takes the freed bottom area and stays inside the pane.
 assert(S.detail.noteView:GetHeight()>96 and -S.detail.noteView.points[1][3]+S.detail.noteView:GetHeight()<=S.details:GetHeight()-12)
 local bar=S.detail.noteView.scrollbar
-assert(bar:IsVisible() and bar:GetValue()==S.detail.noteView:GetVerticalScroll())
-bar:SetValue(8); assert(S.detail.noteView:GetVerticalScroll()==8)
+assert(bar:IsVisible() and bar.thumbTop==bar:GetHeight()-bar.thumb:GetHeight())
+do
+    -- Dragging the thumb to the top scrolls the note back to its start.
+    bar.top=500
+    local cursor=bar.thumbTop+3
+    e.GetCursorPosition=function() return 0,500-cursor end
+    s.leftDown=true; s:fire(bar.thumb,"OnMouseDown","LeftButton")
+    cursor=-5000; bar.thumb.scripts.OnUpdate(bar.thumb,0)
+    s.leftDown=false; s:fire(bar.thumb,"OnMouseUp","LeftButton")
+    assert(S.detail.noteView:GetVerticalScroll()==0 and bar.thumbTop==0)
+end
 S.detail.note:SetText(originalNote); S.ArrangeRecordText()
 do
     local checked,realCheck=0,p.manual.checkFriend
