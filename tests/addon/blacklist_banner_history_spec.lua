@@ -23,11 +23,16 @@ do
             if child.entry and child.selected then selected=child end
             if not child.entry and child.count and child.count:GetText()=="Count" then header=child end
         end
-        local name,time,count=selected.name,selected.time,selected.count
+        local name,time,zoneLabel,count=selected.name,selected.time,selected.zone,selected.count
+        local function isAge(text)
+            return text and (text=="Just now" or text:match("^%d+ min ago$") or text:match("^%d+ h ago$") or text:match("^%d+ d ago$"))
+        end
+        local detailAge=(time:GetText():match("^(.-) · "..zone:gsub("%p","%%%0").." · Unknown$"))
         check(header and header:IsShown()==expectHeader and name:GetStringHeight()<=name:GetHeight()
             and count:GetStringWidth()<=count:GetWidth()
             and count:GetText()==(expectHeader and "2" or "2 encounters")
-            and time:GetText()==(expectHeader and "" or "Unknown · ")..e.date("%d/%m/%Y %H:%M",700).." · "..zone
+            and isAge(expectHeader and time:GetText() or detailAge)
+            and zoneLabel:GetText()==zone and zoneLabel:IsShown()==expectHeader
             and selected:GetWidth()==(expectHeader and header:GetWidth() or pane:GetWidth()-48),
             "the grouped row fits its list and preserves full names, places and counts")
         local rulePoint,ruleLeft=selected.rule:GetPoint()
@@ -45,31 +50,41 @@ do
             and edgePoint=="TOPLEFT" and edgeFill==selected.background and edgeTop=="TOPLEFT"
             and edgeEnd=="BOTTOMLEFT" and edgeEndFill==edgeFill and edgeBottom=="BOTTOMLEFT",
             "the selection mark shares the fill's left edge and height")
+        local edgeColor,copper=selected.leadingEdge.color,p.colors.copper
+        check(edgeColor and edgeColor[1]==copper[1] and edgeColor[2]==copper[2] and edgeColor[3]==copper[3],
+            "the Encounters selection edge is copper like Friends and Blacklist")
         local namePoint,nameX,nameY=name:GetPoint()
         local timePoint,timeX,timeY=time:GetPoint()
         local countPoint,countX,countY=count:GetPoint()
         if expectHeader then
+            local zoneX=select(2,zoneLabel:GetPoint())
+            local factionX=select(2,selected.faction:GetPoint())
             check(namePoint=="LEFT" and timePoint=="LEFT" and countPoint=="LEFT" and nameX==22
                 and nameY==0 and timeY==0 and countY==0
-                and timeX==nameX+name:GetWidth()+12 and countX==timeX+time:GetWidth()+12
+                and timeX==nameX+name:GetWidth()+12 and zoneX==timeX+time:GetWidth()+12
+                and countX==zoneX+zoneLabel:GetWidth()+12 and factionX==countX+count:GetWidth()+12
+                and name:GetWidth()>=87 and name:GetWidth()<=157
+                and header.name:GetText()=="Character" and header.zone:GetText()=="Zone"
                 and header.name:GetWidth()==name:GetWidth() and header.time:GetWidth()==time:GetWidth()
-                and header.count:GetWidth()==count:GetWidth() and header.count.justifyH=="CENTER" and count.justifyH=="CENTER"
-                and select(2,header.name:GetPoint())==nameX and select(2,header.time:GetPoint())==timeX
+                and header.zone:GetWidth()==zoneLabel:GetWidth() and header.count:GetWidth()==count:GetWidth()
+                and select(2,header.zone:GetPoint())==zoneX
+                and header.count.justifyH=="RIGHT" and count.justifyH=="RIGHT"
                 and header.faction:GetText()=="Faction" and selected.faction:GetText()=="Unknown"
                 and selected.faction:GetWidth()==header.faction:GetWidth()
-                and select(2,selected.faction:GetPoint())==countX+count:GetWidth()+12
-                and select(2,selected.faction:GetPoint())+selected.faction:GetWidth()<=selected:GetWidth(),
-                "wide headers align four bounded columns and center the count")
+                and factionX+selected.faction:GetWidth()<=selected:GetWidth(),
+                "wide headers align five bounded columns and right-align the count")
         else
             check(namePoint=="TOPLEFT" and timePoint=="TOPLEFT" and countPoint=="TOPRIGHT" and nameX==22 and nameX==timeX and countX==-12
                 and countY==nameY and -timeY>=name:GetHeight() and -timeY+time:GetHeight()<=selected:GetHeight()
                 and name:GetWidth()+count:GetWidth()<selected:GetWidth() and count.justifyH=="RIGHT",
-                "compact Last seen wraps beneath the name and right-aligned count")
+                "stacked rows put the detail line beneath the name and the right-aligned count")
         end
         e.GameTooltip:Hide()
         s:fire(selected,"OnEnter")
-        check(e.GameTooltip:IsShown()==(time:GetStringHeight()>time:GetHeight()),
-            "only overflowing date and place text needs a hover tooltip")
+        local detail=expectHeader and zoneLabel or time
+        check(e.GameTooltip:IsShown()==(detail:GetUnboundedStringWidth()>detail:GetWidth())
+            and (not e.GameTooltip:IsShown() or e.GameTooltip:GetText():find(zone,1,true)),
+            "only a clipped place needs a hover tooltip, and it shows the full place")
         s:fire(selected,"OnLeave")
         name.IsTruncated=function() return true end
         s:fire(selected,"OnEnter")
@@ -82,6 +97,27 @@ do
     e.UIParent:SetSize(1280,800)
     p.Shell.Layout()
     verifyCells(true)
+end
+
+do
+    -- Age reads lastObservedAt, not startedAt: the two differ by 2 h.
+    local p,s,e,A=fresh()
+    p.Toggle()
+    p.Shell.SetSection("encounters")
+    local ledger,pane=A.encounterLedger,p.Shell.encounters
+    local id=ledger.start({id=1,name="Élodie Pâlemont",guid="one"},3,700)
+    ledger.observe(id,true,false,7200,"Durotar")
+    s.advance(8100)
+    assert(pane:Refresh(id))
+    local function age()
+        for _,child in ipairs(pane.children) do
+            if child.entry and child.selected then return child.time:GetText() end
+        end
+    end
+    check((age() or ""):match("^5 min ago"),"the stacked row ages from the last observation, got "..tostring(age()))
+    e.UIParent:SetSize(1280,800)
+    p.Shell.Layout()
+    check(age()=="5 min ago","the wide row ages from the last observation, got "..tostring(age()))
 end
 
 do
@@ -140,12 +176,27 @@ do
         return visibleField(caption:GetParent(),function(value) return value==text end)
     end
     check(not fact("Sources") and not fact("Mouseover") and not fact("Target"),"detection methods stay out of encounter details")
-    local displayed=fact(e.date("%d/%m/%Y %H:%M",100).." · Physical encounter")
-    check(displayed and fact(e.date("%H:%M",174)) and fact("Caverns of Time")
-        and fact("Ended "..e.date("%d/%m/%Y %H:%M",240).." · Faction: Unknown"),
-        "the detail grid and footer distinguish observed time, place, and end time")
-    check(p.Shell.encounters:GetWidth()==380 and displayed:GetStringHeight()<=displayed:GetHeight(),
-        "the selected detail fits all timestamps at the minimum pane width")
+    local displayed=fact("1 encounter")
+    check(displayed and fact(e.date("%H:%M",174)..string.char(10)..e.date("%d/%m/%Y",174)) and fact("Caverns of Time")
+        and fact(e.date("%H:%M",240)),
+        "the last-encounter line distinguishes observed time, place, and end time")
+    local content=caption:GetParent()
+    local viewWidth=content:GetWidth()
+    local fits=true
+    local lines={}
+    for _,child in ipairs(content.children) do
+        if child.kind=="FontString" and child:IsShown() and child:GetText():match("%d%d:%d%d") then
+            lines[#lines+1]=child
+            local _,size=child:GetFont()
+            for part in (child:GetText()..string.char(10)):gmatch("([^"..string.char(10).."]*)"..string.char(10)) do
+                if #part*size*.56>child:GetWidth() then fits=false end
+            end
+            local _,x=child:GetPoint()
+            if x+child:GetWidth()>viewWidth then fits=false end
+        end
+    end
+    check(p.Shell.encounters:GetWidth()==380 and #lines>=2 and fits and displayed:GetStringHeight()<=displayed:GetHeight(),
+        "every timestamp line fits its column inside the detail at the minimum pane width")
 end
 
 do
@@ -167,7 +218,6 @@ do
     assert(e.GameTooltip:IsShown() and e.GameTooltip:GetOwner()==row and e.GameTooltip:GetText()==old)
     s:fire(row,"OnMouseDown","LeftButton")
     s.advance(65)
-    s:event("ZONE_CHANGED_NEW_AREA")
     pane:Refresh()
     check(row.time:GetText()~=old and not e.GameTooltip:IsShown(),
         "a same-place repaint dismisses the owned tooltip when its clipped Last seen changes")
@@ -218,10 +268,8 @@ do
         "selecting a saved entry uses its latest retained observation time and zone without a unit search")
     local _,_,fieldY=field:GetPoint()
     local _,_,notesY=S.detail.noteEdge:GetPoint()
-    local _,_,factionY=S.detail.factionLabel:GetPoint()
-    check(field.SetWordWrapArgs[1] and fieldY<notesY-S.detail.noteEdge:GetHeight()
-        and factionY<fieldY-field:GetStringHeight(),
-        "compact Blacklist positions Last seen between the note and faction without overlap")
+    check(field.SetWordWrapArgs[1] and -fieldY+field:GetStringHeight()<=-notesY,
+        "compact Blacklist positions Last seen above the note without overlap")
 
     e.GetRealZoneText=function() return "Ashenvale" end
     s.advance(22)
@@ -326,8 +374,8 @@ do
         if child.entry and child.selected then selected=child end
     end
     check(action and action:IsEnabled() and selected.name:GetText()=="Second Person"
-        and selected.time:GetText()=="Unknown · "..e.date("%d/%m/%Y %H:%M",108).." · Orgrimmar"
-        and not selected.source and not selected.zone,
+        and selected.time:GetText():match("^.+ · Orgrimmar · Unknown$") and selected.zone:GetText()=="Orgrimmar"
+        and not selected.source,
         "the pane selection binds to the exact clicked encounter")
     s:fire(action,"OnMouseDown","LeftButton"); action:Click()
     check(p.Shell.section=="blacklist" and p.Shell.selected.id==second.id and #p.Shell.filtered==2,
@@ -342,8 +390,8 @@ do
     check(not action:IsEnabled() and A.store.get(first.id)~=nil,"the stale action visibly disables without altering other entries")
     s:event("PLAYER_LEAVING_WORLD")
     p.Shell.encounters:Refresh()
-    check(selected.time:GetText()=="Unknown · "..e.date("%d/%m/%Y %H:%M",108).." · Orgrimmar",
-        "the completed observation shows its date and zone in the same field")
+    check(selected.time:GetText():match("^.+ · Orgrimmar · Unknown$"),
+        "the completed observation shows its age and zone in the same field")
 end
 
 do
@@ -378,7 +426,7 @@ do
     repeat
         for _,child in ipairs(pane.children) do
             if child.kind=="Button" and child.entry and child:IsShown() then
-                displayed[child.entry.row.name]=child.time:GetText():gsub("^Unknown · ","")
+                displayed[child.entry.row.name]=child.zone:GetText()
             elseif child.label and child.label:GetText()=="Next" then
                 more=child
             end
@@ -387,8 +435,8 @@ do
         more:Click()
     until false
     for _,example in ipairs(cases) do
-        check(displayed[example[1]]==e.date("%d/%m/%Y %H:%M",100).." · "..example[3],
-            "Last seen displays the exact fallback for "..example[1])
+        check(displayed[example[1]]==(example[3]=="Orgrimmar" and example[3] or "Unknown"),
+            "Zone shows only a read zone and never a group type for "..example[1])
     end
     s:event("PLAYER_LEAVING_WORLD")
     local _,_,_,restoredA=fresh(nil,nil,e.WhowhoEncounterDB)
@@ -449,16 +497,16 @@ do
     local nextPage,pageLabel
     for _,child in ipairs(pane.children) do
         if child.label and child.label:GetText()=="Next" then nextPage=child end
-        if child.kind=="FontString" and child:GetText()=="1 of 3" then pageLabel=child end
+        if child.kind=="FontString" and child:GetText()=="1 of 4" then pageLabel=child end
     end
     assert(nextPage and pageLabel)
     nextPage:Click()
-    check(pageLabel:GetText()=="2 of 3","paging can move away from a selected row")
+    check(pageLabel:GetText()=="2 of 4","paging can move away from a selected row")
 
     local newest=ledger.start({id=8,name="Eight Person",guid="g8"},3,100)
     ledger.observe(newest,true,false,0,"Orgrimmar")
     s:fire(pane,"OnUpdate",1)
-    check(pageLabel:GetText()=="2 of 3","a background encounter update preserves the current page")
+    check(pageLabel:GetText()=="2 of 4","a background encounter update preserves the current page")
     local _,_,byId=ledger.groups(3,100)
     p.Shell.OpenEncounter({id=newest,key=byId[newest].episodeKeys[newest]},function() return true end)
     local function visibleSelection(id)
@@ -466,9 +514,9 @@ do
             if child.selected and child.entry and child.entry.row.id==id and child:IsShown() then return true end
         end
     end
-    check(pageLabel:GetText()=="1 of 3" and visibleSelection(newest),
+    check(pageLabel:GetText()=="1 of 4" and visibleSelection(newest),
         "explicit encounter navigation reveals the exact requested row")
-    check(pane:Refresh(1) and pageLabel:GetText()=="3 of 3" and visibleSelection(1),
+    check(pane:Refresh(1) and pageLabel:GetText()=="4 of 4" and visibleSelection(1),
         "an explicit refresh with an ID can reveal a row on another page")
     e.GetServerTime=function() return 30*86400+96 end
     s:fire(pane,"OnUpdate",1)

@@ -18,13 +18,13 @@ end
 do
     local c=many(7,2*day)
     c.open()
-    local pageLabel=assert(c.field("1 of 3"),"seven groups make three pages")
+    local pageLabel=assert(c.field("1 of 4"),"seven groups make four pages of two rows")
     check(c.button("Earlier").selected,"old groups open on Earlier")
-    c.button("Next"):Click(); c.button("Next"):Click()
-    check(pageLabel:GetText()=="3 of 3" and #c.rows()==1,"the last page shows the oldest group")
+    c.button("Next"):Click(); c.button("Next"):Click(); c.button("Next"):Click()
+    check(pageLabel:GetText()=="4 of 4" and #c.rows()==1,"the last page shows the oldest group")
     c.now=c.now+28*day-500
     c.pane:Refresh()
-    check(pageLabel:GetText()=="2 of 2" and #c.rows()==1 and c.rows()[1].entry.row.name=="D Person",
+    check(pageLabel:GetText()=="2 of 2" and #c.rows()==2 and c.rows()[1].entry.row.name=="C Person",
         "retention keeps the viewer on the last page that remains")
 end
 
@@ -64,8 +64,9 @@ do
     local c=world({"First Person"})
     c.record(c.people[1],100,"Durotar")
     c.e.date=function() return nil end
+    c.e.GetServerTime=function() return nil end
     c.open()
-    check(c.rows()[1].time:GetText():match("^Unknown · Time unavailable · Durotar$"),
+    check(c.rows()[1].time:GetText():match("^Time unavailable · Durotar · Unknown$"),
         "an unreadable date shows a fallback in the row")
 end
 
@@ -74,7 +75,7 @@ do
     local c=world({"First Person"})
     c.record(c.people[1],100,"Dun|cffff0000Morogh")
     c.open()
-    check(c.rows()[1].time:GetText():match(" · Dun||cffff0000Morogh$"),"a place's pipe is escaped in the row")
+    check(c.rows()[1].time:GetText():match(" · Dun||cffff0000Morogh · "),"a place's pipe is escaped in the row")
 end
 
 -- Wide layout shows column headers only above rows.
@@ -87,6 +88,37 @@ do
     check(header:IsShown() and #c.rows()==1,"the headers show above a row")
     c.button("Recent"):Click()
     check(#c.rows()==0 and not header:IsShown(),"an empty tab shows no headers")
+end
+
+-- relativeTime boundaries, English and French.
+for _,french in ipairs({false,true}) do
+    local c=world({"First Person"})
+    if french then c.e.GetLocale=function() return "frFR" end; c.p.InitLanguage() end
+    local relative=c.p.EncounterModel.relativeTime
+    local now=1000000
+    local table_={
+        {0,"Just now","À l’instant"},{59,"Just now","À l’instant"},{60,"1 min ago","il y a 1 min"},
+        {119,"1 min ago","il y a 1 min"},{3599,"59 min ago","il y a 59 min"},{3600,"1 h ago","il y a 1 h"},
+        {7199,"1 h ago","il y a 1 h"},{86399,"23 h ago","il y a 23 h"},{86400,"1 d ago","il y a 1 j"},
+        {172799,"1 d ago","il y a 1 j"},{172800,"2 d ago","il y a 2 j"},{-5,"Just now","À l’instant"},
+    }
+    for _,case in ipairs(table_) do
+        local want=case[french and 3 or 2]
+        check(relative(now-case[1],now)==want,"relativeTime "..case[1].." s gives "..want)
+    end
+    check(relative(nil,now)==c.p.L("Time unavailable") and relative("x",now)==c.p.L("Time unavailable"),
+        "a missing or non-number time reads as unavailable")
+    check(relative(700,nil)==c.p.EncounterModel.dateText(700),"a missing clock falls back to the full date")
+end
+
+-- The Zone cell never shows a group type; unknown zones read Unknown and search follows what is shown.
+do
+    local c=world({"First Person"},{100})
+    local M=c.p.EncounterModel
+    check(M.zoneName({zone="Dun|cffMorogh"})=="Dun||cffMorogh" and M.zoneName({groupContext="Raid"})=="Unknown"
+        and M.zoneName({})=="Unknown","zoneName escapes pipes and never returns a group type")
+    check(not M.matches({row={name="Aria Stone",groupContext="Raid"}},"raid")
+        and M.matches({row={name="Aria Stone",groupContext="Raid"}},"unknown"),"search matches the shown zone")
 end
 
 print(string.format("RESULT encounter-model %d passed",T.count()))

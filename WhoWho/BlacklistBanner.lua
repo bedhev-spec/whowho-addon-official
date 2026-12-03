@@ -6,9 +6,12 @@ P.BlacklistBanner=B
 local margin=8
 local holdSeconds, fadeSeconds=8,.5
 local minOpacity, maxOpacity, defaultOpacity=50,100,72
-local bannerMargins={16,10,8,8}
-local sampleName, sampleReasons="Veyra Ashfall", "Griefing · Ninja looting"
-local sampleSwapAt, transitionTime, pulseZoom=2,.36,.10
+local bannerMargins={20,20,20,20}
+local sampleName, sampleReasons="Chromie", "Griefing · Ninja looting"
+local sampleSwapAt, transitionTime, pulseZoom=2,.36,.15
+-- Resting size is 110 % of the 310 px layout; the content frame is scaled, the input frame has the final size.
+local restScale, maxWidth=1.1,341
+B.maxWidth=maxWidth
 local factionSample={Alliance="Warchief Thrall",Horde="Anduin Wrynn"}
 local live, livePaint, test, dragging, openingTest
 local banners=setmetatable({}, {__mode="k"})
@@ -21,30 +24,13 @@ local function finite(value)
     return type(value)=="number" and value==value and math.abs(value)<math.huge
 end
 
-local function bannerMaterial(frame,name,layer)
-    local texture=P.Material(frame,name,bannerMargins,layer)
-    P.TintMaterial(texture,C.teal)
-    return texture
-end
-
 local function applyOpacity(frame,value)
-    local legacy=value==defaultOpacity
-    frame.backing:SetShown(legacy)
-    if not legacy and not frame.interior then
-        frame.interior=bannerMaterial(frame.content,"BannerInterior")
-        frame.rim=bannerMaterial(frame.content,"BannerRim","BORDER")
-    end
-    if frame.interior then
-        frame.interior:SetAlpha(value/100)
-        frame.interior:SetShown(not legacy)
-        frame.rim:SetShown(not legacy)
-    end
+    frame.interior:SetAlpha(value/100)
     local shadowed=value<defaultOpacity
     if frame.shadowed~=shadowed then
         frame.shadowed=shadowed
         for _,label in ipairs(frame.labels) do
             label:SetShadowColor(0,0,0,shadowed and .8 or 0)
-            label:SetShadowOffset(shadowed and 1 or 0,shadowed and -1 or 0)
         end
     end
 end
@@ -68,9 +54,11 @@ function B.savedPosition(value)
     end
 end
 
--- Both native banners and the Settings sample reserve real, wrapped text boxes.
+-- Both native banners and the Settings sample reserve real, wrapped text boxes. width is the final on-screen width.
 local function sizeBanner(frame,width,owns)
-    local textWidth=math.max(1,width-32)
+    local layoutWidth=width*10/11
+    -- 20 px rim plus a 4 px gap on each side.
+    local textWidth=math.max(1,layoutWidth-48)
     frame.character:SetWidth(textWidth)
     frame.reasons:SetWidth(textWidth)
     local nameHeight=math.ceil(frame.character:GetStringHeight())
@@ -86,25 +74,26 @@ local function sizeBanner(frame,width,owns)
         textHeight=textHeight+frame.groupProgress*(6+moreHeight)
     end
     local height=math.max(80,24+textHeight)
-    frame:SetSize(width,height)
+    local shownHeight=height*11/10
+    frame:SetSize(width,shownHeight)
     if owns and not owns() then return end
-    if frame.content~=frame then frame.content:SetSize(width,height) end
+    frame.content:SetSize(layoutWidth,height)
     if owns and not owns() then return end
     frame.character:ClearAllPoints()
     frame.character:SetPoint("TOP",frame.content,"TOP",0,-(height-textHeight)/2)
-    return height
+    return shownHeight
 end
 
 local function arrange(frame,owns)
     local width,height=UIParent:GetWidth(),UIParent:GetHeight()
     if not finite(width) or not finite(height) or width<=0 or height<=0 or owns and not owns() then return end
-    local bannerWidth=math.max(1,math.min(310,width-margin*2))
+    local bannerWidth=math.max(1,math.min(maxWidth,width-margin*2))
     local measuredHeight=sizeBanner(frame,bannerWidth,owns)
     if not measuredHeight or owns and not owns() then return end
     local bannerHeight=math.max(1,math.min(height-margin*2,measuredHeight))
     frame:SetHeight(bannerHeight)
     if owns and not owns() then return end
-    frame.content:SetHeight(bannerHeight)
+    frame.content:SetHeight(bannerHeight*10/11)
     if owns and not owns() then return end
     local maxX=math.max(0,(width-bannerWidth)*.5-margin)
     local maxY=math.max(0,(height-bannerHeight)*.5-margin)
@@ -151,8 +140,13 @@ local function startDrag(frame)
     if dragging and dragging~=frame and not dragging:IsVisible() then stopDrag(dragging,false) end
     if dragging or not dragAllowed() or not pcall(frame.StartMoving,frame) then return end
     dragging=frame
-    if frame.transition then frame.content:SetScale(1) end
+    if frame.transition then frame.content:SetScale(restScale) end
 end
+
+-- Every banner that yields to a Blacklist alert or its test banner subscribes here; a throwing one skips only itself.
+local stageHooks={}
+function B.onStage(fn) if type(fn)=="function" then stageHooks[#stageHooks+1]=fn end end
+local function stageTaken() for _,fn in ipairs(stageHooks) do pcall(fn) end end
 
 local function testChanged()
     if B.settingsTestChanged then B.settingsTestChanged() end
@@ -161,7 +155,7 @@ end
 
 local function resetTransition(frame)
     frame.transition=nil
-    frame.content:SetScale(1)
+    frame.content:SetScale(restScale)
 end
 
 local function testHidden(frame)
@@ -176,6 +170,11 @@ local function visibleForSound(frame)
     return P.manual.nativeRead.read(frame.IsVisible,frame)==true
 end
 
+-- The "+N others nearby" line, shared by live banners and Settings samples.
+local function moreText(count)
+    return P.L(P.Plural(count,"+%d other nearby","+%d others nearby")):format(count)
+end
+
 local function startTransition(frame,count)
     local change=frame.transition
     if change then
@@ -187,7 +186,7 @@ end
 
 local function applyPulse(frame,progress)
     local zoom=math.min(pulseZoom,(frame.pulseLimit or 1)-1)
-    frame.content:SetScale(1+zoom*math.sin(math.pi*progress))
+    frame.content:SetScale(restScale*(1+zoom*math.sin(math.pi*progress)))
 end
 
 local function advanceTransition(frame,elapsed,stillOwns)
@@ -203,7 +202,7 @@ local function advanceTransition(frame,elapsed,stillOwns)
     local eased=progress*progress*(3-2*progress)
     local newText=change.paintedCount~=count
     if newText then
-        frame.more:SetText(P.L("+%d more"):format(count))
+        frame.more:SetText(moreText(count))
         if not owns() then return end
     end
     if frame.groupProgress~=1 then
@@ -298,17 +297,26 @@ local function installLiveMouse(frame)
     end)
 end
 
+-- Registers a frame for the opacity setting (interior and label shadow only); it never counts as a live or test alert.
+local function adopt(frame)
+    banners[frame]=true
+    for _,label in ipairs(frame.labels) do label:SetShadowOffset(1,-1) end
+    applyOpacity(frame,P.db.bannerOpacity)
+end
+B.adopt=adopt
+
 local function styleBanner(frame,allowGroup)
-    local content=frame
-    if allowGroup then
-        content=CreateFrame("Frame",nil,frame)
-        content:SetPoint("CENTER",frame,"CENTER")
-    end
+    local content=CreateFrame("Frame",nil,frame)
+    content:SetPoint("CENTER",frame,"CENTER")
+    content:SetScale(restScale)
     content:SetClipsChildren(true)
     frame.content=content
-    frame.backing=bannerMaterial(content,"Banner")
+    -- The window's bronze rim over a palette-tinted interior; only the interior follows the opacity setting.
+    frame.interior=P.Material(content,"BannerInterior",bannerMargins)
+    P.TintMaterial(frame.interior,C.teal)
+    frame.rim=P.Material(content,"RimThin",bannerMargins,"BORDER")
     frame.character=P.Label(content,"","record",C.text)
-    frame.reasons=P.Label(content,"","body",C.gold)
+    frame.reasons=P.Label(content,"","body",C.muted)
     frame.labels={frame.character,frame.reasons}
     frame.reasons:SetPoint("TOP",frame.character,"BOTTOM",0,-6)
     if allowGroup then
@@ -321,16 +329,36 @@ local function styleBanner(frame,allowGroup)
         label:SetJustifyH("CENTER")
         label:SetWordWrap(true)
         label:SetNonSpaceWrap(true)
+        -- Fixed offset: only the shadow alpha follows the opacity, so the lettering never moves.
+        label:SetShadowOffset(1,-1)
     end
-    banners[frame]=true
-    applyOpacity(frame,P.db.bannerOpacity)
+    adopt(frame)
 end
 
-function B.createPreview(parent)
+-- Proper nouns, never localized; the neutral name covers an unreadable faction.
+local function sampleFor()
+    local A=P.manual
+    local faction=A.playerFaction(A.region)
+    return faction and factionSample[faction] or sampleName
+end
+
+-- Created with the neutral name; Settings applies the faction name when the page is shown, not at load.
+function B.refreshPreview(frame)
+    frame.character:SetText(sampleFor())
+end
+
+-- A Settings sample. With a name it is a fixed extra example, class-coloured when a class is given; a count adds the "+N others nearby" line.
+function B.createPreview(parent,name,reasons,count,class)
     local frame=CreateFrame("Frame",nil,parent)
-    styleBanner(frame)
-    frame.character:SetText(sampleName)
-    frame.reasons:SetText(P.L(sampleReasons))
+    styleBanner(frame,count~=nil)
+    frame.character:SetText(name or sampleName)
+    if class then frame.character:SetTextColor(P.NameColor(nil,false,class)) end
+    frame.reasons:SetText(P.L(reasons or sampleReasons))
+    if count then
+        frame.groupProgress=1
+        frame.more:SetText(moreText(count))
+        frame.more:Show()
+    end
     frame.SizeForWidth=sizeBanner
     return frame
 end
@@ -350,11 +378,13 @@ local function frameForTest(isTest)
     return frame
 end
 
-local function paint(frame,name,reasons)
+-- A frame is reused: the name colour is set on every paint (class when known and readable, else plain).
+local function paint(frame,name,reasons,class)
     resetTransition(frame)
     frame.groupProgress=nil
     frame.more:Hide()
     frame.character:SetText((name:gsub("|","||")))
+    frame.character:SetTextColor(P.NameColor(nil,false,class))
     frame.reasons:SetText(reasons)
     frame:SetAlpha(1)
     arrange(frame)
@@ -376,8 +406,7 @@ function B.toggleTest()
     if B.testShown() then B.hideTest(); return end
     openingTest=true
     local A=P.manual
-    local faction=A.playerFaction(A.region)
-    local name=faction and factionSample[faction] or sampleName
+    local name=sampleFor()
     if not test then test=frameForTest(true) end
     if dragAllowed() and not test.dragReady then
         test.dragReady=pcall(function()
@@ -393,20 +422,26 @@ function B.toggleTest()
     test:Show()
     openingTest=false
     testChanged()
+    stageTaken()
     A.alertSound.playBanner(ownsAppearance)
 end
 
-function B.showLive(name,reasons,encounter)
+function B.showLive(name,reasons,encounter,class)
     if B.testShown() then return false end
     if not live then live=frameForTest(false) end
     local owner={}
     livePaint=owner
-    paint(live,name,reasons)
+    paint(live,name,reasons,class)
     if live.bindEncounter then live:bindEncounter(encounter) end
     live:Show()
+    stageTaken()
     return function()
         return visibleForSound(live) and livePaint==owner
     end
+end
+
+function B.liveShown()
+    return live~=nil and live:IsShown()
 end
 
 function B.addLive(count,owns)

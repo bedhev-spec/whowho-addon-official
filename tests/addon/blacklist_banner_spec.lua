@@ -5,7 +5,7 @@ local T=dofile(root.."/tests/addon/banner_support.lua")(root)
 local check,fresh,shown=T.check,T.fresh,T.shown
 
 do
-    local _,s,e=fresh()
+    local _,s,e=fresh({achievementSoundEnabled=false})
     local count=1
     e.IsInRaid=function() return false end
     e.GetNumSubgroupMembers=function() return count end
@@ -161,7 +161,7 @@ do
     s:set("party3",nil)
     s:event("GROUP_ROSTER_UPDATE")
     s:tick(.18)
-    check(live.more:IsShown() and live.more:GetText()=="+1 more",
+    check(live.more:IsShown() and live.more:GetText()=="+1 other nearby",
         "a member leaving before grouped paint is dropped while the remaining member counts")
 end
 
@@ -308,7 +308,7 @@ do
         "staging a count never calls widget hooks while it owns the eligible queue")
     s:tick(.18)
     check(hooks==1 and not live:IsShown() and not live.more:IsShown()
-        and not live.transition and live.content:GetScale()==1,
+        and not live.transition and live.content:GetScale()==1.1,
         "leaving the world from a count text hook stops the old paint immediately")
 end
 

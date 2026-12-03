@@ -30,6 +30,9 @@ e.GetTime = function() return config.time end
 e.UnitIsConnected = function() return true end
 e.date = function() return "2026-11-19 12:30" end
 e.WHO_NUM_RESULTS = "%d players total"
+e.WHO_TAG_EXACT = "x-"
+e.C_NameUtil = { ReplaceSurnameSeparatorWithLinkSeparator=function(name) return (name:gsub(" ", "-")) end }
+local function q(name) return "x-" .. name:gsub(" ", "-") end
 e.RAID_CLASS_COLORS = { SHAMAN={} }
 e.C_FriendList = {
     SendWho=function(name, origin)
@@ -81,11 +84,11 @@ assert(#sends == 0 and not filter)
 local form = S.editor.controls
 S.addButton:Click(); form.formName:SetText("Ornek Val"); form.formSave:Click()
 local id = S.selectedId
-assert(#sends == 1 and sends[1].name == "Ornek Val" and sends[1].origin == 2 and filter,
+assert(#sends == 1 and sends[1].name == q("Ornek Val") and sends[1].origin == 2 and filter,
     "an unreadable target must not prevent Add Friend from reaching Who")
 assert(unreadableIdentityReads == 0)
 assert(S.detail.attempt:GetText() == "Checking Who…")
-attemptColor(p.colors.body)
+attemptColor(p.colors.text)
 S.checkStatus:Click(); assert(#sends == 1)
 
 rows = { lookupRow("Ornek Val") }
@@ -98,7 +101,7 @@ assert(not chat(firstFrame, "1 players total"))
 flush()
 assert(not filter and timers[1].cancelled and S.selectedId == id)
 assert(S.detail.current:GetText() == "Seen online" and S.selected.presenceReport.source == "Who" and p.RosterModel.Presence(S.selected) == "Listed")
-assert(S.detail.attempt:GetText()=="Exact Who result found.")
+assert(S.detail.attempt:GetText()=="Found through Who.")
 assert(S.selected.onlineAt==100, "an exact Who result that lists the Friend online records the online time")
 do -- The Who report is timed: a later online proof replaces it.
     local at=S.selected.presenceReport.at
@@ -112,12 +115,12 @@ do
     local before=A.store
     assert(A.flushOnline()==false and A.store==before and A.store.get(id).lastKnown==nil, "a Who time for an unidentified Friend is not saved")
 end
-attemptColor(p.colors.body)
+attemptColor(p.colors.text)
 assert(S.selected.class == "SHAMAN" and S.selected.level == 41 and A.store.get(id).lastKnown == nil)
 e.IsInRaid=function() return false end
 e.GetNumSubgroupMembers=function() return 0 end
 S.refreshNow:Click()
-assert(S.refreshStatus:GetText()=="Roster status found for 0 of 1 Friend.")
+assert(S.refreshStatus:GetText()=="Roster status found for 0 of 1 Friend." and S.refreshStatus.textColor[1]==p.colors.muted[1])
 assert(#sends==1 and S.selectedId==id and S.detail.current:GetText()=="Seen online" and S.selected.presenceReport.source=="Who",
     "a roster miss keeps the Who result and sends no additional Who request")
 
@@ -132,7 +135,7 @@ targetUnreadable=false
 -- A previously populated global result and an update event alone establish no new observation.
 s:event("WHO_LIST_UPDATE")
 timers[#timers].callback(); assert(S.detail.current:GetText() == "Seen online" and not filter)
-assert(S.detail.attempt:GetText()=="No fresh exact Who result.")
+assert(S.detail.attempt:GetText()=="Who gave no clear answer.")
 attemptColor(p.colors.warning)
 
 config.time=140
@@ -140,8 +143,8 @@ S.checkStatus:Click(); assert(#sends == 3)
 rows = {}
 assert(chat(firstFrame, "0 players total") and chat(secondFrame, "0 players total"))
 flush()
-assert(not filter and S.detail.current:GetText() == "Seen online" and S.detail.attempt:GetText() == "No exact Who result.")
-attemptColor(p.colors.body)
+assert(not filter and S.detail.current:GetText() == "Seen online" and S.detail.attempt:GetText() == "Who found no exact match.")
+attemptColor(p.colors.text)
 
 config.time=160
 S.checkStatus:Click(); assert(#sends == 4)
@@ -151,7 +154,7 @@ e.C_FriendList.SendWho("Second Person", 2)
 assert(not chat(secondFrame, line) and not chat(secondFrame, "1 players total"))
 flush()
 assert(not filter and S.detail.current:GetText() == "Seen online")
-assert(S.detail.attempt:GetText() == "Who check yielded to another search.")
+assert(S.detail.attempt:GetText() == "Another search took over. Try again.")
 
 config.time=180
 S.checkStatus:Click(); assert(#sends == 6 and filter)
@@ -181,8 +184,8 @@ assert(S.detail.current:GetText() == "Seen online" and S.selected.onlineAt and n
 config.time=840
 e.LFGWhoListFrame={IsForbidden=function() return false end, IsVisible=function() return true end}
 S.checkStatus:Click(); assert(#sends == 7 and not filter)
-assert(S.detail.attempt:GetText() == "Close the Who tab before checking this Friend.")
-attemptColor(p.colors.warning)
+assert(S.detail.attempt:GetText() == "Not checked")
+attemptColor(p.colors.text) -- a check that found nothing is not amber
 e.LFGWhoListFrame=nil
 S.checkStatus:Click(); assert(#sends == 8 and filter)
 s:event("PLAYER_LEAVING_WORLD")
@@ -217,7 +220,7 @@ S.checkStatus:Click()
 flush()
 assert(#sends == 11 and nestedRowHidden == false and nestedTotalHidden == false)
 assert(not filter and S.detail.current:GetText() == "Seen online")
-assert(S.detail.attempt:GetText() == "Who check yielded to another search.")
+assert(S.detail.attempt:GetText() == "Another search took over. Try again.")
 
 config.time=905
 S.addButton:Click(); form.formName:SetText("New Friend"); form.formSave:Click()
@@ -229,18 +232,18 @@ assert(S.detail.attempt:GetText()==p.L(A.whoLookup.cooldownMessage),
 attemptColor(p.colors.warning)
 assert(S.detail.attemptLabel.textColor[1]==p.colors.muted[1])
 S.Select(replacement)
-assert(S.detail.attempt:GetText()=="Who check yielded to another search.")
+assert(S.detail.attempt:GetText()=="Another search took over. Try again.")
 attemptColor(p.colors.warning)
 S.Select(cooldownRecord)
 attemptColor(p.colors.warning)
 S.Select(nil)
 assert(S.detail.attempt:GetText()=="")
-attemptColor(p.colors.body)
+attemptColor(p.colors.text)
 S.Select(cooldownRecord)
 config.time=920
-S.checkStatus:Click(); assert(#sends == 12 and sends[12].name == "New Friend" and filter)
+S.checkStatus:Click(); assert(#sends == 12 and sends[12].name == q("New Friend") and filter)
 assert(S.detail.attempt:GetText()=="Checking Who…")
-attemptColor(p.colors.body)
+attemptColor(p.colors.text)
 s:event("PLAYER_LEAVING_WORLD")
 
 config.time=940
@@ -275,7 +278,7 @@ assert(S.detail.attempt:GetText()=="Who unavailable for the other faction." and 
 attemptColor(p.colors.warning)
 playerFaction=s.secret
 S.checkStatus:Click()
-assert(#sends==13 and sends[13].name=="Opposing Friend" and filter)
+assert(#sends==13 and sends[13].name==q("Opposing Friend") and filter)
 assert(S.detail.affiliation:GetText()=="Horde","unreadable player faction should keep normal lookup")
 s:event("PLAYER_LEAVING_WORLD")
 
@@ -304,9 +307,9 @@ for _,completedPair in ipairs({false,true}) do
     flush()
     timer.callback()
     assert(#sends==previousSends+1 and not A.whoLookup.hasReports() and S.detail.current:GetText()=="Seen online"
-        and S.detail.attempt:GetText()=="Who check unavailable.",
+        and S.detail.attempt:GetText()=="Not checked",
         "leaving combat cannot retry a cancelled Who request or publish a previously completed pair")
-    attemptColor(p.colors.warning)
+    attemptColor(p.colors.text) -- a check that found nothing is not amber
 end
 
 local function checkFailure(owner,key,override,caption)
@@ -317,15 +320,15 @@ local function checkFailure(owner,key,override,caption)
     owner[key]=original
     assert(#sends==previousSends and not filter and not A.whoLookup.running(S.selectedId))
     assert(S.detail.attempt:GetText()==caption)
-    attemptColor(p.colors.warning)
+    attemptColor(caption=="Not checked" and p.colors.text or p.colors.warning)
 end
-checkFailure(e.C_FriendList,"SendWho",function() error("simulated rejection") end,"No fresh exact Who result.")
-checkFailure(e.C_FriendList,"SendWho",function() end,"No fresh exact Who result.")
-checkFailure(e.C_Timer,"NewTimer",function() end,"Who could not start its timer.")
+checkFailure(e.C_FriendList,"SendWho",function() error("simulated rejection") end,"Who gave no clear answer.")
+checkFailure(e.C_FriendList,"SendWho",function() end,"Who gave no clear answer.")
+checkFailure(e.C_Timer,"NewTimer",function() end,"Not checked")
 inCombat=true
 S.checkStatus:Click()
-assert(S.detail.attempt:GetText()=="Checks paused during combat.")
-attemptColor(p.colors.warning)
+assert(S.detail.attempt:GetText()=="Not checked")
+attemptColor(p.colors.text) -- a check that found nothing is not amber
 inCombat=false
 
 for _,unavailableEvent in ipairs({"PLAYER_REGEN_DISABLED","PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD"}) do
@@ -386,15 +389,16 @@ S.SetSection("blacklist")
 S.ResetFooter()
 assert(S.footer.textColor[1]==p.colors.muted[1])
 e.C_ClassColor={GetClassColor=function(token)
-    return token=="SHAMAN" and {r=.15,g=.25,b=.95} or {r=.35,g=.65,b=.95}
+    return token=="SHAMAN" and {r=.5,g=.7,b=1} or {r=.65,g=.8,b=.95}
 end}
 playerFaction="Alliance"
 config.time=1350
 local before=#sends
 addBlacklist("Pasted Character")
 local pasted=S.selectedId
-assert(#sends==before+1 and sends[#sends].name=="Pasted Character" and S.selected.blacklistWhoClass==nil)
-assert(S.footer:GetText()=="Checking Who…" and S.footer.textColor[1]==p.colors.warning[1])
+assert(#sends==before+1 and sends[#sends].name==q("Pasted Character") and S.selected.blacklistWhoClass==nil)
+-- Progress is not an issue, so it stays muted.
+assert(S.footer:GetText()=="Checking Who…" and S.footer.textColor[1]==p.colors.muted[1])
 assert(S.checkStatus.label:GetText()=="Check status" and not S.checkStatus:IsShown() and not S.checkStatus:IsEnabled())
 assert(S.detail.name.textColor[1]==1)
 S.editButton:Click()
@@ -412,15 +416,15 @@ assert(#sends==before+1 and S.footer:GetText()=="Who is cooling down. Try again 
 assert(S.footer.textColor[1]==p.colors.warning[1])
 config.time=1370
 saveBlacklistEdit()
-assert(#sends==before+2 and sends[#sends].name=="Pasted Character")
+assert(#sends==before+2 and sends[#sends].name==q("Pasted Character"))
 exactBlacklist("Pasted Character","SHAMAN")
 flush()
-assert(S.selectedId==pasted and S.selected.blacklistWhoClass=="SHAMAN" and S.detail.name.textColor[1]==.15)
-assert(S.rows[1].name.textColor[1]==.15 and not S.checkStatus:IsShown())
+assert(S.selectedId==pasted and S.selected.blacklistWhoClass=="SHAMAN" and S.detail.name.textColor[1]==.5)
+assert(S.rows[1].name.textColor[1]==.5 and not S.checkStatus:IsShown())
 assert(S.selected.blacklistFaction==nil and S.selected.presenceReport==nil and A.store.get(pasted).lastKnown==nil)
-assert(S.footer:GetText()=="Class found through Who.")
+assert(S.footer:GetText()=="Class found through Who." and S.footer.textColor[1]==p.colors.muted[1])
 S.rows[1].deleteButton:Click()
-assert(S.deleteDialog:IsShown() and S.deleteMessage.textColor[1]==.15 and #sends==before+2,
+assert(S.deleteDialog:IsShown() and S.deleteHeading:GetText():find("|cff80",1,true) and #sends==before+2,
     "Delete uses the displayed temporary Who class without starting another lookup")
 S.deleteCancel:Click()
 S.facetLinks.classFilter:Click()
@@ -429,8 +433,8 @@ assert(not S.filterToggle:IsVisible() and classes.ALL:IsVisible() and S.sortButt
 assert(not S.filters.roleFilter:IsVisible() and not S.filters.statusFilter:IsVisible())
 assert(not S.filterChoices.roleFilter.TANK:IsVisible() and not S.filterChoices.statusFilter["Seen online"]:IsVisible())
 classes.SHAMAN:Click()
-assert(S.filtered[1].id==pasted and S.rows[1].name.textColor[1]==.15)
-assert(not S.filterMenu:IsShown() and S.facetLinks.classFilter.label:GetText()=="Shaman")
+assert(S.filtered[1].id==pasted and S.rows[1].name.textColor[1]==.5)
+assert(not S.filterMenu:IsShown() and S.facetLinks.classFilter.label:GetText()=="Class: Shaman")
 S.facetLinks.classFilter:Click()
 classes.UNASSIGNED:Click()
 assert(#S.filtered==0)
@@ -444,7 +448,7 @@ config.time=1670
 s:fire(S.window,"OnUpdate",1)
 assert(S.selectedId==pasted and S.detail.name.textColor[1]==1 and S.rows[1].name.textColor[1]==1 and not S.checkStatus:IsShown())
 S.rows[1].deleteButton:Click()
-assert(S.deleteDialog:IsShown() and S.deleteMessage.textColor[1]==p.colors.text[1] and #sends==before+2,
+assert(S.deleteDialog:IsShown() and S.deleteHeading:GetText():find(("|cff%02x"):format(math.floor(p.colors.text[1]*255+.5)),1,true) and #sends==before+2,
     "Delete stays neutral after the Who class expires")
 S.deleteCancel:Click()
 
@@ -453,6 +457,7 @@ assert(#sends==before+3 and filter)
 exactBlacklist("Pasted Character",nil)
 flush()
 assert(not S.selected.blacklistWhoClass and S.footer:GetText()=="Who result has no class.")
+assert(S.footer.textColor[1]==p.colors.muted[1])
 
 config.time=1690
 saveBlacklistEdit()
@@ -462,6 +467,7 @@ e.C_FriendList.SendWho("Native Search",2)
 flush()
 assert(#sends==before+5 and not filter and not S.selected.blacklistWhoClass)
 assert(S.footer:GetText()=="Who check yielded to another search.")
+assert(S.footer.textColor[1]==p.colors.warning[1])
 
 config.time=1710
 saveBlacklistEdit()
@@ -533,12 +539,21 @@ saveBlacklistEdit()
 assert(#sends==before+2 and not filter)
 
 config.time=1830
-target={fullName="Seen Locally",guid="seen-locally",faction="Alliance"}
 e.UnitClass=function() return "Priest","PRIEST" end
-addBlacklist("Seen Locally")
+-- Typed name, then the target appears: the post-save lookup finds the class locally.
+S.SetSection("blacklist"); S.addButton:Click()
+form.formName:SetText("Seen Locally"); form.reasonOptions.other:Click()
+target={fullName="Seen Locally",guid="seen-locally",faction="Alliance"}
+form.formSave:Click()
 assert(#sends==before+2 and S.selected.blacklistSavedClass=="PRIEST" and not S.checkStatus:IsShown())
-assert(S.footer:GetText()=="Class found locally." or S.footer.textColor[1]==p.colors.muted[1])
+assert(S.footer:GetText()=="Class found locally." and S.footer.textColor[1]==p.colors.muted[1])
 target=nil
+-- A real double request cannot reach the footer (edits forget the record), so stub the seam.
+local requestBlacklist=A.whoLookup.requestBlacklist
+A.whoLookup.requestBlacklist=function() return "Who check already running." end
+addBlacklist("Running Twin")
+A.whoLookup.requestBlacklist=requestBlacklist
+assert(S.footer:GetText()=="Who check already running." and S.footer.textColor[1]==p.colors.muted[1])
 
 local function refusedBeforeSend(owner, key, replacement, message)
     local original, sent = owner[key], #sends
@@ -588,6 +603,9 @@ assert(S.selected.fullName=="New Friend" and S.checkStatus:IsShown() and S.check
 S.moveButton:Click()
 form.reasonOptions.other:Click()
 form.formSave:Click()
+assert(S.section=="friend" and not (S.selected and S.selected.fullName=="New Friend"), "a move keeps the Friends list")
+S.nav.blacklist:Click()
+for _, record in ipairs(S.filtered) do if record.fullName=="New Friend" then S.Select(record) end end
 assert(S.section=="blacklist" and S.selected.fullName=="New Friend" and not S.checkStatus:IsShown())
 assert(#sends==beforeMove and not filter, "moving a Friend does not request Who during Save")
 
@@ -609,7 +627,7 @@ S.editButton:Click()
 assert(S.editor.IsShown())
 exactBlacklist("New Friend","SHAMAN")
 flush()
-assert(S.editor.IsShown() and S.selected.blacklistWhoClass=="SHAMAN" and form.formName.textColor[1]==.15,
+assert(S.editor.IsShown() and S.selected.blacklistWhoClass=="SHAMAN" and form.formName.textColor[1]==.5,
     "an exact Who result received after opening Edit updates the name color")
 config.time=1970
 form.formNote:SetText("Who completed while editing")
@@ -629,7 +647,7 @@ s:fire(toggle,"OnEnter"); toggleColor(p.colors.hover)
 for _,checked in ipairs({not initial,initial}) do
     toggle:Click()
     assert(toggle:GetChecked()==checked and p.manual.automaticTargetEnabled()==checked)
-    assert(toggle.state:GetText()==p.L(checked and "On" or "Off"))
+    assert(toggle.selected==checked)
     toggleColor(p.colors.hover)
 end
 s:fire(toggle,"OnLeave"); toggleColor(p.colors.raised)
@@ -657,8 +675,8 @@ end
 S.checkStatus:Click()
 A.refresh=refresh
 assert(cancelled and #sends==previousSends+1 and not filter and timers[#timers].cancelled)
-assert(S.detail.attempt:GetText()=="Who check unavailable.")
-attemptColor(p.colors.warning)
+assert(S.detail.attempt:GetText()=="Not checked")
+attemptColor(p.colors.text) -- a check that found nothing is not amber
 
 -- A fresh sighting of a connected player skips Who and says so; a disconnected one still runs it.
 do
@@ -680,7 +698,7 @@ do
         and S.detail.attempt:GetText()=="Seen nearby in the last 5 minutes.",
         "a fresh connected sighting skips Who and says so")
     assert(S.detail.attempt:GetText()==p.L("Seen nearby in the last 5 minutes."))
-    attemptColor(p.colors.body)
+    attemptColor(p.colors.text)
     -- The seen check runs before the Who-tab gate.
     e.LFGWhoListFrame={IsForbidden=function() return false end, IsVisible=function() return true end}
     S.checkStatus:Click()
@@ -701,6 +719,175 @@ do
         "a disconnected sighting falls through to Who")
     timers[#timers].callback()
     e.UnitIsConnected=function() return true end
+end
+
+do -- A broad search routes many results to WHO_LIST_UPDATE, which the Group Finder Who tab answers with
+   -- ShowUIPanel(LFGParentFrame). Neither adding the Friend nor the personal refresh may open it.
+    local panel={events={WHO_LIST_UPDATE=true}, opened=0}
+    function panel:IsForbidden() return false end
+    function panel:IsVisible() return false end
+    function panel:IsEventRegistered(event) return self.events[event]==true end
+    function panel:RegisterEvent(event) self.events[event]=true end
+    function panel:UnregisterEvent(event) self.events[event]=nil end
+    e.LFGWhoListFrame=panel
+    local function clientAnswersInUI()
+        rows={}
+        if panel.events.WHO_LIST_UPDATE then panel.opened=panel.opened+1 end
+    end
+    config.time=config.time+100
+    local count=#sends
+    S.addButton:Click(); form.formName:SetText("Fictif Inconnu"); form.formSave:Click()
+    assert(#sends==count+1 and sends[#sends].name==q("Fictif Inconnu") and filter)
+    assert(not panel.events.WHO_LIST_UPDATE, "the Who tab does not hear the lookup's own result")
+    clientAnswersInUI()
+    timers[#timers].callback()
+    assert(panel.opened==0 and panel.events.WHO_LIST_UPDATE and not filter,
+        "adding a made-up Friend opens no Group Finder and gives the Who tab its event back")
+    config.time=config.time+20
+    S.checkStatus:Click()
+    assert(#sends==count+2 and sends[#sends].name==q("Fictif Inconnu") and not panel.events.WHO_LIST_UPDATE)
+    clientAnswersInUI()
+    timers[#timers].callback()
+    assert(panel.opened==0 and panel.events.WHO_LIST_UPDATE and not filter,
+        "the personal refresh of a made-up Friend opens no Group Finder after the timeout")
+    config.time=config.time+20
+    S.checkStatus:Click(); assert(#sends==count+3 and not panel.events.WHO_LIST_UPDATE)
+    s:event("PLAYER_LEAVING_WORLD")
+    assert(panel.events.WHO_LIST_UPDATE and not filter, "a cancelled lookup gives the Who tab its event back")
+    s:event("PLAYER_ENTERING_WORLD")
+    e.LFGWhoListFrame=nil
+end
+
+do -- The Blacklist lookup mutes the Group Finder Who tab like the Friend one, and only restores what it muted.
+    local panel={events={WHO_LIST_UPDATE=true}, registerFails=false}
+    function panel:IsForbidden() return false end
+    function panel:IsVisible() return false end
+    function panel:IsEventRegistered(event) return self.events[event]==true end
+    function panel:RegisterEvent(event)
+        if self.registerFails then error("register failed") end
+        self.events[event]=true
+    end
+    function panel:UnregisterEvent(event) self.events[event]=nil end
+    e.LFGWhoListFrame=panel
+    local function startBlacklistLookup(name)
+        config.time=config.time+100
+        local count=#sends
+        local entry=assert(A.save(nil,"blacklist",name,"",nil,{"other"}))
+        assert(A.whoLookup.requestBlacklist(entry,function() end)=="Checking Who…")
+        assert(#sends==count+1 and filter, "the Blacklist lookup sends a Who: "..tostring(S.footer:GetText()))
+        assert(sends[#sends].name==q(name) and sends[#sends].origin==2, "the Blacklist class check sends the exact query")
+    end
+    startBlacklistLookup("Probe Alpha")
+    assert(not panel.events.WHO_LIST_UPDATE, "the Who tab does not hear the Blacklist lookup's result")
+    timers[#timers].callback()
+    assert(panel.events.WHO_LIST_UPDATE and not filter, "the Who tab gets its event back after the Blacklist lookup")
+
+    panel.events.WHO_LIST_UPDATE=nil
+    startBlacklistLookup("Probe Beta")
+    timers[#timers].callback()
+    assert(not panel.events.WHO_LIST_UPDATE and not filter, "an event the Who tab had already dropped is not re-registered")
+    panel.events.WHO_LIST_UPDATE=true
+
+    startBlacklistLookup("Probe Gamma")
+    panel.registerFails=true
+    timers[#timers].callback()
+    assert(not panel.events.WHO_LIST_UPDATE and not filter, "a failed restore leaves the event off")
+    panel.registerFails=false
+    startBlacklistLookup("Probe Delta")
+    timers[#timers].callback()
+    assert(panel.events.WHO_LIST_UPDATE and not filter, "the next lookup restores the event the failed restore left off")
+    e.LFGWhoListFrame=nil
+end
+
+-- A lowercase-typed name classifies against the client's capitalized Who row.
+rows = { lookupRow("Veyra Ashfall") }
+local cased = A.whoResult.classify(e.C_FriendList, "veyra ashfall", "[41:Veyra Ashfall]: Level 41 Tauren Shaman - Stranglethorn Vale")
+assert(cased == "row", "the Who row line classifies across case")
+assert(A.whoResult.classify(e.C_FriendList, "veyra ashfall", "1 players total", "1 players total") == "total", "the Who total classifies across case")
+do -- The exact query: tag plus link-separator name; the raw name only when either piece is unusable.
+    local function addFriend(name)
+        config.time=config.time+100
+        S.SetSection("friend"); S.addButton:Click(); form.formName:SetText(name); form.formSave:Click()
+        return #sends
+    end
+    local function ends() timers[#timers].callback() end
+    S.searchBox:SetText(""); S.Refresh()
+    local n=addFriend("Tag Present")
+    assert(sends[n].name=="x-Tag-Present", "tag and converted name are joined"); ends()
+
+    local tag, convert = e.WHO_TAG_EXACT, e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator
+    e.WHO_TAG_EXACT=nil
+    n=addFriend("Tag Missing")
+    assert(sends[n].name=="Tag Missing", "no tag sends the raw name"); ends()
+    e.WHO_TAG_EXACT=tag
+
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=nil
+    n=addFriend("Convert Missing")
+    assert(sends[n].name=="Convert Missing", "no converter sends the raw name"); ends()
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=function() return 7 end
+    n=addFriend("Convert Number")
+    assert(sends[n].name=="Convert Number", "a non-string conversion sends the raw name"); ends()
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=function() return "" end
+    n=addFriend("Convert Empty")
+    assert(sends[n].name=="Convert Empty", "an empty conversion sends the raw name"); ends()
+    local hidden, isSecret = "hidden-name", e.issecretvalue
+    e.issecretvalue=function(v) return v==hidden or isSecret(v) end
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=function() return hidden end
+    n=addFriend("Convert Secret")
+    e.issecretvalue=isSecret
+    assert(sends[n].name=="Convert Secret", "a hidden conversion sends the raw name"); ends()
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=function() error("converter failed") end
+    n=addFriend("Convert Error")
+    assert(sends[n].name=="Convert Error", "a throwing conversion sends the raw name"); ends()
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=convert
+    e.issecretvalue=function(v) return v==hidden or isSecret(v) end
+    e.WHO_TAG_EXACT=hidden
+    n=addFriend("Tag Secret")
+    e.issecretvalue=isSecret
+    e.WHO_TAG_EXACT=tag
+    assert(sends[n].name=="Tag Secret", "a hidden tag sends the raw name"); ends()
+    e.WHO_TAG_EXACT=""
+    n=addFriend("Tag Empty")
+    assert(sends[n].name=="Tag Empty", "an empty tag sends the raw name"); ends()
+    e.WHO_TAG_EXACT=tag
+
+    -- A namesake no longer clouds the answer: the fake Who answers by the text it was sent.
+    n=addFriend("Bea Cole")
+    assert(sends[n].name=="x-Bea-Cole")
+    local function whoAnswers(query)
+        local bea="[41:Bea Cole]: Level 41 Tauren Shaman - Stranglethorn Vale"
+        if query=="Bea Cole" then
+            rows={lookupRow("Bea Cole"),lookupRow("Obea Colerton")}
+            chat(firstFrame,bea)
+            chat(firstFrame,"[41:Obea Colerton]: Level 41 Tauren Shaman - Stranglethorn Vale")
+            chat(firstFrame,"2 players total")
+        else
+            rows={lookupRow("Bea Cole")}
+            chat(firstFrame,bea); chat(firstFrame,"1 players total")
+        end
+    end
+    whoAnswers(sends[n].name)
+    flush()
+    local attempt=A.targetCheck.attempts[S.selectedId]
+    assert(not filter and attempt.message=="Exact Who result found." and attempt.observed, "a namesake leaves the exact answer clear")
+    assert(S.selected.fullName=="Bea Cole" and S.detail.attempt:GetText()=="Found through Who.")
+
+    -- Many results go to the UI, not chat: the Who tab stays closed and the lookup ends at its timeout.
+    local panel={events={WHO_LIST_UPDATE=true}, opened=0}
+    function panel:IsForbidden() return false end
+    function panel:IsVisible() return false end
+    function panel:IsEventRegistered(event) return self.events[event]==true end
+    function panel:RegisterEvent(event) self.events[event]=true end
+    function panel:UnregisterEvent(event) self.events[event]=nil end
+    e.LFGWhoListFrame=panel
+    n=addFriend("Many Matches")
+    rows={lookupRow("A One"),lookupRow("B Two"),lookupRow("C Three"),lookupRow("D Four")}
+    if panel.events.WHO_LIST_UPDATE then panel.opened=panel.opened+1 end
+    assert(panel.opened==0 and not panel.events.WHO_LIST_UPDATE and filter and A.whoLookup.running(S.selectedId))
+    ends()
+    assert(panel.opened==0 and panel.events.WHO_LIST_UPDATE and not filter and A.targetCheck.attempts[S.selectedId].message=="No fresh exact Who result.",
+        "UI-routed results end at the timeout and the Who tab hears events again")
+    e.LFGWhoListFrame=nil
 end
 
 assert(s.forbiddenCalls == 0)

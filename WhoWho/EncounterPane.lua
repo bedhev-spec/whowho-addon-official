@@ -6,10 +6,13 @@ local E=A.encounterLedger
 local C=P.colors
 local M=P.EncounterModel
 local tabsBySection,tabLabels,tabHelp,tabEmpty,endedHelp=M.tabsBySection,M.tabLabels,M.tabHelp,M.tabEmpty,M.endedHelp
-local lastSeen,factionName=M.lastSeen,M.factionName
+local relativeTime,zoneName,factionName=M.relativeTime,M.zoneName,M.factionName
 local inset=24
 local cellInset,cellRight=22,12
-local pagerHeight,footerGap=30,8
+local pagerHeight,footerGap=P.PagerHeight,8
+local seenWidth,countWidth,factionWidth,columnGap=96,44,72,12
+-- Same rhythm as the Friends header: search 14 under the band, tab row 38 below it, list 32 under the tab rule.
+local searchTop,tabTop,tabHeight,listGap=80,118,28,32
 
 local D=P.EncounterDetail
 local label,clipped=D.label,D.clipped
@@ -18,20 +21,20 @@ local label,clipped=D.label,D.clipped
 function P.CreateEncounterPane(parent,openBlacklist,blocked)
     local pane=CreateFrame("Frame",nil,parent)
     P.Paint(pane,C.panel)
-    P.PageHeader(pane,55)
-    label(pane,"Encounters","page"):SetPoint("TOPLEFT",inset,-23)
+    pane.header=P.PageHeader(pane,66)
+    local title=label(pane,"Encounters","page")
+    pane.title=title
+    title:SetPoint("TOPLEFT",inset,-15); title:SetHeight(36); title:SetJustifyV("MIDDLE")
 
-    local search=P.Field(pane,160,30)
-    local hint=label(search,"Search encounters","small",C.muted)
-    hint:SetPoint("LEFT",12,0)
+    local search=P.SearchField(pane,"Search encounters",160)
     local query=""
-    local empty=label(pane,"","small",C.muted)
-    empty:SetPoint("TOPLEFT",inset,-105)
+    local empty=label(pane,"","body",C.muted)
     empty:SetWordWrap(true)
-    P.Rule(pane,inset,90,inset)
+    local tabRule=P.Rule(pane,inset,tabTop+tabHeight,inset)
     local header=CreateFrame("Frame",nil,pane)
-    header.name=label(header,"Name","column",C.muted)
+    header.name=label(header,"Character","column",C.muted)
     header.time=label(header,"Last seen","column",C.muted)
+    header.zone=label(header,"Zone","column",C.muted)
     header.count=label(header,"Count","column",C.muted)
     header.faction=label(header,"Faction","column",C.muted)
 
@@ -39,7 +42,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
     local current,paintedTab=1,nil
     local selected,selectedEpisode,selectedSlot
     local lastRevision,lastRegion,lastTime,nextBoundary
-    local width,height,stacked,rowTop,rowHeight,paneWidth
+    local width,height,stacked,rowTop,rowHeight,paneWidth,dockedWidth
     local pageSize=0
     local paintPass,colorPass=0,0
     -- Stores the key under a left press on button.encounterPress so a click acts only on what was pressed.
@@ -75,7 +78,6 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
     end)
     copy:HookScript("OnLeave",clearPress)
     copy:HookScript("OnHide",clearPress)
-    local pageLabel=label(pane,"","small",C.muted)
 
     local function clearPresses(viewOnly)
         clearPress(viewEntry)
@@ -111,17 +113,14 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         pane:PaintPage()
     end
 
-    local prev=P.Button(pane,L("Previous"),91,pagerHeight,function() pageBy(-1) end)
-    local nextPage=P.Button(pane,L("Next"),91,pagerHeight,function() pageBy(1) end)
-    P.RoundButton(prev)
-    P.RoundButton(nextPage)
+    local pager=P.Pager(pane,function(page) pageBy(page-tabs[current].page) end,blocked)
     pane:EnableMouseWheel(true)
     pane:SetScript("OnMouseWheel",function(_,delta)
         if delta~=0 then pageBy(delta>0 and -1 or 1) end
     end)
 
     for index,caption in ipairs(tabLabels) do
-        local button=P.TextTab(pane,L(caption),36,function(self)
+        local button=P.TextTab(pane,L(caption),tabHeight,function(self)
             if current==index or not self:IsVisible() or blocked() then return end
             current=index
             setSelection(nil)
@@ -151,7 +150,11 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         local ids=record and record.reasonIds or E.guildReasonIds(row)
         local known=E.knownFor(row)
         if selected~=group or selectedSlot~=slot or not pane:IsVisible() or A.store~=store then return end
-        detail:Display(group,ids and A.reasonText(ids) or "",factionName(known))
+        local labels={}
+        if ids and A.validReasons(ids) then
+            for index,id in ipairs(ids) do labels[index]=A.reasonLabel(id) end
+        end
+        detail:Display(group,labels,factionName(known),M.className(M.classOf(known)))
         P.SetEnabled(viewEntry,ids~=nil)
     end
 
@@ -161,37 +164,38 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         P.HideTooltip(row)
     end
 
+    -- Wide: five columns, the name growing 87 to 157 px with the list. Stacked: name and count over one detail line.
     local function cells(frame,isHeader)
-        local gap,countWidth,factionWidth=12,stacked and 122 or 80,88
         local contentWidth=width-cellInset-cellRight
-        local nameWidth=stacked and contentWidth-countWidth-gap or math.min(264,math.floor(contentWidth/3))
-        local dateWidth=stacked and contentWidth or math.min(380,contentWidth-nameWidth-countWidth-factionWidth-3*gap)
+        local count=stacked and 122 or countWidth
         frame.name:ClearAllPoints()
         frame.time:ClearAllPoints()
+        frame.zone:ClearAllPoints()
         frame.count:ClearAllPoints()
         frame.faction:ClearAllPoints()
-        frame.faction:SetSize(factionWidth,24)
+        frame.count:SetJustifyH("RIGHT")
+        frame.zone:SetShown(not stacked)
         frame.faction:SetShown(not stacked)
-        frame.time:SetSize(dateWidth,stacked and 38 or (isHeader and 22 or 46))
-        frame.count:SetJustifyH(stacked and "RIGHT" or "CENTER")
-        frame.count:SetSize(countWidth,24)
         if stacked then
-            frame.name:SetPoint("TOPLEFT",cellInset,0)
+            frame.name:SetPoint("TOPLEFT",cellInset,-9)
             P.Type(frame.name,"presence")
-            frame.name:SetSize(nameWidth,24)
-            frame.name:SetWordWrap(false)
-            frame.time:SetPoint("TOPLEFT",cellInset,-24)
-            frame.count:SetPoint("TOPRIGHT",-cellRight,0)
+            frame.name:SetSize(contentWidth-count-columnGap,22)
+            frame.time:SetPoint("TOPLEFT",cellInset,-32)
+            frame.time:SetSize(contentWidth,20)
+            frame.count:SetPoint("TOPRIGHT",-cellRight,-9)
+            frame.count:SetSize(count,22)
         else
-            frame.name:SetPoint("LEFT",cellInset,0)
+            local nameWidth=math.max(87,math.min(157,math.floor(87+(contentWidth-417)*.6)))
+            local zoneWidth=math.max(0,contentWidth-nameWidth-seenWidth-count-factionWidth-4*columnGap)
+            local cellHeight=isHeader and 22 or 24
             if not isHeader then P.Type(frame.name,"name") end
-            frame.name:SetSize(nameWidth,isHeader and 22 or 48)
-            frame.name:SetWordWrap(not isHeader)
-            local dateX=cellInset+nameWidth+gap
-            local countX=dateX+dateWidth+gap
-            frame.time:SetPoint("LEFT",dateX,0)
-            frame.count:SetPoint("LEFT",countX,0)
-            frame.faction:SetPoint("LEFT",countX+countWidth+gap,0)
+            local x=cellInset
+            for _,column in ipairs({{frame.name,nameWidth},{frame.time,seenWidth},{frame.zone,zoneWidth},
+                {frame.count,count},{frame.faction,factionWidth}}) do
+                column[1]:SetPoint("LEFT",x,0)
+                column[1]:SetSize(column[2],cellHeight)
+                x=x+column[2]+columnGap
+            end
         end
     end
 
@@ -216,23 +220,30 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         row:HookScript("OnHide",clearRowInput)
         row:HookScript("OnEnter",function(button)
             if button.entry and not blocked() then
-                local name=clipped(button.name,stacked) and button.name:GetText()
-                local time=clipped(button.time,false) and button.time:GetText()
-                if name or time then P.ShowTooltip(button,name and time and (name.."\n"..time) or name or time) end
+                local parts={}
+                -- Wide rows clip the name, age and zone; stacked rows clip the name and the detail line.
+                for _,field in ipairs(stacked and {button.name,button.time} or {button.name,button.time,button.zone}) do
+                    if clipped(field,true) then parts[#parts+1]=field==button.zone and button.place or field:GetText() end
+                end
+                if #parts>0 then P.ShowTooltip(button,table.concat(parts,"\n")) end
             end
         end)
         row.label:Hide()
         row.name=label(row,"","name",C.text)
-        row.name:SetNonSpaceWrap(true)
         row.time=label(row,"","small",C.muted)
-        row.time:SetWordWrap(true)
-        row.time:SetNonSpaceWrap(true)
+        row.zone=label(row,"","small",C.muted)
         row.count=label(row,"","small",C.muted)
         row.faction=label(row,"","small",C.muted)
         P.RosterRowChrome(row)
         row.selectedColor=C.friendSelected
         rows[index]=row
         arrangeRow(row,index)
+    end
+
+    -- Last-seen cell: the age alone when wide, "age · place · faction" when stacked.
+    local function seenText(slot,faction)
+        local age=relativeTime(slot.entry.row.lastObservedAt,lastTime)
+        return stacked and (age.." · "..slot.place.." · "..faction) or age
     end
 
     -- Class-colors visible rows and the detail name; aborts if the pass, rows or scope changed.
@@ -261,10 +272,10 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
                 if selectedSlot==slot and selected==entry then detail:SetNameColor(r,g,b,a) end
                 local faction=factionName(checkedKnown)
                 slot.faction:SetText(faction)
-                local time=slot.lastSeen
-                if stacked then time=faction.." · "..time end
+                local time=seenText(slot,faction)
                 if slot.time:GetText()~=time then
-                    P.HideTooltip(slot)
+                    -- A tooltip that quotes the old age goes stale; a name-only one stays.
+                    if clipped(slot.time,true) then P.HideTooltip(slot) end
                     slot.time:SetText(time)
                 end
             end
@@ -299,15 +310,13 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
             if row.selected then slot=row end
             row:SetShown(entry~=nil)
             if entry then
-                local name,time=entry.row.name:gsub("|","||"),lastSeen(entry.row)
-                if paintPass~=pass then return end
+                local name=entry.row.name:gsub("|","||")
                 if not rebound and row.name:GetText()~=name then P.HideTooltip(row) end
                 row.name:SetText(name)
-                row.lastSeen=time
-                if rebound then
-                    row.time:SetText(stacked and (L("Unknown").." · "..time) or time)
-                end
-                row.count:SetText(stacked and L(entry.count==1 and "%d encounter" or "%d encounters",entry.count)
+                row.place=zoneName(entry.row)
+                row.zone:SetText(row.place)
+                if rebound then row.time:SetText(seenText(row,L("Unknown"))) end
+                row.count:SetText(stacked and L(P.Plural(entry.count,"%d encounter","%d encounters"),entry.count)
                     or tostring(entry.count))
                 row.leadingEdge:SetShown(row.selected)
                 P.UpdateButton(row)
@@ -317,19 +326,15 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         selectedSlot=slot
         for _,button in ipairs(tabs) do
             button.selected=button==tab
-            button.label:SetTextColor(unpack(button.selected and C.teal or C.body))
             P.UpdateButton(button)
         end
-        prev:SetShown(pages>1)
-        nextPage:SetShown(pages>1)
-        pageLabel:SetText(pages>1 and L("%d of %d",tab.page,pages) or "")
-        P.SetEnabled(prev,tab.page>1)
-        P.SetEnabled(nextPage,tab.page<pages)
+        pager:SetPage(tab.page,pages)
         local emptyText=not E.available() and "Encounter history is unavailable."
             or (query~="" and "No matching encounters.")
             or (current==3 and not lastTime and "No completed encounters.")
             or tabEmpty[current]
         empty:SetText(L(emptyText))
+        detail:SetPrompt(#tab.entries==0 and emptyText or "Select an encounter to see details")
         empty:SetShown(#tab.entries==0)
         header:SetShown(visible>0 and not stacked)
         local priorColorPass=colorPass
@@ -390,7 +395,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
 
     search:SetScript("OnTextChanged",function(self)
         local value=(A.text(self:GetText()) or ""):lower()
-        hint:SetShown(value=="")
+        self:UpdateHint()
         if value==query then return end
         query=value
         lastRevision=nil
@@ -403,23 +408,31 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
 
     function pane:Arrange(available)
         local paneHeight=self:GetHeight()
-        if paneWidth==available and height==paneHeight then return end
+        local docked=P.Shell.DetailWidth()
+        if paneWidth==available and height==paneHeight and dockedWidth==docked then return end
         local tab=tabs[current]
         local anchor=firstVisible(tab)
-        paneWidth,height=available,paneHeight
+        paneWidth,height,dockedWidth=available,paneHeight,docked
         local split=available>=830
-        local detailWidth=split and math.min(385,math.floor(available*.38)) or available-2*inset
-        local detailHeight=split and height-110 or math.min(245,math.floor(height*.40))
-        width=available-2*inset-(split and detailWidth+16 or 0)
+        -- Split: the detail docks like the Friends pane, full height at the right edge; a compact shell still wide
+        -- enough to split takes the intermediate width.
+        local detailWidth=split and (docked>0 and docked or P.LayoutMetrics.intermediateDetailWidth) or available-2*inset
+        local detailHeight=split and height or math.min(222,math.floor(height*.40)-10)
+        width=available-2*inset-(split and detailWidth or 0)
         stacked=not split
-        search:SetWidth(math.min(222,math.floor(width*.51)))
+        search:SetWidth(width)
         search:ClearAllPoints()
-        search:SetPoint("TOPRIGHT",pane,"TOPLEFT",inset+width,-18)
-        rowTop,rowHeight=stacked and 105 or 120,stacked and 62 or 50
-        local pagerBottom=split and 16 or detailHeight+16
+        search:SetPoint("TOPLEFT",inset,-searchTop)
+        local listTop=tabTop+tabHeight
+        -- Same extent as the row rules (6 px in from the list edges), so the tab rule and the first row rule line up.
+        tabRule:ClearAllPoints()
+        tabRule:SetPoint("TOPLEFT",inset+6,-listTop)
+        tabRule:SetWidth(width-12)
+        rowTop,rowHeight=listTop+(stacked and 2 or listGap),stacked and 62 or 50
+        local pagerBottom=split and 16 or detailHeight+26
         local footerTop=pagerBottom+pagerHeight
-        detail:Arrange(split and available-detailWidth-inset or inset,split and 94 or height-detailHeight-6,detailWidth,detailHeight)
-        viewEntry:ClearAllPoints();viewEntry:SetPoint("BOTTOMRIGHT",detail,"BOTTOMRIGHT",-10,8)
+        detail:Arrange(split and available-detailWidth or inset,split and 0 or height-detailHeight-16,detailWidth,detailHeight,split)
+        viewEntry:ClearAllPoints();viewEntry:SetPoint("BOTTOMRIGHT",detail,"BOTTOMRIGHT",split and -25 or -10,split and 24 or 8)
         pageSize=math.max(0,math.floor((height-footerTop-footerGap-rowTop)/rowHeight))
         reveal(tab,selected and selected.key or (anchor and anchor.key))
 
@@ -432,18 +445,15 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         for _,button in ipairs(tabs) do
             P.HideTooltip(button)
             button:ClearAllPoints()
-            button:SetPoint("TOPLEFT",tabX,-55)
+            button:SetPoint("TOPLEFT",tabX,-tabTop)
             tabX=tabX+button:GetWidth()+6
         end
-        prev:ClearAllPoints()
-        prev:SetPoint("BOTTOMLEFT",inset,pagerBottom)
-        nextPage:ClearAllPoints()
-        nextPage:SetPoint("BOTTOMLEFT",121,pagerBottom)
-        pageLabel:ClearAllPoints()
-        pageLabel:SetPoint("BOTTOMLEFT",220,pagerBottom+6)
-        empty:SetWidth(width)
+        pager:Place(inset,pagerBottom)
+        empty:SetWidth(width-32)
+        empty:ClearAllPoints()
+        empty:SetPoint("TOPLEFT",inset+16,-(listTop+listGap+25))
         header:ClearAllPoints()
-        header:SetPoint("TOPLEFT",inset,-94)
+        header:SetPoint("TOPLEFT",inset,-(listTop+4))
         header:SetSize(width,22)
         if not stacked then cells(header,true) end
         self:PaintPage()

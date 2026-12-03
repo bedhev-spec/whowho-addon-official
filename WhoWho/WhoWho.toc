@@ -3,22 +3,34 @@
 ## Version: 0.0.0-dev
 ## Notes: Local address book, Blacklist alerts and world tooltip labels.
 ## IconTexture: Interface\AddOns\WhoWho\Media\MascotMain
-## SavedVariables: WhowhoPreviewDB, WhowhoAddressBookDB, WhowhoEncounterDB, WhowhoGuildBlacklistDB
+## SavedVariables: WhowhoPreviewDB, WhowhoAddressBookDB, WhowhoEncounterDB, WhowhoGuildBlacklistDB, WhowhoAchievementDB
 Theme.lua
 Locale.lua
 LocaleFr.lua
 LayoutMetrics.lua
+ListWidgets.lua
 RosterModel.lua
 RosterRows.lua
 RosterFilters.lua
 BlacklistBanner.lua
+Changelog.lua
+SettingsControls.lua
 Settings.lua
 CharacterName.lua
+AchievementCatalog.lua
+AchievementRules.lua
+AchievementStore.lua
+Achievements.lua
+AchievementBannerFx.lua
+AchievementBanner.lua
+SaveReminder.lua
 GuildBlacklistName.lua
 EditorDialog.lua
 Shell.lua
+RecordDetail.lua
 Layout.lua
 Launcher.lua
+NewLookNotice.lua
 AddressBook.lua
 ManualAddressBook.lua
 NativeRead.lua
@@ -29,6 +41,8 @@ GuildRosterRead.lua
 UnitReader.lua
 PlayerEvidence.lua
 FriendInvite.lua
+FriendZones.lua
+FriendGroup.lua
 TargetCheck.lua
 NameplateCheck.lua
 RosterRefresh.lua
@@ -42,6 +56,7 @@ BlacklistChatMute.lua
 EncounterModel.lua
 EncounterDetail.lua
 EncounterPane.lua
+AchievementPane.lua
 BlacklistSightingRead.lua
 BlacklistParty.lua
 BlacklistPlates.lua

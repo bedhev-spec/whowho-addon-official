@@ -202,6 +202,6 @@ local function scopes(db)
     return count
 end
 
-return {H=H,PREFIX=PREFIX,check=check,count=function() return count end,
+return {H=H,check=check,count=function() return count end,
     bus=bus,add=add,rows=rows,share=share,event=event,detailPackets=detailPackets,seededCache=seededCache,rotateScope=rotateScope,removed=removed,sentBy=sentBy,ME=ME,guildCache=guildCache,kept=kept,erased=erased,member=member,recorded=recorded,guildEvent=guildEvent,relog=relog,longTimers=longTimers,fullCache=fullCache,scopes=scopes}
 end

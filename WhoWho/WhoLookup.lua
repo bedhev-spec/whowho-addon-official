@@ -16,6 +16,8 @@ local contextRevision = 0
 local blacklistInWorld = true
 local blacklistWorldEvents
 local reports = {}
+-- Class and level a Who result gave this session; a later Who that finds nothing never erases them.
+local known = {}
 
 local function number(value)
     return type(value) == "number" and value == value and value >= 0 and value < math.huge
@@ -83,6 +85,11 @@ local function repaint()
     P.Shell.RefreshFriends()
 end
 
+-- Tells the footer its held Who text is done; attempt is nil when the entry is gone.
+local function settled(id, attempt)
+    pcall(P.Shell.WhoSettled, {id=id}, attempt)
+end
+
 local function ownsSubject(work)
     local subject = work.subject
     if work.blacklist then return subject and blacklistRecord(subject) ~= nil end
@@ -127,9 +134,40 @@ local function finishBlacklist(work, message, accept)
     if ownsSubject(work) then work.notify(subject, message) end
 end
 
+-- Forever's Group Finder Who tab opens its panel on every WHO_LIST_UPDATE, which the client sends instead of
+-- chat lines when a search returns many results. Safety net: our lookup mutes it.
+local mutedWhoPanel
+
+local function muteWhoPanel()
+    local frame = LFGWhoListFrame
+    if not readable(frame) or frame == nil then return end
+    if read(function() return frame:IsEventRegistered("WHO_LIST_UPDATE") end) ~= true then return end
+    if pcall(function() frame:UnregisterEvent("WHO_LIST_UPDATE") end) then mutedWhoPanel = frame end
+end
+
+local function unmuteWhoPanel()
+    local frame = mutedWhoPanel
+    if frame and pcall(function() frame:RegisterEvent("WHO_LIST_UPDATE") end) then mutedWhoPanel = nil end
+end
+
+-- Who rows carry no guid: the save needs one already known for this Friend. Only the level is saved;
+-- the class stays in the session, since a saved class counts as guid-verified (guild share, Chat fill).
+local function keepKnown(subject, row, validate)
+    if not (row.class or row.level) then return end
+    local before = known[subject.id] -- a move or delete forgets it, so it is always this subject's
+    known[subject.id] = {subject=subject, class=row.class or before and before.class,
+        level=row.level or before and before.level}
+    local saved = A.store and A.store.get(subject.id)
+    local guid = subject.guid or (saved and saved.lastKnown and saved.lastKnown.guid)
+    if type(guid) == "string" and guid ~= "" then
+        pcall(A.observe, subject, guid, "Who", row.at, nil, row.level, validate)
+    end
+end
+
 local function finish(work, message, accept, validNoMatch)
     if pending ~= work then return end
     pending = nil
+    unmuteWhoPanel()
     if work.filter then pcall(work.remove, "CHAT_MSG_SYSTEM", work.filter) end
     if work.cancel then pcall(work.cancel, work.timer) end
     if work.blacklist then
@@ -137,7 +175,7 @@ local function finish(work, message, accept, validNoMatch)
         if blacklistWork == work then blacklistWork = nil end
         return
     end
-    if not ownsSubject(work) then return end
+    if not ownsSubject(work) then settled(work.id); return end
     local subject = work.subject
     local row
     if accept and work.row and context(subject.region) then
@@ -148,12 +186,18 @@ local function finish(work, message, accept, validNoMatch)
         end
     end
     if row and not context(subject.region) then row = nil end
-    if not ownsSubject(work) then return end
-    if row then A.noteOnline(subject.id, subject.region, subject.fullName, subject.guid, row.at) end
+    if not ownsSubject(work) then settled(work.id); return end
+    if row then
+        A.noteOnline(subject.id, subject.region, subject.fullName, subject.guid, row.at)
+        keepKnown(subject, row, function() return context(subject.region) and ownsSubject(work) end)
+        -- The save can reenter native readers and refresh.
+        if not ownsSubject(work) then settled(work.id); return end
+    end
     reports[subject.id] = row
     work.attempt.message = row and "Exact Who result found." or message
     work.attempt.observed = row ~= nil
     work.attempt.warning = not row and not validNoMatch
+    settled(work.id, work.attempt)
     repaint()
 end
 
@@ -185,7 +229,7 @@ function lookup.install(enteringWorld)
         local work = pending
         if not work then return end
         if work.calling and not work.confirmed and readable(name) and readable(origin)
-            and name == work.name and origin == work.origin then
+            and name == work.query and origin == work.origin then
             work.confirmed = true
         else
             work.interrupted = true
@@ -241,6 +285,14 @@ local function filter(work, chatFrame, event, message)
     return false
 end
 
+-- Exact Who term as Blizzard's player link builds it; the raw name also matches guild and zone.
+local function exactQuery(name)
+    local tag = read(function() return WHO_TAG_EXACT end)
+    local linked = read(member(C_NameUtil, "ReplaceSurnameSeparatorWithLinkSeparator"), name)
+    if type(tag) == "string" and tag ~= "" and type(linked) == "string" and linked ~= "" then return tag .. linked end
+    return name
+end
+
 local function request(work)
     local subject = work.subject
     if work.blacklist then
@@ -292,6 +344,7 @@ local function request(work)
     end
     if pending or (lastSend and at - lastSend < window) then return lookup.cooldownMessage, true end
     work.name, work.region, work.origin, work.started = subject.fullName, subject.region, origin, at
+    work.query = exactQuery(work.name)
     work.remove, work.after, work.singleTotal, work.emptyTotal, work.sequences = remove, after, singleTotal, emptyTotal, {}
     pending = work
     work.filter = function(...) return filter(work, ...) end
@@ -341,9 +394,10 @@ local function request(work)
         return otherFactionMessage, true
     end
     if work.attempt then reports[subject.id] = nil end
+    muteWhoPanel()
     work.calling = true
     lastSend = at
-    local sent = pcall(send, work.name, origin)
+    local sent = pcall(send, work.query, origin)
     work.calling = false
     if pending ~= work then return end
     if not sent or not work.confirmed or work.interrupted then
@@ -364,7 +418,7 @@ function lookup.request(subject)
     if subject.membership ~= "friend" then return end
     local attempt = A.targetCheck.attempts[subject.id]
     if not attempt then return end
-    return request({subject=subject, attempt=attempt})
+    return request({subject=subject, id=subject.id, attempt=attempt})
 end
 
 function lookup.requestBlacklist(subject, notify)
@@ -410,7 +464,7 @@ function lookup.enterWorld()
 end
 
 function lookup.forget(id)
-    reports[id] = nil
+    reports[id], known[id] = nil, nil
     if blacklistWork and blacklistWork.subject and blacklistWork.subject.id == id then blacklistWork.subject = nil end
     if pending and pending.subject and pending.subject.id == id then pending.subject = nil end
 end
@@ -420,6 +474,11 @@ function lookup.hasReports()
 end
 
 function lookup.apply(item, at)
+    local kept = known[item.id]
+    if kept and item.membership == "friend" and same(item, kept.subject) then
+        item.class, item.level = item.class or kept.class, item.level or kept.level
+        if item.class then item.evidenceName = item.fullName end
+    end
     local report = reports[item.id]
     if not report then return end
     if report.subject.membership == "blacklist" then

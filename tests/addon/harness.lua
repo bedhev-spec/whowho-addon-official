@@ -41,7 +41,12 @@ function H.fresh(_, preferences, viewport, manual)
     function methods:GetPoint(i) return e.unpack(self.points[i or 1] or {}) end
     function methods:ClearAllPoints() self.points={}; self.allPoints=nil end
     function methods:SetAllPoints(target) self.allPoints=target or self.parent end
-    function methods:SetParent(p) self.parent=p end
+    function methods:SetParent(p)
+        local old=self.parent
+        if old and old.children then for i,c in ipairs(old.children) do if c==self then table.remove(old.children,i); break end end end
+        self.parent=p
+        if p and p.children then p.children[#p.children+1]=self end
+    end
     function methods:GetParent() return self.parent end
     function methods:SetScript(k,fn)
         self.handlers=self.handlers or {}
@@ -68,7 +73,7 @@ function H.fresh(_, preferences, viewport, manual)
             assert(type(v)=="string","GameTooltip text must be string")
             for i,x in pairs({r=r,g=g,b=b,alpha=alpha}) do assert(type(x)=="number","GameTooltip "..i.." must be number") end
             assert(wrap==nil or type(wrap)=="boolean","GameTooltip wrap must be boolean")
-            self.tooltipArgs={r=r,g=g,b=b,alpha=alpha,wrap=wrap}
+            self.tooltipArgs={r=r,g=g,b=b,alpha=alpha,wrap=wrap}; self.addedLines=nil
         end
         self.text=tostring(v or ""); self.highlight=nil; self.cursor=#self.text
         if self.SetMultiLineArgs and self.SetMultiLineArgs[1] then
@@ -102,6 +107,8 @@ function H.fresh(_, preferences, viewport, manual)
     end
     function methods:IsMouseOver() return self.pointerOver==true end
     function methods:IsDraggingThumb() return self.draggingThumb==true end
+    function methods:GetTop() return self.top end
+    function methods:GetMinMaxValues() local a=self.SetMinMaxValuesArgs or {0,1}; return a[1],a[2] end
     function methods:SetFocus()
         if not self.enabled then return end
         for _,other in ipairs(s.nodes) do if other~=self and other.focused then other:ClearFocus() end end
@@ -119,7 +126,7 @@ function H.fresh(_, preferences, viewport, manual)
         self.text=text:sub(1,a)..value..text:sub(b+1); self.cursor=a+#value; self.highlight=nil
         if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self,true) end
     end
-    function methods:Show() local old=self.shown; self.shown=true; if not old and self.scripts.OnShow then self.scripts.OnShow(self) end end
+    function methods:Show() if self.kind=="GameTooltip" then self.showLines=self.showLines or {}; table.insert(self.showLines,#(self.addedLines or {})) end local old=self.shown; self.shown=true; if not old and self.scripts.OnShow then self.scripts.OnShow(self) end end
     function methods:Hide() local old=self.shown; self.shown=false; if old and self.scripts.OnHide then self.scripts.OnHide(self) end end
     function methods:IsShown() return self.shown end
     function methods:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
@@ -176,13 +183,31 @@ function H.fresh(_, preferences, viewport, manual)
     function methods:GetChecked() return self.checked end
     function methods:SetOwner(owner,anchor) self.owner=owner; self.ownerAnchor=anchor end
     function methods:GetOwner() return self.owner end
-    function methods:AddLine(v) self.text=(self.text or "").."\n"..v end
+    function methods:AddLine(v,r,g,b) self.text=(self.text or "").."\n"..v; self.addedLines=self.addedLines or {}; table.insert(self.addedLines,{v,r,g,b}) end
     function methods:SetScrollChild(v) self.scrollChild=v end
     function methods:SetVerticalScroll(v) self.verticalScroll=v; if self.scripts.OnVerticalScroll then self.scripts.OnVerticalScroll(self,v) end end
     function methods:GetVerticalScroll() return self.verticalScroll or 0 end
     function methods:GetVerticalScrollRange() return math.max(0,self.scrollChild:GetHeight()-self:GetHeight()) end
     -- Known input configuration methods: retained for contract inspection.
-    for _,k in ipairs({"SetMovable","SetClampedToScreen","EnableMouse","EnableMouseWheel","SetMouseClickEnabled","SetMouseMotionEnabled","SetPropagateMouseClicks","SetPropagateMouseMotion","RegisterForDrag","RegisterForClicks","SetAutoFocus","SetMultiLine","SetMaxLetters","SetTextInsets","SetNumeric","SetObeyStepOnDrag","SetMinMaxValues","SetValueStep","SetHitRectInsets","SetAlpha","SetWordWrap","SetNonSpaceWrap","SetClipsChildren"}) do
+    for _,k in ipairs({"SetMovable","SetClampedToScreen","EnableMouse","EnableMouseWheel","SetMouseClickEnabled","SetMouseMotionEnabled","SetPropagateMouseClicks","SetPropagateMouseMotion","RegisterForDrag","RegisterForClicks","SetAutoFocus","SetMultiLine","SetMaxLetters","SetTextInsets","SetNumeric","SetObeyStepOnDrag","SetMinMaxValues","SetValueStep","SetHitRectInsets","SetAlpha","SetWordWrap","SetNonSpaceWrap","SetClipsChildren","SetMaxLines"}) do
+        methods[k]=function(self,...) self[k.."Args"]={...} end
+    end
+    -- Animation fakes record settings, Play and Stop only; nothing runs or finishes by itself.
+    function methods:CreateAnimationGroup()
+        local g=setmetatable({animations={},scripts={},plays=0,stops=0},{__index=methods})
+        self.animationGroups=self.animationGroups or {}
+        self.animationGroups[#self.animationGroups+1]=g
+        return g
+    end
+    function methods:CreateAnimation(kind)
+        local a=setmetatable({type=kind},{__index=methods})
+        self.animations[#self.animations+1]=a
+        return a
+    end
+    function methods:Play() self.playing=true; self.plays=self.plays+1 end
+    function methods:Stop() self.playing=false; self.stops=self.stops+1 end
+    function methods:IsPlaying() return self.playing==true end
+    for _,k in ipairs({"SetOrder","SetDuration","SetStartDelay","SetSmoothing","SetFromAlpha","SetToAlpha","SetScaleFrom","SetScaleTo","SetOrigin","SetOffset","SetToFinalAlpha","SetBlendMode"}) do
         methods[k]=function(self,...) self[k.."Args"]={...} end
     end
     function methods:StartMoving() self.moving=true end

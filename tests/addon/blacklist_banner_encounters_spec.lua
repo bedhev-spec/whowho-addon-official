@@ -270,7 +270,7 @@ do
         "wheel paging stays in the same tab and clears the off-page selection")
     while prev:IsEnabled() do prev:Click() end
     check(recent.selected and not prev:IsEnabled(),"Previous stops at the tab's first page")
-    checkFits(3,nextPage)
+    checkFits(2,nextPage)
 
     local first=rows()[1]
     first.time.IsTruncated=function() return true end
@@ -293,7 +293,7 @@ do
     anchor=first.entry.row.id
     s:fire(first,"OnMouseDown","LeftButton")
     p.ShowTooltip(e.UIParent,"Other tooltip")
-    pane:SetSize(380,500)
+    pane:SetSize(380,520)
     pane:Arrange(380)
     first:Click()
     check(not first.selected and e.GameTooltip:GetOwner()==e.UIParent and e.GameTooltip:IsShown()
@@ -301,14 +301,16 @@ do
     -- The compact and wide layouts both reserve footer space even when no row is selected.
     prev:Click()
     prev:Click()
-    checkFits(2,nextPage)
-    pane:SetSize(380,730)
+    -- 520 px stacked under the Friends-like header: the 24 px pager still leaves one row.
+    checkFits(1,nextPage)
+    pane:SetSize(380,740)
     pane:Arrange(380)
     checkFits(5,nextPage)
     pane:SetSize(1040,608)
     pane:Arrange(1040)
-    checkFits(8,nextPage)
+    checkFits(7,nextPage)
     first=rows()[1]
+    first.zone.IsTruncated=function() return true end
     s:fire(first,"OnEnter")
     s:fire(first,"OnMouseDown","LeftButton")
     pane:Hide()
@@ -348,7 +350,7 @@ do
     local oldClass=record(former,former.guid,now-10)
     local exact=record(saved,saved.guid,now-5)
     e.UnitClass=function() error("rendering encounters must not scan units") end
-    local colors={MAGE={r=.2,g=.6,b=.9},WARLOCK={r=.6,g=.4,b=.8}}
+    local colors={MAGE={r=.4,g=.8,b=1},WARLOCK={r=.8,g=.6,b=1}}
     e.C_ClassColor={GetClassColor=function(class) return colors[class] end}
     p.Toggle()
     p.Shell.SetSection("encounters")
@@ -369,15 +371,15 @@ do
         local caption=assert(visibleField(pane,function(text) return text=="Last 3 Encounters" end))
         return assert(visibleField(caption:GetParent(),function(text) return text==saved.fullName end))
     end
-    check(slot.name.textColor[1]==.2 and row(oldClass).name.textColor[1]==.6,
+    check(slot.name.textColor[1]==.4 and row(oldClass).name.textColor[1]==.8,
         "Encounters uses exact durable class evidence from Blacklist sightings and former Friends")
     local colorReads=0
     e.C_ClassColor.GetClassColor=function(class) colorReads=colorReads+1; return colors[class] end
     assert(pane:Refresh(exact))
-    check(selectedName().textColor[1]==.2 and colorReads==2,
+    check(selectedName().textColor[1]==.4 and colorReads==2,
         "the selected Encounter title uses its row's validated color without another native color read")
     earlier:Click()
-    check(row(unknown)==slot and slot.name.textColor[1]==neutral and slot.time:GetText():match("^Unknown · "),
+    check(row(unknown)==slot and slot.name.textColor[1]==neutral and slot.time:GetText():match(" · Unknown$"),
         "a reused row with the same name but a conflicting GUID cannot inherit class or faction")
     hour:Click()
     assert(pane:Refresh(exact))
@@ -385,15 +387,15 @@ do
     pane:Refresh()
     check(slot.name.textColor[1]==neutral and selectedName().textColor[1]==neutral,
         "restricted native class colors restore readable name ink in the row and selected title")
-    colors.MAGE={r=.2,g=.6,b=.9}
+    colors.MAGE={r=.4,g=.8,b=1}
     pane:Refresh()
-    check(slot.name.textColor[1]==.2 and selectedName().textColor[1]==.2,
+    check(slot.name.textColor[1]==.4 and selectedName().textColor[1]==.4,
         "readable verified color can return on refresh without changing selection")
     assert(A.store.observeBlacklist(saved.id,{region=3,name=saved.fullName,guid=saved.guid,class="WARLOCK",
         source="Target",at=101}))
     A.refresh()
     pane:Refresh()
-    check(slot.name.textColor[1]==.6 and selectedName().textColor[1]==.6,
+    check(slot.name.textColor[1]==.8 and selectedName().textColor[1]==.8,
         "replacing saved class evidence repaints the selected title without changing its layout")
     assert(A.store.observeBlacklist(saved.id,{region=3,name=saved.fullName,guid=saved.guid,class="MAGE",
         source="Target",at=102}))
@@ -404,7 +406,7 @@ do
     end
     pane:Refresh()
     check(earlier.selected and row(unknown)==slot and slot.name.textColor[1]==neutral
-        and selectedName().textColor[1]==neutral and slot.time:GetText():match("^Unknown · "),
+        and selectedName().textColor[1]==neutral and slot.time:GetText():match(" · Unknown$"),
         "a native color returned after tab navigation cannot repaint a rebound row or title")
     e.C_ClassColor.GetClassColor=function(class) return colors[class] end
     hour:Click()
@@ -415,7 +417,7 @@ do
         return colors[class]
     end
     pane:Refresh()
-    check(removed and row(exact)==slot and slot.name.textColor[1]==.2 and selectedName().textColor[1]==.2,
+    check(removed and row(exact)==slot and slot.name.textColor[1]==.4 and selectedName().textColor[1]==.4,
         "losing the saved record during a native color read keeps the encounter's own class color in row and title")
     e.C_ClassColor.GetClassColor=function(class) return colors[class] end
     local replacement=s:add(saved.fullName,"replacement")
@@ -423,7 +425,7 @@ do
         source="Target",at=100}))
     A.refresh()
     pane:Refresh()
-    check(row(exact)==slot and slot.name.textColor[1]==.2 and selectedName().textColor[1]==.2,
+    check(row(exact)==slot and slot.name.textColor[1]==.4 and selectedName().textColor[1]==.4,
         "a newly saved matching name with a different ID and GUID cannot recolor retained history")
 end
 

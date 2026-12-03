@@ -57,6 +57,8 @@ globals:
     any: true
   RAID_CLASS_COLORS:
     any: true
+  ReloadUI:
+    any: true
   SlashCmdList:
     any: true
   TooltipDataProcessor:
@@ -85,12 +87,18 @@ globals:
     any: true
   UnitIsUnit:
     any: true
+  UnitIsVisible:
+    any: true
   UnitLevel:
     any: true
   UnitPhaseReason:
     any: true
+  WHO_TAG_EXACT:
+    any: true
   WHO_NUM_RESULTS:
     any: true
+  WhowhoAchievementDB:
+    property: full-write
   WhowhoEncounterDB:
     property: full-write
   WhowhoPreview:

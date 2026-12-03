@@ -7,6 +7,7 @@ A.encounterLedger=E
 local active, updates, aliases, db={},{},{},nil
 local hour, day, limit=3600,86400,500
 local countInterval=600
+local againGap=45*60
 local revision=0
 local read=A.nativeRead.read
 
@@ -221,6 +222,32 @@ function E.observe(id,target,mouseover,elapsed,zone,group,nameplate,roster,class
     return episodeKey(row)
 end
 
+-- Achievement fact of a stored row; prevEnd is the end of the same player's previous stored row.
+-- again is an end-to-start gap of at least againGap; the merge window (countInterval) runs start to start.
+local function factOf(row,prevEnd)
+    return {kind="encounter",region=row.region,zone=row.zone,
+        near=(row.target or row.mouseover or row.nameplate)==true,
+        guild=row.playerId>=guildBase,
+        again=prevEnd~=nil and row.startedAt-prevEnd>=againGap}
+end
+
+-- End of the same player's previous stored row (rows are newest first), and whether row is still stored.
+local function previousEnd(rows,row)
+    local found
+    for _,saved in ipairs(rows) do
+        if found then
+            if samePlayer(saved,row) then return saved.endedAt,true end
+        elseif saved==row then found=true end
+    end
+    return nil,found
+end
+
+-- Reports to the engine when present; it never throws into the ledger.
+local function report(fact)
+    local engine=P.Achievements
+    if engine then pcall(engine.report,fact) end
+end
+
 function E.stop(id,elapsed)
     local row=active[id]
     if not row then return end
@@ -252,6 +279,23 @@ function E.stop(id,elapsed)
     end
     table.sort(rows,newer)
     trim(rows,row.endedAt)
+    -- Trim can drop the row just stored; only a kept row is credited.
+    local kept=counted or row
+    local prev,found=previousEnd(rows,kept)
+    if found then report(factOf(kept,not counted and prev or nil)) end
+end
+
+-- Calls fn with the achievement fact of each stored row, oldest first. Read-only.
+function E.eachStored(region,fn)
+    local rows=db and db.regions[region]
+    if not rows then return end
+    local ends={}
+    for i=#rows,1,-1 do
+        local row=rows[i]
+        local key=groupKey(row)
+        fn(factOf(row,ends[key]))
+        ends[key]=row.endedAt
+    end
 end
 
 function E.snapshot(region,now)
@@ -360,7 +404,7 @@ local function resolvedSaved(store,region,name,guid,anyList)
 end
 
 local function observedPlayer(row,record)
-    return row.region==record.region and row.playerId==record.id and row.name==record.fullName
+    return row.region==record.region and row.playerId==record.id and A.sameName(row.name,record.fullName)
         and hasObservation(row)
 end
 

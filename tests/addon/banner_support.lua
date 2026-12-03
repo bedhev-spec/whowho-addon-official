@@ -132,7 +132,7 @@ local function guildWorld(history)
     e.UnitFactionGroup=function() return "Horde" end
     e.GetRealZoneText=function() return "Durotar" end
     e.IsControlKeyDown=function() return true end
-    e.C_ClassColor={GetClassColor=function() return {r=.2,g=.6,b=.9} end}
+    e.C_ClassColor={GetClassColor=function() return {r=.4,g=.8,b=1} end}
     local key=p.GuildBlacklistName.Key
     p.GuildBlacklist.bannerLookup=function()
         if world.unsettled then return nil,nil,true end

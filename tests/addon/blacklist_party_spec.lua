@@ -104,4 +104,71 @@ do
     check(pt.known and pt.known.B==false,"the baseline is set once every identity reads")
 end
 
+-- A Personal add has no GUID: it drops only the added member's pending join, not another member's.
+do
+    local s=party()
+    s:members()
+    s:wait(2)
+    assert(s.B.deferNewBlacklist(s:add(ally,allyGuid),s.A.store))
+    -- The roster is read, but its event has not run yet.
+    local event=s.event
+    s.event=function() end
+    s:members(ally,hostile)
+    s.event=event
+    assert(s.B.deferNewBlacklist(s:add(hostile),s.A.store))
+    s:event("GROUP_ROSTER_UPDATE")
+    s:wait(2)
+    local b=s.e.WhowhoBlacklistLiveBanner
+    check(s.sounds()==1 and b:IsShown() and b.character:GetText()==ally and b.more:GetText()=="",
+        "a GUID-less add keeps another member's join alert and drops its own")
+end
+
+-- A stale slot (member left) or a token now held by another player must not drop that member's join.
+do
+    local s=party()
+    local zedGuid,caraGuid="Player-701-00000007","Player-701-00000009"
+    local function roster(...)
+        local list={...}
+        s.e.GetNumSubgroupMembers=function() return #list end
+        for i=1,4 do s.units["party"..i]=list[i] and {name=list[i][1],guid=list[i][2],faction="Horde"} or nil end
+    end
+    local zed,ari={"Zed Mage",zedGuid},{ally,allyGuid}
+    roster()
+    s:event("GROUP_ROSTER_UPDATE")
+    s:wait(2)
+    assert(s.B.deferNewBlacklist(s:add(ally,allyGuid),s.A.store))
+    roster(zed,ari)
+    assert(s.B.deferNewBlacklist(s:add("Nowhere Man"),s.A.store))
+    roster(ari)
+    assert(s.B.deferNewBlacklist(s:add("Cara Dune"),s.A.store))
+    s:event("GROUP_ROSTER_UPDATE")
+    s:wait(2)
+    check(s.sounds()==1 and s.e.WhowhoBlacklistLiveBanner.character:GetText()==ally,
+        "a member who left does not make a GUID-less add drop another member's join")
+
+    -- A token now holding a different readable player (same name, other GUID) is not the pending member.
+    local pt=s.e.WhowhoPreview.BlacklistParty.new({absenceGrace=5})
+    local function track() pt.track(0,function() return true end) end
+    roster(ari)
+    track()
+    roster(ari,{"Cara Dune",caraGuid})
+    track()
+    check(pt.joins[caraGuid]==true,"setup: the new member has a pending join")
+    roster(ari,{"Cara Dune","Player-701-00000010"})
+    pt.forget("Cara Dune")
+    check(pt.joins[caraGuid]==true,"a token held by a different GUID keeps the pending join")
+    roster(ari,{"Cara Dune",caraGuid})
+    pt.forget("cara dune")
+    check(pt.joins[caraGuid]==nil,"the added name matches regardless of case")
+
+    -- A token whose identity is momentarily hidden may be the added member: the join is dropped.
+    local hiddenGuid="Player-701-00000011"
+    roster(ari,{"Cara Dune",hiddenGuid})
+    track()
+    check(pt.joins[hiddenGuid]==true,"setup: the member has a pending join again")
+    s.units.party2.restricted=true
+    pt.forget("Cara Dune")
+    check(pt.joins[hiddenGuid]==nil,"a hidden identity drops the pending join of an added name")
+end
+
 print(("RESULT simulated Blacklist party joins %d checks passed"):format(T.count()))

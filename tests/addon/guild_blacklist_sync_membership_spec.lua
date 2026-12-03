@@ -848,6 +848,8 @@ do
     local _,_,again=lookup("lookup only")
     check(again[1]=="fraud","the returned reason ids are detached from the store")
     check(lookup("Other Name")==nil,"an unlisted name returns nothing")
+    local classy=bus():client("Class Row",{shared={version=1,scopes={["3:101"]={["Classy Subject"]={class="MAGE",rev=1,reasonIds={"spam"}}}}}})
+    check(select(4,classy.g.bannerLookup(3)("classy subject"))=="MAGE","the banner lookup returns the row class as its fourth value")
 end
 
 check(H.forbiddenCalls==0,"the fake bus never invokes real native actions")

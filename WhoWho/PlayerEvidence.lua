@@ -176,7 +176,7 @@ local function chatEvidence(name, region, owns)
     local now = timestamp(read(GetServerTime))
     local key, item
     for candidateKey, candidate in pairs(chatCache) do
-        if candidate.name == name and freshChat(candidate, now) then
+        if A.sameName(candidate.name, name) and freshChat(candidate, now) then
             if item then return end
             key, item = candidateKey, candidate
         end
@@ -188,7 +188,7 @@ local function chatEvidence(name, region, owns)
         if chatRegion ~= region or not current or current.guid ~= item.guid or current.class ~= item.class
             or not freshChat(current, checkedAt) and current.at <= checkedAt then return false end
         for _, candidate in pairs(chatCache) do
-            if candidate ~= current and (candidate.name == name or candidate.guid == item.guid)
+            if candidate ~= current and (A.sameName(candidate.name, name) or candidate.guid == item.guid)
                 and (candidate.at > checkedAt or freshChat(candidate, checkedAt)) then return false end
         end
         return true
@@ -259,7 +259,7 @@ function evidence.refreshCaptured(observation, name, store, region, owns)
         return store and A.store == store and A.region == region and read(GetCurrentRegion) == region
             and A.store == store and A.region == region and (not owns or owns())
     end
-    if not observation or observation.name ~= name or observation.region ~= region
+    if not observation or not A.sameName(observation.name, name) or observation.region ~= region
         or observation.current or observation.validate
         or (observation.source ~= "Target" and observation.source ~= "Player menu")
         or not readable(observation.guid) or type(observation.guid) ~= "string" or observation.guid == ""

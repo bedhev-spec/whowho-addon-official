@@ -57,18 +57,32 @@ local function withKnownClass(row)
     return row
 end
 
-local function validReasons(ids)
+-- lenient (saved rows only): unknown ids from a newer build are skipped; returns the known ids in key order.
+local function validReasons(ids, lenient)
     if not plain(ids) then return false end
     for key, id in pairs(ids) do
         if not readable(key) or not readable(id) then return false end
     end
-    return A.validReasons(ids)
+    if not lenient then return A.validReasons(ids) end
+    local count, highest, seen, known = 0, 0, {}, {}
+    for key, id in pairs(ids) do
+        if type(key) ~= "number" or key < 1 or key % 1 ~= 0 or type(id) ~= "string" or seen[id] then return false end
+        seen[id], count, highest = true, count + 1, math.max(highest, key)
+        if A.reasonLabel(id) then known[#known+1]={key,id} end
+    end
+    if count == 0 or count ~= highest then return false end
+    table.sort(known,function(a,b) return a[1] < b[1] end)
+    for index, pair in ipairs(known) do known[index]=pair[2] end
+    return known
 end
 
 local function loadDetails(name, row)
     local ids, note, rev=row.reasonIds,row.note,row.noteRev
     if not readable(ids) or not readable(note) or not readable(rev) then return end
-    if ids ~= nil and not validReasons(ids) then return end
+    if ids ~= nil then
+        ids=validReasons(ids,true)
+        if not ids then return end
+    end
     if note ~= nil or rev ~= nil then
         if not D.validNote(note) or not integer(rev,MAX_REVISION) then return end
     end
@@ -225,6 +239,10 @@ local function loadStore(saved)
             local old=data.rows[identity]
             local merged=combine(old,name,clean,clean.reasonIds,clean.note,clean.noteRev)
             retainRow(data,identity,old,merged)
+            -- Keep the saved list untouched while the row is unchanged, unknown ids included.
+            if not old and data.rows[identity] == merged and row.reasonIds ~= nil then
+                data.saved[merged.name].reasonIds=row.reasonIds
+            end
         end
         scopes[key]=data
         local records
@@ -592,7 +610,7 @@ function G.bannerLookup(region)
         if entry then
             local ids={}
             for index,reason in ipairs(entry.reasonIds or {}) do ids[index]=reason end
-            return key..":"..identity, A.reasonText(entry.reasonIds," · "), ids
+            return key..":"..identity, A.reasonText(entry.reasonIds," · "), ids, entry.class
         end
     end, owns
 end
@@ -707,6 +725,7 @@ local function publishShare(current, name, class, reasons, approvedNote, first, 
             current.pushDetails[identity]={row={name=row.name,reasonIds=ids,note=note,noteRev=noteRev}}
         end
         publish(current)
+        pcall(function() P.SaveReminder.mark() end)
         schedule(current)
         notify()
     end
@@ -769,6 +788,7 @@ function G.remove(name, expectedScope)
     putRecord(current.data,identity,record)
     current.pushRemoved[identity],current.snapshotRemoved[identity]=record,nil
     publish(current)
+    pcall(function() P.SaveReminder.mark() end)
     schedule(current)
     notify()
     return "removed"

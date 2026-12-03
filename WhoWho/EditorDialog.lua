@@ -4,12 +4,7 @@ local C = P.colors
 local Name = P.CharacterName
 P.EditorDialog = {}
 local roles={"TANK","HEALER","DAMAGER"}
-local function placeLabel(parent, text, x, y, font, color)
-    local label = P.Label(parent, L(text), font, color)
-    label:SetPoint("TOPLEFT", x, y)
-    label:SetJustifyH("LEFT")
-    return label
-end
+local placeLabel=P.PlaceLabel
 local edit=P.Field
 local function noteField(parent, width, height)
     local view=CreateFrame("ScrollFrame",nil,parent)
@@ -42,29 +37,10 @@ local function choiceHelp(parent, heading, text)
     return help
 end
 
-local function paintChoice(button)
-    local active=button:IsEnabled() and button.hovered
-    button.background:SetColorTexture(unpack(C.clear))
-    button.label:SetTextColor(unpack(active and C.text or button:IsEnabled() and C.body or C.muted))
-    if button.indicator then
-        button.indicator:SetVertexColor(unpack(button.selected and C.warning or active and C.body or C.muted))
-    elseif button.box then
-        local tint=active and 1 or button:IsEnabled() and .9 or .6
-        button.box:SetVertexColor(tint,tint,tint,1)
-    end
-end
-
-local function bindChoiceFeedback(button)
-    button.paintFeedback=paintChoice
-    for _, event in ipairs({"OnEnter","OnLeave","OnHide","OnMouseDown","OnMouseUp"}) do
-        button:HookScript(event,paintChoice)
-    end
-    paintChoice(button)
-end
-
 -- Owns the draft and widgets; the shell coordinates the dialog and its selection.
 function P.EditorDialog.Create(parent, options)
     local editor={controls={}}
+    local D=16 -- room for the name hint under its label
     local controls=editor.controls
     local draft={}
     local savingGuild=false
@@ -83,7 +59,7 @@ function P.EditorDialog.Create(parent, options)
         local A=P.manual
         if not store or region~=draft.region or not Name.IsComplete(name) then return end
         local evidence=draft.addEvidence
-        if evidence and (evidence.name~=name or evidence.region~=region) then evidence=nil end
+        if evidence and (not P.manual.sameName(evidence.name,name) or evidence.region~=region) then evidence=nil end
         local saved,issue=store.find(region,name,evidence and evidence.guid)
         if issue=="conflict" then return end
         if saved and draft.formRecord then
@@ -105,7 +81,7 @@ function P.EditorDialog.Create(parent, options)
         local current=saved and currentRecord(saved)
         if not current or current.identityState~="resolved" or current.membership~=saved.membership then return end
         local blacklist=current.membership=="blacklist"
-        if blacklist or current.evidenceName==name then
+        if blacklist or P.manual.sameName(current.evidenceName,name) then
             return P.RosterModel.DisplayClass(current,blacklist),current
         end
     end
@@ -130,17 +106,34 @@ function P.EditorDialog.Create(parent, options)
         paintingName=wasPainting
         if nameColorRevision==pass then field:SetTextColor(r,g,b,a) end
     end
+    -- Cancel sits 12 px left of Save, whatever width Save has.
+    local function placeCancel()
+        controls.formCancel:ClearAllPoints(); controls.formCancel:SetPoint("BOTTOMRIGHT",-(controls.formSave:GetWidth()+36),24)
+    end
     local function clearDuplicate()
         draft.duplicateTarget=nil
-        if controls.formSave then controls.formSave.label:SetText(L("Save")); controls.formSave:SetWidth(94) end
-        if controls.formCancel then controls.formCancel:ClearAllPoints(); controls.formCancel:SetPoint("BOTTOMRIGHT",-130,24) end
+        if controls.formSave then controls.formSave.label:SetText(L("Save")); P.FitButton(controls.formSave) end
+        if controls.formCancel then placeCancel() end
     end
-    controls.form=P.CreateDialog(w,"WhowhoPreviewForm",options.backdrop); controls.form:SetSize(440,570); controls.formTitle=placeLabel(controls.form,"",24,-19,"record",C.text)
-    local actionRule=P.Rule(controls.form,24,497,24)
-    controls.formHint=placeLabel(controls.form,"Manual address book.",24,-52,"small",C.muted)
-    controls.nameLabel=placeLabel(controls.form,"Full character name (required)",24,-80,"section",C.text)
-    controls.formName=edit(controls.form,392,38); controls.formName:SetPoint("TOPLEFT",24,-104)
-    controls.formName:SetScript("OnTextChanged",function()
+    controls.form=P.CreateDialog(w,"WhowhoPreviewForm",options.backdrop); controls.form:SetSize(440,570+D); controls.formTitle=placeLabel(controls.form,"",24,-19,"record",C.text)
+    local actionRule=P.Rule(controls.form,24,497+D,24)
+    controls.actionRule=actionRule
+    controls.titleRule=P.Rule(controls.form,24,54,24) -- shown only when no hint sits under the title
+    controls.formHint=placeLabel(controls.form,"Flags this character in tooltips and alerts.",24,-52,"small",C.muted)
+    controls.nameLabel=placeLabel(controls.form,"Character name",24,-80,"section",C.text)
+    controls.nameHint=placeLabel(controls.form,"Full name as shown in game",24,-100,"small",C.muted)
+    controls.formName=edit(controls.form,392,38); controls.formName:SetPoint("TOPLEFT",24,-(104+D))
+    local stripping
+    controls.formName:SetScript("OnTextChanged",function(self,userInput)
+        if stripping then return end
+        if userInput then -- character names are letters only; prefilled text is not touched
+            local text,cursor=self:GetText(),self:GetCursorPosition()
+            if text:find("%d") then
+                local _,before=text:sub(1,cursor):gsub("%d","")
+                stripping=true; self:SetText((text:gsub("%d",""))); stripping=false
+                self:SetCursorPosition(cursor-before)
+            end
+        end
         formRevision=formRevision+1
         if draft.nameLoading then return end
         if draft.nameError then draft.nameError=false; clearDuplicate(); controls.formError:SetText("") end
@@ -148,16 +141,14 @@ function P.EditorDialog.Create(parent, options)
     end)
     local roleGroup=CreateFrame("Frame",nil,controls.form)
     roleGroup:SetSize(392,70)
-    roleGroup:SetPoint("TOPLEFT",24,-154)
+    roleGroup:SetPoint("TOPLEFT",24,-(154+D))
     controls.roleLabel=placeLabel(roleGroup,"Role",0,0,"section")
-    choiceHelp(roleGroup,controls.roleLabel,"Optional. Select again to clear.")
+    choiceHelp(roleGroup,controls.roleLabel,"optional")
     controls.roleOptions={}
     local function updateRoles()
         for role, button in pairs(controls.roleOptions) do
             local selected=draft.formRoleValue==role
-            button.selected=selected
-            button.indicator:SetTexCoord(selected and .5 or 0,selected and 1 or .5,0,1)
-            paintChoice(button)
+            P.SetChoice(button,selected)
         end
     end
     for i, role in ipairs(roles) do
@@ -170,12 +161,8 @@ function P.EditorDialog.Create(parent, options)
         button:SetPoint("TOPLEFT",(i-1)*122,-25)
         P.ButtonContent(button,26,0,"LEFT")
         P.Type(button.label,"body")
-        local indicator=button:CreateTexture(nil,"ARTWORK")
-        indicator:SetTexture(P.media.."LedgerRadio.tga")
-        indicator:SetSize(19,19)
-        indicator:SetPoint("LEFT",1,0)
-        button.indicator=indicator
-        bindChoiceFeedback(button)
+        P.Choice(button,"radio")
+        P.BindChoice(button)
         controls.roleOptions[role]=button
     end
     local reasonGroup
@@ -184,22 +171,11 @@ function P.EditorDialog.Create(parent, options)
         controls.reasonHelp:SetText(L(missing and "Select at least one reason before saving." or reasonPrompt))
         controls.reasonHelp:SetTextColor(unpack(missing and C.warning or C.muted))
     end
-    local function updateReason(button, selected)
-        button.mark:SetShown(selected)
-        button.box:SetTexture(P.media..(selected and "LedgerPrimary.tga" or "LedgerField.tga"))
-    end
-    local function styleCheckbox(button)
-        local box=CreateFrame("Frame",nil,button)
-        box:SetSize(17,17)
-        box:SetPoint("LEFT",1,0)
-        button.box=P.Material(box,"Field",{4,4,4,4})
-        button.mark=P.Glyph(box,"online",16,C.text)
-        button.mark:SetPoint("CENTER")
-    end
+    local updateReason=P.SetChoice
     do
         reasonGroup=CreateFrame("Frame",nil,controls.form)
         reasonGroup:SetSize(392,128)
-        reasonGroup:SetPoint("TOPLEFT",24,-154)
+        reasonGroup:SetPoint("TOPLEFT",24,-(154+D))
         controls.reasonLabel=placeLabel(reasonGroup,"Reasons",0,0,"section")
         controls.reasonHelp=choiceHelp(reasonGroup,controls.reasonLabel,reasonPrompt)
         controls.reasonOptions={}
@@ -215,15 +191,17 @@ function P.EditorDialog.Create(parent, options)
             button:SetPoint("TOPLEFT",((i-1)%2)*202,-25-math.floor((i-1)/2)*25)
             P.ButtonContent(button,23,1,"LEFT")
             P.Type(button.label,"small")
-            styleCheckbox(button)
-            bindChoiceFeedback(button)
+            P.Choice(button,"check")
+            P.BindChoice(button)
             controls.reasonOptions[reason.id]=button
         end
     end
-    local noteLabel=placeLabel(controls.form,"Personal note (optional)",24,-222,"section")
+    local noteLabel=placeLabel(controls.form,"Personal note",24,-(222+D),"section")
+    controls.noteLabel=noteLabel
+    choiceHelp(controls.form,noteLabel,"optional")
     controls.formCounter=P.Label(controls.form,"0 / 256","meta",C.muted)
     controls.formNote,controls.noteView=noteField(controls.form,392,196)
-    controls.formError=placeLabel(controls.form,"",24,-453,"action",C.warning); controls.formError:SetWidth(392); controls.formError:SetWordWrap(true)
+    controls.formError=placeLabel(controls.form,"",24,-(453+D),"action",C.warning); controls.formError:SetWidth(392); controls.formError:SetWordWrap(true)
     local guildChoice,guildHelp,guildNoteHelp
     local function guildContext()
         if not P.GuildBlacklist then return end
@@ -241,16 +219,16 @@ function P.EditorDialog.Create(parent, options)
         local unavailable=draft.shareGuild and note:find("%S")~=nil and not noteShareable(note)
         local helpHeight=visible and math.ceil(guildHelp:GetStringHeight()) or 0
         guildNoteHelp:ClearAllPoints()
-        guildNoteHelp:SetPoint("TOPLEFT",47,-(483+helpHeight))
+        guildNoteHelp:SetPoint("TOPLEFT",47,-(483+D+helpHeight))
         guildNoteHelp:SetShown(unavailable==true)
         local extra=visible and 34+helpHeight or 0
         if unavailable then extra=extra+math.ceil(guildNoteHelp:GetStringHeight())+4 end
-        controls.form:SetHeight(570+extra)
+        controls.form:SetHeight(570+D+extra)
         controls.formError:ClearAllPoints()
-        controls.formError:SetPoint("TOPLEFT",24,-453-extra)
+        controls.formError:SetPoint("TOPLEFT",24,-(453+D)-extra)
         actionRule:ClearAllPoints()
-        actionRule:SetPoint("TOPLEFT",24,-497-extra)
-        actionRule:SetPoint("TOPRIGHT",-24,-497-extra)
+        actionRule:SetPoint("TOPLEFT",24,-(497+D)-extra)
+        actionRule:SetPoint("TOPRIGHT",-24,-(497+D)-extra)
     end
     local function setGuildShare(scope,checked)
         if not guildChoice then return end
@@ -265,7 +243,6 @@ function P.EditorDialog.Create(parent, options)
         guildHelp:SetShown(visible)
         guildChoice:SetChecked(selected)
         updateReason(guildChoice,selected)
-        paintChoice(guildChoice)
         arrangeGuildChoice()
     end
     do
@@ -276,14 +253,15 @@ function P.EditorDialog.Create(parent, options)
             choice.label=P.Label(choice,L(caption),"small",C.body)
             choice.background=P.Paint(choice,C.clear)
             P.ButtonContent(choice,23,1,"LEFT")
-            styleCheckbox(choice)
-            P.BindButtonFeedback(choice,paintChoice)
+            P.Choice(choice,"check")
+            P.BindChoice(choice)
             return choice
         end
-        guildChoice=checkbox("Also add to Guild Blacklist",24,-453,392)
+        guildChoice=checkbox("Also add to Guild Blacklist",24,-(453+D),392)
         controls.guildShare=guildChoice
-        guildHelp=placeLabel(controls.form,"",47,-480,"small",C.muted)
-        guildNoteHelp=placeLabel(controls.form,"This note can only be saved privately.",47,-498,"small",C.muted)
+        guildHelp=placeLabel(controls.form,"",47,-(480+D),"small",C.muted)
+        guildNoteHelp=placeLabel(controls.form,"This note can only be saved privately.",47,-(498+D),"small",C.muted)
+        controls.guildHelp,controls.guildNoteHelp=guildHelp,guildNoteHelp
         for _,label in ipairs({guildHelp,guildNoteHelp}) do label:SetWidth(369); label:SetWordWrap(true) end
         guildChoice:SetScript("OnClick",function(self)
             if not self:IsVisible() or not self:IsEnabled() then return end
@@ -363,13 +341,12 @@ function P.EditorDialog.Create(parent, options)
         local complete=Name.IsComplete(name)
         local editingId=draft.formRecord and draft.formRecord.id
         for _, existing in ipairs(options.records) do if complete and existing.identityState~="unresolved"
-            and existing~=draft.formRecord and (not editingId or existing.id~=editingId) and existing.fullName==name then
+            and existing~=draft.formRecord and (not editingId or existing.id~=editingId) and P.GuildBlacklistName.Key(existing.fullName)==P.GuildBlacklistName.Key(name) then
             draft.nameError=true; draft.duplicateTarget={id=existing.id,fullName=existing.fullName,region=existing.region,guid=existing.guid}
             controls.formError:SetText(L(existing.membership=="blacklist" and "Already in Blacklist: %s" or "Already in Friends: %s",existing.fullName))
             controls.formSave.label:SetText(L("Open existing"))
-            local actionWidth=math.max(112,math.ceil(controls.formSave.label:GetUnboundedStringWidth())+16)
-            controls.formSave:SetWidth(actionWidth)
-            controls.formCancel:ClearAllPoints(); controls.formCancel:SetPoint("BOTTOMRIGHT",-(actionWidth+36),24)
+            P.FitButton(controls.formSave,112)
+            placeCancel()
             controls.formName:SetFocus(); return true
         end end
         return false
@@ -444,7 +421,7 @@ function P.EditorDialog.Create(parent, options)
             local saved, issue=options.save(original,section,name,note,role,reasons,moving,saveEvidence,ownsSave)
             if ownsSave and not ownsSave() then return end
             if not saved then controls.formError:SetText(L(issue)); return end
-            controls.form:Hide(); options.onSaved(saved,guildScope,approval,lookupClass); return
+            controls.form:Hide(); options.onSaved(saved,guildScope,approval,lookupClass,moving); return
         end
     end
     controls.formSave=P.Button(controls.form,L("Save"),94,34,function()
@@ -457,12 +434,12 @@ function P.EditorDialog.Create(parent, options)
             if not wasSavingGuild then savingGuild=false end
             error(issue,0)
         end
-    end,"Primary"); controls.formSave:SetPoint("BOTTOMRIGHT",-24,24)
+    end); controls.formSave:SetPoint("BOTTOMRIGHT",-24,24)
     controls.formName:SetScript("OnEnterPressed",function()
         if draft.formSection~="blacklist" then controls.formSave:Click() end
     end)
     controls.formCancel=P.Button(controls.form,L("Cancel"),86,34,function() controls.form:Hide() end); controls.formCancel:SetPoint("BOTTOMRIGHT",-130,24)
-    P.RoundButton(controls.formSave,true); P.RoundButton(controls.formCancel)
+    P.RoundButton(controls.formSave,true); P.RoundButton(controls.formCancel); placeCancel()
 
     local function open(record, section, query, noResults, moving, directGuildScope, name, evidence, fromPlayerMenu)
         if savingGuild then return end
@@ -478,11 +455,11 @@ function P.EditorDialog.Create(parent, options)
         roleGroup:SetShown(not blacklist)
         updateRoles()
         local hasReasons=blacklist
-        local noteY=hasReasons and -290 or -222
-        noteLabel:SetText(L(directGuildScope and "Shared note (optional)" or "Personal note (optional)"))
+        local noteY=-(D+(hasReasons and 290 or 222))
+        noteLabel:SetText(L(directGuildScope and "Shared note" or "Personal note"))
         noteLabel:ClearAllPoints(); noteLabel:SetPoint("TOPLEFT",24,noteY)
         controls.formCounter:ClearAllPoints(); controls.formCounter:SetPoint("TOPRIGHT",-24,noteY-3)
-        controls.noteView:ClearAllPoints(); controls.noteView:SetPoint("TOPLEFT",24,hasReasons and -316 or -250)
+        controls.noteView:ClearAllPoints(); controls.noteView:SetPoint("TOPLEFT",24,-(D+(hasReasons and 316 or 250)))
         controls.noteView:SetHeight(hasReasons and 130 or 196)
         do
             reasonGroup:SetShown(blacklist)
@@ -495,15 +472,15 @@ function P.EditorDialog.Create(parent, options)
             end
             updateReasonHelp(false)
             local editable=not record or record.identityState=="unresolved"
-            controls.nameLabel:SetText(L(blacklist and "Full character name (required)" or "Character name (required)"))
             if not editable then controls.formName:ClearFocus() end
             P.SetFieldEnabled(controls.formName,editable)
             local hint="Name is fixed for this saved character."
             if moving then hint="Choose reasons to move this friend to Blacklist."
             elseif blacklist and record and not P.manual.validReasons(record.reasonIds) then
                 hint="Select reasons to replace missing or unrecognized values."
-            elseif editable then hint=blacklist and "Manual address book." or "One name part saves an unresolved draft." end
-            controls.formHint:SetText(L(hint))
+            elseif editable then hint=blacklist and "Flags this character in tooltips and alerts." or "" end
+            controls.formHint:SetText(hint=="" and "" or L(hint))
+            controls.titleRule:SetShown(hint=="")
         end
         draft.noteLoading=true
         controls.formTitle:SetText(L(directGuildScope and "Add Guild Blacklist entry" or moving and "Move to Blacklist" or (section=="blacklist" and (record and "Edit entry" or "Add entry") or (record and "Edit friend" or "Add friend"))))
@@ -511,7 +488,7 @@ function P.EditorDialog.Create(parent, options)
         if not record and noResults then
             local full=Name.NormalizeManual(query)
             if full then
-                local exists=false; for _, existing in ipairs(options.records) do if existing.fullName==full then exists=true; break end end
+                local exists=false; for _, existing in ipairs(options.records) do if P.GuildBlacklistName.Key(existing.fullName)==P.GuildBlacklistName.Key(full) then exists=true; break end end
                 if not exists then candidate=full end
             end
         end

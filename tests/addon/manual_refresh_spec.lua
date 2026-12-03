@@ -1,5 +1,14 @@
 -- Simulated manual TOC only; no native capability is established.
 local root=arg[1] or "."; local H=dofile(root.."/tests/addon/harness.lua")
+-- Only the first-run achievement banner may use timers (3 s hold, 30 s gap or 0.5 s poll); anything else is recorded and fails the spec.
+local badTimers={}
+local function bannerTimers(old)
+    -- Keep the harness poison for every other member (After, NewTicker).
+    return setmetatable({NewTimer=function(delay)
+        if delay~=8 and delay~=.5 and delay~=30 and delay~=120 and delay~=10 then badTimers[#badTimers+1]=delay; error("unexpected timer "..tostring(delay)) end
+        return {Cancel=function() end}
+    end}, getmetatable(old))
+end
 local function seed(count)
     local p,s=H.fresh(root,nil,nil,{region=3,time=100}); s:event("ADDON_LOADED","WhoWho")
     local ids={}
@@ -14,6 +23,7 @@ local function setup(db,clock,prefs)
     local p,s,e=H.fresh(root,prefs,nil,config)
     local t={group=0,guild=0,members=0,recent=0,order={},rows={},allies={},units={}}
     e.InCombatLockdown=function() return false end
+    e.C_Timer=bannerTimers(e.C_Timer)
     e.C_Secrets={ShouldUnitIdentityBeSecret=function() return false end}
     e.IsInRaid=function() return false end
     e.GetNumSubgroupMembers=function() t.group=t.group+1; if t.group==1 then t.order[#t.order+1]="group" end; return t.unitCount or 0 end
@@ -62,10 +72,10 @@ t.units.party1={name="Person1 North",guid="g1",online=true}; t.unitCount=1
 t.rows={guild("Person1 North","g1",false),guild("Person2 North","g2",false)}
 t.allies={ally("Person1 North","g1",false),ally("Person2 North","g2",true),ally("Person3 North","g3",true)}
 p.Toggle(); assert(p.Shell.refreshNow and p.Shell.refreshStatus)
-assert(p.Shell.refreshNow.label:GetText()=="Refresh rosters")
-assert(p.Shell.refreshNow.label:GetStringWidth()+p.Shell.refreshNow.icon:GetWidth()+7<=p.Shell.refreshNow:GetWidth())
+assert(p.Shell.refreshNow.label:GetText()=="" and not p.Shell.refreshNow.label:IsShown())
+assert(p.Shell.refreshNow:GetWidth()==32 and p.Shell.refreshNow:GetHeight()==32)
 s:fire(p.Shell.refreshNow,"OnEnter")
-assert(e.GameTooltip:GetText()=="Checks your group, guild, and Recent Allies. Check status can also try Who for an eligible Friend.")
+assert(e.GameTooltip:GetText()=="Refresh rosters\nChecks your group, guild, and Recent Allies. Check status can also try Who for an eligible Friend.")
 s:fire(p.Shell.refreshNow,"OnLeave"); assert(not e.GameTooltip:IsShown())
 p.Shell.refreshNow:Click()
 assert(t.group>=1 and t.group<=3 and t.guild==1 and t.recent==1 and table.concat(t.order,",")=="group,guild,recent")
@@ -154,17 +164,26 @@ assert(qs.forbiddenCalls==0)
 -- Visible countdown updates from persisted server time, and stops offscreen.
 local timed=seed(1); local v,vs,ve,vt,vc=setup(timed)
 v.Toggle(); local button=v.Shell.refreshNow
-button:Click(); assert(button.label:GetText()=="Refresh in 30s" and not button:IsEnabled())
+local function tip() return ve.GameTooltip:GetText():match("[^\n]*$") end
+local helpLine="Checks your group, guild, and Recent Allies. Check status can also try Who for an eligible Friend."
+vs:fire(button,"OnEnter"); assert(ve.GameTooltip:GetText()=="Refresh rosters\n"..helpLine and button:IsEnabled())
+vs:fire(button,"OnLeave")
+button:Click(); assert(not button:IsEnabled() and button.label:GetText()=="" and button:GetWidth()==32)
+vs:fire(button,"OnEnter"); assert(tip()=="Ready in 30 s")
 assert(button:GetScript("OnUpdate"))
 v.Shell.nav.settings:Click(); assert(not button:GetScript("OnUpdate"))
 vc.time=110; v.Shell.nav.friend:Click()
-assert(button.label:GetText()=="Refresh in 20s" and button:GetScript("OnUpdate"))
+assert(button:GetScript("OnUpdate"))
+vs:fire(button,"OnEnter"); assert(tip()=="Ready in 20 s")
+-- The shown tooltip follows the countdown without a new hover.
+vc.time=111; vs:fire(button,"OnUpdate",.25); assert(ve.GameTooltip:IsShown() and tip()=="Ready in 19 s")
+vs:fire(button,"OnLeave")
 v.Shell.window:Hide(); assert(not button:GetScript("OnUpdate"))
 vc.time=129; v.Shell.Open()
-assert(button.label:GetText()=="Refresh in 1s" and not button:IsEnabled())
-vs:fire(button,"OnUpdate",.25); assert(button.label:GetText()=="Refresh in 1s")
+vs:fire(button,"OnEnter"); assert(tip()=="Ready in 1 s" and not button:IsEnabled())
 vc.time=130; vs:fire(button,"OnUpdate",.25)
-assert(button.label:GetText()=="Refresh rosters" and button:IsEnabled() and not button:GetScript("OnUpdate"))
+assert(ve.GameTooltip:GetText()=="Refresh rosters\n"..helpLine and button:IsEnabled() and not button:GetScript("OnUpdate"))
+vs:fire(button,"OnLeave")
 assert(ve.WhowhoPreviewDB.refreshReadyAt==130 and vs.forbiddenCalls==0)
 -- A corrupt or rolled-back future deadline is rebased once and survives reconnect.
 local skew=seed(1); local skewed,skews,skewenv=setup(skew,1000,{refreshReadyAt=90000})
@@ -412,6 +431,81 @@ do
     assert(reentered and sawRetired and row(app,ids[1]).presenceReport.online==false)
     assert(sim.forbiddenCalls==0)
 end
+-- Lowercase-typed Friends match the capitalized Guild and Recent Allies rows through every step of a Guild absence.
+do
+    local initial, ids=seed(2)
+    for _,id in ipairs(ids) do local r=initial.regions[3][id]; r.fullName=r.fullName:lower() end
+    local app, sim, env, data, clock=setup(initial)
+    local A=app.manual
+    local function check(i) return A.targetCheck.check(A.store.get(ids[i or 1])) end
+    env.UnitIsPlayer=function() return false end
+    data.rows={guild("Person1 North","g1",true)}
+    check()
+    assert(row(app,ids[1]).presenceReport.source=="Guild" and row(app,ids[1]).presenceReport.online==true,"the Guild check matches across case")
+    data.allies={ally("Person2 North","g2",false)}
+    A.batchRefresh.run()
+    local prior=A.relogRefresh.reports[ids[1]].manual
+    assert(prior.source=="Guild" and prior.online==true and row(app,ids[2]).presenceReport.source=="Recent Allies","the batch matches across case")
+    clock.time=101
+    data.rows={}
+    check()
+    assert(A.relogRefresh.reports[ids[1]].manual==prior and row(app,ids[1]).presenceReport.absent,"a missing Guild row keeps the prior report")
+    data.rows={guild("Other North","other",true)}
+    assert(check():find("no longer lists",1,true))
+    assert(A.store.get(ids[1]).lastKnown.sources.guild.absentAt==101,"the Guild absence is saved across case")
+    -- A newer batch report is valid for the lowercase record, and a second absence retires it.
+    data.rows={guild("Person1 North","g1",false)}
+    assert(A.relogRefresh.manual(function() return true end)==2)
+    assert(row(app,ids[1]).presenceReport.online==false,"a newer batch report matches across case")
+    data.rows={guild("Other North","other",true)}
+    assert(check():find("no longer lists",1,true))
+    assert(row(app,ids[1]).presenceReport and row(app,ids[1]).presenceReport.absent,"the batch report retires across case")
+    env.C_RecentAllies.GetRecentAllyByFullName=function() return ally("Person2 North","g2",true) end
+    clock.time=102
+    check(2)
+    assert(row(app,ids[2]).presenceReport and row(app,ids[2]).presenceReport.source=="Recent Allies" and row(app,ids[2]).presenceReport.online==true,
+        "the Recent Allies lookup matches across case")
+    assert(sim.forbiddenCalls==0 and A.store.get(ids[1]).fullName=="person1 north")
+end
+-- A lowercase-typed Friend listed twice under one GUID is listed, not absent.
+do
+    local initial, ids=seed(1)
+    initial.regions[3][ids[1]].fullName="person1 North"
+    local app, _, env, data, clock=setup(initial)
+    local A=app.manual
+    env.UnitIsPlayer=function() return false end
+    data.rows={guild("Person1 North","g1",true),guild("Person1 North","g1",true)}
+    clock.time=101
+    A.relogRefresh.manual(function() return true end)
+    assert(not A.relogRefresh.absent[ids[1]],"a duplicate Guild listing matches across case")
+end
+-- A mixed-case Friend listed by two group units under one GUID is listed, not absent.
+do
+    local initial, ids=seed(1)
+    initial.regions[3][ids[1]].fullName="PERSON1 north"
+    local app, _, env, data, clock=setup(initial)
+    local A=app.manual
+    env.UnitIsPlayer=function() return false end
+    data.units.party1={name="Person1 North",guid="g1",online=true}
+    data.units.party2={name="Person1 North",guid="g1",online=true}
+    data.unitCount=2
+    data.rows={}
+    clock.time=101
+    A.relogRefresh.manual(function() return true end)
+    assert(not A.relogRefresh.absent[ids[1]],"a duplicate group listing matches across case")
+end
+-- A login Recent Allies attempt matches a lowercase-typed Friend by its saved hint.
+do
+    local initial, ids=seed(1)
+    initial.regions[3][ids[1]].fullName="person1 north"
+    local app, _, _, data=setup(initial)
+    local A=app.manual
+    assert(A.store.observe(ids[1],3,"Person1 North","g1","Recent Allies",99,nil,nil,true))
+    data.allies={ally("Person1 North","g1",true)}
+    local done,changed=A.relogRefresh.attempt("Recent Allies",function() return true end)
+    assert(done and changed and row(app,ids[1]).presenceReport and row(app,ids[1]).presenceReport.source=="Recent Allies",
+        "the login attempt matches across case")
+end
 -- Permanent deletion releases every session source before rebuilding the surviving records.
 do
     local initial, ids=seed(2)
@@ -618,4 +712,5 @@ do
     assert(item().presence=="Seen" and not item().presenceReport, "the same second cannot be ordered")
 end
 end)()
+assert(#badTimers==0,"no timer outside the achievement banner")
 print("RESULT manual-refresh simulated passed; no client capability established")

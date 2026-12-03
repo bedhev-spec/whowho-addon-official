@@ -18,7 +18,7 @@ local function fresh(preferences,viewport,locale)
     e.InCombatLockdown=function() return false end
     e.UnitFactionGroup=function() return "Alliance" end
     e.C_ClassColor={GetClassColor=function(token)
-        if token=="MAGE" then return {r=.2,g=.6,b=.9} end
+        if token=="MAGE" then return {r=.4,g=.8,b=1} end
     end}
     local menu
     e.Menu={ModifyMenu=function(tag,handler) if tag=="MENU_UNIT_PLAYER" then menu=handler end end}
@@ -293,7 +293,7 @@ do
     assert(noRole:IsVisible() and noRole:GetWidth()-28>=math.ceil(noRole.label:GetUnboundedStringWidth()),
         "the first popup opening also sizes its visible localized options")
     noRole:Click()
-    assert(S.facetLinks.roleFilter.label:GetText()==p.L("No role"))
+    assert(S.facetLinks.roleFilter.label:GetText()==p.L("%s: %s",p.L("Role"),p.L("No role")))
     checkStrip()
     S.nav.settings:Click()
     S.nav.friend:Click()
@@ -303,7 +303,7 @@ do
     p.SetScale(1)
     S.Toggle()
     checkStrip()
-    assert(S.facetLinks.roleFilter.label:GetText()==p.L("No role"))
+    assert(S.facetLinks.roleFilter.label:GetText()==p.L("%s: %s",p.L("Role"),p.L("No role")))
     S.nav.blacklist:Click()
     S.facetLinks.classFilter:Click()
     S.filterChoices.classFilter.WARLOCK:Click()
@@ -312,7 +312,7 @@ do
     p.SetScale(1)
     S.Toggle()
     checkStrip({"classFilter"})
-    assert(S.facetLinks.classFilter.label:GetText()==p.L("Warlock"))
+    assert(S.facetLinks.classFilter.label:GetText()==p.L("%s: %s",p.L("Class"),p.L("Warlock")))
 end
 
 do
@@ -352,24 +352,24 @@ do
         if node.parent==S.copyDialog and node.kind=="Button" and node.label and node.label:GetText()==p.L("Close") then copyClose=node end
     end
     assert(copyClose and copyClose.rounded=="quiet" and not copyClose.skin:IsShown(),
-        "Copy uses the same capsule action as the editor")
+        "Copy uses the same flat action as the editor")
     S.copyDialog:Hide()
     S.rows[1].deleteButton:Click()
     checkModal(S.deleteDialog)
     assert(S.editor.controls.formSave.rounded=="primary" and S.editor.controls.formCancel.rounded=="quiet"
         and S.deleteConfirm.rounded=="primary" and S.deleteCancel.rounded=="quiet"
         and not S.deleteConfirm.skin:IsShown() and not S.deleteCancel.skin:IsShown(),
-        "all modal actions share the capsule style")
+        "all modal actions share the flat style")
     for _,palette in ipairs(p.interfaceColors) do
         p.SetInterfaceColor(palette.id)
         s:fire(S.deleteConfirm,"OnEnter")
-        assert(S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.dangerHover[1]
+        assert(S.deleteConfirm.flatFill.vertexColor[1]==p.colors.dangerHover[1]
             and S.deleteConfirm.label.textColor[1]==p.colors.text[1],
             "Delete keeps its destructive color and readable text in every palette")
         s:fire(S.deleteConfirm,"OnMouseDown","LeftButton")
-        assert(S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.dangerPressed[1])
+        assert(S.deleteConfirm.flatFill.vertexColor[1]==p.colors.dangerPressed[1])
         s:fire(S.deleteConfirm,"OnMouseUp","LeftButton"); s:fire(S.deleteConfirm,"OnLeave")
-        assert(S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.danger[1])
+        assert(S.deleteConfirm.flatFill.vertexColor[1]==p.colors.danger[1])
     end
     S.deleteCancel:Click()
     assert(not S.scrim:IsShown())
@@ -405,9 +405,9 @@ do
     S.nav.guildBlacklist:Click()
     local pane=S.list
     checkHeader(S)
-    assert(S.addButton.skin:IsShown()==false and #S.addButton.roundFill==3)
-    assert(S.addButton.roundFill[1]:GetWidth()==S.addButton:GetHeight()/2)
-    assert(#S.refreshButton.roundFill==3 and #S.refreshButton.roundEdge==3)
+    assert(S.addButton.skin:IsShown()==false and S.addButton.flatFill)
+    assert(S.addButton:GetHeight()==32)
+    assert(S.refreshButton.flatFill and #S.refreshButton.flatEdge==1)
     assert(pane:IsVisible() and S.details:IsVisible() and not S.searchBox:HasFocus() and not S.selected)
     assert(not S.filterToggle:IsVisible() and not S.editButton:IsVisible() and not S.moveButton:IsVisible())
     assert(visibleText(pane,"Guild Blacklist") and visibleText(pane,"No shared entries from your guild yet."))
@@ -445,7 +445,7 @@ do
     S.RefreshGuildBlacklist()
     assert(pane.children and visibleText(pane,"Bad||r Style"))
     local guildRow=assert(visibleText(pane,"Élodie Brisevent")):GetParent()
-    assert(guildRow.name.textColor[1]==.2 and visibleText(pane,"Lune Pâle").textColor[1]==p.colors.text[1])
+    assert(guildRow.name.textColor[1]==.4 and visibleText(pane,"Lune Pâle").textColor[1]==p.colors.text[1])
     assert(not guildRow.copyButton:IsVisible() and not guildRow.inviteButton:IsVisible()
         and guildRow.deleteButton:IsVisible() and guildRow.deleteButton:IsEnabled()
         and not guildRow.favoriteButton:IsVisible())
@@ -458,7 +458,13 @@ do
     assert(visibleText(details,"Mage") and not S.detail.affiliation:IsVisible() and not S.detail.observation:IsVisible())
     assert(not S.checkStatus:IsVisible() and not S.editButton:IsVisible() and not S.moveButton:IsVisible())
     local noteLabel=assert(visibleText(details,(note:gsub("|","||"))))
-    assert(visibleText(details,"Shared reasons") and visibleText(details,"Spam / advertising, Other"))
+    assert(visibleText(details,"Shared reasons") and not S.detail.reasonView:IsShown())
+    local chips={}
+    for _,child in ipairs(details.children) do
+        if type(child.text)=="table" and child:IsShown() and child:GetHeight()==20 then chips[#chips+1]=child.text:GetText() end
+    end
+    table.sort(chips)
+    assert(#chips==2 and chips[1]=="Other" and chips[2]=="Spam / advertising","guild reasons render as chips")
     assert(visibleText(details,"Shared note") and not visibleText(details,"Personal note"))
     local noteView=noteLabel:GetParent():GetParent()
     for _=1,20 do s:fire(noteView,"OnMouseWheel",-1) end
@@ -498,12 +504,12 @@ do
     visibleText(pane,"Lune Pâle"):GetParent():Click()
     assert(visibleText(details,"Class unknown") and visibleText(details,"No shared reasons.")
         and visibleText(details,"No shared note."),"old name/class rows remain readable")
-    search:SetText("%"); assert(visibleText(pane,"No matching records") and not visibleText(pane,"Élodie Brisevent"))
+    search:SetText("%"); assert(visibleText(pane,"No entries match") and not visibleText(pane,"Élodie Brisevent"))
     assert(not S.selected and noteLabel:GetText()=="","a removed search result clears details")
     search:SetText("é")
     assert(visibleText(pane,"Élodie Brisevent") and not visibleText(pane,"Lune Pâle"),
         "guild search folds case and preserves accents")
-    search:SetText("elo"); assert(visibleText(pane,"No matching records"),"unaccented search remains distinct")
+    search:SetText("elo"); assert(visibleText(pane,"No entries match"),"unaccented search remains distinct")
     search:SetText("Élo"); assert(visibleText(pane,"Élodie Brisevent") and not visibleText(pane,"Lune Pâle"))
     assert(S.searchClear:IsVisible())
     S.searchClear:Click(); assert(visibleText(pane,"Lune Pâle") and not S.searchClear:IsVisible())
@@ -543,10 +549,10 @@ do
     for i=25,1,-1 do state.entries[#state.entries+1]={name=string.format("Target%02d Stone",i)} end
     S.RefreshGuildBlacklist()
     local visible=S.visibleRows
-    assert(visibleText(pane,"Target01 Stone") and visibleText(pane,("1–%d of 25"):format(visible)))
+    assert(visibleText(pane,"Target01 Stone") and visibleText(pane,("1 of %d"):format(math.ceil(25/visible))))
     local count=#s.nodes
     s:fire(pane,"OnMouseWheel",-1)
-    assert(visibleText(pane,("2–%d of 25"):format(visible+1)) and visibleText(pane,"Target02 Stone"))
+    assert(visibleText(pane,("1 of %d"):format(math.ceil(25/visible))) and visibleText(pane,"Target02 Stone"))
     for _=1,30 do s:fire(pane,"OnMouseWheel",-1) end
     assert(visibleText(pane,"Target25 Stone") and S.offset==25-visible and #s.nodes==count)
     S.sortButton:Click()
@@ -758,7 +764,10 @@ do
     S.moveButton:Click()
     assert(c.form:IsVisible() and c.guildShare:GetChecked())
     c.reasonOptions.other:Click(); c.formSave:Click()
-    assert(S.section=="blacklist" and S.selected.fullName=="Former Friend" and #state.attempts==3)
+    assert(S.section=="friend" and not (S.selected and S.selected.fullName=="Former Friend") and #state.attempts==3)
+    S.nav.blacklist:Click()
+    for _,record in ipairs(S.filtered) do if record.fullName=="Former Friend" then S.Select(record) end end
+    assert(S.section=="blacklist" and S.selected.fullName=="Former Friend")
     assert(state.attempts[3].scope=="guild-c")
 
     S.addButton:Click()
@@ -876,7 +885,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         S.RefreshGuildBlacklist()
         assert(visibleText(S.list,prefix.."—") and geometry()==baseline)
         S.searchBox:SetText("no matching character")
-        assert(visibleText(S.list,p.L("No matching records")) and geometry()==baseline)
+        assert(visibleText(S.list,p.L("No entries match")) and geometry()==baseline)
         S.searchBox:SetText("")
         assert(visibleText(S.list,"Lune Pâle") and geometry()==baseline)
         assert(top(S.searchBox)>top(S.guildPeers)+S.guildPeers:GetStringHeight())
@@ -901,14 +910,14 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local details=S.details
     assert(details:IsVisible() and not pane:IsVisible() and details:GetWidth()==pane:GetWidth())
     assert(S.backButton:IsVisible() and S.backButton.label:GetText()==p.L("Back to list"))
-    assert(visibleText(details,p.L("Shared reasons")) and visibleText(details,p.L("Repeated camping")))
+    assert(visibleText(details,p.L("Shared reasons")) and visibleText(details,p.L("Repeated camping")) and S.detail.reasonLabels[1]==p.L("Repeated camping"))
     assert(visibleText(details,p.L("Shared note")) and visibleText(details,state.entries[1].note))
     S.backButton:Click()
     assert(not details:IsVisible() and pane:IsVisible() and S.rows[1].selected)
     button(pane,p.L("Add entry")):Click()
     local c=S.editor.controls
     assert(c.formTitle:GetUnboundedStringWidth()<c.form:GetWidth()-48)
-    assert(visibleText(c.form,p.L("Shared note (optional)")) and not c.guildShare:GetChecked())
+    assert(visibleText(c.form,p.L("Shared note")) and visibleText(c.form,p.L("optional")) and not c.guildShare:GetChecked())
     c.formCancel:Click()
     S.nav.settings:Click(); S.settingsTabs.general:Click()
     assert(top(S.guildBlacklistDefault)+S.guildBlacklistDefault:GetHeight()<top(S.muteBlacklistWhispers))
@@ -1026,8 +1035,9 @@ do
     local footer,pulls=S.footer:GetText(),state.pulls
     delete:Click()
     assert(S.deleteDialog:IsShown() and #state.removes==0,"guild deletion is confirmed even with the skip setting")
-    assert(S.deleteHeading:GetText()=="Delete for the whole guild?" and S.deleteMessage:GetText()=="Alpha||r Stone")
-    assert(S.deleteMessage.textColor[1]==.2 and state.pulls==pulls+1)
+    assert(S.deleteHeading:GetText():find("Alpha||r Stone|r?",1,true))
+    assert(S.deleteMessage:GetText()=="Removed for the whole guild." and S.deleteConfirm.label:GetText()=="Delete")
+    assert(S.deleteHeading:GetText():find("|cff66",1,true) and state.pulls==pulls+1)
     S.deleteCancel:Click()
     assert(not S.deleteDialog:IsShown() and #state.removes==0 and #state.entries==3)
 
@@ -1113,7 +1123,7 @@ do
         S.RefreshGuildBlacklist()
     end
     delete:Click()
-    assert(row.record.fullName=="Aaron Stone" and S.deleteMessage:GetText()=="Alpha||r Stone")
+    assert(row.record.fullName=="Aaron Stone" and S.deleteHeading:GetText():find("Alpha||r Stone",1,true))
     S.deleteConfirm:Click()
     assert(state.removes[1].name=="Alpha|r Stone" and state.entries[1].name=="Aaron Stone" and #state.entries==3)
 
@@ -1178,13 +1188,8 @@ do
     S.RefreshGuildBlacklist()
     unblocked("leaving the guild closes the dialog")
 
-    local close
-    for _,child in ipairs(S.deleteDialog.children) do
-        if child.kind=="Button" and child~=S.deleteConfirm and child~=S.deleteCancel then close=child end
-    end
     local exits={
         cancel=function() S.deleteCancel:Click() end,
-        close=function() close:Click() end,
         window=function() S.window:Hide() end,
     }
     local conditions={
@@ -1235,19 +1240,19 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local p,s,e,S,state=fresh(nil,nil,locale)
     S.nav.settings:Click(); S.settingsTabs.general:Click()
     local skip=S.skipDeleteConfirmation
-    assert(visibleText(skip,french and "S'applique aux amis et à la liste noire personnelle."
-        or "Applies to Friends and Personal Blacklist."))
+    -- The guild note is part of the help text, not a tooltip.
+    assert(visibleText(skip,french and "S’applique aux amis et à la liste noire personnelle. La suppression dans la liste noire de guilde est toujours confirmée."
+        or "Applies to Friends and Personal Blacklist. Guild Blacklist deletion is always confirmed."))
     s:fire(skip,"OnEnter")
-    assert(e.GameTooltip:IsShown() and e.GameTooltip:GetText()==(french
-        and "La suppression dans la liste noire de guilde est toujours confirmée."
-        or "Guild Blacklist deletion is always confirmed."))
-    s:fire(skip,"OnLeave")
     assert(not e.GameTooltip:IsShown())
+    s:fire(skip,"OnLeave")
 
     state.entries={{name="Lune Stone"}}
     S.nav.guildBlacklist:Click()
     S.rows[1].deleteButton:Click()
-    assert(S.deleteHeading:GetText()==(french and "Supprimer pour toute la guilde ?" or "Delete for the whole guild?"))
+    assert(S.deleteHeading:GetText():find(french and "Lune Stone|r\194\160?" or "Lune Stone|r?",1,true))
+    assert(S.deleteConfirm.label:GetText()==(french and "Supprimer" or "Delete"))
+    assert(S.deleteMessage:GetText()==(french and "Retiré pour toute la guilde." or "Removed for the whole guild."))
     S.deleteCancel:Click()
 
     state.result="deleted"

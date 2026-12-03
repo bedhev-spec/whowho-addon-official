@@ -78,12 +78,20 @@ assert(not show({guid="g2"})) -- a different tooltip cannot borrow mouseover ide
 assert(not show({guid=guid}, {}))
 assert(not show({guid=guid}, tooltip, false))
 assert(not show({guid=s.secret}))
+do -- A lowercase-typed Friend still gets the badge for the capitalized world name.
+    local oldName, oldGuid, reads = name, guid, nameReads
+    add("case west", "friend", true, "g7"); name, guid = "Case West", "g7"
+    expect("Friend", p.colors.online)
+    name, guid, nameReads = oldName, oldGuid, reads
+end
 assert(not show(s.secret))
 assert(not show({})) -- primary data without a unit identity
 name, guid = "Alden Vale", "g2"
 expect("Blacklisted · Griefing", p.colors.deleteGlyph)
+assert(store.edit(blacklisted.id, {reasonIds={"ninja_looting", "griefing"}}, 100))
+expect("Blacklisted · Ninja looting · Griefing", p.colors.deleteGlyph)
 assert(store.edit(blacklisted.id, {reasonIds={"ninja_looting", "griefing", "other"}}, 100))
-expect("Blacklisted · Ninja looting (+2)", p.colors.deleteGlyph)
+expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph)
 local find = store.find
 store.find = function(...)
     local record = find(...)
@@ -131,32 +139,118 @@ assert(store.move(friend.id, "blacklist", 100, {"griefing"}))
 expect("Blacklisted · Griefing", p.colors.deleteGlyph)
 assert(store.delete(friend.id, 3, name, guid))
 assert(not show({guid=guid}))
+-- Guild Blacklist: labels players with no Friend or Personal record
+local G = p.GuildBlacklist
+local bannerLookup = G.bannerLookup
+-- guildState mirrors the real lookup: "ready" closure, "unknown" (nil,nil,true), "none" (nil); flipAt turns it unknown on that call.
+local guildState, calls, flipAt = "ready", 0, nil
+local function fakeLookup(region)
+    calls = calls + 1
+    if flipAt and calls >= flipAt then guildState = "unknown" end
+    if region ~= 3 then return end
+    if guildState == "unknown" then return nil, nil, true end
+    if guildState == "none" then return end
+    return function(who)
+        if who == "Guild Only" then return "k:guildonly", "Ninja looting", {"ninja_looting"} end
+        if who == "Alden Vale" then return "k:alden", "Spam", {"spam"} end
+        if who == "Guild Two" then return "k:guildtwo", "Ninja looting", {"ninja_looting"} end
+    end
+end
+G.bannerLookup = fakeLookup
+name, guid = "Guild Only", "gg"
+expect("Blacklisted · Ninja looting", p.colors.deleteGlyph)
+guildState = "unknown"
+assert(not show({guid=guid}), "no label while guild membership is unsettled")
+guildState = "ready"
+name, guid = "Nobody Known", "g5"
+assert(not show({guid=guid}), "a settled guild list does not label players it does not list")
+name, guid = "Alden Vale", "different"
+assert(not show({guid=guid}), "a conflicting identity gets no Guild fallback")
+name, guid = "Guild Only", "gg"
+calls, flipAt = 0, 2
+assert(not show({guid=guid}), "a Guild row lost before AddLine adds no line")
+calls, flipAt, guildState = 0, nil, "ready"
+name, guid = "Alden Vale", "g2"
+expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph) -- Personal record wins over Guild
+local friendRow = add("Guild Only", "friend", true, "gg")
+name, guid = "Guild Only", "gg"
+expect("Friend", p.colors.online)
+assert(store.delete(friendRow.id, 3, name, guid))
+preference.setEnabled(false)
+assert(not show({guid=guid}), "toggle off hides the Guild label")
+preference.setEnabled(true)
+G.bannerLookup = bannerLookup
 name, guid = "Alden Vale", "g2"
 local addLine = tooltip.AddLine
 tooltip.AddLine = function() error("unavailable") end
 assert(not show({guid=guid}))
 tooltip.AddLine = addLine
-expect("Blacklisted · Ninja looting (+2)", p.colors.deleteGlyph)
-local reads = 0
-e.UnitGUID = function()
-    reads = reads + 1
-    return reads == 3 and "replaced" or guid
+expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph)
+do -- unit frame hover: tooltip built for "target" while "mouseover" is absent or stale
+    local units = {}
+    local exists, getName, getGuid = e.UnitExists, e.GetUnitName, e.UnitGUID
+    e.UnitExists = function(t) return units[t] ~= nil end
+    local tokenNameReads = {}
+    e.GetUnitName = function(t) tokenNameReads[t] = (tokenNameReads[t] or 0) + 1; return units[t] and units[t][1] end
+    e.UnitGUID = function(t) return units[t] and units[t][2] end
+    local alden, other, friendUnit = {"Alden Vale", "g2"}, {"Far North", "g9"}, {"Kind Soul", "g5"}
+    local function blacklistShown() local l = show({guid="g2"}); return l and l[1] == "Blacklisted · Ninja looting · Griefing · +1" end
+    units = {target=alden}
+    assert(blacklistShown(), "portrait first hover: mouseover absent, target matches")
+    assert(#lines == 1)
+    units = {mouseover=alden, target=alden}
+    assert(blacklistShown() and #lines == 1, "health bar hover")
+    tokenNameReads = {}
+    units = {mouseover=other, target=alden}
+    assert(blacklistShown(), "stale mouseover on another player, target matches")
+    assert(not tokenNameReads.mouseover, "different readable GUID is rejected before the identity read")
+    tokenNameReads = {}
+    units = {mouseover={"Some Creature", "Creature-0-1-2-3-4-5"}, target=alden}
+    assert(blacklistShown() and not tokenNameReads.mouseover, "non-player GUID is rejected before the identity read")
+    units = {mouseover=alden}
+    assert(blacklistShown(), "plain mouseover")
+    units = {mouseover=alden, target=other}
+    assert(blacklistShown(), "order independence")
+    units = {mouseover=other, target=other}
+    assert(not show({guid="g2"}), "tooltip guid matches neither unit")
+    add("Kind Soul", "friend", true, "g5")
+    units = {target=friendUnit}
+    local friendLine = show({guid="g5"})
+    assert(friendLine and friendLine[1] == "Friend")
+    units = {target={"Stranger Nobody", "g77"}}
+    assert(not show({guid="g77"}), "non-saved player unaffected")
+    assert(not show({guid="g2"}), "no styling leak to the next tooltip")
+    units = {target=alden}
+    combat = true; assert(not show({guid="g2"})); combat = false
+    units = {target={"Alden Vale", s.secret}}
+    assert(not show({guid="g2"}), "secret target GUID gives no styling")
+    units = {target=alden}
+    safe = false; assert(not show({guid="g2"}), "unsafe target identity gives no styling"); safe = true
+    e.UnitExists, e.GetUnitName, e.UnitGUID = exists, getName, getGuid
 end
-assert(not show({guid=guid}))
-e.UnitGUID = function() return guid end
-reads = 0
-e.UnitGUID = function()
-    reads = reads + 1
-    if reads == 3 then primary = {guid="unrelated-tooltip"} end
-    return guid
+for swapAt=1,4 do -- identity replaced at any GUID read, including the cheap pre-read
+    local reads = 0
+    e.UnitGUID = function()
+        reads = reads + 1
+        return reads == swapAt and "replaced" or guid
+    end
+    assert(not show({guid=guid}), swapAt)
 end
-assert(not show({guid=guid})) -- tooltip replacement during final identity read
+for swapAt=1,4 do -- tooltip replacement during the identity reads
+    local reads = 0
+    e.UnitGUID = function()
+        reads = reads + 1
+        if reads == swapAt then primary = {guid="unrelated-tooltip"} end
+        return guid
+    end
+    assert(not show({guid=guid}), swapAt)
+end
 e.UnitGUID = function() return guid end
 config.region = 4
 assert(not show({guid=guid}))
 config.region = 3
 
-expect("Blacklisted · Ninja looting (+2)", p.colors.deleteGlyph)
+expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph)
 callback(tooltip, {guid="appended"})
 assert(#lines == 1 and chromeCalls == 0 and #tooltip.children == 0)
 assert(store.move(blacklisted.id, "friend", 100))
@@ -180,7 +274,7 @@ shell.settingsTabs.alerts:Click()
 expect("Friend", p.colors.online)
 toggle:Click()
 before = nameReads
-assert(not toggle:GetChecked() and toggle.state:GetText() == "Off" and p.db.tooltipMembership == false)
+assert(not toggle:GetChecked() and not toggle.selected and p.db.tooltipMembership == false)
 assert(not show({guid=guid}) and nameReads == before)
 assert(chromeCalls == 0 and #tooltip.children == 0)
 
@@ -286,6 +380,52 @@ callback(tooltip, {guid="appended"})
 assert(not owned:IsShown(), "the rim must clear when its saved record is deleted")
 add(name, "blacklist", true, guid)
 expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
+do -- target-resolved tooltip draws the rim and owns it by token
+    local exists, getName, getGuid, secrets = e.UnitExists, e.GetUnitName, e.UnitGUID, e.C_Secrets
+    local present, hidden = {target=true}, {}
+    e.UnitExists = function(t) return present[t] == true end
+    e.GetUnitName = function(t) return present[t] and name or nil end
+    e.UnitGUID = function(t) return present[t] and guid or nil end
+    e.C_Secrets = {ShouldUnitIdentityBeSecret=function(t) return hidden[t] == true end}
+    hidden.mouseover = true -- a hidden mouseover must not veto a safe target
+    expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
+    callback(tooltip, {guid="appended"})
+    assert(owned:IsShown() and #lines == 1, "target-owned rim survives an unrelated callback")
+    hidden.mouseover = nil
+    present.mouseover = true -- same player now also mouseover: token changes
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "rim owned by target clears once mouseover resolves the tooltip")
+    present.mouseover = nil; hidden.target = true
+    assert(not show({guid=guid}) and not owned:IsShown(), "unsafe target gives no rim")
+    e.UnitExists, e.GetUnitName, e.UnitGUID, e.C_Secrets = exists, getName, getGuid, secrets
+end
+do -- Guild-only rim: shown, kept by unrelated callbacks, cleared by unsettled, left guild or a new Friend record
+    G.bannerLookup = fakeLookup
+    guildState = "ready"
+    name, guid = "Guild Only", "gg"
+    expect("Blacklisted · Ninja looting", p.colors.deleteGlyph); expectRim(255,149,138)
+    callback(tooltip, {guid="appended"})
+    assert(owned:IsShown() and #lines == 1, "guild rim survives an unrelated callback")
+    guildState = "unknown"
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "guild rim clears while membership is unsettled")
+    guildState = "ready"
+    expect("Blacklisted · Ninja looting", p.colors.deleteGlyph); expectRim(255,149,138)
+    guildState = "none"
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "guild rim clears when the player leaves the guild")
+    guildState = "ready"
+    expect("Blacklisted · Ninja looting", p.colors.deleteGlyph); expectRim(255,149,138)
+    add("Guild Only", "friend", true, "gg")
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "guild rim clears once a Friend record exists")
+    name, guid = "Guild Two", "g3"
+    expect("Blacklisted · Ninja looting", p.colors.deleteGlyph); expectRim(255,149,138)
+    add("Guild Two", "friend", true, "g4")
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "guild rim clears once a same-name Friend with another GUID conflicts")
+    G.bannerLookup = bannerLookup
+end
 toggle:Click()
 assert(not owned:IsShown() and not show({guid=guid}))
 
@@ -295,10 +435,10 @@ sim:event("ADDON_LOADED", "WhoWho")
 env.SlashCmdList.WHOWHOPREVIEW()
 q.Shell.nav.settings:Click()
 local restored = q.Shell.tooltipMembership
-assert(restored:IsEnabled() and not restored:GetChecked() and restored.state:GetText() == "Off")
+assert(restored:IsEnabled() and not restored:GetChecked() and not restored.selected)
 assert(q.db.tooltipMembership == false and not q.manual.playerTooltip.enabled())
 restored:Click()
-assert(restored:GetChecked() and restored.state:GetText() == "On" and q.db.tooltipMembership == true)
+assert(restored:GetChecked() and restored.selected and q.db.tooltipMembership == true)
 
 local unavailable, unsupportedSim, unsupported = H.fresh(root, nil, nil, config)
 unsupported.Enum = e.Enum
@@ -307,7 +447,7 @@ unsupportedSim:event("ADDON_LOADED", "WhoWho")
 unsupported.SlashCmdList.WHOWHOPREVIEW()
 unavailable.Shell.nav.settings:Click()
 local disabled = unavailable.Shell.tooltipMembership
-assert(disabled:IsVisible() and not disabled:IsEnabled() and not disabled.state:IsVisible())
+assert(disabled:IsVisible() and not disabled:IsEnabled() and not disabled.box:IsVisible())
 assert(unavailable.db.tooltipMembership == true and not unavailable.manual.playerTooltip.available())
 disabled:Click()
 assert(unavailable.db.tooltipMembership == true)

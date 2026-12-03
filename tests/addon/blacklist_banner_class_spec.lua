@@ -13,7 +13,7 @@ do
     assert(A.store.move(former.id,"blacklist",100,{"other"}))
     A.refresh()
     e.C_ClassColor={GetClassColor=function(class)
-        return class=="MAGE" and {r=.2,g=.6,b=.9} or class=="WARLOCK" and {r=.6,g=.4,b=.8} or nil
+        return class=="MAGE" and {r=.4,g=.8,b=1} or class=="WARLOCK" and {r=.8,g=.6,b=1} or nil
     end}
     p.Toggle()
     p.Shell.SetSection("blacklist")
@@ -22,7 +22,7 @@ do
             if candidate.record and candidate.record.id==id then return candidate end
         end
     end
-    check(row(former.id).name.textColor[1]==.6,"Blacklist colors a former Friend from existing saved class evidence")
+    check(row(former.id).name.textColor[1]==.8,"Blacklist colors a former Friend from existing saved class evidence")
     local firstRow=row(first.id)
     check(firstRow.name.textColor[1]==1 and not firstRow.classMarker:IsShown(),
         "an unread Blacklist class leaves the name plain without a marker")
@@ -34,20 +34,20 @@ do
         return "Mage","MAGE"
     end
     s:set("mouseover","First Person","first",true)
-    check(firstRow.name.textColor[1]==.2 and firstRow.name.textColor[3]==.9,
+    check(firstRow.name.textColor[1]==.4 and firstRow.name.textColor[3]==1,
         "an exact readable sighting repaints the Blacklist name in its class color")
     s:tick(.5)
     check(calls==1,"polling a known class does not repeat the optional read")
     s:set("mouseover",nil,nil,true)
     p.Shell.Refresh()
-    check(firstRow.name.textColor[1]==.2 and e.WhowhoAddressBookDB.regions[3][first.id].lastKnown.class.value=="MAGE",
+    check(firstRow.name.textColor[1]==.4 and e.WhowhoAddressBookDB.regions[3][first.id].lastKnown.class.value=="MAGE",
         "the verified class is persisted after the unit clears")
     p.Toggle()
     e.UnitClass=function() return "Warlock","WARLOCK" end
     s:set("target","Second Person","second",true)
     check(row(second.id).name.textColor[1]==1,"hidden Blacklist leaves the rendered row alone")
     p.Toggle()
-    check(row(second.id).name.textColor[1]==.6,
+    check(row(second.id).name.textColor[1]==.8,
         "reopening Blacklist paints a verified class learned while the window was hidden")
 end
 
@@ -136,9 +136,9 @@ do
         assert(A.delete(saved))
         local names=cooldowns[3]
         local first=next(names)
-        check(first==name and next(names,first)==nil,
+        check(first==p.GuildBlacklistName.Key(name) and next(names,first)==nil,
             "manual save and delete churn keeps only the unexpired deadline")
-        s.advance(180)
+        s.advance(90)
     end
     check(#A.records==0 and not s.observer:GetScript("OnUpdate"),
         "manual cooldown pruning needs no sightings or idle observer updates")
@@ -151,6 +151,24 @@ do
     s:set("target",saved.fullName,"repeat",true)
     check(not shown(e.WhowhoBlacklistLiveBanner),
         "a readable save preserves an unexpired deadline across delete and re-add by exact name")
+end
+
+-- A new-entry deadline is armed only for the current book and region.
+do
+    local p,s,_,A=fresh({automaticTarget=false,automaticMouseover=false})
+    local cooldowns=upvalue(upvalue(p.BlacklistBanner.deferNewBlacklist,"startCooldown"),"cooldowns")
+    local defer=p.BlacklistBanner.deferNewBlacklist
+    local record=s:add("Fresh Person","fresh")
+    local function armed() return next(cooldowns[3] or {})~=nil or next(cooldowns[4] or {})~=nil end
+    check(not defer(record,{}) and not armed(),"another book arms no deadline")
+    local bookRegion=A.region
+    A.region=4
+    check(not defer(record,A.store) and not armed(),"a book region that differs from the record arms no deadline")
+    A.region=bookRegion
+    s.region(4)
+    check(not defer(record,A.store) and not armed(),"a client region that differs from the record arms no deadline")
+    s.region(3)
+    check(defer(record,A.store) and armed(),"the current book and region arm the deadline")
 end
 
 do
@@ -173,11 +191,11 @@ do
     local live=e.WhowhoBlacklistLiveBanner
     check(shown(live) and live.character:GetText()=="Other Person","new-entry cooldown is per character")
     s:set("target",nil,nil,true)
-    s:tick(100)
+    s:tick(50)
     saved=assert(A.save(saved,"blacklist",saved.fullName,"edited note",nil,{"other"}))
-    s:tick(79.75)
+    s:tick(39.75)
     s:set("target","New Person","new",true)
-    check(not shown(live),"the new entry stays quiet just before three minutes")
+    check(not shown(live),"the new entry stays quiet just before 90 seconds")
     s:tick(.25)
     check(shown(live) and live.character:GetText()=="New Person",
         "the new-entry cooldown ending alerts for a player still in view")
@@ -191,7 +209,7 @@ do
     local p,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
     local friend=s:add("Former Friend","former",nil,"friend")
     assert(A.save(friend,"blacklist",friend.fullName,"",nil,{"other"},true))
-    s.advance(180)
+    s.advance(90)
     s:set("target",friend.fullName,friend.guid,true)
     check(shown(e.WhowhoBlacklistLiveBanner),"a fresh encounter is eligible at the exact new-entry deadline")
 end
@@ -240,7 +258,7 @@ do
     local live=e.WhowhoBlacklistLiveBanner
     check(not shown(live),"a readable save before a sighting leaves the earlier untimed deadline deferred")
     s:set("target",nil,nil,true)
-    s:tick(170)
+    s:tick(80)
     s:set("target","New Person","new",true)
     check(not shown(live),"the deferred deadline lasts the full new-entry window once the native clock is readable")
     s:set("target",nil,nil,true)
@@ -258,7 +276,7 @@ do
         return faction
     end
     for _,example in ipairs({{"Alliance","Warchief Thrall"},{"Horde","Anduin Wrynn"},
-        {s.secret,"Veyra Ashfall"}}) do
+        {s.secret,"Chromie"}}) do
         faction=example[1]
         p.BlacklistBanner.toggleTest()
         local test=e.WhowhoBlacklistTestBanner
@@ -267,6 +285,25 @@ do
         p.BlacklistBanner.toggleTest()
     end
     check(reads==3,"closing Test does not resample faction")
+end
+
+-- A lowercase add is silent for the new-entry cooldown while the capitalized player is in view, as an exact-case add is.
+do
+    local _,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
+    s:add("Other Person","other")
+    s:set("target","Veyra Ashfall","veyra",true)
+    assert(A.save(nil,"blacklist","veyra ashfall","",nil,{"other"}))
+    local live=e.WhowhoBlacklistLiveBanner
+    check(not shown(e.WhowhoBlacklistLiveBanner),"a lowercase add stays silent while the capitalized player is in view")
+    s:set("target",nil,nil,true)
+    s:tick(89.75)
+    s:set("target","Veyra Ashfall","veyra",true)
+    check(not shown(e.WhowhoBlacklistLiveBanner),"a lowercase add stays quiet just before 90 seconds")
+    s:set("target",nil,nil,true)
+    s:tick(.25)
+    s:set("target","Veyra Ashfall","veyra",true)
+    live=e.WhowhoBlacklistLiveBanner
+    check(shown(live) and live.character:GetText()=="Veyra Ashfall","a lowercase add alerts once the cooldown ends")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")

@@ -10,9 +10,9 @@ Téléchargez `WhoWho-*.zip` depuis les [versions publiées sur GitHub](https://
 
 ## Amis, listes noires et rencontres
 
-Retrouvez les joueurs avec qui vous avez aimé jouer dans **Amis**. Vous pouvez les mettre en favoris, noter comment vous les avez rencontrés et voir quand vous les avez croisés pour la dernière fois.
+Retrouvez les joueurs avec qui vous avez aimé jouer dans **Amis**. Vous pouvez les ajouter aux favoris, noter comment vous les avez rencontrés et voir quand vous les avez croisés pour la dernière fois.
 
-Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Les joueurs de la liste repérés pendant les 8 premières secondes de la bannière s’y ajoutent sous la forme `+N de plus`. Faites glisser la bannière pour la déplacer, ou faites un Ctrl-clic dessus pour ouvrir la rencontre. Vous pouvez aussi la retrouver plus tard dans **Rencontres**.
+Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Les joueurs de la liste repérés pendant les 8 premières secondes de la bannière s’y ajoutent sous la forme `+N autres à proximité`. Faites glisser la bannière pour la déplacer, ou faites un Ctrl-clic dessus pour ouvrir la rencontre. Vous pouvez aussi la retrouver plus tard dans **Rencontres**.
 
 La **Liste noire de guilde** permet de partager les entrées de votre choix avec les membres de votre guilde qui utilisent WhoWho.
 
@@ -30,13 +30,17 @@ Vous pouvez aussi cibler un joueur et cliquer sur **Ajouter** dans la liste noir
 
 ## Personnalisation
 
-Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée, et le Ctrl-clic ouvre toujours sa rencontre.
+Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée, et le Ctrl-clic ouvre toujours sa rencontre. Désactivez **Afficher ami et liste noire dans les tooltips** dans **Alertes** pour laisser les tooltips des joueurs inchangés. **Paramètres → Nouveautés** liste les changements de chaque version.
+
+## Succès
+
+Obtenez des succès en utilisant WhoWho, par exemple en vous faisant un ami de chaque classe ou en recroisant le même joueur de votre liste noire. Ils sont regroupés en WhoWho, Classes, Amis et Liste noire. Une bannière annonce les nouveaux succès ; cliquez dessus pour ouvrir **Succès**. Pour couper le son, désactivez **Jouer un son avec les succès** dans **Paramètres → Alertes**.
 
 ## Captures d’écran
 
-Les captures montrent l’interface en anglais.
+Les captures montrent l’interface en anglais, avec des noms fictifs.
 
-![Liste d’amis avec les filtres, le statut et les détails d’un ami](.github/readme/friends.png)
+![Liste d’amis avec les favoris, les rôles, le statut et les détails d’un ami](.github/readme/friends.png)
 
 ### Listes noires personnelle et de guilde
 
@@ -48,11 +52,15 @@ Les captures montrent l’interface en anglais.
 
 ### Rencontres
 
-![Historique des rencontres avec les heures, les lieux, les compteurs et les factions](.github/readme/encounters.png)
+![Historique des rencontres avec les heures, les zones, les compteurs et les factions, et les trois dernières rencontres d’un joueur](.github/readme/encounters.png)
+
+### Succès
+
+![Page Succès avec les succès obtenus et à obtenir, par groupe](.github/readme/achievements.png)
 
 ### Paramètres
 
-![Réglages des mentions dans les infobulles, de l’opacité de la bannière et du son](.github/readme/settings.png)
+![Réglages des mentions dans les tooltips, de l’opacité de la bannière et des sons, avec un aperçu des bannières d’alerte](.github/readme/settings.png)
 
 ## Questions fréquentes
 
@@ -64,7 +72,7 @@ Pour chaque bannière, WhoWho consulte d’abord votre **liste noire personnelle
 
 Pour un ami déjà ajouté, **Vérifier l’état** peut aussi le retrouver dans votre groupe ou raid actuel.
 
-Un ami s’affiche **Aperçu en ligne** quand WhoWho a la preuve qu’il était en ligne : vous l’avez vu comme cible, survol ou barre de nom connectés, vous avez ouvert son menu de joueur alors qu’il était connecté, ou il vous a envoyé un message de discussion ; ou un résultat de groupe, de guilde, d’Alliés récents, de **Actualiser** ou de **Who** l’indiquait en ligne. WhoWho garde la dernière fois où il l’a vu en ligne et réaffiche cette date après un rechargement. Un résultat Hors ligne n’est pas conservé après un rechargement. Un résultat Who n’est conservé que pour les amis que WhoWho a déjà identifiés, par exemple en les voyant dans le monde, le groupe, la guilde, Alliés récents ou la discussion.
+Un ami s’affiche **Aperçu en ligne** quand WhoWho a la preuve qu’il était en ligne : vous l’avez vu comme cible, survol ou barre de nom connectés, vous avez ouvert son menu de joueur alors qu’il était connecté, ou il vous a envoyé un message de discussion ; ou un résultat de groupe, de guilde, d’Alliés récents, d’**Actualiser** ou de **Who** l’indiquait en ligne. WhoWho garde la dernière fois où il l’a vu en ligne et réaffiche cette date après un rechargement. Un résultat Hors ligne n’est pas conservé après un rechargement. Un résultat Who n’est conservé que pour les amis que WhoWho a déjà identifiés, par exemple en les voyant dans le monde, le groupe, la guilde, Alliés récents ou la discussion.
 
 ### WhoWho peut-il trouver des joueurs de la faction adverse ?
 
@@ -72,7 +80,7 @@ Vous pouvez ajouter des joueurs des deux factions. WhoWho peut repérer un joueu
 
 ### Combien de temps durent les alertes et quand peuvent-elles se répéter ?
 
-La bannière reste visible pendant 8 secondes avant de s’estomper, et chaque nom ajouté relance ce délai. Après une alerte, WhoWho attend au moins 30 secondes avant de vous alerter à nouveau pour le même joueur. Quand vous ajoutez un joueur à votre liste noire personnelle, ou à la liste noire de guilde de votre propre initiative, le délai est de 3 minutes pour ce joueur. Si le joueur est encore en vue à la fin du délai, WhoWho vous alerte à ce moment-là ; sinon, il vous alerte quand il le repère à nouveau lors d’une nouvelle rencontre. Une exception : si un joueur de votre liste noire rejoint votre groupe ou votre raid pendant un délai, WhoWho vous alerte quand même, au maximum une fois toutes les 30 secondes par joueur.
+La bannière reste visible pendant 8 secondes avant de s’estomper, et chaque nom ajouté relance ce délai. Après une alerte, WhoWho attend au moins 30 secondes avant de vous alerter à nouveau pour le même joueur. Quand vous ajoutez un joueur à votre liste noire personnelle, ou à la liste noire de guilde de votre propre initiative, le délai est de 1 min 30 pour ce joueur. Si le joueur est encore en vue à la fin du délai, WhoWho vous alerte à ce moment-là ; sinon, il vous alerte quand il le repère à nouveau lors d’une nouvelle rencontre. Une exception : si un joueur de votre liste noire rejoint votre groupe ou votre raid pendant un délai, WhoWho vous alerte quand même, au maximum une fois toutes les 30 secondes par joueur.
 
 ### Que signifie Total dans Rencontres ?
 
@@ -81,6 +89,10 @@ Total est le nombre de rencontres distinctes avec un joueur. Un joueur qui reste
 ### Les alertes fonctionnent-elles en donjon ou en raid ?
 
 Les alertes de liste noire sont désactivées dans les donjons et les raids instanciés, y compris la bannière et le son. Vous pouvez toujours tester la bannière dans les paramètres.
+
+### Pourquoi WhoWho me demande-t-il de recharger ?
+
+WoW n’enregistre les données des addons qu’à la déconnexion ou avec `/reload`. Après une modification de vos listes, WhoWho affiche un rappel toutes les 45 minutes tant que les changements ne sont pas enregistrés. Cliquez dessus pour recharger, ou fermez-le ; il disparaît de lui-même après 15 secondes. Il attend la fin d’un combat, d’un écran de chargement ou d’une autre bannière WhoWho. Désactivez-le avec **Rappel de sauvegarde** dans **Paramètres → Général** ; WoW enregistre quand même vos listes quand vous quittez le jeu.
 
 ### Est-ce que je retrouve mes listes sur mes autres personnages ?
 

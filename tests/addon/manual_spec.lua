@@ -28,7 +28,7 @@ do
 end
 local p,s,e,S=fresh(config)
 local tocVersion=assert(os.getenv("WHOWHO_PREVIEW_TOC"):match("## Version:%s*(%S+)"))
-check(p.version==tocVersion and S.revision:GetText()==tocVersion,"runtime and window versions match the manual TOC")
+check(p.version==tocVersion and not S.revision,"runtime version matches the manual TOC and the header carries no build string")
 local recordsReference=p.manual.records
 S.nav.encounters:Click()
 local empty=false
@@ -115,6 +115,8 @@ check(form.reasonOptions.griefing.mark:IsVisible() and form.reasonOptions.other.
     and not form.reasonOptions.spam.mark:IsVisible() and form.reasonHelp:GetText()=="Select one or more",
     "marks reflect the current draft and selecting a reason clears inline validation")
 form.formSave:Click()
+check(S.section=="friend" and S.selectedId~=id,"a move keeps the Friends list")
+S.nav.blacklist:Click(); for _,r in ipairs(S.filtered) do if r.id==id then S.Select(r) end end
 check(S.selected.reasonIds[1]=="griefing" and S.selected.reasonIds[2]=="other" and S.selected.note=="edited" and S.selected.role=="HEALER", "move persists multiple reasons, role and note")
 check(S.detail.reasons:GetText():find("Griefing, Other",1,true)~=nil, "detail shows persisted reasons")
 S.editButton:Click()
@@ -129,38 +131,41 @@ config.region=4; S.editButton:Click(); form.formNote:SetText("must not save"); f
 check(form.form:IsShown() and e.WhowhoAddressBookDB==old and old.regions[3][id].note=="edited","region failure atomic and draft retained")
 form.form:Hide(); config.region=3
 S.rows[1].deleteButton:Click(); check(S.deleteDialog:IsShown(),"confirmation opened")
-check(S.deleteHeading:GetText()=="Are you sure to delete?" and S.deleteHeading.justifyH=="CENTER" and S.deleteHeading.fontStyle[2]==16 and S.deleteHeading:GetWidth()==284, "centered delete confirmation heading has room before close")
-check(S.deleteMessage:GetText()=="Élan Amber" and S.deleteMessage.justifyH=="CENTER", "centered exact recipient")
+local function escape(r,g,b) return ("|cff%02x%02x%02x"):format(math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5)) end
+local neutral=escape(p.colors.text[1],p.colors.text[2],p.colors.text[3])
+check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?" and S.deleteHeading.justifyH=="CENTER" and S.deleteHeading.fontStyle[2]==16 and S.deleteHeading:GetWidth()==336 and S.deleteHeading:GetHeight()==24, "centered one-line delete heading spans the content width")
+check(S.deleteMessage:GetText()=="Its encounters stay for 30 days." and S.deleteMessage.justifyH=="CENTER", "the Personal Blacklist body says what stays")
 local _,nameX,nameY=S.deleteMessage:GetPoint()
-check(S.deleteMessage.fontStyle[2]>S.deleteHeading.fontStyle[2] and S.deleteMessage.justifyV=="MIDDLE" and nameX==0 and nameY==-52 and S.deleteMessage:GetHeight()==48, "name leads and is centered between heading and actions")
-check(S.deleteMessage.textColor[1]==p.colors.text[1],"unknown class remains neutral")
-check(S.deleteDialog:GetWidth()==384 and S.deleteDialog:GetHeight()==160, "compact confirmation dimensions")
+check(S.deleteMessage.fontStyle[2]<S.deleteHeading.fontStyle[2] and S.deleteMessage.justifyV=="MIDDLE" and nameX==0 and nameY==-62 and S.deleteMessage:GetHeight()>=48, "body sits under the heading and above the actions")
+check(S.deleteMessage.textColor[1]==p.colors.muted[1],"the body is muted")
+check(S.deleteDialog:GetWidth()==384 and S.deleteDialog:GetHeight()==132+S.deleteMessage:GetHeight(), "compact confirmation dimensions")
 local cancelPoint,cancelX,cancelY=S.deleteCancel:GetPoint(); local deletePoint,deleteX,deleteY=S.deleteConfirm:GetPoint()
-check(cancelPoint=="BOTTOM" and deletePoint=="BOTTOM" and cancelX==-56 and deleteX==56 and cancelY==deleteY and S.deleteCancel:GetWidth()==100 and S.deleteConfirm:GetWidth()==100, "confirmation actions centered as a group with full targets")
+check(S.deleteConfirm.label:GetText()=="Delete" and S.deleteConfirm:GetWidth()>=100 and deleteX==56 and cancelX==-(S.deleteConfirm:GetWidth()+12)/2, "the confirm button reads Delete, is at least 100 wide and Cancel sits clear of it")
+check(cancelPoint=="BOTTOM" and deletePoint=="BOTTOM" and cancelY==deleteY and S.deleteCancel:GetWidth()==100, "confirmation actions centered as a group with full targets")
 s:fire(S.deleteConfirm,"OnEnter")
 check(S.deleteConfirm.rounded=="primary" and not S.deleteConfirm.skin:IsShown()
-    and S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.dangerHover[1]
-    and S.deleteConfirm.label.textColor[1]==p.colors.text[1],"destructive capsule keeps readable hover feedback")
-s:fire(S.deleteConfirm,"OnLeave"); check(S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.danger[1],"destructive capsule restores its resting color")
+    and S.deleteConfirm.flatFill.vertexColor[1]==p.colors.dangerHover[1]
+    and S.deleteConfirm.label.textColor[1]==p.colors.text[1],"destructive flat button keeps readable hover feedback")
+s:fire(S.deleteConfirm,"OnLeave"); check(S.deleteConfirm.flatFill.vertexColor[1]==p.colors.danger[1],"destructive flat button restores its resting color")
 S.deleteCancel:Click(); check(e.WhowhoAddressBookDB.regions[3][id]~=nil,"cancel preserves record")
-e.C_ClassColor={GetClassColor=function() return {r=0.2,g=0.3,b=0.4} end}
+e.C_ClassColor={GetClassColor=function() return {r=0.7,g=0.8,b=0.9} end}
 S.rows[1].record.class="MAGE"; S.rows[1].record.evidenceName="Élan Amber"
-S.rows[1].deleteButton:Click(); check(S.deleteMessage.textColor[1]==0.2,"matching verified class uses class color")
+S.rows[1].deleteButton:Click(); check(S.deleteHeading:GetText()=="Delete "..escape(0.7,0.8,0.9).."Élan Amber|r?","matching verified class uses class color")
 S.rows[1].record={id=999,fullName="Other Person",class="MAGE",evidenceName="Other Person"}
-check(S.deleteMessage.textColor[1]==0.2 and S.deleteMessage:GetText()=="Élan Amber","rebinding cannot change displayed identity or color")
+check(S.deleteHeading:GetText()=="Delete "..escape(0.7,0.8,0.9).."Élan Amber|r?","rebinding cannot change displayed identity or color")
 S.deleteCancel:Click(); S.Refresh()
 S.rows[1].record.evidenceName="Different Person"; S.rows[1].deleteButton:Click()
-check(S.deleteMessage.textColor[1]==p.colors.text[1],"mismatched class evidence stays neutral"); S.deleteCancel:Click()
+check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?","mismatched class evidence stays neutral"); S.deleteCancel:Click()
 S.rows[1].record.evidenceName="Élan Amber"; e.C_ClassColor.GetClassColor=function() return s.secret end
-S.rows[1].deleteButton:Click(); check(S.deleteMessage.textColor[1]==p.colors.text[1],"unreadable class color stays neutral"); S.deleteCancel:Click()
+S.rows[1].deleteButton:Click(); check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?","unreadable class color stays neutral"); S.deleteCancel:Click()
 S.rows[1].record.class=nil; S.rows[1].record.evidenceName=nil
 S.rows[1].deleteButton:Click(); S.deleteDialog:Hide(); check(e.WhowhoAddressBookDB.regions[3][id]~=nil,"escape/close preserves record")
 S.rows[1].deleteButton:Click(); S.deleteTarget.fullName="Changed Name"; S.deleteConfirm:Click()
 check(not S.deleteConfirm:IsEnabled() and e.WhowhoAddressBookDB.regions[3][id]~=nil,"failed confirmation disables retry and preserves record")
 local _,errorX,errorY=S.deleteError:GetPoint()
-check(S.deleteDialog:GetHeight()==185 and errorX==0 and errorY==-103 and S.deleteMessage:GetText()=="Élan Amber", "failure has separate room for name, message and actions")
+check(S.deleteHeading:GetText()=="Delete "..neutral.."Élan Amber|r?" and S.deleteDialog:GetHeight()==159+S.deleteMessage:GetHeight() and errorX==0 and errorY==-(65+S.deleteMessage:GetHeight()) and S.deleteMessage:GetText()=="Its encounters stay for 30 days.", "failure has separate room for heading, body, message and actions")
 check(S.deleteError.textColor[1]==p.colors.warning[1] and S.deleteError.fontStyle[1]:find("SemiBold",1,true)~=nil
-    and not S.deleteConfirm:IsEnabled() and S.deleteConfirm.roundFill[2].vertexColor[1]==p.colors.line[1]
+    and not S.deleteConfirm:IsEnabled() and S.deleteConfirm.flatEdge[1].vertexColor[1]==p.colors.line[1] and S.deleteConfirm.flatFill.vertexColor[4]==0
     and S.deleteConfirm.label.textColor[1]==p.colors.muted[1], "failure copy uses warm gold and keeps the destructive action visibly disabled")
 S.deleteDialog:Hide()
 S.rows[1].deleteButton:Click(); local captured=S.deleteTarget; S.rows[1].record={id=999,fullName="Other Person"}
@@ -267,11 +272,12 @@ local p9,s9,e9,S9=fresh({region=3,time=100},{484,800})
 assert(p9.manual.save(nil,"friend","Élan Amber","",nil)); S9.Refresh()
 local row=S9.rows[1]
 s9:fire(row.statusHover,"OnEnter"); check(e9.GameTooltip:IsShown(),"presence tooltip opens before rebind")
-for i=1,6 do assert(p9.manual.save(nil,"friend",("Person%02d Linden"):format(i),"",nil)) end
+for i=1,7 do assert(p9.manual.save(nil,"friend",("Person%02d Linden"):format(i),"",nil)) end
 S9.Refresh()
-check(S9.count:IsVisible() and S9.count:GetText()=="1–5 of 7" and S9.refreshNow:IsVisible(), "minimum-width roster shows the visible range beside Refresh rosters")
+check(S9.count:IsVisible() and S9.count:GetText()=="8 friends" and S9.pager.label:GetText()=="1 of 2" and S9.refreshNow:IsVisible(), "minimum-width roster shows the total beside Refresh rosters and the range in the pager")
 local function press(widget) s9:fire(widget,"OnMouseDown","LeftButton") end
-local function release(widget) s9:fire(widget,"OnMouseUp","LeftButton"); widget:Click() end
+-- The Presence hit area is a bare frame and has no OnMouseUp, unlike the row buttons.
+local function release(widget) if widget~=row.statusHover then s9:fire(widget,"OnMouseUp","LeftButton") end; widget:Click() end
 local beforeScroll=row.record.id
 press(row.statusHover)
 s9:fire(S9.list,"OnMouseWheel",-1); check(not e9.GameTooltip:IsShown(),"scroll and row rebinding clear presence tooltip")
@@ -290,21 +296,21 @@ check(not S9.copyDialog:IsVisible(),"a Copy press cannot use the Friend rebound 
 press(row.copyButton); release(row.copyButton)
 check(S9.copyDialog:IsVisible() and S9.copyBox:GetText()==row.record.fullName,"a new Copy gesture uses the visible Friend")
 S9.copyDialog:Hide()
-check(S9.count:GetText()=="2–6 of 7", "mouse wheel updates the visible range")
-s9:fire(S9.list,"OnMouseWheel",-5); check(S9.count:GetText()=="3–7 of 7", "roster range stops at the final entry")
+check(S9.count:GetText()=="8 friends" and S9.pager.label:GetText()=="1 of 2", "mouse wheel one row keeps the page number")
+s9:fire(S9.list,"OnMouseWheel",-5); check(S9.pager.label:GetText()=="2 of 2", "the final entry reads the last page")
 do
     local box=S9.searchBox
     local function refire() box.scripts.OnTextChanged(box,false) end
     local refires=0
     check(S9.offset==2,"roster scrolled to the end before the refire checks")
     refire()
-    check(S9.offset==2 and S9.count:GetText()=="3–7 of 7","an unchanged-text refire keeps the scroll offset")
+    check(S9.offset==2 and S9.pager.label:GetText()=="2 of 2","an unchanged-text refire keeps the scroll offset")
     local setShown=box.SetShown
     box.SetShown=function(self,...) setShown(self,...); refires=refires+1; refire() end
     s9:fire(S9.list,"OnMouseWheel",1)
-    check(refires>0 and S9.offset==1 and S9.count:GetText()=="2–6 of 7","a wheel step survives the refire fired during Refresh")
+    check(refires>0 and S9.offset==1 and S9.pager.label:GetText()=="1 of 2","a wheel step survives the refire fired during Refresh")
     s9:fire(S9.list,"OnMouseWheel",1)
-    check(S9.offset==0 and S9.count:GetText()=="1–5 of 7","further wheel steps still advance")
+    check(S9.offset==0 and S9.pager.label:GetText()=="1 of 2","further wheel steps still advance")
     s9:fire(S9.list,"OnMouseWheel",-1)
     box.SetShown=nil
     check(S9.offset==1,"the wheel scrolls both ways with the refire active")
@@ -319,24 +325,25 @@ do
     refire(); check(S9.offset==1,"a refire after the page switch keeps the restored offset")
     box:SetText("Pers"); check(S9.offset==0 and S9.lastQuery=="Pers","a real change after the page switch resets the offset")
     box:SetText("nomatch"); S9.clearSearch:Click()
-    check(box:GetText()=="" and S9.offset==0 and S9.count:GetText()=="1–5 of 7","Clear search restores the full list")
+    check(box:GetText()=="" and S9.offset==0 and S9.pager.label:GetText()=="1 of 2","Clear search restores the full list")
 end
 S9.searchBox:SetText("Élan Amber"); row=S9.rows[1]
-check(S9.count:GetText()=="1 of 7 friends", "filtering shows matching and total friends")
+check(S9.count:GetText()=="1 of 8 friends", "filtering shows matching and total friends")
 local _,copyX=row.copyButton:GetPoint(); local _,inviteX=row.inviteButton:GetPoint(); local _,deleteX=row.deleteButton:GetPoint()
 check(copyX-inviteX==36 and deleteX-copyX==36 and row.copyButton:GetWidth()==34 and row.inviteButton:GetWidth()==34 and row.deleteButton:GetWidth()==34,"compact invite, copy, delete actions have separate full hit targets")
-local _,statusAnchor,statusEdge,statusGap=row.status:GetPoint(2)
-check(statusAnchor==row.inviteButton and statusEdge=="LEFT" and statusGap==-16,"presence clears leftmost action")
+local _,statusAnchor,_,statusX=row.status:GetPoint(1)
+check(statusAnchor==row.note and statusX+row.status:GetWidth()<=row.subWidth and 22+row.subWidth<=row:GetWidth()+inviteX-row.inviteButton:GetWidth(),
+    "compact presence stays inside the name column, left of the first action")
 row.copyButton:Click(); check(S9.copyBox:GetText()=="Élan Amber","compact Copy retains exact recipient"); S9.copyDialog:Hide()
-row.deleteButton:Click(); check(S9.deleteMessage:GetText()=="Élan Amber" and S9.deleteTarget.id==row.record.id,"compact Delete retains exact recipient"); S9.deleteCancel:Click()
+row.deleteButton:Click(); check(S9.deleteHeading:GetText():find("Élan Amber|r?",1,true) and S9.deleteTarget.id==row.record.id,"compact Delete retains exact recipient"); S9.deleteCancel:Click()
 row.record.fullName="Alexandrianna Winterweaverton"; row.deleteButton:Click()
-check(S9.deleteMessage:GetText()==row.record.fullName and S9.deleteMessage:GetHeight()>48 and S9.deleteDialog:GetHeight()==112+S9.deleteMessage:GetHeight(),"wrapped name receives its full measured height")
+check(S9.deleteHeading:GetText():find(row.record.fullName.."|r?",1,true) and S9.deleteHeading:GetHeight()>24 and S9.deleteMessage:GetHeight()>=48 and S9.deleteDialog:GetHeight()==70+(S9.deleteHeading:GetHeight()+38)+S9.deleteMessage:GetHeight(),"a wrapped heading gets its full measured height")
 S9.deleteTarget.fullName="Stale Name"; S9.deleteConfirm:Click()
 local _,_,wrappedErrorY=S9.deleteError:GetPoint()
-check(S9.deleteDialog:GetHeight()==137+S9.deleteMessage:GetHeight() and wrappedErrorY==-(55+S9.deleteMessage:GetHeight()),"wrapped name and failure occupy separate space"); S9.deleteCancel:Click()
+check(S9.deleteDialog:GetHeight()==97+(S9.deleteHeading:GetHeight()+38)+S9.deleteMessage:GetHeight() and wrappedErrorY==-(3+(S9.deleteHeading:GetHeight()+38)+S9.deleteMessage:GetHeight()),"wrapped heading and failure occupy separate space"); S9.deleteCancel:Click()
 assert(p9.manual.save(nil,"blacklist","Joan North","Private note",nil,{"spam","other"}))
 S9.SetSection("blacklist"); row=S9.rows[1]
-check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising, Other" and row.meta:GetText()=="",
+check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising · Other",
     "compact Blacklist lists the saved reasons beneath the name")
 check(not row.classMarker:IsShown() and not row.status:IsShown()
     and not row.statusHover:IsShown() and not S9.columnPresence:IsShown(),
@@ -344,17 +351,19 @@ check(not row.classMarker:IsShown() and not row.status:IsShown()
 check(22+row.note:GetWidth()+8==row:GetWidth()+inviteX-row.inviteButton:GetWidth(),
     "Blacklist text leaves a gap before the first row action")
 e9.UIParent:SetSize(1920,1200); S9.Layout()
-check(row.meta:GetText()=="" and row.note:IsVisible() and row.note:GetText()=="Spam / advertising, Other"
+check(row.note:IsVisible() and row.note:GetText()=="Spam / advertising · Other"
     and not S9.columnPresence:IsShown() and not row.classMarker:IsShown() and not row.status:IsShown(),
     "wide Blacklist shows the same name and reasons without placeholder columns")
 check(S9.count:GetPoint()=="LEFT" and not S9.refreshNow:IsVisible(), "wide count returns beside the heading and Blacklist hides Refresh rosters")
 row:Click()
 local details=S9.detail
 check(not S9.checkStatus:IsShown() and not S9.checkStatus:IsEnabled()
-    and details.meta:IsShown() and details.meta:GetText()=="Class unknown" and not details.attemptLabel:IsShown()
+    and details.meta:IsShown() and details.meta:GetText()=="Class unknown  ·  Unknown" and not details.attemptLabel:IsShown()
     and not details.heading:IsShown() and not details.observationLabel:IsShown(),
     "Blacklist details omit Friend status fields and actions")
-check(details.reasons:IsVisible() and details.reasons:GetText()=="Spam / advertising, Other"
+local chipLabels=details.reasonLabels
+check(chipLabels and #chipLabels==2 and chipLabels[1]=="Spam / advertising" and chipLabels[2]=="Other"
+    and not details.reasonView:IsShown() and details.reasons:GetText()=="Spam / advertising, Other"
     and details.note:IsVisible() and details.note:GetText()=="Private note",
     "Blacklist details retain the record reasons")
 row.record.source,row.record.observed="Target","2026-11-21 18:20"
@@ -368,34 +377,32 @@ check(S9.columnPresence:IsShown() and S9.rows[1].status:IsShown() and not S9.che
 S9.rows[1]:Click()
 check(S9.checkStatus:IsShown() and details.meta:IsShown(),"selecting a Friend restores its status control")
 e9.UIParent:SetSize(484,800); S9.Layout(); S9.SetSection("friend"); row=S9.rows[1]
-check(row.meta:GetText()=="Class unknown" and row.meta:GetWidth()==0, "recycled Friends row keeps its original metadata")
+check(row.note:GetText()=="Class unknown ·" and row.status:GetText()=="Unknown" and row.suffix:GetText()=="", "recycled Friends row keeps its original sub-line")
 local p10,s10,e10,S10=fresh({region=3,time=100})
 e10.UIParent:SetSize(484,800); S10.Layout()
-local _,brand,_,gap=S10.revision:GetPoint()
-check(24+58+12+brand:GetStringWidth()+gap+S10.revision:GetStringWidth()<=S10.window:GetWidth()-48,"compact header title and revision clear the close button in simulated metrics")
 e10.UIParent:SetSize(1920,1200); S10.Layout()
 local c=S10.editor.controls
 S10.addButton:Click()
 local tank, healer=c.roleOptions.TANK,c.roleOptions.HEALER
 s10:fire(tank,"OnEnter"); s10:fire(tank,"OnMouseDown","LeftButton")
-check(tank.background.color[4]==0 and tank.label.textColor[1]==p10.colors.text[1] and tank.indicator.vertexColor[1]==p10.colors.body[1],"role hover and press brighten content without a row block")
+check(tank.background.color[4]==0 and tank.label.textColor[1]==p10.colors.text[1] and tank.box.edge.vertexColor[1]==p10.colors.body[1],"role hover and press brighten content without a row block")
 s10:fire(tank,"OnMouseUp","LeftButton"); tank:Click(); healer:Click()
-check(not tank.selected and healer.selected and healer.indicator.vertexColor[1]==p10.colors.warning[1],"roles remain exclusive with a visible selected ring")
+check(not tank.selected and healer.selected and healer.box.fill.vertexColor[1]==p10.colors.copper[1] and healer.mark:IsShown() and not tank.mark:IsShown(),"roles remain exclusive with a bronze selected radio")
 s10:fire(healer,"OnEnter"); s10:fire(healer,"OnMouseDown","LeftButton")
-check(healer.background.color[4]==0 and healer.indicator.vertexColor[1]==p10.colors.warning[1],"selected role keeps its gold ring without a row fill while pressed")
+check(healer.background.color[4]==0 and healer.box.fill.vertexColor[1]==p10.colors.copper[1],"selected role keeps its bronze fill without a row fill while pressed")
 s10:fire(healer,"OnMouseUp","LeftButton"); s10:fire(healer,"OnLeave")
 check(healer.background.color[4]==0 and tank.background.color[4]==0,"selected and unselected roles stay clear")
 healer:Click(); check(not healer.selected,"clicking the selected role clears it")
-s10:fire(tank,"OnLeave"); check(tank.background.color[4]==0 and tank.indicator.vertexColor[1]==p10.colors.muted[1],"role leave restores its resting feedback")
+s10:fire(tank,"OnLeave"); check(tank.background.color[4]==0 and tank.box.edge.vertexColor[1]==p10.colors.controlBorder[1],"role leave restores its resting feedback")
 c.formCancel:Click()
 S10.addButton:Click(); c.formName:SetText(" \tÉlodie\194\160O'Brie-Mont\r\n"); c.roleOptions.DAMAGER:Click(); c.formNote:SetText("note"); c.formSave:Click()
 check(S10.selected.fullName=="Élodie O'Brie-Mont" and S10.selected.role=="DAMAGER" and S10.selected.note=="note","pasted NBSP and outer whitespace save exact token spelling")
-check(S10.rows[1].name:GetText()==S10.selected.fullName and S10.rows[1].name:GetWidth()>0 and S10.rows[1].name:GetHeight()==24 and S10.rows[1].name.justifyV=="MIDDLE", "saved row binds visible-sized name")
+check(S10.rows[1].name:GetText()==S10.selected.fullName and S10.rows[1].name:GetWidth()>0 and S10.rows[1].name:GetHeight()==22 and S10.rows[1].name.justifyV=="MIDDLE", "saved row binds visible-sized name")
 check(S10.rows[1].name.fontStyle[1]==p10.media.."NotoSans-SemiBold.ttf" and S10.rows[1].name.fontStyle[2]==15 and S10.rows[1].name.textColor[4]==1, "saved name uses the normal readable font and opaque ink")
-check(S10.rows[1].role:GetText()=="DPS" and S10.rows[1].note:GetText()=="note", "row retains the chosen role and note")
+check(S10.rows[1].role:GetText()=="DPS" and S10.rows[1].note:GetText()=="Class unknown · note", "row retains the chosen role and note")
 S10.editButton:Click()
 c.formNote:SetText("First paragraph\n\nSecond paragraph"); c.formSave:Click()
-check(S10.rows[1].note:GetText()=="First paragraph" and S10.detail.note:GetText()=="First paragraph\n\nSecond paragraph",
+check(S10.rows[1].note:GetText()=="Class unknown · First paragraph" and S10.detail.note:GetText()=="First paragraph\n\nSecond paragraph",
     "multiline writing stays complete in detail and fits a single roster line")
 S10.rows[1].copyButton:Click(); check(S10.copyBox:GetText()=="Élodie O'Brie-Mont","copy matches normalized saved name"); S10.copyDialog:Hide()
 S10.addButton:Click(); c.formName:SetText("Élodie\226\128\175O'Brie-Mont"); local snapshot=e10.WhowhoAddressBookDB; c.formSave:Click()
@@ -420,11 +427,11 @@ local rp,rs,re,RS=fresh({region=3,time=100},{640,800}); RS.SetSection("blacklist
 local rc=RS.editor.controls
 local other, spam=rc.reasonOptions.other,rc.reasonOptions.spam
 rs:fire(other,"OnEnter"); rs:fire(other,"OnMouseDown","LeftButton")
-check(other.background.color[4]==0 and other.label.textColor[1]==rp.colors.text[1] and other.box.vertexColor[1]==1,"reason hover and press brighten content without a row block")
+check(other.background.color[4]==0 and other.label.textColor[1]==rp.colors.text[1] and other.box.edge.vertexColor[1]==rp.colors.body[1],"reason hover and press brighten content without a row block")
 rs:fire(other,"OnMouseUp","LeftButton"); other:Click(); spam:Click()
 check(other.mark:IsShown() and spam.mark:IsShown() and re.WhowhoAddressBookDB==nil,"reason choices remain multi-select and unsaved")
 other:Click(); spam:Click(); rs:fire(other,"OnLeave")
-check(other.background.color[4]==0 and other.box.vertexColor[1]==.9,"reason leave restores its resting feedback")
+check(other.background.color[4]==0 and other.box.edge.vertexColor[1]==rp.colors.controlBorder[1],"reason leave restores its resting feedback")
 rc.formNote:SetText(string.rep("Line\n",14))
 rc.formNote:SetFocus()
 rs:fire(rc.formNote,"OnCursorChanged",0,-180,1,18)
@@ -464,11 +471,11 @@ do
     shell.settingsTabs.general:Click()
     local toggle=shell.skipDeleteConfirmation
     local _,x,y=toggle:GetPoint()
-    check(toggle:IsVisible() and not toggle:GetChecked() and toggle.state:GetText()=="Off","skip confirmation defaults Off")
+    check(toggle:IsVisible() and not toggle:GetChecked() and not toggle.selected,"skip confirmation defaults Off")
     check(x+toggle:GetWidth()<shell.settings:GetWidth() and -y+toggle:GetHeight()<shell.settings:GetHeight(),
         "delete toggle fits the minimum-width Settings panel")
     toggle:Click()
-    check(toggle:GetChecked() and toggle.state:GetText()=="On" and env.WhowhoPreviewDB.skipDeleteConfirmation==true,
+    check(toggle:GetChecked() and toggle.selected and env.WhowhoPreviewDB.skipDeleteConfirmation==true,
         "Skip delete confirmation saves the explicit opt-in")
     shell.nav.friend:Click()
     sim:fire(button,"OnMouseDown","LeftButton")

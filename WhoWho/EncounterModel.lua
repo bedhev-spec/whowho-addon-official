@@ -18,19 +18,35 @@ local function dateText(at)
     return P.FormatDate(at) or L("Time unavailable")
 end
 
-local function placeName(row)
-    local place=row.zone or L(row.groupContext or "Unknown")
-    return (place:gsub("|","||"))
+-- The list's Zone cell: the zone only; a group type is not a zone.
+local function zoneName(row)
+    return ((row.zone or L("Unknown")):gsub("|","||"))
 end
 
-local function lastSeen(row)
-    return dateText(row.lastObservedAt).." · "..placeName(row)
+-- "5 min ago" against the server clock; the full date when the clock is missing.
+local function relativeTime(at,now)
+    if type(at)~="number" then return L("Time unavailable") end
+    if type(now)~="number" then return dateText(at) end
+    local age=now-at
+    if age<60 then return L("Just now") end
+    if age<3600 then return L("%d min ago",math.floor(age/60)) end
+    if age<86400 then return L("%d h ago",math.floor(age/3600)) end
+    return L("%d d ago",math.floor(age/86400))
+end
+M.relativeTime=relativeTime
+
+local classNames={WARRIOR="Warrior",PALADIN="Paladin",HUNTER="Hunter",ROGUE="Rogue",PRIEST="Priest",
+    SHAMAN="Shaman",MAGE="Mage",WARLOCK="Warlock",DRUID="Druid"}
+-- Localized class name for a saved class token; nil when unknown.
+function M.className(token)
+    local name=classNames[token]
+    return name and L(name)
 end
 
 local function factionName(known)
     return L(known and known.faction and known.faction.value or "Unknown")
 end
-M.dateText,M.placeName,M.lastSeen,M.factionName=dateText,placeName,lastSeen,factionName
+M.dateText,M.zoneName,M.factionName=dateText,zoneName,factionName
 
 function M.classOf(known)
     return known and known.class and known.class.value
@@ -40,8 +56,7 @@ end
 function M.matches(group,query)
     if query=="" then return true end
     local row=group.row
-    local place=row.zone or L(row.groupContext or "Unknown")
-    return row.name:lower():find(query,1,true) or place:lower():find(query,1,true)
+    return row.name:lower():find(query,1,true) or (row.zone or L("Unknown")):lower():find(query,1,true)
 end
 
 -- Matching groups split into the three tab lists, in group order.

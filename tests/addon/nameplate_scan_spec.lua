@@ -47,7 +47,7 @@ stub(e)
 e.UnitIsConnected=function(unit) return not (units[unit] and units[unit].disconnected) end
 e.C_ClassColor={GetClassColor=function(class)
     assert(class=="MAGE")
-    return {r=0.2,g=0.6,b=0.9}
+    return {r=.4,g=.8,b=1}
 end}
 units.nameplate1={name="Ari North",guid=ariGuid,faction="Alliance"}
 s:event("ADDON_LOADED","WhoWho")
@@ -80,7 +80,7 @@ S.settingsTabs.general:Click()
 local toggle=S.automaticNameplates
 local function hasText(parent, expected)
     for _,view in ipairs(parent.children) do
-        if view:GetText()==expected and view:IsShown() then return view end
+        if (view.caption or view):GetText()==expected and view:IsShown() then return view end
     end
     return false
 end
@@ -141,7 +141,7 @@ assert(item(ari).presence=="Seen" and item(ari).source=="Nameplate" and e.Whowho
 assert(item(ari).faction=="Alliance")
 assert(p.RosterModel.Presence(item(ari))=="Seen" and A.targetCheck.roster[ari]==prior)
 assert(item(ari).class=="MAGE" and item(ari).level==42, "the nameplate sighting must supply readable class and level")
-assert(S.rows[1].name.textColor[1]==0.2 and S.rows[1].meta:GetText():find("42",1,true))
+assert(S.rows[1].name.textColor[1]==.4 and S.rows[1].note:GetText():find("42",1,true))
 local first=item(ari)
 enter("nameplate1")
 assert(item(ari)==first)

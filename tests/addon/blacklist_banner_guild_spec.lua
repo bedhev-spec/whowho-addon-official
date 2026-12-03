@@ -9,7 +9,7 @@ do
     local p,s,e,A=fresh()
     local now=100000
     e.GetServerTime=function() return now end
-    e.C_ClassColor={GetClassColor=function() return {r=.2,g=.6,b=.9} end}
+    e.C_ClassColor={GetClassColor=function() return {r=.4,g=.8,b=1} end}
     local ledger=A.encounterLedger
     local function encounter(player,at,class,faction)
         local id=assert(ledger.start(player,3,at))
@@ -39,7 +39,7 @@ do
     assert(A.store.delete(deleted.id,3,deleted.fullName,"gd"))
     A.refresh()
     local slot=paneSlot(id)
-    check(slot.name.textColor[1]==.2 and slot.faction:GetText()=="Alliance",
+    check(slot.name.textColor[1]==.4 and slot.faction:GetText()=="Alliance",
         "a deleted entry's encounter keeps its class color and faction")
 
     local moved=s:add("Move Me","gm")
@@ -388,7 +388,7 @@ do
     local function select() assert(pane:Refresh(row.id)) end
 
     select()
-    check(view:IsEnabled() and reasonShown("Griefing, Spam / advertising"),
+    check(view:IsEnabled() and reasonShown("Griefing") and reasonShown("Spam / advertising"),
         "a live Guild row gives the detail its reasons and enables View")
     s:fire(view,"OnMouseDown","LeftButton"); view:Click()
     check(p.Shell.section=="guildBlacklist" and p.Shell.selected and p.Shell.selected.membership=="guildBlacklist"
@@ -398,7 +398,7 @@ do
     p.Shell.SetSection("encounters")
     local personal=s:add("Guild Person","gp")
     select()
-    check(personal and view:IsEnabled() and ledger.blacklistRecord(row)==nil and reasonShown("Griefing, Spam / advertising"),
+    check(personal and view:IsEnabled() and ledger.blacklistRecord(row)==nil and reasonShown("Griefing") and reasonShown("Spam / advertising"),
         "a Personal entry of the same name does not hijack a guild encounter")
 
     -- A different GUID is another encounter player: its id is not the one minted for the row.

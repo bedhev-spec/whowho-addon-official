@@ -10,11 +10,19 @@ local function font(label) return (label:GetFont()) end
 
 local p,s=H.fresh(root)
 local pre=p.fontPreload
-check(pre and not pre:IsShown(),"preload frame exists and is hidden")
+check(pre and pre:IsShown(),"preload frame exists, shown so glyphs really render")
+check(font(pre.record)==p.media.."Gelasio-Regular.ttf" and pre.record:GetText():find("+",1,true),"preload covers the record size with + and ?")
 check(font(pre.semi)==p.media.."NotoSans-SemiBold.ttf","preload loads semibold")
 check(font(pre.regular)==p.media.."NotoSans-Regular.ttf","preload loads regular")
 check(font(pre.brand)==p.media.."Gelasio-Regular.ttf","preload loads Gelasio")
 check(pre.semi:GetText()~="","preload label has text")
+check(pre.SetAlphaArgs and pre.SetAlphaArgs[1]==0.01,"preload is near-invisible while it is shown")
+local tick=pre:GetScript("OnUpdate")
+check(type(tick)=="function","preload waits for drawn frames")
+tick(pre,0.016); tick(pre,0.016)
+check(pre:IsShown() and pre:GetScript("OnUpdate")==tick,"preload stays through two drawn frames")
+tick(pre,0.016)
+check(not pre:IsShown() and pre:GetScript("OnUpdate")==nil,"preload hides for good on the third update")
 
 local label=pre:CreateFontString(nil,"OVERLAY","GameFontNormal")
 local sets={}

@@ -6,6 +6,11 @@ local book = namespace.AddressBook
 P.manual = A
 P.version = "0.0.0-dev"
 
+-- Case-folded name equality for matching a saved record against a name from the world, events or Who.
+function A.sameName(a, b)
+    return type(a) == "string" and type(b) == "string" and P.GuildBlacklistName.Key(a) == P.GuildBlacklistName.Key(b)
+end
+function A.sameKey(text) return P.GuildBlacklistName.Key(text) or text end
 function A.text(value)
     if not A.nativeRead.readable(value) or type(value) ~= "string" then return nil end
     return value
@@ -21,6 +26,7 @@ local function currentRegion()
     local value = nativeNumber(GetCurrentRegion)
     if value and value > 0 and value % 1 == 0 then return value end
 end
+A.currentRegion = currentRegion
 function A.playerFaction(region)
     if region == nil or A.region ~= region or currentRegion() ~= region then return nil end
     local faction = A.unitReader.faction("player")
@@ -63,7 +69,7 @@ local function refresh(at, metadataOnly)
         if record.membership == "friend" then
             local seen = onlineSession[record.id]
             local saved = record.lastKnown and record.lastKnown.onlineAt
-            if seen and seen.region == record.region and seen.name == record.fullName and (not saved or seen.at > saved) then saved = seen.at end
+            if seen and seen.region == record.region and A.sameName(seen.name, record.fullName) and (not saved or seen.at > saved) then saved = seen.at end
             item.onlineAt = saved
         end
         if A.targetCheck then
@@ -134,9 +140,17 @@ local function prepare(record)
     if not candidate then return nil, "Address book unavailable; no changes saved." end
     return candidate, at
 end
+-- Facts go to the engine looked up now; it is optional and a failure never reaches the save.
+local function report(fact)
+    local engine = P.Achievements
+    if engine then pcall(engine.report, fact) end
+end
 local function publish(candidate, metadataOnly)
     A.store = candidate
     WhowhoAddressBookDB = candidate.export()
+    report({kind="roster", region=A.region, store=candidate})
+    -- The group may now be all Friends.
+    if A.friendGroup and not metadataOnly then pcall(A.friendGroup.recheck) end
     refresh(nil, metadataOnly)
 end
 local function publishObservation(record, validate, update, commitSession)
@@ -285,6 +299,8 @@ local function commit(candidate,record,transition,beforePublish)
         A.relogRefresh.forget(record.id)
     end
     publish(candidate)
+    pcall(function() P.SaveReminder.mark() end)
+    if transition=="move" and record.membership=="friend" then report({kind="blacklistRemoved", region=A.region}) end
     for _, item in ipairs(A.records) do if item.id == record.id then return item end end
 end
 function A.setFavorite(old, favorite)
@@ -321,6 +337,7 @@ function A.setChatMuted(old, expected, isReachable, ownsBinding)
     local record, issue = candidate.setChatMuted(old.id, not expected, at)
     if not record then return nil, P.L("Not saved (%s).",issue) end
     publish(candidate)
+    pcall(function() P.SaveReminder.mark() end)
     return true
 end
 function A.playerAddIdentity(token, store, region, owns)
@@ -430,7 +447,7 @@ function A.tryBlacklistMetadata(subject, owns)
         if not owned() then return end
         local token = source:lower()
         local name, guid = A.playerAddIdentity(token, store, region)
-        if name == subject.fullName then
+        if A.sameName(name, subject.fullName) then
             local record = store.find(region, name, guid)
             if not record or record.id ~= subject.id or (matchedGuid and matchedGuid ~= guid) then return end
             matchedGuid = guid
@@ -491,7 +508,7 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     local quickAdd = not old and evidence and evidence.quickAdd
     local direct = quickAdd and evidence.direct
     local sameStore = quickAdd and evidence.store == store
-    local picked = quickAdd and evidence.name == name and evidence.region == region
+    local picked = quickAdd and A.sameName(evidence.name, name) and evidence.region == region
     if moving then
         record, issue = candidate.move(old.id, "blacklist", at, reasons)
         if record then record, issue = candidate.edit(old.id, { note=note, reasonIds=reasons }, at) end
@@ -585,10 +602,16 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     end
     return saved
 end
-function A.reasonText(ids, separator)
+-- With a limit, labels past it collapse into a language-neutral "+N".
+function A.reasonText(ids, separator, limit)
     if not book.validReasons(ids) then return "" end
     local labels = {}
     for _, id in ipairs(ids) do labels[#labels+1] = A.reasonLabel(id) end
+    if limit and #labels > limit then
+        local rest = #labels - limit
+        for i = #labels, limit + 1, -1 do labels[i] = nil end
+        labels[#labels+1] = "+" .. rest
+    end
     return table.concat(labels, separator or ", ")
 end
 A.reasons = book.reasons
@@ -612,11 +635,14 @@ function A.delete(target)
     if not current or current.region ~= target.region or current.fullName ~= target.fullName or current.guid ~= target.guid then
         return nil, "Record changed; nothing deleted."
     end
+    local forgiven = current.membership == "blacklist" and current.identityState == "resolved"
     local ok, reason = candidate.delete(target.id, target.region, target.fullName, target.guid)
     if not ok then return nil, P.L("Not deleted (%s).",reason) end
     A.targetCheck.forget(target.id)
     A.relogRefresh.forget(target.id)
     A.whoLookup.forget(target.id)
     publish(candidate)
+    pcall(function() P.SaveReminder.mark() end)
+    if forgiven then report({kind="blacklistRemoved", region=A.region}) end
     return true
 end

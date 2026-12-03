@@ -20,24 +20,24 @@ do
         s:tick(.25)
     end
     local s,before=quiet(function(s) assert(s.A.save(nil,"blacklist",ally,"",nil,{"other"})) end)
-    reseen(s,100)
-    check(s.sounds()==before and not s:live(),"a personal add stays quiet before three minutes")
-    reseen(s,79)
-    check(s.sounds()==before and not s:live(),"a personal add is still quiet at 179 seconds")
+    reseen(s,50)
+    check(s.sounds()==before and not s:live(),"a personal add stays quiet before 90 seconds")
+    reseen(s,39)
+    check(s.sounds()==before and not s:live(),"a personal add is still quiet at 89 seconds")
     reseen(s,6)
-    check(s.sounds()==before+1 and s:live(),"a personal add alerts on a fresh sighting after 180 seconds")
+    check(s.sounds()==before+1 and s:live(),"a personal add alerts on a fresh sighting after 90 seconds")
 
     s=quiet(function(s)
         local G=s.e.WhowhoPreview.GuildBlacklist
         check(G.add(ally,{"griefing"},nil,(G.context()))=="shared","a guild add of a visible player is saved")
     end)
     check(s.sounds()==0 and not s:live(),"a new Guild Blacklist add of a visible player stays quiet")
-    reseen(s,100)
-    check(s.sounds()==0 and not s:live(),"a Guild Blacklist add stays quiet before three minutes")
-    reseen(s,79)
-    check(s.sounds()==0 and not s:live(),"a Guild Blacklist add is still quiet at 179 seconds")
+    reseen(s,50)
+    check(s.sounds()==0 and not s:live(),"a Guild Blacklist add stays quiet before 90 seconds")
+    reseen(s,39)
+    check(s.sounds()==0 and not s:live(),"a Guild Blacklist add is still quiet at 89 seconds")
     reseen(s,6)
-    check(s.sounds()==1 and s:live(),"a Guild Blacklist add alerts on a fresh sighting after 180 seconds")
+    check(s.sounds()==1 and s:live(),"a Guild Blacklist add alerts on a fresh sighting after 90 seconds")
 
     s=quiet(function() end)
     local G=s.e.WhowhoPreview.GuildBlacklist
@@ -63,15 +63,15 @@ do
     s:tick(.25)
     check(s.sounds()==0 and not s:live(),"a guild add quiets the player its row matches under another casing")
     s:unit("target")
-    s:tick(100)
+    s:tick(50)
     s:unit("target",ally,allyGuid,"Alliance")
     s:tick(.25)
-    check(s.sounds()==0 and not s:live(),"a guild add under another casing stays quiet before three minutes")
+    check(s.sounds()==0 and not s:live(),"a guild add under another casing stays quiet before 90 seconds")
     s:unit("target")
-    s:tick(80)
+    s:tick(40)
     s:unit("target",ally,allyGuid,"Alliance")
     s:tick(.25)
-    check(s.sounds()==1 and s:live(),"a guild add under another casing alerts after three minutes")
+    check(s.sounds()==1 and s:live(),"a guild add under another casing alerts after 90 seconds")
 
     s=fresh({guildRows={},guildLive=true})
     s:add(ally,allyGuid)
@@ -152,9 +152,9 @@ do
         for name,add in pairs({personal=personal,guild=guild}) do
             local s=inView(source,add)
             s:tick(.25)
-            s:tick(100)
-            s:tick(79)
-            check(s.sounds()==0 and not s:live(),"a "..name.." add in view stays quiet at 179 seconds ("..source..")")
+            s:tick(50)
+            s:tick(39)
+            check(s.sounds()==0 and not s:live(),"a "..name.." add in view stays quiet at 89 seconds ("..source..")")
             s:tick(1)
             check(s.sounds()==1 and s:live(),"a "..name.." add in view alerts when the cooldown ends ("..source..")")
             for _=1,12 do s:tick(30) end
@@ -205,9 +205,9 @@ do
     s:unit("target",ally,allyGuid,"Alliance")
     s:tick(.25)
     local saved=assert(s.A.save(nil,"blacklist",ally,"",nil,{"other"}))
-    s:tick(100)
+    s:tick(50)
     assert(s.A.delete(saved))
-    s:tick(100)
+    s:tick(50)
     check(s.sounds()==0 and not s:live(),"a player removed during the cooldown never alerts")
 end
 
@@ -226,8 +226,8 @@ do
     end
 
     local s=started("target")
-    s:tick(100)
-    s:tick(79)
+    s:tick(50)
+    s:tick(39)
     s.units.target.restricted=true
     s:tick(1)
     local checks=s.secretChecks()
@@ -237,7 +237,7 @@ do
     check(s.sounds()==0,"an unreadable re-arm episode never alerts")
 
     s=started("target")
-    s:tick(179)
+    s:tick(89)
     s.units.target.restricted=true
     s:tick(1)
     check(s.sounds()==0,"the forced sample at the end of the cooldown sees an unreadable unit")
@@ -250,7 +250,7 @@ do
     check(s.sounds()==1,"an episode readable again after the cooldown alerts once through the retry waits")
 
     s=started("target")
-    s:tick(179)
+    s:tick(89)
     s:tick(1)
     check(s.sounds()==1,"a re-arm alert shows at the end of the cooldown")
     for _=1,160 do s:tick(.5) end
@@ -258,9 +258,9 @@ do
         "the observer idles once the re-arm banner has faded")
 
     s=started("nameplate")
-    s:tick(100)
+    s:tick(50)
     s.A.delete(s.A.store.find(3,ally,allyGuid) or s.A.store.find(3,ally))
-    s:tick(100)
+    s:tick(50)
     check(s.sounds()==0 and not s.observer:GetScript("OnUpdate"),
         "the observer idles after the entry is deleted during the wait")
 
@@ -268,7 +268,7 @@ do
     s=party({guildRows={},guildLive=true})
     s:members()
     assert(s.B.deferNewBlacklist(s:add(hostile,hostileGuid),s.A.store))
-    s:wait(169)
+    s:wait(79)
     s:members(hostile)
     s:wait(1)
     check(s.sounds()==1,"a join near the end of the new-entry cooldown alerts")
@@ -306,7 +306,7 @@ do
     for _=1,16 do s:tick(.25) end
     check(s.reads()==reads,"a region change leaves the old region's re-arm episode alone")
 
-    -- A deadline set while the clock was unreadable re-arms 180 seconds after it is armed.
+    -- A deadline set while the clock was unreadable re-arms 90 seconds after it is armed.
     local now=100
     s=fresh({guildRows={},guildLive=true})
     local function step(seconds)
@@ -321,10 +321,10 @@ do
     check(s.sounds()==0,"an untimed deadline never re-arms")
     s.e.GetTime=function() return now end
     s:event("PLAYER_TARGET_CHANGED")
-    for _=1,17 do step(10) end
-    check(s.sounds()==0,"an armed deadline waits the full 180 seconds")
+    for _=1,8 do step(10) end
+    check(s.sounds()==0,"an armed deadline waits the full 90 seconds")
     step(11)
-    check(s.sounds()==1,"an armed deadline re-arms once, 180 seconds after arming")
+    check(s.sounds()==1,"an armed deadline re-arms once, 90 seconds after arming")
 end
 
 do
@@ -344,7 +344,7 @@ do
     local s=banner(5)
     local live=s.e.WhowhoBlacklistLiveBanner
     for _=1,4 do s:tick(.25) end
-    check(s.sounds()==1 and live.more:GetText()=="+1 more",
+    check(s.sounds()==1 and live.more:GetText()=="+1 other nearby",
         "a plate that becomes readable after three seconds joins the visible banner")
     s:tick(12)
     check(s.sounds()==1,"a plate that joined the banner never alerts on its own")
@@ -368,12 +368,12 @@ do
     for _=1,27 do s:tick(.25) end
     s:unit("mouseover","Cara Dale","Player-701-00000003","Alliance")
     for _=1,3 do s:tick(.25) end
-    check(s.e.WhowhoBlacklistLiveBanner.more:GetText()=="+1 more","a late listed player joins the banner")
+    check(s.e.WhowhoBlacklistLiveBanner.more:GetText()=="+1 other nearby","a late listed player joins the banner")
     s:unit("mouseover")
     for _=1,10 do s:tick(.25) end
     s.units.nameplate1.restricted=false
     for _=1,3 do s:tick(.25) end
-    check(s:live() and s.e.WhowhoBlacklistLiveBanner.more:GetText()=="+1 more" and s.sounds()==1,
+    check(s:live() and s.e.WhowhoBlacklistLiveBanner.more:GetText()=="+1 other nearby" and s.sounds()==1,
         "a plate readable after the first hold is refused by the join gate")
 end
 
@@ -386,15 +386,15 @@ do
         if load=="target-loading" then s:unit("target",hostile,hostileGuid,"Horde") end
         assert(s.A.save(nil,"blacklist",hostile,"",nil,{"other"}))
         s:event("GROUP_ROSTER_UPDATE")
-        s:wait(60)
+        s:wait(30)
         if load~="none" then
             s:event("PLAYER_LEAVING_WORLD")
             s:event("PLAYER_ENTERING_WORLD")
             s:event("GROUP_ROSTER_UPDATE")
         end
-        s:wait(110)
+        s:wait(50)
         check(s.sounds()==0,"a grouped member listed in view stays quiet inside the cooldown ("..load..")")
-        s:wait(21)
+        s:wait(11)
         check(s.sounds()==1,"a grouped member alerts once when the cooldown ends ("..load..")")
         s:wait(60)
         check(s.sounds()==1,"the re-armed alert does not repeat ("..load..")")

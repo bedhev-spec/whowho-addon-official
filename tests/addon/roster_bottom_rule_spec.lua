@@ -1,22 +1,21 @@
--- Roster rows never cross or sit below the list's bottom rule, in every section and width.
+-- Roster rows stay inside the list and no bottom rule is drawn, in every section and width.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
 local function check(value,label) count=count+1; assert(value,label) end
 
-local function audit(S,label)
+local function audit(S,label,section)
     S.Refresh()
-    local _,_,ruleV=S.bottomRule:GetPoint(1)
-    local _,_,rightV=S.bottomRule:GetPoint(2)
-    local rule=-ruleV
-    check(rule>0 and rule<S.list:GetHeight(),label.." rule inside list")
-    check(rightV==ruleV,label.." rule is level")
+    check(S.bottomRule==nil,label.." has no bottom rule")
+    local rule=S.rowsBottom
+    local inset=40 -- the 24 px pager plus an 8 px gap on each side, on every roster page
+    check(rule==S.list:GetHeight()-inset,label.." rows area ends "..inset.." px above the list bottom")
     local shown=0
     for _,row in ipairs(S.rows) do
         if row.record then
             shown=shown+1
             local _,_,v=row:GetPoint()
-            check(-v+row:GetHeight()<=rule,label.." row "..shown.." ends above rule")
+            check(-v+row:GetHeight()<=rule,label.." row "..shown.." ends inside the row area")
         end
     end
     check(shown>0,label.." rows shown")
@@ -33,11 +32,11 @@ for _,viewport in ipairs({{1280,800},{1000,800},{700,800}}) do
         assert(A.save(nil,"blacklist","Villain"..string.char(64+i).." Kin","",nil,{"other"}))
     end
     S.nav.friend:Click()
-    audit(S,viewport[1].." friends")
+    audit(S,viewport[1].." friends","friend")
     A.setFavorite(A.store.get(ids[3]),true); A.setFavorite(A.store.get(ids[5]),true)
-    audit(S,viewport[1].." friends favorites")
-    check(S.favoriteHeading:IsShown() and S.otherFriendsHeading:IsShown(),viewport[1].." both headings shown")
+    audit(S,viewport[1].." friends favorites","friend")
+    check(S.favoriteBand:IsShown() and S.otherFriendsBand:IsShown(),viewport[1].." both headings shown")
     S.nav.blacklist:Click()
-    audit(S,viewport[1].." blacklist")
+    audit(S,viewport[1].." blacklist","blacklist")
 end
 print("RESULT roster_bottom_rule "..count.." passed")

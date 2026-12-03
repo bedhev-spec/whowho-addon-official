@@ -21,7 +21,7 @@ local function add(name)
 end
 target={name="Ari North",guid="A",class="MAGE",level=42}
 add("Ari North"); local one=S.selected; assert(reads>0 and one.fullName=="Ari North" and one.class=="MAGE" and one.level==42)
-assert(S.detail.current:GetText()=="Seen online" and (S.detail.observation:GetText()==((S.selected.onlineAt or S.selected.observed) and p.FormatDate(S.selected.onlineAt or S.selected.observed) or p.L("No observation"))))
+assert(S.detail.current:GetText()=="Seen online" and (S.detail.observation:GetText()==((S.selected.onlineAt or S.selected.observed) and p.FormatDate(S.selected.onlineAt or S.selected.observed) or p.L("Never"))))
 local db=e.WhowhoAddressBookDB; assert(db.regions[3][one.id].guid==nil and db.regions[3][one.id].class==nil)
 local initialReads=reads; target={name="Ari North",guid="A",class="MAGE",level=43}; add("Ari South")
 local two=S.selected; assert(reads>initialReads and two.fullName=="Ari South" and not two.presence)
@@ -48,7 +48,7 @@ local dbBefore=e.WhowhoAddressBookDB; S.checkStatus:Click(); assert(reads>before
 target.level=nil; target.class=nil; S.checkStatus:Click(); assert(S.selected.level==44 and S.selected.class=="MAGE")
 -- A fresh sighting would answer "Seen nearby" instead of the check message.
 config.time=1000
-target={name="Ari South",guid="B"}; S.checkStatus:Click(); assert(S.selected.level==44 and S.footer:GetText():find("Guild data unavailable",1,true))
+target={name="Ari South",guid="B"}; S.checkStatus:Click(); assert(S.selected.level==44 and S.footer:GetText()==p.L("Could not confirm this Friend in your group, guild or Recent Allies. Target this friend, then check again."))
 target={name="Ari North",guid="X"}; S.checkStatus:Click(); assert(S.selected.level==44)
 e.C_Secrets.ShouldUnitIdentityBeSecret=function() return s.secret end
 local protectedReads=0
@@ -61,9 +61,9 @@ e.UnitLevel=function() target.guid="X"; return 45 end
 S.checkStatus:Click(); assert(S.selected.level==44)
 e.UnitLevel=function() return target.level end
 e.InCombatLockdown=function() return true end; before=reads; S.checkStatus:Click()
-assert(reads==before and S.selected.level==44 and S.detail.attempt:GetText()=="Checks paused during combat.")
+assert(reads==before and S.selected.level==44 and S.detail.attempt:GetText()=="Not checked")
 e.InCombatLockdown=function() return s.secret end; S.checkStatus:Click()
-assert(reads==before and S.detail.attempt:GetText()=="Combat status unavailable.")
+assert(reads==before and S.detail.attempt:GetText()=="Not checked")
 e.InCombatLockdown=function() return false end
 local stored=assert(A.store.add({fullName="Known North",region=3,identityState="resolved",membership="friend",guid="known",note=""},100))
 A.refresh(); for _,item in ipairs(A.records) do if item.id==stored.id then S.Select(item) end end
@@ -89,7 +89,7 @@ e.UnitIsPlayer=function() return false end
 e.UnitGUID=function() npcIdentityReads=npcIdentityReads+1; return "npc-guid" end
 e.GetUnitName=function() npcIdentityReads=npcIdentityReads+1; return "Training Dummy" end
 S.checkStatus:Click()
-assert(S.detail.attempt:GetText()=="Non-player target skipped." and S.selected.level==44)
+assert(S.detail.attempt:GetText()=="Not checked" and S.selected.level==44)
 assert(npcIdentityReads==0 and e.WhowhoAddressBookDB==oldDB and A.targetCheck.observations[one.id]==oldObservation)
 
 -- The shared guard rejects unsafe namespaces before looking up the predicate.
@@ -128,4 +128,29 @@ assert(class==nil and level==42)
 target.class="MAGE"
 class, level=unit.metadata("target")
 assert(class=="MAGE" and level==42 and s.forbiddenCalls==0)
+-- A Friend typed in lowercase is checked against the capitalized world name; its saved spelling stays.
+do
+    e.GetUnitName=function() return target.name end; e.UnitGUID=function() return target.guid end
+    e.UnitLevel=function() return target.level end; e.UnitIsPlayer=function() return true end
+    e.C_Secrets={ShouldUnitIdentityBeSecret=function() return false end}
+    local lower=assert(A.store.add({fullName="case north",region=3,identityState="resolved",membership="friend",guid="cg",note=""},100))
+    A.refresh(); for _,item in ipairs(A.records) do if item.id==lower.id then S.Select(item) end end
+    target={name="Case North",guid="cg",class="MAGE",level=33}; S.checkStatus:Click()
+    assert(S.selected.level==33 and S.selected.fullName=="case north","target check matches across case and keeps the saved spelling")
+    assert(S.selected.onlineAt,"the online time recorded under the world name shows on the lowercase record")
+    -- The class colour is trusted for the lowercase record, in the list and in the editor.
+    target={name="Case North",guid="cg",class="PRIEST",level=34}; S.checkStatus:Click()
+    assert(p.NameColor(S.selected)==p.colors.priest[1],"a case-variant evidence name is trusted for the class colour")
+    S.editButton:Click()
+    local nc=p.colors.priest
+    for i=1,3 do assert(S.editor.controls.formName.textColor[i]==nc[i],"the editor paints the class colour across case") end
+    S.editor.controls.form:Hide()
+    -- Adding a lowercase Blacklist entry while targeting the capitalized name captures the class like an exact-case add.
+    S.nav.blacklist:Click(); S.addButton:Click(); local bf=S.editor.controls
+    target={name="Bad West",guid="bw",class="MAGE",level=20}
+    bf.formName:SetText("bad west"); bf.reasonOptions.other:Click(); bf.formSave:Click()
+    local saved=assert(e.WhowhoAddressBookDB.regions[3][S.selected.id])
+    assert(saved.fullName=="bad west" and saved.lastKnown and saved.lastKnown.class and saved.lastKnown.class.value=="MAGE",
+        "a lowercase Blacklist add reads the capitalized target")
+end
 print("RESULT target-check simulated passed; no client capability established")

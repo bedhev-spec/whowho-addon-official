@@ -57,14 +57,19 @@ assert(S.nav.settings.label:GetText()=="Paramètres" and S.pageTitle:GetText()==
 local footer="Manual checks use target, group, guild and Recent Allies."
 assert(S.footer:GetText()==p.L(footer) and S.footer:GetText()~=footer)
 assert(S.detail.name:GetText()==friend.fullName and S.detail.note:GetText()==friend.note)
-assert(S.detail.role:GetText()=="Soigneur" and S.count:GetText()=="1 ami sur 1")
+assert(S.detail.role:GetText()=="Soigneur" and S.count:GetText()=="1 ami")
+do
+    local shown=S.selected; S.Select(nil)
+    assert(S.detail.prompt:GetText()=="Sélectionnez un ami pour voir les détails","French empty detail prompt")
+    S.Select(shown)
+end
 assert(S.filterChoices.roleFilter.HEALER.label:GetText()=="Soigneur")
 assert(not S.filterToggle:IsVisible() and S.facetLinks.roleFilter:IsVisible())
 s:fire(S.facetLinks.roleFilter,"OnEnter")
 assert(S.filterMenu:IsVisible() and S.filterShield:IsVisible())
 S.filterChoices.roleFilter.HEALER:Click()
 assert(S.roleFilter=="HEALER" and S.rows[1].record.id==friend.id and not S.filterMenu:IsShown())
-assert(S.facetLinks.roleFilter.label:GetText()=="Soigneur" and S.resetFacets:IsVisible())
+assert(S.facetLinks.roleFilter.label:GetText()=="Rôle : Soigneur" and S.resetFacets:IsVisible())
 local choices=S.filterChoices.statusFilter
 local record=S.rows[1].record
 local cases={
@@ -85,7 +90,7 @@ for _,case in ipairs(cases) do
     local bucket=case[2] and (caption=="Online" and "Seen online" or caption)
         or case[3] and (case[4] and "Seen online" or "Offline") or caption=="Seen" and "Seen online" or "Unknown"
     choices[bucket]:Click()
-    assert(S.rows[1].record==record and S.facetLinks.statusFilter.label:GetText()==choices[bucket].label:GetText())
+    assert(S.rows[1].record==record and S.facetLinks.statusFilter.label:GetText()==p.L("%s: %s",p.L("Presence"),choices[bucket].label:GetText()))
     assert(not S.filterMenu:IsShown())
     local rowCaption=p.L(bucket)
     assert(S.rows[1].status:GetText()==rowCaption)
@@ -146,37 +151,53 @@ p.manual.refresh()
 S.RefreshFriends()
 S.rows[1]:Click()
 assert(S.checkStatus:IsVisible() and S.checkStatus:IsEnabled())
-assert(not S.checkStatus.label:IsShown() and S.checkStatus.icon:IsVisible() and S.checkStatus:GetWidth()==32)
-local point,anchor,edge,gap,lift=S.checkStatus:GetPoint()
-assert(S.checkStatus.icon.texture==p.media.."LedgerStatusRefresh.tga" and S.checkStatus.icon:GetWidth()==22)
-assert(point=="LEFT" and anchor==S.detail.name and edge=="RIGHT" and gap==1 and lift==0,
-    "refresh follows the visible end and optical center of the name")
+assert(not S.checkStatus.label:IsShown() and S.checkStatus.icon:IsVisible() and S.checkStatus:GetWidth()==24)
+local point=S.checkStatus:GetPoint()
+assert(point=="TOPLEFT","check status is placed on the name line (detail_rows_spec pins the geometry)")
+assert(S.checkStatus.icon.texture==p.media.."LedgerGlyphs.tga" and S.checkStatus.icon:GetWidth()==16)
 local _,_,headingTop=S.detail.heading:GetPoint()
 local _,_,presenceTop=S.detail.current:GetPoint()
 assert(math.abs(headingTop-presenceTop)<10,"presence caption and value share one line")
 assert(S.detail.noteEdge:IsVisible() and S.detail.noteFill:IsVisible())
 local originalNote=S.detail.note:GetText()
-assert(S.detail.noteView:GetHeight()<50,"short notes fit their contents")
+assert(-S.detail.noteEdge.points[1][3]+S.detail.noteEdge:GetHeight()==608-12-8,"the note box runs down to the footer")
 S.detail.note:SetText(string.rep("Longue note\n",20))
 S.ArrangeRecordText()
 for i=1,30 do s:fire(S.detail.noteView,"OnMouseWheel",-1) end
 assert(S.detail.noteView:GetVerticalScroll()>0 and S.detail.noteView:GetVerticalScroll()==S.detail.noteView:GetVerticalScrollRange())
-assert(S.editButton:IsVisible() and S.moveButton:IsVisible() and S.detail.noteView:GetHeight()<=96)
+assert(S.editButton:IsVisible() and S.moveButton:IsVisible())
+-- No footer buttons: a long note takes the freed bottom area and stays inside the pane.
+assert(S.detail.noteView:GetHeight()>96 and -S.detail.noteView.points[1][3]+S.detail.noteView:GetHeight()<=S.details:GetHeight()-12)
 local bar=S.detail.noteView.scrollbar
-assert(bar:IsVisible() and bar:GetValue()==S.detail.noteView:GetVerticalScroll())
-bar:SetValue(8); assert(S.detail.noteView:GetVerticalScroll()==8)
+assert(bar:IsVisible() and bar.thumbTop==bar:GetHeight()-bar.thumb:GetHeight())
+do
+    -- Dragging the thumb to the top scrolls the note back to its start.
+    bar.top=500
+    local cursor=bar.thumbTop+3
+    e.GetCursorPosition=function() return 0,500-cursor end
+    s.leftDown=true; s:fire(bar.thumb,"OnMouseDown","LeftButton")
+    cursor=-5000; bar.thumb.scripts.OnUpdate(bar.thumb,0)
+    s.leftDown=false; s:fire(bar.thumb,"OnMouseUp","LeftButton")
+    assert(S.detail.noteView:GetVerticalScroll()==0 and bar.thumbTop==0)
+end
 S.detail.note:SetText(originalNote); S.ArrangeRecordText()
+do
+    local checked,realCheck=0,p.manual.checkFriend
+    p.manual.checkFriend=function(...) checked=checked+1; return realCheck(...) end
+    S.scrim:Show(); S.checkStatus:Click(); S.scrim:Hide()
+    assert(checked==0,"a modal scrim blocks Check status")
+    p.manual.checkFriend=realCheck
+end
 S.checkStatus:Click()
-local whoFeedback="Who est indisponible pour l'autre faction."
+local whoFeedback="Who est indisponible pour l’autre faction."
 assert(S.footer:IsVisible() and S.footer:GetText()==whoFeedback and S.detail.attempt:GetText()==whoFeedback)
 for _,width in ipairs({1000,484}) do
     e.UIParent:SetSize(width,800)
     S.Layout()
     local _,labelX=S.detail.observationLabel:GetPoint()
     local _,valueX=S.detail.observation:GetPoint()
-    local _,checkX=S.detail.attempt:GetPoint()
-    assert(labelX==25 and valueX==checkX and valueX<S.details:GetWidth()/2)
-    assert(S.detail.observationLabel:IsVisible() and S.detail.observationLabel:GetText()=="Vu le")
+    assert(labelX==25 and valueX+S.detail.observation:GetWidth()<=25+S.details:GetWidth()-50+25 and valueX>labelX)
+    assert(S.detail.observationLabel:IsVisible() and S.detail.observationLabel:GetText()=="Dernière vue")
     assert(labelX+S.detail.observationLabel:GetUnboundedStringWidth()<valueX)
 end
 
@@ -219,16 +240,15 @@ local encounterId=assert(ledger.start({id=blocked.id,name=blocked.fullName,guid=
 assert(p.manual.store.observeBlacklist(blocked.id,{region=3,name=blocked.fullName,guid=blocked.guid,
     source="Target",at=100,faction="Horde",class="MAGE"}))
 p.manual.refresh()
-e.C_ClassColor={GetClassColor=function(class) return class=="MAGE" and {r=.2,g=.6,b=.9} or nil end}
+e.C_ClassColor={GetClassColor=function(class) return class=="MAGE" and {r=.4,g=.8,b=1} or nil end}
 ledger.observe(encounterId,true,false,0,"Unknown")
 assert(S.encounters:Refresh(encounterId))
 local liveRow
 for _,child in ipairs(S.encounters.children) do
     if child.entry then liveRow=child; break end
 end
-assert(liveRow and liveRow.name:GetText()==blocked.fullName and liveRow.name.textColor[1]==.2)
-assert(not liveRow.time:GetText():find("En cours",1,true) and liveRow.time:GetText():match("^Horde · .+Unknown$"))
-assert(p.L("Faction: %s",p.L("Unknown"))=="Faction : Inconnu")
+assert(liveRow and liveRow.name:GetText()==blocked.fullName and liveRow.name.textColor[1]==.4)
+assert(not liveRow.time:GetText():find("En cours",1,true) and liveRow.time:GetText():match("^.+ · Unknown · Horde$"))
 assert(liveRow.count:GetText()=="1 rencontre")
 ledger.stop(encounterId,0)
 local laterId=assert(ledger.start({id=blocked.id,name=blocked.fullName,guid=blocked.guid},3,700))
@@ -261,7 +281,7 @@ end
 assert(count==3)
 S.nav.settings:Click()
 assert(S.settingsTabs.alerts.label:GetText()=="Alertes" and S.settingsTabs.general.label:GetText()=="Général")
-assert(S.testSoundButton.label:GetText()=="Tester le son" and S.liveSoundToggle.state:GetText()=="Activé")
+assert(S.testSoundButton.label:GetText()=="Tester" and S.liveSoundToggle.box and not S.liveSoundToggle.state)
 local function verifySoundControls()
     local _,sliderX,sliderY=S.volumeSlider:GetPoint()
     local _,percentX,percentY=S.volumeLabel:GetPoint()
@@ -281,7 +301,8 @@ local banner=e.WhowhoBlacklistTestBanner
 assert(banner.character:GetText()=="Warchief Thrall" and banner.reasons:GetText()==p.L("Griefing · Ninja looting"))
 assert(banner.reasons:GetText()~="Griefing · Ninja looting")
 s:fire(banner,"OnUpdate",2.4)
-assert(banner.more:IsShown() and banner.more:GetText()=="+1 de plus")
+assert(banner.more:IsShown() and banner.more:GetText()=="+1 autre à proximité")
+assert(p.L("+%d others nearby"):format(2)=="+2 autres à proximité")
 assert(banner.character:GetText()=="Warchief Thrall" and banner.reasons:GetText()==p.L("Griefing · Ninja looting"))
 S.testBannerButton:Click()
 S.settingsTabs.general:Click()
@@ -297,7 +318,7 @@ local colors=p.colors
 local window=S.window
 local swatches=S.interfaceColorChoices
 local choices={
-    {"default","Par défaut","Default",{"111619","171D20","20282B","242C30","18292D","23363A","79BCC1","E7AB75","281B14","68777C","465055"}},
+    {"default","Par défaut","Default",{"111619","171D20","20282B","242C30","18292D","23363A","79BCC1","B08A68","281B14","68777C","465055"}},
     {"cyanSlate","Ardoise cyan","Cyan Slate",{"131A1D","131A1D","202A2E","202A2E","1A3035","1A3035","86CCD1","F0AE78","201710","64777D","64777D"}},
     {"slateBlue","Bleu portuaire","Harbor Blue",{"131B25","131B25","1D2938","1D2938","233349","233349","91C2E8","B0CEF0","141E2C","687D97","687D97"},"1D2938"},
     {"forestGreen","Vert mousse","Moss Green",{"171D18","171D18","242D25","242D25","27362C","27362C","ABD2B1","C0D8AE","182218","718275","718275"},"242D25"},
@@ -382,20 +403,20 @@ sameColor(railColors(S,p),{0,0,0,0})
 
 local banners={}
 for _,widget in ipairs(s.nodes) do
-    if widget.texture==p.media.."LedgerBanner.tga" then banners[#banners+1]=widget end
+    if widget.texture==p.media.."LedgerBannerInterior.tga" then banners[#banners+1]=widget end
 end
-assert(#banners==2) -- Existing sample and movable test banner share styling.
+assert(#banners==4) -- Three Settings samples and the movable test banner share styling.
 local canvas,rim,mascot,listPanel
 for _,node in ipairs(s.nodes) do
     if node:GetParent()==window and node.texture==p.media.."LedgerCase.tga" then canvas=node end
-    if node.texture==p.media.."LedgerRim.tga" then rim=node end
+    if node.texture==p.media.."LedgerRim.tga" and not rim then rim=node end
     if node.texture==p.media.."MascotBadge.tga" then mascot=node end
     if node.allPoints==S.list and node.color then listPanel=node end
 end
 assert(canvas and rim and mascot and listPanel)
 local scaleTrack
 for _,node in ipairs(S.scaleSlider.children) do
-    if node.kind=="Texture" and node.color then scaleTrack=node end
+    if node.kind=="Texture" and node.color and node~=S.scaleSlider.fill then scaleTrack=node end
 end
 assert(scaleTrack)
 local originalWarning,originalOnline,originalDelete={table.unpack(colors.warning)},{table.unpack(colors.online)},{table.unpack(colors.deleteGlyph)}
@@ -425,13 +446,13 @@ for _,choice in ipairs(choices) do
     sameColor(listPanel.color,colors.panel)
     sameColor(S.rosterHeader.color,colors.header)
     sameColor(S.blacklistDetailsBackground.color,colors.raised)
-    sameColor(S.addButton.roundFill[2].vertexColor,colors.copper)
+    sameColor(S.addButton.flatFill.vertexColor,colors.copper)
     sameColor(S.addButton.label.textColor,colors.ink)
-    sameColor(S.refreshButton.roundEdge[2].vertexColor,colors.controlBorder)
+    sameColor(S.refreshButton.flatEdge[1].vertexColor,colors.secondaryEdge)
     sameColor(scaleTrack.color,colors.controlTrack)
-    if original then sameColor(S.searchBox.fieldSkin.vertexColor,{1,1,1,1})
-    else checkMaterialTint(S.searchBox.fieldSkin,"718086",colors.controlBorder) end
-    sameColor(S.scaleSlider:GetThumbTexture().vertexColor,colors.teal)
+    sameColor(S.scaleSlider.fill.color,colors.copper)
+    checkMaterialTint(S.searchBox.fieldSkin,"718086",colors.controlBorder)
+    sameColor(S.scaleSlider:GetThumbTexture().vertexColor,colors.copper)
     assert(not rim.vertexColor and not mascot.vertexColor)
     sameColor(railColors(S,p),choice[5] and rgb(choice[5]) or {0,0,0,0})
     for _,material in ipairs(banners) do
@@ -445,8 +466,14 @@ for _,choice in ipairs(choices) do
     S.nav.friend:Click()
     assert(selectedRow:IsVisible() and selectedRow.selected and selectedRow.leadingEdge:IsShown())
     sameColor(selectedRow.background.color,colors.friendSelected)
-    sameColor(selectedRow.leadingEdge.color,colors.selectedRule)
-    sameColor(selectedRow.name.textColor,{shaman.r,shaman.g,shaman.b,1})
+    sameColor(selectedRow.leadingEdge.color,colors.copper)
+    do -- the dark Shaman blue is lifted to 4.5:1 on this palette's lightest row fill
+        local function lum(c) local t={} for i=1,3 do t[i]=c[i]<=.03928 and c[i]/12.92 or ((c[i]+.055)/1.055)^2.4 end return .2126*t[1]+.7152*t[2]+.0722*t[3] end
+        local light=0
+        for _,role in ipairs({"panel","raised","hover","friendSelected","selectedHover"}) do light=math.max(light,lum(colors[role])) end
+        local name=selectedRow.name.textColor
+        assert((lum(name)+.05)/(light+.05)>=4.5 and name[3]>=shaman.b and name[1]>shaman.r)
+    end
     if id=="cyanSlate" then
         s:fire(selectedRow,"OnEnter")
         sameColor(selectedRow.background.color,rgb("223136"))
@@ -477,7 +504,7 @@ end
 swatches.default:Click()
 sameColor(railColors(S,p),{0,0,0,0})
 sameColor(S.rosterHeader.color,rgb("20282B"))
-sameColor(S.addButton.roundFill[2].vertexColor,rgb("E7AB75"))
+sameColor(S.addButton.flatFill.vertexColor,rgb("B08A68"))
 for _,material in ipairs(banners) do
     assert(not material.desaturated)
     sameColor(material.vertexColor,{1,1,1,1})
@@ -491,28 +518,44 @@ sameColor(formName.fieldSkin.vertexColor,{1,1,1,1})
 S.editor.controls.formCancel:Click()
 S.addButton:Click()
 assert(formName:IsVisible() and formName:HasFocus() and formName.fieldSkin.texture==p.media.."LedgerFocus.tga")
-assert(not formName.fieldSkin.desaturated)
-sameColor(formName.fieldSkin.vertexColor,{1,1,1,1})
+checkMaterialTint(formName.fieldSkin,"9CDCE0",colors.copper)
 p.SetInterfaceColor("cyanSlate")
-assert(not formName.fieldSkin.desaturated)
-checkMaterialTint(formName.fieldSkin,"9CDCE0",colors.teal)
+checkMaterialTint(formName.fieldSkin,"9CDCE0",colors.copper)
 formName:ClearFocus()
 assert(formName.fieldSkin.texture==p.media.."LedgerField.tga")
 checkMaterialTint(formName.fieldSkin,"718086",colors.controlBorder)
 formName:SetFocus()
 p.SetInterfaceColor("umber")
-assert(formName.fieldSkin.desaturated)
-checkMaterialTint(formName.fieldSkin,"9CDCE0",colors.teal)
+checkMaterialTint(formName.fieldSkin,"9CDCE0",colors.copper)
 p.SetInterfaceColor("cyanSlate")
-assert(not formName.fieldSkin.desaturated)
+checkMaterialTint(formName.fieldSkin,"9CDCE0",colors.copper)
 p.SetInterfaceColor("umber")
 p.SetInterfaceColor("default")
-assert(not formName.fieldSkin.desaturated)
-sameColor(formName.fieldSkin.vertexColor,{1,1,1,1})
+checkMaterialTint(formName.fieldSkin,"9CDCE0",colors.copper)
 p.SetInterfaceColor("umber")
 p.SetFieldEnabled(formName,false)
 assert(not formName.fieldSkin.desaturated)
 sameColor(formName.fieldSkin.vertexColor,{1,1,1,1})
 S.editor.controls.formCancel:Click()
 assert(s.forbiddenCalls==0)
+do
+    local function counts(locale)
+        local p,_,_,S=fresh(function() return locale end)
+        p.Toggle()
+        local n={}
+        for i=0,2 do n[i]=p.L(p.Plural(i,"%d friend","%d friends"),i) end
+        return n,S.count:GetText(),p
+    end
+    local fr,frShell,pf=counts("frFR")
+    assert(fr[0]=="0 ami" and fr[1]=="1 ami" and fr[2]=="2 amis")
+    assert(frShell=="0 ami")
+    assert(pf.L(pf.Plural(0,"%d entry","%d entries"),0)=="0 entrée")
+    assert(pf.L(pf.Plural(1,"%d of %d entry","%d of %d entries"),0,1)=="0 sur 1 entrée")
+    local function found(m,t) return pf.L(pf.Plural(t,"Roster status found for %d of %d Friend.","Roster status found for %d of %d Friends."),m,t) end
+    assert(found(0,5)=="État trouvé pour 0 sur 5 amis." and found(0,1)=="État trouvé pour 0 sur 1 ami.")
+    assert(found(1,1)=="État trouvé pour 1 sur 1 ami." and found(2,5)=="État trouvé pour 2 sur 5 amis.")
+    local en,enShell=counts("enUS")
+    assert(en[0]=="0 friends" and en[1]=="1 friend" and en[2]=="2 friends")
+    assert(enShell=="0 friends")
+end
 print("RESULT manual locale and interface color localization, live rendering and preference restore passed")
