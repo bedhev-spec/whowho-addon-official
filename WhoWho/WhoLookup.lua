@@ -46,7 +46,7 @@ end
 function lookup.canCheckBlacklist(item)
     return item and item.membership == "blacklist" and item.identityState == "resolved"
         and not item.blacklistSavedClass and not item.blacklistWhoClass
-        and P.CharacterName.IsComplete(item.fullName)
+        and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
 end
 
 local function currentView(subject)
@@ -310,7 +310,7 @@ local function request(work)
             or "Close the Who tab before checking this Friend.", true
     end
     if item and item.presenceReport and item.presenceReport.source ~= "Who" and not item.presenceReport.absent then return end
-    if not subject.fullName:match("^[^%s\"|%c]+ [^%s\"|%c]+$") then
+    if not P.CharacterName.IsComplete(subject.fullName) or P.CharacterName.Unsupported(subject.fullName) then
         return work.blacklist and "Who needs the exact two-part character name." or nil
     end
     local at = read(GetTime)

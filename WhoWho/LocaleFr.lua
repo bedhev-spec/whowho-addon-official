@@ -185,6 +185,7 @@ WhowhoPreview.localeFr = {
     ["Entry changed; search again."] = "L’entrée a changé ; recherchez à nouveau.",
     ["Text unavailable; no changes saved."] = "Texte indisponible ; aucune modification enregistrée.",
     ["Name is fixed for this saved character."] = "Le nom est fixe pour ce personnage enregistré.",
+    ["Names can't contain quotes or vertical bars, or be this long."] = "Un nom ne peut contenir ni guillemets ni barres verticales, ni être aussi long.",
     ["Enter two name parts separated by a space."] = "Saisissez les deux parties du nom séparées par un espace.",
     ["Note must be valid text of at most 256 characters."] = "La note doit être un texte valide de 256 caractères maximum.",
     ["Open existing"] = "Ouvrir l’entrée existante",

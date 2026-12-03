@@ -153,6 +153,7 @@ do
     check(a.g.add(name,{"fraud"},"",scope)=="unchanged" and rows(a)[name].note==note,
         "the direct duplicate is idempotent and an empty note preserves the existing shared note")
     check(a.g.add("One",{"fraud"},nil,scope)=="invalid_name"
+        and a.g.add(("A"):rep(157).." Bar",{"fraud"},nil,scope)=="invalid_name"
         and a.g.add("Two Parts",{"madeup"},nil,scope)=="invalid_reasons"
         and a.g.add("Two Parts",{"fraud"},"\t",scope)=="invalid_note"
         and a.g.add("CURRENT Character",{"fraud"},nil,scope)=="self",

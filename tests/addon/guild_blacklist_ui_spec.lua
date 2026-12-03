@@ -52,7 +52,7 @@ local function fresh(preferences,viewport,locale)
             return "missing"
         end,
         add=function(name,reasons,note,scope)
-            assert(state.status=="ready" and state.scope==scope)
+            if state.status~="ready" or (state.writeToken or state.scope)~=scope then return "unavailable" end
             state.guildAdds[#state.guildAdds+1]={name=name,reasons=reasons,note=note,
                 personal=p.manual.store and p.manual.store.find(p.manual.region,name)}
             if state.result then return state.result end
@@ -65,7 +65,7 @@ local function fresh(preferences,viewport,locale)
             assert(saved and saved.fullName==record.fullName and saved.note==record.note,"guild share preceded personal commit")
             assert(type(approval)=="table" and p.manual.validReasons(approval.reasonIds))
             state.attempts[#state.attempts+1]={record=record,scope=scope,approval=approval}
-            if state.status~="ready" or state.scope~=scope then return "unavailable" end
+            if state.status~="ready" or (state.writeToken or state.scope)~=scope then return "unavailable" end
             for _,entry in ipairs(state.entries) do
                 if entry.name==record.fullName then
                     if not entry.class and record.lastKnown and record.lastKnown.class then
@@ -993,7 +993,7 @@ do
             return {fullName=name,note=note,reasonIds=reasons}
         end,
         onSaved=function(record,scope,approval)
-            assert(record.note==original and scope=="guild-a" and approval.note==nil and approval.reasonIds[1]=="other")
+            assert(record.note==original and scope=="read:guild-a" and approval.note==nil and approval.reasonIds[1]=="other")
         end,
     })
     local c=editor.controls
@@ -1263,6 +1263,131 @@ for _,locale in ipairs({"enUS","frFR"}) do
         and "Entrée ajoutée. Supprimée de la liste de guilde."
         or "Saved to your Blacklist. Deleted from guild list."))
     assert(s.forbiddenCalls==0)
+end
+
+-- A sharing pause rotates the write token; Add keeps the typed entry and saves once the list is writable.
+do
+    local function open(pause)
+        local p,s,_,S,state=fresh()
+        S.nav.guildBlacklist:Click(); S.addButton:Click()
+        local c=S.editor.controls
+        assert(c.form:IsShown())
+        c.formName:SetText("Paused Stone"); c.reasonOptions.other:Click()
+        pause(state)
+        return p,s,S,state,c
+    end
+    local _,s,S,state,c=open(function(st) st.status="unavailable" end)
+    S.RefreshGuildBlacklist()
+    c.formSave:Click()
+    assert(c.form:IsShown() and #state.guildAdds==0 and c.formName:GetText()=="Paused Stone"
+        and c.formError:GetText()=="Guild Blacklist is unavailable.","an unavailable list keeps the message and the typed entry")
+    state.status,state.writeToken="ready","resumed-write-token"
+    S.RefreshGuildBlacklist()
+    c.formSave:Click()
+    assert(not c.form:IsShown() and #state.guildAdds==1 and state.guildAdds[1].name=="Paused Stone"
+        and #state.entries==1 and s.forbiddenCalls==0,"the same form saves after the pause ends with a new token")
+
+    _,s,S,state,c=open(function(st) st.writeToken="rotated-write-token" end)
+    c.formSave:Click()
+    assert(not c.form:IsShown() and #state.guildAdds==1 and #state.entries==1,"a token rotated while open still saves")
+
+    S.editor.Open(nil,"blacklist",nil,nil,nil,"read:stale")
+    assert(not c.form:IsShown(),"a stale guild scope opens no direct Add")
+    state.status="unavailable"
+    S.editor.Open(nil,"blacklist",nil,nil,nil,"read:guild-a")
+    assert(not c.form:IsShown(),"a paused guild list opens no direct Add")
+
+    _,s,S,state,c=open(function(st) st.scope="guild-b" end)
+    S.RefreshGuildBlacklist()
+    c.formSave:Click()
+    assert(c.form:IsShown() and #state.guildAdds==0 and #state.entries==0
+        and c.formError:GetText()=="Guild Blacklist is unavailable.","a guild change while open still refuses")
+end
+
+-- A name the guild list cannot carry gets its own advice, not the two-part hint, and the corrected name saves.
+do
+    local _,_,_,S,state=fresh()
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    local c=S.editor.controls
+    c.reasonOptions.other:Click()
+    for _,name in ipairs({"Fo|o Bar",'Fo"o Bar',("A"):rep(161).." Bar"}) do
+        c.formName:SetText(name); c.formSave:Click()
+        assert(c.form:IsShown() and #state.guildAdds==0
+            and c.formError:GetText()=="Names can't contain quotes or vertical bars, or be this long.",name)
+    end
+    c.formName:SetText("Fixed Name"); c.formSave:Click()
+    assert(not c.form:IsShown() and #state.guildAdds==1 and state.guildAdds[1].name=="Fixed Name")
+end
+
+-- The share-to-guild choice survives a sharing pause: it binds to the guild, and the share uses the current write token.
+do
+    local function open(change)
+        local p,s,e,S,state=fresh()
+        S.nav.blacklist:Click(); S.addButton:Click()
+        local c=S.editor.controls
+        c.guildShare:Click()
+        c.formName:SetText("Shared Stone"); c.reasonOptions.other:Click()
+        assert(c.guildShare:GetChecked())
+        change(state,S)
+        return p,s,S,state,c,e
+    end
+    local function save(c) c.formSave:Click() end
+    local p,s,S,state,c=open(function(st,sh)
+        st.status="unavailable"; sh.RefreshGuildBlacklist()
+    end)
+    assert(c.guildShare:GetChecked(),"a pause keeps the share choice")
+    state.status,state.writeToken="ready","resumed-write-token"
+    S.RefreshGuildBlacklist()
+    assert(c.guildShare:IsVisible() and c.guildShare:GetChecked(),"resuming with a new token keeps the share choice")
+    save(c)
+    assert(not c.form:IsShown() and #state.attempts==1 and state.attempts[1].scope=="resumed-write-token"
+        and state.attempts[1].record.fullName=="Shared Stone" and s.forbiddenCalls==0,
+        "the entry is shared once with the current token")
+    assert(S.footer:GetText()~="Saved to your Blacklist. Guild sharing unavailable.")
+
+    p,s,S,state,c=open(function(st) st.writeToken="rotated-write-token" end)
+    save(c)
+    assert(#state.attempts==1 and state.attempts[1].scope=="rotated-write-token","a rotated token still shares")
+
+    p,s,S,state,c=open(function(st,sh) st.status="unavailable"; sh.RefreshGuildBlacklist() end)
+    save(c)
+    assert(not c.form:IsShown() and #state.attempts==0 and p.manual.store.find(3,"Shared Stone")
+        and S.footer:GetText()=="Saved to your Blacklist. Guild sharing unavailable.",
+        "saving during the pause keeps the personal entry and says sharing was unavailable")
+
+    p,s,S,state,c=open(function(st,sh) st.scope="guild-b"; sh.RefreshGuildBlacklist() end)
+    assert(c.guildShare:IsVisible() and not c.guildShare:GetChecked(),"a guild change drops the share choice")
+    save(c)
+    assert(not c.form:IsShown() and #state.attempts==0 and p.manual.store.find(3,"Shared Stone"),
+        "a guild change shares nothing")
+
+    -- Pausing keeps the choice togglable; a different guild during the pause does not keep it.
+    p,s,S,state,c=open(function(st,sh) st.status="unavailable"; sh.RefreshGuildBlacklist() end)
+    c.guildShare:Click()
+    assert(c.guildShare:IsVisible() and not c.guildShare:GetChecked(),"the choice can be cleared during a pause")
+    c.guildShare:Click()
+    assert(c.guildShare:IsVisible() and c.guildShare:GetChecked(),"and set again")
+    state.scope="guild-b"; S.RefreshGuildBlacklist()
+    assert(not c.guildShare:IsVisible() and not c.guildShare:GetChecked(),"another guild during the pause drops the choice")
+    save(c)
+    assert(#state.attempts==0 and p.manual.store.find(3,"Shared Stone"),"nothing is shared after a guild change in a pause")
+
+    -- The guild changes between the personal commit and the share: nothing is shared with the new guild.
+    local e
+    p,s,S,state,c,e=open(function() end)
+    local flipped=false
+    e.GetServerTime=function()
+        if not flipped then flipped=true; state.scope="guild-b" end
+        return 100
+    end
+    save(c)
+    assert(#state.attempts==0 and p.manual.store.find(3,"Shared Stone")
+        and S.footer:GetText()=="Saved to your Blacklist. Guild sharing unavailable.","a guild change after the commit shares nothing")
+
+    p,s,S,state,c=open(function(st,sh) st.status="unavailable"; sh.RefreshGuildBlacklist(); st.scope="guild-b"; st.status="ready"; sh.RefreshGuildBlacklist() end)
+    assert(c.guildShare:IsVisible() and not c.guildShare:GetChecked(),"a guild change during a pause drops the share choice")
+    save(c)
+    assert(#state.attempts==0 and p.manual.store.find(3,"Shared Stone"),"a guild change during a pause shares nothing")
 end
 
 print("RESULT Guild Blacklist navigation, consent, personal save, sharing, and layout passed in simulation")
