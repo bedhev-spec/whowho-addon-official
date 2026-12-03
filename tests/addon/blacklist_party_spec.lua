@@ -104,4 +104,23 @@ do
     check(pt.known and pt.known.B==false,"the baseline is set once every identity reads")
 end
 
+-- A Personal add has no GUID: it drops only the added member's pending join, not another member's.
+do
+    local s=party()
+    s:members()
+    s:wait(2)
+    assert(s.B.deferNewBlacklist(s:add(ally,allyGuid),s.A.store))
+    -- The roster is read, but its event has not run yet.
+    local event=s.event
+    s.event=function() end
+    s:members(ally,hostile)
+    s.event=event
+    assert(s.B.deferNewBlacklist(s:add(hostile),s.A.store))
+    s:event("GROUP_ROSTER_UPDATE")
+    s:wait(2)
+    local b=s.e.WhowhoBlacklistLiveBanner
+    check(s.sounds()==1 and b:IsShown() and b.character:GetText()==ally and b.more:GetText()=="",
+        "a GUID-less add keeps another member's join alert and drops its own")
+end
+
 print(("RESULT simulated Blacklist party joins %d checks passed"):format(T.count()))

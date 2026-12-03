@@ -169,8 +169,7 @@ function B.installSightings()
         if stamped then pruneCooldowns(false) end
         -- A missing timestamp must not let an idle clock jump expire this entry.
         startCooldown(record.region,record.fullName,stamped and newEntryCooldown,true)
-        -- shortcut: a record without a GUID drops every pending join; narrow it if records gain GUIDs.
-        if record.guid then party.joins[record.guid]=nil elseif not keepJoins then party.joins={} end
+        if record.guid then party.joins[record.guid]=nil elseif not keepJoins then party.forget(record.fullName) end
         return true
     end
     local function trackingPlate()

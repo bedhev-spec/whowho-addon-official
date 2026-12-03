@@ -73,6 +73,12 @@ local function new(limits)
             end
         end
     end
+    -- Drops the pending join of the member now holding this name; a record without a GUID matches by name.
+    function party.forget(name)
+        for token,guid in pairs(party.slots) do
+            if party.joins[guid] and reader.samePlayer(token,name,guid) then party.joins[guid]=nil end
+        end
+    end
     -- An unshown join alert is claimed again after a loading screen.
     function party.restore(episodes)
         for _,episode in pairs(episodes) do
