@@ -66,9 +66,11 @@ function Name.NormalizeManual(text, allowDraft)
     end
     return result or nil
 end
--- Typed names the Who query and guild sync cannot carry; real names have neither quotes, bars nor this length.
+-- Longest name guild sync carries, in bytes.
+Name.MAX_BYTES = 160
+-- Typed names a later stage refuses: guild sync takes no "|" and at most MAX_BYTES, Who takes no '"'. Real names have none.
 function Name.Unsupported(name)
-    return #name>160 or name:find('["|]')~=nil
+    return #name>Name.MAX_BYTES or name:find('["|]')~=nil
 end
 function Name.IsComplete(name)
     return type(name)=="string" and Name.NormalizeManual(name)==name
