@@ -381,7 +381,10 @@ do
     ce.UnitClass=function() return "Mage","MAGE" end; ce.UnitLevel=function() return 42 end
     ce.UnitIsConnected=function() return true end
     cs:event("ADDON_LOADED","WhoWho"); cp.Toggle(); local CS=cp.Shell
-    CS.addButton:Click(); local cf=CS.editor.controls; cf.formName:SetText("case north"); cf.formSave:Click()
+    -- A typed name is now capitalized, so the lowercase record is an old save.
+    local lower=assert(cp.manual.store.add({fullName="case north",region=3,identityState="resolved",membership="friend",note=""},100))
+    cp.manual.refresh(); for _,item in ipairs(cp.manual.records) do if item.id==lower.id then CS.Select(item) end end
+    CS.checkStatus:Click()
     assert(CS.selected.fullName=="case north" and CS.selected.presenceReport and CS.selected.presenceReport.online==true
         and CS.selected.level==42,"the Party check matches across case and keeps the saved spelling")
 end

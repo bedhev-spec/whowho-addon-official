@@ -604,6 +604,17 @@ do
     assert(S.selected.fullName=="Guild Stone")
 end
 
+-- A direct Guild Add typed in lowercase is shared and listed with capital first letters.
+do
+    local p,s,_,S,state=fresh({guildBlacklistDefaultWithNote=true})
+    S.nav.guildBlacklist:Click()
+    local c=S.editor.controls
+    assert(button(S.list,"Add entry")):Click()
+    c.formName:SetText("margôt durand"); c.formNote:SetText("n"); c.reasonOptions.other:Click(); c.formSave:Click()
+    assert(not c.form:IsShown() and #state.guildAdds==1 and state.guildAdds[1].name=="Margôt Durand",
+        "guild direct Add saves the capitalized name")
+    assert(visibleText(S.list,"Margôt Durand") and not visibleText(S.list,"margôt durand"),"the capitalized name is listed")
+end
 do
     local p,s,_,S,state=fresh({guildBlacklistDefaultWithNote=true})
     S.nav.guildBlacklist:Click()

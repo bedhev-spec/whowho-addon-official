@@ -215,7 +215,7 @@ local function encodeScalar(scalar)
     return string.char(0xF0 + scalar, byte2, byte3, byte4)
 end
 
-local function foldUtf8(character)
+local function scalarOf(character)
     local leading = character:byte()
     local scalar = leading
     if #character > 1 then
@@ -225,7 +225,11 @@ local function foldUtf8(character)
             scalar = scalar * 64 + character:byte(i) - 128
         end
     end
-    local folded = foldedScalar(scalar)
+    return scalar
+end
+
+local function foldUtf8(character)
+    local folded = foldedScalar(scalarOf(character))
     if folded then return encodeScalar(folded) end
     return nil -- gsub keeps the original bytes.
 end
@@ -235,6 +239,25 @@ end
 function Name.Key(validatedName)
     if type(validatedName) ~= "string" then return nil end
     return (validatedName:gsub("[A-Z\194-\244][\128-\191]*", foldUtf8))
+end
+
+-- The capital of a lowercase scalar: the inverse of the fold ranges (the exceptions are many-to-one), plus lone ÿ.
+local function upperScalar(scalar)
+    if scalar == 0xFF then return 0x178 end
+    for _, range in ipairs(ranges) do
+        local upper = scalar - range[4]
+        if upper >= range[1] and upper <= range[2] and foldedScalar(upper) == scalar then return upper end
+    end
+end
+
+local function upperUtf8(character)
+    local upper = upperScalar(scalarOf(character))
+    if upper then return encodeScalar(upper) end
+end
+
+-- Capitalizes the first letter of a typed name part; an unknown letter stays as typed.
+function Name.UpperFirst(part)
+    return (part:gsub("^[a-z\194-\244][\128-\191]*", upperUtf8))
 end
 
 -- Use byte order so clients converge on one observed spelling across locales.

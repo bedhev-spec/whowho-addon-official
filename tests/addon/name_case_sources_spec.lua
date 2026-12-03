@@ -110,7 +110,7 @@ do
     check(sim.forbiddenCalls==0,"no forbidden calls (online)")
 end
 
--- Quick Add keeps the picked player's evidence when only the letter case of the name field changes.
+-- Quick Add keeps the picked player's evidence when only the letter case of the name field changes (the form capitalizes it).
 do
     local clock={region=3,time=100}
     local P,sim,e=H.fresh(root,nil,nil,clock)
@@ -135,7 +135,7 @@ do
     f.formName:SetText("bryan stone"); f.formNote:SetText("x"); f.formName:ClearFocus(); f.formSave:Click()
     check(not f.form:IsShown(),"the lowercase Quick Add saves")
     local saved=A.store.find(3,native)
-    check(saved and saved.fullName=="bryan stone","typed spelling is what is saved")
+    check(saved and saved.fullName==native,"the field is saved with capital first letters")
     check(saved.lastKnown and saved.lastKnown.guid==guid and saved.lastKnown.class and saved.lastKnown.class.value=="MAGE",
         "the picked player's class and GUID still attach")
     check(sim.forbiddenCalls==0,"no forbidden calls (quick add)")

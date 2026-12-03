@@ -322,7 +322,8 @@ function P.EditorDialog.Create(parent, options)
         local mayDraft=draft.formSection=="friend" and not draft.moving
         if draft.formRecord and draft.formRecord.identityState~="unresolved" then
             if name~=draft.formRecord.fullName then controls.formError:SetText(L("Name is fixed for this saved character.")); return end
-        else name=Name.NormalizeManual(name,mayDraft) end
+        elseif draft.formRecord and name==draft.formRecord.fullName then name=Name.NormalizeManual(name,mayDraft) -- an untouched old draft keeps its spelling
+        else name=Name.NormalizeTyped(name,mayDraft) end
         if not name then draft.nameError=true; controls.formError:SetText(L("Enter two name parts separated by a space.")); controls.formName:SetFocus(); return end
         if not count or (count>256 and note~=draft.noteOriginal) then controls.formError:SetText(L("Note must be valid text of at most 256 characters.")); return end
         local reasons
@@ -487,7 +488,7 @@ function P.EditorDialog.Create(parent, options)
         controls.formTitle:SetText(L(directGuildScope and "Add Guild Blacklist entry" or moving and "Move to Blacklist" or (section=="blacklist" and (record and "Edit entry" or "Add entry") or (record and "Edit friend" or "Add friend"))))
         local candidate=name or ""
         if not record and noResults then
-            local full=Name.NormalizeManual(query)
+            local full=Name.NormalizeTyped(query)
             if full then
                 local exists=false; for _, existing in ipairs(options.records) do if P.GuildBlacklistName.Key(existing.fullName)==P.GuildBlacklistName.Key(full) then exists=true; break end end
                 if not exists then candidate=full end
