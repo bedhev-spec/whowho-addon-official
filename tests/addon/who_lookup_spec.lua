@@ -755,5 +755,45 @@ do -- A made-up name: the client routes its Who result to WHO_LIST_UPDATE, which
     e.LFGWhoListFrame=nil
 end
 
+do -- The Blacklist lookup mutes the Group Finder Who tab like the Friend one, and only restores what it muted.
+    local panel={events={WHO_LIST_UPDATE=true}, registerFails=false}
+    function panel:IsForbidden() return false end
+    function panel:IsVisible() return false end
+    function panel:IsEventRegistered(event) return self.events[event]==true end
+    function panel:RegisterEvent(event)
+        if self.registerFails then error("register failed") end
+        self.events[event]=true
+    end
+    function panel:UnregisterEvent(event) self.events[event]=nil end
+    e.LFGWhoListFrame=panel
+    local function startBlacklistLookup(name)
+        config.time=config.time+100
+        local count=#sends
+        local entry=assert(A.save(nil,"blacklist",name,"",nil,{"other"}))
+        assert(A.whoLookup.requestBlacklist(entry,function() end)=="Checking Who…")
+        assert(#sends==count+1 and filter, "the Blacklist lookup sends a Who: "..tostring(S.footer:GetText()))
+    end
+    startBlacklistLookup("Probe Alpha")
+    assert(not panel.events.WHO_LIST_UPDATE, "the Who tab does not hear the Blacklist lookup's result")
+    timers[#timers].callback()
+    assert(panel.events.WHO_LIST_UPDATE and not filter, "the Who tab gets its event back after the Blacklist lookup")
+
+    panel.events.WHO_LIST_UPDATE=nil
+    startBlacklistLookup("Probe Beta")
+    timers[#timers].callback()
+    assert(not panel.events.WHO_LIST_UPDATE and not filter, "an event the Who tab had already dropped is not re-registered")
+    panel.events.WHO_LIST_UPDATE=true
+
+    startBlacklistLookup("Probe Gamma")
+    panel.registerFails=true
+    timers[#timers].callback()
+    assert(not panel.events.WHO_LIST_UPDATE and not filter, "a failed restore leaves the event off")
+    panel.registerFails=false
+    startBlacklistLookup("Probe Delta")
+    timers[#timers].callback()
+    assert(panel.events.WHO_LIST_UPDATE and not filter, "the next lookup restores the event the failed restore left off")
+    e.LFGWhoListFrame=nil
+end
+
 assert(s.forbiddenCalls == 0)
 print("RESULT Friends and Blacklist Who fallback, exact pairing, cancellation, expiry, faction checks and toggle feedback passed in simulation")
