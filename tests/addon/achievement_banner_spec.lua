@@ -231,20 +231,23 @@ do
     check(r.title()=="Thanks for Sticking Around","shown at the end of the grace, without waiting for a loading screen")
 end
 
--- Login grace: 2 minutes from the first entry hold everything; the queue then shows as one banner or summary.
+-- Login grace: 2 minutes from the first entry hold the catch-up of the boot pass; a live unlock in it still shows.
 do
     local r=login{prefs=seen()}
     r.enterRaw()
     check(r.title()==nil and r.announced(THANKS)==false and r.live()==1,"entered: held behind one grace timer")
     r.advance(60)
     r.report("testBanner")
-    check(r.title()==nil and r.live()==1,"an unlock in the grace queues without a second timer")
+    check(r.title()==nil and r.live()==2,"a live unlock in the grace settles beside the grace timer")
+    r.advance(1)
+    check(r.title()=="False Alarm" and r.announced(BANNER)==true and r.announced(THANKS)==false and #r.sounds==1,"the live unlock shows alone; the catch-up stays held")
+    r.advance(HOLD+30)
     -- Zoning in the grace neither ends nor restarts it.
     r.s:event("PLAYER_LEAVING_WORLD"); r.enterRaw()
-    r.advance(59.9)
-    check(r.title()==nil and r.announced(THANKS)==false and r.announced(BANNER)==false and #r.sounds==0,"nothing at 119.9 s")
+    r.advance(59.9-HOLD-30-1)
+    check(r.title()==nil and r.announced(THANKS)==false and #r.sounds==1,"catch-up still held at 119.9 s")
     r.advance(.1)
-    check(r.title()=="2 achievements earned" and r.announced(THANKS)==true and r.announced(BANNER)==true and #r.sounds==1,"one summary at 120 s")
+    check(r.title()=="Thanks for Sticking Around" and r.announced(THANKS)==true and #r.sounds==2,"the catch-up shows at 120 s")
     r.advance(HOLD)
     check(r.title()==nil,"hidden after the hold")
     -- After the grace: zoning does not re-arm it, an unlock settles for 1 s.
@@ -255,6 +258,30 @@ do
     check(r.title()==nil and r.live()==1,"the unlock settles")
     r.advance(1)
     check(r.title()=="Is This Thing On?","shown 1 s after the unlock")
+end
+
+-- Live unlocks in the grace (a Settings tab, an encounter) alert once each, while the boot catch-up stays quiet until the grace ends.
+do
+    local DOC,AGAIN,TRUE="whowho.whats-up-doc","blacklist.not-you-again","whowho.true-colors"
+    -- Catch-up: Thanks (saved unannounced) and True Colors (found by the boot sweep: a non-default palette).
+    local r=login{prefs=seen{interfaceColor="umber"}}
+    r.enterRaw()
+    r.advance(10)
+    check(r.title()==nil and r.announced(THANKS)==false and r.announced(TRUE)==false and #r.sounds==0,"boot catch-up is held in the grace")
+    r.p.Toggle(); r.p.Shell.nav.settings:Click(); r.p.Shell.settingsTabs.changelog:Click()
+    check(r.announced(DOC)==false,"the Change log unlock is earned")
+    r.advance(1)
+    check(r.title()=="What's Up, Doc?" and r.announced(DOC)==true and #r.sounds==1,"a Settings unlock in the grace shows at once, alone")
+    r.advance(HOLD+30)
+    r.p.Achievements.report({kind="encounter",region=3,again=true})
+    r.advance(1)
+    check(r.title()=="Not You Again!" and r.announced(AGAIN)==true and #r.sounds==2,"an encounter unlock in the grace shows too")
+    r.advance(HOLD+30)
+    check(r.title()==nil and r.announced(THANKS)==false and r.announced(TRUE)==false,"the catch-up still waits for the grace")
+    r.advance(120-10-2*(1+HOLD+30))
+    check(r.title()=="2 achievements earned" and r.announced(THANKS)==true and r.announced(TRUE)==true and #r.sounds==3,"the catch-up shows as one summary when the grace ends")
+    r.advance(HOLD+40)
+    check(r.title()==nil and r.live()==0 and #r.sounds==3,"nothing repeats")
 end
 
 -- The grace counts from the end of the loading screen (LOADING_SCREEN_DISABLED), not from the entry.
@@ -410,22 +437,47 @@ do
     check(r.frame()==nil and r.live()==0 and r.announced(THANKS)==false and #r.sounds==0,"nothing shown, announced or armed")
 end
 
--- Zoning: nothing starts between leaving and entering; a banner is neither dropped nor repeated.
+-- Zoning: a banner on screen is pulled back, nothing starts between leaving and entering, nothing is dropped or repeated.
 do
     local r=login()
     r.enter()
+    check(r.title()=="Thanks for Sticking Around" and #r.sounds==1,"on screen before zoning")
+    r.advance(2)
     r.s:event("PLAYER_LEAVING_WORLD")
+    check(r.title()==nil and r.live()==0,"leaving pulls the banner back and stops its hold")
+    -- A loading screen longer than the rest of the hold.
     r.advance(HOLD+30.5)
-    check(r.title()==nil,"the banner timer ended during zoning")
     r.report("testBanner")
     check(r.title()==nil and r.announced(BANNER)==false,"no banner between leaving and entering")
     r.enter()
-    check(r.title()=="False Alarm","shown after entering")
+    check(r.title()=="2 achievements earned","the pulled-back banner shows again after entering, with the new unlock")
+    r.advance(HOLD-.1)
+    check(r.title()=="2 achievements earned","shown for a full hold")
     r.enter()
     r.advance(.5)
-    check(#r.sounds==2 and r.title()=="False Alarm","entering again duplicates nothing")
-    r.advance(HOLD)
-    check(r.title()==nil and #r.sounds==2,"each banner shown once")
+    check(#r.sounds==2,"entering again duplicates nothing; the re-shown unlock stays silent")
+    r.advance(HOLD+40)
+    check(r.title()==nil and #r.sounds==2 and r.announced(THANKS)==true and r.announced(BANNER)==true and r.live()==0,"each shown once")
+end
+
+-- The Blacklist test banner wins like a live alert: one on screen pulls the banner back, never two at once.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    local B=r.p.BlacklistBanner
+    r.advance(3)
+    check(r.title()=="Thanks for Sticking Around" and #r.sounds==1,"in its hold")
+    B.toggleTest()
+    check(B.testShown() and r.title()==nil,"the test banner pulls the achievement banner back")
+    r.advance(HOLD+31)
+    check(B.testShown()~=(r.title()~=nil),"never both on screen")
+    if B.testShown() then B.hideTest() end
+    r.advance(.5)
+    check(not B.testShown() and r.title()=="Thanks for Sticking Around","shown again once the test banner is gone")
+    r.advance(HOLD+40)
+    local unlock=0
+    for _,o in ipairs(r.sounds) do if o.soundKitID==888 then unlock=unlock+1 end end
+    check(r.title()==nil and unlock==1 and r.announced(THANKS)==true and r.live()==0,"one unlock sound, announced, nothing left")
 end
 
 -- Blacklist alerts win: held while one is visible, resumed after; one on screen pulls the banner back.

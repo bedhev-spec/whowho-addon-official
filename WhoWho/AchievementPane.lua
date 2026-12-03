@@ -61,22 +61,18 @@ local function createRow(parent,entry)
     return row
 end
 
-local ringDots,ringRadius=20,29
-
 -- Placeholder row: a dashed circle holding glyph ("+" or "?"), a title (optional) and a line.
 local function createNote(parent,glyph,title,line)
     local row=newRow(parent,title,line,title and "meta" or "small",title and 32 or 34)
     local circle=CreateFrame("Frame",nil,row)
     circle:SetSize(medalSize,medalSize); circle:SetPoint("TOPLEFT",8,-8)
-    for i=0,ringDots-1 do
-        local angle=2*math.pi*i/ringDots
-        local dot=circle:CreateTexture(nil,"ARTWORK")
-        dot:SetSize(3,3)
-        dot:SetPoint("TOPLEFT",math.floor(medalSize/2+ringRadius*math.cos(angle)-1),-math.floor(medalSize/2-ringRadius*math.sin(angle)-1))
-        P.SetPaletteFill(dot,C.controlBorder)
-    end
-    local mark=P.Label(circle,glyph,"record",C.muted)
+    local ring=circle:CreateTexture(nil,"ARTWORK")
+    ring:SetAllPoints(); ring:SetTexture(P.media.."LedgerRing.tga")
+    P.SetPaletteTint(ring,C.controlBorder)
+    local mark=P.Label(circle,glyph,glyph=="?" and "section" or "record",C.muted)
     mark:SetPoint("CENTER")
+    -- First paint can beat the font load: redraw the glyph each time the circle is shown.
+    circle:SetScript("OnShow",function() mark:SetText(""); mark:SetText(glyph) end)
     row.circle=circle
     return row
 end

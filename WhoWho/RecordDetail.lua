@@ -60,6 +60,12 @@ function S.RefreshBlacklistLastSeen()
     if S.section~="blacklist" or not S.details or not S.details:IsVisible() then return end
     if renderBlacklistLastSeen(S.selected) then S.ArrangeRecordText() end
 end
+-- The empty pane's hint: nothing to select while the page itself holds no entries (a filter with no match still has some).
+function S.PaintPrompt()
+    if S.selected or not S.detail then return end
+    local guild,blacklist=guildPage(),blacklistPage()
+    S.detail.prompt:SetText(L(S.listEmpty and "No entries yet" or guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details"))
+end
 local function renderRecord(record, resetScroll)
     local d=S.detail
     if resetScroll then
@@ -113,7 +119,7 @@ local function renderRecord(record, resetScroll)
     end
     if not record then
         rows.BindPresenceHover(d.statusHover,d.current,nil); rows.BindCheckHover(d.attemptHover,d.attempt,nil)
-        d.name:SetText(""); d.prompt:SetText(L(guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details")); d.meta:SetText(""); d.metaLine=nil; d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
+        d.name:SetText(""); S.PaintPrompt(); d.meta:SetText(""); d.metaLine=nil; d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
         if blacklist and not guild then renderBlacklistLastSeen(nil) end
     else
         local class=roster.DisplayClass(record,blacklist and not guild)

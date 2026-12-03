@@ -190,12 +190,7 @@ function R.install()
     frame=CreateFrame("Frame","WhowhoSaveReminderClock")
     -- A Blacklist alert has priority: the reminder steps back until it is gone.
     local B=P.BlacklistBanner
-    B.onTestShown=interrupt
-    local prior=B.onLiveShown
-    B.onLiveShown=function()
-        if prior then pcall(prior) end
-        interrupt()
-    end
+    B.onStage(interrupt)
     frame:SetScript("OnEvent",function(_,event)
         if event=="PLAYER_LEAVING_WORLD" then away,fallbackFor=true,nil; interrupt(); return end
         if event=="PLAYER_REGEN_DISABLED" then interrupt(); return end

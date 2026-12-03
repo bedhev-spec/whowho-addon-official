@@ -347,6 +347,7 @@ function S.Refresh(resetSelectionScroll)
         rows.Bind(row,record,S.section,S.selectedId,available,inviteIssue,muted)
     end
     local total,all=#S.filtered,pageCount(records,S.section)
+    S.listEmpty=all==0 and (not guild or scope~=nil)
     -- The wheel moves one row at a time, so the last page is the one that shows the final row.
     local size=math.max(1,visibleRows); S.pageSize=size
     local pages=math.max(1,math.ceil(total/size))
@@ -361,6 +362,7 @@ function S.Refresh(resetSelectionScroll)
     local rosterPage=S.section=="friend" or S.section=="blacklist" or guild
     local noResults=total==0 and rosterPage
     S.emptyLabel:SetText(L(emptyText(guild,status,scope,records,all))); S.emptyLabel:SetShown(noResults)
+    S.PaintPrompt() -- the hint follows the list count on every repaint, not only when the selection changes
     -- Clearing search or filters only helps when the page holds entries they hide.
     local hidden=noResults and all>0
     local canSearch=not guild or scope~=nil

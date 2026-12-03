@@ -50,6 +50,7 @@ function P.CreateSettings(window,S)
         end
         if key=="general" and pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
         if key=="alerts" and pane.RefreshAlerts then pane:RefreshAlerts() end
+        if key=="changelog" then K.report("changelog") end
         if onSelect then onSelect() end
     end
     for _,tab in ipairs(tabs) do
@@ -279,7 +280,7 @@ function P.CreateSettings(window,S)
             "Deleting is unavailable.",function() return P.db.skipDeleteConfirmation end,
             function(value) P.db.skipDeleteConfirmation=value; return true end,storeReady)
         S.skipDeleteConfirmation=ui.deleteRow.control
-        ui.saveRow=toggleRow(general,"Save reminder",nil,nil,function() return P.db.saveReminder~=false end,
+        ui.saveRow=toggleRow(general,"Save reminder","Reminds you to save every 45 minutes if a change was detected. WoW still saves for you when you leave the game.",nil,function() return P.db.saveReminder~=false end,
             function(value) P.db.saveReminder=value; pcall(function() P.SaveReminder.refresh() end); return true end,true)
         S.saveReminder=ui.saveRow.control
         return ui

@@ -10,7 +10,7 @@ local function check(cond,msg)
 end
 
 local FROZEN={
-    "whowho.new-chapter","whowho.thanks","whowho.test-banner","whowho.test-sound","whowho.true-colors",
+    "whowho.new-chapter","whowho.thanks","whowho.test-banner","whowho.test-sound","whowho.true-colors","whowho.whats-up-doc",
     "class.mage","class.paladin","class.rogue","class.shaman","class.priest","class.warrior",
     "class.druid","class.warlock","class.hunter","class.reunion",
     "friend.hello-stranger","friend.small-world","friend.fellowship","friend.booked-solid",
@@ -21,10 +21,10 @@ local FROZEN={
 }
 local PENDING={["blacklist.nothing-personal"]=true}
 
-check(#FROZEN==35 and #C.list==35,"35 rows")
+check(#FROZEN==36 and #C.list==36,"36 rows")
 local lookups=0
 for _,row in pairs(C.byId) do lookups=lookups+1; check(C.byId[row.id]==row,"by-id lookup returns the row") end
-check(lookups==35,"by-id lookup has no extra or missing rows")
+check(lookups==36,"by-id lookup has no extra or missing rows")
 for i,id in ipairs(FROZEN) do
     check(C.list[i].id==id,"id "..i.." is "..id.." not "..tostring(C.list[i].id))
     check(C.byId[id]==C.list[i],"lookup of "..id)
@@ -70,7 +70,7 @@ for id,target in pairs(TARGET) do check(C.byId[id].target==target,id.." target "
 
 -- Arguments: once rows pick distinct fact kinds, class and role rows name real tokens, scopes are personal or guild.
 local KIND={["whowho.new-chapter"]="load",["whowho.thanks"]="load",["whowho.test-banner"]="testBanner",["whowho.test-sound"]="testSound",
-    ["whowho.true-colors"]="palette",["blacklist.forgive"]="blacklistRemoved"}
+    ["whowho.true-colors"]="palette",["whowho.whats-up-doc"]="changelog",["blacklist.forgive"]="blacklistRemoved"}
 for id,kind in pairs(KIND) do
     check(C.byId[id].rule=="once" and C.byId[id].arg==kind,id.." listens to "..kind)
 end

@@ -366,6 +366,19 @@ do
     assert(not next(buildChat(chatContext(s.secret))))
     local bnet=chatContext(chatName); bnet.bnetIDAccount=12
     assert(not next(buildChat(bnet)))
+    -- Own-name rule is the real one: UnitNameUnmodified + strcmputf8i, case-insensitive.
+    local ownName=e.UnitNameUnmodified
+    assert(not next(buildChat(chatContext("Current Character"))),"no quick add for your own chat name")
+    assert(not next(buildChat(chatContext("CURRENT character"))),"own name matches regardless of case")
+    assert(next(buildChat(chatContext(chatName))),"another character name keeps the menu")
+    -- Unreadable own name and an unsafe identity keep the menu (save still refuses).
+    e.UnitNameUnmodified=function() return s.secret end
+    assert(next(buildChat(chatContext("Current Character"))),"an unreadable own name keeps the menu")
+    e.UnitNameUnmodified=ownName
+    local safeApi=e.C_Secrets
+    e.C_Secrets={ShouldUnitIdentityBeSecret=function() return true end}
+    assert(next(buildChat(chatContext("Current Character"))),"an unsafe own identity keeps the menu")
+    e.C_Secrets=safeApi
     buildChat(chatContext(chatName)).Blacklist()
     assert(form.form:IsShown() and form.formName:GetText()==chatName and classRequests==0)
     form.formCancel:Click()
@@ -411,8 +424,11 @@ do
     assert(e.WhowhoAddressBookDB==db and classRequests==0)
     e.UnitNameUnmodified=currentName
 
+    -- Unreadable name keeps the menu; save still refuses your own name.
+    e.UnitNameUnmodified=function() return s.secret end
     local selfButtons=buildChat(chatContext("Current Character"))
     selfButtons.Blacklist()
+    e.UnitNameUnmodified=currentName
     form.reasonOptions.other:Click()
     form.formSave:Click()
     assert(form.form:IsShown() and form.formError:GetText()=="You can't add your current character."

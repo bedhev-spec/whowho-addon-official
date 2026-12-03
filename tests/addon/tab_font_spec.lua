@@ -10,7 +10,8 @@ local function font(label) return (label:GetFont()) end
 
 local p,s=H.fresh(root)
 local pre=p.fontPreload
-check(pre and not pre:IsShown(),"preload frame exists and is hidden")
+check(pre and pre:IsShown(),"preload frame exists, shown so glyphs really render")
+check(font(pre.record)==p.media.."Gelasio-Regular.ttf" and pre.record:GetText():find("+",1,true),"preload covers the record size with + and ?")
 check(font(pre.semi)==p.media.."NotoSans-SemiBold.ttf","preload loads semibold")
 check(font(pre.regular)==p.media.."NotoSans-Regular.ttf","preload loads regular")
 check(font(pre.brand)==p.media.."Gelasio-Regular.ttf","preload loads Gelasio")

@@ -132,9 +132,26 @@ local function finishBlacklist(work, message, accept)
     if ownsSubject(work) then work.notify(subject, message) end
 end
 
+-- Forever's Group Finder Who tab runs ShowUIPanel(LFGParentFrame) on every WHO_LIST_UPDATE, and the client
+-- routes some Chat-origin results (such as a name nobody has) to that event instead of chat. Our lookup mutes it.
+local mutedWhoPanel
+
+local function muteWhoPanel()
+    local frame = LFGWhoListFrame
+    if not readable(frame) or frame == nil then return end
+    if read(function() return frame:IsEventRegistered("WHO_LIST_UPDATE") end) ~= true then return end
+    if pcall(function() frame:UnregisterEvent("WHO_LIST_UPDATE") end) then mutedWhoPanel = frame end
+end
+
+local function unmuteWhoPanel()
+    local frame = mutedWhoPanel
+    if frame and pcall(function() frame:RegisterEvent("WHO_LIST_UPDATE") end) then mutedWhoPanel = nil end
+end
+
 local function finish(work, message, accept, validNoMatch)
     if pending ~= work then return end
     pending = nil
+    unmuteWhoPanel()
     if work.filter then pcall(work.remove, "CHAT_MSG_SYSTEM", work.filter) end
     if work.cancel then pcall(work.cancel, work.timer) end
     if work.blacklist then
@@ -347,6 +364,8 @@ local function request(work)
         return otherFactionMessage, true
     end
     if work.attempt then reports[subject.id] = nil end
+    unmuteWhoPanel()
+    muteWhoPanel()
     work.calling = true
     lastSend = at
     local sent = pcall(send, work.name, origin)

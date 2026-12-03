@@ -711,14 +711,15 @@ do
     -- A throwing shown-hook must not break the banner.
     local p,s,e=fresh()
     local B=p.BlacklistBanner
-    B.onLiveShown=function() error("live hook") end
+    local calls=0
+    B.onStage(function() error("stage hook") end)
+    B.onStage(function() calls=calls+1 end)
     local owns=B.showLive("Hook Person","Griefing")
-    check(B.liveShown() and type(owns)=="function" and owns()==true,
-        "a throwing live hook leaves the banner shown and its ownership closure returned")
+    check(B.liveShown() and type(owns)=="function" and owns()==true and calls==1,
+        "a throwing stage hook leaves the banner shown, its ownership closure returned and the next hook called")
     B.hideLive()
-    B.onTestShown=function() error("test hook") end
     B.toggleTest()
-    check(B.testShown(),"a throwing test hook leaves the Test banner shown")
+    check(B.testShown() and calls==2,"a throwing stage hook leaves the Test banner shown and the next hook called")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")
