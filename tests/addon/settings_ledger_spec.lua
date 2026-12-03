@@ -507,6 +507,40 @@ do
         "a thumb dragged past the overflow stops at the raw limit, not a rounded-up one")
 end
 do
+    -- A fractional overflow still lets a drag reach the real end; a range change mid-drag does not make the thumb jump.
+    local p,s,S,e=setup()
+    S.settingsTabs.general:Click()
+    local view
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="ScrollFrame" and node.scrollbar and node:IsVisible() then view=node end
+    end
+    local bar=view.scrollbar
+    local thumb=bar.thumb
+    local cursor=0
+    bar.top=600; e.GetCursorPosition=function() return 0,(600-cursor)*bar:GetEffectiveScale() end
+    S.settings:SetSize(900,300); S.settings:Arrange(900)
+    p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,300+300.25)
+    local frac=bar.range
+    check(frac~=math.floor(frac) and frac-math.floor(frac)<.5,"the overflow has a fraction below one half, got "..frac)
+    cursor=bar.thumbTop+3; s.leftDown=true; s:fire(thumb,"OnMouseDown","LeftButton")
+    cursor=5000; thumb.scripts.OnUpdate(thumb,0)
+    check(view:GetVerticalScroll()==frac,"dragging to the bottom reaches a fractional end, got "..view:GetVerticalScroll())
+    s:fire(thumb,"OnMouseUp","LeftButton"); s.leftDown=false
+
+    -- The overflow grows while the thumb is held: the next one-pixel move scrolls by about one pixel's worth.
+    p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,300+80)
+    view:SetVerticalScroll(0); p.SettingsControls.syncBar(view,0)
+    cursor=bar.thumbTop+3; s.leftDown=true; s:fire(thumb,"OnMouseDown","LeftButton")
+    cursor=cursor+40; thumb.scripts.OnUpdate(thumb,0)
+    p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,300+900)
+    local held=view:GetVerticalScroll()
+    cursor=cursor+1; thumb.scripts.OnUpdate(thumb,0)
+    local travel=bar:GetHeight()-thumb:GetHeight()
+    check(math.abs(view:GetVerticalScroll()-held)<=bar.range/travel+1,
+        "a range change mid-drag keeps the thumb under the cursor, moved "..held.." to "..view:GetVerticalScroll())
+    s:fire(thumb,"OnMouseUp","LeftButton"); s.leftDown=false
+end
+do
     -- No visible sibling overlaps a section band, at compact, medium and wide widths, in both languages.
     local function rect(w)
         local pt={w:GetPoint(#w.points)}

@@ -56,7 +56,8 @@ local function dragThumb(thumb)
     local offset,travel=cursorOffset(bar),bar:GetHeight()-thumb:GetHeight()
     if not offset or travel<=0 then return end
     local top=math.max(0,math.min(travel,offset-bar.grab))
-    scrollTo(bar,math.min(bar.range,math.floor(bar.range*top/travel+.5)))
+    -- The raw end: a fractional overflow would round short of it.
+    scrollTo(bar,top>=travel and bar.range or math.min(bar.range,math.floor(bar.range*top/travel+.5)))
 end
 
 -- Track click: which way the cursor lies from the thumb (-1 up, 1 down, nil on the thumb).
@@ -141,6 +142,11 @@ local function syncBar(view,offset,range)
     local bar=view.scrollbar
     if range then bar.range=range end
     placeThumb(bar,offset)
+    -- A new range or thumb size moved the thumb under a held cursor: grab again so the next move does not jump.
+    if range and bar.dragging then
+        local at=cursorOffset(bar)
+        if at then bar.grab=at-bar.thumbTop else endPress(bar) end
+    end
 end
 
 local contentTop=123
