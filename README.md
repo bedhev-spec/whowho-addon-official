@@ -92,7 +92,7 @@ Live blacklist alerts, including the banner and its sound, are disabled inside d
 
 ### Why does WhoWho ask me to reload?
 
-WoW saves addon data only when you log out or type `/reload`. After you change your lists, WhoWho shows a reminder every 45 minutes while the changes are unsaved. Click it to reload, or close it. Turn it off with **Save reminder** under **Settings → General**; WoW still saves your lists when you leave the game.
+WoW saves addon data only when you log out or type `/reload`. After you change your lists, WhoWho shows a reminder every 45 minutes while the changes are unsaved. Click it to reload, or close it; it hides by itself after 15 seconds. It waits while you are in combat, on a loading screen, or while another WhoWho banner is showing. Turn it off with **Save reminder** under **Settings → General**; WoW still saves your lists when you leave the game.
 
 ### Do my lists follow me to my other characters?
 

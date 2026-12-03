@@ -92,7 +92,7 @@ Les alertes de liste noire sont désactivées dans les donjons et les raids inst
 
 ### Pourquoi WhoWho me demande-t-il de recharger ?
 
-WoW n’enregistre les données des addons qu’à la déconnexion ou avec `/reload`. Après une modification de vos listes, WhoWho affiche un rappel toutes les 45 minutes tant que les changements ne sont pas enregistrés. Cliquez dessus pour recharger, ou fermez-le. Désactivez-le avec **Rappel de sauvegarde** dans **Paramètres → Général** ; WoW enregistre quand même vos listes quand vous quittez le jeu.
+WoW n’enregistre les données des addons qu’à la déconnexion ou avec `/reload`. Après une modification de vos listes, WhoWho affiche un rappel toutes les 45 minutes tant que les changements ne sont pas enregistrés. Cliquez dessus pour recharger, ou fermez-le ; il disparaît de lui-même après 15 secondes. Il attend la fin d’un combat, d’un écran de chargement ou d’une autre bannière WhoWho. Désactivez-le avec **Rappel de sauvegarde** dans **Paramètres → Général** ; WoW enregistre quand même vos listes quand vous quittez le jeu.
 
 ### Est-ce que je retrouve mes listes sur mes autres personnages ?
 
