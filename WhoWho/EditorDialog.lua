@@ -340,6 +340,7 @@ function P.EditorDialog.Create(parent, options)
     local function showDuplicate(name)
         local complete=Name.IsComplete(name)
         local editingId=draft.formRecord and draft.formRecord.id
+        if draft.formRecord and name==draft.formRecord.fullName then return false end -- unchanged name: an old save's case-only twin must not block the edit
         for _, existing in ipairs(options.records) do if complete and existing.identityState~="unresolved"
             and existing~=draft.formRecord and (not editingId or existing.id~=editingId) and P.GuildBlacklistName.Key(existing.fullName)==P.GuildBlacklistName.Key(name) then
             draft.nameError=true; draft.duplicateTarget={id=existing.id,fullName=existing.fullName,region=existing.region,guid=existing.guid}

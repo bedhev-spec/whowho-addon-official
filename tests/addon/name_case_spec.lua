@@ -107,5 +107,41 @@ S.selected=nil
 form.formSave:Click()
 check(form.form:IsShown() and form.formError:GetText()=="Entry changed; search again." and S.selected==nil,
     "a record in another region cannot be opened as the duplicate")
+-- Editing one of two saved case-only twins (old saves) is never a duplicate of itself or its twin.
+do
+    form.formCancel:Click()
+    local q2,qs=H.fresh(root,nil,{484,800},{region=3,time=100,db=data})
+    qs:event("ADDON_LOADED","WhoWho")
+    local T=q2.Shell
+    q2.Toggle(); q2.manual.refresh(); T.nav.friend:Click()
+    local f2=T.editor.controls
+    local function select(name)
+        for _,r in ipairs(T.records) do if r.fullName==name then T.selected=r; q2.manual.refresh(); T.selected=r; return r end end
+    end
+    for _,name in ipairs({"Mira Stone","mira stone"}) do
+        local rec=select(name)
+        check(rec,"twin "..name.." listed")
+        T.editButton:Click()
+        f2.formNote:SetText("edited "..name); f2.formSave:Click()
+        check(not f2.form:IsShown() and f2.formSave.label:GetText()~="Open existing" and f2.formError:GetText()=="",
+            "editing "..name.." does not hit Open existing")
+        check(q2.manual.store.get(rec.id).note=="edited "..name and q2.manual.store.get(rec.id).fullName==name,"edit of "..name.." persisted, spelling kept")
+    end
+    local rec=select("Mira Stone")
+    T.moveButton:Click()
+    f2.reasonOptions.other:Click(); f2.formNote:SetText("moved"); f2.formSave:Click()
+    check(not f2.form:IsShown() and q2.manual.store.get(rec.id).membership=="blacklist" and q2.manual.store.get(rec.id).fullName=="Mira Stone",
+        "moving a case-only twin to Blacklist saves")
+    -- A draft renamed to a saved name is still a duplicate; Open existing opens it.
+    local draft=assert(q2.manual.store.add({fullName="Mirax",identityState="unresolved",membership="friend",note="n"},140))
+    q2.manual.refresh(); T.SetSection("blacklist"); T.SetSection("friend")
+    for _,r in ipairs(T.records) do if r.id==draft.id then T.selected=r end end
+    T.editButton:Click()
+    f2.formName:SetText("MIRA STONE"); f2.formNote:SetText("x"); f2.formName:ClearFocus(); f2.formSave:Click()
+    check(f2.form:IsShown() and f2.formSave.label:GetText()=="Open existing","draft renamed onto a saved name reports the duplicate")
+    f2.formSave:Click()
+    check(not f2.form:IsShown() and T.selected and T.selected.id~=draft.id and q2.manual.sameName(T.selected.fullName,"Mira Stone"),
+        "Open existing opens the saved entry for the draft rename")
+end
 check(s.forbiddenCalls==0,"zero forbidden actions")
 print(("RESULT name case %d checks passed"):format(count))
