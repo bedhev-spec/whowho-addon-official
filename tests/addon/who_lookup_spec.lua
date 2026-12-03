@@ -890,5 +890,25 @@ do -- The exact query: tag plus link-separator name; the raw name only when eith
     e.LFGWhoListFrame=nil
 end
 
+-- A saved Blacklist name Who cannot carry is not offered a check, so no Who is sent and no wrong advice shows.
+do
+    local function entry(name)
+        return {membership="blacklist", identityState="resolved", fullName=name}
+    end
+    local checks = A.whoLookup.canCheckBlacklist
+    assert(checks(entry("Fine Name")) and checks(entry("Zoë D'Arcy")), "supported names stay checkable")
+    assert(checks(entry(("A"):rep(156) .. " Bar")), "the 160-byte limit itself is allowed")
+    assert(not checks(entry("Fo|o Bar")) and not checks(entry('Fo"o Bar')) and not checks(entry(("A"):rep(161) .. " Bar")),
+        "bars, quotes and over-length names are not checkable")
+    local sent = #sends
+    assert(A.whoLookup.requestBlacklist(entry("Fo|o Bar")) and #sends == sent, "a refused name sends no Who request")
+    -- A Friend saved before the editor refused such names never reaches a Who query either.
+    local legacy = assert(A.save(nil, "friend", "Fo|o Bar", "", nil))
+    local attempt = A.targetCheck.attempts[legacy.id]
+    assert(attempt, "the legacy Friend has a current check attempt")
+    sent = #sends
+    assert(A.whoLookup.request(legacy) == nil and #sends == sent, "a legacy bar name sends no Who request")
+end
+
 assert(s.forbiddenCalls == 0)
 print("RESULT Friends and Blacklist Who fallback, exact pairing, cancellation, expiry, faction checks and toggle feedback passed in simulation")

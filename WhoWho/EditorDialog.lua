@@ -328,7 +328,12 @@ function P.EditorDialog.Create(parent, options)
         local mayDraft=draft.formSection=="friend" and not draft.moving
         if draft.formRecord and draft.formRecord.identityState~="unresolved" then
             if name~=draft.formRecord.fullName then controls.formError:SetText(L("Name is fixed for this saved character.")); return end
-        else name=Name.NormalizeManual(name,mayDraft) end
+        else
+            name=Name.NormalizeManual(name,mayDraft)
+            if name and Name.Unsupported(name) then
+                draft.nameError=true; controls.formError:SetText(L("Names can't contain quotes or vertical bars, or be this long.")); controls.formName:SetFocus(); return
+            end
+        end
         if not name then draft.nameError=true; controls.formError:SetText(L("Enter two name parts separated by a space.")); controls.formName:SetFocus(); return end
         if not count or (count>256 and note~=draft.noteOriginal) then controls.formError:SetText(L("Note must be valid text of at most 256 characters.")); return end
         local reasons

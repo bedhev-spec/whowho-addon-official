@@ -1304,4 +1304,19 @@ do
         and c.formError:GetText()=="Guild Blacklist is unavailable.","a guild change while open still refuses")
 end
 
+-- A name the guild list cannot carry gets its own advice, not the two-part hint, and the corrected name saves.
+do
+    local _,_,_,S,state=fresh()
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    local c=S.editor.controls
+    c.reasonOptions.other:Click()
+    for _,name in ipairs({"Fo|o Bar",'Fo"o Bar',("A"):rep(161).." Bar"}) do
+        c.formName:SetText(name); c.formSave:Click()
+        assert(c.form:IsShown() and #state.guildAdds==0
+            and c.formError:GetText()=="Names can't contain quotes or vertical bars, or be this long.",name)
+    end
+    c.formName:SetText("Fixed Name"); c.formSave:Click()
+    assert(not c.form:IsShown() and #state.guildAdds==1 and state.guildAdds[1].name=="Fixed Name")
+end
+
 print("RESULT Guild Blacklist navigation, consent, personal save, sharing, and layout passed in simulation")

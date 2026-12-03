@@ -66,6 +66,10 @@ function Name.NormalizeManual(text, allowDraft)
     end
     return result or nil
 end
+-- Typed names the Who query and guild sync cannot carry; real names have neither quotes, bars nor this length.
+function Name.Unsupported(name)
+    return #name>160 or name:find('["|]')~=nil
+end
 function Name.IsComplete(name)
     return type(name)=="string" and Name.NormalizeManual(name)==name
 end
