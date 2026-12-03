@@ -239,8 +239,10 @@ for _,locale in ipairs({"enUS","frFR"}) do
     -- By version, not position: each release adds an entry at the top.
     local entry
     for _,e in ipairs(p.Changelog.entries) do if e.version=="1.0.0" then entry=e end end
-    local lines=table.concat(fr and entry.fr or entry.en,"\n")
-    check(lines:find(fr and "la ligne ami ou sur liste noire du tooltip" or "Friend or Blacklisted tooltip line",1,true),locale.." change log names the tooltip labels as shown")
+    local all={}
+    for _,section in ipairs(entry.sections) do for _,line in ipairs(fr and section.fr or section.en) do all[#all+1]=line end end
+    local lines=table.concat(all,"\n")
+    check(lines:find(fr and "La ligne ami ou sur liste noire du tooltip" or "Friend or Blacklisted tooltip line",1,true),locale.." change log names the tooltip labels as shown")
 end
 
 -- Editor: no "(required)", a light "optional" tag, a name hint and the add-entry subtitle.
