@@ -139,6 +139,32 @@ assert(store.move(friend.id, "blacklist", 100, {"griefing"}))
 expect("Blacklisted · Griefing", p.colors.deleteGlyph)
 assert(store.delete(friend.id, 3, name, guid))
 assert(not show({guid=guid}))
+-- Guild Blacklist: labels players with no Friend or Personal record
+local G = p.GuildBlacklist
+local bannerLookup, guildState = G.bannerLookup, "ready"
+G.bannerLookup = function(region)
+    assert(region == 3)
+    if guildState == "unknown" then return nil, nil, true end
+    return function(who)
+        if who == "Guild Only" then return "k:guildonly", "Ninja looting", {"ninja_looting"} end
+        if who == "Alden Vale" then return "k:alden", "Spam", {"spam"} end
+    end
+end
+name, guid = "Guild Only", "gg"
+expect("Blacklisted · Ninja looting", p.colors.deleteGlyph)
+guildState = "unknown"
+assert(not show({guid=guid}), "no label while guild membership is unsettled")
+guildState = "ready"
+name, guid = "Alden Vale", "g2"
+expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph) -- Personal record wins over Guild
+local friendRow = add("Guild Only", "friend", true, "gg")
+name, guid = "Guild Only", "gg"
+expect("Friend", p.colors.online)
+assert(store.delete(friendRow.id, 3, name, guid))
+preference.setEnabled(false)
+assert(not show({guid=guid}), "toggle off hides the Guild label")
+preference.setEnabled(true)
+G.bannerLookup = bannerLookup
 name, guid = "Alden Vale", "g2"
 local addLine = tooltip.AddLine
 tooltip.AddLine = function() error("unavailable") end
