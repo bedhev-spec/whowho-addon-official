@@ -46,7 +46,7 @@ function evidence.readUnit(token, region, source, owns, expectedName, expectedGu
     end
     if not owned() then return end
     local name, guid = reader.playerIdentity(token, owned)
-    if not isComplete(name) or not reader.playerGuid(guid) or expectedName and name ~= expectedName
+    if not isComplete(name) or not reader.playerGuid(guid) or expectedName and not A.sameName(name, expectedName)
         or expectedGuid and guid ~= expectedGuid then return end
     local function current()
         return owned() and reader.samePlayer(token, name, guid, owned) and owned()
@@ -87,7 +87,7 @@ local function recentEvidence(name, region, owns)
         local row = read(member(api, "GetRecentAllyByFullName"), name)
         local character = member(row, "characterData")
         local guid = member(character, "guid")
-        if member(character, "fullName") == name and reader.playerGuid(guid) then
+        if A.sameName(member(character, "fullName"), name) and reader.playerGuid(guid) then
             local class, level = reader.classForID(member(character, "classID")), positiveInteger(member(character, "level"))
             local state = online(member(member(row, "stateData"), "isOnline"))
             if ready() then return guid, class, level, state end
@@ -119,7 +119,7 @@ local function nativeFriendEvidence(name, region, owns)
         if not enabled() then return end
         local row = read(member(api, "GetFriendInfo"), name)
         local guid = member(row, "guid")
-        if member(row, "name") == name and reader.playerGuid(guid) then
+        if A.sameName(member(row, "name"), name) and reader.playerGuid(guid) then
             local class = nativeClass(member(row, "className")) or evidence.classForGuid(guid)
             local level = positiveInteger(member(row, "level"))
             local state = online(member(row, "connected"))

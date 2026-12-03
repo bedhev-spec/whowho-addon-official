@@ -412,7 +412,7 @@ function P.EditorDialog.Create(parent, options)
                     or current and current.membership=="blacklist" and (current.blacklistSavedClass or current.blacklistWhoClass))
             end
             local saveEvidence=evidence
-            if quickAdd and enteredName~=evidence.name then saveEvidence={quickAdd=true,source=evidence.source} end
+            if quickAdd and not P.manual.sameName(enteredName,evidence.name) then saveEvidence={quickAdd=true,source=evidence.source} end
             local approval
             if guildScope and guildContext()==guildScope and draft.shareGuild and draft.guildScope==guildScope then
                 approval={reasonIds={}}

@@ -42,7 +42,7 @@ local function absenceSnapshot(api, club, name, guid)
         local row = read(member(api, "GetMemberInfo"), club, id)
         local rowName, rowGuid = member(row, "name"), member(row, "guid")
         if type(rowName) ~= "string" or not rowName:match("^%S+%s+%S+$") or type(rowGuid) ~= "string" or rowGuid == ""
-            or rowName == name or rowGuid == guid or names[rowName] or guids[rowGuid] then return nil end
+            or A.sameName(rowName, name) or rowGuid == guid or names[rowName] or guids[rowGuid] then return nil end
         rows[id] = {name=rowName, guid=rowGuid}
         names[rowName], guids[rowGuid] = true, true
     end
@@ -93,7 +93,7 @@ local function capturePlayer(name, owns)
             local rowName, rowGuid = member(entry, "name"), member(entry, "guid")
             if type(rowName) ~= "string" or rowName == "" then return end
             if playerGuid(rowGuid) then guidCounts[rowGuid] = (guidCounts[rowGuid] or 0) + 1 end
-            if rowName == name then
+            if A.sameName(rowName, name) then
                 if selected or not playerGuid(rowGuid) then return end
                 selected, guid, classID, level = id, rowGuid, member(entry, "classID"), member(entry, "level")
                 state = online(entry)
@@ -117,7 +117,7 @@ local function capturePlayer(name, owns)
     local function current()
         if not ready() then return false end
         local entry = row(id)
-        return member(entry, "name") == name and member(entry, "guid") == guid
+        return A.sameName(member(entry, "name"), name) and member(entry, "guid") == guid
             and (not class or member(entry, "classID") == classID)
             and (not level or member(entry, "level") == level) and online(entry) == state and ready()
     end

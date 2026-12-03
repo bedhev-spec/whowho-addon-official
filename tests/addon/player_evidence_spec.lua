@@ -39,7 +39,10 @@ local observation = assert(resolve())
 assert(observation.source == "Target" and observation.name == name and observation.guid == guid
     and observation.region == 3 and observation.class == "MAGE" and observation.level == 23
     and observation.faction == "Horde" and observation.at == 100 and observation.validate())
-assert(assert(resolve(other)).source == "Mouseover" and not resolve("Élodie") and not resolve("élodie Pâlemont"))
+assert(assert(resolve(other)).source == "Mouseover" and not resolve("Élodie") and not resolve("Élodie Palemont"))
+-- Letter case never separates one player from another, accented capitals included.
+local folded = assert(resolve("élodie pâlemont"))
+assert(folded.source == "Target" and folded.name == name and folded.guid == guid)
 assert(not find(name, A.store, 3, guid, nil, true))
 assert(not resolve(name, otherGuid) and not resolve(name, guid, function() return false end))
 units.target.guid = otherGuid
