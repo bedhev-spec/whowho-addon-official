@@ -721,8 +721,8 @@ do
     e.UnitIsConnected=function() return true end
 end
 
-do -- A made-up name: the client routes its Who result to WHO_LIST_UPDATE, which the Group Finder Who tab
-   -- answers with ShowUIPanel(LFGParentFrame). Neither adding the Friend nor the personal refresh may open it.
+do -- A broad search routes many results to WHO_LIST_UPDATE, which the Group Finder Who tab answers with
+   -- ShowUIPanel(LFGParentFrame). Neither adding the Friend nor the personal refresh may open it.
     local panel={events={WHO_LIST_UPDATE=true}, opened=0}
     function panel:IsForbidden() return false end
     function panel:IsVisible() return false end
@@ -806,6 +806,7 @@ do -- The exact query: tag plus link-separator name; the raw name only when eith
         return #sends
     end
     local function ends() timers[#timers].callback() end
+    S.searchBox:SetText(""); S.Refresh()
     local n=addFriend("Tag Present")
     assert(sends[n].name=="x-Tag-Present", "tag and converted name are joined"); ends()
 
@@ -821,16 +822,41 @@ do -- The exact query: tag plus link-separator name; the raw name only when eith
     e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=function() return 7 end
     n=addFriend("Convert Number")
     assert(sends[n].name=="Convert Number", "a non-string conversion sends the raw name"); ends()
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=function() return "" end
+    n=addFriend("Convert Empty")
+    assert(sends[n].name=="Convert Empty", "an empty conversion sends the raw name"); ends()
+    local hidden, isSecret = "hidden-name", e.issecretvalue
+    e.issecretvalue=function(v) return v==hidden or isSecret(v) end
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=function() return hidden end
+    n=addFriend("Convert Secret")
+    e.issecretvalue=isSecret
+    assert(sends[n].name=="Convert Secret", "a hidden conversion sends the raw name"); ends()
     e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=convert
+    e.WHO_TAG_EXACT=""
+    n=addFriend("Tag Empty")
+    assert(sends[n].name=="Tag Empty", "an empty tag sends the raw name"); ends()
+    e.WHO_TAG_EXACT=tag
 
-    -- A namesake no longer clouds the answer: the exact query returns one row and one total.
+    -- A namesake no longer clouds the answer: the fake Who answers by the text it was sent.
     n=addFriend("Bea Cole")
     assert(sends[n].name=="x-Bea-Cole")
-    rows={lookupRow("Bea Cole")}
-    assert(chat(firstFrame,"[41:Bea Cole]: Level 41 Tauren Shaman - Stranglethorn Vale") and chat(firstFrame,"1 players total"))
+    local function whoAnswers(query)
+        local bea="[41:Bea Cole]: Level 41 Tauren Shaman - Stranglethorn Vale"
+        if query=="Bea Cole" then
+            rows={lookupRow("Bea Cole"),lookupRow("Obea Colerton")}
+            chat(firstFrame,bea)
+            chat(firstFrame,"[41:Obea Colerton]: Level 41 Tauren Shaman - Stranglethorn Vale")
+            chat(firstFrame,"2 players total")
+        else
+            rows={lookupRow("Bea Cole")}
+            chat(firstFrame,bea); chat(firstFrame,"1 players total")
+        end
+    end
+    whoAnswers(sends[n].name)
     flush()
     local attempt=A.targetCheck.attempts[S.selectedId]
     assert(not filter and attempt.message=="Exact Who result found." and attempt.observed, "a namesake leaves the exact answer clear")
+    assert(S.selected.fullName=="Bea Cole" and S.detail.attempt:GetText()=="Found through Who.")
 
     -- Many results go to the UI, not chat: the Who tab stays closed and the lookup ends at its timeout.
     local panel={events={WHO_LIST_UPDATE=true}, opened=0}

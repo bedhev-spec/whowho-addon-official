@@ -93,6 +93,8 @@ globals:
     any: true
   UnitPhaseReason:
     any: true
+  WHO_TAG_EXACT:
+    any: true
   WHO_NUM_RESULTS:
     any: true
   WhowhoAchievementDB:
