@@ -519,6 +519,7 @@ function check.check(record)
             else ok, result = pcall(source, record, stronger) end
             if not ok then break end
             if source == group and not (result and result.kind == "absent") then groupUnclear = true end
+            if source == group and result and result.kind == "absent" and A.relogRefresh then A.relogRefresh.groupLeft(record.id) end
             if result and source ~= group and (result.kind == "absent" or result.kind == "guild-absent") then absent = true end
             if result and (result.kind == "match" or result.kind == "partial") then found = true end
             if result and (result.kind == "match" or result.kind == "conflict" or result.kind == "changed") then

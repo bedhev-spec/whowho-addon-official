@@ -11,6 +11,14 @@ function refresh.forget(id)
     refresh.absent[id] = nil
 end
 
+-- A fully read group no longer lists this Friend: its Party or Raid reports are not current any more.
+function refresh.groupLeft(id)
+    local function fromGroup(report) return report and (report.source == "Party" or report.source == "Raid") end
+    local reports = refresh.reports[id]
+    if reports and fromGroup(reports.manual) then reports.manual = nil end
+    if fromGroup(A.targetCheck.roster[id]) then A.targetCheck.roster[id] = nil end
+end
+
 -- A readable roster check found this Friend in none of its sources: unknown, never offline.
 function refresh.noteAbsent(record)
     local store, region = A.store, A.region
