@@ -353,7 +353,7 @@ function P.EditorDialog.Create(parent, options)
     local function showDuplicate(name)
         local complete=Name.IsComplete(name)
         local editingId=draft.formRecord and draft.formRecord.id
-        if draft.formRecord and name==draft.formRecord.fullName then return false end -- unchanged name: an old save's case-only twin must not block the edit
+        if draft.formRecord and draft.formRecord.identityState~="unresolved" and name==draft.formRecord.fullName then return false end -- unchanged resolved name: an old save's case-only twin must not block the edit
         for _, existing in ipairs(options.records) do if complete and existing.identityState~="unresolved"
             and existing~=draft.formRecord and (not editingId or existing.id~=editingId) and P.GuildBlacklistName.Key(existing.fullName)==P.GuildBlacklistName.Key(name) then
             draft.nameError=true; draft.duplicateTarget={id=existing.id,fullName=existing.fullName,region=existing.region,guid=existing.guid}
@@ -418,7 +418,7 @@ function P.EditorDialog.Create(parent, options)
         if showDuplicate(name) then return end
         do
             local quickAdd=evidence and evidence.quickAdd
-            local lookupClass=draft.formSection=="blacklist" and not draft.moving and draft.playerMenuName~=name and not quickAdd
+            local lookupClass=draft.formSection=="blacklist" and not draft.moving and not P.manual.sameName(draft.playerMenuName,name) and not quickAdd
             if lookupClass and original then
                 local current=currentRecord(original)
                 lookupClass=not (original.blacklistSavedClass or original.blacklistWhoClass

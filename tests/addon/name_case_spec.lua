@@ -142,6 +142,18 @@ do
     f2.formSave:Click()
     check(not f2.form:IsShown() and T.selected and T.selected.id~=draft.id and q2.manual.sameName(T.selected.fullName,"Mira Stone"),
         "Open existing opens the saved entry for the draft rename")
+    -- An unresolved draft keeping a name that a resolved entry holds is a duplicate too.
+    local saved=assert(q2.manual.store.add({fullName="Dara Quill",region=3,identityState="resolved",membership="friend",note="n"},150))
+    local twinDraft,why=q2.manual.store.add({fullName="Dara Quill",identityState="unresolved",membership="friend",note="n"},151)
+    check(twinDraft,"unresolved twin of a resolved name can be stored: "..tostring(why))
+    q2.manual.refresh(); T.SetSection("blacklist"); T.SetSection("friend")
+    for _,r in ipairs(T.records) do if r.id==twinDraft.id then T.selected=r end end
+    T.editButton:Click()
+    f2.formNote:SetText("x"); f2.formSave:Click()
+    check(f2.form:IsShown() and f2.formError:GetText()=="Already in Friends: Dara Quill" and f2.formSave.label:GetText()=="Open existing",
+        "unchanged unresolved draft name matching a saved entry reports the duplicate")
+    f2.formSave:Click()
+    check(not f2.form:IsShown() and T.selected and T.selected.id==saved.id,"Open existing opens the saved entry for the unchanged draft name")
 end
 check(s.forbiddenCalls==0,"zero forbidden actions")
 print(("RESULT name case %d checks passed"):format(count))
