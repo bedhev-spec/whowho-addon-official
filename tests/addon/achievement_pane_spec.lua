@@ -334,8 +334,12 @@ local function checkRing(p,note,glyph,size,tag)
     check(select(2,mark:GetFont())==size,"glyph "..glyph.." is "..size.." px "..tag)
     local onShow=note.circle:GetScript("OnShow")
     check(type(onShow)=="function","the circle redraws its glyph on show "..tag)
-    mark:SetText("x"); onShow(note.circle)
-    check(mark:GetText()==glyph,"showing the circle redraws the glyph "..tag)
+    mark:SetText("x")
+    local calls,set={},mark.SetText
+    mark.SetText=function(self,text) calls[#calls+1]=text; return set(self,text) end
+    onShow(note.circle)
+    mark.SetText=set
+    check(mark:GetText()==glyph and calls[1]=="" and calls[2]==glyph and #calls==2,"showing the circle clears then redraws the glyph "..tag)
 end
 
 -- Placeholders: one dashed circle row per section and one Coming soon row; none of them counts.
