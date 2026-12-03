@@ -132,8 +132,8 @@ local function finishBlacklist(work, message, accept)
     if ownsSubject(work) then work.notify(subject, message) end
 end
 
--- Forever's Group Finder Who tab runs ShowUIPanel(LFGParentFrame) on every WHO_LIST_UPDATE, and the client
--- routes some Chat-origin results (such as a name nobody has) to that event instead of chat. Our lookup mutes it.
+-- Forever's Group Finder Who tab opens its panel on every WHO_LIST_UPDATE, which the client sends instead of
+-- chat lines when a search returns many results. Safety net: our lookup mutes it.
 local mutedWhoPanel
 
 local function muteWhoPanel()
@@ -208,7 +208,7 @@ function lookup.install(enteringWorld)
         local work = pending
         if not work then return end
         if work.calling and not work.confirmed and readable(name) and readable(origin)
-            and name == work.name and origin == work.origin then
+            and name == work.query and origin == work.origin then
             work.confirmed = true
         else
             work.interrupted = true
@@ -264,6 +264,14 @@ local function filter(work, chatFrame, event, message)
     return false
 end
 
+-- Exact Who term as Blizzard's player link builds it; the raw name also matches guild and zone.
+local function exactQuery(name)
+    local tag = read(function() return WHO_TAG_EXACT end)
+    local linked = read(member(C_NameUtil, "ReplaceSurnameSeparatorWithLinkSeparator"), name)
+    if type(tag) == "string" and tag ~= "" and type(linked) == "string" and linked ~= "" then return tag .. linked end
+    return name
+end
+
 local function request(work)
     local subject = work.subject
     if work.blacklist then
@@ -315,6 +323,7 @@ local function request(work)
     end
     if pending or (lastSend and at - lastSend < window) then return lookup.cooldownMessage, true end
     work.name, work.region, work.origin, work.started = subject.fullName, subject.region, origin, at
+    work.query = exactQuery(work.name)
     work.remove, work.after, work.singleTotal, work.emptyTotal, work.sequences = remove, after, singleTotal, emptyTotal, {}
     pending = work
     work.filter = function(...) return filter(work, ...) end
@@ -367,7 +376,7 @@ local function request(work)
     muteWhoPanel()
     work.calling = true
     lastSend = at
-    local sent = pcall(send, work.name, origin)
+    local sent = pcall(send, work.query, origin)
     work.calling = false
     if pending ~= work then return end
     if not sent or not work.confirmed or work.interrupted then
