@@ -59,14 +59,14 @@ local function login(o)
         local f=e.WhowhoAchievementBanner
         return f and f:IsShown() and f.title:GetText() or nil
     end
-    -- The first entry is followed by the 2 minute login grace, so a spec about anything else starts after it.
+    -- The first entry is followed by the 30 s login grace, so a spec about anything else starts after it.
     function rig.pew() s:event("PLAYER_ENTERING_WORLD") end
     function rig.enterRaw() rig.pew(); s:event("LOADING_SCREEN_DISABLED") end
     function rig.enter()
         local first=not rig.entered
         rig.entered=true
         rig.enterRaw()
-        if first then rig.advance(120) end
+        if first then rig.advance(30) end
     end
     function rig.report(kind) p.Achievements.report({kind=kind,region=3}) end
     function rig.announced(id)
@@ -225,29 +225,27 @@ end
 do
     local r=login{prefs=seen(),loggedIn=true}
     check(r.title()==nil and r.live()==1,"in the world: the login grace starts at install")
-    r.advance(119.9)
+    r.advance(29.9)
     check(r.title()==nil and r.announced(THANKS)==false,"held through the grace")
     r.advance(.1)
     check(r.title()=="Thanks for Sticking Around","shown at the end of the grace, without waiting for a loading screen")
 end
 
--- Login grace: 2 minutes from the first entry hold the catch-up of the boot pass; a live unlock in it still shows.
+-- Login grace: 30 s from the first entry hold the catch-up of the boot pass; a live unlock in it still shows, and the catch-up then waits for its gap.
 do
     local r=login{prefs=seen()}
     r.enterRaw()
     check(r.title()==nil and r.announced(THANKS)==false and r.live()==1,"entered: held behind one grace timer")
-    r.advance(60)
+    r.advance(5)
     r.report("testBanner")
     check(r.title()==nil and r.live()==2,"a live unlock in the grace settles beside the grace timer")
     r.advance(1)
     check(r.title()=="False Alarm" and r.announced(BANNER)==true and r.announced(THANKS)==false and #r.sounds==1,"the live unlock shows alone; the catch-up stays held")
-    r.advance(HOLD+30)
-    -- Zoning in the grace neither ends nor restarts it.
-    r.s:event("PLAYER_LEAVING_WORLD"); r.enterRaw()
-    r.advance(59.9-HOLD-30-1)
-    check(r.title()==nil and r.announced(THANKS)==false and #r.sounds==1,"catch-up still held at 119.9 s")
+    -- The grace ended at 30 s, behind the live banner: its 30 s gap still holds the catch-up until 44 s.
+    r.advance(HOLD+30-.1)
+    check(r.title()==nil and r.announced(THANKS)==false and #r.sounds==1,"catch-up still held in the live banner's gap")
     r.advance(.1)
-    check(r.title()=="Thanks for Sticking Around" and r.announced(THANKS)==true and #r.sounds==2,"the catch-up shows at 120 s")
+    check(r.title()=="Thanks for Sticking Around" and r.announced(THANKS)==true and #r.sounds==2,"the catch-up shows when the gap ends")
     r.advance(HOLD)
     check(r.title()==nil,"hidden after the hold")
     -- After the grace: zoning does not re-arm it, an unlock settles for 1 s.
@@ -260,7 +258,19 @@ do
     check(r.title()=="Is This Thing On?","shown 1 s after the unlock")
 end
 
--- Live unlocks in the grace (a Settings tab, an encounter) alert once each, while the boot catch-up stays quiet until the grace ends.
+-- Zoning in the grace neither ends nor restarts it.
+do
+    local r=login{prefs=seen()}
+    r.enterRaw()
+    r.advance(10)
+    r.s:event("PLAYER_LEAVING_WORLD"); r.enterRaw()
+    r.advance(19.9)
+    check(r.title()==nil and r.announced(THANKS)==false,"catch-up still held at 29.9 s")
+    r.advance(.1)
+    check(r.title()=="Thanks for Sticking Around" and r.announced(THANKS)==true,"the catch-up shows at 30 s")
+end
+
+-- A live unlock in the grace (a Settings tab) alerts once, while the boot catch-up stays quiet until the grace ends.
 do
     local DOC,AGAIN,TRUE="whowho.whats-up-doc","blacklist.not-you-again","whowho.true-colors"
     -- Catch-up: Thanks (saved unannounced) and True Colors (found by the boot sweep: a non-default palette).
@@ -272,16 +282,17 @@ do
     check(r.announced(DOC)==false,"the Change log unlock is earned")
     r.advance(1)
     check(r.title()=="What's Up, Doc?" and r.announced(DOC)==true and #r.sounds==1,"a Settings unlock in the grace shows at once, alone")
-    r.advance(HOLD+30)
-    r.p.Achievements.report({kind="encounter",region=3,again=true})
+    -- Shown at 11 s, hidden at 19 s; the grace ends at 30 s inside the 30 s gap, which ends at 49 s.
+    -- A second live unlock (an encounter) arrives in the banner's hold and waits with the catch-up.
     r.advance(1)
-    check(r.title()=="Not You Again!" and r.announced(AGAIN)==true and #r.sounds==2,"an encounter unlock in the grace shows too")
-    r.advance(HOLD+30)
-    check(r.title()==nil and r.announced(THANKS)==false and r.announced(TRUE)==false,"the catch-up still waits for the grace")
-    r.advance(120-10-2*(1+HOLD+30))
-    check(r.title()=="2 achievements earned" and r.announced(THANKS)==true and r.announced(TRUE)==true and #r.sounds==3,"the catch-up shows as one summary when the grace ends")
+    r.p.Achievements.report({kind="encounter",region=3,again=true})
+    check(r.title()=="What's Up, Doc?" and r.announced(AGAIN)==false,"a second live unlock waits behind the shown banner")
+    r.advance(HOLD+30-1.1)
+    check(r.title()==nil and r.announced(AGAIN)==false and r.announced(THANKS)==false and r.announced(TRUE)==false,"the catch-up and the second unlock wait for the gap")
+    r.advance(.1)
+    check(r.title()=="3 achievements earned" and r.announced(AGAIN)==true and r.announced(THANKS)==true and r.announced(TRUE)==true and #r.sounds==2,"the second unlock and the catch-up show as one summary when the gap ends")
     r.advance(HOLD+40)
-    check(r.title()==nil and r.live()==0 and #r.sounds==3,"nothing repeats")
+    check(r.title()==nil and r.live()==0 and #r.sounds==2,"nothing repeats")
 end
 
 -- The grace counts from the end of the loading screen (LOADING_SCREEN_DISABLED), not from the entry.
@@ -291,10 +302,10 @@ do
     r.advance(5)
     check(r.title()==nil and r.live()==1,"entered, loading screen still up: waiting for it")
     r.s:event("LOADING_SCREEN_DISABLED")
-    r.advance(119.9)
-    check(r.title()==nil and r.announced(THANKS)==false and r.live()==1,"119.9 s after the loading screen: still held")
+    r.advance(29.9)
+    check(r.title()==nil and r.announced(THANKS)==false and r.live()==1,"29.9 s after the loading screen: still held")
     r.advance(.1)
-    check(r.title()=="Thanks for Sticking Around","120 s after the loading screen: shown")
+    check(r.title()=="Thanks for Sticking Around","30 s after the loading screen: shown")
 end
 
 -- The event never comes: 10 s after the entry the screen is assumed gone and the grace starts.
@@ -305,10 +316,10 @@ do
     check(r.live()==1,"still waiting for the event")
     r.advance(.1)
     check(r.live()==1 and r.title()==nil,"fallback: the grace timer replaces the wait")
-    r.advance(119.9)
-    check(r.title()==nil,"held 119.9 s after the fallback")
+    r.advance(29.9)
+    check(r.title()==nil,"held 29.9 s after the fallback")
     r.advance(.1)
-    check(r.title()=="Thanks for Sticking Around","shown 120 s after the fallback")
+    check(r.title()=="Thanks for Sticking Around","shown 30 s after the fallback")
     -- A late event after the fallback changes nothing.
     r.s:event("LOADING_SCREEN_DISABLED")
     check(r.live()==1,"a late event starts nothing")
@@ -329,10 +340,10 @@ do
         end
     end}
     r.pew()
-    r.advance(119.9)
-    check(r.title()==nil,"no event API: held 119.9 s from the entry")
+    r.advance(29.9)
+    check(r.title()==nil,"no event API: held 29.9 s from the entry")
     r.advance(.1)
-    check(r.title()=="Thanks for Sticking Around","shown 120 s after the entry")
+    check(r.title()=="Thanks for Sticking Around","shown 30 s after the entry")
 end
 
 -- Zoning after the grace: the loading hold releases on LOADING_SCREEN_DISABLED, or after the fallback.
@@ -365,13 +376,13 @@ do
     r.s:event("PLAYER_REGEN_ENABLED")
     r.advance(8.1)
     check(r.live()==1,"combat ended in the fallback window: the fallback still fires into the grace")
-    r.advance(120)
+    r.advance(30)
     check(r.title()=="Thanks for Sticking Around","and the banner shows after it")
     local g=login{prefs=seen()}
-    g.enterRaw(); g.advance(30)
+    g.enterRaw(); g.advance(10)
     g.s:event("PLAYER_REGEN_ENABLED")
-    g.advance(89.9)
-    check(g.title()==nil,"combat ended in the grace: still held at 119.9 s")
+    g.advance(19.9)
+    check(g.title()==nil,"combat ended in the grace: still held at 29.9 s")
     g.advance(.2)
     check(g.title()=="Thanks for Sticking Around","the grace ends on time")
 end
@@ -379,7 +390,7 @@ end
 -- The grace ends while zoning waits for the loading screen: the fallback keeps running and releases the hold.
 do
     local r=login{prefs=seen()}
-    r.enterRaw(); r.advance(114)
+    r.enterRaw(); r.advance(24)
     r.s:event("PLAYER_LEAVING_WORLD"); r.pew()
     r.report("testBanner")
     check(r.title()==nil and r.announced(BANNER)==false,"zoning in the grace: the live unlock waits")
@@ -437,12 +448,12 @@ end
 do
     local r=login{prefs=seen()}
     r.enterRaw()
-    r.advance(100)
-    check(r.title()==nil and r.announced(THANKS)==false,"reload at 100 s: nothing was shown or announced")
+    r.advance(25)
+    check(r.title()==nil and r.announced(THANKS)==false,"reload at 25 s: nothing was shown or announced")
     local again=login{prefs=seen(),ach=copy(r.e.WhowhoAchievementDB)}
     again.enterRaw()
-    again.advance(119.9)
-    check(again.title()==nil,"the new session waits its own 2 minutes")
+    again.advance(29.9)
+    check(again.title()==nil,"the new session waits its own 30 seconds")
     again.advance(.1)
     check(again.title()=="Thanks for Sticking Around" and again.announced(THANKS)==true,"then shows what the first one held")
 end
@@ -451,7 +462,7 @@ end
 do
     local r=login{prefs=seen(),combat=true}
     r.enterRaw()
-    r.advance(120)
+    r.advance(30)
     check(r.title()==nil and r.announced(THANKS)==false and r.live()==0,"grace over, in combat: held for the event")
     r.combat=false
     r.s:event("PLAYER_REGEN_ENABLED")
@@ -1703,7 +1714,7 @@ do
         end
     end}
     r.pew()
-    r.advance(120+HOLD+31)
+    r.advance(30+HOLD+31)
     r.report("testBanner")
     r.s:event("PLAYER_LEAVING_WORLD"); r.pew()
     r.advance(1)
