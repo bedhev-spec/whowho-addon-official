@@ -185,7 +185,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         do
             local thumb=bar:GetThumbTexture()
             local same=function(a,b) for i=1,3 do if math.abs(a[i]-b[i])>1e-6 then return false end end return true end
-            check(bar:IsShown() and bar.rail and bar.rail.parent==bar and bar.rail:IsShown() and same(bar.rail.color or {},p.colors.controlTrack),locale.." the note bar shows a rail")
+            check(bar:IsShown() and bar.rail and bar.rail.parent==bar and bar.rail:IsShown() and same(bar.rail.color or {},p.colors.line),locale.." the note bar shows a rail")
             check(thumb:GetHeight()>=24 and thumb:GetHeight()<=math.floor(bar:GetHeight()*.75),locale.." the note thumb stays between 24 px and 75 % of the track")
             s:fire(bar,"OnEnter")
             check(same(thumb.vertexColor,p.colors.text),locale.." hovering the note bar brightens the thumb")
@@ -194,7 +194,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
             local range=select(2,bar:GetMinMaxValues())
             bar.top=500; bar:SetValue(0)
             e.GetCursorPosition=function() return 0,500-(bar:GetHeight()-1) end
-            s:fire(bar,"OnMouseDown"); s:fire(bar,"OnMouseUp")
+            s:fire(bar,"OnMouseDown","LeftButton"); s:fire(bar,"OnMouseUp","LeftButton")
             check(range>0 and bar:GetValue()==range and d.noteView:GetVerticalScroll()==range,locale.." a click at the end of the note rail scrolls the note to its end")
             bar:SetValue(0)
         end

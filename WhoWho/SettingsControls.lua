@@ -10,7 +10,8 @@ local function position(widget,x,y)
 end
 
 -- A click on the rail outside the thumb puts the thumb's centre under the cursor.
--- shortcut: whether the native Slider also jumps is unproven; both land on the same value.
+-- A native track click may already move the value before OnMouseDown (see Settings.lua scale slider); then the thumb is
+-- under the cursor and this returns early. The Lua jump is the fallback; both map to the same value.
 local function jumpToCursor(bar)
     local top,thumbHeight=bar:GetTop(),bar:GetThumbTexture():GetHeight()
     local lo,hi=bar:GetMinMaxValues()
@@ -41,14 +42,19 @@ local function scrollBar(parent,view)
     bar:SetFrameLevel(view:GetFrameLevel()+5)
     bar.rail=bar:CreateTexture(nil,"BACKGROUND")
     bar.rail:SetPoint("TOPLEFT",2,0); bar.rail:SetPoint("BOTTOMRIGHT",-2,0)
-    P.SetPaletteFill(bar.rail,C.controlTrack)
+    -- C.line is the same dark grey on every palette; controlTrack is as bright as the thumb on most.
+    P.SetPaletteFill(bar.rail,C.line)
     bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
     paintThumb(bar)
     -- Programmatic range/value syncs must not scroll the view again.
     bar:SetScript("OnValueChanged",function(_,value) if not view.syncing then view:SetVerticalScroll(math.max(0,value)) end end)
     bar:SetScript("OnEnter",function(self) self.hovered=true; paintThumb(self) end)
-    bar:SetScript("OnLeave",function(self) self.hovered=false; paintThumb(self) end)
-    bar:SetScript("OnMouseDown",function(self) self.pressed=true; paintThumb(self); jumpToCursor(self) end)
+    -- A release outside the bar may not reach OnMouseUp: a leave without the button held ends the press.
+    bar:SetScript("OnLeave",function(self) self.hovered=false; self.pressed=self.pressed and IsMouseButtonDown("LeftButton"); paintThumb(self) end)
+    bar:SetScript("OnMouseDown",function(self,button)
+        if button~="LeftButton" then return end
+        self.pressed=true; paintThumb(self); jumpToCursor(self)
+    end)
     bar:SetScript("OnMouseUp",function(self) self.pressed=false; paintThumb(self) end)
     bar:SetScript("OnHide",function(self) self.hovered=false; self.pressed=false; paintThumb(self) end)
     bar:Hide(); view.scrollbar=bar

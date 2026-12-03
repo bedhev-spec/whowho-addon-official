@@ -321,7 +321,7 @@ do
     check(bar.rail and not bar.rail:IsVisible(),"no overflow: the rail is hidden with the bar")
     S.settings:SetSize(900,300); S.settings:Arrange(900)
     local thumb,height=bar:GetThumbTexture(),view:GetHeight()
-    check(bar.rail:IsVisible() and same(bar.rail.color,p.colors.controlTrack),"the rail shows with the bar in the track colour")
+    check(bar.rail:IsVisible() and same(bar.rail.color,p.colors.line),"the rail shows with the bar in the dark line colour")
     check(same(thumb.vertexColor,p.colors.muted),"the idle thumb uses the brighter muted role")
     p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,310)
     check(thumb:GetHeight()<=math.floor(300*.75),"a small overflow leaves a thumb of at most 75 % of the track, got "..thumb:GetHeight())
@@ -333,11 +333,20 @@ do
     check(same(thumb.vertexColor,p.colors.text),"hovering the bar brightens the thumb")
     s:fire(bar,"OnLeave")
     check(same(thumb.vertexColor,p.colors.muted),"leaving the bar restores the thumb")
-    s:fire(bar,"OnMouseDown"); s:fire(bar,"OnLeave")
+    s.leftDown=true
+    s:fire(bar,"OnMouseDown","LeftButton"); s:fire(bar,"OnLeave")
     check(same(thumb.vertexColor,p.colors.text),"a held press keeps the thumb bright outside the bar")
-    s:fire(bar,"OnMouseUp")
+    s:fire(bar,"OnMouseUp","LeftButton")
     check(same(thumb.vertexColor,p.colors.muted),"releasing restores the thumb")
-    s:fire(bar,"OnEnter"); s:fire(bar,"OnMouseDown"); bar:Hide()
+    -- A release outside the bar that never reaches OnMouseUp: the next leave ends the press.
+    s:fire(bar,"OnMouseDown","LeftButton"); s.leftDown=false; s:fire(bar,"OnLeave")
+    check(not bar.pressed and same(thumb.vertexColor,p.colors.muted),"a leave with the button up ends a stuck press")
+    -- Other buttons neither highlight nor move the view.
+    for _,button in ipairs({"RightButton","MiddleButton"}) do
+        s:fire(bar,"OnMouseDown",button)
+        check(not bar.pressed and same(thumb.vertexColor,p.colors.muted),button.." does not press or highlight the bar")
+    end
+    s:fire(bar,"OnEnter"); s:fire(bar,"OnMouseDown","LeftButton"); bar:Hide()
     check(same(thumb.vertexColor,p.colors.muted) and not bar.hovered and not bar.pressed,"hiding the bar clears hover and press")
     bar:Show()
     -- Click on the rail: the thumb centre goes under the cursor; a click on the thumb leaves the value alone.
@@ -346,15 +355,47 @@ do
     bar.top=600
     local sets=0; local rawSet=view.SetVerticalScroll
     view.SetVerticalScroll=function(self,v) sets=sets+1; return rawSet(self,v) end
-    local function click(offset) e.GetCursorPosition=function() return 0,600-offset end; bar:SetValue(0); sets=0; s:fire(bar,"OnMouseDown"); s:fire(bar,"OnMouseUp") end
+    local scale=1
+    local function click(offset,button) e.GetCursorPosition=function() return 0,(600-offset)*scale end; bar:SetValue(0); sets=0; s:fire(bar,"OnMouseDown",button or "LeftButton"); s:fire(bar,"OnMouseUp",button or "LeftButton") end
     click(height/2)
     local mid=math.floor(range*(height/2-T/2)/(height-T)+.5)
     check(range>0 and bar:GetValue()==mid and view:GetVerticalScroll()==mid and mid>0 and mid<range and sets==1,"a click mid-rail moves the view once to "..mid.." got "..bar:GetValue())
+    -- Cursor pixels divide by the effective scale: the same spot under a 2x bar lands on the same value.
+    bar:SetScale(2); scale=2; click(height/2)
+    check(bar:GetValue()==mid,"a click under a scaled bar maps the cursor by the effective scale, got "..bar:GetValue())
+    bar:SetScale(1); scale=1
+    click(height/2,"RightButton")
+    check(bar:GetValue()==0 and sets==0,"a right click on the rail does not move the view")
     click(height-2)
     check(bar:GetValue()==range and view:GetVerticalScroll()==range,"a click at the rail's end scrolls to the end")
     click(T/2)
     check(bar:GetValue()==0 and sets==0,"a click on the thumb leaves the view alone")
     view.SetVerticalScroll=nil
+end
+do
+    -- On every shipped palette the idle thumb reads against the rail (3:1) and the hover step is brighter and clearer (4.5:1).
+    local p,s,S=setup()
+    S.settingsTabs.general:Click()
+    local function lum(c)
+        local function lin(v) return v<=.03928 and v/12.92 or ((v+.055)/1.055)^2.4 end
+        return .2126*lin(c[1])+.7152*lin(c[2])+.0722*lin(c[3])
+    end
+    local function ratio(a,b) local x,y=lum(a),lum(b); if x<y then x,y=y,x end return (x+.05)/(y+.05) end
+    local view
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="ScrollFrame" and node.scrollbar and node:IsVisible() then view=node end
+    end
+    local ids={}
+    for _,preset in ipairs(p.interfaceColors) do ids[#ids+1]=preset.id end
+    check(#ids>=7,"the shipped palettes are listed")
+    S.settings:SetSize(900,300); S.settings:Arrange(900)
+    for _,id in ipairs(ids) do
+        p.SetInterfaceColor(id)
+        local rail=view.scrollbar.rail.color
+        check(ratio(p.colors.muted,rail)>=3,id.." idle thumb against the rail is at least 3:1")
+        check(ratio(p.colors.text,rail)>=4.5 and lum(p.colors.text)>lum(p.colors.muted),id.." the hover thumb is brighter and at least 4.5:1")
+    end
+    p.SetInterfaceColor(p.defaultInterfaceColor)
 end
 do
     -- The view scroll keeps the raw overflow; only the bar range is rounded up.
