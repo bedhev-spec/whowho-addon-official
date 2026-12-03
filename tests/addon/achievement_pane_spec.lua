@@ -316,14 +316,30 @@ do
 end
 
 local function ringOf(note)
-    local dots,mark=0,nil
+    local dots,mark,ring=0,nil,nil
     for _,child in ipairs(note.circle.children) do
         if child.kind=="Texture" then
-            dots=dots+1
+            dots=dots+1; ring=child
             check(child.texture and child.texture:find("LedgerRing.tga",1,true),"ring uses the ring texture")
         elseif child.kind=="FontString" then mark=child end
     end
-    return dots,mark
+    return dots,mark,ring
+end
+
+-- The ring is tinted, the glyph has its own size, and it is redrawn each time the circle is shown (first paint can beat the font).
+local function checkRing(p,note,glyph,size,tag)
+    local _,mark,ring=ringOf(note)
+    local border=p.colors.controlBorder
+    check(ring.vertexColor and ring.vertexColor[1]==border[1] and ring.vertexColor[2]==border[2] and ring.vertexColor[3]==border[3],"ring is tinted with the control border colour "..tag)
+    check(select(2,mark:GetFont())==size,"glyph "..glyph.." is "..size.." px "..tag)
+    local onShow=note.circle:GetScript("OnShow")
+    check(type(onShow)=="function","the circle redraws its glyph on show "..tag)
+    mark:SetText("x")
+    local calls,set={},mark.SetText
+    mark.SetText=function(self,text) calls[#calls+1]=text; return set(self,text) end
+    onShow(note.circle)
+    mark.SetText=set
+    check(mark:GetText()==glyph and calls[1]=="" and calls[2]==glyph and #calls==2,"showing the circle clears then redraws the glyph "..tag)
 end
 
 -- Placeholders: one dashed circle row per section and one Coming soon row; none of them counts.
@@ -341,9 +357,11 @@ for _,language in ipairs({"enUS","frFR"}) do
         local dots,mark=ringOf(note)
         check(dots==1 and mark and mark:GetText()=="+","placeholder "..i.." draws a dashed ring and a plus "..language)
         check(note.circle:GetWidth()==64 and note.circle:GetHeight()==64,"placeholder circle is medallion sized "..language)
+        checkRing(p,note,"+",22,"placeholder "..i.." "..language)
     end
     local dots,mark=ringOf(soonRow)
     check(dots==1 and mark and mark:GetText()=="?","Coming soon draws a dashed ring and a question mark "..language)
+    checkRing(p,soonRow,"?",16,"Coming soon "..language)
     check(soon.caption:GetText()==(fr and "Bientôt" or "Coming soon") and not soon.count:IsShown(),"Coming soon band, no count "..language)
     check(soonRow.title:GetText()==(fr and "Nouvelles sections" or "New sections"),"Coming soon title "..language)
     check(soonRow.line:GetText()==(fr and "De nouvelles sections et de nouveaux succès arriveront avec les prochaines mises à jour." or "New sections and achievements arrive with future updates."),"Coming soon line "..language)

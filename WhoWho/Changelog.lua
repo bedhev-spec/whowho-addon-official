@@ -24,8 +24,8 @@ M.entries={
             "Rencontres : la zone a sa propre colonne et les heures se lisent comme il y a 5 min, pour savoir exactement où ce voleur vous campe.",
             "Amis et liste noire : volets de détails repensés, et les longues listes ont des boutons de page. La molette fonctionne toujours.",
             "Alertes de liste noire : deux motifs au plus, noms aux couleurs de classe, et le calme après un ajout passe de 3 minutes à 90 secondes. Ils savent ce qu’ils ont fait.",
-            "Les filtres disent maintenant ce qu’ils filtrent, par exemple Rôle : Soigneur, et chacun a son x pour l’effacer.",
-            "Corrigé : les couleurs de classe sombres sont plus lisibles, l’ambre signale seulement un vrai avertissement, et la ligne Ami ou sur liste noire du tooltip s’affiche dès le premier survol d’un portrait.",
+            "Les filtres disent maintenant ce qu’ils filtrent, par exemple rôle : soigneur, et chacun a son x pour l’effacer.",
+            "Corrigé : les couleurs de classe sombres sont plus lisibles, l’ambre signale seulement un vrai avertissement, et la ligne ami ou sur liste noire du tooltip s’affiche dès le premier survol d’un portrait.",
             "Et cette page, pour ne rien manquer des nouveautés.",
         }},
 }

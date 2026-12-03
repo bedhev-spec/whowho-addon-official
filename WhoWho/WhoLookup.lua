@@ -364,7 +364,6 @@ local function request(work)
         return otherFactionMessage, true
     end
     if work.attempt then reports[subject.id] = nil end
-    unmuteWhoPanel()
     muteWhoPanel()
     work.calling = true
     lastSend = at

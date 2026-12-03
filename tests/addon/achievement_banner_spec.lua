@@ -376,6 +376,44 @@ do
     check(g.title()=="Thanks for Sticking Around","the grace ends on time")
 end
 
+-- The grace ends while zoning waits for the loading screen: the fallback keeps running and releases the hold.
+do
+    local r=login{prefs=seen()}
+    r.enterRaw(); r.advance(114)
+    r.s:event("PLAYER_LEAVING_WORLD"); r.pew()
+    r.report("testBanner")
+    check(r.title()==nil and r.announced(BANNER)==false,"zoning in the grace: the live unlock waits")
+    r.advance(6)
+    check(r.title()==nil and r.announced(THANKS)==false,"the grace ended in the fallback wait: still held")
+    r.advance(4.1)
+    check(r.announced(BANNER)==true and r.announced(THANKS)==true,"no event: the fallback still fires after the grace")
+end
+
+-- Zoning in the grace: the entry alone does not release a live unlock, the end of the loading screen does.
+do
+    local r=login{prefs=seen()}
+    r.enterRaw(); r.advance(20)
+    r.s:event("PLAYER_LEAVING_WORLD"); r.pew()
+    r.report("testBanner")
+    r.advance(2)
+    check(r.title()==nil and r.announced(BANNER)==false,"entered in the grace: the unlock waits for the loading screen")
+    r.s:event("LOADING_SCREEN_DISABLED")
+    r.advance(1)
+    check(r.title()=="False Alarm" and r.announced(THANKS)==false,"the loading screen ends: the unlock shows, the catch-up stays held")
+end
+
+-- A live unlock earned in combat inside the grace shows when combat ends, not at the grace end.
+do
+    local r=login{prefs=seen()}
+    r.enterRaw(); r.advance(20)
+    r.combat=true
+    r.report("testBanner")
+    check(r.title()==nil and r.announced(BANNER)==false,"in combat in the grace: held")
+    r.combat=false
+    r.s:event("PLAYER_REGEN_ENABLED")
+    check(r.title()=="False Alarm" and r.announced(THANKS)==false,"combat ends in the grace: the unlock shows at once")
+end
+
 -- The fallback wait: one timer, cancelled on leaving, disarmed when it cannot be scheduled.
 do
     local r=login{prefs=seen()}
@@ -1613,7 +1651,7 @@ do
     local q=login{locale="frFR",prefs=seen()}
     q.report("testBanner"); q.report("testSound")
     q.enter()
-    check(q.title()=="3 succès obtenus" and q.frame().hint:GetText()=="Voir l’onglet Succès.","French summary title and hint")
+    check(q.title()=="3 succès obtenus" and q.frame().hint:GetText()=="Voir l’onglet succès.","French summary title and hint")
 end
 
 -- UIParent hidden (Alt+Z, cinematic): nothing shows, is announced or plays until it is visible again.

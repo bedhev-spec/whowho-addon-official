@@ -7,7 +7,8 @@ local function check(ok,message) assert(ok,message); checks=checks+1 end
 local NOW=os.time{year=2026,month=11,day=30,hour=14,min=0}
 local function stamp(day,hour,min) return os.time{year=2026,month=11,day=day,hour=hour,min=min} end
 
-local function setup(locale)
+-- prep(e) runs before the addon loads, to stub client APIs; a function it returns runs with p once loaded, before the window opens.
+local function setup(locale,prep)
     local config={region=3,time=NOW}
     local p,s,e=H.fresh(root,nil,nil,config)
     e.GetLocale=function() return locale end
@@ -15,7 +16,10 @@ local function setup(locale)
     e.InCombatLockdown=function() return false end
     e.IsInRaid=function() return false end
     e.GetNumSubgroupMembers=function() return 0 end
-    s:event("ADDON_LOADED","WhoWho"); p.Toggle()
+    local after=prep and prep(e)
+    s:event("ADDON_LOADED","WhoWho")
+    if after then after(p) end
+    p.Toggle()
     return p,s,e,config
 end
 local function colored(label,color)
@@ -202,6 +206,41 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(S.footer:GetText()==p.L("The game gave no readable answer. Try again in a moment, or target this friend."),
         locale.." footer how-to: "..tostring(S.footer:GetText()))
     check(d.attempt:GetText()==p.L("Not checked"),"the Checked value reads Not checked")
+end
+
+-- Settings > Alerts: the tooltip band, its toggle caption and its help, per language, with and without the tooltip API.
+for _,locale in ipairs({"enUS","frFR"}) do
+    local fr=locale=="frFR"
+    local function row(prep)
+        local p=setup(locale,prep)
+        local S=p.Shell
+        S.nav.settings:Click(); S.settingsTabs.alerts:Click()
+        local toggle=S.tooltipMembership
+        local band
+        for _,child in ipairs(toggle:GetParent().children) do
+            if child.caption and child.caption:GetText()==(fr and "Tooltip au survol" or "Mouseover tooltip") then band=child end
+        end
+        return toggle,band
+    end
+    local toggle,band=row(function(e)
+        e.Enum={TooltipDataType={Unit=2}}
+        e.TooltipDataProcessor={AddTooltipPostCall=function() end}
+        return function(p) p.manual.playerTooltip.install() end
+    end)
+    check(band~=nil,locale.." the tooltip band reads "..(fr and "Tooltip au survol" or "Mouseover tooltip"))
+    check(toggle.label:GetText()==(fr and "Afficher ami et liste noire dans les tooltips" or "Show Friend and Blacklist on tooltips"),locale.." tooltip toggle caption: "..toggle.label:GetText())
+    check(toggle.help:GetText()==(fr and "Le tooltip d’un joueur indique ami ou sur liste noire, avec les motifs de la liste noire."
+        or "A player's tooltip shows Friend or Blacklisted, with the Blacklist reasons."),locale.." tooltip toggle help: "..toggle.help:GetText())
+    local off=row()
+    check(off.help:GetText()==(fr and "Les libellés d’appartenance sont indisponibles." or "Membership labels are unavailable."),locale.." unavailable help: "..off.help:GetText())
+    -- The Changelog achievement line and the change log entry name the tab and the labels as the UI shows them.
+    local p=setup(locale)
+    check(p.L("Open the Changelog to find out.")==(fr and "Ouvrir les nouveautés pour le découvrir." or "Open the Changelog to find out."),locale.." Changelog achievement line")
+    -- By version, not position: each release adds an entry at the top.
+    local entry
+    for _,e in ipairs(p.Changelog.entries) do if e.version=="1.0.0" then entry=e end end
+    local lines=table.concat(fr and entry.fr or entry.en,"\n")
+    check(lines:find(fr and "la ligne ami ou sur liste noire du tooltip" or "Friend or Blacklisted tooltip line",1,true),locale.." change log names the tooltip labels as shown")
 end
 
 -- Editor: no "(required)", a light "optional" tag, a name hint and the add-entry subtitle.
