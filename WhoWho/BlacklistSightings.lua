@@ -67,7 +67,8 @@ function B.installSightings()
             if episode and episode.handled and stillIn(episode.sighting) then
                 local names=cooldowns[display.region]
                 -- Only the join's own deadline is undone; a longer one from another cause stays.
-                if join.set and names and names[join.name]==join.set then names[join.name]=join.prev end
+                local key=P.GuildBlacklistName.Key(join.name)
+                if join.set and names and names[key]==join.set then names[key]=join.prev end
                 episode.handled=false
             end
         end
@@ -145,11 +146,12 @@ function B.installSightings()
         local names=cooldowns[entryOnly and "n"..region or region]
         if not names then return false end
         local function cooling(deadline) return deadline==true or (deadline~=nil and clock<deadline) end
-        -- A guild add is saved under its folded name, because the row matches any casing.
-        return cooling(names[name]) or guild==true and cooling(names[P.GuildBlacklistName.Key(name)])
+        -- Keys are folded: the saved and the world spelling of a name share one cooldown.
+        return cooling(names[P.GuildBlacklistName.Key(name)])
     end
     local function startCooldown(region,name,seconds,entry)
         local before,after
+        name=P.GuildBlacklistName.Key(name)
         for _,scope in ipairs({region,entry and "n"..region or nil}) do
             local names=cooldowns[scope]
             if not names then names={}; cooldowns[scope]=names end

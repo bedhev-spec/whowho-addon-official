@@ -153,5 +153,17 @@ do
     assert(issue and issue:find("other faction",1,true),"the faction guard applies across case")
     units.target=nil
 end
+-- Two units whose names fold to the record's name are ambiguous: no guess, and a lowercase self-named Friend is refused.
+do
+    local dup=assert(A.save(nil,"friend","dina vale","",nil))
+    units.target={name="Dina Vale",guid="dv1",faction="Alliance"}
+    units.party1={name="DINA VALE",guid="dv2",faction="Horde"}
+    local issue=A.invite.issue(A.store.get(dup.id),A.invite.context())
+    assert(issue=="Invitation context changed. Try again.","several folded matches are not guessed: "..tostring(issue))
+    units.target,units.party1=nil,nil
+    local me={membership="friend",region=3,fullName="current character",id=0}
+    issue=A.invite.issue(me,A.invite.context())
+    assert(issue=="You cannot invite your own character.","the self guard folds case: "..tostring(issue))
+end
 assert(s.forbiddenCalls+sim.forbiddenCalls==0)
 print("RESULT Friends invitations, unresolved drafts, affiliations and expiry passed in simulation")

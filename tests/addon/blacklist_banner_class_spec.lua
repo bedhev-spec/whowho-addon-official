@@ -136,7 +136,7 @@ do
         assert(A.delete(saved))
         local names=cooldowns[3]
         local first=next(names)
-        check(first==name and next(names,first)==nil,
+        check(first==p.GuildBlacklistName.Key(name) and next(names,first)==nil,
             "manual save and delete churn keeps only the unexpired deadline")
         s.advance(90)
     end
@@ -285,6 +285,25 @@ do
         p.BlacklistBanner.toggleTest()
     end
     check(reads==3,"closing Test does not resample faction")
+end
+
+-- A lowercase add is silent for the new-entry cooldown while the capitalized player is in view, as an exact-case add is.
+do
+    local _,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
+    s:add("Other Person","other")
+    s:set("target","Veyra Ashfall","veyra",true)
+    assert(A.save(nil,"blacklist","veyra ashfall","",nil,{"other"}))
+    local live=e.WhowhoBlacklistLiveBanner
+    check(not shown(e.WhowhoBlacklistLiveBanner),"a lowercase add stays silent while the capitalized player is in view")
+    s:set("target",nil,nil,true)
+    s:tick(89.75)
+    s:set("target","Veyra Ashfall","veyra",true)
+    check(not shown(e.WhowhoBlacklistLiveBanner),"a lowercase add stays quiet just before 90 seconds")
+    s:set("target",nil,nil,true)
+    s:tick(.25)
+    s:set("target","Veyra Ashfall","veyra",true)
+    live=e.WhowhoBlacklistLiveBanner
+    check(shown(live) and live.character:GetText()=="Veyra Ashfall","a lowercase add alerts once the cooldown ends")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")
