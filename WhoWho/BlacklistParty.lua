@@ -73,12 +73,15 @@ local function new(limits)
             end
         end
     end
-    -- A GUID-less add drops a slot's join unless its resolved name is readable and another player's.
+    -- A GUID-less add drops the join of its player or of an unreadable slot; an absent token or another player keeps it.
     function party.forget(name)
+        local key=P.GuildBlacklistName.Key(name)
         for token,guid in pairs(party.slots) do
             if party.joins[guid] then
-                local current,currentGuid=reader.playerIdentity(token)
-                if current==nil or current==name or currentGuid~=guid then party.joins[guid]=nil end
+                local current,currentGuid,state=reader.playerIdentity(token)
+                if current==nil then
+                    if state~="absent" then party.joins[guid]=nil end
+                elseif currentGuid==guid and P.GuildBlacklistName.Key(current)==key then party.joins[guid]=nil end
             end
         end
     end
