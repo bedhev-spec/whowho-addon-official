@@ -143,7 +143,7 @@ assert(A.targetCheck.roster[gid] and A.targetCheck.roster[gid].level == 50,
 local who = "Ïsolde Brumevent"
 config.time = 1500
 local wid = addFriend(who)
-assert(A.store.observe(wid, 3, who, "G-3", "Native Friends", 90, nil, 10)); A.refresh(); select(wid)
+assert(A.store.observe(wid, 3, who, "G-3", "Recent Allies", 90, nil, nil, true)); A.refresh(); select(wid)
 config.time = 1600
 whoFinds(who)
 assert(S.selected.class == "SHAMAN" and S.selected.level == 41)
@@ -167,7 +167,7 @@ assert(S.Refresh and select(wid).membership == "friend" and not select(wid).clas
 assert(A.store.observe(wid, 3, who, "G-3", "Chat", 1700, "MAGE", nil), "a Who class never blocks the Chat class fill")
 A.refresh(); assert(select(wid).class == "MAGE")
 
--- A Who level (rank 1) never replaces a Target level (rank 2).
+-- A Who level (rank 0) never replaces a Target level (rank 2).
 local target = "Zoé Hautrive"
 config.time = 1800
 local tid = addFriend(target)
@@ -218,6 +218,43 @@ do
     for k, v in pairs(saved) do ghost[k] = v end
     ghost.class, ghost.level = nil, nil
     assert(A.whoLookup.apply(ghost, 2200) == nil, "no Who report is left for a deleted Friend")
+end
+
+-- Who is name-only (rank 0): it never replaces a Guild level, but fills a gap, replaces an older Who level and yields to Guild.
+do
+    local name = "Maëlys Boisclair"
+    config.time = 2300
+    local nid = addFriend(name)
+    assert(A.store.observe(nid, 3, name, "G-5", "Guild", 90, nil, 50)); A.refresh(); select(nid)
+    config.time = 2400
+    whoFinds(name, 41)
+    local saved = A.store.get(nid).lastKnown.level
+    assert(saved.value == 50 and saved.source == "Guild" and S.selected.level == 50, "Who does not overwrite a Guild level")
+
+    local other = "Océane Valbrume"
+    config.time = 2500
+    local oid = addFriend(other)
+    assert(A.store.observe(oid, 3, other, "G-6", "Chat", 90, "SHAMAN", nil)); A.refresh(); select(oid)
+    config.time = 2600
+    whoFinds(other, 41)
+    local first = A.store.get(oid).lastKnown.level
+    assert(first.value == 41 and first.source == "Who", "Who fills a missing level")
+    config.time = 2700
+    whoFinds(other, 42)
+    local second = A.store.get(oid).lastKnown.level
+    assert(second.value == 42 and second.source == "Who", "a newer Who level replaces an older Who level")
+    assert(A.store.observe(oid, 3, other, "G-6", "Guild", 2800, nil, 45), "a Guild level replaces a Who level")
+    local third = A.store.get(oid).lastKnown.level
+    assert(third.value == 45 and third.source == "Guild")
+
+    local friend = "Anaïs Ventclair"
+    config.time = 2900
+    local fid = addFriend(friend)
+    assert(A.store.observe(fid, 3, friend, "G-7", "Native Friends", 90, nil, 10)); A.refresh(); select(fid)
+    config.time = 3000
+    whoFinds(friend, 41)
+    local kept = A.store.get(fid).lastKnown.level
+    assert(kept.value == 10 and kept.source == "Native Friends", "Who does not overwrite a Native Friends level")
 end
 
 print("RESULT keep_known_level 40 passed in simulation")
