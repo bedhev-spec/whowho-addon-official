@@ -358,7 +358,7 @@ function P.EditorDialog.Create(parent, options)
             local target=draft.duplicateTarget
             local currentName=controls.formName:GetText()
             currentName=P.manual.text(currentName); if currentName then currentName=Name.NormalizeManual(currentName) end
-            if currentName==target.fullName then
+            if P.manual.sameName(currentName,target.fullName) then
                 local current=currentRecord(target)
                 if current then controls.form:Hide(); options.onOpenDuplicate(current); return end
             end

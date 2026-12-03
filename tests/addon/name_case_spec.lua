@@ -68,5 +68,23 @@ local form=S.editor.controls
 form.formName:SetText("VEYRA ASHFALL"); form.formNote:SetText("x"); form.formName:ClearFocus(); form.formSave:Click()
 check(form.formError:GetText()=="Already in Friends: veyra ashfall" and form.formSave.label:GetText()=="Open existing",
     "editor reports duplicate across case")
+-- Open existing follows the same identity rule as the duplicate detection.
+form.formSave:Click()
+check(not form.form:IsShown() and S.selected and S.selected.id==typed.id and S.selected.fullName=="veyra ashfall",
+    "Open existing opens the case-variant Friend")
+local listed=assert(store.add({fullName="bad actor",region=3,identityState="resolved",membership="blacklist",
+    reasonIds={"other"},note="n"},130))
+Book.refresh()
+S.SetSection("blacklist"); S.addButton:Click()
+form.formName:SetText("BAD ACTOR"); form.formNote:SetText("x"); form.reasonOptions.other:Click(); form.formName:ClearFocus(); form.formSave:Click()
+check(form.formError:GetText()=="Already in Blacklist: bad actor" and form.formSave.label:GetText()=="Open existing",
+    "editor reports Blacklist duplicate across case")
+form.formSave:Click()
+check(not form.form:IsShown() and S.selected and S.selected.id==listed.id,"Open existing opens the case-variant Blacklist entry")
+S.SetSection("friend"); S.SetSection("blacklist"); S.addButton:Click()
+form.formName:SetText("BAD ACTOR"); form.formNote:SetText("x"); form.reasonOptions.other:Click(); form.formName:ClearFocus(); form.formSave:Click()
+form.formName:SetText("Someone Else")
+check(form.form:IsShown() and form.formError:GetText()=="" and form.formSave.label:GetText()~="Open existing",
+    "typing a different name after the duplicate clears it")
 check(s.forbiddenCalls==0,"zero forbidden actions")
 print(("RESULT name case %d checks passed"):format(count))
