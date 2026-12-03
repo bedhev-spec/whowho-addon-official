@@ -15,8 +15,10 @@ local function scrollBar(parent,view)
     local bar=CreateFrame("Slider",nil,parent)
     bar:SetOrientation("VERTICAL"); bar:SetWidth(12)
     bar:SetValueStep(1); bar:SetObeyStepOnDrag(true)
+    -- EnableMouse is required: Blizzard's MinimalSliderTemplate sets it explicitly.
     bar:EnableMouse(true); bar:SetHitRectInsets(-4,-4,0,0)
-    bar:SetFrameLevel(view:GetFrameLevel()+50)
+    -- Above the scroll-child rows, below the modal scrim.
+    bar:SetFrameLevel(view:GetFrameLevel()+8)
     bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
     P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
     -- Programmatic range/value syncs must not scroll the view again.
@@ -25,8 +27,11 @@ local function scrollBar(parent,view)
     return bar
 end
 
-local function syncBar(view,offset)
-    view.syncing=true; view.scrollbar:SetValue(offset); view.syncing=false
+-- Range and value change together under the guard: the client clamps and fires OnValueChanged on a new range.
+local function syncBar(view,offset,range)
+    view.syncing=true
+    if range then view.scrollbar:SetMinMaxValues(0,range) end
+    view.scrollbar:SetValue(offset); view.syncing=false
 end
 
 local contentTop=123
@@ -57,10 +62,8 @@ local function arrangeScroll(view,content,width,viewHeight,bodyHeight)
         bar:ClearAllPoints(); bar:SetPoint("TOPRIGHT",view,"TOPRIGHT",-6,0); bar:SetHeight(viewHeight)
         bar:GetThumbTexture():SetSize(6,math.max(12,math.floor(viewHeight*viewHeight/bodyHeight)))
     end
-    view.syncing=true
     -- Whole-number range: the bar steps by 1, so a fractional end would be out of reach of a drag.
-    bar:SetMinMaxValues(0,math.ceil(limit)); bar:SetValue(view:GetVerticalScroll())
-    view.syncing=false
+    syncBar(view,view:GetVerticalScroll(),math.ceil(limit))
 end
 
 local function paintSwatch(button)

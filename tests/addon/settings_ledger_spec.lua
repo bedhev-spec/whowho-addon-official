@@ -292,7 +292,9 @@ do
     end
     local bar=view.scrollbar
     S.settings:SetSize(900,300); S.settings:Arrange(900)
-    local row=e.CreateFrame("Button",nil,view.scrollChild); row:EnableMouse(true)
+    local row=view.scrollChild
+    for _=1,5 do row=e.CreateFrame("Frame",nil,row) end -- control nested as deep as a row's children
+    row:EnableMouse(true)
     check(s:routePointer({row,bar},"OnMouseDown")==bar,"the bar wins the pointer over a row control beneath it")
     check(bar.EnableMouseArgs and bar.EnableMouseArgs[1]==true and bar.SetHitRectInsetsArgs[1]<0 and bar.SetHitRectInsetsArgs[2]<0,"the bar has a grab area wider than its thumb")
     local sets=0; local rawSet=view.SetVerticalScroll
