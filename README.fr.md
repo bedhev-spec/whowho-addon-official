@@ -30,7 +30,7 @@ Vous pouvez aussi cibler un joueur et cliquer sur **Ajouter** dans la liste noir
 
 ## Personnalisation
 
-Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée, et le Ctrl-clic ouvre toujours sa rencontre.
+Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée, et le Ctrl-clic ouvre toujours sa rencontre. Désactivez **Afficher ami et liste noire dans les tooltips** dans **Alertes** pour laisser les tooltips des joueurs inchangés. **Paramètres → Nouveautés** liste les changements de chaque version.
 
 ## Succès
 
@@ -89,6 +89,10 @@ Total est le nombre de rencontres distinctes avec un joueur. Un joueur qui reste
 ### Les alertes fonctionnent-elles en donjon ou en raid ?
 
 Les alertes de liste noire sont désactivées dans les donjons et les raids instanciés, y compris la bannière et le son. Vous pouvez toujours tester la bannière dans les paramètres.
+
+### Pourquoi WhoWho me demande-t-il de recharger ?
+
+WoW n’enregistre les données des addons qu’à la déconnexion ou avec `/reload`. Après une modification de vos listes, WhoWho affiche un rappel toutes les 45 minutes tant que les changements ne sont pas enregistrés. Cliquez dessus pour recharger, ou fermez-le ; il disparaît de lui-même après 15 secondes. Il attend la fin d’un combat, d’un écran de chargement ou d’une autre bannière WhoWho. Désactivez-le avec **Rappel de sauvegarde** dans **Paramètres → Général** ; WoW enregistre quand même vos listes quand vous quittez le jeu.
 
 ### Est-ce que je retrouve mes listes sur mes autres personnages ?
 

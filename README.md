@@ -30,7 +30,7 @@ You can also target a player and click **Add entry** in **Personal Blacklist** t
 
 ## Make it yours
 
-Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber under **Settings → General**. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too, and Ctrl-click still opens its encounter.
+Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber under **Settings → General**. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too, and Ctrl-click still opens its encounter. Turn off **Show Friend and Blacklist on tooltips** under **Alerts** to keep player tooltips unchanged. **Settings → Change log** lists what each version changed.
 
 ## Achievements
 
@@ -89,6 +89,10 @@ Count is the number of separate encounters with a player. A player who stays nea
 ### Do blacklist alerts work in dungeons or raids?
 
 Live blacklist alerts, including the banner and its sound, are disabled inside dungeons and raid instances. **Test banner** is still available in Settings.
+
+### Why does WhoWho ask me to reload?
+
+WoW saves addon data only when you log out or type `/reload`. After you change your lists, WhoWho shows a reminder every 45 minutes while the changes are unsaved. Click it to reload, or close it; it hides by itself after 15 seconds. It waits while you are in combat, on a loading screen, or while another WhoWho banner is showing. Turn it off with **Save reminder** under **Settings → General**; WoW still saves your lists when you leave the game.
 
 ### Do my lists follow me to my other characters?
 
