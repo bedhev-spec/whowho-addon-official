@@ -245,7 +245,12 @@ do
                         local seen=A.playerEvidence.resolve(current.fullName,A.store,3)
                         check((seen~=nil)==(id==ownerId),"evidence reaches only the owning twin: "..tag)
                     end
-                    if source=="guild" or source=="group" then A.checkFriend(current) end
+                    if source=="guild" or source=="group" then
+                        local message=A.checkFriend(current)
+                        local label=source=="guild" and "Guild" or "Party"
+                        check(message==label..(id==ownerId and " report found." or " identity conflicts with the saved Friend."),
+                            "the check message tells the owner from the other twin, got '"..tostring(message).."': "..tag)
+                    end
                 end
                 if source=="guild" or source=="group" then
                     local owner,other=A.store.get(ownerId),A.store.get(order[1]==ownerId and order[2] or order[1])
