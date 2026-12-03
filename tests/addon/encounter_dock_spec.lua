@@ -49,7 +49,7 @@ for _,case in ipairs({{"wide",1280,378},{"intermediate",1100,300}}) do
     check(view:IsVisible() and point=="BOTTOMRIGHT" and anchor==card and anchorPoint=="BOTTOMRIGHT" and right==-25 and bottom==24,
         tag.." the entry button sits at the bottom, inside the 25 px margin")
     local scroll=assert(S.find(card,function(f) return f.kind=="ScrollFrame" end))
-    check(select(2,scroll:GetPoint())==25 and scroll:GetWidth()==want-50,tag.." the content keeps the Friends 25 px side margins")
+    check(select(2,scroll:GetPoint())==25 and select(3,scroll:GetPoint())==-20 and scroll:GetWidth()==want-50,tag.." the content keeps the Friends 25 px side and 20 px top margins")
     check(-select(3,scroll:GetPoint())+scroll:GetHeight()<=card:GetHeight()-24-view:GetHeight(),tag.." the content ends above the entry button")
 end
 
