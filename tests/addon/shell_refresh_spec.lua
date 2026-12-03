@@ -357,6 +357,14 @@ for _,locale in ipairs({"enUS","frFR"}) do
         remove(); S.Select(nil)
         prompt(nav,"No entries yet","last entry gone")
     end
+    -- Without a readable guild list the list label says why; the pane must not claim the list is empty.
+    S.nav.guildBlacklist:Click(); S.Select(nil)
+    state.token,state.status,state.scope=nil,"no_guild",nil
+    prompt("guildBlacklist","Select a guild entry to see details","not in a guild")
+    state.token,state.status,state.scope=nil,"unavailable",nil
+    prompt("guildBlacklist","Select a guild entry to see details","guild list unavailable")
+    state.token,state.status,state.scope="guild-a","ready","read:guild-a"
+    prompt("guildBlacklist","No entries yet","guild list readable and empty")
 end
 -- The compact layout shifts the empty prompt below the back-button band.
 do
