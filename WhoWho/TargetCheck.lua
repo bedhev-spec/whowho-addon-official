@@ -231,7 +231,7 @@ local function group(record, missingMetadata)
     if missingMetadata and not inContext(record.region) then return end
     local prefix, count, source = reader.groupRoster()
     if not prefix then return outcome("group-unavailable", "Group data unavailable for this Friend.") end
-    local match, matchGuid, unreadable
+    local match, matchGuid, matchName, unreadable
     for i=1,count do
         local unit = prefix .. i
         local exists = read(UnitExists, unit)
@@ -246,7 +246,7 @@ local function group(record, missingMetadata)
                 if match then return outcome("conflict", "Group identity is ambiguous.") end
                 local guid = reader.guid(unit)
                 if not validName(name) or type(guid) ~= "string" or guid == "" then return outcome("unavailable", "Group identity unavailable.") end
-                match, matchGuid = unit, guid
+                match, matchGuid, matchName = unit, guid, name
             end
         end
     end
@@ -254,7 +254,7 @@ local function group(record, missingMetadata)
         if unreadable then return outcome("unavailable", "Group data unavailable for this Friend.") end
         return outcome("absent")
     end
-    if conflict(record, record.region, record.fullName, matchGuid) then return outcome("conflict", source .. " identity conflicts with the saved Friend.") end
+    if conflict(record, record.region, matchName, matchGuid) then return outcome("conflict", source .. " identity conflicts with the saved Friend.") end
     local function sameGroup()
         local livePrefix, liveCount = reader.groupRoster()
         return livePrefix == prefix and liveCount == count
@@ -269,7 +269,7 @@ local function group(record, missingMetadata)
         return read(UnitExists, match) == true and read(UnitIsUnit, match, "player") == false
             and reader.identitySafe(match) and A.sameName(reader.name(match), record.fullName)
             and reader.guid(match) == matchGuid and sameGroup() and inContext(record.region)
-            and A.store == store and not conflict(record, record.region, record.fullName, matchGuid)
+            and A.store == store and not conflict(record, record.region, matchName, matchGuid)
     end
     if not validate() then return outcome("changed", source .. " changed during the check; try again.") end
     if missingMetadata then
@@ -335,7 +335,7 @@ local function guild(record, hintOnly, stronger)
     if not safeTable(ids) then return outcome("unavailable", "Guild data unavailable for this Friend.") end
     local ok, count = pcall(function() return #ids end)
     if not ok or not readable(count) or type(count) ~= "number" or count < 0 or count >= math.huge or count % 1 ~= 0 then return outcome("unavailable", "Guild data unavailable for this Friend.") end
-    local selected, guid, unreadable
+    local selected, guid, selectedName, unreadable
     for i=1,count do
         local id = member(ids, i)
         local row = id ~= nil and read(member(api, "GetMemberInfo"), club, id) or nil
@@ -345,7 +345,7 @@ local function guild(record, hintOnly, stronger)
             if selected then return outcome("conflict", "Guild identity is ambiguous.") end
             local candidate = member(row, "guid")
             if not validName(name) or type(candidate) ~= "string" or candidate == "" then return outcome("unavailable", "Guild identity unavailable.") end
-            selected, guid = id, candidate
+            selected, guid, selectedName = id, candidate, name
         end
     end
     if not selected then
@@ -355,7 +355,7 @@ local function guild(record, hintOnly, stronger)
         end
         return outcome("absent")
     end
-    if conflict(record, record.region, record.fullName, guid) then return outcome("conflict", "Guild identity conflicts with the saved Friend.") end
+    if conflict(record, record.region, selectedName, guid) then return outcome("conflict", "Guild identity conflicts with the saved Friend.") end
     local function rowNow() return read(member(api, "GetMemberInfo"), club, selected) end
     local function contextReady()
         return read(InCombatLockdown) == false and read(GetCurrentRegion) == record.region
@@ -379,7 +379,7 @@ local function guild(record, hintOnly, stronger)
         if matches ~= 1 then return false end
         local row = rowNow()
         return A.sameName(member(row, "name"), record.fullName) and member(row, "guid") == guid
-            and contextReady() and not conflict(record, record.region, record.fullName, guid)
+            and contextReady() and not conflict(record, record.region, selectedName, guid)
     end
     local row = rowNow()
     if not A.sameName(member(row, "name"), record.fullName) or member(row, "guid") ~= guid then return outcome("changed", "Guild changed during the check; try again.") end

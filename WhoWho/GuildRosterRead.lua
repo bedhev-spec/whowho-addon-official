@@ -83,7 +83,7 @@ local function capturePlayer(name, owns)
         if not ready() then return end
         local ids, count = memberIds(api, club)
         if not ids then return end
-        local selected, guid, classID, level, state
+        local selected, guid, classID, level, state, nativeName
         local seenIds, guidCounts = {}, {}
         for i=1,count do
             local id = member(ids, i)
@@ -95,13 +95,13 @@ local function capturePlayer(name, owns)
             if playerGuid(rowGuid) then guidCounts[rowGuid] = (guidCounts[rowGuid] or 0) + 1 end
             if A.sameName(rowName, name) then
                 if selected or not playerGuid(rowGuid) then return end
-                selected, guid, classID, level = id, rowGuid, member(entry, "classID"), member(entry, "level")
+                selected, guid, classID, level, nativeName = id, rowGuid, member(entry, "classID"), member(entry, "level"), rowName
                 state = online(entry)
             end
         end
-        if selected and guidCounts[guid] == 1 and ready() then return selected, guid, classID, level, state end
+        if selected and guidCounts[guid] == 1 and ready() then return selected, guid, classID, level, state, nativeName end
     end
-    local id, guid, classID, level, state = match()
+    local id, guid, classID, level, state, nativeName = match()
     if not id then return end
     local class
     if type(classID) == "number" and classID >= 1 and classID < math.huge and classID % 1 == 0 then
@@ -127,7 +127,7 @@ local function capturePlayer(name, owns)
             and (not level or checkedLevel == level) and checkedState == state and current()
     end
     if current() then
-        return {name=name, class=class, level=level, online=state, guid=guid, at=at, current=current, validate=validate}
+        return {name=name, nativeName=nativeName, class=class, level=level, online=state, guid=guid, at=at, current=current, validate=validate}
     end
 end
 
