@@ -163,14 +163,16 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(bar.EnableMouseArgs and bar.EnableMouseArgs[1]==true and grab and grab[1]<0 and grab[2]<0,locale.." note bar takes the mouse with a wide grab")
         check(bar:GetFrameLevel()>d.noteView.scrollChild:GetFrameLevel()+1,locale.." note bar sits above the view content")
         check(bar:GetFrameLevel()<S.scrim:GetFrameLevel(),locale.." note bar stays under the modal scrim")
+        check(bar:GetFrameLevel()<S.filterShield:GetFrameLevel(),locale.." note bar stays under the filter shield")
         do
             -- A shorter note after a reset: the client clamps the stale bar value on the new range; the view must stay at the top.
             local rawRange=bar.SetMinMaxValues
             bar.SetMinMaxValues=function(self,lo,hi) rawRange(self,lo,hi); if self.value and self.value>hi then self:SetValue(hi) end end
-            bar.value=500; d.noteView:SetVerticalScroll(0)
+            bar.value=500; bar.SetMinMaxValuesArgs=nil; d.noteView:SetVerticalScroll(0)
             S.ArrangeRecordText()
             bar.SetMinMaxValues=nil
             check(d.noteView:GetVerticalScroll()==0 and bar:GetValue()==0,locale.." a new range does not scroll the reset note")
+            check(bar.SetMinMaxValuesArgs and bar.SetMinMaxValuesArgs[1]==0 and bar.SetMinMaxValuesArgs[2]==math.ceil(math.ceil(d.note:GetStringHeight())-d.noteView:GetHeight()),locale.." the note bar range is the note overflow")
         end
         d.noteView:SetVerticalScroll(0); bar:SetValue(15)
         check(d.noteView:GetVerticalScroll()==15,locale.." dragging the note bar scrolls the note")

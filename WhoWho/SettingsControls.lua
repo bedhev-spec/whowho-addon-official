@@ -18,7 +18,7 @@ local function scrollBar(parent,view)
     -- EnableMouse is required: Blizzard's MinimalSliderTemplate sets it explicitly.
     bar:EnableMouse(true); bar:SetHitRectInsets(-4,-4,0,0)
     -- Above the scroll-child rows, below the modal scrim.
-    bar:SetFrameLevel(view:GetFrameLevel()+8)
+    bar:SetFrameLevel(view:GetFrameLevel()+5)
     bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
     P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
     -- Programmatic range/value syncs must not scroll the view again.
