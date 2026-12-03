@@ -229,10 +229,15 @@ for _,locale in ipairs({"enUS","frFR"}) do
     end)
     check(band~=nil,locale.." the tooltip band reads "..(fr and "Tooltip au survol" or "Mouseover tooltip"))
     check(toggle.label:GetText()==(fr and "Afficher ami et liste noire dans les tooltips" or "Show Friend and Blacklist on tooltips"),locale.." tooltip toggle caption: "..toggle.label:GetText())
-    check(toggle.help:GetText()==(fr and "Le tooltip d’un joueur indique Ami ou sur liste noire, avec les motifs de la liste noire."
+    check(toggle.help:GetText()==(fr and "Le tooltip d’un joueur indique Ami ou Sur liste noire, avec les motifs de la liste noire."
         or "A player's tooltip shows Friend or Blacklisted, with the Blacklist reasons."),locale.." tooltip toggle help: "..toggle.help:GetText())
     local off=row()
     check(off.help:GetText()==(fr and "Les libellés d’appartenance sont indisponibles." or "Membership labels are unavailable."),locale.." unavailable help: "..off.help:GetText())
+    -- The Changelog achievement line and the change log entry name the tab and the labels as the UI shows them.
+    local p=setup(locale)
+    check(p.L("Open the Changelog to find out.")==(fr and "Ouvrir les Nouveautés pour le découvrir." or "Open the Changelog to find out."),locale.." Changelog achievement line")
+    local lines=table.concat(fr and p.Changelog.entries[1].fr or p.Changelog.entries[1].en,"\n")
+    check(lines:find(fr and "la ligne Ami ou Sur liste noire du tooltip" or "Friend or Blacklisted tooltip line",1,true),locale.." change log names the tooltip labels as shown")
 end
 
 -- Editor: no "(required)", a light "optional" tag, a name hint and the add-entry subtitle.
