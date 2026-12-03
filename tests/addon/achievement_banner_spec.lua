@@ -1651,7 +1651,7 @@ do
     local q=login{locale="frFR",prefs=seen()}
     q.report("testBanner"); q.report("testSound")
     q.enter()
-    check(q.title()=="3 succès obtenus" and q.frame().hint:GetText()=="Voir l’onglet Succès.","French summary title and hint")
+    check(q.title()=="3 succès obtenus" and q.frame().hint:GetText()=="Voir l’onglet succès.","French summary title and hint")
 end
 
 -- UIParent hidden (Alt+Z, cinematic): nothing shows, is announced or plays until it is visible again.

@@ -106,7 +106,7 @@ check(C.byId["blacklist.most-wanted"].line=="See, target or hover Guild Blacklis
 check(C.byId["class.reunion"].line=="Have a friend of every class at the same time."
     and L[C.byId["class.reunion"].line]=="Avoir en même temps un ami de chaque classe.","reunion line says at the same time")
 check(C.byId["friend.trinity"].line=="Have a Tank, a Healer and a DPS friend at the same time."
-    and L[C.byId["friend.trinity"].line]=="Avoir en même temps un ami Tank, un ami Soigneur et un ami DPS.","trinity line says at the same time")
+    and L[C.byId["friend.trinity"].line]=="Avoir en même temps un ami tank, un ami soigneur et un ami DPS.","trinity line says at the same time")
 check(C.byId["whowho.thanks"].line=="Used WhoWho before 1.0." and L["Used WhoWho before 1.0."]=="Avoir utilisé WhoWho avant la 1.0." and C.byId["whowho.thanks"].veteran==true,"thanks is a veteran row, no Ledger")
 check(C.byId["whowho.new-chapter"].line=="Use WhoWho 1.0." and C.byId["whowho.new-chapter"].art=="general/whowho-1-0"
     and L["A New Chapter"]=="Un nouveau chapitre" and L["Use WhoWho 1.0."]=="Utiliser WhoWho 1.0."
