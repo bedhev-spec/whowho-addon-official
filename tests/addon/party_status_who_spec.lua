@@ -163,5 +163,29 @@ do
     check(not A.targetCheck.busy, "the check is not left busy")
     R.groupLeft = real
 end
+-- A Friend saved in lowercase matches the capitalized game name; once it left, Check status sends exactly one Who for the saved spelling.
+do
+    A.whoLookup.cancel(); flush()
+    local old
+    for _, r in ipairs(A.records) do if r.id == id then old = r end end
+    assert(A.delete(old))
+    local lower = assert(A.store.add({fullName="ornek val", region=3, identityState="resolved", membership="friend", note="n"}, 90))
+    id = lower.id
+    A.refresh(); S.nav.friend:Click(); S.Select(item())
+    A.targetCheck.roster[id], A.targetCheck.latest[id], A.relogRefresh.reports[id] = nil, nil, nil
+    e.IsInRaid = function() return false end
+    party.party1 = {name="Ornek Val", guid="g1"}
+    config.time = 800
+    S.checkStatus:Click()
+    check(A.targetCheck.attempts[id].message == "Party report found." and item().presenceReport and item().presenceReport.source == "Party",
+        "the capitalized party member matches the saved lowercase Friend")
+    A.whoLookup.cancel(); flush()
+    party.party1 = nil
+    config.time = 900
+    before = #sends
+    S.checkStatus:Click()
+    check(#sends == before + 1 and sends[#sends].name == "ornek val", "one Who is sent for the lowercase Friend who left the party")
+    check(not (item().presenceReport and item().presenceReport.source == "Party"), "the Party report is gone")
+end
 check(s.forbiddenCalls == 0, "no forbidden action")
 print("RESULT party-status-who " .. checks .. " passed; simulated, no client capability established")

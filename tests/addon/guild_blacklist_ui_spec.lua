@@ -1401,4 +1401,34 @@ do
     assert(#state.attempts==0 and p.manual.store.find(3,"Shared Stone"),"a guild change during a pause shares nothing")
 end
 
+-- Typed lowercase meets a sharing pause: the guard refuses and keeps the text, then the save is capitalized once.
+do
+    local _,s,_,S,state=fresh()
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    local c=S.editor.controls
+    c.formName:SetText("margôt durand"); c.reasonOptions.other:Click()
+    state.status="unavailable"; S.RefreshGuildBlacklist()
+    c.formSave:Click()
+    assert(c.form:IsShown() and #state.guildAdds==0 and c.formName:GetText()=="margôt durand"
+        and c.formError:GetText()=="Guild Blacklist is unavailable.","a pause refuses lowercase text and keeps it as typed")
+    state.status,state.writeToken="ready","resumed-write-token"; S.RefreshGuildBlacklist()
+    c.formSave:Click()
+    assert(not c.form:IsShown() and #state.guildAdds==1 and state.guildAdds[1].name=="Margôt Durand"
+        and state.entries[1].name=="Margôt Durand" and s.forbiddenCalls==0,"after the pause the guild row has the capitalized spelling")
+end
+
+-- Share to guild typed in lowercase, saved after a pause: the guild share carries the capitalized spelling.
+do
+    local p,s,_,S,state=fresh()
+    S.nav.blacklist:Click(); S.addButton:Click()
+    local c=S.editor.controls
+    c.guildShare:Click(); c.formName:SetText("shared stone"); c.reasonOptions.other:Click()
+    state.status="unavailable"; S.RefreshGuildBlacklist()
+    state.status,state.writeToken="ready","resumed-write-token"; S.RefreshGuildBlacklist()
+    assert(c.guildShare:GetChecked(),"the share choice survives the pause")
+    c.formSave:Click()
+    assert(not c.form:IsShown() and #state.attempts==1 and state.attempts[1].scope=="resumed-write-token"
+        and state.attempts[1].record.fullName=="Shared Stone" and p.manual.store.find(3,"Shared Stone").fullName=="Shared Stone" and s.forbiddenCalls==0,"personal and guild rows use the capitalized spelling")
+end
+
 print("RESULT Guild Blacklist navigation, consent, personal save, sharing, and layout passed in simulation")
