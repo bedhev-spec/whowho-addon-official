@@ -30,6 +30,9 @@ e.GetTime = function() return config.time end
 e.UnitIsConnected = function() return true end
 e.date = function() return "2026-11-19 12:30" end
 e.WHO_NUM_RESULTS = "%d players total"
+e.WHO_TAG_EXACT = "x-"
+e.C_NameUtil = { ReplaceSurnameSeparatorWithLinkSeparator=function(name) return (name:gsub(" ", "-")) end }
+local function q(name) return "x-" .. name:gsub(" ", "-") end
 e.RAID_CLASS_COLORS = { SHAMAN={} }
 e.C_FriendList = {
     SendWho=function(name, origin)
@@ -81,7 +84,7 @@ assert(#sends == 0 and not filter)
 local form = S.editor.controls
 S.addButton:Click(); form.formName:SetText("Ornek Val"); form.formSave:Click()
 local id = S.selectedId
-assert(#sends == 1 and sends[1].name == "Ornek Val" and sends[1].origin == 2 and filter,
+assert(#sends == 1 and sends[1].name == q("Ornek Val") and sends[1].origin == 2 and filter,
     "an unreadable target must not prevent Add Friend from reaching Who")
 assert(unreadableIdentityReads == 0)
 assert(S.detail.attempt:GetText() == "Checking Who…")
@@ -238,7 +241,7 @@ assert(S.detail.attempt:GetText()=="")
 attemptColor(p.colors.text)
 S.Select(cooldownRecord)
 config.time=920
-S.checkStatus:Click(); assert(#sends == 12 and sends[12].name == "New Friend" and filter)
+S.checkStatus:Click(); assert(#sends == 12 and sends[12].name == q("New Friend") and filter)
 assert(S.detail.attempt:GetText()=="Checking Who…")
 attemptColor(p.colors.text)
 s:event("PLAYER_LEAVING_WORLD")
@@ -275,7 +278,7 @@ assert(S.detail.attempt:GetText()=="Who unavailable for the other faction." and 
 attemptColor(p.colors.warning)
 playerFaction=s.secret
 S.checkStatus:Click()
-assert(#sends==13 and sends[13].name=="Opposing Friend" and filter)
+assert(#sends==13 and sends[13].name==q("Opposing Friend") and filter)
 assert(S.detail.affiliation:GetText()=="Horde","unreadable player faction should keep normal lookup")
 s:event("PLAYER_LEAVING_WORLD")
 
@@ -393,7 +396,7 @@ config.time=1350
 local before=#sends
 addBlacklist("Pasted Character")
 local pasted=S.selectedId
-assert(#sends==before+1 and sends[#sends].name=="Pasted Character" and S.selected.blacklistWhoClass==nil)
+assert(#sends==before+1 and sends[#sends].name==q("Pasted Character") and S.selected.blacklistWhoClass==nil)
 -- Progress is not an issue, so it stays muted.
 assert(S.footer:GetText()=="Checking Who…" and S.footer.textColor[1]==p.colors.muted[1])
 assert(S.checkStatus.label:GetText()=="Check status" and not S.checkStatus:IsShown() and not S.checkStatus:IsEnabled())
@@ -413,7 +416,7 @@ assert(#sends==before+1 and S.footer:GetText()=="Who is cooling down. Try again 
 assert(S.footer.textColor[1]==p.colors.warning[1])
 config.time=1370
 saveBlacklistEdit()
-assert(#sends==before+2 and sends[#sends].name=="Pasted Character")
+assert(#sends==before+2 and sends[#sends].name==q("Pasted Character"))
 exactBlacklist("Pasted Character","SHAMAN")
 flush()
 assert(S.selectedId==pasted and S.selected.blacklistWhoClass=="SHAMAN" and S.detail.name.textColor[1]==.5)
@@ -718,8 +721,8 @@ do
     e.UnitIsConnected=function() return true end
 end
 
-do -- A made-up name: the client routes its Who result to WHO_LIST_UPDATE, which the Group Finder Who tab
-   -- answers with ShowUIPanel(LFGParentFrame). Neither adding the Friend nor the personal refresh may open it.
+do -- A broad search routes many results to WHO_LIST_UPDATE, which the Group Finder Who tab answers with
+   -- ShowUIPanel(LFGParentFrame). Neither adding the Friend nor the personal refresh may open it.
     local panel={events={WHO_LIST_UPDATE=true}, opened=0}
     function panel:IsForbidden() return false end
     function panel:IsVisible() return false end
@@ -734,7 +737,7 @@ do -- A made-up name: the client routes its Who result to WHO_LIST_UPDATE, which
     config.time=config.time+100
     local count=#sends
     S.addButton:Click(); form.formName:SetText("Fictif Inconnu"); form.formSave:Click()
-    assert(#sends==count+1 and sends[#sends].name=="Fictif Inconnu" and filter)
+    assert(#sends==count+1 and sends[#sends].name==q("Fictif Inconnu") and filter)
     assert(not panel.events.WHO_LIST_UPDATE, "the Who tab does not hear the lookup's own result")
     clientAnswersInUI()
     timers[#timers].callback()
@@ -742,7 +745,7 @@ do -- A made-up name: the client routes its Who result to WHO_LIST_UPDATE, which
         "adding a made-up Friend opens no Group Finder and gives the Who tab its event back")
     config.time=config.time+20
     S.checkStatus:Click()
-    assert(#sends==count+2 and sends[#sends].name=="Fictif Inconnu" and not panel.events.WHO_LIST_UPDATE)
+    assert(#sends==count+2 and sends[#sends].name==q("Fictif Inconnu") and not panel.events.WHO_LIST_UPDATE)
     clientAnswersInUI()
     timers[#timers].callback()
     assert(panel.opened==0 and panel.events.WHO_LIST_UPDATE and not filter,
@@ -772,6 +775,7 @@ do -- The Blacklist lookup mutes the Group Finder Who tab like the Friend one, a
         local entry=assert(A.save(nil,"blacklist",name,"",nil,{"other"}))
         assert(A.whoLookup.requestBlacklist(entry,function() end)=="Checking Who…")
         assert(#sends==count+1 and filter, "the Blacklist lookup sends a Who: "..tostring(S.footer:GetText()))
+        assert(sends[#sends].name==q(name) and sends[#sends].origin==2, "the Blacklist class check sends the exact query")
     end
     startBlacklistLookup("Probe Alpha")
     assert(not panel.events.WHO_LIST_UPDATE, "the Who tab does not hear the Blacklist lookup's result")
@@ -800,6 +804,91 @@ rows = { lookupRow("Veyra Ashfall") }
 local cased = A.whoResult.classify(e.C_FriendList, "veyra ashfall", "[41:Veyra Ashfall]: Level 41 Tauren Shaman - Stranglethorn Vale")
 assert(cased == "row", "the Who row line classifies across case")
 assert(A.whoResult.classify(e.C_FriendList, "veyra ashfall", "1 players total", "1 players total") == "total", "the Who total classifies across case")
+do -- The exact query: tag plus link-separator name; the raw name only when either piece is unusable.
+    local function addFriend(name)
+        config.time=config.time+100
+        S.SetSection("friend"); S.addButton:Click(); form.formName:SetText(name); form.formSave:Click()
+        return #sends
+    end
+    local function ends() timers[#timers].callback() end
+    S.searchBox:SetText(""); S.Refresh()
+    local n=addFriend("Tag Present")
+    assert(sends[n].name=="x-Tag-Present", "tag and converted name are joined"); ends()
+
+    local tag, convert = e.WHO_TAG_EXACT, e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator
+    e.WHO_TAG_EXACT=nil
+    n=addFriend("Tag Missing")
+    assert(sends[n].name=="Tag Missing", "no tag sends the raw name"); ends()
+    e.WHO_TAG_EXACT=tag
+
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=nil
+    n=addFriend("Convert Missing")
+    assert(sends[n].name=="Convert Missing", "no converter sends the raw name"); ends()
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=function() return 7 end
+    n=addFriend("Convert Number")
+    assert(sends[n].name=="Convert Number", "a non-string conversion sends the raw name"); ends()
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=function() return "" end
+    n=addFriend("Convert Empty")
+    assert(sends[n].name=="Convert Empty", "an empty conversion sends the raw name"); ends()
+    local hidden, isSecret = "hidden-name", e.issecretvalue
+    e.issecretvalue=function(v) return v==hidden or isSecret(v) end
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=function() return hidden end
+    n=addFriend("Convert Secret")
+    e.issecretvalue=isSecret
+    assert(sends[n].name=="Convert Secret", "a hidden conversion sends the raw name"); ends()
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=function() error("converter failed") end
+    n=addFriend("Convert Error")
+    assert(sends[n].name=="Convert Error", "a throwing conversion sends the raw name"); ends()
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=convert
+    e.issecretvalue=function(v) return v==hidden or isSecret(v) end
+    e.WHO_TAG_EXACT=hidden
+    n=addFriend("Tag Secret")
+    e.issecretvalue=isSecret
+    e.WHO_TAG_EXACT=tag
+    assert(sends[n].name=="Tag Secret", "a hidden tag sends the raw name"); ends()
+    e.WHO_TAG_EXACT=""
+    n=addFriend("Tag Empty")
+    assert(sends[n].name=="Tag Empty", "an empty tag sends the raw name"); ends()
+    e.WHO_TAG_EXACT=tag
+
+    -- A namesake no longer clouds the answer: the fake Who answers by the text it was sent.
+    n=addFriend("Bea Cole")
+    assert(sends[n].name=="x-Bea-Cole")
+    local function whoAnswers(query)
+        local bea="[41:Bea Cole]: Level 41 Tauren Shaman - Stranglethorn Vale"
+        if query=="Bea Cole" then
+            rows={lookupRow("Bea Cole"),lookupRow("Obea Colerton")}
+            chat(firstFrame,bea)
+            chat(firstFrame,"[41:Obea Colerton]: Level 41 Tauren Shaman - Stranglethorn Vale")
+            chat(firstFrame,"2 players total")
+        else
+            rows={lookupRow("Bea Cole")}
+            chat(firstFrame,bea); chat(firstFrame,"1 players total")
+        end
+    end
+    whoAnswers(sends[n].name)
+    flush()
+    local attempt=A.targetCheck.attempts[S.selectedId]
+    assert(not filter and attempt.message=="Exact Who result found." and attempt.observed, "a namesake leaves the exact answer clear")
+    assert(S.selected.fullName=="Bea Cole" and S.detail.attempt:GetText()=="Found through Who.")
+
+    -- Many results go to the UI, not chat: the Who tab stays closed and the lookup ends at its timeout.
+    local panel={events={WHO_LIST_UPDATE=true}, opened=0}
+    function panel:IsForbidden() return false end
+    function panel:IsVisible() return false end
+    function panel:IsEventRegistered(event) return self.events[event]==true end
+    function panel:RegisterEvent(event) self.events[event]=true end
+    function panel:UnregisterEvent(event) self.events[event]=nil end
+    e.LFGWhoListFrame=panel
+    n=addFriend("Many Matches")
+    rows={lookupRow("A One"),lookupRow("B Two"),lookupRow("C Three"),lookupRow("D Four")}
+    if panel.events.WHO_LIST_UPDATE then panel.opened=panel.opened+1 end
+    assert(panel.opened==0 and not panel.events.WHO_LIST_UPDATE and filter and A.whoLookup.running(S.selectedId))
+    ends()
+    assert(panel.opened==0 and panel.events.WHO_LIST_UPDATE and not filter and A.targetCheck.attempts[S.selectedId].message=="No fresh exact Who result.",
+        "UI-routed results end at the timeout and the Who tab hears events again")
+    e.LFGWhoListFrame=nil
+end
 
 assert(s.forbiddenCalls == 0)
 print("RESULT Friends and Blacklist Who fallback, exact pairing, cancellation, expiry, faction checks and toggle feedback passed in simulation")
