@@ -317,8 +317,7 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
         at(bar,25+width-17,noteY); bar:SetHeight(height)
         P.SettingsControls.sizeThumb(bar,height,contentHeight)
         local offset=d.noteView:GetVerticalScroll()
-        -- Whole-number range: the bar steps by 1.
-        P.SettingsControls.syncBar(d.noteView,offset,math.ceil(contentHeight-height))
+        P.SettingsControls.syncBar(d.noteView,offset,contentHeight-height)
     end
     bar:SetShown(overflow)
 end

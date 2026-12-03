@@ -102,55 +102,50 @@ do
         local limit=view:GetVerticalScrollRange()
         check(limit>0 and bar:IsShown(),tab.." scrollbar shows on overflow")
         check(view:GetHeight()==S.settings:GetHeight()-123-6,tab.." the scroll view ends 6px above the pane bottom")
-        local thumb=bar:GetThumbTexture()
-        check(bar:GetHeight()==view:GetHeight() and bar.SetMinMaxValuesArgs[1]==0 and bar.SetMinMaxValuesArgs[2]==limit
-            and bar.SetValueStepArgs[1]==1 and bar.SetObeyStepOnDragArgs[1]==true and thumb:GetHeight()==math.floor(thumb:GetHeight()),
-            tab.." scrollbar spans the view, ranges over the overflow and steps by 1")
-        check(bar:GetWidth()==12 and thumb:GetWidth()==6 and thumb:GetHeight()>=12 and thumb:GetHeight()<view:GetHeight() and bar:GetValue()==0,
+        local thumb=bar.thumb
+        check(bar.kind=="Frame" and thumb.kind=="Button" and bar:GetHeight()==view:GetHeight() and bar.range==limit
+            and thumb:GetHeight()==math.floor(thumb:GetHeight()),tab.." scrollbar is a plain track with a button thumb, spans the view and ranges over the overflow")
+        check(bar:GetWidth()==12 and thumb:GetWidth()==6 and thumb:GetHeight()>=12 and thumb:GetHeight()<view:GetHeight() and bar.thumbTop==0,
             tab.." scrollbar is a thin thumb sized to the visible share")
         view.scripts.OnMouseWheel(view,-1)
-        check(view:GetVerticalScroll()==32 and bar:GetValue()==32,tab.." wheel moves the bar with the page")
-        bar:SetValue(10)
-        check(view:GetVerticalScroll()==10,tab.." dragging the bar scrolls the page")
+        local travel=bar:GetHeight()-thumb:GetHeight()
+        check(view:GetVerticalScroll()==32 and bar.thumbTop==travel*32/limit and select(5,thumb:GetPoint(#thumb.points))==-bar.thumbTop,
+            tab.." wheel moves the thumb with the page")
         -- Fractional range: the bar's whole-number range must still reach the end.
         S.settings:SetSize(900,300.5); S.settings:Arrange(900)
         local frac=view:GetVerticalScrollRange()
-        check(frac~=math.floor(frac) and bar.SetMinMaxValuesArgs[2]==math.ceil(frac),tab.." the bar range is the rounded-up overflow, got "..frac.." "..tostring(bar.SetMinMaxValuesArgs[2]))
+        check(frac~=math.floor(frac) and bar.range==frac,tab.." the bar range is the raw overflow, got "..frac.." "..tostring(bar.range))
         S.settings:SetSize(900,3000); S.settings:Arrange(900)
         check(not bar:IsShown() and view:GetVerticalScroll()==0,tab.." scrollbar hides again and the page returns to the top")
     end
 end
 
 do
-    -- Client-like slider: SetMinMaxValues clamps the value and fires OnValueChanged on a change.
+    -- The wheel and a changing overflow keep the view and the thumb together.
     local _,s,S=setup()
     S.settingsTabs.general:Click()
-    local view,bar
+    local view
     for _,node in ipairs(s.nodes) do
         if node.kind=="ScrollFrame" and node.scrollbar and node:IsVisible() then view=node end
     end
-    bar=view.scrollbar
-    local raw=bar.SetMinMaxValues
-    bar.SetMinMaxValues=function(self,lo,hi)
-        raw(self,lo,hi)
-        local v=math.max(lo,math.min(hi,self:GetValue()))
-        if v~=self:GetValue() then self:SetValue(v) end
-    end
+    local bar=view.scrollbar
+    local function atEnd() return bar:GetHeight()-bar.thumb:GetHeight() end
     S.settings:SetSize(900,300); S.settings:Arrange(900)
     local big=view:GetVerticalScrollRange()
     for _=1,30 do view.scripts.OnMouseWheel(view,-1) end
-    check(view:GetVerticalScroll()==big and bar:GetValue()==big,"a long page scrolls to its end "..view:GetVerticalScroll().." "..bar:GetValue().." "..big)
+    check(view:GetVerticalScroll()==big and bar.thumbTop==atEnd(),"a long page scrolls to its end with the thumb at the track end")
     S.settings:SetSize(900,3000); S.settings:Arrange(900)
-    check(view:GetVerticalScroll()==0 and bar:GetValue()==0,"a page that fits returns the view and the bar to the top")
+    check(view:GetVerticalScroll()==0 and bar.thumbTop==0,"a page that fits returns the view and the thumb to the top")
     S.settings:SetSize(900,300+math.floor(big/2)); S.settings:Arrange(900)
     local small=view:GetVerticalScrollRange()
-    check(small>0 and small<big and view:GetVerticalScroll()==0 and bar:GetValue()==0,
-        "overflowing again with a smaller limit stays at the top, got view "..view:GetVerticalScroll().." bar "..bar:GetValue())
-    -- A stale bar value clamped by the new range must not scroll the view.
-    S.settings:SetSize(900,3000); S.settings:Arrange(900)
-    bar.value=big
-    S.settings:SetSize(900,300+math.floor(big/2)); S.settings:Arrange(900)
-    check(view:GetVerticalScroll()==0 and bar:GetValue()==0,"a clamped stale bar value does not scroll the view, got "..view:GetVerticalScroll())
+    check(small>0 and small<big and view:GetVerticalScroll()==0 and bar.thumbTop==0,
+        "overflowing again with a smaller limit stays at the top, got view "..view:GetVerticalScroll().." thumb "..bar.thumbTop)
+    -- A smaller overflow while scrolled clamps the view and keeps the thumb inside the track.
+    for _=1,30 do view.scripts.OnMouseWheel(view,-1) end
+    S.settings:SetSize(900,300+math.floor(big*3/4)); S.settings:Arrange(900)
+    local last=view:GetVerticalScrollRange()
+    check(last<small and view:GetVerticalScroll()==last and bar.range==last and bar.thumbTop==atEnd(),
+        "a smaller overflow clamps the view to the new end and the thumb follows, got "..view:GetVerticalScroll().." "..last)
 end
 
 do
@@ -296,19 +291,29 @@ do
     for _=1,3 do row=e.CreateFrame("Frame",nil,row) end -- control nested as deep as a row's children
     row:EnableMouse(true)
     check(s:routePointer({row,bar},"OnMouseDown")==bar,"the bar wins the pointer over a row control beneath it")
-    check(bar.EnableMouseArgs and bar.EnableMouseArgs[1]==true and bar.SetHitRectInsetsArgs[1]<0 and bar.SetHitRectInsetsArgs[2]<0,"the bar has a grab area wider than its thumb")
+    check(bar.EnableMouseArgs and bar.EnableMouseArgs[1]==true and bar.SetHitRectInsetsArgs[1]<0 and bar.SetHitRectInsetsArgs[2]<0,"the track has a grab area wider than its rail")
+    local thumb=bar.thumb
+    check(thumb.EnableMouseArgs[1]==true and thumb.SetHitRectInsetsArgs[1]<0 and thumb.SetHitRectInsetsArgs[2]<0,"the thumb takes the mouse with a grab area wider than itself")
+    check(s:routePointer({row,bar,thumb},"OnMouseDown")==thumb,"the thumb wins the pointer over its track and a row control")
+    check(thumb:GetFrameLevel()==bar:GetFrameLevel()+1 and bar:GetFrameLevel()==view:GetFrameLevel()+5,"the track sits 5 above the view and the thumb one above the track")
+    check(thumb:GetFrameLevel()<S.scrim:GetFrameLevel() and thumb:GetFrameLevel()<S.filterShield:GetFrameLevel(),"the thumb stays under the modal scrim and the filter shield")
     local sets=0; local rawSet=view.SetVerticalScroll
     view.SetVerticalScroll=function(self,v) sets=sets+1; return rawSet(self,v) end
     view.scripts.OnMouseWheel(view,-1)
-    check(sets==1 and bar:GetValue()==32,"a wheel step scrolls once and moves the bar without a loop")
-    sets=0; bar:SetValue(20)
-    check(sets==1 and view:GetVerticalScroll()==20,"a drag step scrolls the view once")
+    check(sets==1 and bar.thumbTop==(bar:GetHeight()-thumb:GetHeight())*32/bar.range,"a wheel step scrolls once and moves the thumb without a loop")
+    sets=0; bar.top=600
+    e.GetCursorPosition=function() return 0,(600-bar.thumbTop-3)*bar:GetEffectiveScale() end
+    s.leftDown=true; s:fire(thumb,"OnMouseDown","LeftButton")
+    e.GetCursorPosition=function() return 0,(600-bar.thumbTop-3-20)*bar:GetEffectiveScale() end
+    thumb.scripts.OnUpdate(thumb,0)
+    s.leftDown=false; s:fire(thumb,"OnMouseUp","LeftButton")
+    check(sets==1,"a drag step scrolls the view once")
     view.SetVerticalScroll=nil
     S.settings:SetSize(900,3000); S.settings:Arrange(900)
     check(not bar:IsShown() and view:GetVerticalScroll()==0,"no overflow: bar hidden, view at the top")
 end
 do
-    -- A visible rail, a brighter thumb that never fills the track, hover/press highlight and click-to-position.
+    -- A visible rail, a brighter thumb that never fills the track, hover/drag highlight.
     local p,s,S,e=setup()
     S.settingsTabs.general:Click()
     local view
@@ -318,58 +323,143 @@ do
     local bar=view.scrollbar
     local same=function(a,b) for i=1,3 do if math.abs(a[i]-b[i])>1e-6 then return false end end return true end
     S.settings:SetSize(900,3000); S.settings:Arrange(900)
-    check(bar.rail and not bar.rail:IsVisible(),"no overflow: the rail is hidden with the bar")
+    check(bar.rail and not bar.rail:IsVisible() and not bar.thumb:IsVisible(),"no overflow: the rail and the thumb are hidden with the bar")
     S.settings:SetSize(900,300); S.settings:Arrange(900)
-    local thumb,height=bar:GetThumbTexture(),view:GetHeight()
+    local thumb,height=bar.thumb,view:GetHeight()
+    local fill=thumb.fill
     check(bar.rail:IsVisible() and same(bar.rail.color,p.colors.line),"the rail shows with the bar in the dark line colour")
-    check(same(thumb.vertexColor,p.colors.muted),"the idle thumb uses the brighter muted role")
+    check(same(fill.vertexColor,p.colors.muted),"the idle thumb uses the brighter muted role")
     p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,310)
     check(thumb:GetHeight()<=math.floor(300*.75),"a small overflow leaves a thumb of at most 75 % of the track, got "..thumb:GetHeight())
     p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,30000)
     check(thumb:GetHeight()==24,"a huge overflow keeps a 24 px thumb, got "..thumb:GetHeight())
     S.settings:Arrange(900)
-    -- Hover and press brighten the thumb; leaving, releasing or hiding restores it.
-    s:fire(bar,"OnEnter")
-    check(same(thumb.vertexColor,p.colors.text),"hovering the bar brightens the thumb")
-    s:fire(bar,"OnLeave")
-    check(same(thumb.vertexColor,p.colors.muted),"leaving the bar restores the thumb")
-    s.leftDown=true
-    s:fire(bar,"OnMouseDown","LeftButton"); s:fire(bar,"OnLeave")
-    check(same(thumb.vertexColor,p.colors.text),"a held press keeps the thumb bright outside the bar")
-    s:fire(bar,"OnMouseUp","LeftButton")
-    check(same(thumb.vertexColor,p.colors.muted),"releasing restores the thumb")
-    -- A release outside the bar that never reaches OnMouseUp: the next leave ends the press.
-    s:fire(bar,"OnMouseDown","LeftButton"); s.leftDown=false; s:fire(bar,"OnLeave")
-    check(not bar.pressed and same(thumb.vertexColor,p.colors.muted),"a leave with the button up ends a stuck press")
-    -- Other buttons neither highlight nor move the view.
-    for _,button in ipairs({"RightButton","MiddleButton"}) do
-        s:fire(bar,"OnMouseDown",button)
-        check(not bar.pressed and same(thumb.vertexColor,p.colors.muted),button.." does not press or highlight the bar")
-    end
-    s:fire(bar,"OnEnter"); s:fire(bar,"OnMouseDown","LeftButton"); bar:Hide()
-    check(same(thumb.vertexColor,p.colors.muted) and not bar.hovered and not bar.pressed,"hiding the bar clears hover and press")
-    bar:Show()
-    -- Click on the rail: the thumb centre goes under the cursor; a click on the thumb leaves the value alone.
-    local range=select(2,bar:GetMinMaxValues())
-    local T=thumb:GetHeight()
+    -- Hover on the thumb brightens it; leaving restores it. The track alone does not.
+    s:fire(thumb,"OnEnter")
+    check(same(fill.vertexColor,p.colors.text),"hovering the thumb brightens it")
+    s:fire(thumb,"OnLeave")
+    check(same(fill.vertexColor,p.colors.muted),"leaving the thumb restores it")
+    -- Pointer helpers: the bar's top is at screen y 600 and the cursor is a distance below it.
     bar.top=600
+    local cursor=0
+    e.GetCursorPosition=function() return 0,(600-cursor)*bar:GetEffectiveScale() end
+    local range=bar.range
+    local T=thumb:GetHeight()
+    local travel=bar:GetHeight()-T
+    check(range>0 and travel>0,"the drag fixture has room to scroll")
     local sets=0; local rawSet=view.SetVerticalScroll
     view.SetVerticalScroll=function(self,v) sets=sets+1; return rawSet(self,v) end
-    local scale=1
-    local function click(offset,button) e.GetCursorPosition=function() return 0,(600-offset)*scale end; bar:SetValue(0); sets=0; s:fire(bar,"OnMouseDown",button or "LeftButton"); s:fire(bar,"OnMouseUp",button or "LeftButton") end
-    click(height/2)
-    local mid=math.floor(range*(height/2-T/2)/(height-T)+.5)
-    check(range>0 and bar:GetValue()==mid and view:GetVerticalScroll()==mid and mid>0 and mid<range and sets==1,"a click mid-rail moves the view once to "..mid.." got "..bar:GetValue())
-    -- Cursor pixels divide by the effective scale: the same spot under a 2x bar lands on the same value.
-    bar:SetScale(2); scale=2; click(height/2)
-    check(bar:GetValue()==mid,"a click under a scaled bar maps the cursor by the effective scale, got "..bar:GetValue())
-    bar:SetScale(1); scale=1
-    click(height/2,"RightButton")
-    check(bar:GetValue()==0 and sets==0,"a right click on the rail does not move the view")
-    click(height-2)
-    check(bar:GetValue()==range and view:GetVerticalScroll()==range,"a click at the rail's end scrolls to the end")
-    click(T/2)
-    check(bar:GetValue()==0 and sets==0,"a click on the thumb leaves the view alone")
+    local function put(offset) view:SetVerticalScroll(offset); p.SettingsControls.syncBar(view,offset); sets=0 end
+    local function grab(y) cursor=y; s.leftDown=true; s:fire(thumb,"OnMouseDown","LeftButton") end
+    local function drag(y) cursor=y; thumb.scripts.OnUpdate(thumb,0) end
+    local function release() s.leftDown=false; s:fire(thumb,"OnMouseUp","LeftButton") end
+    local function idle() return not bar.dragging and thumb.scripts.OnUpdate==nil and same(fill.vertexColor,p.colors.muted) end
+    local function round(x) return math.min(range,math.floor(x+.5)) end
+
+    -- The reported bug: pressing the thumb without moving must not scroll, wherever on the thumb it lands.
+    put(40)
+    local start=bar.thumbTop
+    for _,spot in ipairs({0,T/2,T}) do
+        grab(start+spot)
+        check(bar.dragging and same(fill.vertexColor,p.colors.text) and thumb.scripts.OnUpdate,"pressing the thumb at "..spot.." starts a drag and brightens it")
+        drag(start+spot); drag(start+spot)
+        check(sets==0 and view:GetVerticalScroll()==40 and bar.thumbTop==start,"holding the thumb at "..spot.." without moving leaves the view at "..view:GetVerticalScroll())
+        release()
+        check(idle() and sets==0 and view:GetVerticalScroll()==40,"releasing the thumb at "..spot.." ends the drag without scrolling")
+    end
+    -- A track-level press on the thumb's own pixels never pages either.
+    cursor=start+T/2; s.leftDown=true; s:fire(bar,"OnMouseDown","LeftButton"); s.leftDown=false
+    check(sets==0 and bar.scripts.OnUpdate==nil and view:GetVerticalScroll()==40,"a track press under the thumb does nothing")
+
+    -- Dragging by N px moves the content by N * range / travel, whatever part of the thumb was grabbed.
+    put(0)
+    grab(T/2)
+    for _,n in ipairs({10,25,travel/2,4}) do
+        drag(T/2+n)
+        local want=round(range*n/travel)
+        check(view:GetVerticalScroll()==want and math.abs(bar.thumbTop-n)<=travel/range/2+1e-9,
+            "dragging "..n.." px scrolls "..want.." got "..view:GetVerticalScroll())
+    end
+    release()
+    put(40)
+    start=bar.thumbTop
+    grab(start+3); drag(start+3+20)
+    check(math.abs(view:GetVerticalScroll()-(40+20*range/travel))<=1,"dragging 20 px from a scrolled view moves it by 20 * range / travel")
+    drag(start+3)
+    check(math.abs(view:GetVerticalScroll()-40)<=1,"dragging back returns the view")
+    release()
+    -- Dragging past either end clamps the view and the thumb.
+    put(0); grab(T/2)
+    drag(T/2+5000)
+    check(view:GetVerticalScroll()==range and bar.thumbTop==travel,"dragging past the bottom clamps at the end")
+    drag(T/2+travel+3)
+    check(view:GetVerticalScroll()==range and bar.thumbTop==travel,"the cursor wandering back near the end stays clamped")
+    drag(-5000)
+    check(view:GetVerticalScroll()==0 and bar.thumbTop==0,"dragging past the top clamps at the start")
+    release()
+    -- Cursor pixels divide by the effective scale: the same drag under a 2x bar lands on the same offset.
+    bar:SetScale(2)
+    put(0); grab(T/2); drag(T/2+25)
+    check(view:GetVerticalScroll()==round(range*25/travel),"a drag under a scaled bar maps the cursor by the effective scale, got "..view:GetVerticalScroll())
+    release(); bar:SetScale(1)
+    -- A release outside the bar that never reaches OnMouseUp: the next update ends the drag without scrolling.
+    put(40); grab(bar.thumbTop+3)
+    s.leftDown=false; drag(bar.thumbTop+300)
+    check(idle() and sets==0 and view:GetVerticalScroll()==40,"a lost mouse-up ends the drag on the next update")
+    -- Only the left button drags.
+    for _,button in ipairs({"RightButton","MiddleButton"}) do
+        cursor=bar.thumbTop+3; s.leftDown=true; s:fire(thumb,"OnMouseDown",button); s.leftDown=false
+        check(idle() and sets==0,button.." does not press or highlight the thumb")
+        s:fire(thumb,"OnMouseUp",button)
+        cursor=height-2; s:fire(bar,"OnMouseDown",button)
+        check(idle() and sets==0 and bar.scripts.OnUpdate==nil and view:GetVerticalScroll()==40,button.." on the track does not page")
+    end
+    -- Hiding mid-drag resets the press and the hover.
+    s:fire(thumb,"OnEnter"); grab(bar.thumbTop+3); bar:Hide()
+    check(idle() and not thumb.hovered,"hiding the bar mid-drag clears the drag and the hover")
+    bar:Show()
+    grab(bar.thumbTop+3); thumb:Hide()
+    check(idle(),"hiding the thumb mid-drag clears the drag")
+    thumb:Show(); s.leftDown=false
+
+    -- Track click pages toward the cursor by 95 % of the view, never on the thumb, and repeats while held.
+    local step=math.floor(.95*bar:GetHeight()+.5)
+    put(range/2)
+    cursor=1; s.leftDown=true; s:fire(bar,"OnMouseDown","LeftButton")
+    check(view:GetVerticalScroll()==math.max(0,round(range/2-.95*bar:GetHeight())) and sets==1 and not bar.dragging and bar.scripts.OnUpdate,
+        "a click above the thumb pages up by 95 % of the view, got "..view:GetVerticalScroll())
+    put(0)
+    cursor=bar:GetHeight()-1; s:fire(bar,"OnMouseDown","LeftButton")
+    check(view:GetVerticalScroll()==math.min(range,step) and sets==1,"a click below the thumb pages down, got "..view:GetVerticalScroll())
+    s:fire(bar,"OnMouseUp","LeftButton"); s.leftDown=false
+    check(idle() and bar.scripts.OnUpdate==nil,"releasing the track ends the repeat")
+    put(0); sets=0
+    cursor=bar:GetHeight()-1; s.leftDown=true; s:fire(bar,"OnMouseDown","LeftButton")
+    local first=view:GetVerticalScroll()
+    bar.scripts.OnUpdate(bar,.3)
+    check(view:GetVerticalScroll()==first and sets==1,"a held click waits half a second before repeating")
+    bar.scripts.OnUpdate(bar,.3)
+    local second=view:GetVerticalScroll()
+    check(second>first and sets==2,"a held click repeats after the delay")
+    bar.scripts.OnUpdate(bar,.05)
+    check(sets==2,"the repeat waits a tenth of a second between pages")
+    bar.scripts.OnUpdate(bar,.06)
+    check(sets==3 or view:GetVerticalScroll()==range,"the repeat pages every tenth of a second")
+    for _=1,40 do bar.scripts.OnUpdate(bar,.2) end
+    check(view:GetVerticalScroll()==range,"a held click pages to the end")
+    -- It stops once the thumb reaches the cursor, and when the button is up.
+    s:fire(bar,"OnMouseUp","LeftButton")
+    put(range); sets=0
+    cursor=1; s:fire(bar,"OnMouseDown","LeftButton")
+    for _=1,40 do bar.scripts.OnUpdate(bar,.2) end
+    check(view:GetVerticalScroll()==0 and bar.thumbTop==0,"a held click above the thumb pages until the thumb is under the cursor, got "..view:GetVerticalScroll())
+    local before=sets
+    for _=1,5 do bar.scripts.OnUpdate(bar,.2) end
+    check(sets==before,"the repeat stops paging once the thumb is under the cursor")
+    put(range/2); sets=0
+    cursor=bar:GetHeight()-1; s.leftDown=false
+    bar.scripts.OnUpdate(bar,.6)
+    check(sets==0 and bar.scripts.OnUpdate==nil and view:GetVerticalScroll()==range/2,"a repeat with the button up ends without paging")
     view.SetVerticalScroll=nil
 end
 do
@@ -399,7 +489,7 @@ do
 end
 do
     -- The view scroll keeps the raw overflow; only the bar range is rounded up.
-    local _,s,S=setup()
+    local _,s,S,e=setup()
     S.settingsTabs.general:Click()
     local view
     for _,node in ipairs(s.nodes) do
@@ -407,9 +497,14 @@ do
     end
     S.settings:SetSize(900,300.5); S.settings:Arrange(900)
     local limit=view:GetVerticalScrollRange()
-    view.scrollbar:SetValue(math.ceil(limit))
-    S.settings:Arrange(900)
-    check(limit~=math.floor(limit) and view:GetVerticalScroll()==limit,"a bar dragged past the overflow is clamped to the raw limit, not rounded up")
+    local bar=view.scrollbar
+    local cursor=3
+    bar.top=600; e.GetCursorPosition=function() return 0,(600-cursor)*bar:GetEffectiveScale() end
+    s.leftDown=true; s:fire(bar.thumb,"OnMouseDown","LeftButton")
+    cursor=5000; bar.thumb.scripts.OnUpdate(bar.thumb,0)
+    s.leftDown=false; s:fire(bar.thumb,"OnMouseUp","LeftButton")
+    check(limit~=math.floor(limit) and view:GetVerticalScroll()==limit and bar.thumbTop==bar:GetHeight()-bar.thumb:GetHeight(),
+        "a thumb dragged past the overflow stops at the raw limit, not a rounded-up one")
 end
 do
     -- No visible sibling overlaps a section band, at compact, medium and wide widths, in both languages.
