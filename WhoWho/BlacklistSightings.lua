@@ -147,11 +147,13 @@ function B.installSightings()
         if not names then return false end
         local function cooling(deadline) return deadline==true or (deadline~=nil and clock<deadline) end
         -- Keys are folded: the saved and the world spelling of a name share one cooldown.
-        return cooling(names[P.GuildBlacklistName.Key(name)])
+        -- A Guild add's key has a "|" prefix (never in a name), so only Guild sightings read it.
+        local key=P.GuildBlacklistName.Key(name)
+        return cooling(names[key]) or guild==true and cooling(names["|"..key])
     end
-    local function startCooldown(region,name,seconds,entry)
+    local function startCooldown(region,name,seconds,entry,guild)
         local before,after
-        name=P.GuildBlacklistName.Key(name)
+        name=(guild and "|" or "")..P.GuildBlacklistName.Key(name)
         for _,scope in ipairs({region,entry and "n"..region or nil}) do
             local names=cooldowns[scope]
             if not names then names={}; cooldowns[scope]=names end
@@ -170,7 +172,8 @@ function B.installSightings()
         if beforeCommit and not beforeCommit() then return false end
         if stamped then pruneCooldowns(false) end
         -- A missing timestamp must not let an idle clock jump expire this entry.
-        startCooldown(record.region,record.fullName,stamped and newEntryCooldown,true)
+        -- A Guild add is the only caller without a saved record's membership.
+        startCooldown(record.region,record.fullName,stamped and newEntryCooldown,true,record.membership==nil)
         if record.guid then party.joins[record.guid]=nil elseif not keepJoins then party.forget(record.fullName) end
         return true
     end
