@@ -9,6 +9,26 @@ local function position(widget,x,y)
     widget:ClearAllPoints(); widget:SetPoint("TOPLEFT",x,-y)
 end
 
+-- Thin Ledger scrollbar for a ScrollFrame, hidden until its owner shows it; dragging scrolls the view.
+-- Raised above the view's content and widened so no row swallows the grab.
+local function scrollBar(parent,view)
+    local bar=CreateFrame("Slider",nil,parent)
+    bar:SetOrientation("VERTICAL"); bar:SetWidth(12)
+    bar:SetValueStep(1); bar:SetObeyStepOnDrag(true)
+    bar:EnableMouse(true); bar:SetHitRectInsets(-4,-4,0,0)
+    bar:SetFrameLevel(view:GetFrameLevel()+50)
+    bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
+    P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
+    -- Programmatic range/value syncs must not scroll the view again.
+    bar:SetScript("OnValueChanged",function(_,value) if not view.syncing then view:SetVerticalScroll(math.max(0,value)) end end)
+    bar:Hide(); view.scrollbar=bar
+    return bar
+end
+
+local function syncBar(view,offset)
+    view.syncing=true; view.scrollbar:SetValue(offset); view.syncing=false
+end
+
 local contentTop=123
 local function scrollPage(parent)
     local view=CreateFrame("ScrollFrame",nil,parent)
@@ -16,19 +36,11 @@ local function scrollPage(parent)
     view:SetClipsChildren(true)
     local content=CreateFrame("Frame",nil,view)
     view:SetScrollChild(content)
-    -- Thin Ledger scrollbar, shown only while the page overflows; the wheel keeps it in sync.
-    local bar=CreateFrame("Slider",nil,parent)
-    bar:SetOrientation("VERTICAL"); bar:SetWidth(12)
-    bar:SetValueStep(1); bar:SetObeyStepOnDrag(true)
-    bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-    P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
-    -- Programmatic range/value syncs must not scroll the view.
-    bar:SetScript("OnValueChanged",function(_,value) if not view.syncing then view:SetVerticalScroll(value) end end)
-    bar:Hide(); view.scrollbar=bar
+    scrollBar(parent,view)
     view:SetScript("OnMouseWheel",function(self,delta)
         local offset=math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-32*delta))
         self:SetVerticalScroll(offset)
-        view.syncing=true; bar:SetValue(offset); view.syncing=false
+        syncBar(view,offset)
     end)
     return view,content
 end
@@ -258,7 +270,7 @@ local function sidePane(parent)
     return side
 end
 
-P.SettingsControls={position=position,contentTop=contentTop,scrollPage=scrollPage,arrangeScroll=arrangeScroll,
+P.SettingsControls={scrollBar=scrollBar,syncBar=syncBar,position=position,contentTop=contentTop,scrollPage=scrollPage,arrangeScroll=arrangeScroll,
     swatchHitSize=swatchHitSize,swatchGap=swatchGap,interfaceSwatch=interfaceSwatch,label=label,slider=slider,
     toggleRow=toggleRow,arrangeSlider=arrangeSlider,arrangeToggle=arrangeToggle,soundSlider=soundSlider,
     testSoundButton=testSoundButton,report=report,sidePane=sidePane}

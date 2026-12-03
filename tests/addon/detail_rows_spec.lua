@@ -158,6 +158,17 @@ for _,locale in ipairs({"enUS","frFR"}) do
         for _=1,60 do s:fire(d.noteView,"OnMouseWheel",-1) end
         check(d.noteView:GetVerticalScroll()==d.noteView:GetVerticalScrollRange(),locale.." long note scrolls to its end")
         check(top(d.noteView)+d.noteView:GetHeight()<=top(d.noteEdge)+d.noteEdge:GetHeight() and left(bar)+12<=25+width+1,locale.." scrollbar and view inside the box")
+        -- Note bar: draggable (mouse, wide grab, above the view), no wheel feedback loop.
+        local grab=bar.SetHitRectInsetsArgs
+        check(bar.EnableMouseArgs and bar.EnableMouseArgs[1]==true and grab and grab[1]<0 and grab[2]<0,locale.." note bar takes the mouse with a wide grab")
+        check(bar:GetFrameLevel()>d.noteView.scrollChild:GetFrameLevel()+1,locale.." note bar sits above the view content")
+        d.noteView:SetVerticalScroll(0); bar:SetValue(15)
+        check(d.noteView:GetVerticalScroll()==15,locale.." dragging the note bar scrolls the note")
+        local sets=0; local rawSet=d.noteView.SetVerticalScroll
+        d.noteView.SetVerticalScroll=function(self,v) sets=sets+1; return rawSet(self,v) end
+        s:fire(d.noteView,"OnMouseWheel",1)
+        d.noteView.SetVerticalScroll=nil
+        check(sets==1 and bar:GetValue()==d.noteView:GetVerticalScroll(),locale.." a wheel step scrolls once and moves the bar")
         -- Blacklist keeps its own layout; Friend-only pieces stay hidden.
         assert(A.save(nil,"blacklist","Villain Kin","",nil,{"other"}))
         S.Refresh(); S.nav.blacklist:Click(); S.Select(S.filtered[1])

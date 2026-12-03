@@ -283,6 +283,29 @@ do
 end
 
 do
+    -- Every scrollPage bar (Settings, change log, achievements) is grabbable above row controls and never loops with the wheel.
+    local _,s,S,e=setup()
+    S.settingsTabs.general:Click()
+    local view
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="ScrollFrame" and node.scrollbar and node:IsVisible() then view=node end
+    end
+    local bar=view.scrollbar
+    S.settings:SetSize(900,300); S.settings:Arrange(900)
+    local row=e.CreateFrame("Button",nil,view.scrollChild); row:EnableMouse(true)
+    check(s:routePointer({row,bar},"OnMouseDown")==bar,"the bar wins the pointer over a row control beneath it")
+    check(bar.EnableMouseArgs and bar.EnableMouseArgs[1]==true and bar.SetHitRectInsetsArgs[1]<0 and bar.SetHitRectInsetsArgs[2]<0,"the bar has a grab area wider than its thumb")
+    local sets=0; local rawSet=view.SetVerticalScroll
+    view.SetVerticalScroll=function(self,v) sets=sets+1; return rawSet(self,v) end
+    view.scripts.OnMouseWheel(view,-1)
+    check(sets==1 and bar:GetValue()==32,"a wheel step scrolls once and moves the bar without a loop")
+    sets=0; bar:SetValue(20)
+    check(sets==1 and view:GetVerticalScroll()==20,"a drag step scrolls the view once")
+    view.SetVerticalScroll=nil
+    S.settings:SetSize(900,3000); S.settings:Arrange(900)
+    check(not bar:IsShown() and view:GetVerticalScroll()==0,"no overflow: bar hidden, view at the top")
+end
+do
     -- The view scroll keeps the raw overflow; only the bar range is rounded up.
     local _,s,S=setup()
     S.settingsTabs.general:Click()
