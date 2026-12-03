@@ -207,7 +207,18 @@ function AddressBook.open(input)
     if not validate(data) then return nil, "invalid_data" end
     cleanLastKnown(data)
     local store = {}
-    local byId, byName, byGuid = {}, {}, {}
+    local byId, byName, byGuid, byFold = {}, {}, {}, {}
+    -- Case-folded name key (same fold as the Guild Blacklist); unfolded when that module is not loaded.
+    local function fold(name)
+        local N = WhowhoPreview and WhowhoPreview.GuildBlacklistName
+        return N and N.Key(name) or name
+    end
+    -- Exact spelling wins; case-only twins resolve to the lowest id so lookups stay deterministic.
+    local function lookup(scope, name)
+        local exact = byName[scope] and byName[scope][name]
+        if exact then return exact end
+        return byFold[scope] and byFold[scope][fold(name)]
+    end
     local function index(record)
         byId[record.id] = record
         if record.identityState == "resolved" then
@@ -215,6 +226,9 @@ function AddressBook.open(input)
             byName[scope] = byName[scope] or {}
             byGuid[scope] = byGuid[scope] or {}
             byName[scope][record.fullName] = record
+            byFold[scope] = byFold[scope] or {}
+            local key, twin = fold(record.fullName), byFold[scope][fold(record.fullName)]
+            if not twin or record.id < twin.id then byFold[scope][key] = record end
             local effectiveGuid = record.guid or (record.lastKnown and record.lastKnown.guid)
             if effectiveGuid then byGuid[scope][effectiveGuid] = record end
         end
@@ -228,7 +242,7 @@ function AddressBook.open(input)
         return byId[id]
     end
     local function collision(scope, name, guid, except)
-        local named = byName[scope] and byName[scope][name]
+        local named = lookup(scope, name)
         local guided = guid and byGuid[scope] and byGuid[scope][guid]
         if guided and guided.id ~= except and guided ~= named then return "conflict" end
         if named and named.id ~= except then
@@ -266,7 +280,7 @@ function AddressBook.open(input)
     end
     function store.find(scope, name, guid)
         if not region(scope) or not text(name) or (guid ~= nil and not text(guid)) then return nil, "invalid_identity" end
-        local match = byName[scope] and byName[scope][name]
+        local match = lookup(scope, name)
         local guided = guid and byGuid[scope] and byGuid[scope][guid]
         if guided and guided ~= match then return nil, "conflict" end
         if not match then return nil, "not_found" end
@@ -298,7 +312,7 @@ function AddressBook.open(input)
             -- A re-added player continues the history of its single matching tombstone, which hands it over.
             local found, matches = nil, 0
             for _, old in pairs(data.archived or {}) do
-                if type(old.entered) == "table" and old.region == record.region and old.fullName == record.fullName
+                if type(old.entered) == "table" and old.region == record.region and fold(old.fullName) == fold(record.fullName)
                     and (old.guid == nil or record.guid == nil or old.guid == record.guid) then
                     found, matches = old, matches + 1
                 end
@@ -382,10 +396,10 @@ function AddressBook.open(input)
         if not class and not level and hint == nil then return nil, "invalid_observation" end
         local record = locate(id)
         if not record or record.identityState ~= "resolved" or record.membership ~= "friend"
-            or record.region ~= scope or record.fullName ~= name then return nil, "stale_identity" end
+            or record.region ~= scope or fold(record.fullName) ~= fold(name) then return nil, "stale_identity" end
         local found = store.find(scope, name, guid)
         if not found or found.id ~= id then return nil, "conflict" end
-        local k = record.lastKnown or {id=id, region=scope, name=name, guid=guid}
+        local k = record.lastKnown or {id=id, region=scope, name=record.fullName, guid=guid}
         local changed = false
         for field, value in pairs({class=class, level=level}) do
             local old = k[field]
@@ -423,10 +437,10 @@ function AddressBook.open(input)
         end
         local record = locate(id)
         if not record or record.identityState ~= "resolved" or record.membership ~= "friend"
-            or record.region ~= scope or record.fullName ~= name then return nil, "stale_identity" end
+            or record.region ~= scope or fold(record.fullName) ~= fold(name) then return nil, "stale_identity" end
         local found = store.find(scope, name, guid)
         if not found or found.id ~= id then return nil, "conflict" end
-        local k = record.lastKnown or {id=id, region=scope, name=name, guid=guid}
+        local k = record.lastKnown or {id=id, region=scope, name=record.fullName, guid=guid}
         if k.onlineAt and at <= k.onlineAt then return nil, "unchanged" end
         k.onlineAt = at
         record.lastKnown = k
@@ -439,10 +453,10 @@ function AddressBook.open(input)
             or not observationPriority[source] or not timestamp(at) then return end
         local record = locate(id)
         if not record or record.identityState ~= "resolved" or record.membership ~= "blacklist"
-            or record.region ~= scope or record.fullName ~= name then return end
+            or record.region ~= scope or fold(record.fullName) ~= fold(name) then return end
         local found = store.find(scope, name, guid)
         if not found or found.id ~= id then return end
-        local known = record.lastKnown or {id=id, region=scope, name=name, guid=guid}
+        local known = record.lastKnown or {id=id, region=scope, name=record.fullName, guid=guid}
         local changes = {}
         for field, value in pairs({class=evidence.class, faction=factionSource[source] and evidence.faction or nil}) do
             local old = known[field]
@@ -528,6 +542,14 @@ function AddressBook.open(input)
         data.archived[id] = archived
         data.regions[scope][id] = nil
         byId[id], byName[scope][name] = nil, nil
+        local key = fold(name)
+        if byFold[scope][key] == record then
+            byFold[scope][key] = nil
+            for _, other in pairs(byName[scope]) do
+                local twin = byFold[scope][key]
+                if fold(other.fullName) == key and (not twin or other.id < twin.id) then byFold[scope][key] = other end
+            end
+        end
         local effectiveGuid = guid or (record.lastKnown and record.lastKnown.guid)
         if effectiveGuid then byGuid[scope][effectiveGuid] = nil end
         return true

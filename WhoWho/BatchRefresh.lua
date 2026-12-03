@@ -59,7 +59,7 @@ local function refresh()
     local matched, absent = A.relogRefresh.manual(isCurrent)
     if not matched then return "The roster changed. Try refreshing again." end
     if matched > 0 or (absent or 0) > 0 then A.refresh() end
-    return P.L(total==1 and "Roster status found for %d of %d Friend." or "Roster status found for %d of %d Friends.",matched,total), true
+    return P.L(P.Plural(total,"Roster status found for %d of %d Friend.","Roster status found for %d of %d Friends."),matched,total), true
 end
 
 function batch.run()

@@ -109,7 +109,7 @@ function D.Create(pane,copyRecord)
         local parts={}
         if className then parts[#parts+1]=className end
         if affiliation~=L("Unknown") then parts[#parts+1]=affiliation end
-        parts[#parts+1]=L(group.count==1 and "%d encounter" or "%d encounters",group.count)
+        parts[#parts+1]=L(P.Plural(group.count,"%d encounter","%d encounters"),group.count)
         meta:SetText(table.concat(parts,"  ·  "))
         y=place(meta,0,y,w)+10
         local labels=#reasons>0 and reasons or {L("Unknown")}

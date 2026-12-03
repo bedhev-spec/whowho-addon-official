@@ -529,4 +529,24 @@ assert(not formName.fieldSkin.desaturated)
 sameColor(formName.fieldSkin.vertexColor,{1,1,1,1})
 S.editor.controls.formCancel:Click()
 assert(s.forbiddenCalls==0)
+do
+    local function counts(locale)
+        local p,_,_,S=fresh(function() return locale end)
+        p.Toggle()
+        local n={}
+        for i=0,2 do n[i]=p.L(p.Plural(i,"%d friend","%d friends"),i) end
+        return n,S.count:GetText(),p
+    end
+    local fr,frShell,pf=counts("frFR")
+    assert(fr[0]=="0 ami" and fr[1]=="1 ami" and fr[2]=="2 amis")
+    assert(frShell=="0 ami")
+    assert(pf.L(pf.Plural(0,"%d entry","%d entries"),0)=="0 entrée")
+    assert(pf.L(pf.Plural(1,"%d of %d entry","%d of %d entries"),0,1)=="0 sur 1 entrée")
+    local function found(m,t) return pf.L(pf.Plural(t,"Roster status found for %d of %d Friend.","Roster status found for %d of %d Friends."),m,t) end
+    assert(found(0,5)=="État trouvé pour 0 sur 5 amis." and found(0,1)=="État trouvé pour 0 sur 1 ami.")
+    assert(found(1,1)=="État trouvé pour 1 sur 1 ami." and found(2,5)=="État trouvé pour 2 sur 5 amis.")
+    local en,enShell=counts("enUS")
+    assert(en[0]=="0 friends" and en[1]=="1 friend" and en[2]=="2 friends")
+    assert(enShell=="0 friends")
+end
 print("RESULT manual locale and interface color localization, live rendering and preference restore passed")

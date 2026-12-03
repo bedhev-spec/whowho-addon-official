@@ -40,7 +40,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         local want=p.L(format,...)
         check(S.count:GetText()==want,locale.." count "..S.count:GetText().." ~= "..want)
     end
-    expect("%d friends",0)
+    expect(locale=="frFR" and "%d friend" or "%d friends",0)
     addFriends(p,1,1); addBlacklist(p,1,2); S.nav.friend:Click()
     expect("%d friend",1)
     addFriends(p,2,7); S.Refresh()
@@ -79,7 +79,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local function expect(format,...)
         check(S.count:GetText()==p.L(format,...),"compact count "..S.count:GetText())
     end
-    expect("%d entries",0)
+    expect(locale=="frFR" and "%d entry" or "%d entries",0)
     addBlacklist(p,1,1); S.Refresh(); expect("%d entry",1)
     addBlacklist(p,2,3); S.Refresh(); expect("%d entries",3)
     local rows=S.visibleRows

@@ -404,7 +404,7 @@ local function resolvedSaved(store,region,name,guid,anyList)
 end
 
 local function observedPlayer(row,record)
-    return row.region==record.region and row.playerId==record.id and row.name==record.fullName
+    return row.region==record.region and row.playerId==record.id and A.sameName(row.name,record.fullName)
         and hasObservation(row)
 end
 

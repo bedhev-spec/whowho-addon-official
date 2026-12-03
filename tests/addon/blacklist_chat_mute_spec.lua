@@ -129,7 +129,6 @@ assert(discarded and replacement==nil)
 assert(incoming(filter,primaryName,primaryGuid,nil,unusedBody),"one whisper may surface in two chat frames")
 for _,case in ipairs({
     {"Élan",primaryGuid},
-    {"élan North",primaryGuid},
     {"Elan North",primaryGuid},
     {"Élan  North",primaryGuid},
     {"Élan North-Realm",primaryGuid},
@@ -153,6 +152,8 @@ for _,case in ipairs({
     local result,rewritten=incoming(filter,case[1],case[2],case[3],unusedBody)
     assert(not result and rewritten==nil)
 end
+-- Names fold case: the same GUID under a differently cased spelling is still the saved player.
+assert(incoming(filter,"élan North",primaryGuid,nil,unusedBody))
 assert(incoming(filter,primaryName,primaryGuid,SAY,unusedBody))
 assert(incoming(filter,primaryName,primaryGuid,YELL,unusedBody))
 for _,event in ipairs(groupEvents) do assert(not incoming(filter,primaryName,primaryGuid,event,unusedBody)) end
@@ -311,14 +312,14 @@ local function checkMuteSettings(addon,simulator,client,muteTitle,descriptions,t
     assert(not controls[4]:GetChecked() and controls[4].box:IsVisible() and not controls[4].selected)
 end
 checkMuteSettings(q,sim,env,"Masquage des messages",{
-    {"Masquer par défaut les messages de la liste noire","Chuchoter, dire et crier. Priorité aux choix individuels."},
+    {"Masquer par défaut les messages de la liste noire personnelle","Chuchoter, dire et crier. Priorité aux choix individuels."},
     {"Inclure Groupe et Raid","Inclut les messages des chefs."},
     {"Inclure Général et Commerce","Canaux intégrés, pour les joueurs masqués."},
     {"Inclure le canal Guilde","Pour les joueurs masqués."},
 },"Si vous vous sentez à l’aise, parlez-en d’abord avec la personne ou un responsable de guilde.")
 local english,englishSim,englishEnv=fresh()
 checkMuteSettings(english,englishSim,englishEnv,"Mute chat",{
-    {"Mute Blacklist chat by default","Whispers, Say and Yell. Individual choices take priority."},
+    {"Mute Personal Blacklist chat by default","Whispers, Say and Yell. Individual choices take priority."},
     {"Include Party and Raid","Includes messages from group leaders."},
     {"Include General and Trade","Built-in channels only, for muted players."},
     {"Include Guild chat","Applies to muted players."},

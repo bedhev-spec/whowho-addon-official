@@ -799,6 +799,11 @@ do -- The Blacklist lookup mutes the Group Finder Who tab like the Friend one, a
     e.LFGWhoListFrame=nil
 end
 
+-- A lowercase-typed name classifies against the client's capitalized Who row.
+rows = { lookupRow("Veyra Ashfall") }
+local cased = A.whoResult.classify(e.C_FriendList, "veyra ashfall", "[41:Veyra Ashfall]: Level 41 Tauren Shaman - Stranglethorn Vale")
+assert(cased == "row", "the Who row line classifies across case")
+assert(A.whoResult.classify(e.C_FriendList, "veyra ashfall", "1 players total", "1 players total") == "total", "the Who total classifies across case")
 do -- The exact query: tag plus link-separator name; the raw name only when either piece is unusable.
     local function addFriend(name)
         config.time=config.time+100

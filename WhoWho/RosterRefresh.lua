@@ -27,7 +27,7 @@ function refresh.guildRetirement(record, guid, club)
     if not reports then return end
     local function matching(report)
         return report and report.source == "Guild" and report.club == club and report.guid == guid
-            and report.name == record.fullName and report.region == record.region and report
+            and A.sameName(report.name, record.fullName) and report.region == record.region and report
     end
     local manual, guild = matching(reports.manual), matching(reports.Guild)
     if not manual and not guild then return end
@@ -137,7 +137,7 @@ local function attempt(source, isCurrent, started, manual, staged)
         if names[candidate.name] == 1 and guids[candidate.guid] == 1 then
             record = store.find(region, candidate.name, candidate.guid)
         end
-        if record and record.membership == "friend" and record.region == region and record.fullName == candidate.name
+        if record and record.membership == "friend" and record.region == region and A.sameName(record.fullName, candidate.name)
             and (manual or hint(record, source, club) == candidate.guid) then
             pending[record.id] = {id=record.id, region=region, name=candidate.name, guid=candidate.guid,
                 online=candidate.online, source=source, club=club, generation=generation, at=at}
@@ -147,7 +147,7 @@ local function attempt(source, isCurrent, started, manual, staged)
     for id, report in pairs(pending) do
         local current = store.get(id)
         local found = manual and store.find(region, report.name, report.guid)
-        if not current or current.membership ~= "friend" or current.region ~= region or current.fullName ~= report.name
+        if not current or current.membership ~= "friend" or current.region ~= region or not A.sameName(current.fullName, report.name)
             or (manual and (not found or found.id ~= id))
             or (not manual and hint(current, source, club) ~= report.guid) then return true, false end
     end
@@ -236,7 +236,7 @@ local function manualSnapshot(isCurrent)
         for _, row in ipairs(units) do
             if names[row.name] == 1 and guids[row.guid] == 1 then
                 local record = store.find(region, row.name, row.guid)
-                if record and record.membership == "friend" and record.region == region and record.fullName == row.name then
+                if record and record.membership == "friend" and record.region == region and A.sameName(record.fullName, row.name) then
                     staged[record.id] = {Group={id=record.id, region=region, name=row.name, guid=row.guid,
                         online=row.online, source=groupSource, kind="checked", token=row.token}}
                 end
@@ -308,16 +308,16 @@ local function manualSnapshot(isCurrent)
         local got = reads[source]
         if ok and got and got.names and got.generation == generations[source] then
             anyRead = true
-            for name in pairs(got.names) do listed[name] = true end
+            for name in pairs(got.names) do listed[A.sameKey(name)] = true end
         elseif ok then groupUnclear = true end
     end
-    for name in pairs(names) do listed[name] = true end
+    for name in pairs(names) do listed[A.sameKey(name)] = true end
     local absent = 0
     if stamp and anyRead and not groupUnclear then
         store.eachActive(region, function(record)
             if record.membership ~= "friend" or record.identityState ~= "resolved" or type(record.fullName) ~= "string"
                 or record.region ~= region or selected[record.id] then return end
-            if listed[record.fullName] then refresh.absent[record.id] = nil
+            if listed[A.sameKey(record.fullName)] then refresh.absent[record.id] = nil
             else
                 refresh.absent[record.id] = {region=region, name=record.fullName, guid=record.guid, at=stamp}
                 absent = absent + 1
@@ -340,7 +340,7 @@ local function renderGuild(context)
     return guild
 end
 local function validRelog(report, item, rawRecord, context)
-    return report and item.region == report.region and item.fullName == report.name
+    return report and item.region == report.region and A.sameName(item.fullName, report.name)
         and (not item.guid or item.guid == report.guid)
         and hint(rawRecord, report.source, report.club) == report.guid
         and (report.source ~= "Guild" or renderGuild(context) == report.club)
@@ -353,7 +353,7 @@ local function applyReports(item, rawRecord, context)
     if item.presence and not (manual and type(manual.at) == "number" and type(item.seenAt) == "number"
         and manual.at > item.seenAt) then return end
     local found = manual and A.store.find(manual.region, manual.name, manual.guid)
-    if manual and found and found.id == item.id and item.region == manual.region and item.fullName == manual.name
+    if manual and found and found.id == item.id and item.region == manual.region and A.sameName(item.fullName, manual.name)
         and (not item.guid or item.guid == manual.guid)
         and (not item.presenceReport or manual.reportToken ~= nil)
         and ((not item.presenceReport and not item.presence) or A.targetCheck.reportToken(item.id) == manual.reportToken)

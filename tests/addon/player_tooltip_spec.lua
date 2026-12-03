@@ -78,6 +78,12 @@ assert(not show({guid="g2"})) -- a different tooltip cannot borrow mouseover ide
 assert(not show({guid=guid}, {}))
 assert(not show({guid=guid}, tooltip, false))
 assert(not show({guid=s.secret}))
+do -- A lowercase-typed Friend still gets the badge for the capitalized world name.
+    local oldName, oldGuid, reads = name, guid, nameReads
+    add("case west", "friend", true, "g7"); name, guid = "Case West", "g7"
+    expect("Friend", p.colors.online)
+    name, guid, nameReads = oldName, oldGuid, reads
+end
 assert(not show(s.secret))
 assert(not show({})) -- primary data without a unit identity
 name, guid = "Alden Vale", "g2"
@@ -133,6 +139,47 @@ assert(store.move(friend.id, "blacklist", 100, {"griefing"}))
 expect("Blacklisted · Griefing", p.colors.deleteGlyph)
 assert(store.delete(friend.id, 3, name, guid))
 assert(not show({guid=guid}))
+-- Guild Blacklist: labels players with no Friend or Personal record
+local G = p.GuildBlacklist
+local bannerLookup = G.bannerLookup
+-- guildState mirrors the real lookup: "ready" closure, "unknown" (nil,nil,true), "none" (nil); flipAt turns it unknown on that call.
+local guildState, calls, flipAt = "ready", 0, nil
+local function fakeLookup(region)
+    calls = calls + 1
+    if flipAt and calls >= flipAt then guildState = "unknown" end
+    if region ~= 3 then return end
+    if guildState == "unknown" then return nil, nil, true end
+    if guildState == "none" then return end
+    return function(who)
+        if who == "Guild Only" then return "k:guildonly", "Ninja looting", {"ninja_looting"} end
+        if who == "Alden Vale" then return "k:alden", "Spam", {"spam"} end
+        if who == "Guild Two" then return "k:guildtwo", "Ninja looting", {"ninja_looting"} end
+    end
+end
+G.bannerLookup = fakeLookup
+name, guid = "Guild Only", "gg"
+expect("Blacklisted · Ninja looting", p.colors.deleteGlyph)
+guildState = "unknown"
+assert(not show({guid=guid}), "no label while guild membership is unsettled")
+guildState = "ready"
+name, guid = "Nobody Known", "g5"
+assert(not show({guid=guid}), "a settled guild list does not label players it does not list")
+name, guid = "Alden Vale", "different"
+assert(not show({guid=guid}), "a conflicting identity gets no Guild fallback")
+name, guid = "Guild Only", "gg"
+calls, flipAt = 0, 2
+assert(not show({guid=guid}), "a Guild row lost before AddLine adds no line")
+calls, flipAt, guildState = 0, nil, "ready"
+name, guid = "Alden Vale", "g2"
+expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph) -- Personal record wins over Guild
+local friendRow = add("Guild Only", "friend", true, "gg")
+name, guid = "Guild Only", "gg"
+expect("Friend", p.colors.online)
+assert(store.delete(friendRow.id, 3, name, guid))
+preference.setEnabled(false)
+assert(not show({guid=guid}), "toggle off hides the Guild label")
+preference.setEnabled(true)
+G.bannerLookup = bannerLookup
 name, guid = "Alden Vale", "g2"
 local addLine = tooltip.AddLine
 tooltip.AddLine = function() error("unavailable") end
@@ -351,6 +398,33 @@ do -- target-resolved tooltip draws the rim and owns it by token
     present.mouseover = nil; hidden.target = true
     assert(not show({guid=guid}) and not owned:IsShown(), "unsafe target gives no rim")
     e.UnitExists, e.GetUnitName, e.UnitGUID, e.C_Secrets = exists, getName, getGuid, secrets
+end
+do -- Guild-only rim: shown, kept by unrelated callbacks, cleared by unsettled, left guild or a new Friend record
+    G.bannerLookup = fakeLookup
+    guildState = "ready"
+    name, guid = "Guild Only", "gg"
+    expect("Blacklisted · Ninja looting", p.colors.deleteGlyph); expectRim(255,149,138)
+    callback(tooltip, {guid="appended"})
+    assert(owned:IsShown() and #lines == 1, "guild rim survives an unrelated callback")
+    guildState = "unknown"
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "guild rim clears while membership is unsettled")
+    guildState = "ready"
+    expect("Blacklisted · Ninja looting", p.colors.deleteGlyph); expectRim(255,149,138)
+    guildState = "none"
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "guild rim clears when the player leaves the guild")
+    guildState = "ready"
+    expect("Blacklisted · Ninja looting", p.colors.deleteGlyph); expectRim(255,149,138)
+    add("Guild Only", "friend", true, "gg")
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "guild rim clears once a Friend record exists")
+    name, guid = "Guild Two", "g3"
+    expect("Blacklisted · Ninja looting", p.colors.deleteGlyph); expectRim(255,149,138)
+    add("Guild Two", "friend", true, "g4")
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "guild rim clears once a same-name Friend with another GUID conflicts")
+    G.bannerLookup = bannerLookup
 end
 toggle:Click()
 assert(not owned:IsShown() and not show({guid=guid}))

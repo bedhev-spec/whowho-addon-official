@@ -316,7 +316,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
                 row.place=zoneName(entry.row)
                 row.zone:SetText(row.place)
                 if rebound then row.time:SetText(seenText(row,L("Unknown"))) end
-                row.count:SetText(stacked and L(entry.count==1 and "%d encounter" or "%d encounters",entry.count)
+                row.count:SetText(stacked and L(P.Plural(entry.count,"%d encounter","%d encounters"),entry.count)
                     or tostring(entry.count))
                 row.leadingEdge:SetShown(row.selected)
                 P.UpdateButton(row)

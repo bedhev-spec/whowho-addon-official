@@ -238,11 +238,11 @@ end
 local function countText(total,all)
     local friends=S.section=="friend"
     if total<all then
-        if friends then return L(all==1 and "%d of %d friend" or "%d of %d friends",total,all) end
-        return L(all==1 and "%d of %d entry" or "%d of %d entries",total,all)
+        if friends then return L(P.Plural(all,"%d of %d friend","%d of %d friends"),total,all) end
+        return L(P.Plural(all,"%d of %d entry","%d of %d entries"),total,all)
     end
-    if friends then return L(total==1 and "%d friend" or "%d friends",total) end
-    return L(total==1 and "%d entry" or "%d entries",total)
+    if friends then return L(P.Plural(total,"%d friend","%d friends"),total) end
+    return L(P.Plural(total,"%d entry","%d entries"),total)
 end
 local function emptyText(guild,status,scope,records,all)
     if guild then

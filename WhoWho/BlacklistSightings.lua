@@ -67,7 +67,8 @@ function B.installSightings()
             if episode and episode.handled and stillIn(episode.sighting) then
                 local names=cooldowns[display.region]
                 -- Only the join's own deadline is undone; a longer one from another cause stays.
-                if join.set and names and names[join.name]==join.set then names[join.name]=join.prev end
+                local key=P.GuildBlacklistName.Key(join.name)
+                if join.set and names and names[key]==join.set then names[key]=join.prev end
                 episode.handled=false
             end
         end
@@ -145,11 +146,14 @@ function B.installSightings()
         local names=cooldowns[entryOnly and "n"..region or region]
         if not names then return false end
         local function cooling(deadline) return deadline==true or (deadline~=nil and clock<deadline) end
-        -- A guild add is saved under its folded name, because the row matches any casing.
-        return cooling(names[name]) or guild==true and cooling(names[P.GuildBlacklistName.Key(name)])
+        -- Keys are folded: the saved and the world spelling of a name share one cooldown.
+        -- A Guild add's key has a "|" prefix (never in a name), so only Guild sightings read it.
+        local key=P.GuildBlacklistName.Key(name)
+        return cooling(names[key]) or guild==true and cooling(names["|"..key])
     end
-    local function startCooldown(region,name,seconds,entry)
+    local function startCooldown(region,name,seconds,entry,guild)
         local before,after
+        name=(guild and "|" or "")..P.GuildBlacklistName.Key(name)
         for _,scope in ipairs({region,entry and "n"..region or nil}) do
             local names=cooldowns[scope]
             if not names then names={}; cooldowns[scope]=names end
@@ -168,9 +172,9 @@ function B.installSightings()
         if beforeCommit and not beforeCommit() then return false end
         if stamped then pruneCooldowns(false) end
         -- A missing timestamp must not let an idle clock jump expire this entry.
-        startCooldown(record.region,record.fullName,stamped and newEntryCooldown,true)
-        -- shortcut: a record without a GUID drops every pending join; narrow it if records gain GUIDs.
-        if record.guid then party.joins[record.guid]=nil elseif not keepJoins then party.joins={} end
+        -- A Guild add is the only caller without a saved record's membership.
+        startCooldown(record.region,record.fullName,stamped and newEntryCooldown,true,record.membership==nil)
+        if record.guid then party.joins[record.guid]=nil elseif not keepJoins then party.forget(record.fullName) end
         return true
     end
     local function trackingPlate()

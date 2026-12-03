@@ -194,7 +194,7 @@ local function readableOnRows(r,g,b)
 end
 function P.NameColor(record, whiteRosterName, verifiedClass)
     local class=verifiedClass or (record and record.class)
-    local trusted=verifiedClass~=nil or (record and record.evidenceName==record.fullName)
+    local trusted=verifiedClass~=nil or (record and WhowhoPreview.manual.sameName(record.evidenceName,record.fullName))
     if (trusted and class=="PRIEST") or (whiteRosterName and record and not class) then
         return unpack(whiteRosterName and white or C.priest)
     end

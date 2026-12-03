@@ -20,7 +20,7 @@ end
 local readable, read, safeTable, member = A.nativeRead.readable, A.nativeRead.read, A.nativeRead.safeTable, A.nativeRead.member
 local function same(record, snapshot)
     return snapshot and record.membership == "friend" and record.id == snapshot.id
-        and record.region == snapshot.region and record.fullName == snapshot.name
+        and record.region == snapshot.region and A.sameName(record.fullName, snapshot.name)
         and (not record.guid or record.guid == snapshot.guid)
 end
 function check.identities()
@@ -146,7 +146,7 @@ local function recent(record, hintOnly, stronger)
     if row == nil then return unavailable, not hintOnly and listedNone and "absent" or nil end
     local character = member(row, "characterData")
     local name, guid = member(character, "fullName"), member(character, "guid")
-    if type(name) ~= "string" or name ~= record.fullName or type(guid) ~= "string" or guid == "" then return unavailable end
+    if type(name) ~= "string" or not A.sameName(name, record.fullName) or type(guid) ~= "string" or guid == "" then return unavailable end
     if conflict(record, region, name, guid) then return "Recent Allies identity conflicts with the saved Friend.", not hintOnly and "conflict" or nil end
     local function validate()
         if not inContext(region) or not ready() then return false end
@@ -242,7 +242,7 @@ local function group(record, missingMetadata)
         if identitySafe then
             local name = reader.name(unit)
             if type(name) ~= "string" then unreadable = true end
-            if name == record.fullName then
+            if A.sameName(name, record.fullName) then
                 if match then return outcome("conflict", "Group identity is ambiguous.") end
                 local guid = reader.guid(unit)
                 if not validName(name) or type(guid) ~= "string" or guid == "" then return outcome("unavailable", "Group identity unavailable.") end
@@ -264,10 +264,10 @@ local function group(record, missingMetadata)
         for i=1,count do
             local unit = prefix .. i
             if unit ~= match and read(UnitExists, unit) == true and read(UnitIsUnit, unit, "player") == false
-                and reader.identitySafe(unit) and reader.name(unit) == record.fullName then return false end
+                and reader.identitySafe(unit) and A.sameName(reader.name(unit), record.fullName) then return false end
         end
         return read(UnitExists, match) == true and read(UnitIsUnit, match, "player") == false
-            and reader.identitySafe(match) and reader.name(match) == record.fullName
+            and reader.identitySafe(match) and A.sameName(reader.name(match), record.fullName)
             and reader.guid(match) == matchGuid and sameGroup() and inContext(record.region)
             and A.store == store and not conflict(record, record.region, record.fullName, matchGuid)
     end
@@ -341,7 +341,7 @@ local function guild(record, hintOnly, stronger)
         local row = id ~= nil and read(member(api, "GetMemberInfo"), club, id) or nil
         local name = member(row, "name")
         if type(name) ~= "string" then unreadable = true end
-        if name == record.fullName then
+        if A.sameName(name, record.fullName) then
             if selected then return outcome("conflict", "Guild identity is ambiguous.") end
             local candidate = member(row, "guid")
             if not validName(name) or type(candidate) ~= "string" or candidate == "" then return outcome("unavailable", "Guild identity unavailable.") end
@@ -373,16 +373,16 @@ local function guild(record, hintOnly, stronger)
             if id == selected then matches = matches + 1
             elseif id ~= nil then
                 local other = read(member(api, "GetMemberInfo"), club, id)
-                if member(other, "name") == record.fullName then return false end
+                if A.sameName(member(other, "name"), record.fullName) then return false end
             end
         end
         if matches ~= 1 then return false end
         local row = rowNow()
-        return member(row, "name") == record.fullName and member(row, "guid") == guid
+        return A.sameName(member(row, "name"), record.fullName) and member(row, "guid") == guid
             and contextReady() and not conflict(record, record.region, record.fullName, guid)
     end
     local row = rowNow()
-    if member(row, "name") ~= record.fullName or member(row, "guid") ~= guid then return outcome("changed", "Guild changed during the check; try again.") end
+    if not A.sameName(member(row, "name"), record.fullName) or member(row, "guid") ~= guid then return outcome("changed", "Guild changed during the check; try again.") end
     if hintOnly then
         local stamp = read(GetServerTime)
         if type(stamp) ~= "number" or stamp ~= stamp or stamp < 0 or stamp >= math.huge then return nil end
@@ -440,7 +440,7 @@ local function sample(record, automaticValid, snapshot, unit)
         if not snapshot then return message, fallback end
     end
     local region, name, guid = snapshot.region, snapshot.name, snapshot.guid
-    if name ~= record.fullName then
+    if not A.sameName(name, record.fullName) then
         local _, issue = A.store.find(region, name, guid)
         if issue == "conflict" then return "Target identity conflicts with a saved Friend." end
         for _, collection in ipairs(collections) do
@@ -593,7 +593,7 @@ function check.observeNameplate(unit, expectedFrame, owns)
     if not snapshot or not owns() or not validName(snapshot.name) or not reader.playerGuid(snapshot.guid) then return false end
     local name, guid = snapshot.name, snapshot.guid
     local record = store.find(region, name, guid)
-    if not record or record.fullName ~= name or record.membership ~= "friend" then return false end
+    if not record or not A.sameName(record.fullName, name) or record.membership ~= "friend" then return false end
     local stamp = read(GetServerTime)
     if not owns() or type(stamp) ~= "number" or stamp ~= stamp or stamp < 0 or stamp >= math.huge then return false end
     local direct = check.observations[record.id]

@@ -509,6 +509,50 @@ do
     settle(c)
     check(c.sounds()==1 and not shown(c.live),"a counted player whose entry was deleted gets no banner")
 
+    -- A counted Guild player is freed too: the banner cooldown sits on the plain key the early hide undoes.
+    do
+        local p,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
+        local count=0
+        e.C_Sound={PlaySoundWithOptions=function() count=count+1 end}
+        p.GuildBlacklist.bannerLookup=function()
+            return function(name) if name=="Guild Person" then return "guild:1","" end end
+        end
+        local first=s:add("First Person","first")
+        s:set("target","First Person","first",true)
+        s:tick(.25)
+        s:set("mouseover","Guild Person","guild",true)
+        for _=1,6 do s:tick(.25) end
+        local live=e.WhowhoBlacklistLiveBanner
+        check(live.more:GetText()=="+1 other nearby" and count==1,"setup: a Guild player is counted on the first banner")
+        s:tick(1)
+        assert(A.delete(A.store.get(first.id)))
+        s:tick(.25)
+        check(shown(live) and live.character:GetText()=="Guild Person" and count==2,
+            "a counted Guild player is named at once when the first entry is deleted")
+    end
+
+    -- A Guild banner starts the plain-key cooldown, so a Personal row of that name added after it stays quiet.
+    do
+        local p,s,e=fresh({automaticTarget=false,automaticMouseover=false})
+        local count=0
+        e.C_Sound={PlaySoundWithOptions=function() count=count+1 end}
+        local listed=true
+        p.GuildBlacklist.bannerLookup=function()
+            return function(name) if listed and name=="Guild Person" then return "guild:1","" end end
+        end
+        s:set("target","Guild Person","guild",true)
+        for _=1,8 do s:tick(.25) end
+        check(count==1,"setup: the Guild player alerts")
+        s:set("target",nil,nil,true)
+        for _=1,60 do s:tick(.25) end
+        listed=false
+        p.BlacklistBanner.sightingsGuildChanged()
+        s:add("Guild Person","guild")
+        s:set("target","Guild Person","guild",true)
+        for _=1,8 do s:tick(.25) end
+        check(count==1,"the Guild banner's cooldown also holds for a Personal row added afterwards")
+    end
+
     c=counted()
     c.p.BlacklistBanner.deferNewBlacklist(c.second,c.A.store)
     assert(c.A.delete(c.A.store.get(c.first.id)))

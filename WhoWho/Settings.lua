@@ -254,7 +254,7 @@ function P.CreateSettings(window,S)
         local muteDescription=mute.baselineComplete()
             and "Whispers, Say and Yell. Individual choices take priority."
             or "Some chat types unavailable. Individual choices take priority."
-        local muteRow=toggleRow(general,"Mute Blacklist chat by default",
+        local muteRow=toggleRow(general,"Mute Personal Blacklist chat by default",
             muteDescription,
             "Chat muting is unavailable.",mute.defaultEnabled,mute.setDefault,mute.available(),S.Refresh)
         S.muteBlacklistWhispers=muteRow.control

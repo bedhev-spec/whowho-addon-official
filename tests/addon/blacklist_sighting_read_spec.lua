@@ -245,4 +245,19 @@ do
         "a string guild class reaches the banner")
 end
 
+-- A Personal entry typed in lowercase still matches the world's capitalized name; its saved spelling stays.
+do
+    local p,s,e,A=fresh()
+    local R=p.BlacklistSightingRead
+    local rec=s:add("veyra ashfall","vg")
+    local sighting=R.savedSighting(A.store,A.region,"Veyra Ashfall","vg")
+    check(sighting and sighting.id==rec.id and sighting.name=="Veyra Ashfall","a differently cased world name reads the saved sighting")
+    check(A.encounterLedger.findBlacklist(A.store,A.region,"Veyra Ashfall","vg"),"the ledger finds the entry across case")
+    s:set("target","Veyra Ashfall","vg",true)
+    for _=1,3 do s:tick(1) end
+    check(shown(e.WhowhoBlacklistLiveBanner),"the live banner appears for the capitalized world name")
+    check(A.encounterLedger.latestBlacklistObservation(A.store.get(rec.id)),"the encounter ledger sees the capitalized name as the saved player")
+    check(A.store.get(rec.id).fullName=="veyra ashfall","the saved spelling is untouched")
+end
+
 print("RESULT blacklist-sighting reads simulated "..T.count().." passed")

@@ -172,7 +172,7 @@ end
 
 -- The "+N others nearby" line, shared by live banners and Settings samples.
 local function moreText(count)
-    return P.L(count==1 and "+%d other nearby" or "+%d others nearby"):format(count)
+    return P.L(P.Plural(count,"+%d other nearby","+%d others nearby")):format(count)
 end
 
 local function startTransition(frame,count)

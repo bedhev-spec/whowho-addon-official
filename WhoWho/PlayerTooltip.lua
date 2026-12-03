@@ -43,6 +43,16 @@ local function blacklistText(text, ids)
     return text .. " · " .. A.reasonText(ids, " · ", 2)
 end
 
+-- Reason ids of the Guild Blacklist row for a full name, else nil; nil too while guild membership is unsettled.
+local function guildReasons(region, name)
+    local G = P.GuildBlacklist
+    if type(G) ~= "table" or type(G.bannerLookup) ~= "function" or not P.CharacterName.IsComplete(name) then return end
+    local lookup = G.bannerLookup(region)
+    if not lookup then return end
+    local id, _, ids = lookup(name)
+    if id then return ids or {} end
+end
+
 local function isPrimary(tooltip, data)
     local primary = read(member(tooltip, "GetPrimaryTooltipData"), tooltip)
     return safeTable(primary) and safeTable(data) and rawequal(primary, data)
@@ -114,7 +124,11 @@ local function ownsRim(tooltip, owner, revision)
     local slice, layout = rimSource(tooltip, data)
     if not rawequal(slice, owner.slice) or layout ~= owner.layout or not isPrimary(tooltip, data)
         or member(data, "guid") ~= guid or read(GetCurrentRegion) ~= region then return false end
-    local record = store.find(region, name, guid)
+    local record, issue = store.find(region, name, guid)
+    if owner.membership == "guild" then
+        return not record and issue ~= "conflict" and guildReasons(region, name) ~= nil
+            and A.store == store and A.region == region and revision == rimRevision and playerTooltip.enabled()
+    end
     return record and record.id == owner.id and record.membership == owner.membership
         and record.identityState == "resolved"
         and (owner.membership ~= "blacklist" or ledger.matchesBlacklistGuid(record, guid, now))
@@ -165,11 +179,14 @@ local function render(tooltip, data, revision)
     local token, name, guid = tooltipUnit(data, store, region)
     if not token then return end
 
-    local record = store.find(region, name, guid)
-    local label = record and record.identityState == "resolved" and labels[record.membership]
+    local record, issue = store.find(region, name, guid)
+    -- A Friend or Personal record wins; the Guild Blacklist only labels players with none.
+    local guildIds = not record and issue ~= "conflict" and guildReasons(region, name) or nil
+    local label = guildIds and labels.blacklist
+        or record and record.identityState == "resolved" and labels[record.membership]
     if not label then return end
     local ledger = A.encounterLedger
-    local now = record.membership == "blacklist" and ledger.now() or nil
+    local now = record and record.membership == "blacklist" and ledger.now() or nil
 
     local addLine = member(tooltip, "AddLine")
     if type(addLine) ~= "function" or not safeTooltip(tooltip)
@@ -179,11 +196,14 @@ local function render(tooltip, data, revision)
         or A.store ~= store or A.region ~= region or revision ~= rimRevision or not playerTooltip.enabled() then return end
     local color = label[2]
     local text = P.L(label[1])
-    if record.membership == "blacklist" then
+    if guildIds then
+        if guildReasons(region, name) == nil then return end
+        text = blacklistText(text, guildIds)
+    elseif record.membership == "blacklist" then
         if not ledger.matchesBlacklistGuid(record,guid,now) then return end
         text = blacklistText(text, record.reasonIds)
     end
-    local owner = {token=token, store=store, region=region, data=data, name=name, guid=guid, id=record.id, membership=record.membership}
+    local owner = {token=token, store=store, region=region, data=data, name=name, guid=guid, id=record and record.id, membership=guildIds and "guild" or record.membership}
     addLine(tooltip, text, color[1], color[2], color[3])
     showRim(tooltip, owner, label[3], revision)
 end
