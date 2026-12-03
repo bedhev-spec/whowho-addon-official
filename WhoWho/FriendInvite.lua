@@ -92,6 +92,7 @@ function invite.issue(record, context)
     end
     if record.fullName == context.self then return "You cannot invite your own character." end
     local unit = context.units[record.fullName]
+    if not unit then for name, other in pairs(context.units) do if A.sameName(name, record.fullName) then unit = other; break end end end
     if not unit then return nil end
     local match = context.store.find(context.region, record.fullName, unit.guid)
     if unit.conflict or not match or match.id ~= record.id then return "Player identity changed. Check the saved Friend." end

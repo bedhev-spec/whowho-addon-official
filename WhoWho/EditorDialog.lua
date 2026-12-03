@@ -81,7 +81,7 @@ function P.EditorDialog.Create(parent, options)
         local current=saved and currentRecord(saved)
         if not current or current.identityState~="resolved" or current.membership~=saved.membership then return end
         local blacklist=current.membership=="blacklist"
-        if blacklist or current.evidenceName==name then
+        if blacklist or P.manual.sameName(current.evidenceName,name) then
             return P.RosterModel.DisplayClass(current,blacklist),current
         end
     end

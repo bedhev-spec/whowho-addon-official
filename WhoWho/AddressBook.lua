@@ -312,7 +312,7 @@ function AddressBook.open(input)
             -- A re-added player continues the history of its single matching tombstone, which hands it over.
             local found, matches = nil, 0
             for _, old in pairs(data.archived or {}) do
-                if type(old.entered) == "table" and old.region == record.region and old.fullName == record.fullName
+                if type(old.entered) == "table" and old.region == record.region and fold(old.fullName) == fold(record.fullName)
                     and (old.guid == nil or record.guid == nil or old.guid == record.guid) then
                     found, matches = old, matches + 1
                 end
@@ -399,7 +399,7 @@ function AddressBook.open(input)
             or record.region ~= scope or fold(record.fullName) ~= fold(name) then return nil, "stale_identity" end
         local found = store.find(scope, name, guid)
         if not found or found.id ~= id then return nil, "conflict" end
-        local k = record.lastKnown or {id=id, region=scope, name=name, guid=guid}
+        local k = record.lastKnown or {id=id, region=scope, name=record.fullName, guid=guid}
         local changed = false
         for field, value in pairs({class=class, level=level}) do
             local old = k[field]
@@ -440,7 +440,7 @@ function AddressBook.open(input)
             or record.region ~= scope or fold(record.fullName) ~= fold(name) then return nil, "stale_identity" end
         local found = store.find(scope, name, guid)
         if not found or found.id ~= id then return nil, "conflict" end
-        local k = record.lastKnown or {id=id, region=scope, name=name, guid=guid}
+        local k = record.lastKnown or {id=id, region=scope, name=record.fullName, guid=guid}
         if k.onlineAt and at <= k.onlineAt then return nil, "unchanged" end
         k.onlineAt = at
         record.lastKnown = k
@@ -456,7 +456,7 @@ function AddressBook.open(input)
             or record.region ~= scope or fold(record.fullName) ~= fold(name) then return end
         local found = store.find(scope, name, guid)
         if not found or found.id ~= id then return end
-        local known = record.lastKnown or {id=id, region=scope, name=name, guid=guid}
+        local known = record.lastKnown or {id=id, region=scope, name=record.fullName, guid=guid}
         local changes = {}
         for field, value in pairs({class=evidence.class, faction=factionSource[source] and evidence.faction or nil}) do
             local old = known[field]
@@ -485,7 +485,7 @@ function AddressBook.open(input)
         local known = record and record.lastKnown
         local guild = known and known.sources and known.sources.guild
         if not record or record.membership ~= "friend" or record.identityState ~= "resolved"
-            or record.region ~= scope or fold(record.fullName) ~= fold(name) or not known or known.guid ~= guid
+            or record.region ~= scope or record.fullName ~= name or not known or known.guid ~= guid
             or not guild or guild.clubId ~= club then return nil, "stale_identity" end
         local found = store.find(scope, name, guid)
         if not found or found.id ~= id then return nil, "conflict" end

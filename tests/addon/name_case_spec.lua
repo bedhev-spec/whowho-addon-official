@@ -36,6 +36,25 @@ check(pair.export().regions[3][second.id].fullName=="mira stone"
 assert(pair.delete(twin.id,3,"Mira Stone",nil))
 check(pair.find(3,"MIRA STONE").id==second.id,"deleting the twin falls back to the other")
 
+-- Evidence seen under the capitalized name survives a reload, guild absence folds, and a tombstone keeps its history across case.
+do
+    local friend=assert(store.add({fullName="lore west",region=3,identityState="resolved",membership="friend",note="n"},110))
+    assert(store.observe(friend.id,3,"Lore West","lg","Guild",111,"MAGE",40,5))
+    check(store.guildAbsent(friend.id,3,"lore west","lg",5,112),"guild absence works on a case-variant record")
+    local listed=assert(store.add({fullName="bad west",region=3,identityState="resolved",membership="blacklist",
+        reasonIds={"other"},note="n"},110))
+    assert(store.observeBlacklist(listed.id,{region=3,name="Bad West",guid="bg",class="MAGE",source="Target",at=111}))
+    local tomb=assert(store.add({fullName="tomb stone",region=3,identityState="resolved",membership="friend",note="n"},110))
+    assert(store.delete(tomb.id,3,"tomb stone",nil))
+    local again=assert(store.add({fullName="TOMB STONE",region=3,identityState="resolved",membership="friend",note="n"},120))
+    check(again.entered and again.entered.friend==2,"a re-add in another case keeps the entered history")
+    local r,rs=H.fresh(root,nil,{484,800},{region=3,time=100,db=store.export()})
+    rs:event("ADDON_LOADED","WhoWho")
+    local f,b=r.manual.store.get(friend.id),r.manual.store.get(listed.id)
+    check(f.lastKnown and f.lastKnown.class and f.lastKnown.class.value=="MAGE" and f.lastKnown.name=="lore west","Friend class survives reload")
+    check(b.lastKnown and b.lastKnown.class and b.lastKnown.class.value=="MAGE" and b.fullName=="bad west","Blacklist class survives reload")
+end
+
 -- Editor: duplicate message across case.
 local S=p.Shell
 p.Toggle(); Book.refresh()

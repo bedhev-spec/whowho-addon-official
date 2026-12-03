@@ -138,6 +138,13 @@ do
     target={name="Case North",guid="cg",class="MAGE",level=33}; S.checkStatus:Click()
     assert(S.selected.level==33 and S.selected.fullName=="case north","target check matches across case and keeps the saved spelling")
     assert(S.selected.onlineAt,"the online time recorded under the world name shows on the lowercase record")
+    -- The class colour is trusted for the lowercase record, in the list and in the editor.
+    target={name="Case North",guid="cg",class="PRIEST",level=34}; S.checkStatus:Click()
+    assert(p.NameColor(S.selected)==p.colors.priest[1],"a case-variant evidence name is trusted for the class colour")
+    S.editButton:Click()
+    local nc=p.colors.priest
+    for i=1,3 do assert(S.editor.controls.formName.textColor[i]==nc[i],"the editor paints the class colour across case") end
+    S.editor.controls.form:Hide()
     -- Adding a lowercase Blacklist entry while targeting the capitalized name captures the class like an exact-case add.
     S.nav.blacklist:Click(); S.addButton:Click(); local bf=S.editor.controls
     target={name="Bad West",guid="bw",class="MAGE",level=20}

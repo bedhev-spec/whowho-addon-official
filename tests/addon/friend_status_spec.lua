@@ -182,6 +182,18 @@ check(exports==0 and A.store==storeBefore and e.WhowhoAddressBookDB==dbBefore,"c
 storeBefore.export=export
 config.time=250
 
+-- Chat evidence cached under the capitalized sender serves a lowercase-typed name.
+do
+    local profile=e.GetPlayerInfoByGUID
+    e.GetPlayerInfoByGUID=function() return nil,"MAGE" end
+    config.time=320
+    chat(s,"CHAT_MSG_SAY","Lila Stone","Player-1-000000B1")
+    local cached=A.playerEvidence.cachedChat("lila stone",A.store,3,nil)
+    check(cached and cached.class=="MAGE" and cached.guid=="Player-1-000000B1","cached chat evidence matches across case")
+    e.GetPlayerInfoByGUID=profile
+    config.time=250
+end
+
 -- A deleted Friend leaves no time behind.
 local gone=addFriend(A,"Gone North")
 world.ally={name="Gone North",guid="guid-g"}; world.online=true; config.time=250

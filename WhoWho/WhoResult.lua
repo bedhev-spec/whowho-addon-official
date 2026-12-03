@@ -32,7 +32,8 @@ end
 
 local function exactRow(api, name)
     local row = read(member(api, "GetWhoInfo"), 1)
-    if member(row, "fullName") ~= name then return end
+    local rowName = member(row, "fullName")
+    if not A.sameName(rowName, name) then return end
     local level = member(row, "level")
     local race, class, guild, area = textField(row, "raceStr"), textField(row, "classStr"), textField(row, "fullGuildName"), textField(row, "area")
     if type(level) ~= "number" or level < 1 or level % 1 ~= 0
@@ -41,10 +42,11 @@ local function exactRow(api, name)
     local token = type(file) == "string" and file:match("^[A-Z]+$") and member(RAID_CLASS_COLORS, file) and file or nil
     local guildText = guild ~= "" and " <" .. guild .. ">" or ""
     local details = ("%d %s %s%s - %s"):format(level, race, class, guildText, area)
-    return { level=level, class=token, details=details }
+    return { level=level, class=token, details=details, fullName=rowName }
 end
 
 local function matchesPlayer(text, name, row)
+    name = row.fullName -- the client's spelling; the typed one may differ in case
     local prefix = ("[%d:%s]"):format(row.level, name)
     if text:sub(1, #prefix) ~= prefix then prefix = "[" .. name .. "]" end
     if text:sub(1, #prefix) == prefix then text = name .. text:sub(#prefix + 1) end
@@ -57,7 +59,7 @@ function result.classify(api, name, message, singleTotal, emptyTotal)
     if not readable(message) or type(message) ~= "string" then return end
     local text = plain(message)
     local isSingle, isEmpty = text == singleTotal, text == emptyTotal
-    if not isSingle and not isEmpty and not text:find(name, 1, true) then return end
+    if not isSingle and not isEmpty and not A.sameKey(text):find(A.sameKey(name), 1, true) then return end
     local returned, total = result.count(api)
     if isEmpty and returned == 0 and total == 0 then return "empty" end
     if returned ~= 1 or total ~= 1 then return end

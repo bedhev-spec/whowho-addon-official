@@ -431,6 +431,54 @@ do
     assert(reentered and sawRetired and row(app,ids[1]).presenceReport.online==false)
     assert(sim.forbiddenCalls==0)
 end
+-- Lowercase-typed Friends match the capitalized Guild and Recent Allies rows through every step of a Guild absence.
+do
+    local initial, ids=seed(2)
+    for _,id in ipairs(ids) do local r=initial.regions[3][id]; r.fullName=r.fullName:lower() end
+    local app, sim, env, data, clock=setup(initial)
+    local A=app.manual
+    local function check(i) return A.targetCheck.check(A.store.get(ids[i or 1])) end
+    env.UnitIsPlayer=function() return false end
+    data.rows={guild("Person1 North","g1",true)}
+    check()
+    assert(row(app,ids[1]).presenceReport.source=="Guild" and row(app,ids[1]).presenceReport.online==true,"the Guild check matches across case")
+    data.allies={ally("Person2 North","g2",false)}
+    A.batchRefresh.run()
+    local prior=A.relogRefresh.reports[ids[1]].manual
+    assert(prior.source=="Guild" and prior.online==true and row(app,ids[2]).presenceReport.source=="Recent Allies","the batch matches across case")
+    clock.time=101
+    data.rows={}
+    check()
+    assert(A.relogRefresh.reports[ids[1]].manual==prior and row(app,ids[1]).presenceReport.absent,"a missing Guild row keeps the prior report")
+    data.rows={guild("Other North","other",true)}
+    assert(check():find("no longer lists",1,true))
+    assert(A.store.get(ids[1]).lastKnown.sources.guild.absentAt==101,"the Guild absence is saved across case")
+    -- A newer batch report is valid for the lowercase record, and a second absence retires it.
+    data.rows={guild("Person1 North","g1",false)}
+    assert(A.relogRefresh.manual(function() return true end)==2)
+    assert(row(app,ids[1]).presenceReport.online==false,"a newer batch report matches across case")
+    data.rows={guild("Other North","other",true)}
+    assert(check():find("no longer lists",1,true))
+    assert(row(app,ids[1]).presenceReport and row(app,ids[1]).presenceReport.absent,"the batch report retires across case")
+    env.C_RecentAllies.GetRecentAllyByFullName=function() return ally("Person2 North","g2",true) end
+    clock.time=102
+    check(2)
+    assert(row(app,ids[2]).presenceReport and row(app,ids[2]).presenceReport.source=="Recent Allies" and row(app,ids[2]).presenceReport.online==true,
+        "the Recent Allies lookup matches across case")
+    assert(sim.forbiddenCalls==0 and A.store.get(ids[1]).fullName=="person1 north")
+end
+-- A login Recent Allies attempt matches a lowercase-typed Friend by its saved hint.
+do
+    local initial, ids=seed(1)
+    initial.regions[3][ids[1]].fullName="person1 north"
+    local app, _, _, data=setup(initial)
+    local A=app.manual
+    assert(A.store.observe(ids[1],3,"Person1 North","g1","Recent Allies",99,nil,nil,true))
+    data.allies={ally("Person1 North","g1",true)}
+    local done,changed=A.relogRefresh.attempt("Recent Allies",function() return true end)
+    assert(done and changed and row(app,ids[1]).presenceReport and row(app,ids[1]).presenceReport.source=="Recent Allies",
+        "the login attempt matches across case")
+end
 -- Permanent deletion releases every session source before rebuilding the surviving records.
 do
     local initial, ids=seed(2)

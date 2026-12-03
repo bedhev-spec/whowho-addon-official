@@ -10,6 +10,7 @@ P.version = "0.0.0-dev"
 function A.sameName(a, b)
     return type(a) == "string" and type(b) == "string" and P.GuildBlacklistName.Key(a) == P.GuildBlacklistName.Key(b)
 end
+function A.sameKey(text) return P.GuildBlacklistName.Key(text) or text end
 function A.text(value)
     if not A.nativeRead.readable(value) or type(value) ~= "string" then return nil end
     return value

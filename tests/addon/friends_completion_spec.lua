@@ -145,5 +145,13 @@ assert(S.selected.class=="MAGE" and S.selected.level==22)
 assert(form.form:IsShown())
 form.formSave:Click()
 assert(not form.form:IsShown() and A.store.get(ari.id).note=="edited across expiry")
+-- A lowercase-typed Friend still meets the unit guards when the world spells the name with capitals.
+do
+    local cass=assert(A.save(nil,"friend","cass mere","",nil))
+    units.target={name="Cass Mere",guid="cm",faction="Horde"}
+    local issue=A.invite.issue(A.store.get(cass.id),A.invite.context())
+    assert(issue and issue:find("other faction",1,true),"the faction guard applies across case")
+    units.target=nil
+end
 assert(s.forbiddenCalls+sim.forbiddenCalls==0)
 print("RESULT Friends invitations, unresolved drafts, affiliations and expiry passed in simulation")

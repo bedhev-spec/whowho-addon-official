@@ -131,7 +131,7 @@ end
 local function savedEvidence(record, owns)
     local known = record and record.lastKnown
     if record and record.identityState == "resolved" and known and known.id == record.id
-        and A.sameName(known.name, record.fullName) and known.region == record.region and reader.playerGuid(known.guid)
+        and known.name == record.fullName and known.region == record.region and reader.playerGuid(known.guid)
         and (not record.guid or record.guid == known.guid) then
         local class = known.class and classToken(known.class.value)
         local level = known.level and positiveInteger(known.level.value)
@@ -176,7 +176,7 @@ local function chatEvidence(name, region, owns)
     local now = timestamp(read(GetServerTime))
     local key, item
     for candidateKey, candidate in pairs(chatCache) do
-        if candidate.name == name and freshChat(candidate, now) then
+        if A.sameName(candidate.name, name) and freshChat(candidate, now) then
             if item then return end
             key, item = candidateKey, candidate
         end
@@ -188,7 +188,7 @@ local function chatEvidence(name, region, owns)
         if chatRegion ~= region or not current or current.guid ~= item.guid or current.class ~= item.class
             or not freshChat(current, checkedAt) and current.at <= checkedAt then return false end
         for _, candidate in pairs(chatCache) do
-            if candidate ~= current and (candidate.name == name or candidate.guid == item.guid)
+            if candidate ~= current and (A.sameName(candidate.name, name) or candidate.guid == item.guid)
                 and (candidate.at > checkedAt or freshChat(candidate, checkedAt)) then return false end
         end
         return true
