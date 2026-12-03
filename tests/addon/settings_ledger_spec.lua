@@ -555,6 +555,18 @@ do
         "a pinned drag keeps its overshoot through a range change, got "..view:GetVerticalScroll().." of "..last)
     s:fire(thumb,"OnMouseUp","LeftButton"); s.leftDown=false
 
+    -- The same at the top: a cursor far above the track keeps its overshoot, one pixel down stays at the start.
+    p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,300+900)
+    view:SetVerticalScroll(300); p.SettingsControls.syncBar(view,300)
+    cursor=bar.thumbTop+3; s.leftDown=true; s:fire(thumb,"OnMouseDown","LeftButton")
+    cursor=-5000; thumb.scripts.OnUpdate(thumb,0)
+    check(view:GetVerticalScroll()==0 and bar.thumbTop==0,"the pinned drag sits at the start")
+    p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,300+600)
+    cursor=-4999; thumb.scripts.OnUpdate(thumb,0)
+    check(view:GetVerticalScroll()==0 and bar.thumbTop==0,
+        "a drag pinned above the track keeps its overshoot through a range change, got "..view:GetVerticalScroll())
+    s:fire(thumb,"OnMouseUp","LeftButton"); s.leftDown=false
+
     -- An unreadable track position mid-drag ends the press.
     cursor=bar.thumbTop+3; s.leftDown=true; s:fire(thumb,"OnMouseDown","LeftButton")
     bar.top=nil
