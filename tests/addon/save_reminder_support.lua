@@ -63,7 +63,7 @@ function T.login(o)
     end
     function rig.card() return e.WhowhoSaveReminder end
     function rig.report(kind) p.Achievements.report({kind=kind,region=3}) end
-    -- A world entry ends with the loading screen; the first one starts the 30 s achievement login grace.
+    -- A world entry ends with the loading screen; the first one starts the 15 s achievement login grace.
     function rig.enter() s:event("PLAYER_ENTERING_WORLD"); s:event("LOADING_SCREEN_DISABLED") end
     function rig.leave() s:event("PLAYER_LEAVING_WORLD") end
     function rig.startCombat() rig.combat=true; s:event("PLAYER_REGEN_DISABLED") end
