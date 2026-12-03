@@ -190,6 +190,9 @@ do
     chat(s,"CHAT_MSG_SAY","Lila Stone","Player-1-000000B1")
     local cached=A.playerEvidence.cachedChat("lila stone",A.store,3,nil)
     check(cached and cached.class=="MAGE" and cached.guid=="Player-1-000000B1","cached chat evidence matches across case")
+    check(cached.cacheValid(),"the lease holds while no other cache entry competes")
+    chat(s,"CHAT_MSG_SAY","LILA STONE","Player-1-000000B2")
+    check(not cached.cacheValid(),"the same player cached under another spelling and GUID cancels the lease")
     e.GetPlayerInfoByGUID=profile
     config.time=250
 end

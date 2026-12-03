@@ -153,6 +153,7 @@ local function fakeLookup(region)
     return function(who)
         if who == "Guild Only" then return "k:guildonly", "Ninja looting", {"ninja_looting"} end
         if who == "Alden Vale" then return "k:alden", "Spam", {"spam"} end
+        if who == "Guild Two" then return "k:guildtwo", "Ninja looting", {"ninja_looting"} end
     end
 end
 G.bannerLookup = fakeLookup
@@ -418,6 +419,11 @@ do -- Guild-only rim: shown, kept by unrelated callbacks, cleared by unsettled, 
     add("Guild Only", "friend", true, "gg")
     callback(tooltip, {guid="appended"})
     assert(not owned:IsShown(), "guild rim clears once a Friend record exists")
+    name, guid = "Guild Two", "g3"
+    expect("Blacklisted · Ninja looting", p.colors.deleteGlyph); expectRim(255,149,138)
+    add("Guild Two", "friend", true, "g4")
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "guild rim clears once a same-name Friend with another GUID conflicts")
     G.bannerLookup = bannerLookup
 end
 toggle:Click()

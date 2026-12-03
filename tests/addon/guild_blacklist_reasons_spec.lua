@@ -43,6 +43,8 @@ for label, bad in pairs({
     ["a string key"]={spam="spam"},
     ["an empty list"]={},
     ["a non-string id"]={"spam",5},
+    ["a fractional key"]={[1]="spam",[3]="fraud",[2.5]="harassment"},
+    ["a non-positive key"]={[0]="harassment",[2]="spam"},
 }) do
     local a=load({version=1,scopes={["3:101"]={["Bad Row"]={rev=0,reasonIds=bad}}}})
     check(a.g.context()==nil,"a structurally bad reason list ("..label..") still rejects the store")
@@ -51,6 +53,25 @@ end
 do
     local a=load({version=1,scopes={["3:101"]={["Bad Row"]={rev=0,reasonIds="spam"}}}})
     check(a.g.context()==nil,"a non-table reason list still rejects the store")
+end
+
+do
+    local saved={version=1,scopes={["3:101"]={
+        ["Dup Name"]={rev=0,reasonIds={"harassment","zzz"}},
+        ["Dup name"]={rev=0,reasonIds={"other","zzz2"}},
+    }}}
+    local a=load(saved)
+    check(a.g.context()~=nil,"case variants with unknown reason ids still load")
+    local db=a.e.WhowhoGuildBlacklistDB.scopes["3:101"]
+    local count,kept=0
+    for _,row in pairs(db) do
+        count,kept=count+1,row
+    end
+    check(count==1 and kept.reasonIds~=nil,"case variants merge into one saved row")
+    local ids=kept and kept.reasonIds or {}
+    local flat=join(ids)
+    check(flat:find("harassment",1,true) and flat:find("other",1,true) and not flat:find("zzz",1,true),
+        "the merged saved list holds the known ids of both variants only: "..flat)
 end
 
 print(string.format("RESULT guild-blacklist-reasons %d passed",T.count()))

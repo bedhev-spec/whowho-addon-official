@@ -160,6 +160,15 @@ do
     roster(ari,{"Cara Dune",caraGuid})
     pt.forget("cara dune")
     check(pt.joins[caraGuid]==nil,"the added name matches regardless of case")
+
+    -- A token whose identity is momentarily hidden may be the added member: the join is dropped.
+    local hiddenGuid="Player-701-00000011"
+    roster(ari,{"Cara Dune",hiddenGuid})
+    track()
+    check(pt.joins[hiddenGuid]==true,"setup: the member has a pending join again")
+    s.units.party2.restricted=true
+    pt.forget("Cara Dune")
+    check(pt.joins[hiddenGuid]==nil,"a hidden identity drops the pending join of an added name")
 end
 
 print(("RESULT simulated Blacklist party joins %d checks passed"):format(T.count()))

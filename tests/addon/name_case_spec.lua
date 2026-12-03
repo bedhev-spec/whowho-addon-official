@@ -44,6 +44,8 @@ do
     local listed=assert(store.add({fullName="bad west",region=3,identityState="resolved",membership="blacklist",
         reasonIds={"other"},note="n"},110))
     assert(store.observeBlacklist(listed.id,{region=3,name="Bad West",guid="bg",class="MAGE",source="Target",at=111}))
+    local online=assert(store.add({fullName="ona west",region=3,identityState="resolved",membership="friend",note="n"},110))
+    assert(store.markOnline(online.id,3,"Ona West","og",115))
     local tomb=assert(store.add({fullName="tomb stone",region=3,identityState="resolved",membership="friend",note="n"},110))
     assert(store.delete(tomb.id,3,"tomb stone",nil))
     local again=assert(store.add({fullName="TOMB STONE",region=3,identityState="resolved",membership="friend",note="n"},120))
@@ -51,6 +53,8 @@ do
     local r,rs=H.fresh(root,nil,{484,800},{region=3,time=100,db=store.export()})
     rs:event("ADDON_LOADED","WhoWho")
     local f,b=r.manual.store.get(friend.id),r.manual.store.get(listed.id)
+    local o=r.manual.store.get(online.id)
+    check(o.lastKnown and o.lastKnown.onlineAt==115 and o.lastKnown.name=="ona west","online time survives reload on a case-variant record")
     check(f.lastKnown and f.lastKnown.class and f.lastKnown.class.value=="MAGE" and f.lastKnown.name=="lore west","Friend class survives reload")
     check(b.lastKnown and b.lastKnown.class and b.lastKnown.class.value=="MAGE" and b.fullName=="bad west","Blacklist class survives reload")
 end
