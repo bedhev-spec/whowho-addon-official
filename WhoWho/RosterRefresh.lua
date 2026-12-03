@@ -308,16 +308,16 @@ local function manualSnapshot(isCurrent)
         local got = reads[source]
         if ok and got and got.names and got.generation == generations[source] then
             anyRead = true
-            for name in pairs(got.names) do listed[name] = true end
+            for name in pairs(got.names) do listed[A.sameKey(name)] = true end
         elseif ok then groupUnclear = true end
     end
-    for name in pairs(names) do listed[name] = true end
+    for name in pairs(names) do listed[A.sameKey(name)] = true end
     local absent = 0
     if stamp and anyRead and not groupUnclear then
         store.eachActive(region, function(record)
             if record.membership ~= "friend" or record.identityState ~= "resolved" or type(record.fullName) ~= "string"
                 or record.region ~= region or selected[record.id] then return end
-            if listed[record.fullName] then refresh.absent[record.id] = nil
+            if listed[A.sameKey(record.fullName)] then refresh.absent[record.id] = nil
             else
                 refresh.absent[record.id] = {region=region, name=record.fullName, guid=record.guid, at=stamp}
                 absent = absent + 1

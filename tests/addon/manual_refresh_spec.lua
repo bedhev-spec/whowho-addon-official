@@ -467,6 +467,18 @@ do
         "the Recent Allies lookup matches across case")
     assert(sim.forbiddenCalls==0 and A.store.get(ids[1]).fullName=="person1 north")
 end
+-- A lowercase-typed Friend listed twice under one GUID is listed, not absent.
+do
+    local initial, ids=seed(1)
+    initial.regions[3][ids[1]].fullName="person1 north"
+    local app, _, env, data, clock=setup(initial)
+    local A=app.manual
+    env.UnitIsPlayer=function() return false end
+    data.rows={guild("Person1 North","g1",true),guild("Person1 North","g1",true)}
+    clock.time=101
+    A.relogRefresh.manual(function() return true end)
+    assert(not A.relogRefresh.absent[ids[1]],"a duplicate Guild listing matches across case")
+end
 -- A login Recent Allies attempt matches a lowercase-typed Friend by its saved hint.
 do
     local initial, ids=seed(1)
