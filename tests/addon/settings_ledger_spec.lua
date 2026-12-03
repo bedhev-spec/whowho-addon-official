@@ -539,6 +539,28 @@ do
     check(math.abs(view:GetVerticalScroll()-held)<=bar.range/travel+1,
         "a range change mid-drag keeps the thumb under the cursor, moved "..held.." to "..view:GetVerticalScroll())
     s:fire(thumb,"OnMouseUp","LeftButton"); s.leftDown=false
+
+    -- A cursor pinned far past the end keeps its overshoot through a range change: one pixel back stays at the end.
+    p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,300+900)
+    view:SetVerticalScroll(0); p.SettingsControls.syncBar(view,0)
+    cursor=bar.thumbTop+3; s.leftDown=true; s:fire(thumb,"OnMouseDown","LeftButton")
+    cursor=5000; thumb.scripts.OnUpdate(thumb,0)
+    local last=bar.range
+    check(view:GetVerticalScroll()==last,"the pinned drag sits at the end")
+    p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,300+600)
+    last=bar.range
+    check(view:GetVerticalScroll()==last,"a smaller range clamps the pinned view to the new end")
+    cursor=4999; thumb.scripts.OnUpdate(thumb,0)
+    check(view:GetVerticalScroll()==last and bar.thumbTop==bar:GetHeight()-thumb:GetHeight(),
+        "a pinned drag keeps its overshoot through a range change, got "..view:GetVerticalScroll().." of "..last)
+    s:fire(thumb,"OnMouseUp","LeftButton"); s.leftDown=false
+
+    -- An unreadable track position mid-drag ends the press.
+    cursor=bar.thumbTop+3; s.leftDown=true; s:fire(thumb,"OnMouseDown","LeftButton")
+    bar.top=nil
+    p.SettingsControls.arrangeScroll(view,view.scrollChild,900,300,300+80)
+    check(bar.dragging==false and thumb.scripts.OnUpdate==nil,"an unreadable track ends the drag on a range change")
+    s.leftDown=false
 end
 do
     -- No visible sibling overlaps a section band, at compact, medium and wide widths, in both languages.

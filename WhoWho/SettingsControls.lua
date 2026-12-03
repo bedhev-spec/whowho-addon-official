@@ -143,9 +143,12 @@ local function syncBar(view,offset,range)
     if range then bar.range=range end
     placeThumb(bar,offset)
     -- A new range or thumb size moved the thumb under a held cursor: grab again so the next move does not jump.
+    -- A cursor pinned past the track keeps its overshoot, so the thumb stays at the end until it comes back.
     if range and bar.dragging then
         local at=cursorOffset(bar)
-        if at then bar.grab=at-bar.thumbTop else endPress(bar) end
+        if not at then return endPress(bar) end
+        local want=at-bar.grab
+        if want>=0 and want<=bar:GetHeight()-bar.thumb:GetHeight() then bar.grab=at-bar.thumbTop end
     end
 end
 
