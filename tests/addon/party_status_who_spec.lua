@@ -103,5 +103,50 @@ config.time = 400
 before = #sends
 S.checkStatus:Click()
 check(#sends == before and item().presenceReport and item().presenceReport.source == "Party", "an unreadable group keeps the report and sends no Who")
+-- A Recent Allies report held back by the Party check shows again once the Friend left the group.
+do
+    A.whoLookup.cancel(); flush()
+    e.IsInRaid = function() return false end
+    A.targetCheck.roster[id], A.targetCheck.latest[id], A.relogRefresh.reports[id] = nil, nil, nil
+    A.targetCheck.cached[id] = {id=id, region=3, name="Ornek Val", guid="g1", online=true, at=100}
+    A.targetCheck.latest[id] = "cached"
+    check(item().presenceReport and item().presenceReport.source == "Recent Allies", "the cached Recent Allies report shows")
+    config.time = 500
+    S.checkStatus:Click()
+    check(item().presenceReport and item().presenceReport.source == "Party", "the Party check outranks it")
+    party.party1 = nil
+    config.time = 600
+    S.checkStatus:Click()
+    check(item().presenceReport and item().presenceReport.source == "Recent Allies", "it shows again after the Friend left the party")
+end
+
+-- Leaving the group clears Party and Raid reports only.
+do
+    local R = A.relogRefresh
+    local kept = {source="Guild", online=true}
+    R.reports[id] = {manual={source="Party", name="Ornek Val"}, Guild=kept, ["Recent Allies"]={source="Recent Allies"}}
+    A.targetCheck.roster[id] = {source="Guild", name="Ornek Val"}
+    R.groupLeft(id)
+    check(R.reports[id].manual == nil and R.reports[id].Guild == kept and R.reports[id]["Recent Allies"], "Guild and Recent Allies reports stay")
+    check(A.targetCheck.roster[id] and A.targetCheck.roster[id].source == "Guild", "a Guild roster entry stays")
+    for _, source in ipairs({"Guild", "Recent Allies"}) do
+        R.reports[id] = {manual={source=source}}
+        R.groupLeft(id)
+        check(R.reports[id].manual, "a " .. source .. " manual report stays")
+    end
+    R.reports[id], A.targetCheck.roster[id] = nil, nil
+end
+
+-- A fault while dropping the report cannot leave the check stuck busy.
+do
+    local R = A.relogRefresh
+    local real = R.groupLeft
+    R.groupLeft = function() error("fault") end
+    party.party1 = nil
+    config.time = 700
+    check(pcall(function() S.checkStatus:Click() end), "the fault does not escape Check status")
+    check(not A.targetCheck.busy, "the check is not left busy")
+    R.groupLeft = real
+end
 check(s.forbiddenCalls == 0, "no forbidden action")
 print("RESULT party-status-who " .. checks .. " passed; simulated, no client capability established")

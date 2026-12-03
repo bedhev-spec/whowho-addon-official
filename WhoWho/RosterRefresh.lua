@@ -16,7 +16,12 @@ function refresh.groupLeft(id)
     local function fromGroup(report) return report and (report.source == "Party" or report.source == "Raid") end
     local reports = refresh.reports[id]
     if reports and fromGroup(reports.manual) then reports.manual = nil end
-    if fromGroup(A.targetCheck.roster[id]) then A.targetCheck.roster[id] = nil end
+    local check = A.targetCheck
+    if fromGroup(check.roster[id]) then
+        check.roster[id] = nil
+        -- A Recent Allies report the Party report outranked is the newest evidence left.
+        if check.latest[id] == "roster" then check.latest[id] = check.cached[id] and "cached" or nil end
+    end
 end
 
 -- A readable roster check found this Friend in none of its sources: unknown, never offline.
