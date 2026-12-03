@@ -292,11 +292,21 @@ function P.CreateSettings(window,S)
         local ui={blocks={}}
         ui.edge=P.NoteInset(page)
         ui.view,ui.content=scrollPage(page)
+        local function text(role,color,value,wrap)
+            local t=P.Label(ui.content,value,role,color)
+            t:SetJustifyH("LEFT"); t:SetWordWrap(wrap)
+            return t
+        end
         for i,entry in ipairs(P.Changelog.entries) do
-            local heading=P.Label(ui.content,L("Version %s",entry.version),"section",C.text)
-            local body=P.Label(ui.content,"- "..table.concat(P.Changelog.lines(entry),"\n- "),"body",C.body)
-            for _,text in ipairs({heading,body}) do text:SetJustifyH("LEFT"); text:SetWordWrap(true) end
-            ui.blocks[i]={heading=heading,body=body}
+            local block={heading=text("section",C.text,L("Version %s",entry.version),true),sections={}}
+            for j,section in ipairs(entry.sections) do
+                local items={}
+                for k,line in ipairs(P.Changelog.lines(section)) do
+                    items[k]={mark=text("body",C.body,"-",false),text=text("body",C.body,line,true)}
+                end
+                block.sections[j]={heading=text("section",C.teal,L(P.Changelog.titles[section.kind]),true),items=items}
+            end
+            ui.blocks[i]=block
         end
         return ui
     end
@@ -456,8 +466,18 @@ function P.CreateSettings(window,S)
                 if y>0 then y=y+16 end
                 block.heading:SetWidth(textWidth); position(block.heading,0,y)
                 y=y+math.ceil(block.heading:GetStringHeight())+6
-                block.body:SetWidth(textWidth); position(block.body,0,y)
-                y=y+math.ceil(block.body:GetStringHeight())
+                for j,section in ipairs(block.sections) do
+                    if j>1 then y=y+10 end
+                    section.heading:SetWidth(textWidth); position(section.heading,0,y)
+                    y=y+math.ceil(section.heading:GetStringHeight())+4
+                    for k,item in ipairs(section.items) do
+                        if k>1 then y=y+3 end
+                        -- Hanging indent: the bullet sits in its own column, so wrapped lines align under the text.
+                        item.mark:SetWidth(12); position(item.mark,0,y)
+                        item.text:SetWidth(math.max(1,textWidth-14)); position(item.text,14,y)
+                        y=y+math.ceil(item.text:GetStringHeight())
+                    end
+                end
             end
             return y
         end
