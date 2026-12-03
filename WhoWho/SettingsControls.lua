@@ -9,6 +9,31 @@ local function position(widget,x,y)
     widget:ClearAllPoints(); widget:SetPoint("TOPLEFT",x,-y)
 end
 
+-- Thin Ledger scrollbar for a ScrollFrame, hidden until its owner shows it; dragging scrolls the view.
+-- Raised above the view's content and widened so no row swallows the grab.
+local function scrollBar(parent,view)
+    local bar=CreateFrame("Slider",nil,parent)
+    bar:SetOrientation("VERTICAL"); bar:SetWidth(12)
+    bar:SetValueStep(1); bar:SetObeyStepOnDrag(true)
+    -- EnableMouse is required: Blizzard's MinimalSliderTemplate sets it explicitly.
+    bar:EnableMouse(true); bar:SetHitRectInsets(-4,-4,0,0)
+    -- Above the scroll-child rows, below the modal scrim.
+    bar:SetFrameLevel(view:GetFrameLevel()+5)
+    bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
+    P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
+    -- Programmatic range/value syncs must not scroll the view again.
+    bar:SetScript("OnValueChanged",function(_,value) if not view.syncing then view:SetVerticalScroll(math.max(0,value)) end end)
+    bar:Hide(); view.scrollbar=bar
+    return bar
+end
+
+-- Range and value change together under the guard: the client clamps and fires OnValueChanged on a new range.
+local function syncBar(view,offset,range)
+    view.syncing=true
+    if range then view.scrollbar:SetMinMaxValues(0,range) end
+    view.scrollbar:SetValue(offset); view.syncing=false
+end
+
 local contentTop=123
 local function scrollPage(parent)
     local view=CreateFrame("ScrollFrame",nil,parent)
@@ -16,19 +41,11 @@ local function scrollPage(parent)
     view:SetClipsChildren(true)
     local content=CreateFrame("Frame",nil,view)
     view:SetScrollChild(content)
-    -- Thin Ledger scrollbar, shown only while the page overflows; the wheel keeps it in sync.
-    local bar=CreateFrame("Slider",nil,parent)
-    bar:SetOrientation("VERTICAL"); bar:SetWidth(12)
-    bar:SetValueStep(1); bar:SetObeyStepOnDrag(true)
-    bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-    P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
-    -- Programmatic range/value syncs must not scroll the view.
-    bar:SetScript("OnValueChanged",function(_,value) if not view.syncing then view:SetVerticalScroll(value) end end)
-    bar:Hide(); view.scrollbar=bar
+    scrollBar(parent,view)
     view:SetScript("OnMouseWheel",function(self,delta)
         local offset=math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-32*delta))
         self:SetVerticalScroll(offset)
-        view.syncing=true; bar:SetValue(offset); view.syncing=false
+        syncBar(view,offset)
     end)
     return view,content
 end
@@ -45,10 +62,8 @@ local function arrangeScroll(view,content,width,viewHeight,bodyHeight)
         bar:ClearAllPoints(); bar:SetPoint("TOPRIGHT",view,"TOPRIGHT",-6,0); bar:SetHeight(viewHeight)
         bar:GetThumbTexture():SetSize(6,math.max(12,math.floor(viewHeight*viewHeight/bodyHeight)))
     end
-    view.syncing=true
     -- Whole-number range: the bar steps by 1, so a fractional end would be out of reach of a drag.
-    bar:SetMinMaxValues(0,math.ceil(limit)); bar:SetValue(view:GetVerticalScroll())
-    view.syncing=false
+    syncBar(view,view:GetVerticalScroll(),math.ceil(limit))
 end
 
 local function paintSwatch(button)
@@ -258,7 +273,7 @@ local function sidePane(parent)
     return side
 end
 
-P.SettingsControls={position=position,contentTop=contentTop,scrollPage=scrollPage,arrangeScroll=arrangeScroll,
+P.SettingsControls={scrollBar=scrollBar,syncBar=syncBar,position=position,contentTop=contentTop,scrollPage=scrollPage,arrangeScroll=arrangeScroll,
     swatchHitSize=swatchHitSize,swatchGap=swatchGap,interfaceSwatch=interfaceSwatch,label=label,slider=slider,
     toggleRow=toggleRow,arrangeSlider=arrangeSlider,arrangeToggle=arrangeToggle,soundSlider=soundSlider,
     testSoundButton=testSoundButton,report=report,sidePane=sidePane}

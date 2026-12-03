@@ -30,7 +30,7 @@ local function readable(parent,role,color)
         local limit=math.max(0,content:GetHeight()-self:GetHeight())
         local offset=math.min(limit,math.max(0,self:GetVerticalScroll()-delta*32))
         self:SetVerticalScroll(offset)
-        if self.scrollbar then self.scrollbar:SetValue(offset) end
+        if self.scrollbar then P.SettingsControls.syncBar(self,offset) end
     end)
     view.content=content
     return view,label
@@ -317,7 +317,8 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
         at(bar,25+width-17,noteY); bar:SetHeight(height)
         bar:GetThumbTexture():SetSize(6,math.max(12,height*height/contentHeight))
         local offset=d.noteView:GetVerticalScroll()
-        bar:SetMinMaxValues(0,contentHeight-height); bar:SetValue(offset)
+        -- Whole-number range: the bar steps by 1.
+        P.SettingsControls.syncBar(d.noteView,offset,math.ceil(contentHeight-height))
     end
     bar:SetShown(overflow)
 end
@@ -363,14 +364,7 @@ function R.Create(w,ctx)
     d.reasonLabel=placeLabel(details,"Reasons",25,0,"column",C.muted)
     d.reasonView,d.reasons=readable(details,"body",C.body)
     d.noteView,d.note=readable(details,"body",C.body)
-    do
-        local bar=CreateFrame("Slider",nil,details)
-        bar:SetOrientation("VERTICAL"); bar:SetWidth(12)
-        bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-        P.SetPaletteTint(bar:GetThumbTexture(),C.controlBorder)
-        bar:SetScript("OnValueChanged",function(_,value) d.noteView:SetVerticalScroll(value) end)
-        bar:Hide(); d.noteView.scrollbar=bar
-    end
+    P.SettingsControls.scrollBar(details,d.noteView)
     d.heading=placeLabel(details,"Status",25,-177,"small",C.muted)
     do
         d.statusHover=CreateFrame("Frame",nil,details); d.statusHover:EnableMouse(true)

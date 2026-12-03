@@ -26,7 +26,7 @@ M.entries={
             "Alertes de liste noire : deux motifs au plus et noms aux couleurs de classe. Après un ajout, WhoWho attend désormais 90 secondes au lieu de 3 minutes avant d’alerter.",
             "Les filtres affichent maintenant leur valeur, par exemple rôle : soigneur, et chacun a sa croix pour l’effacer.",
             "Corrections : les couleurs de classe sombres sont plus lisibles, l’ambre ne signale plus qu’un vrai avertissement, et la ligne ami ou sur liste noire du tooltip s’affiche dès le premier survol d’un portrait.",
-            "Et cette page. L’ouvrir vous a peut-être rapporté quelque chose.",
+            "Et cette page, l’ouvrir vous a peut-être rapporté quelque chose.",
         }},
 }
 
