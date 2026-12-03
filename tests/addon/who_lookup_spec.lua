@@ -831,7 +831,16 @@ do -- The exact query: tag plus link-separator name; the raw name only when eith
     n=addFriend("Convert Secret")
     e.issecretvalue=isSecret
     assert(sends[n].name=="Convert Secret", "a hidden conversion sends the raw name"); ends()
+    e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=function() error("converter failed") end
+    n=addFriend("Convert Error")
+    assert(sends[n].name=="Convert Error", "a throwing conversion sends the raw name"); ends()
     e.C_NameUtil.ReplaceSurnameSeparatorWithLinkSeparator=convert
+    e.issecretvalue=function(v) return v==hidden or isSecret(v) end
+    e.WHO_TAG_EXACT=hidden
+    n=addFriend("Tag Secret")
+    e.issecretvalue=isSecret
+    e.WHO_TAG_EXACT=tag
+    assert(sends[n].name=="Tag Secret", "a hidden tag sends the raw name"); ends()
     e.WHO_TAG_EXACT=""
     n=addFriend("Tag Empty")
     assert(sends[n].name=="Tag Empty", "an empty tag sends the raw name"); ends()
