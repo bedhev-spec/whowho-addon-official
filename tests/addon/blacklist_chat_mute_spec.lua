@@ -311,7 +311,7 @@ local function checkMuteSettings(addon,simulator,client,muteTitle,descriptions,t
     assert(not controls[4]:GetChecked() and controls[4].box:IsVisible() and not controls[4].selected)
 end
 checkMuteSettings(q,sim,env,"Masquage des messages",{
-    {"Masquer par défaut les messages de la liste noire","Chuchoter, Dire et Crier. Priorité aux choix individuels."},
+    {"Masquer par défaut les messages de la liste noire","Chuchoter, dire et crier. Priorité aux choix individuels."},
     {"Inclure Groupe et Raid","Inclut les messages des chefs."},
     {"Inclure Général et Commerce","Canaux intégrés, pour les joueurs masqués."},
     {"Inclure le canal Guilde","Pour les joueurs masqués."},
