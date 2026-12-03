@@ -27,7 +27,7 @@ M.entries={
             en={
                 "Encounters: the zone has its own column and times are relative (5 min ago). Now you know where that rogue keeps camping you.",
                 "Friends and Blacklist: redesigned detail panes.",
-                "Long lists get page buttons. The mouse wheel still works.",
+                "Friends, Blacklist and Encounters: long lists get page buttons. The mouse wheel still works.",
                 "Blacklist alerts: two reasons at most and class-colored names.",
                 "WhoWho now waits 90 seconds, not 3 minutes, before alerting on someone you just added. They know what they did.",
                 "Filters now show their value, like Role: Healer, and each one has its own x to clear it.",
@@ -35,7 +35,7 @@ M.entries={
             fr={
                 "Rencontres : la zone a sa propre colonne et l’heure devient relative (il y a 5 min). Vous saurez où ce voleur n’arrête pas de vous camper.",
                 "Amis et liste noire : volets de détails repensés.",
-                "Les longues listes ont des boutons de page. La molette fonctionne toujours.",
+                "Amis, liste noire et rencontres : les longues listes ont des boutons de page. La molette fonctionne toujours.",
                 "Alertes de liste noire : deux motifs au plus et noms aux couleurs de classe.",
                 "Après un ajout, WhoWho attend désormais 90 secondes au lieu de 3 minutes avant d’alerter.",
                 "Les filtres affichent maintenant leur valeur, par exemple rôle : soigneur, et chacun a sa croix pour l’effacer.",

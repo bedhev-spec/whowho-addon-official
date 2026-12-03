@@ -43,7 +43,8 @@ local function many(n)
     for i=1,n do
         entries[i]={version=(n-i+1)..".0.0",sections={
             {kind="new",en={"English line "..i,"Second line"},fr={"Ligne française "..i,"Deuxième ligne"}},
-            {kind="fixed",en={"English fix "..i},fr={"Correction française "..i}}}}
+            {kind="fixed",en={"English fix "..i},fr={"Correction française "..i}},
+            {kind="misc",en={"English misc "..i},fr={"Divers français "..i}}}}
     end
     return entries
 end
@@ -154,7 +155,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
             if node.kind=="EditBox" then inputs=inputs+1 end
             if node.kind=="FontString" then texts=texts+1 end
         end)
-        check(inputs==0 and texts==1+2+3*2,tag.."no edit box: one version heading, two section headings, a bullet and a text per line")
+        check(inputs==0 and texts==1+3+4*2,tag.."no edit box: one version heading, three section headings, a bullet and a text per line")
         check(view.scripts.OnMouseDown==nil and view.EnableMouseArgs==nil,tag.."the box takes no click or focus")
         check(not view.scrollbar:IsShown() and view.EnableMouseWheelArgs[1]==false,tag.."a short log has no bar and no wheel")
 
@@ -198,7 +199,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(bar.SetMinMaxValuesArgs[2]==math.ceil(range),tag.."the bar range is the overflow")
     s:fire(view,"OnMouseWheel",-1)
     check(view:GetVerticalScroll()==32 and bar:GetValue()==32,tag.."the wheel scrolls the text and the bar")
-    for _=1,200 do s:fire(view,"OnMouseWheel",-1) end
+    for _=1,2000 do s:fire(view,"OnMouseWheel",-1) end
     check(view:GetVerticalScroll()==range,tag.."scrolling stops at the end")
     bar:SetValue(0)
     check(view:GetVerticalScroll()==0,tag.."dragging the bar scrolls the text")
