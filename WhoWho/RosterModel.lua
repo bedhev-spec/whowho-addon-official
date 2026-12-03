@@ -62,7 +62,8 @@ end
 function M.Filter(records, criteria)
     local filtered = {}
     local favorites = criteria.favoritesFirst and {}
-    local key=criteria.searchKey or string.lower
+    -- Unicode case fold (loads after this file, so resolved per call): "élise" finds "Élise".
+    local key=criteria.searchKey or WhowhoPreview.GuildBlacklistName.Key
     local query=key(criteria.query or "")
     local roleFilter=not criteria.personalBlacklist and criteria.roleFilter
     local statusFilter=not criteria.personalBlacklist and criteria.statusFilter

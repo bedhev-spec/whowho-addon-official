@@ -3,11 +3,13 @@ local root=arg[1] or "."
 local widgetCalls=0
 local env={WhowhoPreview={},string=string,table=table,math=math,ipairs=ipairs,type=type,tonumber=tonumber}
 env.CreateFrame=function() widgetCalls=widgetCalls+1; error("pure model attempted widget creation") end
-local path=root.."/WhoWho/RosterModel.lua"
-local chunk
-if _VERSION=="Lua 5.1" then chunk=assert(loadfile(path)); setfenv(chunk,env)
-else chunk=assert(loadfile(path,"t",env)) end
-chunk()
+for _,file in ipairs({"GuildBlacklistName","RosterModel"}) do
+    local path=root.."/WhoWho/"..file..".lua"
+    local chunk
+    if _VERSION=="Lua 5.1" then chunk=assert(loadfile(path)); setfenv(chunk,env)
+    else chunk=assert(loadfile(path,"t",env)) end
+    chunk()
+end
 local M=assert(env.WhowhoPreview.RosterModel)
 local passed,failed=0,0
 local function eq(a,b) assert(a==b,tostring(a).." ~= "..tostring(b)) end
@@ -27,6 +29,16 @@ local function filter(criteria) criteria.section=criteria.section or "friend"; r
 test("literal ASCII case search preserves accented bytes",function()
     eq(filter({query="ALICE"})[1],records[2]); eq(filter({query="Aéliane"})[1],records[3])
     eq(#filter({query="Aeliane"}),0); eq(#filter({query="Étoile"}),1)
+end)
+test("default search folds Unicode case for Friends and Blacklist",function()
+    for _,section in ipairs({"friend","blacklist"}) do
+        local list={{id="e",fullName="Élise Durand",membership=section},{id="m",fullName="Mira Stone",membership=section}}
+        for _,query in ipairs({"élise","ÉLISE","Élise","dur","ÉLISE DUR","mira","MIRA"}) do
+            eq(#M.Filter(list,{section=section,query=query}),1)
+        end
+        eq(M.Filter(list,{section=section,query="élise"})[1],list[1])
+        eq(#M.Filter(list,{section=section,query="elise"}),0)
+    end
 end)
 test("pattern metacharacters are literal text",function()
     for _,query in ipairs({"[", "%", "[Pattern]"}) do eq(filter({query=query})[1],records[5]) end

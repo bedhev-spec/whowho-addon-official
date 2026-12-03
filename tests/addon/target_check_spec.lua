@@ -150,7 +150,7 @@ do
     target={name="Bad West",guid="bw",class="MAGE",level=20}
     bf.formName:SetText("bad west"); bf.reasonOptions.other:Click(); bf.formSave:Click()
     local saved=assert(e.WhowhoAddressBookDB.regions[3][S.selected.id])
-    assert(saved.fullName=="bad west" and saved.lastKnown and saved.lastKnown.class and saved.lastKnown.class.value=="MAGE",
-        "a lowercase Blacklist add reads the capitalized target")
+    assert(saved.fullName=="Bad West" and saved.lastKnown and saved.lastKnown.class and saved.lastKnown.class.value=="MAGE",
+        "a lowercase Blacklist add is saved capitalized and reads the target")
 end
 print("RESULT target-check simulated passed; no client capability established")

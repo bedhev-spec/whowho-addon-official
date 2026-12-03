@@ -438,5 +438,22 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(s.forbiddenCalls==0,"personal save messages perform no forbidden actions")
 end
 
+-- Friends and Blacklist search fold Unicode case like the Guild page: "élise" finds "Élise".
+do
+    for _,section in ipairs({"friend","blacklist"}) do
+        local p,s,S=fresh({1284,800})
+        addRecord(p,section,"Élise Durand"); addRecord(p,section,"Mira Stone")
+        S.nav[section]:Click(); S.Refresh()
+        for _,query in ipairs({"élise","ÉLISE","Élise","dur","ÉLISE DUR"}) do
+            search(S,query)
+            check(#S.filtered==1 and S.filtered[1].fullName=="Élise Durand",section.." search "..query.." finds the accented name")
+        end
+        search(S,"MIRA"); check(#S.filtered==1 and S.filtered[1].fullName=="Mira Stone",section.." ASCII case search unchanged")
+        search(S,"elise"); check(#S.filtered==0,section.." search keeps accents distinct")
+        search(S,""); check(#S.filtered==2,section.." empty search lists both")
+        check(s.forbiddenCalls==0,"name search performs no forbidden actions")
+    end
+end
+
 check(count>0,"checks ran")
 print(string.format("RESULT shell refresh %d checks passed",count))

@@ -215,7 +215,7 @@ local function encodeScalar(scalar)
     return string.char(0xF0 + scalar, byte2, byte3, byte4)
 end
 
-local function foldUtf8(character)
+local function scalarOf(character)
     local leading = character:byte()
     local scalar = leading
     if #character > 1 then
@@ -225,7 +225,11 @@ local function foldUtf8(character)
             scalar = scalar * 64 + character:byte(i) - 128
         end
     end
-    local folded = foldedScalar(scalar)
+    return scalar
+end
+
+local function foldUtf8(character)
+    local folded = foldedScalar(scalarOf(character))
     if folded then return encodeScalar(folded) end
     return nil -- gsub keeps the original bytes.
 end
@@ -235,6 +239,34 @@ end
 function Name.Key(validatedName)
     if type(validatedName) ~= "string" then return nil end
     return (validatedName:gsub("[A-Z\194-\244][\128-\191]*", foldUtf8))
+end
+
+-- Letters the ranges cannot reach: ÿ and the accented Greek vowels (their folds are exceptions).
+local loneUpper = { [0xFF] = 0x178, [0x3AC] = 0x386, [0x3CC] = 0x38C, [0x3CD] = 0x38E, [0x3CE] = 0x38F }
+
+-- Ranges folding a small letter to a capital (Cherokee) or a Mtavruli to its Mkhedruli (Georgian): inverting
+-- them would lowercase Cherokee or turn Mkhedruli into Mtavruli, so those letters stay as typed.
+local notInverted = { [0x13F8] = true, [0x1C90] = true, [0x1CBD] = true, [0xAB70] = true }
+
+-- The capital of a lowercase scalar: the inverse of the fold ranges (the exceptions are many-to-one), plus lone letters.
+local function upperScalar(scalar)
+    if loneUpper[scalar] then return loneUpper[scalar] end
+    for _, range in ipairs(ranges) do
+        local upper = scalar - range[4]
+        if not notInverted[range[1]] and upper >= range[1] and upper <= range[2] and foldedScalar(upper) == scalar then
+            return upper
+        end
+    end
+end
+
+local function upperUtf8(character)
+    local upper = upperScalar(scalarOf(character))
+    if upper then return encodeScalar(upper) end
+end
+
+-- Capitalizes the first letter of a typed name part; an unknown letter stays as typed.
+function Name.UpperFirst(part)
+    return (part:gsub("^[a-z\194-\244][\128-\191]*", upperUtf8))
 end
 
 -- Use byte order so clients converge on one observed spelling across locales.

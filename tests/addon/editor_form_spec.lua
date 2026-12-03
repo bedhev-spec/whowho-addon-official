@@ -109,5 +109,59 @@ for _,case in ipairs({{"Fo|o Bar","bar"},{'Fo"o Bar',"quote"},{("A"):rep(161).."
         for _,r in ipairs(S.records) do if r.fullName=="Fixed Name" then assert(p.manual.delete(r)) end end
     end
 end
+-- Lowercase typing meets the same refusal: the bad name is never saved capitalized, and the fix saves capitalized.
+for _,section in ipairs({"friend","blacklist"}) do
+    S.nav[section]:Click(); S.addButton:Click(); form=S.editor.controls
+    local total=#S.records
+    form.formName:SetText("fo|o bar"); form.formNote:SetText("kept")
+    if section=="blacklist" then form.reasonOptions.other:Click() end
+    form.formSave:Click()
+    check(form.formError:GetText()=="Names can't contain quotes or vertical bars, or be this long."
+        and form.form:IsShown() and #S.records==total and form.formName:GetText()=="fo|o bar" and form.formNote:GetText()=="kept"
+        and form.formName:HasFocus(),"lowercase unsupported name is refused as typed: "..section)
+    form.formName:SetText("foo bar"); form.formSave:Click()
+    check(not form.form:IsShown() and #S.records==total+1 and p.manual.store.find(3,"Foo Bar")
+        and p.manual.store.get(S.records[#S.records].id).fullName=="Foo Bar","the corrected lowercase name saves capitalized: "..section)
+    for _,r in ipairs(S.records) do if r.fullName=="Foo Bar" then assert(p.manual.delete(r)) end end
+end
+-- The 160-byte limit counts the capitalized name: 160 stays allowed, 161 is refused.
+do
+    local edge=("a"):rep(79).." "..("b"):rep(80)
+    local capital=("A"):rep(1)..("a"):rep(78).." "..("B")..("b"):rep(79)
+    for _,section in ipairs({"friend","blacklist"}) do
+        S.nav[section]:Click(); S.addButton:Click(); form=S.editor.controls
+        local total=#S.records
+        if section=="blacklist" then form.reasonOptions.other:Click() end
+        form.formName:SetText(edge.."b"); form.formSave:Click()
+        check(form.formError:GetText()=="Names can't contain quotes or vertical bars, or be this long."
+            and form.form:IsShown() and #S.records==total,"161 bytes refused: "..section)
+        form.formName:SetText(edge); form.formSave:Click()
+        check(not form.form:IsShown() and #S.records==total+1 and p.manual.store.find(3,capital).fullName==capital
+            and #capital==160,"160 bytes saves capitalized: "..section)
+        for _,r in ipairs(S.records) do if r.fullName==capital then assert(p.manual.delete(r)) end end
+    end
+end
+-- Saved records are neither re-judged nor capitalized, and an untouched legacy draft with a bar stays refused until renamed.
+do
+    S.nav.friend:Click()
+    local old=assert(p.manual.store.add({fullName="bryan stone",region=3,identityState="resolved",membership="friend",note="n"},120))
+    local bar=assert(p.manual.store.add({fullName="Fo|o Bar",region=3,identityState="resolved",membership="friend",note="n"},121))
+    local legacy=assert(p.manual.store.add({fullName="Fo|o Bar",identityState="unresolved",membership="friend",note="n"},122))
+    p.manual.refresh(); S.nav.friend:Click()
+    local function edit(record)
+        for _,r in ipairs(S.records) do if r.id==record.id then S.Select(r) end end
+        S.editButton:Click(); return S.editor.controls
+    end
+    form=edit(old); form.formNote:SetText("changed"); form.formSave:Click()
+    check(not form.form:IsShown() and p.manual.store.get(old.id).fullName=="bryan stone" and p.manual.store.get(old.id).note=="changed",
+        "a saved lowercase record keeps its spelling when edited")
+    form=edit(bar); form.formNote:SetText("changed"); form.formSave:Click()
+    check(not form.form:IsShown() and p.manual.store.get(bar.id).note=="changed","a saved resolved record with a bar still saves")
+    form=edit(legacy); form.formNote:SetText("changed"); form.formSave:Click()
+    check(form.form:IsShown() and form.formError:GetText()=="Names can't contain quotes or vertical bars, or be this long."
+        and p.manual.store.get(legacy.id).note=="n","an unresolved legacy draft with a bar is refused")
+    form.formName:SetText("Foo Bar"); form.formSave:Click()
+    check(not form.form:IsShown() and p.manual.store.get(legacy.id).fullName=="Foo Bar","the renamed legacy draft saves")
+end
 check(s.forbiddenCalls==0,"zero forbidden actions")
 print(("RESULT editor form %d checks passed"):format(count))

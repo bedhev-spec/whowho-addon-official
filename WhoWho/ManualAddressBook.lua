@@ -185,7 +185,7 @@ end
 function A.noteOnline(id, region, name, guid, at)
     if type(id) ~= "number" or type(name) ~= "string" or type(at) ~= "number" or at ~= at or at < 0 or at >= math.huge then return end
     local old = onlineSession[id]
-    if old and old.region == region and old.name == name then
+    if old and old.region == region and A.sameName(old.name, name) then
         if old.at >= at then return end
         guid = guid or old.guid
     end

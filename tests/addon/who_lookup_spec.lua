@@ -899,6 +899,7 @@ do
     assert(checks(entry("Fine Name")) and checks(entry("Zoë D'Arcy")), "supported names stay checkable")
     assert(checks(entry(("A"):rep(156) .. " Bar")), "the 160-byte limit itself is allowed")
     assert(not checks(entry(("A"):rep(157) .. " Bar")), "one byte over the limit is refused")
+    assert(checks(entry("bryan stone")) and not checks(entry("Fo|o Bar")), "a saved lowercase name is checkable, a legacy bar name is not")
     assert(not checks(entry("Fo|o Bar")) and not checks(entry('Fo"o Bar')) and not checks(entry(("A"):rep(161) .. " Bar")),
         "bars, quotes and over-length names are not checkable")
     local sent = #sends

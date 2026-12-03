@@ -42,7 +42,7 @@ local function absenceSnapshot(api, club, name, guid)
         local row = read(member(api, "GetMemberInfo"), club, id)
         local rowName, rowGuid = member(row, "name"), member(row, "guid")
         if type(rowName) ~= "string" or not rowName:match("^%S+%s+%S+$") or type(rowGuid) ~= "string" or rowGuid == ""
-            or rowName == name or rowGuid == guid or names[rowName] or guids[rowGuid] then return nil end
+            or A.sameName(rowName, name) or rowGuid == guid or names[rowName] or guids[rowGuid] then return nil end
         rows[id] = {name=rowName, guid=rowGuid}
         names[rowName], guids[rowGuid] = true, true
     end
@@ -83,7 +83,7 @@ local function capturePlayer(name, owns)
         if not ready() then return end
         local ids, count = memberIds(api, club)
         if not ids then return end
-        local selected, guid, classID, level, state
+        local selected, guid, classID, level, state, nativeName
         local seenIds, guidCounts = {}, {}
         for i=1,count do
             local id = member(ids, i)
@@ -93,15 +93,15 @@ local function capturePlayer(name, owns)
             local rowName, rowGuid = member(entry, "name"), member(entry, "guid")
             if type(rowName) ~= "string" or rowName == "" then return end
             if playerGuid(rowGuid) then guidCounts[rowGuid] = (guidCounts[rowGuid] or 0) + 1 end
-            if rowName == name then
+            if A.sameName(rowName, name) then
                 if selected or not playerGuid(rowGuid) then return end
-                selected, guid, classID, level = id, rowGuid, member(entry, "classID"), member(entry, "level")
+                selected, guid, classID, level, nativeName = id, rowGuid, member(entry, "classID"), member(entry, "level"), rowName
                 state = online(entry)
             end
         end
-        if selected and guidCounts[guid] == 1 and ready() then return selected, guid, classID, level, state end
+        if selected and guidCounts[guid] == 1 and ready() then return selected, guid, classID, level, state, nativeName end
     end
-    local id, guid, classID, level, state = match()
+    local id, guid, classID, level, state, nativeName = match()
     if not id then return end
     local class
     if type(classID) == "number" and classID >= 1 and classID < math.huge and classID % 1 == 0 then
@@ -117,7 +117,7 @@ local function capturePlayer(name, owns)
     local function current()
         if not ready() then return false end
         local entry = row(id)
-        return member(entry, "name") == name and member(entry, "guid") == guid
+        return A.sameName(member(entry, "name"), name) and member(entry, "guid") == guid
             and (not class or member(entry, "classID") == classID)
             and (not level or member(entry, "level") == level) and online(entry) == state and ready()
     end
@@ -127,7 +127,7 @@ local function capturePlayer(name, owns)
             and (not level or checkedLevel == level) and checkedState == state and current()
     end
     if current() then
-        return {name=name, class=class, level=level, online=state, guid=guid, at=at, current=current, validate=validate}
+        return {name=name, nativeName=nativeName, class=class, level=level, online=state, guid=guid, at=at, current=current, validate=validate}
     end
 end
 

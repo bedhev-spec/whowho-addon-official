@@ -68,5 +68,92 @@ local form=S.editor.controls
 form.formName:SetText("VEYRA ASHFALL"); form.formNote:SetText("x"); form.formName:ClearFocus(); form.formSave:Click()
 check(form.formError:GetText()=="Already in Friends: veyra ashfall" and form.formSave.label:GetText()=="Open existing",
     "editor reports duplicate across case")
+-- Open existing follows the same identity rule as the duplicate detection.
+form.formSave:Click()
+check(not form.form:IsShown() and S.selected and S.selected.id==typed.id and S.selected.fullName=="veyra ashfall",
+    "Open existing opens the case-variant Friend")
+local listed=assert(store.add({fullName="bad actor",region=3,identityState="resolved",membership="blacklist",
+    reasonIds={"other"},note="n"},130))
+Book.refresh()
+S.SetSection("blacklist"); S.addButton:Click()
+form.formName:SetText("BAD ACTOR"); form.formNote:SetText("x"); form.reasonOptions.other:Click(); form.formName:ClearFocus(); form.formSave:Click()
+check(form.formError:GetText()=="Already in Blacklist: bad actor" and form.formSave.label:GetText()=="Open existing",
+    "editor reports Blacklist duplicate across case")
+form.formSave:Click()
+check(not form.form:IsShown() and S.selected and S.selected.id==listed.id,"Open existing opens the case-variant Blacklist entry")
+S.SetSection("friend"); S.SetSection("blacklist"); S.addButton:Click()
+form.formName:SetText("BAD ACTOR"); form.formNote:SetText("x"); form.reasonOptions.other:Click(); form.formName:ClearFocus(); form.formSave:Click()
+form.formName:SetText("Someone Else")
+check(form.form:IsShown() and form.formError:GetText()=="" and form.formSave.label:GetText()~="Open existing",
+    "typing a different name after the duplicate clears it")
+-- The typed text is normalized like the saved name before Open existing compares it.
+form.formCancel:Click()
+S.SetSection("friend"); S.addButton:Click()
+form.formName:SetText("  veyra   ASHFALL\194\160"); form.formNote:SetText("x"); form.formName:ClearFocus(); form.formSave:Click()
+check(form.formSave.label:GetText()=="Open existing","spaced, NBSP and mixed-case duplicate is detected")
+form.formSave:Click()
+check(not form.form:IsShown() and S.selected and S.selected.id==typed.id,"Open existing opens the entry for a spaced, NBSP and mixed-case name")
+-- A record whose region changed after detection is stale.
+S.SetSection("blacklist"); S.SetSection("friend"); S.addButton:Click()
+form.formName:SetText("VEYRA ASHFALL"); form.formNote:SetText("x"); form.formName:ClearFocus(); form.formSave:Click()
+check(form.formSave.label:GetText()=="Open existing","duplicate detected before the region changes")
+for i,record in ipairs(S.records) do
+    if record.id==typed.id then
+        local moved={}; for k,v in pairs(record) do moved[k]=v end
+        moved.region=4; S.records[i]=moved; break
+    end
+end
+S.selected=nil
+form.formSave:Click()
+check(form.form:IsShown() and form.formError:GetText()=="Entry changed; search again." and S.selected==nil,
+    "a record in another region cannot be opened as the duplicate")
+-- Editing one of two saved case-only twins (old saves) is never a duplicate of itself or its twin.
+do
+    form.formCancel:Click()
+    local q2,qs=H.fresh(root,nil,{484,800},{region=3,time=100,db=data})
+    qs:event("ADDON_LOADED","WhoWho")
+    local T=q2.Shell
+    q2.Toggle(); q2.manual.refresh(); T.nav.friend:Click()
+    local f2=T.editor.controls
+    local function select(name)
+        for _,r in ipairs(T.records) do if r.fullName==name then T.selected=r; q2.manual.refresh(); T.selected=r; return r end end
+    end
+    for _,name in ipairs({"Mira Stone","mira stone"}) do
+        local rec=select(name)
+        check(rec,"twin "..name.." listed")
+        T.editButton:Click()
+        f2.formNote:SetText("edited "..name); f2.formSave:Click()
+        check(not f2.form:IsShown() and f2.formSave.label:GetText()~="Open existing" and f2.formError:GetText()=="",
+            "editing "..name.." does not hit Open existing")
+        check(q2.manual.store.get(rec.id).note=="edited "..name and q2.manual.store.get(rec.id).fullName==name,"edit of "..name.." persisted, spelling kept")
+    end
+    local rec=select("Mira Stone")
+    T.moveButton:Click()
+    f2.reasonOptions.other:Click(); f2.formNote:SetText("moved"); f2.formSave:Click()
+    check(not f2.form:IsShown() and q2.manual.store.get(rec.id).membership=="blacklist" and q2.manual.store.get(rec.id).fullName=="Mira Stone",
+        "moving a case-only twin to Blacklist saves")
+    -- A draft renamed to a saved name is still a duplicate; Open existing opens it.
+    local draft=assert(q2.manual.store.add({fullName="Mirax",identityState="unresolved",membership="friend",note="n"},140))
+    q2.manual.refresh(); T.SetSection("blacklist"); T.SetSection("friend")
+    for _,r in ipairs(T.records) do if r.id==draft.id then T.selected=r end end
+    T.editButton:Click()
+    f2.formName:SetText("MIRA STONE"); f2.formNote:SetText("x"); f2.formName:ClearFocus(); f2.formSave:Click()
+    check(f2.form:IsShown() and f2.formSave.label:GetText()=="Open existing","draft renamed onto a saved name reports the duplicate")
+    f2.formSave:Click()
+    check(not f2.form:IsShown() and T.selected and T.selected.id~=draft.id and q2.manual.sameName(T.selected.fullName,"Mira Stone"),
+        "Open existing opens the saved entry for the draft rename")
+    -- An unresolved draft keeping a name that a resolved entry holds is a duplicate too.
+    local saved=assert(q2.manual.store.add({fullName="Dara Quill",region=3,identityState="resolved",membership="friend",note="n"},150))
+    local twinDraft,why=q2.manual.store.add({fullName="Dara Quill",identityState="unresolved",membership="friend",note="n"},151)
+    check(twinDraft,"unresolved twin of a resolved name can be stored: "..tostring(why))
+    q2.manual.refresh(); T.SetSection("blacklist"); T.SetSection("friend")
+    for _,r in ipairs(T.records) do if r.id==twinDraft.id then T.selected=r end end
+    T.editButton:Click()
+    f2.formNote:SetText("x"); f2.formSave:Click()
+    check(f2.form:IsShown() and f2.formError:GetText()=="Already in Friends: Dara Quill" and f2.formSave.label:GetText()=="Open existing",
+        "unchanged unresolved draft name matching a saved entry reports the duplicate")
+    f2.formSave:Click()
+    check(not f2.form:IsShown() and T.selected and T.selected.id==saved.id,"Open existing opens the saved entry for the unchanged draft name")
+end
 check(s.forbiddenCalls==0,"zero forbidden actions")
 print(("RESULT name case %d checks passed"):format(count))

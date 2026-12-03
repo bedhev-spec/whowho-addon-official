@@ -46,7 +46,7 @@ function evidence.readUnit(token, region, source, owns, expectedName, expectedGu
     end
     if not owned() then return end
     local name, guid = reader.playerIdentity(token, owned)
-    if not isComplete(name) or not reader.playerGuid(guid) or expectedName and name ~= expectedName
+    if not isComplete(name) or not reader.playerGuid(guid) or expectedName and not A.sameName(name, expectedName)
         or expectedGuid and guid ~= expectedGuid then return end
     local function current()
         return owned() and reader.samePlayer(token, name, guid, owned) and owned()
@@ -61,7 +61,7 @@ end
 
 local function rosterEvidence(name, region, source, owns, readRow)
     if not owns() then return end
-    local guid, class, level, state = readRow()
+    local guid, class, level, state, rowName = readRow()
     if not reader.playerGuid(guid) or not owns() then return end
     local at = timestamp(read(GetServerTime))
     local function validate()
@@ -70,7 +70,7 @@ local function rosterEvidence(name, region, source, owns, readRow)
         return currentGuid == guid and currentClass == class and currentLevel == level and currentState == state and owns()
     end
     if at and validate() then
-        return {name=name, guid=guid, region=region, class=class, level=level, online=state, at=at,
+        return {name=name, nativeName=rowName, guid=guid, region=region, class=class, level=level, online=state, at=at,
             source=source, current=validate, validate=validate}
     end
 end
@@ -87,10 +87,10 @@ local function recentEvidence(name, region, owns)
         local row = read(member(api, "GetRecentAllyByFullName"), name)
         local character = member(row, "characterData")
         local guid = member(character, "guid")
-        if member(character, "fullName") == name and reader.playerGuid(guid) then
+        if A.sameName(member(character, "fullName"), name) and reader.playerGuid(guid) then
             local class, level = reader.classForID(member(character, "classID")), positiveInteger(member(character, "level"))
             local state = online(member(member(row, "stateData"), "isOnline"))
-            if ready() then return guid, class, level, state end
+            if ready() then return guid, class, level, state, member(character, "fullName") end
         end
     end)
 end
@@ -119,11 +119,11 @@ local function nativeFriendEvidence(name, region, owns)
         if not enabled() then return end
         local row = read(member(api, "GetFriendInfo"), name)
         local guid = member(row, "guid")
-        if member(row, "name") == name and reader.playerGuid(guid) then
+        if A.sameName(member(row, "name"), name) and reader.playerGuid(guid) then
             local class = nativeClass(member(row, "className")) or evidence.classForGuid(guid)
             local level = positiveInteger(member(row, "level"))
             local state = online(member(row, "connected"))
-            if enabled() then return guid, class, level, state end
+            if enabled() then return guid, class, level, state, member(row, "name") end
         end
     end)
 end
@@ -214,7 +214,7 @@ local function chatEvidence(name, region, owns)
         end
     end
     if validate() then
-        return {name=name, guid=item.guid, class=item.class, region=region, at=item.at,
+        return {name=name, nativeName=item.name, guid=item.guid, class=item.class, region=region, at=item.at,
             source="chat", validate=validate, cacheValid=cacheValid}
     end
 end
@@ -317,6 +317,9 @@ function evidence.resolve(name, store, region, expectedGuid, owns, skipDirectUni
         if not candidate then return true end
         local _, conflict = store.find(region, name, candidate.guid)
         if conflict == "conflict" or seenGuid and seenGuid ~= candidate.guid then return false end
+        -- Case-only twins: the client's spelling belongs to one of them (exact spelling, else lowest id), as in store.find.
+        local owner = store.find(region, candidate.nativeName or candidate.name)
+        if record and owner and owner.id ~= record.id then return true end
         seenGuid = candidate.guid
         choices[#choices + 1] = candidate
         return true

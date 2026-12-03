@@ -330,7 +330,8 @@ function P.EditorDialog.Create(parent, options)
         if draft.formRecord and draft.formRecord.identityState~="unresolved" then
             if name~=draft.formRecord.fullName then controls.formError:SetText(L("Name is fixed for this saved character.")); return end
         else
-            name=Name.NormalizeManual(name,mayDraft)
+            if draft.formRecord and name==draft.formRecord.fullName then name=Name.NormalizeManual(name,mayDraft) -- an untouched old draft keeps its spelling
+            else name=Name.NormalizeTyped(name,mayDraft) end
             if name and Name.Unsupported(name) then
                 draft.nameError=true; controls.formError:SetText(L("Names can't contain quotes or vertical bars, or be this long.")); controls.formName:SetFocus(); return
             end
@@ -352,6 +353,7 @@ function P.EditorDialog.Create(parent, options)
     local function showDuplicate(name)
         local complete=Name.IsComplete(name)
         local editingId=draft.formRecord and draft.formRecord.id
+        if draft.formRecord and draft.formRecord.identityState~="unresolved" and name==draft.formRecord.fullName then return false end -- unchanged resolved name: an old save's case-only twin must not block the edit
         for _, existing in ipairs(options.records) do if complete and existing.identityState~="unresolved"
             and existing~=draft.formRecord and (not editingId or existing.id~=editingId) and P.GuildBlacklistName.Key(existing.fullName)==P.GuildBlacklistName.Key(name) then
             draft.nameError=true; draft.duplicateTarget={id=existing.id,fullName=existing.fullName,region=existing.region,guid=existing.guid}
@@ -370,7 +372,7 @@ function P.EditorDialog.Create(parent, options)
             local target=draft.duplicateTarget
             local currentName=controls.formName:GetText()
             currentName=P.manual.text(currentName); if currentName then currentName=Name.NormalizeManual(currentName) end
-            if currentName==target.fullName then
+            if P.manual.sameName(currentName,target.fullName) then
                 local current=currentRecord(target)
                 if current then controls.form:Hide(); options.onOpenDuplicate(current); return end
             end
@@ -416,14 +418,14 @@ function P.EditorDialog.Create(parent, options)
         if showDuplicate(name) then return end
         do
             local quickAdd=evidence and evidence.quickAdd
-            local lookupClass=draft.formSection=="blacklist" and not draft.moving and draft.playerMenuName~=name and not quickAdd
+            local lookupClass=draft.formSection=="blacklist" and not draft.moving and not P.manual.sameName(draft.playerMenuName,name) and not quickAdd
             if lookupClass and original then
                 local current=currentRecord(original)
                 lookupClass=not (original.blacklistSavedClass or original.blacklistWhoClass
                     or current and current.membership=="blacklist" and (current.blacklistSavedClass or current.blacklistWhoClass))
             end
             local saveEvidence=evidence
-            if quickAdd and enteredName~=evidence.name then saveEvidence={quickAdd=true,source=evidence.source} end
+            if quickAdd and not P.manual.sameName(enteredName,evidence.name) then saveEvidence={quickAdd=true,source=evidence.source} end
             local approval
             if guildScope and guildReadScope()==guildScope and draft.shareGuild and draft.guildScope==guildScope then
                 approval={reasonIds={}}
@@ -498,7 +500,7 @@ function P.EditorDialog.Create(parent, options)
         controls.formTitle:SetText(L(directGuildScope and "Add Guild Blacklist entry" or moving and "Move to Blacklist" or (section=="blacklist" and (record and "Edit entry" or "Add entry") or (record and "Edit friend" or "Add friend"))))
         local candidate=name or ""
         if not record and noResults then
-            local full=Name.NormalizeManual(query)
+            local full=Name.NormalizeTyped(query)
             if full then
                 local exists=false; for _, existing in ipairs(options.records) do if P.GuildBlacklistName.Key(existing.fullName)==P.GuildBlacklistName.Key(full) then exists=true; break end end
                 if not exists then candidate=full end

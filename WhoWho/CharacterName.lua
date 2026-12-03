@@ -66,6 +66,11 @@ function Name.NormalizeManual(text, allowDraft)
     end
     return result or nil
 end
+-- Typed text only: each part starts with a capital, the rest stays as typed. IsComplete must keep accepting saved lowercase names.
+function Name.NormalizeTyped(text, allowDraft)
+    local name=Name.NormalizeManual(text,allowDraft)
+    return name and (name:gsub("[^ ]+",WhowhoPreview.GuildBlacklistName.UpperFirst))
+end
 -- Longest name guild sync carries, in bytes.
 Name.MAX_BYTES = 160
 -- Typed names a later stage refuses: guild sync takes no "|" and at most MAX_BYTES, Who takes no '"'. Real names have none.

@@ -44,6 +44,25 @@ do
     check(#c.rows()==2,"an empty search lists every group again")
 end
 
+-- Names and places fold Unicode case, not only ASCII: "élise" finds "Élise".
+do
+    local c=world({"Élise Durand","Mira Stone"})
+    c.record(c.people[1],100,"Orgrimmar")
+    c.record(c.people[2],200,"Ébène")
+    c.open()
+    local search=assert(c.find(function(f) return f.kind=="EditBox" end))
+    for _,query in ipairs({"élise","ÉLISE","Élise","dur"}) do
+        search:SetText(query)
+        check(#c.rows()==1 and c.rows()[1].entry.row.name=="Élise Durand","accented name found by "..query)
+    end
+    search:SetText("ébène")
+    check(#c.rows()==1 and c.rows()[1].entry.row.name=="Mira Stone","accented place found by lowercase query")
+    search:SetText("elise")
+    check(#c.rows()==0,"accents stay distinct")
+    search:SetText("")
+    check(#c.rows()==2,"clearing the search lists both again")
+end
+
 -- An empty tab says what it is, not what the first tab says.
 do
     local c=world({"First Person"},{100})

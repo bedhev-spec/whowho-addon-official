@@ -52,11 +52,11 @@ function M.classOf(known)
     return known and known.class and known.class.value
 end
 
--- A group passes when the lowercase query is empty or inside its name or place.
+-- A group passes when the case-folded query is empty or inside its name or place.
 function M.matches(group,query)
     if query=="" then return true end
-    local row=group.row
-    return row.name:lower():find(query,1,true) or (row.zone or L("Unknown")):lower():find(query,1,true)
+    local row,fold=group.row,P.GuildBlacklistName.Key
+    return fold(row.name):find(query,1,true) or fold(row.zone or L("Unknown")):find(query,1,true)
 end
 
 -- Matching groups split into the three tab lists, in group order.

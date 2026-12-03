@@ -394,7 +394,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
     end
 
     search:SetScript("OnTextChanged",function(self)
-        local value=(A.text(self:GetText()) or ""):lower()
+        local value=P.GuildBlacklistName.Key(A.text(self:GetText()) or "")
         self:UpdateHint()
         if value==query then return end
         query=value

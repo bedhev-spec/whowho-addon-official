@@ -68,6 +68,12 @@ tags.MENU_UNIT_PLAYER(nil, {}, {unit="target"})
 tags.MENU_UNIT_PLAYER(nil, {CreateButton=function() error("unavailable") end}, {unit="target"})
 tags.MENU_UNIT_PLAYER(nil, {CreateButton=function() return {} end}, {unit="target"})
 local priorRegion = p.manual.region; p.manual.region = 4; buttons.Friends(); assert(#opened == 2); p.manual.region = priorRegion
+do -- no loaded store or region: the unit menu builds without WhoWho entries and without error
+    local store, region = p.manual.store, p.manual.region
+    local function bare() return {CreateButton=function() error("no entries expected") end} end
+    p.manual.store = nil; assert(pcall(tags.MENU_UNIT_PLAYER, nil, bare(), {unit="target"})); p.manual.store = store
+    p.manual.region = nil; assert(pcall(tags.MENU_UNIT_PLAYER, nil, bare(), {unit="target"})); p.manual.region = region
+end
 p.Shell.OpenPlayerAdd = original
 assert(type(original) == "function")
 buttons = build({unit="target"}); buttons.Friends()
