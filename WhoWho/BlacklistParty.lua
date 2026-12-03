@@ -73,10 +73,13 @@ local function new(limits)
             end
         end
     end
-    -- Drops the pending join of the member now holding this name; a record without a GUID matches by name.
+    -- A GUID-less add drops a slot's join unless its resolved name is readable and another player's.
     function party.forget(name)
         for token,guid in pairs(party.slots) do
-            if party.joins[guid] and reader.samePlayer(token,name,guid) then party.joins[guid]=nil end
+            if party.joins[guid] then
+                local current,currentGuid=reader.playerIdentity(token)
+                if current==nil or current==name or currentGuid~=guid then party.joins[guid]=nil end
+            end
         end
     end
     -- An unshown join alert is claimed again after a loading screen.
