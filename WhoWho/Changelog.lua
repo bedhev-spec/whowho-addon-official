@@ -12,14 +12,14 @@ M.entries={
     {version="1.1.0",sections={
         {kind="improved",
             en={
-                "Player tooltips split long Blacklist reasons over two lines.",
+                "Player tooltips show Blacklist entries with several reasons over two lines.",
                 "The change log separates versions with a line.",
-                "Blacklist rows no longer repeat \"Chat muted\": the mute icon already shows it.",
+                "Personal Blacklist rows no longer repeat \"Chat muted\": the mute icon already shows it.",
             },
             fr={
-                "Les tooltips des joueurs répartissent les longs motifs de liste noire sur deux lignes.",
+                "Les tooltips des joueurs affichent sur deux lignes les entrées de liste noire à plusieurs motifs.",
                 "Les nouveautés séparent les versions par un trait.",
-                "Les lignes de la liste noire n’affichent plus « Messages masqués » : l’icône de masquage l’indique déjà.",
+                "Les lignes de la liste noire personnelle n’affichent plus « Messages masqués » : l’icône de masquage l’indique déjà.",
             }},
         {kind="fixed",
             en={
@@ -31,7 +31,7 @@ M.entries={
                 "If one part of WhoWho fails, the error is reported once and the rest keeps working, including the Guild Blacklist, Who results and target checks.",
                 "Once your settings and lists are loaded, a failing startup step no longer stops the minimap button, automatic checks, achievements or save reminder from starting.",
                 "After an error, the Favorite star, chat mute and Test banner buttons keep working without a /reload.",
-                "In dungeons and raids, right-click menus no longer raise an error after WhoWho's entries were used; they are now \"WhoWho: Add to Friends\" and \"WhoWho: Add to Blacklist\".",
+                "In dungeons and raids, WhoWho's right-click menu entries are no longer in a submenu, which could cause errors in later menus. They are now \"WhoWho: Add to Friends\" and \"WhoWho: Add to Blacklist\".",
                 "An error that keeps happening is no longer raised several times a second, which could make the game offer to turn off every addon.",
             },
             fr={
@@ -43,7 +43,7 @@ M.entries={
                 "Si une partie de WhoWho échoue, l’erreur est signalée une fois et le reste continue de fonctionner, y compris la liste noire de guilde, les résultats Who et les vérifications de cible.",
                 "Une fois vos réglages et vos listes chargés, une étape de démarrage qui échoue n’empêche plus le bouton de la minicarte, les vérifications automatiques, les succès ni le rappel de sauvegarde de démarrer.",
                 "Après une erreur, l’étoile de favori, le masquage des messages et le bouton Tester la bannière fonctionnent toujours sans /reload.",
-                "Dans les donjons et les raids, les menus du clic droit ne provoquent plus d’erreur après l’usage des entrées de WhoWho, désormais « WhoWho : ajouter aux amis » et « WhoWho : ajouter à la liste noire ».",
+                "Dans les donjons et les raids, les entrées de WhoWho du menu du clic droit ne sont plus dans un sous-menu, ce qui pouvait causer des erreurs dans les menus suivants. Elles deviennent « WhoWho : ajouter aux amis » et « WhoWho : ajouter à la liste noire ».",
                 "Une erreur qui se répète n’est plus signalée plusieurs fois par seconde, ce qui pouvait amener le jeu à proposer de désactiver tous les addons.",
             }},
         {kind="misc",
