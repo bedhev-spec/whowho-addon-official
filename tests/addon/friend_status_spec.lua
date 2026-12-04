@@ -305,6 +305,20 @@ do
     check(pe.WhowhoAddressBookDB==book and PA.store==store,"a failing flush leaves the book alone and logout completes")
 end
 
+-- A failing book subscriber is reported on its own; the target check keeps its real result.
+world.target=nil
+local zed=addFriend(A,"Zed North")
+world.target={name="Zed North",guid="guid-z"}
+local reports,failure={},{}
+s.errorHandler=function(err) reports[#reports+1]=err end
+local B=p.BlacklistBanner
+local hook=B.sightingsBookChanged
+B.sightingsBookChanged=function() B.sightingsBookChanged=hook; error(failure) end
+check(A.targetCheck.check(A.store.get(zed))=="Target observed.","a failing book subscriber does not turn the check into unavailable")
+check(#reports==1 and reports[1]==failure,"the failing book subscriber is reported once, with its own error")
+check(item(A,zed).class=="MAGE" and item(A,zed).onlineAt~=nil,"the observation was saved")
+check(A.targetCheck.check(A.store.get(zed))=="Target observed." and #reports==1,"the next check works and reports nothing")
+
 local forbidden=0
 for _,sim in ipairs(sims) do forbidden=forbidden+sim.forbiddenCalls end
 check(forbidden==0,"no forbidden native call")

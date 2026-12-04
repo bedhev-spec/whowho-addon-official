@@ -11,11 +11,23 @@ function Signals.on(name,fn)
     list[#list+1]=fn
 end
 
+-- Hands an error to the client error handler (error frame, BugGrabber), fetched now: addons replace it after load.
+-- Without one the error is raised, so it is never dropped.
+function Signals.report(err)
+    local handler=type(geterrorhandler)=="function" and geterrorhandler()
+    if type(handler)~="function" then error(err,0) end
+    pcall(handler,err)
+end
+
 -- A handler added during an emit waits for the next one; a nested emit runs fully before the outer continues.
+-- A failing handler is reported and does not stop the emitter or the other handlers.
 function Signals.emit(name,...)
     local list=handlers[name]
     if not list then return end
-    for i=1,#list do list[i](...) end
+    for i=1,#list do
+        local ok,err=pcall(list[i],...)
+        if not ok then Signals.report(err) end
+    end
 end
 
 P.Signals=Signals

@@ -46,20 +46,35 @@ do
     check(A.delete(A.store.get(ari.id)),"fixture: a delete succeeds")
     check(n.marks==1,"a delete marks the data changed once")
 
-    -- A failing target propagates like the direct call did; the data was already written.
+    -- A failing target is reported once, as raised; the data was written, the later handler ran and the emitter finished.
     local cara=assert(A.save(nil,"friend","Cara North","",nil))
-    p.Shell.RefreshFriends=function() error("shell down") end
-    local ok,err=pcall(A.publishPlayerEvidence,{source="chat",name=cara.fullName,guid="Player-1-0000003",region=3,class="MAGE",at=100})
-    check(not ok and tostring(err):find("shell down",1,true),"a failing Shell refresh propagates to the emitter")
+    local reports,failure={},{}
+    r.s.errorHandler=function(err) reports[#reports+1]=err end
+    local later=0
+    p.Signals.on("friendsChanged",function() later=later+1 end)
+    p.Shell.RefreshFriends=function() error(failure) end
+    local ok,published=pcall(A.publishPlayerEvidence,{source="chat",name=cara.fullName,guid="Player-1-0000003",region=3,class="MAGE",at=100})
+    check(ok and published==true,"a failing Shell refresh does not break the emitter")
+    check(#reports==1 and reports[1]==failure,"a failing Shell refresh is reported once, with its own error")
+    check(later==1,"a handler after the failing one still runs")
     check(A.store.get(cara.id).lastKnown.class.value=="MAGE","the class evidence was stored before the refresh failed")
+    p.Shell.RefreshFriends=function() n.friends=n.friends+1 end
+    reset()
+    check(A.setFavorite(A.store.get(cara.id),true) and A.store.get(cara.id).favorite==true and n.books>=1 and #reports==1,
+        "the next change is saved and reports nothing")
 
-    -- A failing reminder never breaks a save.
-    p.SaveReminder.mark=function() error("reminder down") end
+    -- A failing reminder never breaks a save; each failed mark is reported once.
+    reports={}
+    p.SaveReminder.mark=function() error("reminder down",0) end
     local dee=A.save(nil,"friend","Dee North","",nil)
     check(dee and A.store.get(dee.id),"a failing SaveReminder.mark does not break the save")
+    check(#reports==1 and reports[1]=="reminder down","the failed mark of a save is reported once")
     check(A.setFavorite(A.store.get(dee.id),true) and A.delete(A.store.get(dee.id)),"nor a favourite change or a delete")
+    check(#reports==3,"each failed mark is reported once")
+    reports={}
     p.SaveReminder=nil
     check(A.save(nil,"friend","Eve North","",nil),"a missing SaveReminder does not break the save")
+    check(#reports==1 and tostring(reports[1]):find("SaveReminder",1,true),"a missing SaveReminder is reported once")
 end
 
 -- Guild Blacklist: guildChanged order and error, guildPeersChanged, userDataChanged.
@@ -79,17 +94,24 @@ do
     check(a.g.remove("Guild Pal",scope)=="removed","fixture: a Guild removal succeeds")
     check(marks==1,"a Guild removal marks the data changed once")
 
+    -- A failing Shell refresh is reported once; the sightings rescan still runs and the add finishes.
     log={}
-    a.p.Shell.RefreshGuildBlacklist=function() log[#log+1]="shell"; error("shell down") end
-    local ok=pcall(a.g.add,"Other Pal",{"spam"},nil,scope)
-    check(not ok and table.concat(log,",")=="shell","an error in the Shell refresh skips the sightings rescan")
+    local reports,failure={},{}
+    a.s.errorHandler=function(err) reports[#reports+1]=err end
+    a.p.Shell.RefreshGuildBlacklist=function() log[#log+1]="shell"; error(failure) end
+    local ok,result=pcall(a.g.add,"Other Pal",{"spam"},nil,scope)
+    check(ok and result=="shared" and table.concat(log,",")=="shell,sightings","a failing Shell refresh does not skip the sightings rescan")
+    check(#reports==1 and reports[1]==failure,"a failing Shell refresh is reported once, with its own error")
 
     log={}
+    reports={}
     a.p.Shell.RefreshGuildBlacklist=function() log[#log+1]="shell" end
-    a.p.SaveReminder.mark=function() error("reminder down") end
+    a.p.SaveReminder.mark=function() error("reminder down",0) end
     check(a.g.add("Third Pal",{"spam"},nil,scope)=="shared" and table.concat(log,",")=="shell,sightings",
         "a failing SaveReminder.mark neither breaks the Guild add nor skips its notifications")
+    check(#reports==1 and reports[1]=="reminder down","the failed mark of a Guild add is reported once")
     check(a.g.remove("Third Pal",scope)=="removed","nor a Guild removal")
+    check(#reports==2,"the failed mark of a Guild removal is reported once")
 
     -- Either target may be missing (before its install, or removed): the other still runs.
     log={}
@@ -187,7 +209,8 @@ do
     S.addButton:Click(); S.editor.controls.formName:SetText("Ornek Val"); S.editor.controls.formSave:Click()
     local id=S.selectedId
     check(#sends==1 and filter,"fixture: adding a Friend starts a Who")
-    local repaints,settled=0,{}
+    local repaints,settled,reports=0,{},{}
+    s.errorHandler=function(err) reports[#reports+1]=err end
     S.RefreshFriends=function() repaints=repaints+1 end
     S.WhoSettled=function(subject,attempt) settled[#settled+1]={subject=subject,attempt=attempt} end
     local attempt=A.targetCheck.attempts[id]
@@ -199,7 +222,7 @@ do
         and settled[1].attempt==attempt and attempt~=nil,
         "a finished Who tells the footer: a bare {id=...} subject and the attempt")
     check(repaints==1,"a finished Who repaints the Friends list")
-    -- Missing or throwing WhoSettled is ignored; a throwing repaint reaches the Who caller.
+    -- A missing WhoSettled is skipped; a failing WhoSettled or repaint is reported once and the Who still ends.
     local function finishWho(name,expectError)
         config.time=config.time+20
         S.addButton:Click(); S.editor.controls.formName:SetText(name); S.editor.controls.formSave:Click()
@@ -218,17 +241,25 @@ do
     repaints=0
     check(finishWho("Mid Name"),"a missing WhoSettled does not break the Who end")
     check(not filter and repaints==1,"a missing WhoSettled does not stop the Who from ending or repainting")
-    local thrown=0
-    S.WhoSettled=function() thrown=thrown+1; error("settled down") end
+    check(#reports==0,"a missing WhoSettled reports nothing")
+    local thrown,failure=0,{}
+    S.WhoSettled=function() thrown=thrown+1; error(failure) end
     repaints=0
-    check(finishWho("Third Name"),"a throwing WhoSettled does not reach the Who caller")
-    check(thrown==1 and not filter and repaints==1,"a throwing WhoSettled is swallowed and the Who still ends and repaints")
+    check(finishWho("Third Name"),"a failing WhoSettled does not reach the Who caller")
+    check(thrown==1 and not filter and repaints==1,"a failing WhoSettled leaves the Who ended and repainted")
+    check(#reports==1 and reports[1]==failure,"a failing WhoSettled is reported once, with its own error")
     S.WhoSettled=nil
-    S.RefreshFriends=function() repaints=repaints+1; error("repaint down") end
+    reports={}
+    local repaintFailure={}
+    S.RefreshFriends=function() repaints=repaints+1; error(repaintFailure) end
     repaints=0
-    local okWho,errWho=finishWho("Fourth Name")
-    check(not okWho and tostring(errWho):find("repaint down",1,true) and repaints==1 and not filter,
-        "a throwing Friends repaint reaches the Who caller after the Who ended")
+    check(finishWho("Fourth Name"),"a failing Friends repaint does not reach the Who caller")
+    -- Two reports: the Friend save before the Who, and the repaint when the Who ends.
+    check(repaints==1 and not filter and #reports==2 and reports[1]==repaintFailure and reports[2]==repaintFailure,
+        "a failing Friends repaint is reported once per emit and the Who still ended")
+    S.RefreshFriends=function() repaints=repaints+1 end
+    repaints=0
+    check(finishWho("Fifth Name") and repaints==1 and not filter and #reports==2,"the next Who ends and repaints without a new report")
     check(s.forbiddenCalls==0,"no guarded native call during the Who scenario")
 end
 

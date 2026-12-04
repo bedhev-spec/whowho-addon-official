@@ -92,10 +92,14 @@ do
     check(shared=="shared" and marks==2,"sharing a Personal entry is a change")
     check(a.g.remove("Guild Pal",scope)=="removed" and marks==3,"a Guild Blacklist removal is a change")
     check(a.g.remove("Guild Pal",scope)~="removed" and marks==3,"removing a missing entry is not a change")
-    -- Without the reminder module the Guild Blacklist still saves.
+    -- Without the reminder module the Guild Blacklist still saves; each missed mark is reported once.
+    local reports={}
+    a.s.errorHandler=function(err) reports[#reports+1]=err end
     a.p.SaveReminder=nil
     check(a.g.add("Other Pal",{"spam"},nil,scope)=="shared" and a.g.remove("Other Pal",scope)=="removed",
         "the Guild Blacklist add and removal succeed without the reminder")
+    check(#reports==2 and tostring(reports[1]):find("SaveReminder",1,true) and tostring(reports[2]):find("SaveReminder",1,true),
+        "the add and the removal each report the missing reminder once")
 end
 
 -- Clock: first reminder 45 min after the first change, then every 45 min while unsaved.
@@ -298,6 +302,8 @@ do
     local r=login{timers=true,env=function(e) e.WhowhoPreview.SaveReminder=nil end}
     r.enter()
     check(r.p.SaveReminder==nil,"fixture: the module is absent during Init")
+    local reports={}
+    r.s.errorHandler=function(err) reports[#reports+1]=err end
     r.change()
     local ari=r.p.manual.records[1]
     check(ari and ari.fullName=="Ari North","a save succeeds without the reminder")
@@ -308,6 +314,10 @@ do
     A.chatMute={available=function() return true end,canMute=function() return true end,muted=function() return false end}
     check(A.setChatMuted(A.store.get(bad.id),false,function() return true end,function() return true end),"a chat mute change succeeds too")
     A.chatMute=realMute
+    -- One report per change: save, favourite, delete, second save, chat mute.
+    local missing=0
+    for _,err in ipairs(reports) do if tostring(err):find("SaveReminder",1,true) then missing=missing+1 end end
+    check(#reports==5 and missing==5,"each change reports the missing reminder once")
     r.p.Toggle()
     r.p.Shell.nav.settings:Click()
     r.p.Shell.settingsTabs.general:Click()

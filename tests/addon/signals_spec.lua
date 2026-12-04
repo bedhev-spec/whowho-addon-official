@@ -7,7 +7,7 @@ local function check(cond,msg)
     if not cond then print("FAIL "..msg); os.exit(1) end
 end
 
-local p=H.fresh(root)
+local p,h,e=H.fresh(root)
 local S=p.Signals
 check(type(S)=="table" and type(S.on)=="function" and type(S.emit)=="function","module exports on and emit")
 
@@ -41,15 +41,60 @@ S.on("self",function(n) log[#log+1]=n; if n<2 then S.emit("self",n+1) end end)
 S.emit("self",0)
 check(table.concat(log,",")=="0,1,2","nested emit of the same name completes")
 
+-- A failing handler is reported to the client error handler; the emitter and the other handlers carry on.
 log={}
-S.on("boom",function() log[#log+1]="before"; error("handler failed") end)
+local reports={}
+h.errorHandler=function(err) reports[#reports+1]=err end
+local failure={}
+S.on("boom",function() log[#log+1]="before"; error(failure) end)
 S.on("boom",function() log[#log+1]="after" end)
 local ok,err=pcall(S.emit,"boom")
-check(not ok and tostring(err):find("handler failed",1,true),"handler error propagates to the emitter")
-check(table.concat(log," ")=="before","later handlers of a failed emit do not run")
+check(ok and err==nil,"emit returns normally when a handler fails")
+check(#reports==1 and reports[1]==failure,"a failing handler is reported once, with its own error")
+check(table.concat(log," ")=="before after","later handlers of a failed emit still run, in order")
 log={}
 S.emit("order","z")
-check(log[1]=="a:z" and log[2]=="b:z","other signals still work after an error")
+check(log[1]=="a:z" and log[2]=="b:z" and #reports==1,"other signals still work after an error")
+S.emit("boom")
+check(#reports==2 and table.concat(log," ")=="a:z b:z before after","the same handler is reported again on the next emit")
+log,reports={},{}
+S.on("text",function() error("plain message",0) end)
+S.emit("text")
+check(#reports==1 and reports[1]=="plain message","a string error keeps its message")
+log={}
+S.on("nested-fail",function() log[#log+1]="inner" ; error(failure) end)
+S.on("outer-ok",function() log[#log+1]="o1"; S.emit("nested-fail"); log[#log+1]="o1-end" end)
+S.on("outer-ok",function() log[#log+1]="o2" end)
+reports={}
+S.emit("outer-ok")
+check(table.concat(log," ")=="o1 inner o1-end o2" and #reports==1 and reports[1]==failure,
+    "a failing nested handler is reported once and neither emit stops")
+
+-- The error handler is looked up when the error is reported, never kept from an earlier one.
+local first,second={},{}
+h.errorHandler=function(err) first[#first+1]=err end
+S.emit("boom")
+h.errorHandler=function(err) second[#second+1]=err end
+S.emit("boom")
+check(#first==1 and #second==1,"each report goes to the error handler installed at that moment")
+-- A broken error handler cannot stop the other handlers.
+log={}
+h.errorHandler=function() error("handler of errors failed") end
+check(pcall(S.emit,"boom") and table.concat(log," ")=="before after","a failing error handler does not stop the emit")
+
+-- Without an error handler the error reaches the emitter: it is never dropped.
+h.errorHandler=function(err) reports[#reports+1]=err end
+e.geterrorhandler=nil
+log,reports={},{}
+ok,err=pcall(S.emit,"boom")
+check(not ok and err==failure and #reports==0,"without an error handler the original error reaches the emitter")
+e.geterrorhandler=function() return nil end
+ok,err=pcall(S.emit,"text")
+check(not ok and err=="plain message","an error handler lookup returning nothing is treated as missing")
+e.geterrorhandler=function() return h.errorHandler end
+reports={}
+S.report(failure)
+check(#reports==1 and reports[1]==failure,"report passes the error to the handler as it is")
 
 log={}
 local twice=function() log[#log+1]="twice" end

@@ -759,6 +759,39 @@ do
 end
 
 do
+    -- A repaint behind a scan signal is reported once and never reaches the event; the scan finishes and later scans alert.
+    local sites={
+        {"Shell.RefreshBlacklistLastSeen",function(p) return p.Shell,"RefreshBlacklistLastSeen" end},
+    }
+    for _,site in ipairs(sites) do
+        local p,s,e,A=fresh()
+        local sounds=0
+        e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+        local reports,failure={},{}
+        s.errorHandler=function(err) reports[#reports+1]=err end
+        local sample=T.upvalue(p.BlacklistBanner.sightingsGuildChanged,"sample")
+        local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
+        local owner,key=site[2](p)
+        local real,thrown=owner[key],false
+        owner[key]=function(...)
+            if not thrown then thrown=true; error(failure) end
+            return real(...)
+        end
+        local ok=pcall(s.set,s,"target",alpha.fullName,alpha.guid,true)
+        check(thrown and ok and #reports==1 and reports[1]==failure,site[1].." failure is reported once and does not reach the event")
+        check(T.upvalue(sample,"scanning")==false and A.encounterLedger.latestBlacklistObservation(alpha),site[1].." failure leaves the scan finished")
+        s:set("target",nil,nil,true)
+        for _=1,40 do s:tick(1) end
+        local before=sounds
+        s:set("target",beta.fullName,beta.guid,true)
+        local live=e.WhowhoBlacklistLiveBanner
+        check(shown(live) and live.character:GetText()=="Beta Two" and sounds==before+1 and #reports==1
+            and A.encounterLedger.latestBlacklistObservation(beta),
+            site[1].." failure leaves a later scan alerting, sounding and recording")
+    end
+end
+
+do
     -- A persistent throw must not repeat every frame: updates retry once per poll, events still scan at once.
     -- Measured over 10 s: 26-37 errors with one poll of wait, at most 19 with two, 52+ with half a poll.
     local sites={

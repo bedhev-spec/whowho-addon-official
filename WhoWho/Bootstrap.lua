@@ -27,9 +27,12 @@ end)
 P.Signals.on("friendsChanged",function() P.Shell.RefreshFriends() end)
 P.Signals.on("blacklistMetadataChanged",function() P.Shell.RefreshBlacklistMetadata() end)
 P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshBlacklistLastSeen() end)
--- WhoSettled exists only once the detail pane is built; a missing or failing one is ignored.
-P.Signals.on("whoSettled",function(id,attempt) pcall(P.Shell.WhoSettled,{id=id},attempt) end)
--- Shell first, then the sightings scan: an error in the first skips the second.
+-- WhoSettled exists only once the detail pane is built; a failing one is reported by the signal.
+P.Signals.on("whoSettled",function(id,attempt)
+    local settled=P.Shell.WhoSettled
+    if settled then settled({id=id},attempt) end
+end)
+-- Shell first, then the sightings scan: a failing refresh is reported and the scan still runs.
 P.Signals.on("guildChanged",function()
     local refresh=P.Shell.RefreshGuildBlacklist
     if refresh then refresh() end
@@ -42,7 +45,7 @@ P.Signals.on("guildPeersChanged",function(token)
     local refresh=P.Shell.RefreshGuildPeers
     if refresh then refresh(token) end
 end)
--- Emitters wrap this in pcall: a save must not fail because the reminder does.
+-- A failing reminder is reported by the signal; the save that emitted it carries on.
 P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
 P.AutomaticChecks.install({register=register,unregister=unregister,held=function(event) return inviteEvents[event] end})
 P.RelogCycle.install({register=register,unregister=unregister,whoEnteringWorld=function() return whoEnteringWorld end})

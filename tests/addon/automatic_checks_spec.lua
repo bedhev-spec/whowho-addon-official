@@ -203,16 +203,20 @@ do
     check(n.A.setAutomaticTarget(true),"the store back: the enable works")
 end
 
--- An error in a hook reaches the caller and skips what follows it, but the change stays and the setting is released:
--- it can be turned off and on again. A set made while the failing hook runs is still refused.
+-- A sightings hook runs behind a signal: its error is reported (once, as raised), not raised, so the setter finishes its work.
+-- A step the setter calls itself (seed, cancel) that fails reaches the caller and skips what follows it; the change stays and
+-- the setting is released: it can be turned off and on again. A set made while the failing step runs is still refused.
 do
     local x=world()
+    local reports={}
+    x.s.errorHandler=function(err) reports[#reports+1]=err end
     x.on["sightings true"]=function() error("hook-sightings",0) end
-    local ok,err=pcall(x.A.setAutomaticNameplates,true)
-    check(ok==false and err=="hook-sightings","a sightings hook error reaches the caller unchanged")
-    check(take(x)=="R:NAME_PLATE_UNIT_ADDED;R:NAME_PLATE_UNIT_REMOVED;sightings true","the error skips the seed and the Friends refresh")
+    local ok,res,err=pcall(x.A.setAutomaticNameplates,true)
+    check(ok and res==true,"a sightings hook error does not reach the caller")
+    check(#reports==1 and reports[1]=="hook-sightings","a sightings hook error is reported once, unchanged")
+    check(take(x)=="R:NAME_PLATE_UNIT_ADDED;R:NAME_PLATE_UNIT_REMOVED;sightings true;seed;RefreshFriends","the seed and the Friends refresh still run")
     check(state(x,"Nameplates")=="true/1" and x.p.db.automaticNameplates==true and registered(x)=="NAME_PLATE_UNIT_ADDED,NAME_PLATE_UNIT_REMOVED",
-        "the setting is already enabled and stored when the hook fails")
+        "the setting is enabled and stored")
     x.on["sightings true"]=nil
     check(x.A.setAutomaticNameplates(false) and state(x,"Nameplates")=="false/2" and x.p.db.automaticNameplates==false and registered(x)=="",
         "the setting can be turned off after the error")
