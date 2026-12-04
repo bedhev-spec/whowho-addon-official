@@ -28,8 +28,8 @@ local function stopRelog()
     unregister("PLAYER_REGEN_ENABLED")
     for event in pairs(relogEvents) do unregister(event) end
 end
--- Services emit these signals; every target is looked up at call time because specs and the client replace fields later.
--- Guards match what each emitter did before: the sightings hooks exist only after their install.
+-- Services emit these signals. Targets are looked up at call time: specs and the client replace these fields after load.
+-- The sightings hooks exist only after their install, so they are guarded.
 P.Signals.on("bookChanged",function()
     local hook=P.BlacklistBanner.sightingsBookChanged
     if hook then hook() end
