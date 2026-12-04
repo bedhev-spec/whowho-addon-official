@@ -169,5 +169,23 @@ do
     S.deleteCancel:Click()
 end
 
+-- A press while the scrim or the hovered filter menu blocks the pointer opens nothing; unblocked, the row opens its dialog.
+do
+    fill()
+    p.db.skipDeleteConfirmation=false
+    local row=S.rows[1]
+    S.scrim:Show()
+    row.deleteButton:Click()
+    check(not S.deleteDialog:IsShown() and S.deleteTarget==nil and #p.manual.records==5,"a press under the scrim opens no dialog")
+    S.scrim:Hide()
+    S.filterMenu:Show(); S.filterMenu.pointerOver=true
+    row.deleteButton:Click()
+    check(not S.deleteDialog:IsShown() and S.deleteTarget==nil and #p.manual.records==5,"a press over the hovered filter menu opens no dialog")
+    S.filterMenu.pointerOver=false; S.filterMenu:Hide()
+    row.deleteButton:Click()
+    check(S.deleteDialog:IsShown() and S.deleteTarget.fullName=="Alpha Stone" and #p.manual.records==5,"unblocked, the row opens its dialog")
+    S.deleteCancel:Click()
+end
+
 check(s.forbiddenCalls==0,"no forbidden native call")
 print(("RESULT roster-delete %d passed; simulated, no client capability established"):format(count))
