@@ -34,11 +34,13 @@ function B.Create(w,list,rosterPointerBlocked,watchMidnight,friendsChangedWhileH
         end
         P.Tooltip(S.refreshButton,tip)
         local elapsed=0
+        -- A throw in UpdateBatchRefresh leaves this script armed and repeats every 0.25 s: it backs off.
+        local refreshButtonState=P.Signals.guard(function() S.UpdateBatchRefresh() end)
         local function tick(_,delta)
             elapsed=elapsed+delta
             if elapsed>=0.25 then
                 elapsed=0
-                S.UpdateBatchRefresh()
+                refreshButtonState()
             end
         end
         function S.UpdateBatchRefresh()

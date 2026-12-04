@@ -271,6 +271,8 @@ local function failedBoot(throwAt,retry)
         throwAt..": a setting changed after the retry reaches the saved variable")
     return kept
 end
+failedBoot("SavedSettings.restore","event")
+failedBoot("SavedSettings.restore","toggle")
 failedBoot("SetInterfaceColor","event")
 failedBoot("SetInterfaceColor","toggle")
 failedBoot("InitLanguage","event")
@@ -333,14 +335,19 @@ do
     check(q.initialized and q.db==e.WhowhoPreviewDB and q.db.bannerOpacity==60,"a boot that re-enters P.Init keeps P.db as the saved variable")
 end
 
--- A throw after the boot is marked done still leaves P.db as the saved variable, so the session's changes are saved.
+-- A throw after the boot is marked done is reported and the boot finishes, so P.db is the saved variable and the session's changes are saved.
 do
     local q,s,e=H.fresh(root,copy(kept),nil,{region=3,time=100})
+    local reports={}
+    s.errorHandler=function(err) reports[#reports+1]=err end
     q.BlacklistBanner.installSightings=function() error("boom") end
-    check(not pcall(s.event,s,"ADDON_LOADED","WhoWho"),"a throwing install after the commit point fails the boot")
+    check(pcall(s.event,s,"ADDON_LOADED","WhoWho"),"a throwing install after the commit point does not fail the boot")
+    check(#reports==1 and tostring(reports[1]):find("boom",1,true),"a throwing install after the commit point is reported once")
     check(q.initialized==true and q.db==e.WhowhoPreviewDB and q.db.bannerOpacity==60,"a throwing install after boot keeps P.db saved")
+    check(q.Launcher.button~=nil and e.WhowhoAchievementDB~=nil,"the steps after a throwing install still ran")
     q.manual.alertSound.setVolume(55)
     check(e.WhowhoPreviewDB.alertSoundVolume==55,"a setting changed after a throwing install reaches the saved variable")
+    check(pcall(q.Toggle) and q.Shell.window:IsShown(),"the window opens after a throwing install")
 end
 
 print(("RESULT saved settings %d checks passed"):format(count))

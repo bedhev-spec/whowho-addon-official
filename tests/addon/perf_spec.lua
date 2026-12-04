@@ -284,7 +284,7 @@ do
     local _,s,e=fresh()
     e.IsInRaid=function() return false end
     e.GetNumSubgroupMembers=function() return 0 end
-    local scan=upvalue(upvalue(s.observer:GetScript("OnEvent"),"sample"),"scan")
+    local scan=upvalue(upvalue(upvalue(s.observer:GetScript("OnEvent"),"sample"),"sampleHeld"),"scan")
     local party=upvalue(scan,"party")
     local function owns() return true end
     party.track(100,owns)
