@@ -67,7 +67,6 @@ function P.CreateRosterFilters(list,S)
     S.blacklistFilterTitle=P.Label(S.filterMenu,L("Class"),"action",C.muted)
     S.blacklistFilterTitle:SetPoint("TOPLEFT",20,-14); S.blacklistFilterTitle:SetJustifyH("LEFT")
     S.filterMenu:EnableMouse(true); S.filterMenu:EnableMouseWheel(true)
-    S.filterMenu:SetPropagateMouseClicks(false); S.filterMenu:SetPropagateMouseMotion(false)
     S.filterMenu:SetScript("OnMouseWheel",function() end)
     S.filterMenu:SetScript("OnShow",function()
         if S.facetLinks then S.ArrangeFilterChoices() end

@@ -82,12 +82,12 @@ end
 
 local function repaint()
     A.refresh()
-    P.Shell.RefreshFriends()
+    P.Signals.emit("friendsChanged")
 end
 
 -- Tells the footer its held Who text is done; attempt is nil when the entry is gone.
 local function settled(id, attempt)
-    pcall(P.Shell.WhoSettled, {id=id}, attempt)
+    P.Signals.emit("whoSettled", id, attempt)
 end
 
 local function ownsSubject(work)
@@ -130,7 +130,7 @@ local function finishBlacklist(work, message, accept)
         if work.interrupted then message = "Who check yielded to another search." end
     end
     A.refresh()
-    P.Shell.RefreshBlacklistMetadata()
+    P.Signals.emit("blacklistMetadataChanged")
     if ownsSubject(work) then work.notify(subject, message) end
 end
 

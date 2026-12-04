@@ -9,7 +9,7 @@ local bannerCooldown=30
 local newEntryCooldown=90
 local rosterSettleTime=1
 -- One table: installSightings functions are close to the Lua 5.1 limit of 60 upvalues.
-local limits={absenceGrace=5,pollInterval=.25,pendingLifetime=12,pendingLimit=8,blockedLimit=48}
+local limits={absenceGrace=5,pollInterval=.25,pendingLifetime=12,pendingLimit=8,blockedLimit=48,failWaitMax=30}
 
 local R=P.BlacklistSightingRead
 local allowsLiveBanner,savedSighting,same,readSighting,settleSample,readGroupContext,hasBlacklist,platesWanted=R.allowsLiveBanner,R.savedSighting,R.same,R.readSighting,R.settleSample,R.readGroupContext,R.hasBlacklist,R.platesWanted
@@ -35,7 +35,7 @@ function B.installSightings()
     local sampledOwner=setmetatable({}, {__mode="v"})
     local queue, cooldowns={},{}
     local visible, shownAt
-    local clock, nextPoll=0,0
+    local clock, nextPoll, failedUntil, failures=0,0,0,0
     local origin
     local function advance(elapsed)
         local now=read(GetTime)
@@ -724,16 +724,8 @@ function B.installSightings()
         if joinOpenBanner(run) then return end
         return showQueued(run)
     end
-    local function sample(resume, rosterChanged, groupToPaint, paintElapsed)
-        resumeTest=false
-        revision=revision+1
-        if rosterChanged then party.due=true end
-        if scanning then
-            if rosterChanged then rosterRetryUntil=clock+rosterSettleTime end
-            pending=true
-            refreshUpdates()
-            return
-        end
+    -- One scan: sets and clears the scanner flag itself; sample clears it only if this throws.
+    local function sampleHeld(resume, rosterChanged, groupToPaint, paintElapsed)
         local retried=metadataRetry
         scanning,pending,metadataRetry=true,false,false
         retry.pass,retry.blocked=retry.pass+1,false
@@ -781,13 +773,37 @@ function B.installSightings()
         if #queue>0 and not visible and not clockAvailable and not B.testShown() then pending=true end
         nextPoll=clock+limits.pollInterval
         refreshUpdates()
-        if settled and settled~=store then P.Shell.RefreshBlacklistMetadata() end
-        if ledger.revision()~=ledgerRevision then P.Shell.RefreshBlacklistLastSeen() end
+        if settled and settled~=store then P.Signals.emit("blacklistMetadataChanged") end
+        if ledger.revision()~=ledgerRevision then P.Signals.emit("blacklistLastSeenChanged") end
     end
-    update=function(_,elapsed)
-        if not world or not updating then return end
-        advance(elapsed)
-        inUpdate=true
+    local function sample(resume, rosterChanged, groupToPaint, paintElapsed)
+        revision=revision+1
+        if rosterChanged then party.due=true end
+        -- From the second failure in a row, events wait out the back-off too: each one would raise at once.
+        -- An idle scanner has no update frames, so read the clock first.
+        if failures>1 then advance() end
+        if scanning or failures>1 and clock<failedUntil then
+            if rosterChanged then rosterRetryUntil=clock+rosterSettleTime end
+            pending=true
+            refreshUpdates()
+            return
+        end
+        -- Only a scan that runs spends the Test banner resume: a gated event leaves it for the scan that follows.
+        resumeTest=false
+        -- A throw must not hold the scanner until reload: release it, then re-raise.
+        -- A failed scan skipped nextPoll, so update waits before it scans again; the wait doubles per failure in a row up to failWaitMax,
+        -- so a persistent error stays near 120 reports an hour (the client escalates at 1000).
+        -- It also lost the one-shot it consumed: request one more scan, once until a scan succeeds.
+        local ok,err=pcall(sampleHeld,resume,rosterChanged,groupToPaint,paintElapsed)
+        if not ok then
+            failures=failures+1
+            scanning,failedUntil=false,clock+math.min(limits.pollInterval*2^(failures-1),limits.failWaitMax)
+            if not retry.failRetried then retry.failRetried,pending=true,true; refreshUpdates() end
+            error(err,0)
+        end
+        retry.failRetried,failures=false,0
+    end
+    local function updateFrame(elapsed)
         for i=#queue,1,-1 do
             local entry=queue[i]
             if clock-entry.at>limits.pendingLifetime then discard(i) end
@@ -819,7 +835,8 @@ function B.installSightings()
         end
         if pending or rearmDue or expired or groupToPaint or rosterDue or retryDue
             or ((retry.blocked or visible or previous.mouseover or trackingPlate()) and clock>=nextPoll) then
-            sample(resumeTest,nil,groupToPaint,elapsed)
+            -- The one-shot ticks above (retry, rearm, roster settle, banner expiry) are spent: a gated scan stays pending until the wait ends.
+            if clock<failedUntil then pending=true else sample(resumeTest,nil,groupToPaint,elapsed) end
         end
         expireEpisodes()
         refreshNavigation()
@@ -830,7 +847,17 @@ function B.installSightings()
                 B.advanceLive(elapsed,visible.count~=count)
             end
         end
+    end
+    -- A throw outside sample() (expiry, navigation, fade) repeats every frame: the guard backs the frame work off.
+    local guardedFrame=P.Signals.guard(updateFrame)
+    update=function(_,elapsed)
+        if not world or not updating then return end
+        advance(elapsed)
+        inUpdate=true
+        local ok,err=pcall(guardedFrame,elapsed)
         inUpdate=false
+        -- A throw must not leave inUpdate set until a later frame: release it, then re-raise.
+        if not ok then error(err,0) end
         refreshUpdates()
     end
     function B.sightingsTestChanged()
@@ -873,6 +900,15 @@ function B.installSightings()
         readSkippedPlates()
         sample()
     end
+    -- Stand-ins while those handlers back off: keep the trigger and ask for a scan, which has its own back-off.
+    function B.sightingsBookSkipped()
+        if world then sample() end
+    end
+    function B.sightingsGuildSkipped()
+        if not world then return end
+        guildDirty=true
+        sample()
+    end
     function B.sightingsNameplatesChanged(enabled)
         enabled=enabled==true
         if nameplates.enabled==enabled then return end
@@ -884,6 +920,13 @@ function B.installSightings()
             clearPlates()
             if world and hadPlates then sample() end
         end
+    end
+    -- Re-reads every plate after plate events were skipped: removed plates drop, present ones are read again.
+    function B.sightingsPlatesResync()
+        if not world or not nameplates.enabled then return end
+        local hadPlates=next(plates)
+        clearPlates()
+        if seedPlates() or next(retry.plates) or hadPlates then sample() end
     end
     function B.sightingsNameplateEvent(event,token)
         if not world or not nameplates.enabled or not reader.nameplateToken(token)
@@ -901,6 +944,29 @@ function B.installSightings()
         end
         if matched or prior or old and old.record or retry.plates[token] and not retry.watching then sample()
         elseif retry.plates[token] then refreshUpdates() end
+    end
+    -- Target, mouseover, roster and zone events: a throw before the scan repeats per event, so they back off.
+    -- A skipped event still gets its scan, which has its own back-off. The world-entry branches stay unguarded.
+    local zoneSeed=false
+    local guardedWorldEvent=P.Signals.guardEach(function(event)
+        -- A zone event skipped during a wait seeds the plates on the next run, inside the guard.
+        if zoneSeed or event=="ZONE_CHANGED_NEW_AREA" then seedPlates(); zoneSeed=false end
+        -- The event dropped the mouseover retry, so the update state still has to follow.
+        if event=="UPDATE_MOUSEOVER_UNIT" and retry.idleHover() then refreshUpdates(); return end
+        sample(nil,event=="GROUP_ROSTER_UPDATE")
+    end,function(event)
+        if event=="ZONE_CHANGED_NEW_AREA" then zoneSeed=true end
+        sample(nil,event=="GROUP_ROSTER_UPDATE")
+    end)
+    -- Cheap resets cannot throw, so they run for every event, skipped or not.
+    local function onWorldEvent(event)
+        for _,episode in pairs(episodes) do
+            if episode.blocks then episode.blocks=math.min(episode.blocks,limits.blockedLimit-1) end
+        end
+        -- Another unit took the token, so its waits start again.
+        if event=="PLAYER_TARGET_CHANGED" then requested.target,retry.units.target=true,nil end
+        if event=="UPDATE_MOUSEOVER_UNIT" then requested.mouseover,retry.units.mouseover=true,nil end
+        guardedWorldEvent(event)
     end
     observer:SetScript("OnEvent",function(_,event)
         if event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_LOGOUT" then
@@ -929,16 +995,7 @@ function B.installSightings()
             seedPlates()
             sample(nil,roster)
         elseif world then
-            for _,episode in pairs(episodes) do
-                if episode.blocks then episode.blocks=math.min(episode.blocks,limits.blockedLimit-1) end
-            end
-            -- Another unit took the token, so its waits start again.
-            if event=="PLAYER_TARGET_CHANGED" then requested.target,retry.units.target=true,nil end
-            if event=="UPDATE_MOUSEOVER_UNIT" then requested.mouseover,retry.units.mouseover=true,nil end
-            if event=="ZONE_CHANGED_NEW_AREA" then seedPlates() end
-            -- The event dropped the mouseover retry, so the update state still has to follow.
-            if event=="UPDATE_MOUSEOVER_UNIT" and retry.idleHover() then refreshUpdates(); return end
-            sample(nil,event=="GROUP_ROSTER_UPDATE")
+            onWorldEvent(event)
         end
     end)
 end

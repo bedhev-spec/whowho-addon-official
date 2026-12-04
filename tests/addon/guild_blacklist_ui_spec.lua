@@ -866,6 +866,30 @@ local function checkGuildHeader(p,pane)
     assert(top(search)+search:GetHeight()<top(row))
 end
 
+-- A press on any guild row while a guild delete opens does nothing; afterwards the delete works.
+do
+    local _,s,_,S,state=fresh()
+    state.entries={{name="Alpha Stone"},{name="Bravo Stone"}}
+    S.nav.guildBlacklist:Click(); S.RefreshGuildBlacklist()
+    local held,pulls,after
+    state.onSync=function()
+        state.onSync=nil
+        held,pulls=S.deleteTarget,state.pulls
+        S.scrim:Hide() -- only the busy flag may refuse the presses
+        S.rows[2].deleteButton:Click()
+        S.rows[1].deleteButton:Click()
+        after=S.deleteTarget
+    end
+    S.rows[1].deleteButton:Click()
+    assert(held and held.name=="Alpha Stone" and after==held and state.pulls==pulls,"presses during the open change no target and request no sync")
+    assert(S.deleteDialog:IsShown() and S.deleteTarget==held)
+    S.deleteConfirm:Click()
+    assert(#state.removes==1 and state.removes[1].name=="Alpha Stone" and #state.entries==1,"afterwards the delete works")
+    S.rows[1].deleteButton:Click()
+    assert(S.deleteDialog:IsShown() and S.deleteTarget.name=="Bravo Stone","and the next press opens its dialog")
+    assert(s.forbiddenCalls==0)
+end
+
 for _,locale in ipairs({"enUS","frFR"}) do
     for _,viewport in ipairs({{1360,832},{484,744}}) do
         local p,s,e,S,state=fresh(nil,viewport,locale)
@@ -1127,6 +1151,22 @@ do
     delete:Click()
     assert(S.deleteDialog:IsShown(),"a rebuilt record for the same entry keeps the press")
 
+    -- A guild read that rebinds the row after the press began must not open the dialog for the entry it left.
+    reset()
+    local reads=p.GuildBlacklist.context
+    p.GuildBlacklist.context=function()
+        p.GuildBlacklist.context=reads
+        table.insert(state.entries,1,{name="Aaron Stone"})
+        S.RefreshGuildBlacklist()
+        return reads()
+    end
+    delete:Click()
+    assert(row.record.fullName=="Aaron Stone" and not S.deleteDialog:IsShown() and S.deleteTarget==nil,"a row rebound by the guild read opens no dialog")
+    delete:Click()
+    assert(S.deleteDialog:IsShown() and S.deleteTarget.name=="Aaron Stone","the next press targets the entry the row shows")
+    S.deleteConfirm:Click()
+    assert(state.removes[1].name=="Aaron Stone" and not S.deleteDialog:IsShown(),"and its confirm deletes that entry")
+
     reset()
     state.onSync=function()
         table.insert(state.entries,1,{name="Aaron Stone"})
@@ -1242,6 +1282,22 @@ do
         assert(S.deleteDialog:IsShown() and S.deleteTarget,"guild changes leave other delete dialogs open")
         S.deleteCancel:Click()
     end
+    assert(s.forbiddenCalls==0)
+end
+
+-- A sync request that throws while the dialog opens re-raises, and the next guild delete still works.
+do
+    local p,s,_,S,state=fresh()
+    state.entries={{name="Alpha Stone"},{name="Bravo Stone"}}
+    S.nav.guildBlacklist:Click(); S.RefreshGuildBlacklist()
+    state.onSync=function() state.onSync=nil; error("sync threw") end
+    local ok,err=pcall(S.rows[1].deleteButton.Click,S.rows[1].deleteButton)
+    assert(not ok and tostring(err):find("sync threw",1,true),"the sync error is not swallowed")
+    S.deleteCancel:Click()
+    S.rows[1].deleteButton:Click()
+    assert(S.deleteDialog:IsShown() and S.deleteConfirm:IsEnabled(),"after a failed press the row opens its dialog")
+    S.deleteConfirm:Click()
+    assert(#state.removes==1 and #state.entries==1 and state.removes[1].name=="Alpha Stone","and its confirm deletes the guild entry")
     assert(s.forbiddenCalls==0)
 end
 
