@@ -114,7 +114,7 @@ do
     local p,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
     local saved=assert(A.save(nil,"blacklist","Saved Person","",nil,{"other"}))
     s:set("target","Other Person","other",true)
-    local sample=upvalue(s.observer:GetScript("OnEvent"),"sample")
+    local sample=upvalue(upvalue(s.observer:GetScript("OnEvent"),"sample"),"sampleHeld")
     local owner=upvalue(sample,"sampledOwner")
     local original=A.store
     check(owner.store==original and upvalue(sample,"sampled").target==false

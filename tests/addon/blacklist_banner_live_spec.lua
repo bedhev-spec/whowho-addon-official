@@ -722,4 +722,40 @@ do
     check(B.testShown() and calls==2,"a throwing stage hook leaves the Test banner shown and the next hook called")
 end
 
+do
+    -- A throw inside a scan must reach the caller, release the scanner, and leave later scans alerting.
+    local sites={
+        {"bannerLookup",function(p) return p.GuildBlacklist,"bannerLookup" end},
+        {"ledger.revision",function(_,A) return A.encounterLedger,"revision" end},
+        {"ledger.start",function(_,A) return A.encounterLedger,"start" end},
+        {"showLive",function(p) return p.BlacklistBanner,"showLive" end},
+        {"saveBlacklistObservations",function(_,A) return A,"saveBlacklistObservations" end},
+        {"testShown",function(p) return p.BlacklistBanner,"testShown" end},
+    }
+    for _,site in ipairs(sites) do
+        local p,s,e,A=fresh()
+        local sounds=0
+        e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+        local sample=T.upvalue(p.BlacklistBanner.sightingsGuildChanged,"sample")
+        local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
+        local owner,key=site[2](p,A)
+        local real,thrown=owner[key],false
+        owner[key]=function(...)
+            if not thrown then thrown=true; error("scan throw",0) end
+            return real(...)
+        end
+        local ok,err=pcall(s.set,s,"target",alpha.fullName,alpha.guid,true)
+        check(thrown and not ok and err=="scan throw",site[1].." failure reaches the event with its own message")
+        check(T.upvalue(sample,"scanning")==false,site[1].." failure releases the scanner")
+        s:set("target",nil,nil,true)
+        for _=1,40 do s:tick(1) end
+        local before=sounds
+        s:set("target",beta.fullName,beta.guid,true)
+        local live=e.WhowhoBlacklistLiveBanner
+        check(shown(live) and live.character:GetText()=="Beta Two" and sounds==before+1
+            and A.encounterLedger.latestBlacklistObservation(beta),
+            site[1].." failure leaves a later scan alerting, sounding and recording")
+    end
+end
+
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")

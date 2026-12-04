@@ -724,16 +724,8 @@ function B.installSightings()
         if joinOpenBanner(run) then return end
         return showQueued(run)
     end
-    local function sample(resume, rosterChanged, groupToPaint, paintElapsed)
-        resumeTest=false
-        revision=revision+1
-        if rosterChanged then party.due=true end
-        if scanning then
-            if rosterChanged then rosterRetryUntil=clock+rosterSettleTime end
-            pending=true
-            refreshUpdates()
-            return
-        end
+    -- Runs with the scanner held; sample releases it.
+    local function sampleHeld(resume, rosterChanged, groupToPaint, paintElapsed)
         local retried=metadataRetry
         scanning,pending,metadataRetry=true,false,false
         retry.pass,retry.blocked=retry.pass+1,false
@@ -783,6 +775,20 @@ function B.installSightings()
         refreshUpdates()
         if settled and settled~=store then P.Signals.emit("blacklistMetadataChanged") end
         if ledger.revision()~=ledgerRevision then P.Signals.emit("blacklistLastSeenChanged") end
+    end
+    local function sample(resume, rosterChanged, groupToPaint, paintElapsed)
+        resumeTest=false
+        revision=revision+1
+        if rosterChanged then party.due=true end
+        if scanning then
+            if rosterChanged then rosterRetryUntil=clock+rosterSettleTime end
+            pending=true
+            refreshUpdates()
+            return
+        end
+        -- A throw must not hold the scanner until reload: release it, then re-raise.
+        local ok,err=pcall(sampleHeld,resume,rosterChanged,groupToPaint,paintElapsed)
+        if not ok then scanning=false; error(err,0) end
     end
     update=function(_,elapsed)
         if not world or not updating then return end
