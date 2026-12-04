@@ -1237,10 +1237,13 @@ local function receiveEntries(current, token, payload)
     if current.followupAt then schedule(current) end
 end
 
+local skippedPeer=false
 local function receive(prefix, message, channel, sender)
     if not readable(prefix) or prefix ~= PREFIX or not readable(channel) or channel ~= CHANNEL or not readable(message)
         or type(message) ~= "string" or #message > MAX_PACKET or not readable(sender) or type(sender) ~= "string"
         or sender == "" or #sender > 256 or sender:find("\000",1,true) then return end
+    -- A peer message skipped during a wait may have been an answer: ask again, once, inside the guard.
+    if skippedPeer then G.requestSync(); skippedPeer=false end
     local command, key, payload=message:match("^([HQEDAX])|([^|]+)|(.+)$")
     if not command then return end
     local current, _, changed=currentState()
@@ -1263,7 +1266,9 @@ local function receive(prefix, message, channel, sender)
 end
 
 -- Guild peers' messages: a throw repeats per message, so only this branch backs off (the world events keep state).
-local guardedReceive=P.Signals.guard(receive)
+local guardedReceive=P.Signals.guard(receive,function(prefix)
+    if readable(prefix) and prefix == PREFIX then skippedPeer=true end
+end)
 
 local function confirmMembership(ticket, requireNewScope)
     if settling ~= ticket or ticket.awaitingVerification then return end

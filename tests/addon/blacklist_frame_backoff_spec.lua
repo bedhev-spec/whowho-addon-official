@@ -126,7 +126,7 @@ do
     w.armed.hover=true
     local seeds=0
     local onEvent=w.s.observer:GetScript("OnEvent")
-    local real=upvalue(upvalue(upvalue(onEvent,"onWorldEvent"),"fn"),"seedPlates")
+    local real=upvalue(upvalue(upvalue(upvalue(onEvent,"onWorldEvent"),"guardedWorldEvent"),"fn"),"seedPlates")
     setUpvalue(onEvent,"seedPlates",function(...) seeds=seeds+1; return real(...) end)
     for _=1,HOUR/2 do
         w.run(1)

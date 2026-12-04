@@ -921,6 +921,13 @@ function B.installSightings()
             if world and hadPlates then sample() end
         end
     end
+    -- Re-reads every plate after plate events were skipped: removed plates drop, present ones are read again.
+    function B.sightingsPlatesResync()
+        if not world or not nameplates.enabled then return end
+        local hadPlates=next(plates)
+        clearPlates()
+        if seedPlates() or next(retry.plates) or hadPlates then sample() end
+    end
     function B.sightingsNameplateEvent(event,token)
         if not world or not nameplates.enabled or not reader.nameplateToken(token)
             or event~="NAME_PLATE_UNIT_ADDED" and event~="NAME_PLATE_UNIT_REMOVED" then return end
@@ -940,18 +947,27 @@ function B.installSightings()
     end
     -- Target, mouseover, roster and zone events: a throw before the scan repeats per event, so they back off.
     -- A skipped event still gets its scan, which has its own back-off. The world-entry branches stay unguarded.
-    local onWorldEvent=P.Signals.guardEach(function(event)
+    local zoneSeed=false
+    local guardedWorldEvent=P.Signals.guardEach(function(event)
+        -- A zone event skipped during a wait seeds the plates on the next run, inside the guard.
+        if zoneSeed or event=="ZONE_CHANGED_NEW_AREA" then seedPlates(); zoneSeed=false end
+        -- The event dropped the mouseover retry, so the update state still has to follow.
+        if event=="UPDATE_MOUSEOVER_UNIT" and retry.idleHover() then refreshUpdates(); return end
+        sample(nil,event=="GROUP_ROSTER_UPDATE")
+    end,function(event)
+        if event=="ZONE_CHANGED_NEW_AREA" then zoneSeed=true end
+        sample(nil,event=="GROUP_ROSTER_UPDATE")
+    end)
+    -- Cheap resets cannot throw, so they run for every event, skipped or not.
+    local function onWorldEvent(event)
         for _,episode in pairs(episodes) do
             if episode.blocks then episode.blocks=math.min(episode.blocks,limits.blockedLimit-1) end
         end
         -- Another unit took the token, so its waits start again.
         if event=="PLAYER_TARGET_CHANGED" then requested.target,retry.units.target=true,nil end
         if event=="UPDATE_MOUSEOVER_UNIT" then requested.mouseover,retry.units.mouseover=true,nil end
-        if event=="ZONE_CHANGED_NEW_AREA" then seedPlates() end
-        -- The event dropped the mouseover retry, so the update state still has to follow.
-        if event=="UPDATE_MOUSEOVER_UNIT" and retry.idleHover() then refreshUpdates(); return end
-        sample(nil,event=="GROUP_ROSTER_UPDATE")
-    end,function(event) sample(nil,event=="GROUP_ROSTER_UPDATE") end)
+        guardedWorldEvent(event)
+    end
     observer:SetScript("OnEvent",function(_,event)
         if event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_LOGOUT" then
             local seen,handled={},{}

@@ -58,9 +58,11 @@ function group.install()
     local frame = CreateFrame("Frame")
     group.frame = frame
     -- A throw repeats per roster event: the work backs off (per event name). The cheap name filter stays outside it.
+    -- A skipped event rechecks on the next run, inside the guard.
+    local missed = false
     local work = P.Signals.guardEach(function(event)
-        if event == "UNIT_NAME_UPDATE" then run(0, revision) else group.recheck() end
-    end)
+        if missed or event ~= "UNIT_NAME_UPDATE" then group.recheck(); missed = false else run(0, revision) end
+    end, function() missed = true end)
     frame:SetScript("OnEvent", function(_, event, unit)
         if event == "UNIT_NAME_UPDATE" then
             -- No revision bump: an unrelated unit must not retire the armed retry.

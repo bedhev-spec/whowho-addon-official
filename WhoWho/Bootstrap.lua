@@ -18,10 +18,24 @@ local onMouseover=P.Signals.guard(function(event)
     if inviteEvents[event] then P.manual.invite.invalidate(); P.Shell.RefreshFriends() end
     P.manual.targetCheck.onMouseoverChanged(P.Shell.RefreshFriends)
 end,invalidateInvite)
+-- Plate events skipped during a wait leave plates unseen or stale: the next run reads every plate again first.
+local platesMissed=false
+local function resyncPlates()
+    local B=P.BlacklistBanner
+    if B.sightingsPlatesResync then B.sightingsPlatesResync() end
+    if P.manual.nameplateCheck.seed() then P.Shell.RefreshFriends() end
+    platesMissed=false
+end
+-- A skipped event retires the same dispatch a run would.
+local function skipNameplate(_,unit)
+    platesMissed=true
+    if P.manual.unitReader.nameplateToken(unit) then nameplateDispatch[unit]=nil else nameplateDispatch={} end
+end
 local onNameplate=P.Signals.guardEach(function(event,unit)
     local A,B=P.manual,P.BlacklistBanner
     local active,generation=A.automaticNameplatesEnabled()
     if not active then return end
+    if platesMissed then resyncPlates() end
     local token=A.unitReader.nameplateToken(unit) and unit
     if not token then nameplateDispatch={} end
     local owner={}
@@ -34,7 +48,7 @@ local onNameplate=P.Signals.guardEach(function(event,unit)
     end
     if nameplateDispatch[token]==owner then nameplateDispatch[token]=nil end
     if changed then P.Shell.RefreshFriends() end
-end)
+end,skipNameplate)
 local function register(event)
     local ok, registered=pcall(loader.RegisterEvent,loader,event)
     if not ok then return false end
