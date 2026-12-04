@@ -203,22 +203,63 @@ do
     check(n.A.setAutomaticTarget(true),"the store back: the enable works")
 end
 
--- An error in a hook propagates and skips what follows it. The setting is then left enabled and wedged until reload
--- (changing never resets): this pins today's behaviour so a change to it is deliberate.
+-- An error in a hook reaches the caller and skips what follows it, but the change stays and the setting is released:
+-- it can be turned off and on again. A set made while the failing hook runs is still refused.
 do
     local x=world()
-    x.on["sightings true"]=function() error("hook-sightings") end
+    x.on["sightings true"]=function() error("hook-sightings",0) end
     local ok,err=pcall(x.A.setAutomaticNameplates,true)
-    check(ok==false and tostring(err):find("hook-sightings",1,true),"a sightings hook error reaches the caller")
+    check(ok==false and err=="hook-sightings","a sightings hook error reaches the caller unchanged")
     check(take(x)=="R:NAME_PLATE_UNIT_ADDED;R:NAME_PLATE_UNIT_REMOVED;sightings true","the error skips the seed and the Friends refresh")
     check(state(x,"Nameplates")=="true/1" and x.p.db.automaticNameplates==true and registered(x)=="NAME_PLATE_UNIT_ADDED,NAME_PLATE_UNIT_REMOVED",
         "the setting is already enabled and stored when the hook fails")
-    check(x.A.setAutomaticNameplates(false)==false and x.A.setAutomaticNameplates(true)==false and take(x)=="","later sets are refused")
+    x.on["sightings true"]=nil
+    check(x.A.setAutomaticNameplates(false) and state(x,"Nameplates")=="false/2" and x.p.db.automaticNameplates==false and registered(x)=="",
+        "the setting can be turned off after the error")
+    check(take(x)=="U:NAME_PLATE_UNIT_ADDED;U:NAME_PLATE_UNIT_REMOVED;sightings false;cancel;RefreshFriends","the disable runs the full order")
+    check(x.A.setAutomaticNameplates(true) and state(x,"Nameplates")=="true/3" and registered(x)=="NAME_PLATE_UNIT_ADDED,NAME_PLATE_UNIT_REMOVED",
+        "and turned on again")
     check(x.A.setAutomaticTarget(true) and state(x,"Target")=="true/1","other settings still work")
+
     local y=world()
-    y.on["seed"]=function() error("seed-down") end
-    check(pcall(y.A.setAutomaticNameplates,true)==false and take(y)=="R:NAME_PLATE_UNIT_ADDED;R:NAME_PLATE_UNIT_REMOVED;sightings true;seed",
+    y.on["seed"]=function() error("seed-down",0) end
+    ok,err=pcall(y.A.setAutomaticNameplates,true)
+    check(ok==false and err=="seed-down" and take(y)=="R:NAME_PLATE_UNIT_ADDED;R:NAME_PLATE_UNIT_REMOVED;sightings true;seed",
         "a seed error skips the Friends refresh")
+    y.on["seed"]=nil
+    check(y.A.setAutomaticNameplates(false) and state(y,"Nameplates")=="false/2","a seed error leaves the setting usable")
+
+    -- The guard holds while the failing hook runs, and releases once it has failed.
+    local z=world()
+    local inner
+    z.on["seed"]=function()
+        inner={off=z.A.setAutomaticNameplates(false),on=z.A.setAutomaticNameplates(true)}
+        error("seed-down",0)
+    end
+    ok,err=pcall(z.A.setAutomaticNameplates,true)
+    check(ok==false and err=="seed-down" and inner.off==false and inner.on==false,"a set inside a failing hook is refused")
+    check(state(z,"Nameplates")=="true/1","the refused sets left the setting alone")
+    z.on["seed"]=nil
+    check(z.A.setAutomaticNameplates(false) and state(z,"Nameplates")=="false/2","the setting is released after the failing hook")
+
+    -- Disable-side hooks: a failing cancel or cancelMouseover leaves the setting off, stored and usable.
+    local c=world()
+    check(c.A.setAutomaticNameplates(true),"fixture: Nameplates on"); take(c)
+    c.on["cancel"]=function() error("cancel-down",0) end
+    ok,err=pcall(c.A.setAutomaticNameplates,false)
+    check(ok==false and err=="cancel-down" and state(c,"Nameplates")=="false/2" and c.p.db.automaticNameplates==false and registered(c)=="",
+        "a cancel error leaves Nameplates off, stored and unregistered")
+    c.on["cancel"]=nil
+    check(c.A.setAutomaticNameplates(true) and state(c,"Nameplates")=="true/3","Nameplates can be turned on again after a cancel error")
+
+    local m=world()
+    check(m.A.setAutomaticMouseover(true),"fixture: Mouseover on"); take(m)
+    m.on["cancelMouseover"]=function() error("hover-down",0) end
+    ok,err=pcall(m.A.setAutomaticMouseover,false)
+    check(ok==false and err=="hover-down" and state(m,"Mouseover")=="false/2" and m.p.db.automaticMouseover==false and registered(m)=="",
+        "a cancelMouseover error leaves Mouseover off, stored and unregistered")
+    m.on["cancelMouseover"]=nil
+    check(m.A.setAutomaticMouseover(true) and state(m,"Mouseover")=="true/3","Mouseover can be turned on again after a cancelMouseover error")
 end
 
 print(("RESULT automatic checks %d checks passed"):format(count))

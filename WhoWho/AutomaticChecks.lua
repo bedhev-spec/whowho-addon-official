@@ -35,8 +35,11 @@ function AutomaticChecks.install(ports)
                     if not held(event) then unregister(event) end
                 end
             end
-            if onChanged then onChanged(enabled) end
+            -- A hook error must not lock the setting until reload: release it, then re-raise.
+            local ok, err = true, nil
+            if onChanged then ok, err = pcall(onChanged, enabled) end
             changing = false
+            if not ok then error(err, 0) end
             return true
         end
         return get,set

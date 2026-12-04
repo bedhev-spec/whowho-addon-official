@@ -24,14 +24,8 @@ P.Signals.on("nameplateSettingChanged",function(enabled)
     local hook=P.BlacklistBanner.sightingsNameplatesChanged
     if hook then hook(enabled) end
 end)
-P.Signals.on("friendsChanged",function()
-    local S=P.Shell
-    if S then S.RefreshFriends() end
-end)
-P.Signals.on("blacklistMetadataChanged",function()
-    local S=P.Shell
-    if S then S.RefreshBlacklistMetadata() end
-end)
+P.Signals.on("friendsChanged",function() P.Shell.RefreshFriends() end)
+P.Signals.on("blacklistMetadataChanged",function() P.Shell.RefreshBlacklistMetadata() end)
 P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshBlacklistLastSeen() end)
 -- WhoSettled exists only once the detail pane is built; a missing or failing one is ignored.
 P.Signals.on("whoSettled",function(id,attempt) pcall(P.Shell.WhoSettled,{id=id},attempt) end)
@@ -63,7 +57,8 @@ function P.Init()
     local function used(saved) return type(saved)=="table" and next(saved)~=nil end
     local veteran=used(old) or used(WhowhoAddressBookDB) or used(WhowhoGuildBlacklistDB) or used(WhowhoEncounterDB)
     local scale=P.ClampScale(old.scale)
-    WhowhoPreviewDB=P.SavedSettings.restore(old,scale,P.version)
+    -- The saved global keeps the loaded table until the restores finish: a retry or logout after a throw still sees it.
+    P.SavedSettings.restore(old,scale,P.version)
     local automaticTarget=P.db.automaticTarget~=false
     local automaticMouseover=P.db.automaticMouseover~=false
     local automaticNameplates=P.db.automaticNameplates~=false
@@ -84,6 +79,7 @@ function P.Init()
         P.manual.init()
         P.manual.encounterLedger.init(WhowhoEncounterDB)
     end
+    WhowhoPreviewDB=P.db
     P.initialized=true
     do
         P.BlacklistBanner.installSightings()

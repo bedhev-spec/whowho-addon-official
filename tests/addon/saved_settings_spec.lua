@@ -214,22 +214,39 @@ check(mouseoverOff.db.automaticMouseover==false and not mouseoverOff.manual.auto
     "a saved automatic mouseover false stays off")
 check(boot({newLookNoticeSeen=1}).db.newLookNoticeSeen==nil,"a new-look notice flag that is not true is dropped for an older save")
 
--- Retry after a failed boot: one early call throws once, the next P.Init keeps the plain flags of the first save.
+-- Retry after a failed boot: one call before the boot completes throws once, and the next P.Init still reads the whole first save.
+local function copy(value)
+    if type(value)~="table" then return value end
+    local out={}
+    for key,item in pairs(value) do out[key]=copy(item) end
+    return out
+end
+-- throwAt: UIParent, a P function (capitalized), a P.BlacklistBanner function, or a dotted path from P such as manual.init.
 local function failedBoot(throwAt,retry)
     local prefs={scale=0.9,minimapAngle=100,position={point="TOP",relativePoint="TOP",x=10,y=-20},
         skipDeleteConfirmation=true,guildBlacklistDefaultWithNote=true,muteBlacklistWhispers=true,muteBlacklistPartyRaid=true,
         muteBlacklistCityTrade=true,muteBlacklistGuild=true,tooltipMembership=false,saveReminder=false,automaticTarget=false,
         automaticMouseover=false,relogRefresh=false,automaticNameplates=false,newLookNoticeSeen=true,bannerOpacity=60,
-        bannerPosition={x=3,y=4},alertSoundVolume=30,alertSoundEnabled=false,refreshReadyAt=250}
+        bannerPosition={x=3,y=4},alertSoundVolume=30,alertSoundEnabled=false,achievementSoundVolume=20,achievementSoundEnabled=true,
+        interfaceColor="graphite",refreshReadyAt=250}
     local q,s,e=H.fresh(root,prefs,nil,{region=3,time=100})
     local thrown=0
     local function once(owner,name)
         local orig=owner[name]
         owner[name]=function(...) if thrown==0 then thrown=1; error("boom "..name) end return orig(...) end
     end
-    if throwAt=="UIParent" then once(e.UIParent,"HookScript") else once(throwAt:find("^[A-Z]") and q or q.BlacklistBanner,throwAt) end
+    local name=throwAt
+    if throwAt=="UIParent" then name="HookScript"; once(e.UIParent,name)
+    elseif throwAt:find(".",1,true) then
+        local owner=q
+        local parts={}
+        for part in throwAt:gmatch("[^.]+") do parts[#parts+1]=part end
+        name=parts[#parts]
+        for i=1,#parts-1 do owner=owner[parts[i]] end
+        once(owner,name)
+    else once(throwAt:find("^[A-Z]") and q or q.BlacklistBanner,throwAt) end
     local ok,err=pcall(s.event,s,"ADDON_LOADED","WhoWho")
-    check(not ok and tostring(err):find("boom "..(throwAt=="UIParent" and "HookScript" or throwAt),1,true),throwAt..": the first ADDON_LOADED fails with the thrown error: "..tostring(err))
+    check(not ok and tostring(err):find("boom "..name,1,true),throwAt..": the first ADDON_LOADED fails with the thrown error: "..tostring(err))
     check(thrown==1 and not q.initialized,throwAt..": the failed boot leaves P.initialized unset")
     if retry=="toggle" then check(pcall(q.Toggle),throwAt..": P.Toggle retries the boot") else s:event("ADDON_LOADED","WhoWho") end
     check(q.initialized==true and q.db==e.WhowhoPreviewDB,throwAt..": the retry completes the boot")
@@ -241,7 +258,18 @@ local function failedBoot(throwAt,retry)
         check(db[key]==value,throwAt..": after the retry "..key.." is still "..tostring(value).." (got "..tostring(db[key])..")")
     end
     check(same(db.position,{point="TOP",relativePoint="TOP",x=10,y=-20}),throwAt..": after the retry the position is kept")
-    return db
+    -- Keys other modules restore are kept too. The Toggle route opens the window, which clamps the refresh time, so only the event route checks it.
+    for key,value in pairs({bannerOpacity=60,alertSoundVolume=30,alertSoundEnabled=false,achievementSoundVolume=20,
+        achievementSoundEnabled=true,interfaceColor="graphite"}) do
+        check(db[key]==value,throwAt..": after the retry "..key.." is still "..tostring(value).." (got "..tostring(db[key])..")")
+    end
+    check(same(db.bannerPosition,{x=3,y=4}),throwAt..": after the retry the banner position is kept")
+    if retry~="toggle" then check(db.refreshReadyAt==250,throwAt..": after the retry the refresh time is kept (got "..tostring(db.refreshReadyAt)..")") end
+    local kept=copy(db)
+    q.manual.alertSound.setVolume(55)
+    check(e.WhowhoPreviewDB.alertSoundVolume==55 and pcall(q.Toggle) and e.WhowhoPreviewDB==q.db,
+        throwAt..": a setting changed after the retry reaches the saved variable")
+    return kept
 end
 failedBoot("SetInterfaceColor","event")
 failedBoot("SetInterfaceColor","toggle")
@@ -249,8 +277,13 @@ failedBoot("InitLanguage","event")
 failedBoot("setOpacity","event")
 failedBoot("savedPosition","toggle")
 failedBoot("UIParent","event")
--- KNOWN DEFECT, recorded as it is: keys other modules restore are lost when the first call throws, because the retry reads the rebuilt table.
--- Flip each check when the defect is fixed. The banner default comes from a clean boot, not a copy of the constant.
+for _,site in ipairs({"manual.alertSound.setVolume","manual.alertSound.setEnabled","manual.achievementSound.setVolume",
+    "manual.achievementSound.setEnabled","manual.batchRefresh.restore","manual.init","manual.encounterLedger.init"}) do
+    failedBoot(site,"event")
+    failedBoot(site,"toggle")
+end
+-- The saved variable keeps the loaded table until the restores finish, so the keys other modules restore survive a throw on the first call.
+-- The banner default comes from a clean boot, not a copy of the constant.
 local defaultBannerOpacity
 do
     local q,s=H.fresh(root,{},nil,{region=3,time=100})
@@ -259,10 +292,55 @@ do
 end
 check(type(defaultBannerOpacity)=="number" and defaultBannerOpacity~=60,"a clean boot gives a banner opacity default that differs from the saved 60")
 local early=failedBoot("SetInterfaceColor","event")
-check(early.bannerOpacity==defaultBannerOpacity,"known defect (flip when fixed): the retry loses the saved banner opacity")
-check(early.bannerPosition==nil,"known defect (flip when fixed): the retry loses the saved banner position")
-check(early.alertSoundVolume==100,"known defect (flip when fixed): the retry loses the saved alert sound volume")
-check(early.alertSoundEnabled==true,"known defect (flip when fixed): the retry loses the saved alert sound switch")
-check(early.refreshReadyAt==nil,"known defect (flip when fixed): the retry loses the saved refresh time")
+check(early.bannerOpacity==60,"the retry keeps the saved banner opacity")
+check(same(early.bannerPosition,{x=3,y=4}),"the retry keeps the saved banner position")
+check(early.alertSoundVolume==30,"the retry keeps the saved alert sound volume")
+check(early.alertSoundEnabled==false,"the retry keeps the saved alert sound switch")
+check(early.refreshReadyAt==250,"the retry keeps the saved refresh time")
+
+-- A boot that never completes leaves the loaded table as the saved variable, unchanged: this is what logout writes.
+local kept={scale=0.9,skipDeleteConfirmation=true,bannerOpacity=60,alertSoundVolume=30,refreshReadyAt=250,interfaceColor="graphite",lastVersion="0.9"}
+for _,site in ipairs({"SetInterfaceColor","ledger"}) do
+    local given=copy(kept)
+    local q,s,e=H.fresh(root,given,nil,{region=3,time=100})
+    if site=="ledger" then q.manual.encounterLedger.init=function() error("boom") end else q[site]=function() error("boom") end end
+    pcall(s.event,s,"ADDON_LOADED","WhoWho"); pcall(q.Toggle); pcall(q.Toggle)
+    check(not q.initialized and rawequal(e.WhowhoPreviewDB,given) and same(given,kept),site..": a boot that never completes keeps the loaded save")
+end
+
+-- A fresh install whose first boot throws stays a fresh install on the retry: no new-look notice, not a veteran.
+for _,site in ipairs({"SetInterfaceColor","ledger"}) do
+    local q,s,e=H.fresh(root,nil,nil,{region=3,time=100})
+    local owner,name=q,site
+    if site=="ledger" then owner,name=q.manual.encounterLedger,"init" end
+    local orig,thrown=owner[name],false
+    owner[name]=function(...) if not thrown then thrown=true; error("boom") end return orig(...) end
+    check(not pcall(s.event,s,"ADDON_LOADED","WhoWho") and thrown,site..": the first boot of a fresh install fails")
+    check(pcall(q.Toggle) and q.initialized and q.db==e.WhowhoPreviewDB,site..": the retry completes the boot")
+    check(q.db.newLookNoticeSeen==true and not q.NewLookNotice.waiting(),site..": a fresh install gets no new-look notice after a retry")
+    check(e.WhowhoAchievementDB and e.WhowhoAchievementDB.veteran==false,site..": a fresh install is not recorded as a veteran after a retry")
+end
+
+-- A boot that re-enters P.Init midway still ends with the saved variable as the table the setters wrote (P.db).
+do
+    local q,s,e=H.fresh(root,copy(kept),nil,{region=3,time=100})
+    local init,nested=q.manual.encounterLedger.init,false
+    q.manual.encounterLedger.init=function(...)
+        if not nested then nested=true; q.Toggle() end
+        return init(...)
+    end
+    check(pcall(s.event,s,"ADDON_LOADED","WhoWho") and nested,"a boot that re-enters P.Init completes")
+    check(q.initialized and q.db==e.WhowhoPreviewDB and q.db.bannerOpacity==60,"a boot that re-enters P.Init keeps P.db as the saved variable")
+end
+
+-- A throw after the boot is marked done still leaves P.db as the saved variable, so the session's changes are saved.
+do
+    local q,s,e=H.fresh(root,copy(kept),nil,{region=3,time=100})
+    q.BlacklistBanner.installSightings=function() error("boom") end
+    check(not pcall(s.event,s,"ADDON_LOADED","WhoWho"),"a throwing install after the commit point fails the boot")
+    check(q.initialized==true and q.db==e.WhowhoPreviewDB and q.db.bannerOpacity==60,"a throwing install after boot keeps P.db saved")
+    q.manual.alertSound.setVolume(55)
+    check(e.WhowhoPreviewDB.alertSoundVolume==55,"a setting changed after a throwing install reaches the saved variable")
+end
 
 print(("RESULT saved settings %d checks passed"):format(count))
