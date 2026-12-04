@@ -1,5 +1,4 @@
 -- Keeps dependencies one-way: a module may use its own layer or a lower one (core < ports < services < UI < composition).
-local root=arg[1] or "."
 local count=0
 local function check(cond,msg)
     count=count+1
@@ -25,6 +24,8 @@ GuildBlacklist>BlacklistBanner GuildBlacklist>SaveReminder GuildBlacklist>Shell
 BlacklistSightings>BlacklistBanner BlacklistSightings>Shell WhoLookup>Shell
 NameplateCheck>Bootstrap PlayerEvidence>Bootstrap TargetCheck>Bootstrap
 Launcher>Bootstrap Settings>Bootstrap SettingsControls>Bootstrap
+AlertSound>Bootstrap BatchRefresh>Bootstrap BlacklistChatMute>Bootstrap BlacklistBanner>Bootstrap EditorDialog>Bootstrap
+Layout>Bootstrap NewLookNotice>Bootstrap PlayerTooltip>Bootstrap SaveReminder>Bootstrap Shell>Bootstrap
 ]]):gmatch("%S+") do allowed[entry]=true end
 
 -- Fengari has no file reading: node writes every source as one Lua table.
@@ -35,8 +36,9 @@ local js="const f=require('fs'),d=process.argv[1],o=['return {'];"
     .."o.push('['+JSON.stringify(n)+']=[=====['+f.readFileSync(d+'/'+n,'utf8')+']=====],');"
     .."o.push('}');f.writeFileSync(process.argv[2],o.join(String.fromCharCode(10)))"
 check(os.execute('node -e "'..js..'" "'..addon..'" "'..dump..'"'),"node writes the source dump")
-local sources=dofile(dump)
+local loaded,sources=pcall(dofile,dump)
 os.remove(dump)
+check(loaded,"the source dump loads")
 
 local order={}
 for line in (os.getenv("WHOWHO_PREVIEW_TOC").."\n"):gmatch("([^\r\n]*)[\r\n]+") do
@@ -62,7 +64,8 @@ local function exports(text,prefix,map,file)
     for line in (text.."\n"):gmatch("([^\n]*)\n") do
         for statement in (";"..line):gmatch(";([^;]*)") do
             local lhs=statement:match("^%s*([%a_][%w_%.,%s]*)=[^=]")
-            for name in (lhs or ""):gmatch("%f[%w_]"..prefix.."%.([%w_]+)") do claim(name) end
+            -- A write to a field of a name ("P.db.x=") does not claim the name.
+            for name in (lhs or ""):gmatch("%f[%w_]"..prefix.."%.([%w_]+)%f[^%w_.]") do claim(name) end
         end
     end
 end
@@ -83,7 +86,8 @@ for _,file in ipairs(order) do
     end
 end
 
-local free={L=true,Plural=true,InitLanguage=true,db=true,version=true,manual=true}
+-- Usable from any layer: text helpers; P.manual is the shared namespace ports and services hang on until it is split.
+local free={L=true,Plural=true,InitLanguage=true,version=true,manual=true}
 local seen={}
 for _,file in ipairs(order) do
     local text=code(file)
@@ -92,12 +96,12 @@ for _,file in ipairs(order) do
         local owner=map[name]
         if owner and owner~=file and not free[name] then found[owner]=true end
     end
-    for name in text:gmatch("P%.([%w_]+)") do use(ownerOf,name) end
-    for name in text:gmatch("WhowhoPreview%.([%w_]+)") do use(ownerOf,name) end
+    for name in text:gmatch("%f[%w_]P%.([%w_]+)") do use(ownerOf,name) end
+    for name in text:gmatch("%f[%w_]WhowhoPreview%.([%w_]+)") do use(ownerOf,name) end
     if aliasesManual(text) then
         for name in text:gmatch("%f[%w_]A%.([%w_]+)") do use(ownerOfManual,name) end
     end
-    for name in text:gmatch("P%.manual%.([%w_]+)") do use(ownerOfManual,name) end
+    for name in text:gmatch("%f[%w_]P%.manual%.([%w_]+)") do use(ownerOfManual,name) end
     for owner in pairs(found) do
         local key=file..">"..owner
         if layers[owner]>layers[file] then
