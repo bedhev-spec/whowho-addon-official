@@ -57,14 +57,17 @@ function group.install()
     if group.frame or type(CreateFrame) ~= "function" then return end
     local frame = CreateFrame("Frame")
     group.frame = frame
+    -- A throw repeats per roster event: the work backs off (per event name). The cheap name filter stays outside it.
+    local work = P.Signals.guardEach(function(event)
+        if event == "UNIT_NAME_UPDATE" then run(0, revision) else group.recheck() end
+    end)
     frame:SetScript("OnEvent", function(_, event, unit)
         if event == "UNIT_NAME_UPDATE" then
             -- No revision bump: an unrelated unit must not retire the armed retry.
             if not waiting or type(unit) ~= "string" or (type(issecretvalue)=="function" and issecretvalue(unit)) then return end
-            if unit:match("^party%d$") or unit:match("^raid%d+$") then return run(0, revision) end
-            return
+            if not (unit:match("^party%d$") or unit:match("^raid%d+$")) then return end
         end
-        group.recheck()
+        work(event)
     end)
     -- Combat end re-reads a skipped group; entering the world covers a login or reload inside one.
     for _, event in ipairs({"GROUP_ROSTER_UPDATE", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "UNIT_NAME_UPDATE"}) do

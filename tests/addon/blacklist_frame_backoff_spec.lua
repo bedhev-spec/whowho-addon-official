@@ -119,6 +119,20 @@ do
     check(w.errors==errors and w.hovers>hovers,"the branch runs again after the throw stops, without a new error")
 end
 
+-- A throw only in mouseover events is not reset by the target events that succeed between them.
+do
+    local w=world()
+    w.wrapHover("hover")
+    w.armed.hover=true
+    for _=1,HOUR/2 do
+        w.run(1)
+        w.try(w.s.set,w.s,"mouseover",w.alpha.fullName,w.alpha.guid,true)
+        w.run(1)
+        w.try(w.s.set,w.s,"target",nil,nil,true)
+    end
+    check(w.errors>=100 and w.errors<=150,"mouseover throws between target events raise "..w.errors.." errors in an hour")
+end
+
 -- An event skipped by the back-off still gets its scan, so the alert does not wait for the end of the wait.
 do
     local w=world()

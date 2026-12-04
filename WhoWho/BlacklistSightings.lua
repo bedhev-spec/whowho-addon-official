@@ -900,6 +900,15 @@ function B.installSightings()
         readSkippedPlates()
         sample()
     end
+    -- Stand-ins while those handlers back off: keep the trigger and ask for a scan, which has its own back-off.
+    function B.sightingsBookSkipped()
+        if world then sample() end
+    end
+    function B.sightingsGuildSkipped()
+        if not world then return end
+        guildDirty=true
+        sample()
+    end
     function B.sightingsNameplatesChanged(enabled)
         enabled=enabled==true
         if nameplates.enabled==enabled then return end
@@ -931,7 +940,7 @@ function B.installSightings()
     end
     -- Target, mouseover, roster and zone events: a throw before the scan repeats per event, so they back off.
     -- A skipped event still gets its scan, which has its own back-off. The world-entry branches stay unguarded.
-    local onWorldEvent=P.Signals.guard(function(event)
+    local onWorldEvent=P.Signals.guardEach(function(event)
         for _,episode in pairs(episodes) do
             if episode.blocks then episode.blocks=math.min(episode.blocks,limits.blockedLimit-1) end
         end

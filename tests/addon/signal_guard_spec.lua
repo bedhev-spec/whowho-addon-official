@@ -211,4 +211,33 @@ do
     check(runs2==5 and #reports2==5,"with GetTime unreadable every emit still runs the handler")
 end
 
+-- guardEach keeps one back-off per event name: the success of another name cannot reset a failing one.
+do
+    now=0
+    local ran={a=0,b=0}
+    local broken,errors,seen=true,0,{}
+    local each=S.guardEach(function(event,...)
+        ran[event]=ran[event]+1
+        seen[event]={...}
+        if event=="a" and broken then error("a down",0) end
+    end)
+    for _=1,1800 do
+        if not pcall(each,"a",1,2) then errors=errors+1 end
+        now=now+1
+        each("b","x")
+        now=now+1
+    end
+    check(errors>=100 and errors<=150 and ran.b==1800,"a failing event is backed off while another succeeds in between ("..errors.." errors)")
+    check(seen.a[1]==1 and seen.a[2]==2 and seen.b[1]=="x","the key is passed on as the first argument, with the others after it")
+    broken=false
+    local before=ran.a
+    for _=1,40 do each("a"); now=now+1 end
+    check(ran.a>before and errors<=150,"the failing event runs again within the cap once the throw stops")
+    local log={}
+    local kept=S.guardEach(function(event) error("down",0) end,function(event,x) log[#log+1]=event..x end)
+    now=1000
+    pcall(kept,"e",1); pcall(kept,"e",2); kept("e",3); pcall(kept,"f",4)
+    check(table.concat(log," ")=="e3","skipped runs for the skipped event only")
+end
+
 print(("RESULT signal guard %d checks passed"):format(count))

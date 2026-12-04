@@ -5,6 +5,36 @@ local loader
 local inviteEvents = {}
 local nameplateDispatch = {}
 local whoEnteringWorld
+-- Hot events: a throw repeats per event, so each branch backs off on its own. The loader itself is never guarded.
+-- A skipped target or mouseover event still invalidates a pending invite, which reads that revision.
+local function invalidateInvite(event)
+    if inviteEvents[event] then P.manual.invite.invalidate() end
+end
+local onTarget=P.Signals.guard(function(event)
+    invalidateInvite(event)
+    if P.manual.targetCheck.onTargetChanged() or inviteEvents[event] then P.Shell.RefreshFriends() end
+end,invalidateInvite)
+local onMouseover=P.Signals.guard(function(event)
+    if inviteEvents[event] then P.manual.invite.invalidate(); P.Shell.RefreshFriends() end
+    P.manual.targetCheck.onMouseoverChanged(P.Shell.RefreshFriends)
+end,invalidateInvite)
+local onNameplate=P.Signals.guardEach(function(event,unit)
+    local A,B=P.manual,P.BlacklistBanner
+    local active,generation=A.automaticNameplatesEnabled()
+    if not active then return end
+    local token=A.unitReader.nameplateToken(unit) and unit
+    if not token then nameplateDispatch={} end
+    local owner={}
+    nameplateDispatch[token]=owner
+    -- A nested removal or reuse retires this event before the second observer reads it.
+    local changed=A.nameplateCheck.onEvent(event,unit)
+    local enabled,currentGeneration=A.automaticNameplatesEnabled()
+    if enabled and generation==currentGeneration and nameplateDispatch[token]==owner and B.sightingsNameplateEvent then
+        B.sightingsNameplateEvent(event,unit)
+    end
+    if nameplateDispatch[token]==owner then nameplateDispatch[token]=nil end
+    if changed then P.Shell.RefreshFriends() end
+end)
 local function register(event)
     local ok, registered=pcall(loader.RegisterEvent,loader,event)
     if not ok then return false end
@@ -23,14 +53,19 @@ end
 P.Signals.setClock(function() return P.manual.nativeRead.read(GetTime) end)
 -- Services emit these signals. Targets are looked up at call time: specs and the client replace these fields after load.
 -- The sightings hooks exist only after their install, so they are guarded.
+-- A skipped handler (backing off after repeated errors) still keeps its trigger: the sightings hooks named Skipped.
 P.Signals.on("bookChanged",function()
     local hook=P.BlacklistBanner.sightingsBookChanged
     if hook then hook() end
+end,function()
+    local hook=P.BlacklistBanner.sightingsBookSkipped
+    if hook then hook() end
 end)
+-- Carries the setting itself and is emitted only by the Settings toggle and the boot step, so it is never skipped.
 P.Signals.on("nameplateSettingChanged",function(enabled)
     local hook=P.BlacklistBanner.sightingsNameplatesChanged
     if hook then hook(enabled) end
-end)
+end,false)
 P.Signals.on("friendsChanged",function() P.Shell.RefreshFriends() end)
 P.Signals.on("blacklistMetadataChanged",function() P.Shell.RefreshBlacklistMetadata() end)
 P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshBlacklistLastSeen() end)
@@ -46,6 +81,9 @@ P.Signals.on("guildChanged",function()
 end)
 P.Signals.on("guildChanged",function()
     local hook=P.BlacklistBanner.sightingsGuildChanged
+    if hook then hook() end
+end,function()
+    local hook=P.BlacklistBanner.sightingsGuildSkipped
     if hook then hook() end
 end)
 P.Signals.on("guildPeersChanged",function(token)
@@ -170,34 +208,9 @@ loader:SetScript("OnEvent",function(self,event,addon,extra)
         P.manual.whoLookup.cancel(event=="PLAYER_REGEN_DISABLED")
         return
     end
-    if event=="PLAYER_TARGET_CHANGED" then
-        if inviteEvents[event] then P.manual.invite.invalidate() end
-        if P.manual.targetCheck.onTargetChanged() or inviteEvents[event] then P.Shell.RefreshFriends() end
-        return
-    end
-    if event=="UPDATE_MOUSEOVER_UNIT" then
-        if inviteEvents[event] then P.manual.invite.invalidate(); P.Shell.RefreshFriends() end
-        P.manual.targetCheck.onMouseoverChanged(P.Shell.RefreshFriends)
-        return
-    end
-    if event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" then
-        local A,B=P.manual,P.BlacklistBanner
-        local active,generation=A.automaticNameplatesEnabled()
-        if not active then return end
-        local token=A.unitReader.nameplateToken(addon) and addon
-        if not token then nameplateDispatch={} end
-        local owner={}
-        nameplateDispatch[token]=owner
-        -- A nested removal or reuse retires this event before the second observer reads it.
-        local changed=A.nameplateCheck.onEvent(event,addon)
-        local enabled,currentGeneration=A.automaticNameplatesEnabled()
-        if enabled and generation==currentGeneration and nameplateDispatch[token]==owner and B.sightingsNameplateEvent then
-            B.sightingsNameplateEvent(event,addon)
-        end
-        if nameplateDispatch[token]==owner then nameplateDispatch[token]=nil end
-        if changed then P.Shell.RefreshFriends() end
-        return
-    end
+    if event=="PLAYER_TARGET_CHANGED" then onTarget(event); return end
+    if event=="UPDATE_MOUSEOVER_UNIT" then onMouseover(event); return end
+    if event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" then onNameplate(event,addon); return end
     if event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" or P.RelogCycle.handles(event) then
         if event=="PLAYER_ENTERING_WORLD" then P.manual.whoLookup.enterWorld() end
         P.RelogCycle.onEvent(event,addon,extra)

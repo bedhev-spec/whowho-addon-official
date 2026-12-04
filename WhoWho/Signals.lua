@@ -10,11 +10,8 @@ function Signals.setClock(fn) clock=fn end
 
 local waitFirst,waitMax=.25,30
 
--- Wraps a repeating callback (per-frame script, hot event, signal handler). A throw is raised as before. The first
--- one costs nothing (a transient loses no call); from the second in a row calls are skipped for 0.25 s, doubling up
--- to 30 s, so a persistent error stays near 127 an hour (the client escalates at 1000). The first success resets it.
--- The wrapper returns nothing.
--- A skipped call runs skipped(...) when given, for work that must not wait (an event that still needs its scan).
+-- Wraps a repeating callback: errors still raise; from the 2nd failure in a row calls wait .25 s, doubling to 30 s, until one succeeds.
+-- skipped(...) runs in place of a skipped call. The wrapper returns nothing.
 function Signals.guard(fn,skipped)
     local failures,resumeAt=0,0
     return function(...)
@@ -35,12 +32,24 @@ function Signals.guard(fn,skipped)
     end
 end
 
--- Each handler is guarded on its own: emit reports its raised error once, and a failing one never silences the rest.
-function Signals.on(name,fn)
+-- One guard per event name, which comes first: a success of another event must not reset the back-off of a failing one.
+function Signals.guardEach(fn,skipped)
+    local each={}
+    return function(event,...)
+        local g=each[event]
+        if not g then g=Signals.guard(fn,skipped); each[event]=g end
+        g(event,...)
+    end
+end
+
+-- Each handler is guarded on its own (emit reports its raised error once). skipped(...) keeps what a skipped call would lose;
+-- false leaves a rare, user-driven handler unguarded.
+function Signals.on(name,fn,skipped)
     if type(name)~="string" or type(fn)~="function" then error("Signals.on needs a string name and a function",2) end
+    if skipped~=nil and skipped~=false and type(skipped)~="function" then error("Signals.on skipped must be a function or false",2) end
     local list=handlers[name]
     if not list then list={}; handlers[name]=list end
-    list[#list+1]=Signals.guard(fn)
+    list[#list+1]=skipped==false and fn or Signals.guard(fn,skipped)
 end
 
 -- Hands an error to the client error handler (error frame, BugGrabber), fetched now: addons replace it after load.
