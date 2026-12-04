@@ -867,6 +867,30 @@ local function checkGuildHeader(p,pane)
     assert(top(search)+search:GetHeight()<top(row))
 end
 
+-- A press on any guild row while a guild delete opens does nothing; afterwards the delete works.
+do
+    local _,s,_,S,state=fresh()
+    state.entries={{name="Alpha Stone"},{name="Bravo Stone"}}
+    S.nav.guildBlacklist:Click(); S.RefreshGuildBlacklist()
+    local held,pulls,after
+    state.onSync=function()
+        state.onSync=nil
+        held,pulls=S.deleteTarget,state.pulls
+        S.scrim:Hide() -- only the busy flag may refuse the presses
+        S.rows[2].deleteButton:Click()
+        S.rows[1].deleteButton:Click()
+        after=S.deleteTarget
+    end
+    S.rows[1].deleteButton:Click()
+    assert(held and held.name=="Alpha Stone" and after==held and state.pulls==pulls,"presses during the open change no target and request no sync")
+    assert(S.deleteDialog:IsShown() and S.deleteTarget==held)
+    S.deleteConfirm:Click()
+    assert(#state.removes==1 and state.removes[1].name=="Alpha Stone" and #state.entries==1,"afterwards the delete works")
+    S.rows[1].deleteButton:Click()
+    assert(S.deleteDialog:IsShown() and S.deleteTarget.name=="Bravo Stone","and the next press opens its dialog")
+    assert(s.forbiddenCalls==0)
+end
+
 for _,locale in ipairs({"enUS","frFR"}) do
     for _,viewport in ipairs({{1360,832},{484,744}}) do
         local p,s,e,S,state=fresh(nil,viewport,locale)

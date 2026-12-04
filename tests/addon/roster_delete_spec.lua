@@ -239,5 +239,59 @@ do
     S.deleteCancel:Click()
 end
 
+-- A delete button pressed while a row delete runs (other row, same row) does nothing; the next press works.
+do
+    local real,raise=p.manual.delete,S.deleteDialog.Raise
+    -- Presses both buttons inside a running delete; the scrim is hidden so only the busy flag can refuse them.
+    local function pressOthers() S.scrim:Hide(); S.rows[2].deleteButton:Click(); S.rows[1].deleteButton:Click() end
+
+    fill(); p.db.skipDeleteConfirmation=false
+    local first,raises,held,after=S.rows[1].record,0
+    S.deleteDialog.Raise=function(...)
+        S.deleteDialog.Raise=raise; raises=raises+1
+        held=S.deleteTarget; pressOthers(); after=S.deleteTarget
+        return raise(...)
+    end
+    S.rows[1].deleteButton:Click()
+    check(raises==1 and held and held.fullName==first.fullName and after==held and S.deleteDialog:IsShown(),"presses while the dialog opens change nothing")
+    S.deleteCancel:Click()
+    S.rows[2].deleteButton:Click()
+    check(S.deleteDialog:IsShown() and S.deleteTarget.fullName=="Bravo Stone","afterwards the next row opens its dialog")
+    S.deleteCancel:Click()
+
+    fill(); p.db.skipDeleteConfirmation=true; clock=400
+    local calls={}
+    p.manual.delete=function(target)
+        p.manual.delete=real; calls[#calls+1]=target.fullName
+        clock=401; pressOthers()
+        return real(target)
+    end
+    S.rows[1].deleteButton:Click()
+    p.manual.delete=real
+    check(#calls==1 and calls[1]=="Alpha Stone" and names()=="Bravo Stone,Charlie Stone,Delta Stone,Echo Stone" and not S.deleteDialog:IsShown(),
+        "presses while a quick delete runs delete nothing more: "..table.concat(calls,","))
+    clock=402; S.rows[1].deleteButton:Click()
+    check(names()=="Charlie Stone,Delta Stone,Echo Stone","afterwards the next quick delete works")
+end
+
+-- The re-raised error is the original value: same message without a position prefix, same table identity.
+do
+    local real=p.manual.delete
+    fill(); p.db.skipDeleteConfirmation=false
+    S.rows[1].deleteButton:Click()
+    p.manual.delete=function() p.manual.delete=real; error("exact message",0) end
+    local ok,err=pcall(S.deleteConfirm.Click,S.deleteConfirm)
+    check(not ok and err=="exact message","the message arrives unchanged: "..tostring(err))
+    S.deleteCancel:Click()
+    local thrown={}
+    S.rows[1].deleteButton:Click()
+    p.manual.delete=function() p.manual.delete=real; error(thrown,0) end
+    ok,err=pcall(S.deleteConfirm.Click,S.deleteConfirm)
+    check(not ok and err==thrown,"a thrown table keeps its identity")
+    S.deleteCancel:Click()
+    S.rows[1].deleteButton:Click(); S.deleteConfirm:Click()
+    check(names()=="Bravo Stone,Charlie Stone,Delta Stone,Echo Stone","a later delete works after the table throw")
+end
+
 check(s.forbiddenCalls==0,"no forbidden native call")
 print(("RESULT roster-delete %d passed; simulated, no client capability established"):format(count))
