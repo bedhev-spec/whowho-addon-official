@@ -21,8 +21,9 @@ do
     p.BlacklistBanner.sightingsBookChanged=function() n.books=n.books+1 end
     local function reset() n.marks,n.friends,n.metas,n.books=0,0,0,0 end
 
+    -- A save refreshes the book twice, on dev as well.
     local ari=assert(A.save(nil,"friend","Ari North","",nil))
-    check(n.marks==1 and n.books>=1,"a save marks the data changed and tells the sightings the book changed")
+    check(n.marks==1 and n.books==2,"a save marks the data changed and tells the sightings the book changed")
     local bad=assert(A.save(nil,"blacklist","Bad North","",nil,{"other"}))
 
     reset()
@@ -36,11 +37,21 @@ do
     check(n.metas==1 and n.friends==0 and n.books==0 and n.marks==0,
         "Blacklist metadata repaints the Blacklist metadata only")
 
+    -- Every successful change marks the reminder exactly once.
+    A.chatMute={available=function() return true end,canMute=function() return true end,muted=function() return false end}
+    reset()
+    check(A.setChatMuted(A.store.get(bad.id),false,function() return true end,function() return true end),"fixture: a chat mute change succeeds")
+    check(n.marks==1,"a chat mute change marks the data changed once")
+    reset()
+    check(A.delete(A.store.get(ari.id)),"fixture: a delete succeeds")
+    check(n.marks==1,"a delete marks the data changed once")
+
     -- A failing target propagates like the direct call did; the data was already written.
     local cara=assert(A.save(nil,"friend","Cara North","",nil))
     p.Shell.RefreshFriends=function() error("shell down") end
     local ok,err=pcall(A.publishPlayerEvidence,{source="chat",name=cara.fullName,guid="Player-1-0000003",region=3,class="MAGE",at=100})
     check(not ok and tostring(err):find("shell down",1,true),"a failing Shell refresh propagates to the emitter")
+    check(A.store.get(cara.id).lastKnown.class.value=="MAGE","the class evidence was stored before the refresh failed")
 
     -- A failing reminder never breaks a save.
     p.SaveReminder.mark=function() error("reminder down") end
@@ -64,6 +75,9 @@ do
     check(a.g.add("Guild Pal",{"spam"},nil,scope)=="shared","fixture: a Guild add is shared")
     check(table.concat(log,",")=="shell,sightings","the Guild list repaints before the sightings rescan")
     check(marks==1,"a Guild add marks the data changed")
+    marks=0
+    check(a.g.remove("Guild Pal",scope)=="removed","fixture: a Guild removal succeeds")
+    check(marks==1,"a Guild removal marks the data changed once")
 
     log={}
     a.p.Shell.RefreshGuildBlacklist=function() log[#log+1]="shell"; error("shell down") end
@@ -128,8 +142,8 @@ do
     local store=A.store
     s:set("target",first.fullName,first.guid,true)
     check(A.store~=store,"fixture: the scan saved the target's metadata")
-    check(metas>=1,"a saved scan repaints the Blacklist metadata")
-    check(lastSeen>=1,"a scan that moved the encounter ledger repaints the last-seen line")
+    check(metas==1,"a saved scan repaints the Blacklist metadata")
+    check(lastSeen==1,"a scan that moved the encounter ledger repaints the last-seen line")
 end
 
 -- Who lookup: friendsChanged and whoSettled with their arguments.
@@ -184,16 +198,37 @@ do
     check(not filter and #settled==1 and settled[1].subject.id==id and next(settled[1].subject,"id")==nil
         and settled[1].attempt==attempt and attempt~=nil,
         "a finished Who tells the footer: a bare {id=...} subject and the attempt")
-    check(repaints>=1,"a finished Who repaints the Friends list")
-    -- A throwing or missing WhoSettled is ignored, a throwing repaint is not.
+    check(repaints==1,"a finished Who repaints the Friends list")
+    -- Missing or throwing WhoSettled is ignored; a throwing repaint reaches the Who caller.
+    local function finishWho(name,expectError)
+        config.time=config.time+20
+        S.addButton:Click(); S.editor.controls.formName:SetText(name); S.editor.controls.formSave:Click()
+        check(filter,"fixture: "..name.." starts a Who")
+        repaints=0
+        filter(firstFrame,"CHAT_MSG_SYSTEM","0 players total"); filter(secondFrame,"CHAT_MSG_SYSTEM","0 players total")
+        local pending=deferred; deferred={}
+        local okAll,err=true,nil
+        for _,callback in ipairs(pending) do
+            local ok,e=pcall(callback)
+            if not ok then okAll,err=false,e end
+        end
+        return okAll,err
+    end
     S.WhoSettled=nil
-    config.time=config.time+20
-    S.addButton:Click(); S.editor.controls.formName:SetText("Mid Name"); S.editor.controls.formSave:Click()
-    check(filter,"fixture: the second Friend starts a Who")
-    filter(firstFrame,"CHAT_MSG_SYSTEM","0 players total"); filter(secondFrame,"CHAT_MSG_SYSTEM","0 players total")
-    callbacks=deferred; deferred={}
-    for _,callback in ipairs(callbacks) do callback() end
-    check(not filter,"a missing WhoSettled does not stop the Who from ending")
+    repaints=0
+    check(finishWho("Mid Name"),"a missing WhoSettled does not break the Who end")
+    check(not filter and repaints==1,"a missing WhoSettled does not stop the Who from ending or repainting")
+    local thrown=0
+    S.WhoSettled=function() thrown=thrown+1; error("settled down") end
+    repaints=0
+    check(finishWho("Third Name"),"a throwing WhoSettled does not reach the Who caller")
+    check(thrown==1 and not filter and repaints==1,"a throwing WhoSettled is swallowed and the Who still ends and repaints")
+    S.WhoSettled=nil
+    S.RefreshFriends=function() repaints=repaints+1; error("repaint down") end
+    repaints=0
+    local okWho,errWho=finishWho("Fourth Name")
+    check(not okWho and tostring(errWho):find("repaint down",1,true) and repaints==1 and not filter,
+        "a throwing Friends repaint reaches the Who caller after the Who ended")
     check(s.forbiddenCalls==0,"no guarded native call during the Who scenario")
 end
 
