@@ -8,12 +8,13 @@ local Signals={}
 local clock
 function Signals.setClock(fn) clock=fn end
 
-local waitFirst,waitMax=.25,30
+-- quiet: no throw for this long ends a fault; twice the longest wait, or a wait's end would undo the escalation.
+local waitFirst,waitMax,quiet=.25,30,60
 
--- Wraps a repeating callback: errors still raise; from the 2nd failure in a row calls wait .25 s, doubling to 30 s, until one succeeds.
+-- Wraps a repeating callback: errors still raise; from the 2nd failure calls wait .25 s, doubling to 30 s, until a quiet spell.
 -- skipped(...) runs in place of a skipped call. The wrapper returns nothing.
 function Signals.guard(fn,skipped)
-    local failures,resumeAt=0,0
+    local failures,resumeAt,lastFail=0,0,0
     return function(...)
         if failures>0 and clock then
             local now=clock()
@@ -24,15 +25,23 @@ function Signals.guard(fn,skipped)
             end
         end
         local ok,err=pcall(fn,...)
-        if ok then failures=0; return end
+        if ok then
+            -- A success among throws (a fault on part of the calls) does not end the fault; only a quiet spell does.
+            if failures>0 then
+                local now=clock and clock()
+                if type(now)~="number" or now-lastFail>=quiet or now<lastFail then failures=0 end
+            end
+            return
+        end
         failures=failures+1
         local now=clock and clock()
+        if type(now)=="number" then lastFail=now end
         resumeAt=failures>1 and type(now)=="number" and now+math.min(waitFirst*2^(failures-2),waitMax) or 0
         error(err,0)
     end
 end
 
--- One guard per event name, which comes first: a success of another event must not reset the back-off of a failing one.
+-- One guard per event name, which comes first: the wait of a failing event never holds the others.
 function Signals.guardEach(fn,skipped)
     local each={}
     return function(event,...)

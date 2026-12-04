@@ -119,18 +119,23 @@ do
     check(w.errors==errors and w.hovers>hovers,"the branch runs again after the throw stops, without a new error")
 end
 
--- A throw only in mouseover events is not reset by the target events that succeed between them.
+-- A throw only in mouseover events is backed off while the zone events between them are never held.
 do
     local w=world()
     w.wrapHover("hover")
     w.armed.hover=true
+    local seeds=0
+    local onEvent=w.s.observer:GetScript("OnEvent")
+    local real=upvalue(upvalue(upvalue(onEvent,"onWorldEvent"),"fn"),"seedPlates")
+    setUpvalue(onEvent,"seedPlates",function(...) seeds=seeds+1; return real(...) end)
     for _=1,HOUR/2 do
         w.run(1)
         w.try(w.s.set,w.s,"mouseover",w.alpha.fullName,w.alpha.guid,true)
         w.run(1)
-        w.try(w.s.set,w.s,"target",nil,nil,true)
+        w.try(w.s.event,w.s,"ZONE_CHANGED_NEW_AREA")
     end
-    check(w.errors>=100 and w.errors<=150,"mouseover throws between target events raise "..w.errors.." errors in an hour")
+    check(w.errors>=100 and w.errors<=150,"mouseover throws between zone events raise "..w.errors.." errors in an hour")
+    check(seeds==HOUR/2,"the wait of the mouseover events never holds the zone events")
 end
 
 -- An event skipped by the back-off still gets its scan, so the alert does not wait for the end of the wait.
@@ -187,6 +192,23 @@ do
     w.armed.scan=false
     w.run(2*CAP)
     check(upvalue(sightingsTestChanged,"resumeTest")==false,"the scan after the wait spends it")
+end
+
+-- The Test banner's motion throws on every frame: it backs off, and the banner still ends on time.
+do
+    local p,s,e=fresh()
+    p.BlacklistBanner.toggleTest()
+    local test=e.WhowhoBlacklistTestBanner
+    check(shown(test),"fixture: the Test banner shows")
+    local armed,errors,calls=true,0,0
+    test.more.SetText=function() calls=calls+1; if armed then error("motion throw",0) end end
+    local update=test:GetScript("OnUpdate")
+    for _=1,9*30 do
+        s.advance(1/30)
+        if not pcall(update,test,1/30) then errors=errors+1 end
+    end
+    check(errors>=3 and errors<=10,"the Test banner motion raises "..errors.." errors while it throws, not one per frame")
+    check(not shown(test),"the banner still ends at its hold time while the motion throws")
 end
 
 print("RESULT blacklist frame back-off simulated "..T.count().." passed; no client capability established")

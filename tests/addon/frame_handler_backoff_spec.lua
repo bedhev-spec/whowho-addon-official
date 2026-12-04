@@ -136,6 +136,27 @@ do
         w.advance(1); frame.scripts.OnEvent(frame,"UNIT_NAME_UPDATE","target")
     end
     bounded(w,"fellowship with name updates between")
+    -- Two kinds of roster event, one failing: the failing kind backs off and the other is never held.
+    w.errors,w.ran,w.armed=0,0,false
+    local kind
+    local reads=0
+    local realRoster=A.unitReader.groupRoster
+    A.unitReader.groupRoster=function(...)
+        reads=reads+1
+        if kind=="GROUP_ROSTER_UPDATE" then error("roster throw",0) end
+        return realRoster(...)
+    end
+    local combat=0
+    for _=1,HOUR/2 do
+        w.advance(1); kind="GROUP_ROSTER_UPDATE"
+        if not pcall(frame.scripts.OnEvent,frame,kind) then w.errors=w.errors+1 end
+        w.advance(1); kind="PLAYER_REGEN_ENABLED"
+        local before=reads
+        frame.scripts.OnEvent(frame,kind)
+        if reads>before then combat=combat+1 end
+    end
+    bounded(w,"fellowship with a second kind of event")
+    check(combat==HOUR/2,"fellowship: the failing roster events never hold the combat-end ones")
 end
 
 -- The invite listener refreshes Friends on roster and combat events; a skipped event still invalidates its contexts.
@@ -144,7 +165,8 @@ do
     local p,s,e=H.fresh(root,nil,nil,config)
     e.C_PartyInfo.CanInvite=function() return true end
     local w=world(function(dt) config.time=config.time+dt end)
-    p.Shell.RefreshFriends=function() w.ran=w.ran+1; if w.armed then error("refresh throw",0) end end
+    local kindNow
+    p.Shell.RefreshFriends=function() w.ran=w.ran+1; if w.armed and kindNow~="PLAYER_REGEN_ENABLED" then error("refresh throw",0) end end
     s:event("ADDON_LOADED","WhoWho")
     local node
     for _,frame in ipairs(s.nodes) do
@@ -162,6 +184,19 @@ do
     check(revision()-before==HOUR,"invite events: every event, skipped or not, invalidates the invite contexts")
     local ran=w.ran
     recovers(w,"invite events",step,1,function() return w.ran>ran end)
+    -- Two kinds of event, one failing: the failing kind backs off and the other still refreshes Friends.
+    w.errors,w.armed=0,true
+    local combat=0
+    for _=1,HOUR/2 do
+        w.advance(1); kindNow="GROUP_ROSTER_UPDATE"
+        if not pcall(node.scripts.OnEvent,node,kindNow) then w.errors=w.errors+1 end
+        w.advance(1); kindNow="PLAYER_REGEN_ENABLED"
+        local before=w.ran
+        node.scripts.OnEvent(node,kindNow)
+        if w.ran>before then combat=combat+1 end
+    end
+    bounded(w,"invite events with a second kind of event")
+    check(combat==HOUR/2,"invite events: the failing roster events never hold the combat-end ones")
 end
 
 print(("RESULT frame handler back-off %d checks passed"):format(T.count()))

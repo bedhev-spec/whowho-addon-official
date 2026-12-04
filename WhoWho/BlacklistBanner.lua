@@ -228,11 +228,9 @@ end
 local function startTestTimer(frame)
     local age=0
     local pending=true
-    local function update(self,elapsed)
-        if dragging==self or self:GetScript("OnUpdate")~=update then return end
-        age=age+elapsed
-        local alpha=B.alphaAt(age)
-        if alpha==0 then self:Hide(); return end
+    local update
+    -- The motion backs off if it throws every frame; the age stays outside so the banner still ends on time.
+    local move=P.Signals.guard(function(self,elapsed,alpha)
         if pending and age>=sampleSwapAt then
             pending=false
             startTransition(self,1)
@@ -240,6 +238,13 @@ local function startTestTimer(frame)
         end
         advanceTransition(self,elapsed)
         if alpha<1 and self:GetScript("OnUpdate")==update then self:SetAlpha(alpha) end
+    end)
+    function update(self,elapsed)
+        if dragging==self or self:GetScript("OnUpdate")~=update then return end
+        age=age+elapsed
+        local alpha=B.alphaAt(age)
+        if alpha==0 then self:Hide(); return end
+        move(self,elapsed,alpha)
     end
     frame:SetScript("OnUpdate",update)
     return function()

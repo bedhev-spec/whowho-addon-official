@@ -1262,6 +1262,9 @@ local function receive(prefix, message, channel, sender)
     end
 end
 
+-- Guild peers' messages: a throw repeats per message, so only this branch backs off (the world events keep state).
+local guardedReceive=P.Signals.guard(receive)
+
 local function confirmMembership(ticket, requireNewScope)
     if settling ~= ticket or ticket.awaitingVerification then return end
     if requireNewScope then
@@ -1323,7 +1326,7 @@ function G.install()
     end
     for key, rows in pairs(migrated or {}) do WhowhoGuildBlacklistDB.scopes[key]=rows end
     frame:SetScript("OnEvent",function(_, event, ...)
-        if event == "CHAT_MSG_ADDON" then receive(...); return end
+        if event == "CHAT_MSG_ADDON" then guardedReceive(...); return end
         if event == "PLAYER_GUILD_UPDATE" then
             local unit=...
             if readable(unit) and unit == "player" then membershipChanged() end

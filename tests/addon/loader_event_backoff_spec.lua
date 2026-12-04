@@ -86,8 +86,10 @@ do
     local w=world()
     local check_=w.p.manual.nameplateCheck
     local real=check_.onEvent
+    local removedRuns=0
     check_.onEvent=function(event,...)
         if w.armed and event=="NAME_PLATE_UNIT_ADDED" then error("added throw",0) end
+        if event=="NAME_PLATE_UNIT_REMOVED" then removedRuns=removedRuns+1 end
         return real(event,...)
     end
     w.armed=true
@@ -96,6 +98,7 @@ do
         w.config.time=w.config.time+1; w.fire("NAME_PLATE_UNIT_REMOVED","nameplate1")
     end
     check(w.errors>=100 and w.errors<=150,"nameplates added and removed in turn: a throw only on added plates raises "..w.errors.." errors in an hour")
+    check(removedRuns==HOUR/2,"the wait of the failing added plates never holds the removed ones")
 end
 
 print(("RESULT loader event back-off %d checks passed"):format(count))

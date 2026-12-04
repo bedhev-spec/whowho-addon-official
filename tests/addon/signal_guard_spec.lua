@@ -88,6 +88,7 @@ do
     r.broken=true
     for _=1,6 do r.call(); now=now+40 end
     r.broken=false
+    now=now+20
     check(r.call(),"the callback recovers")
     r.broken=true
     local runs=r.runs
@@ -99,6 +100,34 @@ do
     check(r.runs==runs+2,"which is 0.25 s, not the wait the earlier failures had reached")
     now=now+.02; r.call()
     check(r.runs==runs+3,"0.25 s after the throw the callback runs")
+end
+
+-- A fault on part of the calls (a success between throws) is still backed off; only a quiet spell ends it.
+for _,every in ipairs({2,4}) do
+    now=0
+    local calls,errors,ran=0,0,0
+    local failing=true
+    local f=S.guard(function() ran=ran+1; if failing and calls%every==0 then error("part",0) end end)
+    for _=1,3600 do
+        calls=calls+1
+        if not pcall(f) then errors=errors+1 end
+        now=now+1
+    end
+    check(errors>=50 and errors<=150,"one throw in "..every.." calls for an hour raises "..errors.." errors")
+    failing=false
+    local before=ran
+    for _=1,40 do calls=calls+1; f(); now=now+1 end
+    check(ran>before,"the callback runs again within the cap once the throw stops")
+    -- A quiet spell of 60 s ends the fault: the next throw is a first one again.
+    failing=false
+    now=now+70
+    f()
+    failing=true
+    calls=0
+    pcall(f)
+    local again=ran
+    pcall(f)
+    check(ran==again+1,"after a quiet spell the next throw is a first one again")
 end
 
 -- Each guard has its own state.
