@@ -362,12 +362,7 @@ local function publish(current)
     if sighting and sighting.key == current.key then recordMember(sighting) end
 end
 
-local function notify()
-    local refresh=P.Shell.RefreshGuildBlacklist
-    if refresh then refresh() end
-    local sightings=P.BlacklistBanner.sightingsGuildChanged
-    if sightings then sightings() end
-end
+local function notify() P.Signals.emit("guildChanged") end
 
 local function nativeContext()
     if not inWorld then return end
@@ -726,7 +721,7 @@ local function publishShare(current, name, class, reasons, approvedNote, first, 
             current.pushDetails[identity]={row={name=row.name,reasonIds=ids,note=note,noteRev=noteRev}}
         end
         publish(current)
-        pcall(function() P.SaveReminder.mark() end)
+        pcall(P.Signals.emit,"userDataChanged")
         schedule(current)
         notify()
     end
@@ -789,7 +784,7 @@ function G.remove(name, expectedScope)
     putRecord(current.data,identity,record)
     current.pushRemoved[identity],current.snapshotRemoved[identity]=record,nil
     publish(current)
-    pcall(function() P.SaveReminder.mark() end)
+    pcall(P.Signals.emit,"userDataChanged")
     schedule(current)
     notify()
     return "removed"
@@ -1135,8 +1130,7 @@ local function receiveAck(current, token, payload, sender)
         sample.responders[sender]=true
         sample.count=sample.count+1
         -- Only the count line: notify() would rebuild the list and rescan sightings per reply.
-        local refresh=P.Shell.RefreshGuildPeers
-        if refresh then refresh(token) end
+        P.Signals.emit("guildPeersChanged",token)
     end
 end
 

@@ -8,6 +8,7 @@ Theme.lua
 Typography.lua
 Buttons.lua
 Fields.lua
+Signals.lua
 Locale.lua
 LocaleFr.lua
 LayoutMetrics.lua

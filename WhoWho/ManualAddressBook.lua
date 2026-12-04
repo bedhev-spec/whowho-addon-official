@@ -99,7 +99,7 @@ local function refresh(at, metadataOnly)
     A.counts=counts
     A.recordsStore=store
     nextSightingExpiry=expiry
-    if not metadataOnly and P.BlacklistBanner.sightingsBookChanged then P.BlacklistBanner.sightingsBookChanged() end
+    if not metadataOnly then P.Signals.emit("bookChanged") end
 end
 A.refresh = refresh
 function A.refreshSightingAge()
@@ -219,10 +219,7 @@ function A.publishPlayerEvidence(evidence)
     local record = store.find(region, evidence.name, evidence.guid)
     if not record or (record.lastKnown and record.lastKnown.class) or not evidence.class then return false end
     if not publishMetadata(store, record, evidence, owns) then return false end
-    local shell = P.Shell
-    if shell then
-        if record.membership == "friend" then shell.RefreshFriends() else shell.RefreshBlacklistMetadata() end
-    end
+    if record.membership == "friend" then P.Signals.emit("friendsChanged") else P.Signals.emit("blacklistMetadataChanged") end
     return true
 end
 local function effectiveGuid(record)
@@ -299,7 +296,7 @@ local function commit(candidate,record,transition,beforePublish)
         A.relogRefresh.forget(record.id)
     end
     publish(candidate)
-    pcall(function() P.SaveReminder.mark() end)
+    pcall(P.Signals.emit,"userDataChanged")
     if transition=="move" and record.membership=="friend" then report({kind="blacklistRemoved", region=A.region}) end
     for _, item in ipairs(A.records) do if item.id == record.id then return item end end
 end
@@ -337,7 +334,7 @@ function A.setChatMuted(old, expected, isReachable, ownsBinding)
     local record, issue = candidate.setChatMuted(old.id, not expected, at)
     if not record then return nil, P.L("Not saved (%s).",issue) end
     publish(candidate)
-    pcall(function() P.SaveReminder.mark() end)
+    pcall(P.Signals.emit,"userDataChanged")
     return true
 end
 function A.playerAddIdentity(token, store, region, owns)
@@ -642,7 +639,7 @@ function A.delete(target)
     A.relogRefresh.forget(target.id)
     A.whoLookup.forget(target.id)
     publish(candidate)
-    pcall(function() P.SaveReminder.mark() end)
+    pcall(P.Signals.emit,"userDataChanged")
     if forgiven then report({kind="blacklistRemoved", region=A.region}) end
     return true
 end
