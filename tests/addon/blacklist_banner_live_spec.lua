@@ -908,8 +908,8 @@ do
 end
 
 do
-    -- A persistent throw must not repeat every frame: updates retry once per poll, events still scan at once.
-    -- Measured over 10 s: 26-37 errors with one poll of wait, at most 19 with two, 52+ with half a poll.
+    -- A persistent throw must not repeat every frame: updates wait one poll, then double it per failure in a row; the first event still scans at once.
+    -- Over 10 s the waits .25, .5, 1, 2 and 4 give 5 errors and 6 scans (a fixed poll gave 26-37); blacklist_scan_backoff covers an hour.
     local sites={
         {"ledger.revision",function(_,A) return A.encounterLedger,"revision" end},
         {"saveBlacklistObservations",function(_,A) return A,"saveBlacklistObservations" end},
@@ -943,7 +943,7 @@ do
         for _=1,600 do
             if not pcall(s.tick,s,1/60) then errors=errors+1 end
         end
-        check(errors>=24 and errors<=41 and throws<=42,site[1].." failure repeats at most once per poll over 10 seconds, not every frame")
+        check(errors>=4 and errors<=6 and throws<=7,site[1].." failure backs off over 10 seconds: five retries at most, not one per poll")
         armed=false
         s:set("mouseover",nil,nil,true)
         s:set("target",nil,nil,true)
@@ -954,7 +954,7 @@ do
         check(shown(live) and live.character:GetText()=="Gamma Three" and sounds==before+1,
             site[1].." failure leaves a later scan alerting once the throw stops")
     end
-    -- The wait covers update scans only: an event right after a failure scans at once.
+    -- The first wait covers update scans only: an event right after one failure scans at once.
     local _,s,e,A=fresh()
     e.C_Sound={PlaySoundWithOptions=function() end}
     local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")

@@ -9,7 +9,7 @@ local bannerCooldown=30
 local newEntryCooldown=90
 local rosterSettleTime=1
 -- One table: installSightings functions are close to the Lua 5.1 limit of 60 upvalues.
-local limits={absenceGrace=5,pollInterval=.25,pendingLifetime=12,pendingLimit=8,blockedLimit=48}
+local limits={absenceGrace=5,pollInterval=.25,pendingLifetime=12,pendingLimit=8,blockedLimit=48,failWaitMax=30}
 
 local R=P.BlacklistSightingRead
 local allowsLiveBanner,savedSighting,same,readSighting,settleSample,readGroupContext,hasBlacklist,platesWanted=R.allowsLiveBanner,R.savedSighting,R.same,R.readSighting,R.settleSample,R.readGroupContext,R.hasBlacklist,R.platesWanted
@@ -35,7 +35,7 @@ function B.installSightings()
     local sampledOwner=setmetatable({}, {__mode="v"})
     local queue, cooldowns={},{}
     local visible, shownAt
-    local clock, nextPoll, failedUntil=0,0,0
+    local clock, nextPoll, failedUntil, failures=0,0,0,0
     local origin
     local function advance(elapsed)
         local now=read(GetTime)
@@ -780,22 +780,27 @@ function B.installSightings()
         resumeTest=false
         revision=revision+1
         if rosterChanged then party.due=true end
-        if scanning then
+        -- From the second failure in a row, events wait out the back-off too: each one would raise at once.
+        -- An idle scanner has no update frames, so read the clock first.
+        if failures>1 then advance() end
+        if scanning or failures>1 and clock<failedUntil then
             if rosterChanged then rosterRetryUntil=clock+rosterSettleTime end
             pending=true
             refreshUpdates()
             return
         end
         -- A throw must not hold the scanner until reload: release it, then re-raise.
-        -- A failed scan skipped nextPoll, so update waits one poll before it scans again.
+        -- A failed scan skipped nextPoll, so update waits before it scans again; the wait doubles per failure in a row up to failWaitMax,
+        -- so a persistent error stays near 120 reports an hour (the client escalates at 1000).
         -- It also lost the one-shot it consumed: request one more scan, once until a scan succeeds.
         local ok,err=pcall(sampleHeld,resume,rosterChanged,groupToPaint,paintElapsed)
         if not ok then
-            scanning,failedUntil=false,clock+limits.pollInterval
+            failures=failures+1
+            scanning,failedUntil=false,clock+math.min(limits.pollInterval*2^(failures-1),limits.failWaitMax)
             if not retry.failRetried then retry.failRetried,pending=true,true; refreshUpdates() end
             error(err,0)
         end
-        retry.failRetried=false
+        retry.failRetried,failures=false,0
     end
     local function updateFrame(elapsed)
         for i=#queue,1,-1 do

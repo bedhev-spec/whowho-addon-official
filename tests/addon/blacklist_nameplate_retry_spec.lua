@@ -354,6 +354,36 @@ do
 end
 
 do
+    -- The one retry is spent by the first failure, so a second failure in a row leaves only the wait gate to keep a tick that falls inside its wait.
+    local s=fresh()
+    s:add(hostile,hostileGuid)
+    s:plate("nameplate1",hostile,hostileGuid,"Horde",{restricted=true})
+    local armed=false
+    local real=s.A.encounterLedger.revision
+    s.A.encounterLedger.revision=function(...)
+        if armed then error("scan throw",0) end
+        return real(...)
+    end
+    for _=1,52 do s:tick(.05) end
+    armed=true
+    -- The first failure at 2.6 s waits until 2.85 s; the retry scan then fails too and waits until 3.35 s; the plate retry falls at 3 s.
+    check(not pcall(s.event,s,"PLAYER_TARGET_CHANGED"),"the first scan fails before the plate retry")
+    local errors=0
+    for _=1,6 do
+        if not pcall(s.tick,s,.05) then errors=errors+1 end
+    end
+    check(errors==1,"the retry scan fails too, with its wait covering the plate retry")
+    armed=false
+    s.units.nameplate1.restricted=false
+    for _=1,4 do s:tick(.05) end
+    check(s.sounds()==0,"the plate retry tick inside that wait does not scan yet")
+    for _=1,10 do s:tick(.05) end
+    check(s.sounds()==1,"the plate read by that tick alerts when the wait ends, without a new event")
+    for _=1,20 do s:tick(1) end
+    check(s.sounds()==1,"that plate alerts once")
+end
+
+do
     -- A scan that throws loses the one-shot it consumed: one more scan is requested, once until a scan succeeds.
     local function throwing(s)
         local real,armed=s.A.encounterLedger.revision,false
