@@ -10,14 +10,14 @@ for layer,names in ipairs({
     "Signals Locale LocaleFr CharacterName GuildBlacklistName AddressBook GuildBlacklistDetails AchievementCatalog AchievementRules AchievementStore EncounterModel RosterModel WhoResult Changelog LayoutMetrics",
     "NativeRead UnitReader GuildRosterRead",
     "ManualAddressBook TargetCheck NameplateCheck PlayerEvidence RosterRefresh BatchRefresh WhoLookup EncounterLedger GuildBlacklist BlacklistSightingRead BlacklistParty BlacklistPlates BlacklistSightings BlacklistChatMute Achievements FriendGroup FriendZones FriendInvite AlertSound",
-    "Theme ListWidgets RosterRows RosterFilters BlacklistBanner SettingsControls Settings AchievementBannerFx AchievementBanner SaveReminder EditorDialog Shell RecordDetail Layout Launcher NewLookNotice EncounterDetail EncounterPane AchievementPane PlayerMenu PlayerTooltip",
+    "Theme Typography Buttons Fields ListWidgets RosterRows RosterFilters BlacklistBanner SettingsControls Settings AchievementBannerFx AchievementBanner SaveReminder EditorDialog Shell RecordDetail Layout Launcher NewLookNotice EncounterDetail EncounterPane AchievementPane PlayerMenu PlayerTooltip",
     "Bootstrap",
 }) do for name in names:gmatch("%S+") do layers[name]=layer end end
 
 -- Known upward references ("File>Module"); remove an entry when the reference goes away.
 local allowed={}
 for entry in ([[
-AchievementRules>GuildBlacklist EncounterModel>Theme Locale>NativeRead
+AchievementRules>GuildBlacklist EncounterModel>Typography Locale>NativeRead
 GuildBlacklistDetails>ManualAddressBook GuildRosterRead>ManualAddressBook WhoResult>ManualAddressBook WhoResult>NativeRead
 ManualAddressBook>BlacklistBanner GuildBlacklist>BlacklistBanner BlacklistSightings>BlacklistBanner
 NameplateCheck>Bootstrap PlayerEvidence>Bootstrap TargetCheck>Bootstrap
