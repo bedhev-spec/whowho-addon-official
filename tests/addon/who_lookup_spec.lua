@@ -799,6 +799,33 @@ do -- The Blacklist lookup mutes the Group Finder Who tab like the Friend one, a
     e.LFGWhoListFrame=nil
 end
 
+do -- A failing metadata repaint when a Blacklist Who ends is reported once; the lookup still notifies and ends.
+    local default=s.errorHandler
+    local reports,failure={},{}
+    local refresh,repaints,notes=S.RefreshBlacklistMetadata,0,{}
+    local function lookup(name)
+        config.time=config.time+100
+        local entry=assert(A.save(nil,"blacklist",name,"",nil,{"other"}))
+        local count=#sends
+        s.errorHandler=function(err) reports[#reports+1]=err end
+        assert(A.whoLookup.requestBlacklist(entry,function(_,message) notes[#notes+1]=message end)=="Checking Who…")
+        assert(#sends==count+1 and filter, "fixture: the lookup sends a Who")
+    end
+    lookup("Probe Echo")
+    reports={}
+    S.RefreshBlacklistMetadata=function() repaints=repaints+1; error(failure) end
+    local ok=pcall(timers[#timers].callback)
+    assert(ok and not filter, "a failing metadata repaint does not reach the Who end")
+    assert(repaints==1 and #reports==1 and reports[1]==failure, "a failing metadata repaint is reported once, with its own error")
+    assert(#notes==1, "a failing metadata repaint leaves the lookup's notify run")
+    S.RefreshBlacklistMetadata=refresh
+    lookup("Probe Foxtrot")
+    reports={}
+    assert(pcall(timers[#timers].callback) and not filter and #notes==2 and #reports==0 and repaints==1,
+        "the next Blacklist Who ends and notifies without a new report")
+    s.errorHandler=default
+end
+
 -- A lowercase-typed name classifies against the client's capitalized Who row.
 rows = { lookupRow("Veyra Ashfall") }
 local cased = A.whoResult.classify(e.C_FriendList, "veyra ashfall", "[41:Veyra Ashfall]: Level 41 Tauren Shaman - Stranglethorn Vale")

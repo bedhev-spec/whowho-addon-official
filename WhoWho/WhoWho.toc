@@ -5,6 +5,11 @@
 ## IconTexture: Interface\AddOns\WhoWho\Media\MascotMain
 ## SavedVariables: WhowhoPreviewDB, WhowhoAddressBookDB, WhowhoEncounterDB, WhowhoGuildBlacklistDB, WhowhoAchievementDB
 Theme.lua
+Typography.lua
+Buttons.lua
+Fields.lua
+Signals.lua
+SavedSettings.lua
 Locale.lua
 LocaleFr.lua
 LayoutMetrics.lua
@@ -26,6 +31,9 @@ AchievementBanner.lua
 SaveReminder.lua
 GuildBlacklistName.lua
 EditorDialog.lua
+RosterDelete.lua
+RosterActions.lua
+BatchRefreshControls.lua
 Shell.lua
 RecordDetail.lua
 Layout.lua
@@ -36,6 +44,7 @@ ManualAddressBook.lua
 NativeRead.lua
 GuildBlacklistDetails.lua
 GuildBlacklist.lua
+GuildBlacklistActions.lua
 AlertSound.lua
 GuildRosterRead.lua
 UnitReader.lua
@@ -45,7 +54,9 @@ FriendZones.lua
 FriendGroup.lua
 TargetCheck.lua
 NameplateCheck.lua
+AutomaticChecks.lua
 RosterRefresh.lua
+RelogCycle.lua
 BatchRefresh.lua
 PlayerMenu.lua
 PlayerTooltip.lua

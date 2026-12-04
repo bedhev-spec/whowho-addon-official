@@ -1,0 +1,36 @@
+-- Plain saved settings: each key's default and validation, and the settings table (P.db).
+local P=WhowhoPreview
+local SavedSettings={}
+P.SavedSettings=SavedSettings
+
+local function finite(value)
+    return type(value)=="number" and value==value and value~=math.huge and value~=-math.huge
+end
+local points={CENTER=true,TOP=true,BOTTOM=true,LEFT=true,RIGHT=true,TOPLEFT=true,TOPRIGHT=true,BOTTOMLEFT=true,BOTTOMRIGHT=true}
+
+-- Builds P.db from the old saved table. scale and version come from the caller: they need the client.
+-- Keys other modules restore (colour, banner, sounds, refresh cooldown) are not set here.
+function SavedSettings.restore(old,scale,version)
+    local angle=finite(old.minimapAngle) and old.minimapAngle % 360 or 225
+    local position=old.position
+    if type(position)~="table" or not points[position.point] or not points[position.relativePoint] or not finite(position.x) or not finite(position.y) then position=nil end
+    -- lastVersion: for upgrade detection later; nothing reads it yet.
+    local db={scale=scale,minimapAngle=angle,position=position,lastVersion=version,
+        skipDeleteConfirmation=old.skipDeleteConfirmation==true,
+        guildBlacklistDefaultWithNote=old.guildBlacklistDefaultWithNote==true,
+        -- Retain the R48 key for saves that already have a default mute preference.
+        muteBlacklistWhispers=old.muteBlacklistWhispers==true,
+        muteBlacklistPartyRaid=old.muteBlacklistPartyRaid==true,
+        muteBlacklistCityTrade=old.muteBlacklistCityTrade==true,
+        muteBlacklistGuild=old.muteBlacklistGuild==true,
+        tooltipMembership=old.tooltipMembership~=false,
+        saveReminder=old.saveReminder~=false}
+    -- On by default: only an explicit false is kept. Nameplates keeps either boolean.
+    for _,key in ipairs({"automaticTarget","automaticMouseover","relogRefresh"}) do
+        if old[key]==false then db[key]=false end
+    end
+    if type(old.automaticNameplates)=="boolean" then db.automaticNameplates=old.automaticNameplates end
+    if old.newLookNoticeSeen==true then db.newLookNoticeSeen=true end
+    P.db=db
+    return db
+end

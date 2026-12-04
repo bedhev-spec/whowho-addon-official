@@ -32,7 +32,7 @@ local function login(o)
     end
     if o.locale then e.GetLocale=function() return o.locale end end
     if o.loggedIn then e.IsLoggedIn=function() return true end end
-    if o.env then o.env(e) end
+    if o.env then o.env(e,s) end
     -- Default save: a veteran who already saw A New Chapter, so Thanks is the first award.
     e.WhowhoAchievementDB=o.ach or {version=1,veteran=true,regions={[3]={earned={["whowho.new-chapter"]={at=1,announced=true}},keys={}}}}
     s:event("ADDON_LOADED","WhoWho")
@@ -758,7 +758,14 @@ end
 
 -- A notice that cannot be built never blocks banners.
 do
-    local r=login{prefs={scale=1,minimapAngle=100},env=function(e) e.UISpecialFrames=nil end}
+    local reports,default={},nil
+    local r=login{prefs={scale=1,minimapAngle=100},env=function(e,s)
+        default=s.errorHandler
+        s.errorHandler=function(err) reports[#reports+1]=tostring(err) end
+        e.UISpecialFrames=nil
+    end}
+    r.s.errorHandler=default
+    check(#reports==1 and reports[1]:find("NewLookNotice",1,true),"the notice failure is reported once")
     local notice=r.e.WhowhoPreviewNewLookNotice
     check(not (notice and notice:IsShown()) and r.p.NewLookNotice.waiting()==false,"the notice failed and is not waiting")
     r.enter()

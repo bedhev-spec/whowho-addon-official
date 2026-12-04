@@ -449,4 +449,30 @@ do
     check(s.sounds()==1,"a grouped join banner spends the bypass")
 end
 
+-- The roster settle is a one-shot trigger: one inside the wait after a failed scan must still read the member.
+do
+    local s=fresh()
+    s:add(hostile,hostileGuid)
+    local unit={name=hostile,guid=hostileGuid,faction="Horde",restricted=true}
+    s.units.party1=unit
+    grouped(s)
+    local real,armed=s.A.encounterLedger.revision,false
+    s.A.encounterLedger.revision=function(...)
+        if armed then error("scan throw",0) end
+        return real(...)
+    end
+    s:event("GROUP_ROSTER_UPDATE")
+    -- The settle read is due at 1 s; a scan failing at 0.8 s holds update scans until 1.05 s, across it.
+    for _=1,80 do s:tick(.01) end
+    check(s.sounds()==0,"the hidden member has not alerted yet")
+    armed=true
+    check(not pcall(s.event,s,"PLAYER_TARGET_CHANGED"),"the scan fails before the roster settle")
+    armed=false
+    unit.restricted=false
+    for _=1,120 do s:tick(.01) end
+    check(s.sounds()==1,"the member alerts before the 3 s retry, without a new event")
+    for _=1,800 do s:tick(.01) end
+    check(s.sounds()==1,"the wait scan does not alert again")
+end
+
 print(("RESULT simulated Blacklist nameplate party %d checks passed"):format(T.count()))

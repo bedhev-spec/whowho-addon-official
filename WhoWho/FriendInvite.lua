@@ -15,10 +15,12 @@ end
 function invite.install(refresh)
     if not A.store or not available() then return false end
     local frame = CreateFrame("Frame")
-    frame:SetScript("OnEvent",function()
+    -- A skipped event (the handler backs off after repeated errors) still invalidates the contexts the roster change outdated.
+    local work=P.Signals.guardEach(function()
         invite.invalidate()
         refresh()
-    end)
+    end,invite.invalidate)
+    frame:SetScript("OnEvent",function(_,event) work(event) end)
     for _, event in ipairs({"GROUP_ROSTER_UPDATE","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED"}) do
         pcall(frame.RegisterEvent,frame,event)
     end
