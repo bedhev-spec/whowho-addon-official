@@ -354,6 +354,62 @@ do
 end
 
 do
+    -- A scan that throws loses the one-shot it consumed: one more scan is requested, once until a scan succeeds.
+    local function throwing(s)
+        local real,armed=s.A.encounterLedger.revision,false
+        s.A.encounterLedger.revision=function(...)
+            if armed then
+                if armed==1 then armed=false end
+                error("scan throw",0)
+            end
+            return real(...)
+        end
+        return function(mode) armed=mode end
+    end
+    local function errorsOver(s,seconds)
+        local errors=0
+        for _=1,seconds*20 do
+            if not pcall(s.tick,s,.05) then errors=errors+1 end
+        end
+        return errors
+    end
+
+    local s=fresh()
+    s:add(hostile,hostileGuid)
+    s:plate("nameplate1",hostile,hostileGuid,"Horde",{restricted=true})
+    local arm=throwing(s)
+    s:tick(2.9)
+    s.units.nameplate1.restricted=false
+    arm(1)
+    -- The plate retry at 3 s is the scan that throws once.
+    local errors,during=0,nil
+    for _=1,40 do
+        if not pcall(s.tick,s,.05) then errors,during=errors+1,s.sounds() end
+    end
+    check(errors==1 and during==0,"the plate retry scan throws once and alerts nothing")
+    check(s.sounds()==1,"the plate alerts after the wait, without a new event")
+    for _=1,20 do s:tick(1) end
+    check(s.sounds()==1,"that plate alerts once")
+
+    -- A throw that never stops while idle is retried once, not on every poll.
+    s=fresh()
+    s:add(hostile,hostileGuid)
+    s:add(ally,allyGuid)
+    arm=throwing(s)
+    for round,who in ipairs({{hostile,hostileGuid},{ally,allyGuid}}) do
+        arm(true)
+        check(not pcall(s.unit,s,"target",who[1],who[2],"Horde"),"round "..round..": the event scan throws")
+        check(errorsOver(s,10)==1,"round "..round..": the retry throws once more, then the scanner goes quiet")
+        arm(false)
+        s:unit("target",nil)
+        s:unit("target",who[1],who[2],"Horde")
+        check(s.sounds()==round,"round "..round..": a later scan alerts once the throw stops")
+        -- Let the banner close: a shown banner is polled, which is not idle.
+        for _=1,30 do s:tick(1) end
+    end
+end
+
+do
     -- Forever runs Lua 5.1 (60 upvalues per function); the Fengari runner would accept more.
     local s=fresh()
     local seen,worst={},0

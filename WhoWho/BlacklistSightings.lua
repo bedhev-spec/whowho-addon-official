@@ -788,8 +788,14 @@ function B.installSightings()
         end
         -- A throw must not hold the scanner until reload: release it, then re-raise.
         -- A failed scan skipped nextPoll, so update waits one poll before it scans again.
+        -- It also lost the one-shot it consumed: request one more scan, once until a scan succeeds.
         local ok,err=pcall(sampleHeld,resume,rosterChanged,groupToPaint,paintElapsed)
-        if not ok then scanning,failedUntil=false,clock+limits.pollInterval; error(err,0) end
+        if not ok then
+            scanning,failedUntil=false,clock+limits.pollInterval
+            if not retry.failRetried then retry.failRetried,pending=true,true; refreshUpdates() end
+            error(err,0)
+        end
+        retry.failRetried=false
     end
     update=function(_,elapsed)
         if not world or not updating then return end
@@ -826,7 +832,7 @@ function B.installSightings()
         end
         if pending or rearmDue or expired or groupToPaint or rosterDue or retryDue
             or ((retry.blocked or visible or previous.mouseover or trackingPlate()) and clock>=nextPoll) then
-            -- The retry and rearm ticks above are spent: a gated scan stays pending until the wait ends.
+            -- The one-shot ticks above (retry, rearm, roster settle, banner expiry) are spent: a gated scan stays pending until the wait ends.
             if clock<failedUntil then pending=true else sample(resumeTest,nil,groupToPaint,elapsed) end
         end
         expireEpisodes()
