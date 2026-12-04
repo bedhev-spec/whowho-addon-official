@@ -821,4 +821,33 @@ do
     check(shown(live) and live.character:GetText()=="Beta Two","an event right after a failed scan alerts without waiting for a poll")
 end
 
+-- The banner expiry is a one-shot trigger: one inside the wait after a failed scan must still show the queued player.
+do
+    local _,s,e,A=fresh()
+    local sounds=0
+    e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+    local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
+    s:set("target",alpha.fullName,alpha.guid,true)
+    local live=e.WhowhoBlacklistLiveBanner
+    s:set("mouseover",beta.fullName,beta.guid,true)
+    s:set("mouseover",nil,nil,true)
+    local real,armed=A.encounterLedger.revision,false
+    A.encounterLedger.revision=function(...)
+        if armed then error("scan throw",0) end
+        return real(...)
+    end
+    -- The banner expires at 8.5 s; a scan failing at 8.4 s holds update scans until 8.65 s, across the expiry.
+    for _=1,840 do s:tick(.01) end
+    check(shown(live) and live.character:GetText()=="Alpha One","Alpha is still shown just before the expiry")
+    armed=true
+    check(not pcall(s.event,s,"PLAYER_TARGET_CHANGED"),"the scan fails shortly before the expiry")
+    armed=false
+    local before=sounds
+    for _=1,60 do s:tick(.01) end
+    check(shown(live) and live.character:GetText()=="Beta Two" and sounds==before+1,
+        "a queued player shows within half a second of the expiry without a new event, once")
+    for _=1,200 do s:tick(.01) end
+    check(sounds==before+1,"the wait scan does not alert again")
+end
+
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")
