@@ -24,7 +24,7 @@ WhoWho saves at most 64 guild lists. When a new guild needs room, it erases one 
 
 ### Quick Add
 
-Right-click a character's name in supported chat messages, or right-click their target, focus, party, or raid frame. Choose **WhoWho Add**, then **Friends** or **Blacklist**. The menu appears when Forever gives WhoWho enough information to identify the character.
+Right-click a character's name in supported chat messages, or right-click their target, focus, party, or raid frame. Choose **WhoWho: Add to Friends** or **WhoWho: Add to Blacklist**. The menu appears when Forever gives WhoWho enough information to identify the character.
 
 You can also target a player and click **Add entry** in **Personal Blacklist** to fill in their name. To enter a name yourself, use **Add friend** in Friends or **Add entry** in either Blacklist. Type the name as it appears, including both parts when shown.
 

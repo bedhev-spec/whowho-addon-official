@@ -23,30 +23,30 @@ assert(missing.initialized and missing.manual.playerMenu)
 for _, suffix in ipairs({"PLAYER", "ENEMY_PLAYER", "PARTY", "RAID", "RAID_PLAYER", "FOCUS", "FRIEND"}) do
     assert(type(tags["MENU_UNIT_" .. suffix]) == "function")
 end
+-- Root buttons only: any use of a returned element (a nested submenu) is recorded and fails the build.
 local function build(context, tag)
-    local buttons = {}
-    local function description()
-        local entries = {}
-        return {entries=entries, CreateButton=function(_, title, callback)
-            local child = description()
-            entries[#entries+1] = {title=title, callback=callback, child=child}
-            return child
-        end}
-    end
-    local rootDescription = description()
+    local buttons, entries, touched = {}, {}, 0
+    local sealed = setmetatable({}, {
+        __index=function() touched=touched+1; error("nested menu") end,
+        __newindex=function() touched=touched+1; error("nested menu") end})
+    local rootDescription = {CreateButton=function(_, title, callback)
+        entries[#entries+1] = {title=title, callback=callback}
+        return sealed
+    end}
     tags[tag or "MENU_UNIT_PLAYER"](nil, rootDescription, context)
-    local entries = rootDescription.entries
+    assert(touched == 0, "a returned menu element was used")
     if #entries > 0 then
-        assert(#entries == 1 and entries[1].title == "WhoWho Add" and entries[1].callback == nil)
-        local children = entries[1].child.entries
-        assert(#children == 2 and children[1].title == "Friends" and children[2].title == "Blacklist")
-        for _, child in ipairs(children) do buttons[child.title] = child.callback end
+        assert(#entries == 2 and entries[1].title == "WhoWho: Add to Friends"
+            and entries[2].title == "WhoWho: Add to Blacklist")
+        assert(type(entries[1].callback) == "function" and type(entries[2].callback) == "function")
+        buttons.Friends, buttons.Blacklist = entries[1].callback, entries[2].callback
     end
     return buttons
 end
 local opened = {}
 local original = p.Shell.OpenPlayerAdd
-p.Shell.OpenPlayerAdd = function(section, name) opened[#opened+1] = {section, name} end
+local openStub = function(section, name) opened[#opened+1] = {section, name} end
+p.Shell.OpenPlayerAdd = openStub
 local buttons = build({unit="target"})
 assert(buttons.Friends and buttons.Blacklist)
 buttons.Friends(); buttons.Blacklist()
@@ -60,6 +60,45 @@ unit.safe = true; unit.name = "Incomplete"; assert(next(build({unit="target"})) 
 unit.name = "Extra  Gap"; assert(next(build({unit="target"})) == nil)
 unit.name = fullName; unit.guid = s.secret; assert(next(build({unit="target"})) == nil)
 unit.guid = "g1"; assert(next(build(s.secret)) == nil); assert(next(build({})) == nil)
+do -- every unit tag adds the two root buttons, each opening its own form, and nothing for a non-player
+    local seen = {}
+    p.Shell.OpenPlayerAdd = function(section, name) seen[#seen+1] = section .. ":" .. name end
+    for _, suffix in ipairs({"PLAYER", "ENEMY_PLAYER", "PARTY", "RAID", "RAID_PLAYER", "FOCUS"}) do
+        seen = {}
+        local tagButtons = build({unit="target"}, "MENU_UNIT_" .. suffix)
+        assert(tagButtons.Friends and tagButtons.Blacklist, suffix)
+        tagButtons.Friends(); tagButtons.Blacklist()
+        assert(#seen == 2 and seen[1] == "friend:" .. fullName and seen[2] == "blacklist:" .. fullName, suffix)
+        unit.player = false
+        assert(next(build({unit="target"}, "MENU_UNIT_" .. suffix)) == nil, suffix)
+        unit.player = true
+    end
+    p.Shell.OpenPlayerAdd = openStub
+end
+do -- an identity that changes between the first read and the menu build adds nothing
+    local calls, flipAt = 0, math.huge
+    e.GetUnitName = function() calls = calls + 1; return calls > flipAt and "Other North" or fullName end
+    assert(p.manual.playerAddIdentity("target", p.manual.store, p.manual.region))
+    flipAt, calls = calls, 0 -- one identity read passes, the next one differs
+    assert(next(build({unit="target"})) == nil)
+    e.GetUnitName = function() return unit.name end
+end
+do -- French titles
+    local pf, sf, ef = H.fresh(root, nil, nil, {region=3, time=100})
+    ef.GetLocale = function() return "frFR" end
+    ef.UnitExists = function() return true end
+    ef.UnitIsPlayer = function() return true end
+    ef.GetUnitName = function() return fullName end
+    ef.UnitGUID = function() return "g1" end
+    ef.C_Secrets = {ShouldUnitIdentityBeSecret=function() return false end}
+    local frTags = {}
+    ef.Menu = {ModifyMenu=function(tag, callback) frTags[tag]=callback end}
+    sf:event("ADDON_LOADED", "WhoWho")
+    pf.manual.playerMenu.install()
+    local titles = {}
+    frTags.MENU_UNIT_PARTY(nil, {CreateButton=function(_, title) titles[#titles+1] = title end}, {unit="target"})
+    assert(#titles == 2 and titles[1] == "WhoWho : ajouter aux amis" and titles[2] == "WhoWho : ajouter à la liste noire")
+end
 local protected = {unit="target"}
 e.issecrettable = function(value) return value == protected end
 assert(next(build(protected)) == nil)
@@ -377,6 +416,14 @@ do
     assert(not next(buildChat(chatContext("Current Character"))),"no quick add for your own chat name")
     assert(not next(buildChat(chatContext("CURRENT character"))),"own name matches regardless of case")
     assert(next(buildChat(chatContext(chatName))),"another character name keeps the menu")
+    do -- a name that changes between the first read and the menu build adds nothing
+        local reads, flipAt, context = 0, 1, chatContext(chatName)
+        local proxy = setmetatable({}, {__index=function(_, key)
+            if key == "name" then reads = reads + 1; if reads > flipAt then return "Autre" end end
+            return context[key]
+        end})
+        assert(next(buildChat(proxy)) == nil)
+    end
     -- Unreadable own name and an unsafe identity keep the menu (save still refuses).
     e.UnitNameUnmodified=function() return s.secret end
     assert(next(buildChat(chatContext("Current Character"))),"an unreadable own name keeps the menu")

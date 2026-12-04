@@ -85,9 +85,8 @@ local function fresh(preferences,viewport,locale)
     local S=p.Shell
     local function pickBlacklist()
         local buttons={}
-        local child={CreateButton=function(_,caption,action) buttons[caption]=action end}
-        menu(nil,{CreateButton=function() return child end},{unit="target"})
-        buttons[p.L("Blacklist")]()
+        menu(nil,{CreateButton=function(_,caption,action) buttons[caption]=action end},{unit="target"})
+        buttons[p.L("WhoWho: Add to Blacklist")]()
     end
     return p,s,e,S,state,target,pickBlacklist
 end
