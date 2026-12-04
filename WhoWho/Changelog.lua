@@ -9,6 +9,28 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.1.0",sections={
+        {kind="fixed",
+            en={
+                "Opening WhoWho in combat no longer triggers a blocked action error.",
+                "If WhoWho hits an error while loading, your alert, sound, color and refresh settings are kept instead of reset.",
+                "After an error, the target, hover and nameplate checks can be turned on and off again without a /reload.",
+                "After an error, Delete buttons keep working without a /reload.",
+            },
+            fr={
+                "Ouvrir WhoWho en combat ne provoque plus d’erreur d’action bloquée.",
+                "Si WhoWho rencontre une erreur au chargement, vos réglages d’alerte, de son, de couleur et d’actualisation sont conservés au lieu d’être réinitialisés.",
+                "Après une erreur, les vérifications de cible, de survol et de barres de nom peuvent de nouveau être activées ou coupées sans /reload.",
+                "Après une erreur, les boutons de suppression fonctionnent toujours sans /reload.",
+            }},
+        {kind="misc",
+            en={
+                "Code cleanup: WhoWho is now built from smaller, separate parts, so it is easier to fix and extend. Nothing should look different.",
+            },
+            fr={
+                "Nettoyage du code : WhoWho est maintenant découpé en parties plus petites et séparées, plus faciles à corriger et à faire évoluer. Rien ne devrait changer à l’écran.",
+            }},
+    }},
     {version="1.0.0",sections={
         {kind="new",
             en={
