@@ -824,10 +824,10 @@ function B.installSightings()
                 end
             end
         end
-        if (pending or rearmDue or expired or groupToPaint or rosterDue or retryDue
-            or ((retry.blocked or visible or previous.mouseover or trackingPlate()) and clock>=nextPoll))
-            and clock>=failedUntil then
-            sample(resumeTest,nil,groupToPaint,elapsed)
+        if pending or rearmDue or expired or groupToPaint or rosterDue or retryDue
+            or ((retry.blocked or visible or previous.mouseover or trackingPlate()) and clock>=nextPoll) then
+            -- The retry and rearm ticks above are spent: a gated scan stays pending until the wait ends.
+            if clock<failedUntil then pending=true else sample(resumeTest,nil,groupToPaint,elapsed) end
         end
         expireEpisodes()
         refreshNavigation()

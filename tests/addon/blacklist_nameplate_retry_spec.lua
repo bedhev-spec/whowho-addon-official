@@ -305,6 +305,55 @@ do
 end
 
 do
+    -- A failed scan makes updates wait one poll; a retry or rearm tick inside that wait must still scan once it ends.
+    local function failing(s)
+        local real,armed=s.A.encounterLedger.revision,false
+        s.A.encounterLedger.revision=function(...)
+            if armed then error("scan throw",0) end
+            return real(...)
+        end
+        return function()
+            armed=true
+            local ok=pcall(s.event,s,"PLAYER_TARGET_CHANGED")
+            armed=false
+            return not ok
+        end
+    end
+
+    local s=fresh()
+    s:add(hostile,hostileGuid)
+    s:plate("nameplate1",hostile,hostileGuid,"Horde",{restricted=true})
+    local fail=failing(s)
+    s:tick(1)
+    s:tick(1)
+    s:tick(.85)
+    check(fail(),"a scan fails just before the plate retry wait ends")
+    s.units.nameplate1.restricted=false
+    for _=1,3 do s:tick(.05) end
+    check(s.sounds()==0,"the retry tick inside the wait does not scan the plate yet")
+    for _=1,5 do s:tick(.05) end
+    check(s.sounds()==1,"the plate read by that retry tick alerts when the wait ends, without a new event")
+    for _=1,20 do s:tick(1) end
+    check(s.sounds()==1,"that plate alerts once")
+
+    s=fresh({guildRows={},guildLive=true})
+    s:unit("target",ally,allyGuid,"Alliance")
+    s:tick(.25)
+    assert(s.A.save(nil,"blacklist",ally,"",nil,{"other"}))
+    s:event("PLAYER_TARGET_CHANGED")
+    s:tick(.25)
+    fail=failing(s)
+    for _=1,1793 do s:tick(.05) end
+    check(s.sounds()==0 and fail(),"a scan fails just before the new-entry cooldown ends")
+    for _=1,3 do s:tick(.05) end
+    check(s.sounds()==0,"the rearm tick inside the wait does not scan yet")
+    for _=1,5 do s:tick(.05) end
+    check(s.sounds()==1,"the forced rearm scan alerts when the wait ends, without a new event")
+    for _=1,20 do s:tick(1) end
+    check(s.sounds()==1,"the rearm alerts once")
+end
+
+do
     -- Forever runs Lua 5.1 (60 upvalues per function); the Fengari runner would accept more.
     local s=fresh()
     local seen,worst={},0

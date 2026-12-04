@@ -760,6 +760,7 @@ end
 
 do
     -- A persistent throw must not repeat every frame: updates retry once per poll, events still scan at once.
+    -- Measured over 10 s: 26-37 errors with one poll of wait, at most 19 with two, 52+ with half a poll.
     local sites={
         {"ledger.revision",function(_,A) return A.encounterLedger,"revision" end},
         {"saveBlacklistObservations",function(_,A) return A,"saveBlacklistObservations" end},
@@ -793,7 +794,7 @@ do
         for _=1,600 do
             if not pcall(s.tick,s,1/60) then errors=errors+1 end
         end
-        check(errors>=10 and errors<=41 and throws<=42,site[1].." failure repeats at most once per poll over 10 seconds, not every frame")
+        check(errors>=24 and errors<=41 and throws<=42,site[1].." failure repeats at most once per poll over 10 seconds, not every frame")
         armed=false
         s:set("mouseover",nil,nil,true)
         s:set("target",nil,nil,true)
