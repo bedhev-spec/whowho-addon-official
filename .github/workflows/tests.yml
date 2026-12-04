@@ -9,10 +9,14 @@ permissions:
   contents: read
 
 jobs:
-  tests:
-    name: Unit tests
+  suites:
+    name: Suites ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,4 +44,17 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run addon and packaging tests
         if: steps.changes.outputs.readme_only != 'true'
-        run: python3 tests/run_tests.py
+        run: python3 tests/run_tests.py --shard ${{ matrix.shard }}/4
+  # Required check: passes only when every shard passed (or the run was README-only).
+  tests:
+    name: Unit tests
+    needs: suites
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every shard to pass
+        env:
+          RESULT: ${{ needs.suites.result }}
+        run: |
+          echo "Suites: $RESULT"
+          [[ "$RESULT" == 'success' ]]
