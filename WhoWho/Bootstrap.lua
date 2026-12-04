@@ -34,6 +34,10 @@ P.Signals.on("bookChanged",function()
     local hook=P.BlacklistBanner.sightingsBookChanged
     if hook then hook() end
 end)
+P.Signals.on("nameplateSettingChanged",function(enabled)
+    local hook=P.BlacklistBanner.sightingsNameplatesChanged
+    if hook then hook(enabled) end
+end)
 P.Signals.on("friendsChanged",function()
     local S=P.Shell
     if S then S.RefreshFriends() end
@@ -62,54 +66,7 @@ end)
 P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
 do
     local A = P.manual
-    local function automaticSetting(key,events,available,onChanged)
-        local enabled, generation, changing = false, 0, false
-        local function get()
-            return enabled, generation
-        end
-        local function set(value)
-            if not A.store or changing then return false end
-            if value == enabled then return true end
-            if value and available and not available() then return false end
-            changing = true
-            if value then
-                for _, event in ipairs(events) do
-                    if not inviteEvents[event] and not register(event) then
-                        for _, registeredEvent in ipairs(events) do
-                            if not inviteEvents[registeredEvent] then unregister(registeredEvent) end
-                        end
-                        changing = false
-                        return false
-                    end
-                end
-            end
-            enabled, generation = value, generation + 1
-            P.db[key] = enabled
-            if not enabled then
-                for _, event in ipairs(events) do
-                    if not inviteEvents[event] then unregister(event) end
-                end
-            end
-            if onChanged then onChanged(enabled) end
-            changing = false
-            return true
-        end
-        return get,set
-    end
-    A.automaticTargetEnabled,A.setAutomaticTarget=automaticSetting("automaticTarget",{"PLAYER_TARGET_CHANGED"})
-    A.automaticMouseoverEnabled,A.setAutomaticMouseover=automaticSetting("automaticMouseover",{"UPDATE_MOUSEOVER_UNIT"},
-        A.targetCheck.mouseoverAvailable,function(enabled)
-            if not enabled then A.targetCheck.cancelMouseover() end
-        end)
-    A.automaticNameplatesEnabled,A.setAutomaticNameplates=automaticSetting("automaticNameplates",
-        {"NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED"},A.nameplateCheck.available,function(enabled)
-            local B=P.BlacklistBanner
-            if B.sightingsNameplatesChanged then B.sightingsNameplatesChanged(enabled) end
-            local changed
-            if enabled then changed=A.nameplateCheck.seed()
-            else changed=A.nameplateCheck.cancel() end
-            if changed then P.Shell.RefreshFriends() end
-        end)
+    P.AutomaticChecks.install({register=register,unregister=unregister,held=function(event) return inviteEvents[event] end})
     function A.relogRefreshEnabled()
         return P.db.relogRefresh==true
     end

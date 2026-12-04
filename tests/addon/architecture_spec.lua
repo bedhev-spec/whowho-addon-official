@@ -9,7 +9,7 @@ local layers={}
 for layer,names in ipairs({
     "Signals SavedSettings Locale LocaleFr CharacterName GuildBlacklistName AddressBook GuildBlacklistDetails AchievementCatalog AchievementRules AchievementStore EncounterModel RosterModel WhoResult Changelog LayoutMetrics",
     "NativeRead UnitReader GuildRosterRead",
-    "ManualAddressBook TargetCheck NameplateCheck PlayerEvidence RosterRefresh BatchRefresh WhoLookup EncounterLedger GuildBlacklist BlacklistSightingRead BlacklistParty BlacklistPlates BlacklistSightings BlacklistChatMute Achievements FriendGroup FriendZones FriendInvite AlertSound",
+    "ManualAddressBook TargetCheck NameplateCheck PlayerEvidence RosterRefresh BatchRefresh WhoLookup EncounterLedger GuildBlacklist BlacklistSightingRead BlacklistParty BlacklistPlates BlacklistSightings BlacklistChatMute AutomaticChecks Achievements FriendGroup FriendZones FriendInvite AlertSound",
     "Theme Typography Buttons Fields ListWidgets RosterRows RosterFilters BlacklistBanner SettingsControls Settings AchievementBannerFx AchievementBanner SaveReminder EditorDialog Shell RecordDetail Layout Launcher NewLookNotice EncounterDetail EncounterPane AchievementPane PlayerMenu PlayerTooltip",
     "Bootstrap",
 }) do for name in names:gmatch("%S+") do layers[name]=layer end end
@@ -20,7 +20,6 @@ for entry in ([[
 AchievementRules>GuildBlacklist EncounterModel>Typography Locale>NativeRead
 GuildBlacklistDetails>ManualAddressBook GuildRosterRead>ManualAddressBook WhoResult>ManualAddressBook WhoResult>NativeRead
 ManualAddressBook>BlacklistBanner GuildBlacklist>BlacklistBanner BlacklistSightings>BlacklistBanner
-NameplateCheck>Bootstrap PlayerEvidence>Bootstrap TargetCheck>Bootstrap
 Launcher>Bootstrap Settings>Bootstrap SettingsControls>Bootstrap
 ]]):gmatch("%S+") do allowed[entry]=true end
 

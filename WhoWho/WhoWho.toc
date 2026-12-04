@@ -50,6 +50,7 @@ FriendZones.lua
 FriendGroup.lua
 TargetCheck.lua
 NameplateCheck.lua
+AutomaticChecks.lua
 RosterRefresh.lua
 BatchRefresh.lua
 PlayerMenu.lua
