@@ -7,7 +7,7 @@ end
 
 local layers={}
 for layer,names in ipairs({
-    "Signals Locale LocaleFr CharacterName GuildBlacklistName AddressBook GuildBlacklistDetails AchievementCatalog AchievementRules AchievementStore EncounterModel RosterModel WhoResult Changelog LayoutMetrics",
+    "Signals SavedSettings Locale LocaleFr CharacterName GuildBlacklistName AddressBook GuildBlacklistDetails AchievementCatalog AchievementRules AchievementStore EncounterModel RosterModel WhoResult Changelog LayoutMetrics",
     "NativeRead UnitReader GuildRosterRead",
     "ManualAddressBook TargetCheck NameplateCheck PlayerEvidence RosterRefresh BatchRefresh WhoLookup EncounterLedger GuildBlacklist BlacklistSightingRead BlacklistParty BlacklistPlates BlacklistSightings BlacklistChatMute Achievements FriendGroup FriendZones FriendInvite AlertSound",
     "Theme Typography Buttons Fields ListWidgets RosterRows RosterFilters BlacklistBanner SettingsControls Settings AchievementBannerFx AchievementBanner SaveReminder EditorDialog Shell RecordDetail Layout Launcher NewLookNotice EncounterDetail EncounterPane AchievementPane PlayerMenu PlayerTooltip",
@@ -22,8 +22,6 @@ GuildBlacklistDetails>ManualAddressBook GuildRosterRead>ManualAddressBook WhoRes
 ManualAddressBook>BlacklistBanner GuildBlacklist>BlacklistBanner BlacklistSightings>BlacklistBanner
 NameplateCheck>Bootstrap PlayerEvidence>Bootstrap TargetCheck>Bootstrap
 Launcher>Bootstrap Settings>Bootstrap SettingsControls>Bootstrap
-AlertSound>Bootstrap BatchRefresh>Bootstrap BlacklistChatMute>Bootstrap BlacklistBanner>Bootstrap EditorDialog>Bootstrap
-Layout>Bootstrap NewLookNotice>Bootstrap PlayerTooltip>Bootstrap SaveReminder>Bootstrap Shell>Bootstrap
 ]]):gmatch("%S+") do allowed[entry]=true end
 
 -- Fengari has no file reading: node writes every source as one Lua table.

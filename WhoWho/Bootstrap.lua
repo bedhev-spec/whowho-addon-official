@@ -123,7 +123,6 @@ end
 local function finite(value)
     return type(value)=="number" and value==value and value~=math.huge and value~=-math.huge
 end
-local points={CENTER=true,TOP=true,BOTTOM=true,LEFT=true,RIGHT=true,TOPLEFT=true,TOPRIGHT=true,BOTTOMLEFT=true,BOTTOMRIGHT=true}
 function P.ScaleLimits()
     local maximum=1.5
     local width,height=UIParent:GetWidth(),UIParent:GetHeight()
@@ -161,36 +160,17 @@ function P.Init()
     local function used(saved) return type(saved)=="table" and next(saved)~=nil end
     local veteran=used(old) or used(WhowhoAddressBookDB) or used(WhowhoGuildBlacklistDB) or used(WhowhoEncounterDB)
     local scale=clampScale(old.scale)
-    local angle=finite(old.minimapAngle) and old.minimapAngle % 360 or 225
-    local automaticTarget=old.automaticTarget~=false
-    local automaticMouseover=old.automaticMouseover~=false
-    local automaticNameplates=old.automaticNameplates~=false
-    local relogRefresh=old.relogRefresh~=false
-    local skipDeleteConfirmation=old.skipDeleteConfirmation==true
-    local position=old.position
-    if type(position)~="table" or not points[position.point] or not points[position.relativePoint] or not finite(position.x) or not finite(position.y) then position=nil end
-    -- lastVersion: for upgrade detection later; nothing reads it yet.
-    WhowhoPreviewDB={scale=scale,minimapAngle=angle,position=position,lastVersion=P.version}; P.db=WhowhoPreviewDB
+    WhowhoPreviewDB=P.SavedSettings.restore(old,scale,P.version)
+    local automaticTarget=P.db.automaticTarget~=false
+    local automaticMouseover=P.db.automaticMouseover~=false
+    local automaticNameplates=P.db.automaticNameplates~=false
+    local relogRefresh=P.db.relogRefresh~=false
     P.SetInterfaceColor(old.interfaceColor)
     P.InitLanguage()
     P.BlacklistBanner.setOpacity(old.bannerOpacity)
     P.db.bannerPosition=P.BlacklistBanner.savedPosition(old.bannerPosition)
     UIParent:HookScript("OnSizeChanged",P.BlacklistBanner.resize)
     do
-        for _,key in ipairs({"automaticTarget","automaticMouseover","relogRefresh"}) do
-            if old[key]==false then P.db[key]=false end
-        end
-        if type(old.automaticNameplates)=="boolean" then P.db.automaticNameplates=old.automaticNameplates end
-        P.db.skipDeleteConfirmation=skipDeleteConfirmation
-        P.db.guildBlacklistDefaultWithNote=old.guildBlacklistDefaultWithNote==true
-        -- Retain the R48 key for saves that already have a default mute preference.
-        P.db.muteBlacklistWhispers=old.muteBlacklistWhispers==true
-        P.db.muteBlacklistPartyRaid=old.muteBlacklistPartyRaid==true
-        P.db.muteBlacklistCityTrade=old.muteBlacklistCityTrade==true
-        P.db.muteBlacklistGuild=old.muteBlacklistGuild==true
-        P.db.tooltipMembership=old.tooltipMembership~=false
-        P.db.saveReminder=old.saveReminder~=false
-        if old.newLookNoticeSeen==true then P.db.newLookNoticeSeen=true end
         P.manual.alertSound.setVolume(old.alertSoundVolume==nil and 100 or old.alertSoundVolume)
         P.manual.alertSound.setEnabled(old.alertSoundEnabled==nil or old.alertSoundEnabled==true)
         -- Missing achievement keys start from the alert sound setup, then stay independent.

@@ -9,6 +9,7 @@ Typography.lua
 Buttons.lua
 Fields.lua
 Signals.lua
+SavedSettings.lua
 Locale.lua
 LocaleFr.lua
 LayoutMetrics.lua
