@@ -13,13 +13,13 @@ M.entries={
         {kind="fixed",
             en={
                 "Opening WhoWho in combat no longer triggers a blocked action error.",
-                "If WhoWho hits an error while loading, your alert, sound, color and refresh settings are kept instead of reset.",
+                "If WhoWho hits an error while loading, your alert, sound and color settings and the refresh cooldown are kept instead of reset.",
                 "After an error, the target, hover and nameplate checks can be turned on and off again without a /reload.",
                 "After an error, Delete buttons keep working without a /reload.",
             },
             fr={
                 "Ouvrir WhoWho en combat ne provoque plus d’erreur d’action bloquée.",
-                "Si WhoWho rencontre une erreur au chargement, vos réglages d’alerte, de son, de couleur et d’actualisation sont conservés au lieu d’être réinitialisés.",
+                "Si WhoWho rencontre une erreur au chargement, vos réglages d’alerte, de son et de couleur ainsi que le délai d’actualisation sont conservés au lieu d’être réinitialisés.",
                 "Après une erreur, les vérifications de cible, de survol et de barres de nom peuvent de nouveau être activées ou coupées sans /reload.",
                 "Après une erreur, les boutons de suppression fonctionnent toujours sans /reload.",
             }},
