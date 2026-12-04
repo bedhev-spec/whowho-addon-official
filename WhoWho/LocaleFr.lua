@@ -238,7 +238,6 @@ WhowhoPreview.localeFr = {
     ["Copy %s"] = "Copier %s",
     ["Invite %s"] = "Inviter %s",
     ["Mute chat from %s"] = "Masquer les messages de %s",
-    ["Chat muted"] = "Messages masqués",
     ["Chat muted · Unmute %s"] = "Messages masqués · Réafficher ceux de %s",
     ["Chat muting unavailable for %s"] = "Impossible de masquer les messages de %s",
     ["Chat muting is unavailable."] = "Le masquage des messages est indisponible.",
