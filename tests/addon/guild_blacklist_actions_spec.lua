@@ -345,4 +345,13 @@ do
     check(not view(),"the window check fails off the Guild page")
 end
 
+-- Settings counts the Guild page only while the guild list is readable, whatever the backend still lists.
+do
+    local t=world()
+    p.GuildBlacklist.list=function() return {{name=NAME},{name="Other Name"}} end
+    check(p.Shell.PageCount("guildBlacklist")==2,"a readable guild list counts its two entries")
+    t.ctx={status="no_guild"}
+    check(p.Shell.PageCount("guildBlacklist")==nil,"no guild scope counts nothing, though the backend still lists two entries")
+end
+
 print(("RESULT guild-blacklist-actions %d passed; simulated, no client capability established"):format(count))
