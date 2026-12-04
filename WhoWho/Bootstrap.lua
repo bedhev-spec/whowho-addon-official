@@ -63,7 +63,8 @@ function P.Init()
     local function used(saved) return type(saved)=="table" and next(saved)~=nil end
     local veteran=used(old) or used(WhowhoAddressBookDB) or used(WhowhoGuildBlacklistDB) or used(WhowhoEncounterDB)
     local scale=P.ClampScale(old.scale)
-    WhowhoPreviewDB=P.SavedSettings.restore(old,scale,P.version)
+    -- The saved global keeps the loaded table until the restores finish: a retry or logout after a throw still sees it.
+    P.SavedSettings.restore(old,scale,P.version)
     local automaticTarget=P.db.automaticTarget~=false
     local automaticMouseover=P.db.automaticMouseover~=false
     local automaticNameplates=P.db.automaticNameplates~=false
@@ -84,6 +85,7 @@ function P.Init()
         P.manual.init()
         P.manual.encounterLedger.init(WhowhoEncounterDB)
     end
+    WhowhoPreviewDB=P.db
     P.initialized=true
     do
         P.BlacklistBanner.installSightings()
