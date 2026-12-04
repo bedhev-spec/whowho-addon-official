@@ -61,6 +61,9 @@ local function sizeBanner(frame,width,owns)
     local textWidth=math.max(1,layoutWidth-48)
     frame.character:SetWidth(textWidth)
     frame.reasons:SetWidth(textWidth)
+    -- An explicit height clips the wrapped text and the measure with it, so measure unconstrained.
+    frame.character:SetHeight(0)
+    frame.reasons:SetHeight(0)
     local nameHeight=math.ceil(frame.character:GetStringHeight())
     local reasonHeight=math.ceil(frame.reasons:GetStringHeight())
     frame.character:SetHeight(nameHeight)
@@ -69,6 +72,7 @@ local function sizeBanner(frame,width,owns)
     if frame.groupProgress then
         local more=frame.more
         more:SetWidth(textWidth)
+        more:SetHeight(0)
         local moreHeight=math.ceil(more:GetStringHeight())
         more:SetHeight(moreHeight)
         textHeight=textHeight+frame.groupProgress*(6+moreHeight)
