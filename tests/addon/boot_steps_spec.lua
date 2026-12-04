@@ -33,18 +33,44 @@ local function registered(s,event)
     return false
 end
 
+-- A module that failed to load is nil: the table holding it, per step (the others lose the function itself).
+-- RelogCycle stays: the event dispatcher reads it at load time, so it cannot be missing at boot.
+local holders={
+    ["playerEvidence.install"]={function(q) return q.manual end,"playerEvidence"},
+    ["playerMenu.install"]={function(q) return q.manual end,"playerMenu"},
+    ["playerTooltip.install"]={function(q) return q.manual end,"playerTooltip"},
+    ["chatMute.install"]={function(q) return q.manual end,"chatMute"},
+    ["GuildBlacklist.install"]={function(q) return q end,"GuildBlacklist"},
+    ["Launcher.Create"]={function(q) return q end,"Launcher"},
+    ["friendGroup.install"]={function(q) return q.manual end,"friendGroup"},
+    ["NewLookNotice.start"]={function(q) return q end,"NewLookNotice"},
+    ["AchievementBanner.install"]={function(q) return q end,"AchievementBanner"},
+    ["SaveReminder.install"]={function(q) return q end,"SaveReminder"},
+}
+
 -- One login. throws: names of the steps that raise "boom <name>" instead of running.
-local function boot(throws)
+-- missing: names of the steps whose module (or function) is nil.
+local function boot(throws,missing)
     local q,s,e=H.fresh(root,nil,nil,{region=3,time=100})
-    local rig={q=q,s=s,e=e,reports={},ran={},flushes=0}
+    local rig={q=q,s=s,e=e,reports={},ran={},first={},flushes=0}
     s.errorHandler=function(err) rig.reports[#rig.reports+1]=err end
-    for _,step in ipairs(steps) do
-        local name,owner,key=step[1],step[2](q),step[3]
+    local owners={}
+    for i,step in ipairs(steps) do owners[i]=step[2](q) end
+    for i,step in ipairs(steps) do
+        local name,owner,key=step[1],owners[i],step[3]
         local real=owner[key]
         owner[key]=function(...)
             rig.ran[name]=(rig.ran[name] or 0)+1
+            rig.first[name]=...
             if throws and throws[name] then error("boom "..name,0) end
             return real(...)
+        end
+    end
+    for i,step in ipairs(steps) do
+        local name=step[1]
+        if missing and missing[name] then
+            local holder=holders[name]
+            if holder then holder[1](q)[holder[2]]=nil else owners[i][step[3]]=nil end
         end
     end
     q.manual.flushOnline=function() rig.flushes=rig.flushes+1 end
@@ -57,8 +83,8 @@ local function facts(rig)
     local q,s,e=rig.q,rig.s,rig.e
     local earned=e.WhowhoAchievementDB and e.WhowhoAchievementDB.regions and e.WhowhoAchievementDB.regions[3]
     return {
-        {"minimap button",q.Launcher.button~=nil,"Launcher.Create"},
-        {"Fellowship listener",q.manual.friendGroup.frame~=nil,"friendGroup.install"},
+        {"minimap button",q.Launcher~=nil and q.Launcher.button~=nil,"Launcher.Create"},
+        {"Fellowship listener",q.manual.friendGroup~=nil and q.manual.friendGroup.frame~=nil,"friendGroup.install"},
         {"save reminder clock",e.WhowhoSaveReminderClock~=nil,"SaveReminder.install"},
         {"achievements swept",earned~=nil and earned.earned["whowho.new-chapter"]~=nil},
         {"logout flush registered",registered(s,"PLAYER_LOGOUT")},
@@ -77,19 +103,28 @@ local baseline=facts(clean)
 check(baseline[1][2] and baseline[2][2] and baseline[3][2] and baseline[4][2] and baseline[5][2] and baseline[6][2],
     "fixture: a clean boot builds the button, the Fellowship, the reminder, sweeps and registers the logout flush")
 for _,step in ipairs(steps) do check(clean.ran[step[1]]==1,"fixture: a clean boot runs "..step[1].." once") end
+for _,name in ipairs({"setAutomaticTarget","setAutomaticMouseover","setAutomaticNameplates","RelogCycle.start"}) do
+    check(clean.first[name]==true,"a clean boot passes true to "..name)
+end
 
 -- Follow-up on a booted session: the window, a Friend add and a setting all work, with no new report.
-local function usable(rig,label)
+-- skip: follow-ups the missing module itself breaks later (the Friend add reads playerEvidence, the window the
+-- others, a save marks SaveReminder).
+local function usable(rig,label,skip)
     local q,e=rig.q,rig.e
     local before=#rig.reports
-    check(pcall(q.Toggle) and q.Shell.window and q.Shell.window:IsShown(),label..": /wwpreview opens the window")
-    local record=q.manual.save(nil,"friend","Ari North","",nil)
-    check(record and q.manual.store.get(record.id),label..": a Friend add saves")
+    if not (skip and skip.window) then
+        check(pcall(q.Toggle) and q.Shell.window and q.Shell.window:IsShown(),label..": /wwpreview opens the window")
+    end
+    if not (skip and skip.add) then
+        local record=q.manual.save(nil,"friend","Ari North","",nil)
+        check(record and q.manual.store.get(record.id),label..": a Friend add saves")
+    end
     q.manual.alertSound.setVolume(55)
     check(e.WhowhoPreviewDB.alertSoundVolume==55,label..": a setting change reaches the saved variable")
     rig.s:event("PLAYER_LOGOUT")
     check(rig.flushes==1,label..": the logout flush runs")
-    check(#rig.reports==before,label..": the follow-up raises no new report")
+    if not (skip and skip.reports) then check(#rig.reports==before,label..": the follow-up raises no new report") end
 end
 usable(clean,"clean boot")
 
@@ -105,6 +140,29 @@ for _,step in ipairs(steps) do
         if fact[3]~=name then check(fact[2]==baseline[i][2],name..": "..fact[1].." matches a clean boot") end
     end
     usable(rig,name)
+end
+
+-- A module that failed to load: reported once, every later step still runs.
+local function absent(missing,label)
+    local rig=boot(nil,missing)
+    local n=0
+    for _ in pairs(missing) do n=n+1 end
+    check(rig.ok,label..": a missing module does not fail the boot event")
+    check(#rig.reports==n,label..": reported once per missing module (got "..#rig.reports..")")
+    for _,other in ipairs(steps) do
+        check(rig.ran[other[1]]==(not missing[other[1]] and 1 or nil),label..": "..other[1].." ran as expected")
+    end
+    for i,fact in ipairs(facts(rig)) do
+        if not (fact[3] and missing[fact[3]]) then check(fact[2]==baseline[i][2],label..": "..fact[1].." matches a clean boot") end
+    end
+    check(rig.q.initialized and rig.q.db==rig.e.WhowhoPreviewDB,label..": the boot finished")
+    usable(rig,label,{add=missing["playerEvidence.install"],window=missing["playerTooltip.install"] or missing["chatMute.install"],reports=missing["SaveReminder.install"]})
+end
+for _,step in ipairs(steps) do absent({[step[1]]=true},"missing "..step[1]) end
+do
+    local all={}
+    for _,step in ipairs(steps) do all[step[1]]=true end
+    absent(all,"everything missing")
 end
 
 -- Several steps fail in one boot: each is reported once, in order, and the rest still run.

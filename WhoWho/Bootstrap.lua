@@ -14,9 +14,9 @@ end
 local function unregister(event)
     pcall(loader.UnregisterEvent,loader,event)
 end
--- Boot step after the commit point: a failure is reported and the next step still runs.
-local function step(fn,...)
-    local ok,err=pcall(fn,...)
+-- Boot step after the commit point: a failure is reported and the next step still runs. Callers pass a closure, so a module that failed to load fails inside the pcall.
+local function step(fn)
+    local ok,err=pcall(fn)
     if not ok then P.Signals.report(err) end
 end
 -- Services emit these signals. Targets are looked up at call time: specs and the client replace these fields after load.
@@ -90,12 +90,12 @@ function P.Init()
     WhowhoPreviewDB=P.db
     P.initialized=true
     -- Done is marked, so a throw must not skip the steps below: each runs under step.
-    step(P.BlacklistBanner.installSightings)
-    step(P.manual.playerEvidence.install)
-    step(P.manual.playerMenu.install)
-    step(P.manual.playerTooltip.install)
-    step(P.manual.chatMute.install)
-    step(P.GuildBlacklist.install)
+    step(function() P.BlacklistBanner.installSightings() end)
+    step(function() P.manual.playerEvidence.install() end)
+    step(function() P.manual.playerMenu.install() end)
+    step(function() P.manual.playerTooltip.install() end)
+    step(function() P.manual.chatMute.install() end)
+    step(function() P.GuildBlacklist.install() end)
     step(function()
         if P.manual.store then
             register("PLAYER_LOGOUT")
@@ -117,11 +117,11 @@ function P.Init()
             end
         end
     end)
-    if automaticTarget then step(P.manual.setAutomaticTarget,true) end
-    if automaticMouseover then step(P.manual.setAutomaticMouseover,true) end
-    if automaticNameplates then step(P.manual.setAutomaticNameplates,true) end
-    step(P.RelogCycle.start,relogRefresh)
-    step(P.Launcher.Create)
+    if automaticTarget then step(function() P.manual.setAutomaticTarget(true) end) end
+    if automaticMouseover then step(function() P.manual.setAutomaticMouseover(true) end) end
+    if automaticNameplates then step(function() P.manual.setAutomaticNameplates(true) end) end
+    step(function() P.RelogCycle.start(relogRefresh) end)
+    step(function() P.Launcher.Create() end)
     -- The sweep and listen record their failure in Achievements.lastError instead of a report.
     local sweepOk,sweepErr=pcall(function()
         local A=P.manual
@@ -141,8 +141,8 @@ function P.Init()
     end)
     if not sweepOk then pcall(function() P.Achievements.fail("sweep",sweepErr) end) end
     -- Apart from the sweep: a failing sweep step must not disable The Fellowship.
-    step(P.manual.friendGroup.install)
-    step(P.NewLookNotice.start,existing)
+    step(function() P.manual.friendGroup.install() end)
+    step(function() P.NewLookNotice.start(existing) end)
     -- Apart: a failing install must not skip listen, nor the reverse.
     step(function() P.AchievementBanner.install() end)
     step(function() P.SaveReminder.install() end)
