@@ -9,15 +9,12 @@ local function openAdd(section, name, evidence, owns)
     if type(open) == "function" then pcall(open, section, name, evidence, owns) end
 end
 
-local function createSubmenu(root, blacklist, friends)
+-- Root buttons only: a nested submenu is built under addon taint and breaks menu close on restricted maps.
+local function addButtons(root, blacklist, friends)
     local create = member(root, "CreateButton")
     if type(create) ~= "function" then return end
-    local ok, submenu = pcall(create, root, P.L("WhoWho Add"))
-    if not ok then return end
-    local createChild = member(submenu, "CreateButton")
-    if type(createChild) ~= "function" then return end
-    pcall(createChild, submenu, P.L("Friends"), friends)
-    pcall(createChild, submenu, P.L("Blacklist"), blacklist)
+    pcall(create, root, P.L("WhoWho: Add to Friends"), friends)
+    pcall(create, root, P.L("WhoWho: Add to Blacklist"), blacklist)
 end
 
 local function quickAdd(section, name, guid, source, direct, store, region, owns)
@@ -66,7 +63,7 @@ local function populateUnit(_, root, context)
             menu.busy = false
         end
     end
-    if owns() then createSubmenu(root, add("blacklist"), add("friend")) end
+    if owns() then addButtons(root, add("blacklist"), add("friend")) end
 end
 
 local completeChatName = A.playerEvidence.chatName
@@ -140,7 +137,7 @@ local function populateChat(_, root, context)
             menu.busy = false
         end
     end
-    if owns() then createSubmenu(root, add("blacklist"), add("friend")) end
+    if owns() then addButtons(root, add("blacklist"), add("friend")) end
 end
 
 local installed = {}
