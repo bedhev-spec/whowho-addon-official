@@ -24,14 +24,8 @@ P.Signals.on("nameplateSettingChanged",function(enabled)
     local hook=P.BlacklistBanner.sightingsNameplatesChanged
     if hook then hook(enabled) end
 end)
-P.Signals.on("friendsChanged",function()
-    local S=P.Shell
-    if S then S.RefreshFriends() end
-end)
-P.Signals.on("blacklistMetadataChanged",function()
-    local S=P.Shell
-    if S then S.RefreshBlacklistMetadata() end
-end)
+P.Signals.on("friendsChanged",function() P.Shell.RefreshFriends() end)
+P.Signals.on("blacklistMetadataChanged",function() P.Shell.RefreshBlacklistMetadata() end)
 P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshBlacklistLastSeen() end)
 -- WhoSettled exists only once the detail pane is built; a missing or failing one is ignored.
 P.Signals.on("whoSettled",function(id,attempt) pcall(P.Shell.WhoSettled,{id=id},attempt) end)
