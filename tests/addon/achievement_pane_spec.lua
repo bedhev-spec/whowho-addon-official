@@ -448,6 +448,34 @@ do
     check(row.status:GetText():find("^Earned") and pane.count:GetText()==earnedText(p,1),"a resize repaints the page")
 end
 
+-- The harness ignores height when measuring, so a spy records each rule line's height at measure time.
+-- A rule line pinned to one line must be measured unconstrained when a narrower window wraps it.
+do
+    local p,_,e,S=boot({1284,800})
+    S.nav.achievements:Click()
+    local _,rows,notes=parts(S.achievements)
+    local row=rowOf(rows,"friend.hello-stranger")
+    local lines={row.line,notes[1].line}
+    local oneLine=row.line:GetHeight()
+    local seen={}
+    for _,line in ipairs(lines) do
+        local measure=line.GetStringHeight
+        line.GetStringHeight=function(self)
+            local value=measure(self)
+            seen[self]={height=self:GetHeight(),measured=value}
+            return value
+        end
+    end
+    e.UIParent:SetSize(496,800)
+    S.Layout()
+    for _,line in ipairs(lines) do
+        check(seen[line] and seen[line].height==0,"a relaid-out rule line is measured with no pinned height")
+        check(seen[line] and line:GetHeight()==math.min(line:GetParent().maxLine,math.ceil(seen[line].measured)),
+            "the rule line is pinned to its new measure")
+    end
+    check(row.line:GetHeight()>oneLine,"the narrower window wraps the rule line past its first height")
+end
+
 -- Hovering a row names the whole title and rule, for rows a narrow window cuts.
 do
     local p,s,e,S=boot()
