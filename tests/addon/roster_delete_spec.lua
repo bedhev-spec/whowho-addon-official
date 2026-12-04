@@ -181,7 +181,10 @@ do
     S.filterMenu:Show(); S.filterMenu.pointerOver=true
     row.deleteButton:Click()
     check(not S.deleteDialog:IsShown() and S.deleteTarget==nil and #p.manual.records==5,"a press over the hovered filter menu opens no dialog")
-    S.filterMenu.pointerOver=false; S.filterMenu:Hide()
+    S.filterMenu.pointerOver=false
+    row.deleteButton:Click()
+    check(S.deleteDialog:IsShown() and S.deleteTarget.fullName=="Alpha Stone" and #p.manual.records==5,"a press with the filter menu open but not hovered opens the dialog")
+    S.deleteCancel:Click(); S.filterMenu:Hide()
     row.deleteButton:Click()
     check(S.deleteDialog:IsShown() and S.deleteTarget.fullName=="Alpha Stone" and #p.manual.records==5,"unblocked, the row opens its dialog")
     S.deleteCancel:Click()
