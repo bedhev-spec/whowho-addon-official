@@ -5,13 +5,7 @@ local D = P.LayoutMetrics
 local loader
 local inviteEvents = {}
 local nameplateDispatch = {}
-local relogCycle
 local whoEnteringWorld
-local relogSources={"Guild","Recent Allies"}
-local relogEvents={
-    INITIAL_CLUBS_LOADED="Guild", CLUB_MEMBERS_UPDATED="Guild",
-    RECENT_ALLIES_DATA_READY="Recent Allies", RECENT_ALLIES_CACHE_UPDATE="Recent Allies",
-}
 local function register(event)
     local ok, registered=pcall(loader.RegisterEvent,loader,event)
     if not ok then return false end
@@ -20,13 +14,6 @@ local function register(event)
 end
 local function unregister(event)
     pcall(loader.UnregisterEvent,loader,event)
-end
-local function stopRelog()
-    if not relogCycle then return end
-    relogCycle=nil
-    if not whoEnteringWorld then unregister("PLAYER_ENTERING_WORLD") end
-    unregister("PLAYER_REGEN_ENABLED")
-    for event in pairs(relogEvents) do unregister(event) end
 end
 -- Services emit these signals. Targets are looked up at call time: specs and the client replace these fields after load.
 -- The sightings hooks exist only after their install, so they are guarded.
@@ -64,19 +51,8 @@ P.Signals.on("guildPeersChanged",function(token)
 end)
 -- Emitters wrap this in pcall: a save must not fail because the reminder does.
 P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
-do
-    local A = P.manual
-    P.AutomaticChecks.install({register=register,unregister=unregister,held=function(event) return inviteEvents[event] end})
-    function A.relogRefreshEnabled()
-        return P.db.relogRefresh==true
-    end
-    function A.setRelogRefresh(value)
-        if not A.store then return false end
-        P.db.relogRefresh=value
-        if not value then stopRelog() end
-        return true
-    end
-end
+P.AutomaticChecks.install({register=register,unregister=unregister,held=function(event) return inviteEvents[event] end})
+P.RelogCycle.install({register=register,unregister=unregister,whoEnteringWorld=function() return whoEnteringWorld end})
 local function finite(value)
     return type(value)=="number" and value==value and value~=math.huge and value~=-math.huge
 end
@@ -167,9 +143,7 @@ function P.Init()
     if automaticTarget then P.manual.setAutomaticTarget(true) end
     if automaticMouseover then P.manual.setAutomaticMouseover(true) end
     if automaticNameplates then P.manual.setAutomaticNameplates(true) end
-    if relogRefresh and P.manual.setRelogRefresh(true) and (whoEnteringWorld or register("PLAYER_ENTERING_WORLD")) then
-        relogCycle={pending={Guild=true,["Recent Allies"]=true}, revision={Guild=0,["Recent Allies"]=0}}
-    end
+    P.RelogCycle.start(relogRefresh)
     P.Launcher.Create()
     -- Last, in one pcall: nothing in the achievement sweep can break boot.
     local sweepOk,sweepErr=pcall(function()
@@ -206,72 +180,6 @@ function P.Toggle()
 end
 SLASH_WHOWHOPREVIEW1="/wwpreview"
 SlashCmdList.WHOWHOPREVIEW=function() P.Toggle() end
-local function finishRelog(run,source)
-    run.pending[source]=nil
-    for event,provider in pairs(relogEvents) do
-        if provider==source then unregister(event) end
-    end
-end
-local function scanRelog(run)
-    if run.scanning then run.wake=true; return end
-    run.scanning=true
-    local changed=false
-    -- A nested signal can wake the other provider once. A consumed snapshot is never retried.
-    for _=1,2 do
-        run.wake=false
-        for _,source in ipairs(relogSources) do
-            if relogCycle~=run then break end
-            if run.pending[source] then
-                local revision=run.revision[source]
-                local ok,done,applied=pcall(P.manual.relogRefresh.attempt,source,function()
-                    return relogCycle==run and run.revision[source]==revision
-                end)
-                if ok and applied then changed=true end
-                if relogCycle==run and (not ok or done) then finishRelog(run,source) end
-            end
-        end
-        if not run.wake or relogCycle~=run then break end
-    end
-    run.scanning=false
-    if relogCycle==run and not next(run.pending) then stopRelog() end
-    if changed then
-        P.manual.refresh()
-        P.Shell.RefreshFriends()
-    end
-end
-local function onRelogEvent(event,initialLogin,reloadingUI)
-    local run=relogCycle
-    if not run then return end
-    if event=="PLAYER_ENTERING_WORLD" then
-        local readable=P.manual.nativeRead.readable
-        if run.started or not (readable(initialLogin) and initialLogin==true
-            or readable(reloadingUI) and reloadingUI==true) then return end
-        if not whoEnteringWorld then unregister(event) end
-        for name in pairs(relogEvents) do
-            if relogCycle~=run then return end
-            register(name)
-        end
-        if relogCycle~=run then return end
-        register("PLAYER_REGEN_ENABLED")
-        if relogCycle~=run then return end
-        run.started=true
-    elseif run.started then
-        -- A guildless character never becomes ready. Trust that only after clubs load, with no club ID.
-        local native=P.manual.nativeRead
-        if event=="INITIAL_CLUBS_LOADED" and native.read(IsInGuild)==false then
-            local ok,club=pcall(native.member(C_Club,"GetGuildClubId"))
-            if relogCycle~=run then return end
-            if ok and native.readable(club) and club==nil then finishRelog(run,"Guild") end
-        end
-        local source=relogEvents[event]
-        for _,provider in ipairs(relogSources) do
-            if run.pending[provider] and (not source or source==provider) then
-                run.revision[provider]=run.revision[provider]+1
-            end
-        end
-    else return end
-    scanRelog(run)
-end
 loader=CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent",function(self,event,addon,extra)
@@ -311,9 +219,9 @@ loader:SetScript("OnEvent",function(self,event,addon,extra)
         if changed then P.Shell.RefreshFriends() end
         return
     end
-    if event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" or relogEvents[event] then
+    if event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" or P.RelogCycle.handles(event) then
         if event=="PLAYER_ENTERING_WORLD" then P.manual.whoLookup.enterWorld() end
-        onRelogEvent(event,addon,extra)
+        P.RelogCycle.onEvent(event,addon,extra)
         return
     end
     addon=P.manual.text(addon)

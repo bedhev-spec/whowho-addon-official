@@ -52,6 +52,7 @@ TargetCheck.lua
 NameplateCheck.lua
 AutomaticChecks.lua
 RosterRefresh.lua
+RelogCycle.lua
 BatchRefresh.lua
 PlayerMenu.lua
 PlayerTooltip.lua
