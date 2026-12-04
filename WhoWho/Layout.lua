@@ -274,3 +274,31 @@ function S.Layout()
     end
     if S.filtered then S.Refresh() end
 end
+local function finite(value)
+    return type(value)=="number" and value==value and value~=math.huge and value~=-math.huge
+end
+function P.ScaleLimits()
+    local maximum=1.5
+    local width,height=UIParent:GetWidth(),UIParent:GetHeight()
+    if finite(width) and finite(height) and width>0 and height>0 then
+        maximum=math.max(0.1,math.min(maximum,(width-D.viewportMargin)/D.minimumWidth,(height-D.viewportMargin)/D.windowHeight))
+    end
+    return math.min(0.5,maximum),maximum
+end
+local function clampScale(value)
+    local low,high=P.ScaleLimits()
+    return math.max(low,math.min(high,finite(value) and value or 1))
+end
+-- P.Init clamps the saved scale before P.db exists.
+P.ClampScale=clampScale
+function P.SetScale(value)
+    value=clampScale(value)
+    local changed=P.db.scale~=value
+    if changed then P.db.scale=value end
+    local shell=P.Shell
+    if shell.window then
+        if changed then shell.window:SetScale(value) end
+        if changed or shell.layoutViewportWidth~=UIParent:GetWidth() or shell.layoutViewportHeight~=UIParent:GetHeight() then shell.Layout() end
+        shell.settings:SyncScale(value)
+    end
+end

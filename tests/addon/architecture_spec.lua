@@ -20,7 +20,7 @@ for entry in ([[
 AchievementRules>GuildBlacklist EncounterModel>Typography Locale>NativeRead
 GuildBlacklistDetails>ManualAddressBook GuildRosterRead>ManualAddressBook WhoResult>ManualAddressBook WhoResult>NativeRead
 ManualAddressBook>BlacklistBanner GuildBlacklist>BlacklistBanner BlacklistSightings>BlacklistBanner
-Launcher>Bootstrap Settings>Bootstrap SettingsControls>Bootstrap
+Launcher>Bootstrap
 ]]):gmatch("%S+") do allowed[entry]=true end
 
 -- Fengari has no file reading: node writes every source as one Lua table.

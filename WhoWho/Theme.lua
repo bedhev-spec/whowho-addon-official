@@ -112,6 +112,9 @@ function P.ApplyInterfaceColor(id)
     end
     return id
 end
+function P.SetInterfaceColor(value)
+    P.db.interfaceColor=P.ApplyInterfaceColor(value)
+end
 local function bindColor(widget,method,color)
     if themeColors[color] then
         P.BindPalette(widget,function(self) method(self,unpack(color)) end)

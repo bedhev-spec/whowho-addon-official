@@ -1,7 +1,6 @@
 -- Loads last: restores saved settings, wires client events and the logout flush.
 local addonName = ...
 local P = WhowhoPreview
-local D = P.LayoutMetrics
 local loader
 local inviteEvents = {}
 local nameplateDispatch = {}
@@ -53,35 +52,6 @@ end)
 P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
 P.AutomaticChecks.install({register=register,unregister=unregister,held=function(event) return inviteEvents[event] end})
 P.RelogCycle.install({register=register,unregister=unregister,whoEnteringWorld=function() return whoEnteringWorld end})
-local function finite(value)
-    return type(value)=="number" and value==value and value~=math.huge and value~=-math.huge
-end
-function P.ScaleLimits()
-    local maximum=1.5
-    local width,height=UIParent:GetWidth(),UIParent:GetHeight()
-    if finite(width) and finite(height) and width>0 and height>0 then
-        maximum=math.max(0.1,math.min(maximum,(width-D.viewportMargin)/D.minimumWidth,(height-D.viewportMargin)/D.windowHeight))
-    end
-    return math.min(0.5,maximum),maximum
-end
-local function clampScale(value)
-    local low,high=P.ScaleLimits()
-    return math.max(low,math.min(high,finite(value) and value or 1))
-end
-function P.SetScale(value)
-    value=clampScale(value)
-    local changed=P.db.scale~=value
-    if changed then P.db.scale=value end
-    local S=P.Shell
-    if S.window then
-        if changed then S.window:SetScale(value) end
-        if changed or S.layoutViewportWidth~=UIParent:GetWidth() or S.layoutViewportHeight~=UIParent:GetHeight() then S.Layout() end
-        S.settings:SyncScale(value)
-    end
-end
-function P.SetInterfaceColor(value)
-    P.db.interfaceColor=P.ApplyInterfaceColor(value)
-end
 function P.Init()
     if P.initialized then return end
     if not P.addonLoaded then return end
@@ -92,7 +62,7 @@ function P.Init()
     -- Older WhoWho data before the achievement save exists: the player is a veteran (recorded once).
     local function used(saved) return type(saved)=="table" and next(saved)~=nil end
     local veteran=used(old) or used(WhowhoAddressBookDB) or used(WhowhoGuildBlacklistDB) or used(WhowhoEncounterDB)
-    local scale=clampScale(old.scale)
+    local scale=P.ClampScale(old.scale)
     WhowhoPreviewDB=P.SavedSettings.restore(old,scale,P.version)
     local automaticTarget=P.db.automaticTarget~=false
     local automaticMouseover=P.db.automaticMouseover~=false
