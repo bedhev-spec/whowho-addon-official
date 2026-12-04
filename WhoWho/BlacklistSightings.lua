@@ -777,7 +777,6 @@ function B.installSightings()
         if ledger.revision()~=ledgerRevision then P.Signals.emit("blacklistLastSeenChanged") end
     end
     local function sample(resume, rosterChanged, groupToPaint, paintElapsed)
-        resumeTest=false
         revision=revision+1
         if rosterChanged then party.due=true end
         -- From the second failure in a row, events wait out the back-off too: each one would raise at once.
@@ -789,6 +788,8 @@ function B.installSightings()
             refreshUpdates()
             return
         end
+        -- Only a scan that runs spends the Test banner resume: a gated event leaves it for the scan that follows.
+        resumeTest=false
         -- A throw must not hold the scanner until reload: release it, then re-raise.
         -- A failed scan skipped nextPoll, so update waits before it scans again; the wait doubles per failure in a row up to failWaitMax,
         -- so a persistent error stays near 120 reports an hour (the client escalates at 1000).
@@ -847,11 +848,13 @@ function B.installSightings()
             end
         end
     end
+    -- A throw outside sample() (expiry, navigation, fade) repeats every frame: the guard backs the frame work off.
+    local guardedFrame=P.Signals.guard(updateFrame)
     update=function(_,elapsed)
         if not world or not updating then return end
         advance(elapsed)
         inUpdate=true
-        local ok,err=pcall(updateFrame,elapsed)
+        local ok,err=pcall(guardedFrame,elapsed)
         inUpdate=false
         -- A throw must not leave inUpdate set until a later frame: release it, then re-raise.
         if not ok then error(err,0) end
@@ -926,6 +929,20 @@ function B.installSightings()
         if matched or prior or old and old.record or retry.plates[token] and not retry.watching then sample()
         elseif retry.plates[token] then refreshUpdates() end
     end
+    -- Target, mouseover, roster and zone events: a throw before the scan repeats per event, so they back off.
+    -- A skipped event still gets its scan, which has its own back-off. The world-entry branches stay unguarded.
+    local onWorldEvent=P.Signals.guard(function(event)
+        for _,episode in pairs(episodes) do
+            if episode.blocks then episode.blocks=math.min(episode.blocks,limits.blockedLimit-1) end
+        end
+        -- Another unit took the token, so its waits start again.
+        if event=="PLAYER_TARGET_CHANGED" then requested.target,retry.units.target=true,nil end
+        if event=="UPDATE_MOUSEOVER_UNIT" then requested.mouseover,retry.units.mouseover=true,nil end
+        if event=="ZONE_CHANGED_NEW_AREA" then seedPlates() end
+        -- The event dropped the mouseover retry, so the update state still has to follow.
+        if event=="UPDATE_MOUSEOVER_UNIT" and retry.idleHover() then refreshUpdates(); return end
+        sample(nil,event=="GROUP_ROSTER_UPDATE")
+    end,function(event) sample(nil,event=="GROUP_ROSTER_UPDATE") end)
     observer:SetScript("OnEvent",function(_,event)
         if event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_LOGOUT" then
             local seen,handled={},{}
@@ -953,16 +970,7 @@ function B.installSightings()
             seedPlates()
             sample(nil,roster)
         elseif world then
-            for _,episode in pairs(episodes) do
-                if episode.blocks then episode.blocks=math.min(episode.blocks,limits.blockedLimit-1) end
-            end
-            -- Another unit took the token, so its waits start again.
-            if event=="PLAYER_TARGET_CHANGED" then requested.target,retry.units.target=true,nil end
-            if event=="UPDATE_MOUSEOVER_UNIT" then requested.mouseover,retry.units.mouseover=true,nil end
-            if event=="ZONE_CHANGED_NEW_AREA" then seedPlates() end
-            -- The event dropped the mouseover retry, so the update state still has to follow.
-            if event=="UPDATE_MOUSEOVER_UNIT" and retry.idleHover() then refreshUpdates(); return end
-            sample(nil,event=="GROUP_ROSTER_UPDATE")
+            onWorldEvent(event)
         end
     end)
 end

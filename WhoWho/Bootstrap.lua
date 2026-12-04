@@ -19,6 +19,8 @@ local function step(fn)
     local ok,err=pcall(fn)
     if not ok then P.Signals.report(err) end
 end
+-- Back-off for repeating callbacks reads the session clock; an unreadable clock skips nothing.
+P.Signals.setClock(function() return P.manual.nativeRead.read(GetTime) end)
 -- Services emit these signals. Targets are looked up at call time: specs and the client replace these fields after load.
 -- The sightings hooks exist only after their install, so they are guarded.
 P.Signals.on("bookChanged",function()

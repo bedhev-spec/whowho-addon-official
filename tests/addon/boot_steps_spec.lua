@@ -52,8 +52,9 @@ local holders={
 -- missing: names of the steps whose module (or function) is nil.
 -- opts.plates: the client has the nameplate API. opts.setup(q): runs before the steps are wrapped.
 local function boot(throws,missing,opts)
-    local q,s,e=H.fresh(root,nil,nil,{region=3,time=100})
-    local rig={q=q,s=s,e=e,reports={},ran={},first={},order={},flushes=0}
+    local config={region=3,time=100}
+    local q,s,e=H.fresh(root,nil,nil,config)
+    local rig={q=q,s=s,e=e,config=config,reports={},ran={},first={},order={},flushes=0}
     if opts and opts.plates then e.C_NamePlate={GetNamePlateForUnit=function() end,GetNamePlates=function() return {} end} end
     if opts and opts.setup then opts.setup(q) end
     s.errorHandler=function(err) rig.reports[#rig.reports+1]=err end
@@ -230,6 +231,8 @@ for _,case in ipairs({
     -- Not locked: off and on again work; a hook failure is reported once per toggle, a seed failure re-raises to the caller.
     check(A.setAutomaticNameplates(false)==true and not A.automaticNameplatesEnabled(),label..": toggling off works")
     check(#rig.reports==1+perToggle,label..": the off toggle reports once at most (got "..#rig.reports..")")
+    -- A handler that fails in a row backs off: the toggles are a second apart, as a player makes them.
+    rig.config.time=rig.config.time+1
     local ok=pcall(A.setAutomaticNameplates,true)
     check(ok==(perToggle==1) and A.automaticNameplatesEnabled(),label..": toggling on takes effect")
     check(#rig.reports==1+2*perToggle,label..": the on toggle reports once at most (got "..#rig.reports..")")

@@ -309,11 +309,18 @@ do
     r.change()
     local ari=r.p.manual.records[1]
     check(ari and ari.fullName=="Ari North","a save succeeds without the reminder")
-    check(r.p.manual.setFavorite(ari,true) and r.p.manual.delete(r.p.manual.store.get(ari.id)),"favourite and delete succeed too")
+    -- Failures in a row back off, so the changes are spread over the session clock, as a player's are.
+    local function later() r.config.time=r.config.time+10 end
+    later()
+    check(r.p.manual.setFavorite(ari,true),"a favourite change succeeds too")
+    later()
+    check(r.p.manual.delete(r.p.manual.store.get(ari.id)),"and a delete")
+    later()
     local bad=assert(r.p.manual.save(nil,"blacklist","Bad North","",nil,{"other"}))
     local A=r.p.manual
     local realMute=A.chatMute
     A.chatMute={available=function() return true end,canMute=function() return true end,muted=function() return false end}
+    later()
     check(A.setChatMuted(A.store.get(bad.id),false,function() return true end,function() return true end),"a chat mute change succeeds too")
     A.chatMute=realMute
     -- One report per change: save, favourite, delete, second save, chat mute.

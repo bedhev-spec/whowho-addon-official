@@ -69,9 +69,14 @@ do
     local dee=A.save(nil,"friend","Dee North","",nil)
     check(dee and A.store.get(dee.id),"a failing SaveReminder.mark does not break the save")
     check(#reports==1 and reports[1]=="reminder down","the failed mark of a save is reported once")
-    check(A.setFavorite(A.store.get(dee.id),true) and A.delete(A.store.get(dee.id)),"nor a favourite change or a delete")
+    -- Marks that fail in a row back off, so each later one comes after the wait: the clock moves between them.
+    r.config.time=r.config.time+1
+    check(A.setFavorite(A.store.get(dee.id),true),"a favourite change still saves while the mark fails")
+    r.config.time=r.config.time+1
+    check(A.delete(A.store.get(dee.id)),"nor does a delete")
     check(#reports==3,"each failed mark is reported once")
     reports={}
+    r.config.time=r.config.time+1
     p.SaveReminder=nil
     check(A.save(nil,"friend","Eve North","",nil),"a missing SaveReminder does not break the save")
     check(#reports==1 and tostring(reports[1]):find("SaveReminder",1,true),"a missing SaveReminder is reported once")
