@@ -28,6 +28,38 @@ local function stopRelog()
     unregister("PLAYER_REGEN_ENABLED")
     for event in pairs(relogEvents) do unregister(event) end
 end
+-- Services emit these signals; every target is looked up at call time because specs and the client replace fields later.
+-- Guards match what each emitter did before: the sightings hooks exist only after their install.
+P.Signals.on("bookChanged",function()
+    local hook=P.BlacklistBanner.sightingsBookChanged
+    if hook then hook() end
+end)
+P.Signals.on("friendsChanged",function()
+    local S=P.Shell
+    if S then S.RefreshFriends() end
+end)
+P.Signals.on("blacklistMetadataChanged",function()
+    local S=P.Shell
+    if S then S.RefreshBlacklistMetadata() end
+end)
+P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshBlacklistLastSeen() end)
+-- WhoSettled exists only once the detail pane is built; a missing or failing one is ignored.
+P.Signals.on("whoSettled",function(id,attempt) pcall(P.Shell.WhoSettled,{id=id},attempt) end)
+-- Shell first, then the sightings scan: an error in the first skips the second.
+P.Signals.on("guildChanged",function()
+    local refresh=P.Shell.RefreshGuildBlacklist
+    if refresh then refresh() end
+end)
+P.Signals.on("guildChanged",function()
+    local hook=P.BlacklistBanner.sightingsGuildChanged
+    if hook then hook() end
+end)
+P.Signals.on("guildPeersChanged",function(token)
+    local refresh=P.Shell.RefreshGuildPeers
+    if refresh then refresh(token) end
+end)
+-- Emitters wrap this in pcall: a save must not fail because the reminder does.
+P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
 do
     local A = P.manual
     local function automaticSetting(key,events,available,onChanged)

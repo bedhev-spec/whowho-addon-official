@@ -19,9 +19,7 @@ local allowed={}
 for entry in ([[
 AchievementRules>GuildBlacklist EncounterModel>Theme Locale>NativeRead
 GuildBlacklistDetails>ManualAddressBook GuildRosterRead>ManualAddressBook WhoResult>ManualAddressBook WhoResult>NativeRead
-ManualAddressBook>BlacklistBanner ManualAddressBook>SaveReminder ManualAddressBook>Shell
-GuildBlacklist>BlacklistBanner GuildBlacklist>SaveReminder GuildBlacklist>Shell
-BlacklistSightings>BlacklistBanner BlacklistSightings>Shell WhoLookup>Shell
+ManualAddressBook>BlacklistBanner GuildBlacklist>BlacklistBanner BlacklistSightings>BlacklistBanner
 NameplateCheck>Bootstrap PlayerEvidence>Bootstrap TargetCheck>Bootstrap
 Launcher>Bootstrap Settings>Bootstrap SettingsControls>Bootstrap
 AlertSound>Bootstrap BatchRefresh>Bootstrap BlacklistChatMute>Bootstrap BlacklistBanner>Bootstrap EditorDialog>Bootstrap
@@ -111,6 +109,24 @@ for _,file in ipairs(order) do
     end
 end
 for key in pairs(allowed) do check(seen[key],key.." is allowed but no longer occurs; remove it") end
+
+-- Every emitted signal has a subscriber and the reverse; a name must be a literal so a typo cannot hide.
+local emitted,subscribed={},{}
+for _,file in ipairs(order) do
+    if file~="Signals" then
+        local text=code(file)
+        local emits,ons=0,0
+        for name in text:gmatch("Signals%.emit%s*[,%(]%s*\"([%w_]+)\"") do emitted[name]=true; emits=emits+1 end
+        for name in text:gmatch("Signals%.on%s*%(%s*\"([%w_]+)\"") do subscribed[name]=true; ons=ons+1 end
+        local _,allEmits=text:gsub("Signals%.emit","")
+        local _,allOns=text:gsub("Signals%.on","")
+        check(emits==allEmits,file.." passes every Signals.emit a literal name")
+        check(ons==allOns,file.." passes every Signals.on a literal name")
+    end
+end
+check(next(emitted)~=nil,"the scan finds emitted signals")
+for name in pairs(emitted) do check(subscribed[name],"signal "..name.." is emitted but never subscribed") end
+for name in pairs(subscribed) do check(emitted[name],"signal "..name.." is subscribed but never emitted") end
 
 -- Size report: informs the split decisions, asserts nothing.
 local sizes,longest={},{}
