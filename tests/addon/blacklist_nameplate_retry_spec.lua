@@ -305,6 +305,141 @@ do
 end
 
 do
+    -- A failed scan makes updates wait one poll; a retry or rearm tick inside that wait must still scan once it ends.
+    local function failing(s)
+        local real,armed=s.A.encounterLedger.revision,false
+        s.A.encounterLedger.revision=function(...)
+            if armed then error("scan throw",0) end
+            return real(...)
+        end
+        return function()
+            armed=true
+            local ok=pcall(s.event,s,"PLAYER_TARGET_CHANGED")
+            armed=false
+            return not ok
+        end
+    end
+
+    local s=fresh()
+    s:add(hostile,hostileGuid)
+    s:plate("nameplate1",hostile,hostileGuid,"Horde",{restricted=true})
+    local fail=failing(s)
+    s:tick(1)
+    s:tick(1)
+    s:tick(.85)
+    check(fail(),"a scan fails just before the plate retry wait ends")
+    s.units.nameplate1.restricted=false
+    for _=1,3 do s:tick(.05) end
+    check(s.sounds()==0,"the retry tick inside the wait does not scan the plate yet")
+    for _=1,5 do s:tick(.05) end
+    check(s.sounds()==1,"the plate read by that retry tick alerts when the wait ends, without a new event")
+    for _=1,20 do s:tick(1) end
+    check(s.sounds()==1,"that plate alerts once")
+
+    s=fresh({guildRows={},guildLive=true})
+    s:unit("target",ally,allyGuid,"Alliance")
+    s:tick(.25)
+    assert(s.A.save(nil,"blacklist",ally,"",nil,{"other"}))
+    s:event("PLAYER_TARGET_CHANGED")
+    s:tick(.25)
+    fail=failing(s)
+    for _=1,1793 do s:tick(.05) end
+    check(s.sounds()==0 and fail(),"a scan fails just before the new-entry cooldown ends")
+    for _=1,3 do s:tick(.05) end
+    check(s.sounds()==0,"the rearm tick inside the wait does not scan yet")
+    for _=1,5 do s:tick(.05) end
+    check(s.sounds()==1,"the forced rearm scan alerts when the wait ends, without a new event")
+    for _=1,20 do s:tick(1) end
+    check(s.sounds()==1,"the rearm alerts once")
+end
+
+do
+    -- The one retry is spent by the first failure, so a second failure in a row leaves only the wait gate to keep a tick that falls inside its wait.
+    local s=fresh()
+    s:add(hostile,hostileGuid)
+    s:plate("nameplate1",hostile,hostileGuid,"Horde",{restricted=true})
+    local armed=false
+    local real=s.A.encounterLedger.revision
+    s.A.encounterLedger.revision=function(...)
+        if armed then error("scan throw",0) end
+        return real(...)
+    end
+    for _=1,52 do s:tick(.05) end
+    armed=true
+    -- The first failure at 2.6 s waits until 2.85 s; the retry scan then fails too and waits until 3.35 s; the plate retry falls at 3 s.
+    check(not pcall(s.event,s,"PLAYER_TARGET_CHANGED"),"the first scan fails before the plate retry")
+    local errors=0
+    for _=1,6 do
+        if not pcall(s.tick,s,.05) then errors=errors+1 end
+    end
+    check(errors==1,"the retry scan fails too, with its wait covering the plate retry")
+    armed=false
+    s.units.nameplate1.restricted=false
+    for _=1,4 do s:tick(.05) end
+    check(s.sounds()==0,"the plate retry tick inside that wait does not scan yet")
+    for _=1,10 do s:tick(.05) end
+    check(s.sounds()==1,"the plate read by that tick alerts when the wait ends, without a new event")
+    for _=1,20 do s:tick(1) end
+    check(s.sounds()==1,"that plate alerts once")
+end
+
+do
+    -- A scan that throws loses the one-shot it consumed: one more scan is requested, once until a scan succeeds.
+    local function throwing(s)
+        local real,armed=s.A.encounterLedger.revision,false
+        s.A.encounterLedger.revision=function(...)
+            if armed then
+                if armed==1 then armed=false end
+                error("scan throw",0)
+            end
+            return real(...)
+        end
+        return function(mode) armed=mode end
+    end
+    local function errorsOver(s,seconds)
+        local errors=0
+        for _=1,seconds*20 do
+            if not pcall(s.tick,s,.05) then errors=errors+1 end
+        end
+        return errors
+    end
+
+    local s=fresh()
+    s:add(hostile,hostileGuid)
+    s:plate("nameplate1",hostile,hostileGuid,"Horde",{restricted=true})
+    local arm=throwing(s)
+    s:tick(2.9)
+    s.units.nameplate1.restricted=false
+    arm(1)
+    -- The plate retry at 3 s is the scan that throws once.
+    local errors,during=0,nil
+    for _=1,40 do
+        if not pcall(s.tick,s,.05) then errors,during=errors+1,s.sounds() end
+    end
+    check(errors==1 and during==0,"the plate retry scan throws once and alerts nothing")
+    check(s.sounds()==1,"the plate alerts after the wait, without a new event")
+    for _=1,20 do s:tick(1) end
+    check(s.sounds()==1,"that plate alerts once")
+
+    -- A throw that never stops while idle is retried once, not on every poll.
+    s=fresh()
+    s:add(hostile,hostileGuid)
+    s:add(ally,allyGuid)
+    arm=throwing(s)
+    for round,who in ipairs({{hostile,hostileGuid},{ally,allyGuid}}) do
+        arm(true)
+        check(not pcall(s.unit,s,"target",who[1],who[2],"Horde"),"round "..round..": the event scan throws")
+        check(errorsOver(s,10)==1,"round "..round..": the retry throws once more, then the scanner goes quiet")
+        arm(false)
+        s:unit("target",nil)
+        s:unit("target",who[1],who[2],"Horde")
+        check(s.sounds()==round,"round "..round..": a later scan alerts once the throw stops")
+        -- Let the banner close: a shown banner is polled, which is not idle.
+        for _=1,30 do s:tick(1) end
+    end
+end
+
+do
     -- Forever runs Lua 5.1 (60 upvalues per function); the Fengari runner would accept more.
     local s=fresh()
     local seen,worst={},0

@@ -15,6 +15,9 @@ function H.fresh(_, preferences, viewport, manual)
         e.strcmputf8i=function(a,b) return a:lower()==b:lower() and 0 or 1 end
     end
     e.IsInInstance=function() return false,"none" end
+    -- A reported signal error fails the suite unless the spec installs its own handler in s.errorHandler.
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    e.geterrorhandler=function() return s.errorHandler end
     local function poison() s.forbiddenCalls=s.forbiddenCalls+1; H.forbiddenCalls=H.forbiddenCalls+1; error("native action/observation forbidden in UI preview") end
     for _,n in ipairs({"SendWho","InviteUnit","Screenshot","PlaySound","PlaySoundFile","UnitName","GetUnitName","UnitGUID","UnitClass","UnitLevel","GetNumGroupMembers","GetFriendInfo","GetNumFriends","SendAddonMessage","GetTime","ChatFrame_AddMessageEventFilter","ChatFrame_RemoveMessageEventFilter","CastSpellByName","UseItemByName","SendChatMessage"}) do e[n]=poison end
     if manual then e.GetTime=function() return manual.time end end
@@ -191,6 +194,16 @@ function H.fresh(_, preferences, viewport, manual)
     -- Known input configuration methods: retained for contract inspection.
     for _,k in ipairs({"SetMovable","SetClampedToScreen","EnableMouse","EnableMouseWheel","SetMouseClickEnabled","SetMouseMotionEnabled","SetPropagateMouseClicks","SetPropagateMouseMotion","RegisterForDrag","RegisterForClicks","SetAutoFocus","SetMultiLine","SetMaxLetters","SetTextInsets","SetNumeric","SetObeyStepOnDrag","SetMinMaxValues","SetValueStep","SetHitRectInsets","SetAlpha","SetWordWrap","SetNonSpaceWrap","SetClipsChildren","SetMaxLines"}) do
         methods[k]=function(self,...) self[k.."Args"]={...} end
+    end
+    -- HasRestrictions setters: the client blocks addon calls in combat lockdown (ADDON_ACTION_BLOCKED).
+    for _,k in ipairs({"SetPropagateMouseClicks","SetPropagateMouseMotion","SetPropagateKeyboardInput","SetPassThroughButtons"}) do
+        local record=methods[k]
+        methods[k]=function(self,...)
+            if type(e.InCombatLockdown)=="function" and e.InCombatLockdown() then
+                s.blockedCalls=(s.blockedCalls or 0)+1; error("restricted in combat: "..k)
+            end
+            if record then record(self,...) else self[k.."Args"]={...} end
+        end
     end
     -- Animation fakes record settings, Play and Stop only; nothing runs or finishes by itself.
     function methods:CreateAnimationGroup()

@@ -852,5 +852,21 @@ do
     check(select(4,classy.g.bannerLookup(3)("classy subject"))=="MAGE","the banner lookup returns the row class as its fourth value")
 end
 
+-- A failing Shell refresh is reported (once per notification); the settle timer still runs and the move completes.
+do
+    local b,a,db=recorded()
+    local reports,failure={},{}
+    a.s.errorHandler=function(err) reports[#reports+1]=err end
+    a.p.Shell.RefreshGuildBlacklist=function() error(failure) end
+    guildEvent(a,202)
+    check(kept(db) and #reports==1 and reports[1]==failure,"a guild event with a failing Shell refresh is reported once")
+    b:advance(0.8)
+    check(erased(db) and member(db)==nil,"the settle timer still ran: the old guild's list is erased")
+    local scope=a.g.context()
+    check(scope~=nil and #reports==2 and reports[2]==failure,"the new guild is settled; the settled change is reported once more")
+    a.p.Shell.RefreshGuildBlacklist=function() end
+    check(a.g.add("After Failure",{"spam"},nil,scope)=="shared" and #reports==2,"a later add works and reports nothing")
+end
+
 check(H.forbiddenCalls==0,"the fake bus never invokes real native actions")
 print(string.format("RESULT guild-blacklist-sync membership %d passed",T.count()))

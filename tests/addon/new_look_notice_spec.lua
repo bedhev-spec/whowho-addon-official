@@ -142,12 +142,23 @@ check(notice(e13)==nil and waiting(s13),"unreadable combat state keeps waiting")
 local p14,s14,e14=H.fresh(root,copy(existing),nil,{region=3,time=1000})
 e14.InCombatLockdown=function() return false end
 local realCreate=e14.CreateFrame
+-- Only the notice's own build throws: other boot steps create anonymous frames too.
+local building,realStart=false,p14.NewLookNotice.start
+p14.NewLookNotice.start=function(...)
+    building=true
+    local ok,err=pcall(realStart,...)
+    building=false
+    if not ok then error(err,0) end
+end
 e14.CreateFrame=function(kind,name,...)
-    if name==nil and kind=="Frame" and e14.WhowhoPreviewNewLookNotice then error("boom") end
+    if building and name==nil and kind=="Frame" and e14.WhowhoPreviewNewLookNotice then error("boom") end
     return realCreate(kind,name,...)
 end
+local reports14={}
+s14.errorHandler=function(err) reports14[#reports14+1]=err end
 s14:event("ADDON_LOADED","WhoWho")
 check(p14.initialized==true and p14.db.newLookNoticeSeen==nil,"a throwing notice does not break P.Init or set the flag")
+check(#reports14==1 and tostring(reports14[1]):find("boom",1,true),"a throwing notice is reported once")
 check(e14.WhowhoPreviewNewLookNotice~=nil and not e14.WhowhoPreviewNewLookNotice:IsShown(),"half-built frame is hidden")
 pcall(p14.NewLookNotice.start,true)
 check(not e14.WhowhoPreviewNewLookNotice:IsShown(),"a second start does not show the half-built frame")
