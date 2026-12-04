@@ -50,9 +50,12 @@ local holders={
 
 -- One login. throws: names of the steps that raise "boom <name>" instead of running.
 -- missing: names of the steps whose module (or function) is nil.
-local function boot(throws,missing)
+-- opts.plates: the client has the nameplate API. opts.setup(q): runs before the steps are wrapped.
+local function boot(throws,missing,opts)
     local q,s,e=H.fresh(root,nil,nil,{region=3,time=100})
-    local rig={q=q,s=s,e=e,reports={},ran={},first={},flushes=0}
+    local rig={q=q,s=s,e=e,reports={},ran={},first={},order={},flushes=0}
+    if opts and opts.plates then e.C_NamePlate={GetNamePlateForUnit=function() end,GetNamePlates=function() return {} end} end
+    if opts and opts.setup then opts.setup(q) end
     s.errorHandler=function(err) rig.reports[#rig.reports+1]=err end
     local owners={}
     for i,step in ipairs(steps) do owners[i]=step[2](q) end
@@ -62,6 +65,7 @@ local function boot(throws,missing)
         owner[key]=function(...)
             rig.ran[name]=(rig.ran[name] or 0)+1
             rig.first[name]=...
+            rig.order[#rig.order+1]=name
             if throws and throws[name] then error("boom "..name,0) end
             return real(...)
         end
@@ -103,6 +107,12 @@ local baseline=facts(clean)
 check(baseline[1][2] and baseline[2][2] and baseline[3][2] and baseline[4][2] and baseline[5][2] and baseline[6][2],
     "fixture: a clean boot builds the button, the Fellowship, the reminder, sweeps and registers the logout flush")
 for _,step in ipairs(steps) do check(clean.ran[step[1]]==1,"fixture: a clean boot runs "..step[1].." once") end
+-- The order is the contract: a swap of any two steps changes it.
+do
+    local expected={}
+    for i,step in ipairs(steps) do expected[i]=step[1] end
+    check(table.concat(clean.order,",")==table.concat(expected,","),"a clean boot runs the steps in order (got "..table.concat(clean.order,",")..")")
+end
 for _,name in ipairs({"setAutomaticTarget","setAutomaticMouseover","setAutomaticNameplates","RelogCycle.start"}) do
     check(clean.first[name]==true,"a clean boot passes true to "..name)
 end
@@ -194,6 +204,37 @@ do
     check(#reports==0 and not q.initialized and registered(s,"ADDON_LOADED"),"a failed restore is not reported, boot is not marked done and the loader stays")
     check(pcall(q.Toggle) and q.initialized and q.db==e.WhowhoPreviewDB and #reports==0,"the retry finishes the boot")
     check(q.Launcher.button~=nil and e.WhowhoAchievementDB~=nil,"the retry runs every step")
+end
+
+-- A throw inside an automatic setter's own hook: one report, the setting stays usable, later steps run.
+-- hook: the sightings hook behind nameplateSettingChanged (reported by the signal). seed: reported by its step.
+local plainPlates=boot(nil,nil,{plates=true})
+check(plainPlates.q.manual.automaticNameplatesEnabled() and #plainPlates.reports==0,"fixture: with the nameplate API the setting turns on at boot")
+for _,case in ipairs({
+    {"hook","boom hook",function(q)
+        local real=q.BlacklistBanner.installSightings
+        q.BlacklistBanner.installSightings=function(...)
+            real(...)
+            q.BlacklistBanner.sightingsNameplatesChanged=function() error("boom hook",0) end
+        end
+    end,1},
+    {"seed","boom seed",function(q) q.manual.nameplateCheck.seed=function() error("boom seed",0) end end,0},
+}) do
+    local label,message,setup,perToggle=case[1],case[2],case[3],case[4]
+    local rig=boot(nil,nil,{plates=true,setup=setup})
+    local A=rig.q.manual
+    check(rig.ok and #rig.reports==1 and rig.reports[1]==message,label..": one report at boot (got "..#rig.reports..")")
+    for _,other in ipairs(steps) do check(rig.ran[other[1]]==1,label..": "..other[1].." ran once") end
+    for i,fact in ipairs(facts(rig)) do check(fact[2]==facts(plainPlates)[i][2],label..": "..fact[1].." matches a clean boot") end
+    check(A.automaticNameplatesEnabled() and rig.e.WhowhoPreviewDB.automaticNameplates==true,label..": the setting stays on")
+    -- Not locked: off and on again work; a hook failure is reported once per toggle, a seed failure re-raises to the caller.
+    check(A.setAutomaticNameplates(false)==true and not A.automaticNameplatesEnabled(),label..": toggling off works")
+    check(#rig.reports==1+perToggle,label..": the off toggle reports once at most (got "..#rig.reports..")")
+    local ok=pcall(A.setAutomaticNameplates,true)
+    check(ok==(perToggle==1) and A.automaticNameplatesEnabled(),label..": toggling on takes effect")
+    check(#rig.reports==1+2*perToggle,label..": the on toggle reports once at most (got "..#rig.reports..")")
+    check(A.setAutomaticNameplates(false)==true and not A.automaticNameplatesEnabled(),label..": the setting is not locked")
+    usable(rig,label)
 end
 
 print(("RESULT boot_steps %d passed"):format(count))
