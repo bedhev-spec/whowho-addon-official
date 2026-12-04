@@ -245,6 +245,27 @@ do
     check(disabled.sounds()==1 and disabled:groups()[1].row.target,"turning it off preserves target observations")
 end
 
+-- The setting emits behind a signal: a failing seed scan is reported once, not raised, and the scanner stays free.
+do
+    local s=fresh()
+    s:add(ally,allyGuid)
+    local d=fresh({db=s.A.store.export(),preferences={automaticNameplates=false},plates={{"nameplate1",ally,allyGuid,"Alliance"}}})
+    local reports={}
+    d.errorHandler=function(err) reports[#reports+1]=err end
+    local ledger=d.A.encounterLedger
+    local real,thrown=ledger.revision,false
+    ledger.revision=function(...)
+        if not thrown then thrown=true; error("scan throw",0) end
+        return real(...)
+    end
+    local ok,result=pcall(d.A.setAutomaticNameplates,true)
+    check(thrown and ok and result==true and #reports==1 and reports[1]=="scan throw","a failing seed scan is reported once and the setting is enabled")
+    check(not d:live(),"the failed scan showed nothing")
+    d.A.setAutomaticNameplates(false)
+    d.A.setAutomaticNameplates(true)
+    check(d:live() and d.sounds()==1 and #reports==1,"turning the setting off and on again seeds the plate and reports nothing")
+end
+
 do
     local s=fresh()
     s:add(ally,allyGuid)

@@ -362,12 +362,7 @@ local function publish(current)
     if sighting and sighting.key == current.key then recordMember(sighting) end
 end
 
-local function notify()
-    local refresh=P.Shell.RefreshGuildBlacklist
-    if refresh then refresh() end
-    local sightings=P.BlacklistBanner.sightingsGuildChanged
-    if sightings then sightings() end
-end
+local function notify() P.Signals.emit("guildChanged") end
 
 local function nativeContext()
     if not inWorld then return end
@@ -726,7 +721,7 @@ local function publishShare(current, name, class, reasons, approvedNote, first, 
             current.pushDetails[identity]={row={name=row.name,reasonIds=ids,note=note,noteRev=noteRev}}
         end
         publish(current)
-        pcall(function() P.SaveReminder.mark() end)
+        P.Signals.emit("userDataChanged")
         schedule(current)
         notify()
     end
@@ -789,7 +784,7 @@ function G.remove(name, expectedScope)
     putRecord(current.data,identity,record)
     current.pushRemoved[identity],current.snapshotRemoved[identity]=record,nil
     publish(current)
-    pcall(function() P.SaveReminder.mark() end)
+    P.Signals.emit("userDataChanged")
     schedule(current)
     notify()
     return "removed"
@@ -1135,8 +1130,7 @@ local function receiveAck(current, token, payload, sender)
         sample.responders[sender]=true
         sample.count=sample.count+1
         -- Only the count line: notify() would rebuild the list and rescan sightings per reply.
-        local refresh=P.Shell.RefreshGuildPeers
-        if refresh then refresh(token) end
+        P.Signals.emit("guildPeersChanged",token)
     end
 end
 
@@ -1243,10 +1237,13 @@ local function receiveEntries(current, token, payload)
     if current.followupAt then schedule(current) end
 end
 
+local skippedPeer=false
 local function receive(prefix, message, channel, sender)
     if not readable(prefix) or prefix ~= PREFIX or not readable(channel) or channel ~= CHANNEL or not readable(message)
         or type(message) ~= "string" or #message > MAX_PACKET or not readable(sender) or type(sender) ~= "string"
         or sender == "" or #sender > 256 or sender:find("\000",1,true) then return end
+    -- A peer message skipped during a wait may have been an answer: ask again, once, inside the guard.
+    if skippedPeer then G.requestSync(); skippedPeer=false end
     local command, key, payload=message:match("^([HQEDAX])|([^|]+)|(.+)$")
     if not command then return end
     local current, _, changed=currentState()
@@ -1267,6 +1264,11 @@ local function receive(prefix, message, channel, sender)
         receiveRequest(command,current,token,payload,sender)
     end
 end
+
+-- Guild peers' messages: a throw repeats per message, so only this branch backs off (the world events keep state).
+local guardedReceive=P.Signals.guard(receive,function(prefix)
+    if readable(prefix) and prefix == PREFIX then skippedPeer=true end
+end)
 
 local function confirmMembership(ticket, requireNewScope)
     if settling ~= ticket or ticket.awaitingVerification then return end
@@ -1329,7 +1331,7 @@ function G.install()
     end
     for key, rows in pairs(migrated or {}) do WhowhoGuildBlacklistDB.scopes[key]=rows end
     frame:SetScript("OnEvent",function(_, event, ...)
-        if event == "CHAT_MSG_ADDON" then receive(...); return end
+        if event == "CHAT_MSG_ADDON" then guardedReceive(...); return end
         if event == "PLAYER_GUILD_UPDATE" then
             local unit=...
             if readable(unit) and unit == "player" then membershipChanged() end

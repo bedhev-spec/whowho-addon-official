@@ -7,14 +7,16 @@ function T.check(cond,msg)
     if not cond then print("FAIL "..msg); os.exit(1) end
 end
 
--- o: prefs, combat, loggedIn (already in the world), reload (false = no ReloadUI), db, locale, env (hook run before the addon loads),
+-- o: prefs, combat, loggedIn (already in the world), reload (false = no ReloadUI), db, locale, env (hook run before the addon loads, with e and s),
 -- timers (virtual C_Timer.NewTimer and a veteran achievement save, for the achievement banner), settled (that save has no award waiting).
 function T.login(o)
     o=o or {}
     local prefs=o.prefs or {}
     if prefs.newLookNoticeSeen==nil then prefs.newLookNoticeSeen=true end
-    local p,s,e=H.fresh(root,prefs,{484,800},{region=3,time=1000,db=o.db})
-    local rig={combat=o.combat==true,reloads=0,p=p,s=s,e=e}
+    -- config.time is the session clock (GetTime); specs move it to pass the back-off of a failing callback.
+    local config={region=3,time=1000,db=o.db}
+    local p,s,e=H.fresh(root,prefs,{484,800},config)
+    local rig={combat=o.combat==true,reloads=0,p=p,s=s,e=e,config=config}
     e.InCombatLockdown=function() return rig.combat end
     if o.reload~=false then e.ReloadUI=function() rig.reloads=rig.reloads+1 end end
     if o.loggedIn then e.IsLoggedIn=function() return true end end
@@ -31,7 +33,7 @@ function T.login(o)
         if o.settled then earned["whowho.thanks"]={at=1,announced=true} end
         e.WhowhoAchievementDB={version=1,veteran=true,regions={[3]={earned=earned,keys={}}}}
     end
-    if o.env then o.env(e) end
+    if o.env then o.env(e,s) end
     s:event("ADDON_LOADED","WhoWho")
     function rig.clock() return e.WhowhoSaveReminderClock end
     -- Ticks the reminder clock in steps of up to half a second and runs the virtual timers due; a clock with no OnUpdate set ticks nothing.
