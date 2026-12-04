@@ -146,6 +146,20 @@ do
     req.p.Shell.RefreshGuildPeers=nil
     req.s:event("CHAT_MSG_ADDON","WhowhoGuildBL1","A|3:101|"..nonce,"GUILD","Other Peer")
     check(req.g.peerCount(peerScope)==2,"a missing count-line refresh still counts the reply")
+
+    -- A failing count-line repaint is reported once; the reply still counts and the next reply repaints.
+    local default,reports,failure=req.s.errorHandler,{},{}
+    req.s.errorHandler=function(err) reports[#reports+1]=err end
+    req.p.Shell.RefreshGuildPeers=function() error(failure) end
+    req.s:event("CHAT_MSG_ADDON","WhowhoGuildBL1","A|3:101|"..nonce,"GUILD","Third Peer")
+    check(#reports==1 and reports[1]==failure,"a failing count-line repaint is reported once, with its own error")
+    check(req.g.peerCount(peerScope)==3,"a failing count-line repaint still counts the reply")
+    local later={}
+    req.p.Shell.RefreshGuildPeers=function(...) later[#later+1]={...} end
+    req.s:event("CHAT_MSG_ADDON","WhowhoGuildBL1","A|3:101|"..nonce,"GUILD","Fourth Peer")
+    check(#later==1 and later[1][1]==peerScope and req.g.peerCount(peerScope)==4 and #reports==1,
+        "the next reply repaints the count line without a new report")
+    req.s.errorHandler=default
 end
 
 -- Sightings scan: blacklistMetadataChanged and blacklistLastSeenChanged.

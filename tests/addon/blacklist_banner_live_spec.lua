@@ -792,6 +792,42 @@ do
 end
 
 do
+    -- A failing metadata repaint behind a scan is reported once; the last-seen repaint and the scan still finish.
+    local p,s,e,A=fresh()
+    local sounds=0
+    e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+    e.UnitFactionGroup=function() return "Horde" end
+    e.UnitClass=function() return "Mage","MAGE" end
+    e.GetRealZoneText=function() return "Durotar" end
+    local default=s.errorHandler
+    local reports,failure={},{}
+    s.errorHandler=function(err) reports[#reports+1]=err end
+    local sample=T.upvalue(p.BlacklistBanner.sightingsGuildChanged,"sample")
+    local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
+    local metas,lastSeen,thrown=0,0,false
+    p.Shell.RefreshBlacklistMetadata=function()
+        metas=metas+1
+        if not thrown then thrown=true; error(failure) end
+    end
+    p.Shell.RefreshBlacklistLastSeen=function() lastSeen=lastSeen+1 end
+    local store=A.store
+    local ok=pcall(s.set,s,"target",alpha.fullName,alpha.guid,true)
+    check(thrown and ok and A.store~=store and #reports==1 and reports[1]==failure,
+        "a failing metadata repaint is reported once and does not reach the event")
+    check(lastSeen==1 and T.upvalue(sample,"scanning")==false and A.encounterLedger.latestBlacklistObservation(alpha),
+        "a failing metadata repaint leaves the last-seen repaint run and the scan finished")
+    s:set("target",nil,nil,true)
+    for _=1,40 do s:tick(1) end
+    local before=sounds
+    s:set("target",beta.fullName,beta.guid,true)
+    local live=e.WhowhoBlacklistLiveBanner
+    check(shown(live) and live.character:GetText()=="Beta Two" and sounds==before+1 and metas==2 and lastSeen>1 and #reports==1
+        and A.encounterLedger.latestBlacklistObservation(beta),
+        "a failing metadata repaint leaves a later scan alerting, repainting and recording without a new report")
+    s.errorHandler=default
+end
+
+do
     -- A persistent throw must not repeat every frame: updates retry once per poll, events still scan at once.
     -- Measured over 10 s: 26-37 errors with one poll of wait, at most 19 with two, 52+ with half a poll.
     local sites={
