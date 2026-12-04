@@ -338,4 +338,53 @@ do
     end
 end
 
+-- The harness ignores height when measuring, so a spy records each reused field's height at measure time.
+-- A field pinned to a short record's height must be measured unconstrained for the next, longer record.
+do
+    local longName=("Long"):rep(10).." "..("Name"):rep(10)
+    local longPlace=("Far away place "):rep(8)
+    local c=world({"Short Person",longName},{100})
+    c.record(c.people[2],100,longPlace)
+    c.open()
+    local ids={}
+    for i,row in ipairs(c.rows()) do ids[row.entry.row.name]=row.entry.row.id end
+    assert(c.pane:Refresh(ids["Short Person"]))
+    local seen={}
+    local function spy(frame)
+        for _,child in ipairs(frame.children or {}) do
+            if child.kind=="FontString" then
+                local measure=child.GetStringHeight
+                child.GetStringHeight=function(self)
+                    local value=measure(self)
+                    seen[self]={height=self:GetHeight(),measured=value}
+                    return value
+                end
+            end
+            spy(child)
+        end
+    end
+    local caption=assert(c.field(c.p.L("Last 3 Encounters")))
+    spy(caption:GetParent())
+    local shortName=assert(detailField(c,function(t) return t=="Short Person" end))
+    local shortHeight=shortName:GetHeight()
+    assert(c.pane:Refresh(ids[longName]))
+    local fields={
+        name=detailField(c,function(t) return t==longName end),
+        meta=detailField(c,function(t) return t:match("encounter$")~=nil end),
+        caption=caption,
+        where=detailField(c,function(t) return t==longPlace end),
+    }
+    for key,field in pairs(fields) do
+        local s=seen[field]
+        check(s and s.height==0,"the reused "..key.." field is measured with no pinned height")
+        check(s and field:GetHeight()==math.max(1,math.ceil(s.measured)),"the "..key.." field is pinned to its new measure")
+    end
+    check(fields.name==shortName and fields.name:GetHeight()>shortHeight,
+        "the wrapped name grows past the short record's height")
+    local stamped=detailField(c,function(t) return t:find("\n",1,true)~=nil end)
+    local ended=detailField(c,function(t) return t==c.p.L("In progress") or t:match("^%d%d:%d%d")~=nil end)
+    check(seen[stamped] and seen[stamped].height==0 and seen[ended] and seen[ended].height==0,
+        "the reused time and end fields are measured with no pinned height")
+end
+
 print(string.format("RESULT encounter-detail %d passed",T.count()))
