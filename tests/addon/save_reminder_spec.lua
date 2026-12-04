@@ -92,10 +92,14 @@ do
     check(shared=="shared" and marks==2,"sharing a Personal entry is a change")
     check(a.g.remove("Guild Pal",scope)=="removed" and marks==3,"a Guild Blacklist removal is a change")
     check(a.g.remove("Guild Pal",scope)~="removed" and marks==3,"removing a missing entry is not a change")
-    -- Without the reminder module the Guild Blacklist still saves.
+    -- Without the reminder module the Guild Blacklist still saves; each missed mark is reported once.
+    local reports={}
+    a.s.errorHandler=function(err) reports[#reports+1]=err end
     a.p.SaveReminder=nil
     check(a.g.add("Other Pal",{"spam"},nil,scope)=="shared" and a.g.remove("Other Pal",scope)=="removed",
         "the Guild Blacklist add and removal succeed without the reminder")
+    check(#reports==2 and tostring(reports[1]):find("SaveReminder",1,true) and tostring(reports[2]):find("SaveReminder",1,true),
+        "the add and the removal each report the missing reminder once")
 end
 
 -- Clock: first reminder 45 min after the first change, then every 45 min while unsaved.
@@ -295,19 +299,34 @@ end
 
 -- Cross-module calls are guarded: without SaveReminder, saves, the achievement pump and listen still work.
 do
-    local r=login{timers=true,env=function(e) e.WhowhoPreview.SaveReminder=nil end}
+    local boot={}
+    local r=login{timers=true,env=function(e,s) e.WhowhoPreview.SaveReminder=nil; s.errorHandler=function(err) boot[#boot+1]=err end end}
     r.enter()
     check(r.p.SaveReminder==nil,"fixture: the module is absent during Init")
+    check(r.p.initialized and #boot==1 and tostring(boot[1]):find("SaveReminder",1,true),"the failed reminder install is reported once and boot completes")
+    local reports={}
+    r.s.errorHandler=function(err) reports[#reports+1]=err end
     r.change()
     local ari=r.p.manual.records[1]
     check(ari and ari.fullName=="Ari North","a save succeeds without the reminder")
-    check(r.p.manual.setFavorite(ari,true) and r.p.manual.delete(r.p.manual.store.get(ari.id)),"favourite and delete succeed too")
+    -- Failures in a row back off, so the changes are spread over the session clock, as a player's are.
+    local function later() r.config.time=r.config.time+10 end
+    later()
+    check(r.p.manual.setFavorite(ari,true),"a favourite change succeeds too")
+    later()
+    check(r.p.manual.delete(r.p.manual.store.get(ari.id)),"and a delete")
+    later()
     local bad=assert(r.p.manual.save(nil,"blacklist","Bad North","",nil,{"other"}))
     local A=r.p.manual
     local realMute=A.chatMute
     A.chatMute={available=function() return true end,canMute=function() return true end,muted=function() return false end}
+    later()
     check(A.setChatMuted(A.store.get(bad.id),false,function() return true end,function() return true end),"a chat mute change succeeds too")
     A.chatMute=realMute
+    -- One report per change: save, favourite, delete, second save, chat mute.
+    local missing=0
+    for _,err in ipairs(reports) do if tostring(err):find("SaveReminder",1,true) then missing=missing+1 end end
+    check(#reports==5 and missing==5,"each change reports the missing reminder once")
     r.p.Toggle()
     r.p.Shell.nav.settings:Click()
     r.p.Shell.settingsTabs.general:Click()

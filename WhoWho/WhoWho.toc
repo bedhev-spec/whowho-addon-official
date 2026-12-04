@@ -31,6 +31,9 @@ AchievementBanner.lua
 SaveReminder.lua
 GuildBlacklistName.lua
 EditorDialog.lua
+RosterDelete.lua
+RosterActions.lua
+BatchRefreshControls.lua
 Shell.lua
 RecordDetail.lua
 Layout.lua
@@ -41,6 +44,7 @@ ManualAddressBook.lua
 NativeRead.lua
 GuildBlacklistDetails.lua
 GuildBlacklist.lua
+GuildBlacklistActions.lua
 AlertSound.lua
 GuildRosterRead.lua
 UnitReader.lua

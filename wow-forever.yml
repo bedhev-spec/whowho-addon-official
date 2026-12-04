@@ -103,6 +103,8 @@ globals:
     property: full-write
   WhowhoPreview:
     property: full-write
+  geterrorhandler:
+    any: true
   hooksecurefunc:
     any: true
   issecrettable:

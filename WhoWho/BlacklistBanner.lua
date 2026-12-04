@@ -232,11 +232,9 @@ end
 local function startTestTimer(frame)
     local age=0
     local pending=true
-    local function update(self,elapsed)
-        if dragging==self or self:GetScript("OnUpdate")~=update then return end
-        age=age+elapsed
-        local alpha=B.alphaAt(age)
-        if alpha==0 then self:Hide(); return end
+    local update
+    -- The motion backs off if it throws every frame; the age stays outside so the banner still ends on time.
+    local move=P.Signals.guard(function(self,elapsed,alpha)
         if pending and age>=sampleSwapAt then
             pending=false
             startTransition(self,1)
@@ -244,6 +242,13 @@ local function startTestTimer(frame)
         end
         advanceTransition(self,elapsed)
         if alpha<1 and self:GetScript("OnUpdate")==update then self:SetAlpha(alpha) end
+    end)
+    function update(self,elapsed)
+        if dragging==self or self:GetScript("OnUpdate")~=update then return end
+        age=age+elapsed
+        local alpha=B.alphaAt(age)
+        if alpha==0 then self:Hide(); return end
+        move(self,elapsed,alpha)
     end
     frame:SetScript("OnUpdate",update)
     return function()
@@ -405,11 +410,8 @@ function B.hideTest()
     if not test:IsShown() and test:GetScript("OnUpdate") then testHidden(test) end
 end
 
-function B.toggleTest()
-    if openingTest then return end
-    if B.testShown() then B.hideTest(); return end
-    openingTest=true
-    local A=P.manual
+-- Builds and shows the Test banner; returns whether its timer owns the appearance.
+local function openTest()
     local name=sampleFor()
     if not test then test=frameForTest(true) end
     if dragAllowed() and not test.dragReady then
@@ -424,7 +426,18 @@ function B.toggleTest()
     paint(test,name,P.L(sampleReasons))
     local ownsAppearance=startTestTimer(test)
     test:Show()
+    return ownsAppearance
+end
+
+function B.toggleTest()
+    if openingTest then return end
+    if B.testShown() then B.hideTest(); return end
+    openingTest=true
+    local A=P.manual
+    -- A throw must not leave the Test button dead until reload: release the guard, then re-raise.
+    local ok,ownsAppearance=pcall(openTest)
     openingTest=false
+    if not ok then error(ownsAppearance,0) end
     testChanged()
     stageTaken()
     A.alertSound.playBanner(ownsAppearance)
