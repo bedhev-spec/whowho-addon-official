@@ -190,5 +190,54 @@ do
     S.deleteCancel:Click()
 end
 
+-- A delete that throws must not block later deletes, and the error still reaches the caller.
+do
+    local real=p.manual.delete
+    local function throwOnce() p.manual.delete=function() p.manual.delete=real; error("delete threw") end end
+
+    fill(); p.db.skipDeleteConfirmation=false
+    S.rows[1].deleteButton:Click()
+    throwOnce()
+    local ok,err=pcall(S.deleteConfirm.Click,S.deleteConfirm)
+    check(not ok and tostring(err):find("delete threw",1,true),"a throwing confirm is not swallowed: "..tostring(err))
+    check(#p.manual.records==5,"a throwing confirm deletes nothing")
+    S.deleteCancel:Click()
+    S.rows[1].deleteButton:Click()
+    check(S.deleteDialog:IsShown() and S.deleteTarget and S.deleteTarget.fullName=="Alpha Stone","after a failed confirm the row opens its dialog")
+    S.deleteConfirm:Click()
+    check(names()=="Bravo Stone,Charlie Stone,Delta Stone,Echo Stone" and not S.deleteDialog:IsShown(),"and its confirm deletes the entry")
+
+    fill(); p.db.skipDeleteConfirmation=true
+    clock=300
+    throwOnce()
+    ok,err=pcall(S.rows[1].deleteButton.Click,S.rows[1].deleteButton)
+    check(not ok and tostring(err):find("delete threw",1,true) and #p.manual.records==5,"a throwing quick delete deletes nothing and is not swallowed")
+    clock=301; S.rows[1].deleteButton:Click()
+    check(names()=="Bravo Stone,Charlie Stone,Delta Stone,Echo Stone","after a failed quick delete the next press deletes")
+
+    -- A throw after the store was written (book hook).
+    fill(); p.db.skipDeleteConfirmation=false
+    local B=p.BlacklistBanner; local hook=B.sightingsBookChanged
+    B.sightingsBookChanged=function() B.sightingsBookChanged=hook; error("hook threw") end
+    S.rows[1].deleteButton:Click()
+    ok,err=pcall(S.deleteConfirm.Click,S.deleteConfirm)
+    check(not ok and tostring(err):find("hook threw",1,true),"a throw after the write is not swallowed")
+    check(names()=="Bravo Stone,Charlie Stone,Delta Stone,Echo Stone","the delete was written before the throw")
+    S.deleteCancel:Click(); S.Refresh()
+    S.rows[1].deleteButton:Click(); S.deleteConfirm:Click()
+    check(names()=="Charlie Stone,Delta Stone,Echo Stone","a later delete works after the throw")
+
+    -- A throw while the row opens its dialog.
+    fill()
+    local raise=S.deleteDialog.Raise
+    S.deleteDialog.Raise=function() S.deleteDialog.Raise=raise; error("raise threw") end
+    ok,err=pcall(S.rows[1].deleteButton.Click,S.rows[1].deleteButton)
+    check(not ok and tostring(err):find("raise threw",1,true),"a throw while opening the dialog is not swallowed")
+    S.deleteCancel:Click()
+    S.rows[2].deleteButton:Click()
+    check(S.deleteDialog:IsShown() and S.deleteTarget.fullName=="Bravo Stone","after a failed press the next row opens its dialog")
+    S.deleteCancel:Click()
+end
+
 check(s.forbiddenCalls==0,"no forbidden native call")
 print(("RESULT roster-delete %d passed; simulated, no client capability established"):format(count))

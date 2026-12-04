@@ -20,6 +20,13 @@ local function closeStaleGuildDelete()
     S.deleteDialog:Hide()
 end
 local deleteBusy = false
+-- Clears the flag even when fn throws, so one error cannot block every later delete; the error still reaches the client.
+local function whileBusy(fn,...)
+    deleteBusy=true
+    local ok,err=pcall(fn,...)
+    deleteBusy=false
+    if not ok then error(err,0) end
+end
 local function showDeleteError(issue)
     local S=P.Shell
     S.deleteDialog:SetHeight(97+S.deleteBodyEnd)
@@ -107,19 +114,8 @@ local function requestGuildDelete(row,record,rosterPointerBlocked,requestGuildSy
     -- Can refresh and rebind rows at once, so the dialog target is captured first.
     requestGuildSync()
 end
-local function deleteRosterRow(row,press,rosterPointerBlocked,requestGuildSync)
-    local record=row.record
-    local guild=guildPage()
-    -- Guild records are rebuilt on refresh; bindClick already rejects a press whose row changed entry.
-    if not record or (not guild and press and press.record~=record) or deleteBusy or rosterPointerBlocked() then return end
-    if guild then
-        deleteBusy=true
-        requestGuildDelete(row,record,rosterPointerBlocked,requestGuildSync)
-        deleteBusy=false
-        return
-    end
+local function deleteFriendRow(row,record,rosterPointerBlocked)
     local target={id=record.id,region=record.region,fullName=record.fullName,guid=record.guid,membership=record.membership}
-    deleteBusy=true
     if P.db.skipDeleteConfirmation then
         local now=quickDeleteTime()
         if row.record==record and not rosterPointerBlocked() then
@@ -137,7 +133,14 @@ local function deleteRosterRow(row,press,rosterPointerBlocked,requestGuildSync)
     else
         showDeleteDialog(record,target)
     end
-    deleteBusy=false
+end
+local function deleteRosterRow(row,press,rosterPointerBlocked,requestGuildSync)
+    local record=row.record
+    local guild=guildPage()
+    -- Guild records are rebuilt on refresh; bindClick already rejects a press whose row changed entry.
+    if not record or (not guild and press and press.record~=record) or deleteBusy or rosterPointerBlocked() then return end
+    if guild then whileBusy(requestGuildDelete,row,record,rosterPointerBlocked,requestGuildSync)
+    else whileBusy(deleteFriendRow,row,record,rosterPointerBlocked) end
 end
 
 -- S.Create calls this after the copy dialog, so frame order, levels and the shared scrim stay as they were.
@@ -154,10 +157,10 @@ function R.Create(w)
         local target=S.deleteTarget; if not target or deleteBusy then return end
         S.deleteTarget=nil
         P.SetEnabled(S.deleteConfirm,false)
-        deleteBusy=true
-        local ok, issue=deleteRecord(target)
-        if not ok then showDeleteError(issue) end
-        deleteBusy=false
+        whileBusy(function()
+            local ok, issue=deleteRecord(target)
+            if not ok then showDeleteError(issue) end
+        end)
     end,"Destructive"); S.deleteConfirm:SetPoint("BOTTOM",56,24)
     S.deleteCancel=P.Button(S.deleteDialog,L("Cancel"),100,34,function() S.deleteDialog:Hide() end); S.deleteCancel:SetPoint("BOTTOM",-56,24)
     P.RoundButton(S.deleteConfirm,true); P.RoundButton(S.deleteCancel)

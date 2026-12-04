@@ -1246,6 +1246,22 @@ do
     assert(s.forbiddenCalls==0)
 end
 
+-- A sync request that throws while the dialog opens re-raises, and the next guild delete still works.
+do
+    local p,s,_,S,state=fresh()
+    state.entries={{name="Alpha Stone"},{name="Bravo Stone"}}
+    S.nav.guildBlacklist:Click(); S.RefreshGuildBlacklist()
+    state.onSync=function() state.onSync=nil; error("sync threw") end
+    local ok,err=pcall(S.rows[1].deleteButton.Click,S.rows[1].deleteButton)
+    assert(not ok and tostring(err):find("sync threw",1,true),"the sync error is not swallowed")
+    S.deleteCancel:Click()
+    S.rows[1].deleteButton:Click()
+    assert(S.deleteDialog:IsShown() and S.deleteConfirm:IsEnabled(),"after a failed press the row opens its dialog")
+    S.deleteConfirm:Click()
+    assert(#state.removes==1 and #state.entries==1 and state.removes[1].name=="Alpha Stone","and its confirm deletes the guild entry")
+    assert(s.forbiddenCalls==0)
+end
+
 for _,locale in ipairs({"enUS","frFR"}) do
     local french=locale=="frFR"
     local p,s,e,S,state=fresh(nil,nil,locale)
