@@ -41,6 +41,7 @@ ManualAddressBook.lua
 NativeRead.lua
 GuildBlacklistDetails.lua
 GuildBlacklist.lua
+GuildBlacklistActions.lua
 AlertSound.lua
 GuildRosterRead.lua
 UnitReader.lua

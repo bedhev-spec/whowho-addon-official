@@ -12,27 +12,6 @@ local guildScope,guildWriteToken
 function S.GuildPage() return S.section=="guildBlacklist" end
 function S.BlacklistPage() return S.section=="blacklist" or S.GuildPage() end
 local guildPage,blacklistPage,displayText=S.GuildPage,S.BlacklistPage,P.DisplayText
-local function guildContext()
-    local backend=P.GuildBlacklist
-    if backend then return backend.context() end
-end
-local function guildRecords()
-    local token,status,scope=guildContext()
-    if not scope then return {},nil,status end
-
-    local backend=P.GuildBlacklist
-    local entries=backend.list()
-    local peers=token and backend.peerCount and backend.peerCount(token)
-    local records={}
-    for i,entry in ipairs(entries) do
-        local key=P.GuildBlacklistName.Key(entry.name)
-        records[i]={id=scope.."\0"..key,scope=scope,searchKey=key,fullName=entry.name,membership="guildBlacklist",
-            class=entry.class,reasonIds=entry.reasonIds,note=entry.note and backend.canShareNote(entry.note) and entry.note or nil}
-    end
-    local checked,checkedStatus,checkedScope=guildContext()
-    if checkedScope~=scope then return {},nil,checkedStatus end
-    return records,scope,checkedStatus,checked==token and peers or nil,checked
-end
 local placeLabel=P.PlaceLabel
 local edit=P.Field
 local function fieldText(field)
@@ -49,7 +28,7 @@ local function selectRow(row)
     if guildPage() then
         local revision=paintRevision
         if S.searchBox:HasFocus() then S.searchBox:ClearFocus() end
-        local _,_,scope=guildContext()
+        local _,_,scope=P.GuildBlacklistActions.context()
         if revision~=paintRevision or row.record~=record or not guildPage() or not row:IsVisible()
             or rosterPointerBlocked() then return end
         if scope~=record.scope then S.Refresh(); return end
@@ -61,7 +40,7 @@ end
 local function closeStaleGuildDelete()
     local target=S.deleteTarget
     if not (target and target.guild) then return end
-    local records,scope,status=guildRecords()
+    local records,scope,status=P.GuildBlacklistActions.records()
     -- Unsettled membership lists nothing and says nothing about the entry.
     if not scope and status~="no_guild" then return end
     local key=P.GuildBlacklistName.Key(target.name)
@@ -157,7 +136,7 @@ local function deleteRecord(target)
     local ok, issue
     if target.guild then
         -- A paused transport resumes with a new write token; the read scope still identifies the same guild.
-        local token,_,scope=guildContext()
+        local token,_,scope=P.GuildBlacklistActions.context()
         local called,result
         if token and scope==target.scope then called,result=pcall(P.GuildBlacklist.remove,target.name,token) end
         ok=called and (result=="removed" or result=="missing")
@@ -229,7 +208,7 @@ end
 -- The same totals as the page headers, for Settings. Nil while the guild list is unavailable.
 function S.PageCount(section)
     if section=="guildBlacklist" then
-        local _,_,scope=guildContext()
+        local _,_,scope=P.GuildBlacklistActions.context()
         return scope and #P.GuildBlacklist.list() or nil
     end
     return pageCount(S.records,section)
@@ -269,7 +248,7 @@ function S.Refresh(resetSelectionScroll)
     local revision=paintRevision
     local inviteContext=S.section=="friend" and P.manual.invite.context()
     local records,scope,status,peers,writeToken=S.records
-    if guild then records,scope,status,peers,writeToken=guildRecords() end
+    if guild then records,scope,status,peers,writeToken=P.GuildBlacklistActions.records() end
     if revision~=paintRevision then return end
     if guild and not scope and S.searchBox:HasFocus() then
         S.searchBox:ClearFocus()
@@ -446,7 +425,7 @@ local function openEncounterGuildEntry(row,ownsSelection)
     if not key or not ledger.guildReasonIds(row) or not ownsSelection() or S.scrim:IsShown() then return end
     S.SetSection("guildBlacklist")
     if not ownsSelection() or S.section~="guildBlacklist" or S.scrim:IsShown() or not ledger.guildReasonIds(row) then return end
-    for _,record in ipairs((guildRecords())) do
+    for _,record in ipairs((P.GuildBlacklistActions.records())) do
         if record.searchKey==key then
             S.revealReason="Entry outside current results"
             S.revealSaved,S.savedOutside,S.compactDetail=true,false,true
@@ -585,7 +564,7 @@ local function inviteOrMuteRosterRow(row,button,key,press)
 end
 local function requestGuildDelete(row,record)
     local owner=row.inputOwner
-    local token,_,scope=guildContext()
+    local token,_,scope=P.GuildBlacklistActions.context()
     if row.inputOwner~=owner or not guildPage() or not row:IsVisible() or rosterPointerBlocked() then return end
     if not token or scope~=record.scope then S.Refresh(); return end
     showDeleteDialog(record,{guild=true,name=record.fullName,scope=record.scope})
@@ -640,77 +619,11 @@ local function lookupSavedBlacklistClass(record)
     S.RefreshBlacklistMetadata()
     if message or not notified then notify(record,message or "Who check unavailable.") end
 end
-local function shareGuildBlacklist(saved,scope,approval)
-    local backend=P.GuildBlacklist
-    if not approval or not backend or not P.manual.store then return "unavailable" end
-    local record=P.manual.store.get(saved.id)
-    if not record or record.region~=saved.region or record.fullName~=saved.fullName
-        or record.guid~=saved.guid or record.membership~="blacklist" then return "unavailable" end
-    -- scope is the guild's read scope; a paused transport resumes with a new write token.
-    local token,status,readScope=backend.context()
-    if status~="ready" or not token or readScope~=scope then return "unavailable" end
-    local ok,result=pcall(backend.share,record,token,approval)
-    return ok and result or "unavailable"
-end
-local guildAddErrors={
-    limit="Guild Blacklist is full.",
-    invalid_name="Enter two name parts separated by a space.",
-    invalid_reasons="Select at least one reason before saving.",
-    invalid_note="This note cannot be shared with your guild.",
-    self="You can't add your current character.",
-}
--- add never returns "deleted"; only share does.
-local function personalSaveMessage(result)
-    return result=="limit" and "Saved to your Blacklist. Guild list full."
-        or result=="deleted" and "Saved to your Blacklist. Deleted from guild list."
-        or "Saved to your Blacklist. Guild sharing unavailable."
-end
 local function saveGuildBlacklist(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave)
-    local backend=P.GuildBlacklist
-    local A=P.manual
-    local region=A.region
-    local unavailable="Guild Blacklist is unavailable."
-    if not backend or not backend.add then return nil,unavailable end
-    local personal
-    local function ownsPersonal()
-        if not personal then return true end
-        local current=A.store and A.store.get(personal.id)
-        return current and current.region==personal.region and current.fullName==personal.fullName
-            and current.guid==personal.guid and current.membership=="blacklist"
-    end
-    local function ownsGuild()
-        if ownsSave and not ownsSave() then return false end
-        local current,status,readScope=backend.context()
-        local nativeRegion=A.nativeRead.read(GetCurrentRegion)
-        return nativeRegion==region and A.region==region and (not ownsSave or ownsSave())
-            and current and readScope==scope and status=="ready" and guildPage() and S.editor.IsShown()
-            and S.list:IsVisible() and ownsPersonal()
-    end
-    if not ownsGuild() then return nil,unavailable end
-    local personalSaved=false
-    if alsoPersonal then
-        local existing=A.store and A.store.find(A.region,name)
-        if existing and existing.membership~="blacklist" then return nil,"Uncheck personal Blacklist or remove the Friends entry first." end
-        personal=existing
-        if not ownsGuild() then return nil,unavailable end
-        if not existing then
-            local saved,issue=A.save(nil,"blacklist",name,note,nil,reasons,nil,nil,ownsGuild)
-            if not saved then return nil,issue end
-            personal=saved
-        end
-        personalSaved=true
-    end
-    local ok,result
-    -- A paused transport resumes with a new write token; scope still identifies the same guild.
-    if ownsGuild() then ok,result=pcall(backend.add,name,reasons,sharedNote,(backend.context()),ownsGuild) end
-    if ok and (result=="shared" or result=="unchanged") then
-        S.RefreshGuildBlacklist()
-        return true
-    end
-    if personalSaved and ownsPersonal() then
-        return nil,personalSaveMessage(result)
-    end
-    return nil,guildAddErrors[result] or unavailable
+    local function ownsView() return guildPage() and S.editor.IsShown() and S.list:IsVisible() end
+    local ok,issue=P.GuildBlacklistActions.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsView)
+    if ok then S.RefreshGuildBlacklist(); return true end
+    return nil,issue
 end
 function S.Create()
     if S.window then return end
@@ -792,7 +705,7 @@ function S.Create()
         if guildPage() then
             local expected,revision=guildWriteToken,paintRevision
             if S.searchBox:HasFocus() then S.searchBox:ClearFocus() end
-            local token,status,scope=guildContext()
+            local token,status,scope=P.GuildBlacklistActions.context()
             if not expected or token~=expected or status~="ready" or not scope then S.Refresh(); return end
             if revision==paintRevision and guildPage() and self:IsVisible() and not rosterPointerBlocked() then
                 S.editor.Open(nil,"blacklist",nil,nil,nil,scope)
@@ -920,7 +833,7 @@ function S.Create()
         end,
         onHide=function() if not S.copyDialog:IsShown() then S.scrim:Hide() end end,
         onSaved=function(record,guildScope,approval,lookupClass,moving)
-            local result=guildScope and shareGuildBlacklist(record,guildScope,approval)
+            local result=guildScope and P.GuildBlacklistActions.share(record,guildScope,approval)
             if moving then S.SelectAfterMove(record)
             else
                 if S.section~=record.membership then S.SetSection(record.membership) end
@@ -928,7 +841,7 @@ function S.Create()
             end
             if lookupClass then S.ResetFooter(); lookupSavedBlacklistClass(record) end
             if result and result~="shared" and result~="unchanged" then
-                guildShareNotice=showFooter(personalSaveMessage(result),true)
+                guildShareNotice=showFooter(P.GuildBlacklistActions.personalSaveMessage(result),true)
             end
         end,
         onOpenDuplicate=function(target)
