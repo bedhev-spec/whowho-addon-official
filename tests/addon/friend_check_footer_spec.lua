@@ -172,22 +172,31 @@ e.date = plainDate
 assert(not filter and not A.whoLookup.running(fadingId) and S.footer:GetText() ~= p.L("Checking Who…"),
     "an entry lost during the result releases the progress text")
 
--- A throwing repaint cannot skip the footer; a missing hook cannot throw.
+-- A throwing repaint or hook is reported once and cannot skip the footer; a missing hook cannot throw.
+local defaultHandler, reports = s.errorHandler, {}
+s.errorHandler = function(err) reports[#reports+1] = err end
 S.addButton:Click(); S.editor.controls.formName:SetText("Third Name"); S.editor.controls.formSave:Click()
 startCheck()
 local refresh = S.RefreshFriends
 S.RefreshFriends = function() error("repaint failed") end
-pcall(noMatch)
+assert(pcall(noMatch), "a throwing repaint does not reach the Who caller")
 S.RefreshFriends = refresh
 assert(S.footer:GetText() ~= p.L("Checking Who…"), "footer settles before repaint")
+assert(#reports == 1 and tostring(reports[1]):find("repaint failed", 1, true), "the repaint error is reported once, as raised")
 startCheck()
 local hook = S.WhoSettled; S.WhoSettled = nil
 noMatch(); S.WhoSettled = hook
 assert(not filter and not A.whoLookup.running(S.selectedId), "no hook: the Who still ends")
+assert(#reports == 1, "a missing hook reports nothing")
 startCheck()
 S.WhoSettled = function() error("hook failed") end
-noMatch(); S.WhoSettled = hook
+assert(pcall(noMatch), "a throwing hook does not reach the Who caller")
+S.WhoSettled = hook
 assert(not filter and not A.whoLookup.running(S.selectedId), "a throwing hook: the Who still ends")
+assert(#reports == 2 and tostring(reports[2]):find("hook failed", 1, true), "the hook error is reported once, as raised")
+startCheck(); noMatch()
+assert(not filter and not A.whoLookup.running(S.selectedId) and #reports == 2, "a later Who ends with no new report")
+s.errorHandler = defaultHandler
 
 assert(s.forbiddenCalls == 0)
 print("RESULT Friend Check status footer follows every Who outcome passed in simulation")
