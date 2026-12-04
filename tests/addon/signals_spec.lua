@@ -51,6 +51,18 @@ log={}
 S.emit("order","z")
 check(log[1]=="a:z" and log[2]=="b:z","other signals still work after an error")
 
+log={}
+local twice=function() log[#log+1]="twice" end
+S.on("dup",twice)
+S.on("dup",twice)
+S.emit("dup")
+check(table.concat(log," ")=="twice twice","the same function subscribed twice is called twice")
+log={}
+S.on("falsy",function() log[#log+1]="one"; return false end)
+S.on("falsy",function() log[#log+1]="two" end)
+S.emit("falsy")
+check(table.concat(log," ")=="one two","a handler returning false does not stop later handlers")
+
 for _,args in ipairs({{},{1,function() end},{"n"},{"n",{}},{"n","x"},{{},function() end}}) do
     check(not pcall(S.on,args[1],args[2]),"on rejects invalid arguments")
 end
