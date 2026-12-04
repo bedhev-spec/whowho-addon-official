@@ -306,6 +306,10 @@ function P.CreateSettings(window,S)
                 end
                 block.sections[j]={heading=text("section",C.teal,L(P.Changelog.titles[section.kind]),true),items=items}
             end
+            if i>1 then -- thin rule between versions
+                block.rule=ui.content:CreateTexture(nil,"BORDER")
+                block.rule:SetHeight(1); block.rule:SetColorTexture(unpack(C.line))
+            end
             ui.blocks[i]=block
         end
         return ui
@@ -463,7 +467,9 @@ function P.CreateSettings(window,S)
         local function flow()
             local y=0
             for _,block in ipairs(ui.blocks) do
-                if y>0 then y=y+16 end
+                if block.rule then
+                    y=y+12; block.rule:SetWidth(textWidth); position(block.rule,0,y); y=y+1+12
+                end
                 block.heading:SetWidth(textWidth); position(block.heading,0,y)
                 y=y+math.ceil(block.heading:GetStringHeight())+6
                 for j,section in ipairs(block.sections) do
