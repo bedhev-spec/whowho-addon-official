@@ -781,8 +781,8 @@ function B.installSightings()
         if #queue>0 and not visible and not clockAvailable and not B.testShown() then pending=true end
         nextPoll=clock+limits.pollInterval
         refreshUpdates()
-        if settled and settled~=store then P.Shell.RefreshBlacklistMetadata() end
-        if ledger.revision()~=ledgerRevision then P.Shell.RefreshBlacklistLastSeen() end
+        if settled and settled~=store then P.Signals.emit("blacklistMetadataChanged") end
+        if ledger.revision()~=ledgerRevision then P.Signals.emit("blacklistLastSeenChanged") end
     end
     update=function(_,elapsed)
         if not world or not updating then return end
