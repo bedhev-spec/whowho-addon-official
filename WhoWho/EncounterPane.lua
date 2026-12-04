@@ -460,9 +460,11 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
     end
 
     local elapsed=0
+    -- A throw in Refresh repeats every second while the page is visible: it backs off.
+    local refreshPage=P.Signals.guard(function(self) self:Refresh() end)
     pane:SetScript("OnUpdate",function(self,delta)
         elapsed=elapsed+delta
-        if elapsed>=1 then elapsed=0; self:Refresh() end
+        if elapsed>=1 then elapsed=0; refreshPage(self) end
     end)
     pane:SetScript("OnShow",function(self) self:Refresh() end)
     pane:SetScript("OnHide",function()

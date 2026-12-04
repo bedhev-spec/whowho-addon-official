@@ -10,18 +10,41 @@ M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscell
 
 M.entries={
     {version="1.1.0",sections={
+        {kind="improved",
+            en={
+                "Player tooltips show Blacklist entries with several reasons over two lines.",
+                "The change log separates versions with a line.",
+                "Personal Blacklist rows no longer repeat \"Chat muted\": the mute icon already shows it.",
+            },
+            fr={
+                "Les tooltips des joueurs affichent sur deux lignes les entrées de liste noire à plusieurs motifs.",
+                "Les nouveautés séparent les versions par un trait.",
+                "Les lignes de la liste noire personnelle n’affichent plus « Messages masqués » : l’icône de masquage l’indique déjà.",
+            }},
         {kind="fixed",
             en={
                 "Opening WhoWho in combat no longer triggers a blocked action error.",
                 "If WhoWho hits an error while loading, your alert, sound and color settings and the refresh cooldown are kept instead of reset.",
                 "After an error, the target, hover and nameplate checks can be turned on and off again without a /reload.",
                 "After an error, Delete buttons keep working without a /reload.",
+                "After an error, Blacklist alerts keep working without a /reload.",
+                "If one part of WhoWho fails, the error is reported once and the rest keeps working, including the Guild Blacklist, Who results and target checks.",
+                "Once your settings and lists are loaded, a failing startup step no longer stops the minimap button, automatic checks, achievements or save reminder from starting.",
+                "After an error, the Favorite star, chat mute and Test banner buttons keep working without a /reload.",
+                "In dungeons and raids, WhoWho's right-click menu entries are no longer in a submenu, which could cause errors in later menus. They are now \"WhoWho: Add to Friends\" and \"WhoWho: Add to Blacklist\".",
+                "An error that keeps happening is no longer raised several times a second, which could make the game offer to turn off every addon.",
             },
             fr={
                 "Ouvrir WhoWho en combat ne provoque plus d’erreur d’action bloquée.",
                 "Si WhoWho rencontre une erreur au chargement, vos réglages d’alerte, de son et de couleur ainsi que le délai d’actualisation sont conservés au lieu d’être réinitialisés.",
                 "Après une erreur, les vérifications de cible, de survol et de barres de nom peuvent de nouveau être activées ou coupées sans /reload.",
                 "Après une erreur, les boutons de suppression fonctionnent toujours sans /reload.",
+                "Après une erreur, les alertes de liste noire continuent de fonctionner sans /reload.",
+                "Si une partie de WhoWho échoue, l’erreur est signalée une fois et le reste continue de fonctionner, y compris la liste noire de guilde, les résultats Who et les vérifications de cible.",
+                "Une fois vos réglages et vos listes chargés, une étape de démarrage qui échoue n’empêche plus le bouton de la minicarte, les vérifications automatiques, les succès ni le rappel de sauvegarde de démarrer.",
+                "Après une erreur, l’étoile de favori, le masquage des messages et le bouton Tester la bannière fonctionnent toujours sans /reload.",
+                "Dans les donjons et les raids, les entrées de WhoWho du menu du clic droit ne sont plus dans un sous-menu, ce qui pouvait causer des erreurs dans les menus suivants. Elles deviennent « WhoWho : ajouter aux amis » et « WhoWho : ajouter à la liste noire ».",
+                "Une erreur qui se répète n’est plus signalée plusieurs fois par seconde, ce qui pouvait amener le jeu à proposer de désactiver tous les addons.",
             }},
         {kind="misc",
             en={

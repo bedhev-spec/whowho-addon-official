@@ -612,6 +612,21 @@ do
 end
 
 do
+    -- With an unavailable clock only an update frame may show a queued sighting, and only while inUpdate is set.
+    local p,s,e=fresh()
+    s:add("First Person","first")
+    e.GetTime=function() return nil end
+    p.BlacklistBanner.toggleTest()
+    s:set("target","First Person","first",true)
+    s:set("target",nil,nil,true)
+    s:tick(1)
+    p.BlacklistBanner.toggleTest()
+    s:tick(.25)
+    check(shown(e.WhowhoBlacklistLiveBanner) and e.WhowhoBlacklistLiveBanner.character:GetText()=="First Person",
+        "a fresh queued sighting appears from an update frame with an unavailable clock")
+end
+
+do
     local p,s,e,A=fresh()
     s:add("First Person","first")
     local second=s:add("Second Person","second")
@@ -720,6 +735,268 @@ do
     B.hideLive()
     B.toggleTest()
     check(B.testShown() and calls==2,"a throwing stage hook leaves the Test banner shown and the next hook called")
+end
+
+do
+    -- A throw while opening the Test banner reaches the caller and releases the guard: the next toggle opens it.
+    local p,_,e=fresh()
+    local B=p.BlacklistBanner
+    local sounds=0
+    e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+    local real=B.hideLive
+    B.hideLive=function() error("test open boom",0) end
+    local ok,err=pcall(B.toggleTest)
+    B.hideLive=real
+    check(not ok and err=="test open boom" and not B.testShown() and sounds==0,
+        "a throw while opening the Test banner reaches the caller and shows nothing")
+    B.toggleTest()
+    check(B.testShown() and sounds==1,"after a failed open the next toggle shows the Test banner with its cue")
+    B.toggleTest()
+    check(not B.testShown(),"and the toggle after that hides it")
+    -- A toggle raised while the Test banner is opening is dropped: one banner, one cue.
+    B.hideLive=function() B.hideLive=real; B.toggleTest() end
+    B.toggleTest()
+    check(B.testShown() and sounds==2,"a toggle raised while opening is dropped, so the open completes once")
+end
+
+do
+    -- A throw inside an update frame (a scan, or the fade) reaches the OnUpdate caller and releases inUpdate; later frames run normally.
+    local sites={
+        {"a failing scan",function(_,A) return A.encounterLedger,"revision" end},
+        {"a failing fade",function(p) return p.BlacklistBanner,"fade" end},
+    }
+    for _,site in ipairs(sites) do
+        local p,s,e,A=fresh()
+        local sounds=0
+        e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+        local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
+        local owner,key=site[2](p,A)
+        local real,armed,throws=owner[key],false,0
+        owner[key]=function(...)
+            if armed then throws=throws+1; error("frame throw",0) end
+            return real(...)
+        end
+        s:set("target",alpha.fullName,alpha.guid,true)
+        local update=s.observer:GetScript("OnUpdate")
+        check(update and T.upvalue(update,"inUpdate")==false,site[1]..": the fixture polls an idle frame")
+        armed=true
+        local ok,err=true
+        for _=1,600 do
+            ok,err=pcall(s.tick,s,1/60)
+            if not ok then break end
+        end
+        check(not ok and err=="frame throw" and T.upvalue(update,"inUpdate")==false,
+            site[1].." reaches the frame caller with its own message and releases inUpdate")
+        armed=false
+        local before=throws
+        check(pcall(s.tick,s,1/60) and throws==before,site[1].." leaves the next frame running normally")
+        s:set("target",nil,nil,true)
+        for _=1,40 do s:tick(1) end
+        check(not s.observer:GetScript("OnUpdate") and T.upvalue(update,"inUpdate")==false,
+            site[1].." leaves polling able to stop once the banner is gone")
+        local sound=sounds
+        s:set("target",beta.fullName,beta.guid,true)
+        local live=e.WhowhoBlacklistLiveBanner
+        check(shown(live) and live.character:GetText()=="Beta Two" and sounds==sound+1,
+            site[1].." leaves a later scan alerting and sounding")
+    end
+end
+
+do
+    -- A throw inside a scan must reach the caller, release the scanner, and leave later scans alerting.
+    local sites={
+        {"bannerLookup",function(p) return p.GuildBlacklist,"bannerLookup" end},
+        {"ledger.revision",function(_,A) return A.encounterLedger,"revision" end},
+        {"ledger.start",function(_,A) return A.encounterLedger,"start" end},
+        {"showLive",function(p) return p.BlacklistBanner,"showLive" end},
+        {"saveBlacklistObservations",function(_,A) return A,"saveBlacklistObservations" end},
+        {"testShown",function(p) return p.BlacklistBanner,"testShown" end},
+    }
+    for _,site in ipairs(sites) do
+        local p,s,e,A=fresh()
+        local sounds=0
+        e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+        local sample=T.upvalue(p.BlacklistBanner.sightingsGuildChanged,"sample")
+        local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
+        local owner,key=site[2](p,A)
+        local real,thrown=owner[key],false
+        owner[key]=function(...)
+            if not thrown then thrown=true; error("scan throw",0) end
+            return real(...)
+        end
+        local ok,err=pcall(s.set,s,"target",alpha.fullName,alpha.guid,true)
+        check(thrown and not ok and err=="scan throw",site[1].." failure reaches the event with its own message")
+        check(T.upvalue(sample,"scanning")==false,site[1].." failure releases the scanner")
+        s:set("target",nil,nil,true)
+        for _=1,40 do s:tick(1) end
+        local before=sounds
+        s:set("target",beta.fullName,beta.guid,true)
+        local live=e.WhowhoBlacklistLiveBanner
+        check(shown(live) and live.character:GetText()=="Beta Two" and sounds==before+1
+            and A.encounterLedger.latestBlacklistObservation(beta),
+            site[1].." failure leaves a later scan alerting, sounding and recording")
+    end
+end
+
+do
+    -- A repaint behind a scan signal is reported once and never reaches the event; the scan finishes and later scans alert.
+    local sites={
+        {"Shell.RefreshBlacklistLastSeen",function(p) return p.Shell,"RefreshBlacklistLastSeen" end},
+    }
+    for _,site in ipairs(sites) do
+        local p,s,e,A=fresh()
+        local sounds=0
+        e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+        local reports,failure={},{}
+        s.errorHandler=function(err) reports[#reports+1]=err end
+        local sample=T.upvalue(p.BlacklistBanner.sightingsGuildChanged,"sample")
+        local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
+        local owner,key=site[2](p)
+        local real,thrown=owner[key],false
+        owner[key]=function(...)
+            if not thrown then thrown=true; error(failure) end
+            return real(...)
+        end
+        local ok=pcall(s.set,s,"target",alpha.fullName,alpha.guid,true)
+        check(thrown and ok and #reports==1 and reports[1]==failure,site[1].." failure is reported once and does not reach the event")
+        check(T.upvalue(sample,"scanning")==false and A.encounterLedger.latestBlacklistObservation(alpha),site[1].." failure leaves the scan finished")
+        s:set("target",nil,nil,true)
+        for _=1,40 do s:tick(1) end
+        local before=sounds
+        s:set("target",beta.fullName,beta.guid,true)
+        local live=e.WhowhoBlacklistLiveBanner
+        check(shown(live) and live.character:GetText()=="Beta Two" and sounds==before+1 and #reports==1
+            and A.encounterLedger.latestBlacklistObservation(beta),
+            site[1].." failure leaves a later scan alerting, sounding and recording")
+    end
+end
+
+do
+    -- A failing metadata repaint behind a scan is reported once; the last-seen repaint and the scan still finish.
+    local p,s,e,A=fresh()
+    local sounds=0
+    e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+    e.UnitFactionGroup=function() return "Horde" end
+    e.UnitClass=function() return "Mage","MAGE" end
+    e.GetRealZoneText=function() return "Durotar" end
+    local default=s.errorHandler
+    local reports,failure={},{}
+    s.errorHandler=function(err) reports[#reports+1]=err end
+    local sample=T.upvalue(p.BlacklistBanner.sightingsGuildChanged,"sample")
+    local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
+    local metas,lastSeen,thrown=0,0,false
+    p.Shell.RefreshBlacklistMetadata=function()
+        metas=metas+1
+        if not thrown then thrown=true; error(failure) end
+    end
+    p.Shell.RefreshBlacklistLastSeen=function() lastSeen=lastSeen+1 end
+    local store=A.store
+    local ok=pcall(s.set,s,"target",alpha.fullName,alpha.guid,true)
+    check(thrown and ok and A.store~=store and #reports==1 and reports[1]==failure,
+        "a failing metadata repaint is reported once and does not reach the event")
+    check(lastSeen==1 and T.upvalue(sample,"scanning")==false and A.encounterLedger.latestBlacklistObservation(alpha),
+        "a failing metadata repaint leaves the last-seen repaint run and the scan finished")
+    s:set("target",nil,nil,true)
+    for _=1,40 do s:tick(1) end
+    local before,seen=sounds,lastSeen
+    s:set("target",beta.fullName,beta.guid,true)
+    local live=e.WhowhoBlacklistLiveBanner
+    check(shown(live) and live.character:GetText()=="Beta Two" and sounds==before+1 and metas==2 and lastSeen>seen and #reports==1
+        and A.encounterLedger.latestBlacklistObservation(beta),
+        "a failing metadata repaint leaves a later scan alerting, repainting and recording without a new report")
+    s.errorHandler=default
+end
+
+do
+    -- A persistent throw must not repeat every frame: updates wait one poll, then double it per failure in a row; the first event still scans at once.
+    -- Over 10 s the waits .25, .5, 1, 2 and 4 give 5 errors and 6 scans (a fixed poll gave 26-37); blacklist_scan_backoff covers an hour.
+    local sites={
+        {"ledger.revision",function(_,A) return A.encounterLedger,"revision" end},
+        {"saveBlacklistObservations",function(_,A) return A,"saveBlacklistObservations" end},
+        -- The failed scan left a rescan request behind, which an update would otherwise act on every frame.
+        {"saveBlacklistObservations with a rescan pending",function(_,A) return A,"saveBlacklistObservations" end,true},
+    }
+    for _,site in ipairs(sites) do
+        local p,s,e,A=fresh()
+        local sounds=0
+        e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+        local alpha,beta,gamma=s:add("Alpha One","a1"),s:add("Beta Two","b2"),s:add("Gamma Three","g3")
+        s:set("target",alpha.fullName,alpha.guid,true)
+        s:tick(1.5)
+        local owner,key=site[2](p,A)
+        local sampleHeld=T.upvalue(T.upvalue(p.BlacklistBanner.sightingsGuildChanged,"sample"),"sampleHeld")
+        local real,throws,armed=owner[key],0,true
+        owner[key]=function(...)
+            if armed then
+                throws=throws+1
+                if site[3] then
+                    for i=1,debug.getinfo(sampleHeld,"u").nups do
+                        if debug.getupvalue(sampleHeld,i)=="pending" then debug.setupvalue(sampleHeld,i,true) end
+                    end
+                end
+                error("scan throw",0)
+            end
+            return real(...)
+        end
+        pcall(s.set,s,"mouseover",beta.fullName,beta.guid,true)
+        local errors=0
+        for _=1,600 do
+            if not pcall(s.tick,s,1/60) then errors=errors+1 end
+        end
+        check(errors>=4 and errors<=6 and throws<=7,site[1].." failure backs off over 10 seconds: five retries at most, not one per poll")
+        armed=false
+        s:set("mouseover",nil,nil,true)
+        s:set("target",nil,nil,true)
+        for _=1,40 do s:tick(1) end
+        local before=sounds
+        s:set("target",gamma.fullName,gamma.guid,true)
+        local live=e.WhowhoBlacklistLiveBanner
+        check(shown(live) and live.character:GetText()=="Gamma Three" and sounds==before+1,
+            site[1].." failure leaves a later scan alerting once the throw stops")
+    end
+    -- The first wait covers update scans only: an event right after one failure scans at once.
+    local _,s,e,A=fresh()
+    e.C_Sound={PlaySoundWithOptions=function() end}
+    local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
+    local real,armed=A.encounterLedger.revision,true
+    A.encounterLedger.revision=function(...)
+        if armed then error("scan throw",0) end
+        return real(...)
+    end
+    check(not pcall(s.set,s,"target",alpha.fullName,alpha.guid,true),"the first scan fails")
+    armed=false
+    s:set("target",beta.fullName,beta.guid,true)
+    local live=e.WhowhoBlacklistLiveBanner
+    check(shown(live) and live.character:GetText()=="Beta Two","an event right after a failed scan alerts without waiting for a poll")
+end
+
+-- The banner expiry is a one-shot trigger: one inside the wait after a failed scan must still show the queued player.
+do
+    local _,s,e,A=fresh()
+    local sounds=0
+    e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+    local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
+    s:set("target",alpha.fullName,alpha.guid,true)
+    local live=e.WhowhoBlacklistLiveBanner
+    s:set("mouseover",beta.fullName,beta.guid,true)
+    s:set("mouseover",nil,nil,true)
+    local real,armed=A.encounterLedger.revision,false
+    A.encounterLedger.revision=function(...)
+        if armed then error("scan throw",0) end
+        return real(...)
+    end
+    -- The banner expires at 8.5 s; a scan failing at 8.4 s holds update scans until 8.65 s, across the expiry.
+    for _=1,840 do s:tick(.01) end
+    check(shown(live) and live.character:GetText()=="Alpha One","Alpha is still shown just before the expiry")
+    armed=true
+    check(not pcall(s.event,s,"PLAYER_TARGET_CHANGED"),"the scan fails shortly before the expiry")
+    armed=false
+    local before=sounds
+    for _=1,60 do s:tick(.01) end
+    check(shown(live) and live.character:GetText()=="Beta Two" and sounds==before+1,
+        "a queued player shows within half a second of the expiry without a new event, once")
+    for _=1,200 do s:tick(.01) end
+    check(sounds==before+1,"the wait scan does not alert again")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")

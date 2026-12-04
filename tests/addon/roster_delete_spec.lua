@@ -190,6 +190,22 @@ do
     S.deleteCancel:Click()
 end
 
+-- Opening the dialog closes an open filter menu; filtering works again once the dialog is closed.
+do
+    fill()
+    p.db.skipDeleteConfirmation=false
+    local role=S.facetLinks.roleFilter
+    role:Click()
+    check(S.filterMenu:IsShown(),"fixture: filter menu open")
+    S.rows[1].deleteButton:Click()
+    check(S.deleteDialog:IsShown() and not S.filterMenu:IsShown(),"the dialog hides the open filter menu")
+    S.deleteCancel:Click()
+    role:Click(); S.filterChoices.roleFilter.TANK:Click()
+    check(S.roleFilter=="TANK","a filter pick works after the dialog closes")
+    role.clear:Click()
+    check(S.roleFilter==nil,"fixture: filter cleared")
+end
+
 -- A delete that throws must not block later deletes, and the error still reaches the caller.
 do
     local real=p.manual.delete
@@ -215,17 +231,19 @@ do
     clock=301; S.rows[1].deleteButton:Click()
     check(names()=="Bravo Stone,Charlie Stone,Delta Stone,Echo Stone","after a failed quick delete the next press deletes")
 
-    -- A throw after the store was written (book hook).
+    -- A failing book hook runs behind a signal: it is reported once, as raised, and the delete finishes normally.
     fill(); p.db.skipDeleteConfirmation=false
+    local reports,failure={},{}
+    s.errorHandler=function(err) reports[#reports+1]=err end
     local B=p.BlacklistBanner; local hook=B.sightingsBookChanged
-    B.sightingsBookChanged=function() B.sightingsBookChanged=hook; error("hook threw") end
+    B.sightingsBookChanged=function() B.sightingsBookChanged=hook; error(failure) end
     S.rows[1].deleteButton:Click()
     ok,err=pcall(S.deleteConfirm.Click,S.deleteConfirm)
-    check(not ok and tostring(err):find("hook threw",1,true),"a throw after the write is not swallowed")
-    check(names()=="Bravo Stone,Charlie Stone,Delta Stone,Echo Stone","the delete was written before the throw")
-    S.deleteCancel:Click(); S.Refresh()
+    check(ok,"a failing book hook does not reach the confirm: "..tostring(err))
+    check(#reports==1 and reports[1]==failure,"a failing book hook is reported once, with its own error")
+    check(names()=="Bravo Stone,Charlie Stone,Delta Stone,Echo Stone" and not S.deleteDialog:IsShown(),"the delete finished and closed the dialog")
     S.rows[1].deleteButton:Click(); S.deleteConfirm:Click()
-    check(names()=="Charlie Stone,Delta Stone,Echo Stone","a later delete works after the throw")
+    check(names()=="Charlie Stone,Delta Stone,Echo Stone" and #reports==1,"a later delete works and reports nothing")
 
     -- A throw while the row opens its dialog.
     fill()

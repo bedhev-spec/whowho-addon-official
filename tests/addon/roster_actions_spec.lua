@@ -92,6 +92,15 @@ do
     check(not A.store.get(record.id).favorite,"afterwards the next click toggles again")
     D.Favorite(S.rows[1],{record=S.rows[1].record},unblocked,footer)
     check(A.store.get(record.id).favorite==true,"a press that began on this row saves")
+    -- A throw inside the save reaches the click, and the guard is released: the next click still toggles.
+    S.Refresh()
+    local real=A.setFavorite
+    A.setFavorite=function() error("favorite boom",0) end
+    local ok,err=pcall(S.rows[1].favoriteButton.Click,S.rows[1].favoriteButton)
+    A.setFavorite=real
+    check(not ok and err=="favorite boom" and A.store.get(record.id).favorite==true,"a throw while saving reaches the click and saves nothing")
+    S.rows[1].favoriteButton:Click()
+    check(not A.store.get(record.id).favorite,"after a failed save the next click toggles again")
 end
 
 -- Invite: blocked under the scrim, refused on a guild page; the same click sends once the guard is clear.
@@ -129,6 +138,14 @@ do
     check(#calls==1 and A.store.get(bad.id).whisperMuted==true,"a click raised while saving is dropped: one save, "..#calls)
     S.rows[1].inviteButton:Click()
     check(not A.store.get(bad.id).whisperMuted,"afterwards the next click unmutes")
+    -- A throw inside the save reaches the click, and the guard is released: the next click still mutes.
+    local real=A.setChatMuted
+    A.setChatMuted=function() error("mute boom",0) end
+    local ok,err=pcall(S.rows[1].inviteButton.Click,S.rows[1].inviteButton)
+    A.setChatMuted=real
+    check(not ok and err=="mute boom" and not A.store.get(bad.id).whisperMuted,"a throw while saving reaches the click and mutes nothing")
+    S.rows[1].inviteButton:Click()
+    check(A.store.get(bad.id).whisperMuted==true,"after a failed save the next click mutes")
 end
 
 check(s.forbiddenCalls==0,"no forbidden native call")

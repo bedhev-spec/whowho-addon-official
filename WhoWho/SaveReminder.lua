@@ -33,14 +33,15 @@ local function hideNow()
     dismiss()
 end
 
-local function attempt()
+-- A throw repeats every poll while due (the other ticks succeed, so only this call can back off).
+local attempt=P.Signals.guard(function()
     if not due or showing then return end
     if not enabled() then due=false; return end
     if blocked() then return end
     -- A banner that cannot be built is dropped for this period.
     if not present() then due=false; return end
     due,showing,shownFor=false,true,0
-end
+end)
 
 -- A frame is counted for at most 1 s: a long first frame after a loading screen must not cut the banner or jump the clock.
 local function tick(_,dt)

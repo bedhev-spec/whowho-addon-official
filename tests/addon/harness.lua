@@ -15,6 +15,9 @@ function H.fresh(_, preferences, viewport, manual)
         e.strcmputf8i=function(a,b) return a:lower()==b:lower() and 0 or 1 end
     end
     e.IsInInstance=function() return false,"none" end
+    -- A reported signal error fails the suite unless the spec installs its own handler in s.errorHandler.
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    e.geterrorhandler=function() return s.errorHandler end
     local function poison() s.forbiddenCalls=s.forbiddenCalls+1; H.forbiddenCalls=H.forbiddenCalls+1; error("native action/observation forbidden in UI preview") end
     for _,n in ipairs({"SendWho","InviteUnit","Screenshot","PlaySound","PlaySoundFile","UnitName","GetUnitName","UnitGUID","UnitClass","UnitLevel","GetNumGroupMembers","GetFriendInfo","GetNumFriends","SendAddonMessage","GetTime","ChatFrame_AddMessageEventFilter","ChatFrame_RemoveMessageEventFilter","CastSpellByName","UseItemByName","SendChatMessage"}) do e[n]=poison end
     if manual then e.GetTime=function() return manual.time end end

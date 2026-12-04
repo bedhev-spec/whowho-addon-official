@@ -406,11 +406,13 @@ function S.Create()
     w:SetScript("OnMouseDown", function(self) self:Raise() end)
     do
         local ageElapsed=0
+        -- A throw here repeats every second while the window is open: it backs off.
+        local refreshAged=P.Signals.guard(refreshAgedRecords)
         w:HookScript("OnUpdate",function(_,elapsed)
             ageElapsed=ageElapsed+elapsed
             if ageElapsed<1 then return end
             ageElapsed=0
-            refreshAgedRecords()
+            refreshAged()
         end)
     end
     w:SetScript("OnHide", function() P.ClearTooltip(); if S.editor then S.editor.Hide(); S.copyDialog:Hide(); if S.deleteDialog then S.deleteDialog:Hide() end; S.filterMenu:Hide(); S.settings:CancelScale() end end)

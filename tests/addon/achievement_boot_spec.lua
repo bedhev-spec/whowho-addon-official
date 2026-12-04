@@ -246,8 +246,9 @@ do
         p.Achievements.reportAll=function() error("sweep boom") end
     end}
     check(p2.initialized and p2.Launcher.button~=nil and e2.WhowhoAchievementDB.version==1,"a throwing sweep leaves boot complete")
-    local after={}
-    local p4=login{hook=function(p)
+    local after,fellowship={},{}
+    local p4=login{hook=function(p,_,_,s)
+        s.errorHandler=function(err) fellowship[#fellowship+1]=err end
         p.manual.friendGroup.install=function() error("fellowship boom") end
         for _,pair in ipairs{{p.NewLookNotice,"start"},{p.AchievementBanner,"install"},
             {p.SaveReminder,"install"},{p.Achievements,"listen"}} do
@@ -258,6 +259,7 @@ do
     end}
     check(p4.initialized and table.concat(after,",")=="start,install,install,listen",
         "a throwing Fellowship install still runs the notice, banner, reminder and listen steps")
+    check(#fellowship==1 and tostring(fellowship[1]):find("fellowship boom",1,true),"a throwing Fellowship install is reported once")
     local p3=login{hook=function(p) p.Achievements=nil end}
     check(p3.initialized and p3.Launcher.button~=nil,"a missing engine leaves boot complete")
 end
