@@ -52,4 +52,13 @@ state("re-enabled follows palette",tint("687D97","718086"),false)
 p.ApplyInterfaceColor("default")
 state("back to default",tint("68777C","718086"),false)
 
+-- Disabling a focused (desaturated) field must also clear the desaturation.
+box:SetFocus()
+state("focused again",tint("B08A68","9CDCE0",true),true)
+p.SetFieldEnabled(box,false)
+state("disabled while focused",WHITE,false)
+p.SetFieldEnabled(box,true)
+box:ClearFocus()
+state("idle after focused disable",tint("68777C","718086"),false)
+
 print(("RESULT field-skin %d passed"):format(count))
