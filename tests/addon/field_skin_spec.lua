@@ -58,6 +58,7 @@ state("focused again",tint("B08A68","9CDCE0",true),true)
 p.SetFieldEnabled(box,false)
 state("disabled while focused",WHITE,false)
 p.SetFieldEnabled(box,true)
+state("re-enabled while focused",tint("B08A68","9CDCE0",true),true)
 box:ClearFocus()
 state("idle after focused disable",tint("68777C","718086"),false)
 
