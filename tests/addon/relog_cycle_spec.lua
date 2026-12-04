@@ -228,6 +228,37 @@ do
     t.login()
     check(before==true and after==false,"a nested event of the same source retires the ownership")
 end
+-- An event for the other source leaves the in-flight attempt owned.
+do
+    local t=scenario(true)
+    t.start(true)
+    local before,after
+    t.script=function(n,source,own)
+        if n==2 and source=="Recent Allies" then before=own(); t.event("CLUB_MEMBERS_UPDATED",5); after=own() end
+        return false,false
+    end
+    t.login()
+    check(before==true and after==true,"a nested event of the other source keeps the ownership")
+end
+-- A second login or reload event after the run started does nothing.
+do
+    local t=scenario(true)
+    t.start(true); t.login()
+    local attempts,logged=#t.attempts,#t.log
+    t.login(); t.event("PLAYER_ENTERING_WORLD",false,true)
+    check(attempts==2 and #t.attempts==attempts and #t.log==logged,"a repeated login event neither scans nor registers again")
+end
+-- Without the address book the setting is refused: nothing is saved and a running cycle is not stopped.
+do
+    local t=scenario(true)
+    t.start(true); t.login()
+    t.A.store=nil
+    local mark=#t.log
+    check(t.A.setRelogRefresh(false)==false and t.p.db.relogRefresh==true,"no store: turning the setting off is refused and not saved")
+    check(#t.log==mark and keys(t.on)==with("PLAYER_REGEN_ENABLED"),"no store: the running cycle keeps its events")
+    t.p.db.relogRefresh=false
+    check(t.A.setRelogRefresh(true)==false and t.p.db.relogRefresh==false,"no store: turning the setting on is refused and not saved")
+end
 
 -- A run replaced while an attempt is in flight is left alone, and the new run is untouched by the old one.
 do

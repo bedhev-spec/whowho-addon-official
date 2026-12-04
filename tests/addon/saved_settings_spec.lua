@@ -249,9 +249,20 @@ failedBoot("InitLanguage","event")
 failedBoot("setOpacity","event")
 failedBoot("savedPosition","toggle")
 failedBoot("UIParent","event")
--- Keys other modules restore are still lost when the first call throws: the retry reads the rebuilt table.
+-- KNOWN DEFECT, recorded as it is: keys other modules restore are lost when the first call throws, because the retry reads the rebuilt table.
+-- Flip each check when the defect is fixed. The banner default comes from a clean boot, not a copy of the constant.
+local defaultBannerOpacity
+do
+    local q,s=H.fresh(root,{},nil,{region=3,time=100})
+    s:event("ADDON_LOADED","WhoWho")
+    defaultBannerOpacity=q.db.bannerOpacity
+end
+check(type(defaultBannerOpacity)=="number" and defaultBannerOpacity~=60,"a clean boot gives a banner opacity default that differs from the saved 60")
 local early=failedBoot("SetInterfaceColor","event")
-check(early.bannerOpacity==72 and early.bannerPosition==nil and early.alertSoundVolume==100 and early.alertSoundEnabled==true
-    and early.refreshReadyAt==nil,"a retry after the first call fails loses the sound, banner and refresh settings")
+check(early.bannerOpacity==defaultBannerOpacity,"known defect (flip when fixed): the retry loses the saved banner opacity")
+check(early.bannerPosition==nil,"known defect (flip when fixed): the retry loses the saved banner position")
+check(early.alertSoundVolume==100,"known defect (flip when fixed): the retry loses the saved alert sound volume")
+check(early.alertSoundEnabled==true,"known defect (flip when fixed): the retry loses the saved alert sound switch")
+check(early.refreshReadyAt==nil,"known defect (flip when fixed): the retry loses the saved refresh time")
 
 print(("RESULT saved settings %d checks passed"):format(count))
