@@ -129,5 +129,45 @@ do
     check(S.section=="blacklist","a section change works again afterwards")
 end
 
+-- A confirmation raised while a delete runs cannot start a second delete; the flag clears afterwards.
+do
+    fill()
+    p.db.skipDeleteConfirmation=false
+    local first,second=S.rows[1].record,S.rows[2].record
+    S.rows[1].deleteButton:Click()
+    local calls,real={},p.manual.delete
+    p.manual.delete=function(target)
+        calls[#calls+1]=target.fullName
+        if #calls==1 then
+            S.deleteTarget={id=second.id,region=second.region,fullName=second.fullName,guid=second.guid,membership=second.membership}
+            p.SetEnabled(S.deleteConfirm,true)
+            S.deleteConfirm:Click()
+        end
+        return real(target)
+    end
+    S.deleteConfirm:Click()
+    p.manual.delete=real
+    check(#calls==1 and calls[1]==first.fullName,"a confirm pressed during a delete deletes nothing more: "..table.concat(calls,","))
+    check(names()=="Bravo Stone,Charlie Stone,Delta Stone,Echo Stone" and not S.deleteDialog:IsShown(),"only the confirmed entry is gone and the dialog closed")
+    S.rows[1].deleteButton:Click()
+    check(S.deleteDialog:IsShown() and S.deleteTarget.fullName=="Bravo Stone","afterwards the next row opens its dialog")
+    S.deleteConfirm:Click()
+    check(names()=="Charlie Stone,Delta Stone,Echo Stone","and its confirm deletes it")
+end
+
+-- A press that started on another entry deletes nothing; the same row's own press opens the dialog.
+do
+    fill()
+    p.db.skipDeleteConfirmation=false
+    local row,other=S.rows[1],S.rows[2].record
+    local function unblocked() return false end
+    local D=p.RosterDelete
+    D.Row(row,{record=other},unblocked,function() end)
+    check(not S.deleteDialog:IsShown() and S.deleteTarget==nil and #p.manual.records==5,"a press that began on another entry opens no dialog")
+    D.Row(row,{record=row.record},unblocked,function() end)
+    check(S.deleteDialog:IsShown() and S.deleteTarget.id==row.record.id and #p.manual.records==5,"the row's own press opens the dialog for it")
+    S.deleteCancel:Click()
+end
+
 check(s.forbiddenCalls==0,"no forbidden native call")
 print(("RESULT roster-delete %d passed; simulated, no client capability established"):format(count))
