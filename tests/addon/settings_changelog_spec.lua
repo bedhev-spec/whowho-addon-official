@@ -32,6 +32,15 @@ local function rect(w)
     local pt={w:GetPoint(#w.points)}
     return pt[2],-pt[3],w:GetWidth(),w:GetHeight()
 end
+-- The 1 px rules between versions inside a scroll content, top to bottom.
+local function rulesOf(content)
+    local found={}
+    for _,child in ipairs(content.children) do
+        if child.kind=="Texture" and child:GetHeight()==1 then found[#found+1]=child end
+    end
+    table.sort(found,function(a,b) return select(3,a:GetPoint())>select(3,b:GetPoint()) end)
+    return found
+end
 -- The 1 px rule under the tabs.
 local function tabRule(pane)
     for _,child in ipairs(pane.children) do
@@ -144,6 +153,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(headingY==0,tag.."the first version starts at the top")
         local rowsBottom=expectRows(p,content,M.entries[1],locale,heading,tag)
         check(content:GetHeight()==rowsBottom,tag.."the scroll height is the content height")
+        check(#rulesOf(content)==0,tag.."a single version has no rule")
         local last
         for _,section in ipairs(M.entries[1].sections) do
             local head=field(content,HEADING[locale][section.kind])
@@ -184,10 +194,26 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(y1==0 and -y2>0 and -y3>-y2,tag.."entries run newest first")
     local content=first:GetParent()
     local entries=p.Changelog.entries
-    -- The shipped spacing, entry by entry: the next version starts 16 px under the last bullet.
+    -- The shipped spacing, entry by entry: 12 px, the 1 px rule, 12 px, then the next version.
     local bottom=expectRows(p,content,entries[1],locale,first,tag)
-    check(-y2==bottom+16,tag.."16 px between two entries")
+    check(-y2==bottom+25,tag.."12 px, a rule and 12 px between two entries")
+    local rules=rulesOf(content)
+    check(#rules==#entries-1,tag.."one rule per gap between versions")
+    local ruleW=first:GetWidth()
+    for i,rule in ipairs(rules) do
+        check(rule:IsShown() and rule:GetParent()==content and same(rule.color,p.colors.line),tag.."rule "..i.." shown in the line colour")
+        check(rule:GetWidth()==ruleW and select(2,rule:GetPoint())==0,tag.."rule "..i.." spans the text width from the left edge")
+    end
+    check(select(3,rules[1]:GetPoint())==-(bottom+12),tag.."the first rule sits 12 px under the last bullet")
+    check(-y2==-select(3,rules[1]:GetPoint())+1+12,tag.."the next heading sits 12 px under the rule")
+    for i=2,#rules do
+        check(select(3,rules[i]:GetPoint())<select(3,rules[i-1]:GetPoint()),tag.."rules run down in order")
+    end
     check(field(content,LINES[locale][1]) and field(content,LINES[locale][3]),tag.."lines in the client language")
+    -- The rules follow the bar-narrowed text width, also after a resize.
+    e.UIParent:SetSize(724,800); S.Layout()
+    for i,rule in ipairs(rulesOf(content)) do check(rule:GetWidth()==first:GetWidth(),tag.."rule "..i.." follows the text width after a resize") end
+    e.UIParent:SetSize(1284,800); S.Layout()
     local view=content:GetParent()
     local bar=view.scrollbar
     local width=pane:GetWidth()-48

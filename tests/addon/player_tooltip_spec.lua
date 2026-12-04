@@ -66,10 +66,30 @@ local function show(data, frame, usePrimary)
     callback(frame or tooltip, usePrimary == false and {guid=data.guid} or data)
     return lines[1]
 end
-local function expect(label, color)
+local function expect(label, color, second)
     local line = show({guid=guid})
-    assert(line and #lines == 1 and line[1] == label)
+    assert(line and #lines == (second and 2 or 1) and line[1] == label)
     for index=1,3 do assert(line[index+1] == color[index]) end
+    if second then -- the second line is plain text in the same colour
+        assert(lines[2][1] == second)
+        for index=1,3 do assert(lines[2][index+1] == color[index]) end
+    end
+end
+local function language(code) e.GetLocale = function() return code end; p.InitLanguage() end
+-- Reason lists split after the first reason: label + r1, then r2 and a "+N" for the rest.
+local reasonCases = {
+    {{"ninja_looting"}, "Blacklisted · Ninja looting", nil, "Sur liste noire · Vol de butin", nil},
+    {{"ninja_looting", "griefing"}, "Blacklisted · Ninja looting", "Griefing", "Sur liste noire · Vol de butin", "Comportement nuisible"},
+    {{"ninja_looting", "griefing", "other"}, "Blacklisted · Ninja looting", "Griefing · +1", "Sur liste noire · Vol de butin", "Comportement nuisible · +1"},
+    {{"ninja_looting", "griefing", "other", "spam"}, "Blacklisted · Ninja looting", "Griefing · +2", "Sur liste noire · Vol de butin", "Comportement nuisible · +2"},
+}
+local function expectReasonCases(setIds)
+    for _, case in ipairs(reasonCases) do
+        setIds(case[1])
+        language("enUS"); expect(case[2], p.colors.deleteGlyph, case[3])
+        language("frFR"); expect(case[4], p.colors.deleteGlyph, case[5])
+    end
+    language("enUS")
 end
 expect("Friend", p.colors.online)
 assert(#tooltip.children == 0)
@@ -89,9 +109,11 @@ assert(not show({})) -- primary data without a unit identity
 name, guid = "Alden Vale", "g2"
 expect("Blacklisted · Griefing", p.colors.deleteGlyph)
 assert(store.edit(blacklisted.id, {reasonIds={"ninja_looting", "griefing"}}, 100))
-expect("Blacklisted · Ninja looting · Griefing", p.colors.deleteGlyph)
+expect("Blacklisted · Ninja looting", p.colors.deleteGlyph, "Griefing")
 assert(store.edit(blacklisted.id, {reasonIds={"ninja_looting", "griefing", "other"}}, 100))
-expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph)
+expect("Blacklisted · Ninja looting", p.colors.deleteGlyph, "Griefing · +1")
+expectReasonCases(function(ids) assert(store.edit(blacklisted.id, {reasonIds=ids}, 100)) end)
+assert(store.edit(blacklisted.id, {reasonIds={"ninja_looting", "griefing", "other"}}, 100))
 local find = store.find
 store.find = function(...)
     local record = find(...)
@@ -99,6 +121,7 @@ store.find = function(...)
     return record
 end
 expect("Blacklisted", p.colors.deleteGlyph) -- older entries may lack reasons
+language("frFR"); expect("Sur liste noire", p.colors.deleteGlyph); language("enUS")
 store.find = find
 name, guid = "Unknown Person", "g2"
 assert(not show({guid=guid})) -- saved GUID alone cannot resolve a different name
@@ -144,6 +167,7 @@ local G = p.GuildBlacklist
 local bannerLookup = G.bannerLookup
 -- guildState mirrors the real lookup: "ready" closure, "unknown" (nil,nil,true), "none" (nil); flipAt turns it unknown on that call.
 local guildState, calls, flipAt = "ready", 0, nil
+local guildOnlyIds = {"ninja_looting"}
 local function fakeLookup(region)
     calls = calls + 1
     if flipAt and calls >= flipAt then guildState = "unknown" end
@@ -151,7 +175,7 @@ local function fakeLookup(region)
     if guildState == "unknown" then return nil, nil, true end
     if guildState == "none" then return end
     return function(who)
-        if who == "Guild Only" then return "k:guildonly", "Ninja looting", {"ninja_looting"} end
+        if who == "Guild Only" then return "k:guildonly", "Ninja looting", guildOnlyIds end
         if who == "Alden Vale" then return "k:alden", "Spam", {"spam"} end
         if who == "Guild Two" then return "k:guildtwo", "Ninja looting", {"ninja_looting"} end
     end
@@ -171,7 +195,7 @@ calls, flipAt = 0, 2
 assert(not show({guid=guid}), "a Guild row lost before AddLine adds no line")
 calls, flipAt, guildState = 0, nil, "ready"
 name, guid = "Alden Vale", "g2"
-expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph) -- Personal record wins over Guild
+expect("Blacklisted · Ninja looting", p.colors.deleteGlyph, "Griefing · +1") -- Personal record wins over Guild
 local friendRow = add("Guild Only", "friend", true, "gg")
 name, guid = "Guild Only", "gg"
 expect("Friend", p.colors.online)
@@ -179,13 +203,19 @@ assert(store.delete(friendRow.id, 3, name, guid))
 preference.setEnabled(false)
 assert(not show({guid=guid}), "toggle off hides the Guild label")
 preference.setEnabled(true)
+name, guid = "Guild Only", "gg"
+expectReasonCases(function(ids) guildOnlyIds = ids end)
+guildOnlyIds = {}
+expect("Blacklisted", p.colors.deleteGlyph) -- a Guild row without valid reasons keeps one line
+language("frFR"); expect("Sur liste noire", p.colors.deleteGlyph); language("enUS")
+guildOnlyIds = {"ninja_looting"}
 G.bannerLookup = bannerLookup
 name, guid = "Alden Vale", "g2"
 local addLine = tooltip.AddLine
 tooltip.AddLine = function() error("unavailable") end
 assert(not show({guid=guid}))
 tooltip.AddLine = addLine
-expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph)
+expect("Blacklisted · Ninja looting", p.colors.deleteGlyph, "Griefing · +1")
 do -- unit frame hover: tooltip built for "target" while "mouseover" is absent or stale
     local units = {}
     local exists, getName, getGuid = e.UnitExists, e.GetUnitName, e.UnitGUID
@@ -194,12 +224,12 @@ do -- unit frame hover: tooltip built for "target" while "mouseover" is absent o
     e.GetUnitName = function(t) tokenNameReads[t] = (tokenNameReads[t] or 0) + 1; return units[t] and units[t][1] end
     e.UnitGUID = function(t) return units[t] and units[t][2] end
     local alden, other, friendUnit = {"Alden Vale", "g2"}, {"Far North", "g9"}, {"Kind Soul", "g5"}
-    local function blacklistShown() local l = show({guid="g2"}); return l and l[1] == "Blacklisted · Ninja looting · Griefing · +1" end
+    local function blacklistShown() local l = show({guid="g2"}); return l and l[1] == "Blacklisted · Ninja looting" and lines[2] and lines[2][1] == "Griefing · +1" end
     units = {target=alden}
     assert(blacklistShown(), "portrait first hover: mouseover absent, target matches")
-    assert(#lines == 1)
+    assert(#lines == 2)
     units = {mouseover=alden, target=alden}
-    assert(blacklistShown() and #lines == 1, "health bar hover")
+    assert(blacklistShown() and #lines == 2, "health bar hover")
     tokenNameReads = {}
     units = {mouseover=other, target=alden}
     assert(blacklistShown(), "stale mouseover on another player, target matches")
@@ -250,9 +280,9 @@ config.region = 4
 assert(not show({guid=guid}))
 config.region = 3
 
-expect("Blacklisted · Ninja looting · Griefing · +1", p.colors.deleteGlyph)
+expect("Blacklisted · Ninja looting", p.colors.deleteGlyph, "Griefing · +1")
 callback(tooltip, {guid="appended"})
-assert(#lines == 1 and chromeCalls == 0 and #tooltip.children == 0)
+assert(#lines == 2 and chromeCalls == 0 and #tooltip.children == 0)
 assert(store.move(blacklisted.id, "friend", 100))
 expect("Friend", p.colors.online)
 
@@ -378,8 +408,11 @@ expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
 assert(store.delete(blacklisted.id, 3, name, guid))
 callback(tooltip, {guid="appended"})
 assert(not owned:IsShown(), "the rim must clear when its saved record is deleted")
-add(name, "blacklist", true, guid)
+local rimmed = add(name, "blacklist", true, guid)
 expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
+assert(store.edit(rimmed.id, {reasonIds={"griefing", "ninja_looting", "spam"}}, 100))
+expect("Blacklisted · Griefing", p.colors.deleteGlyph, "Ninja looting · +1"); expectRim(255,149,138)
+assert(store.edit(rimmed.id, {reasonIds={"griefing"}}, 100))
 do -- target-resolved tooltip draws the rim and owns it by token
     local exists, getName, getGuid, secrets = e.UnitExists, e.GetUnitName, e.UnitGUID, e.C_Secrets
     local present, hidden = {target=true}, {}
