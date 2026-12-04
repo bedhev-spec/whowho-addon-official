@@ -5,6 +5,7 @@
 ## IconTexture: Interface\AddOns\WhoWho\Media\MascotMain
 ## SavedVariables: WhowhoPreviewDB, WhowhoAddressBookDB, WhowhoEncounterDB, WhowhoGuildBlacklistDB, WhowhoAchievementDB
 Theme.lua
+Signals.lua
 Locale.lua
 LocaleFr.lua
 LayoutMetrics.lua
