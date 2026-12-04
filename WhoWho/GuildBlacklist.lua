@@ -721,7 +721,7 @@ local function publishShare(current, name, class, reasons, approvedNote, first, 
             current.pushDetails[identity]={row={name=row.name,reasonIds=ids,note=note,noteRev=noteRev}}
         end
         publish(current)
-        pcall(P.Signals.emit,"userDataChanged")
+        P.Signals.emit("userDataChanged")
         schedule(current)
         notify()
     end
@@ -784,7 +784,7 @@ function G.remove(name, expectedScope)
     putRecord(current.data,identity,record)
     current.pushRemoved[identity],current.snapshotRemoved[identity]=record,nil
     publish(current)
-    pcall(P.Signals.emit,"userDataChanged")
+    P.Signals.emit("userDataChanged")
     schedule(current)
     notify()
     return "removed"
