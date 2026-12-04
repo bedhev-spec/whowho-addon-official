@@ -818,10 +818,10 @@ do
         "a failing metadata repaint leaves the last-seen repaint run and the scan finished")
     s:set("target",nil,nil,true)
     for _=1,40 do s:tick(1) end
-    local before=sounds
+    local before,seen=sounds,lastSeen
     s:set("target",beta.fullName,beta.guid,true)
     local live=e.WhowhoBlacklistLiveBanner
-    check(shown(live) and live.character:GetText()=="Beta Two" and sounds==before+1 and metas==2 and lastSeen>1 and #reports==1
+    check(shown(live) and live.character:GetText()=="Beta Two" and sounds==before+1 and metas==2 and lastSeen>seen and #reports==1
         and A.encounterLedger.latestBlacklistObservation(beta),
         "a failing metadata repaint leaves a later scan alerting, repainting and recording without a new report")
     s.errorHandler=default
