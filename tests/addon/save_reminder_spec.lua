@@ -299,9 +299,11 @@ end
 
 -- Cross-module calls are guarded: without SaveReminder, saves, the achievement pump and listen still work.
 do
-    local r=login{timers=true,env=function(e) e.WhowhoPreview.SaveReminder=nil end}
+    local boot={}
+    local r=login{timers=true,env=function(e,s) e.WhowhoPreview.SaveReminder=nil; s.errorHandler=function(err) boot[#boot+1]=err end end}
     r.enter()
     check(r.p.SaveReminder==nil,"fixture: the module is absent during Init")
+    check(r.p.initialized and #boot==1 and tostring(boot[1]):find("SaveReminder",1,true),"the failed reminder install is reported once and boot completes")
     local reports={}
     r.s.errorHandler=function(err) reports[#reports+1]=err end
     r.change()
