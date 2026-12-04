@@ -33,6 +33,7 @@ M.entries={
                 "After an error, the Favorite star, chat mute and Test banner buttons keep working without a /reload.",
                 "In dungeons and raids, WhoWho's right-click menu entries are no longer in a submenu, which could cause errors in later menus. They are now \"WhoWho: Add to Friends\" and \"WhoWho: Add to Blacklist\".",
                 "An error that keeps happening is no longer raised several times a second, which could make the game offer to turn off every addon.",
+                "The Blacklist alert, encounter details and Achievements page no longer cut text that is longer than the one shown before; the alert again shows every reason and its \"+N\".",
             },
             fr={
                 "Ouvrir WhoWho en combat ne provoque plus d’erreur d’action bloquée.",
@@ -45,6 +46,7 @@ M.entries={
                 "Après une erreur, l’étoile de favori, le masquage des messages et le bouton Tester la bannière fonctionnent toujours sans /reload.",
                 "Dans les donjons et les raids, les entrées de WhoWho du menu du clic droit ne sont plus dans un sous-menu, ce qui pouvait causer des erreurs dans les menus suivants. Elles deviennent « WhoWho : ajouter aux amis » et « WhoWho : ajouter à la liste noire ».",
                 "Une erreur qui se répète n’est plus signalée plusieurs fois par seconde, ce qui pouvait amener le jeu à proposer de désactiver tous les addons.",
+                "L’alerte de liste noire, le détail des rencontres et la page Succès ne coupent plus un texte plus long que le précédent ; l’alerte affiche de nouveau tous les motifs et le « +N ».",
             }},
         {kind="misc",
             en={
