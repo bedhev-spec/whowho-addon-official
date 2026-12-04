@@ -9,6 +9,7 @@ Typography.lua
 Buttons.lua
 Fields.lua
 Signals.lua
+SavedSettings.lua
 Locale.lua
 LocaleFr.lua
 LayoutMetrics.lua
@@ -49,7 +50,9 @@ FriendZones.lua
 FriendGroup.lua
 TargetCheck.lua
 NameplateCheck.lua
+AutomaticChecks.lua
 RosterRefresh.lua
+RelogCycle.lua
 BatchRefresh.lua
 PlayerMenu.lua
 PlayerTooltip.lua

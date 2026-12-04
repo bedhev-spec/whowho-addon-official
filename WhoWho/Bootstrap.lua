@@ -1,17 +1,10 @@
 -- Loads last: restores saved settings, wires client events and the logout flush.
 local addonName = ...
 local P = WhowhoPreview
-local D = P.LayoutMetrics
 local loader
 local inviteEvents = {}
 local nameplateDispatch = {}
-local relogCycle
 local whoEnteringWorld
-local relogSources={"Guild","Recent Allies"}
-local relogEvents={
-    INITIAL_CLUBS_LOADED="Guild", CLUB_MEMBERS_UPDATED="Guild",
-    RECENT_ALLIES_DATA_READY="Recent Allies", RECENT_ALLIES_CACHE_UPDATE="Recent Allies",
-}
 local function register(event)
     local ok, registered=pcall(loader.RegisterEvent,loader,event)
     if not ok then return false end
@@ -21,18 +14,15 @@ end
 local function unregister(event)
     pcall(loader.UnregisterEvent,loader,event)
 end
-local function stopRelog()
-    if not relogCycle then return end
-    relogCycle=nil
-    if not whoEnteringWorld then unregister("PLAYER_ENTERING_WORLD") end
-    unregister("PLAYER_REGEN_ENABLED")
-    for event in pairs(relogEvents) do unregister(event) end
-end
 -- Services emit these signals. Targets are looked up at call time: specs and the client replace these fields after load.
 -- The sightings hooks exist only after their install, so they are guarded.
 P.Signals.on("bookChanged",function()
     local hook=P.BlacklistBanner.sightingsBookChanged
     if hook then hook() end
+end)
+P.Signals.on("nameplateSettingChanged",function(enabled)
+    local hook=P.BlacklistBanner.sightingsNameplatesChanged
+    if hook then hook(enabled) end
 end)
 P.Signals.on("friendsChanged",function()
     local S=P.Shell
@@ -60,96 +50,8 @@ P.Signals.on("guildPeersChanged",function(token)
 end)
 -- Emitters wrap this in pcall: a save must not fail because the reminder does.
 P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
-do
-    local A = P.manual
-    local function automaticSetting(key,events,available,onChanged)
-        local enabled, generation, changing = false, 0, false
-        local function get()
-            return enabled, generation
-        end
-        local function set(value)
-            if not A.store or changing then return false end
-            if value == enabled then return true end
-            if value and available and not available() then return false end
-            changing = true
-            if value then
-                for _, event in ipairs(events) do
-                    if not inviteEvents[event] and not register(event) then
-                        for _, registeredEvent in ipairs(events) do
-                            if not inviteEvents[registeredEvent] then unregister(registeredEvent) end
-                        end
-                        changing = false
-                        return false
-                    end
-                end
-            end
-            enabled, generation = value, generation + 1
-            P.db[key] = enabled
-            if not enabled then
-                for _, event in ipairs(events) do
-                    if not inviteEvents[event] then unregister(event) end
-                end
-            end
-            if onChanged then onChanged(enabled) end
-            changing = false
-            return true
-        end
-        return get,set
-    end
-    A.automaticTargetEnabled,A.setAutomaticTarget=automaticSetting("automaticTarget",{"PLAYER_TARGET_CHANGED"})
-    A.automaticMouseoverEnabled,A.setAutomaticMouseover=automaticSetting("automaticMouseover",{"UPDATE_MOUSEOVER_UNIT"},
-        A.targetCheck.mouseoverAvailable,function(enabled)
-            if not enabled then A.targetCheck.cancelMouseover() end
-        end)
-    A.automaticNameplatesEnabled,A.setAutomaticNameplates=automaticSetting("automaticNameplates",
-        {"NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED"},A.nameplateCheck.available,function(enabled)
-            local B=P.BlacklistBanner
-            if B.sightingsNameplatesChanged then B.sightingsNameplatesChanged(enabled) end
-            local changed
-            if enabled then changed=A.nameplateCheck.seed()
-            else changed=A.nameplateCheck.cancel() end
-            if changed then P.Shell.RefreshFriends() end
-        end)
-    function A.relogRefreshEnabled()
-        return P.db.relogRefresh==true
-    end
-    function A.setRelogRefresh(value)
-        if not A.store then return false end
-        P.db.relogRefresh=value
-        if not value then stopRelog() end
-        return true
-    end
-end
-local function finite(value)
-    return type(value)=="number" and value==value and value~=math.huge and value~=-math.huge
-end
-local points={CENTER=true,TOP=true,BOTTOM=true,LEFT=true,RIGHT=true,TOPLEFT=true,TOPRIGHT=true,BOTTOMLEFT=true,BOTTOMRIGHT=true}
-function P.ScaleLimits()
-    local maximum=1.5
-    local width,height=UIParent:GetWidth(),UIParent:GetHeight()
-    if finite(width) and finite(height) and width>0 and height>0 then
-        maximum=math.max(0.1,math.min(maximum,(width-D.viewportMargin)/D.minimumWidth,(height-D.viewportMargin)/D.windowHeight))
-    end
-    return math.min(0.5,maximum),maximum
-end
-local function clampScale(value)
-    local low,high=P.ScaleLimits()
-    return math.max(low,math.min(high,finite(value) and value or 1))
-end
-function P.SetScale(value)
-    value=clampScale(value)
-    local changed=P.db.scale~=value
-    if changed then P.db.scale=value end
-    local S=P.Shell
-    if S.window then
-        if changed then S.window:SetScale(value) end
-        if changed or S.layoutViewportWidth~=UIParent:GetWidth() or S.layoutViewportHeight~=UIParent:GetHeight() then S.Layout() end
-        S.settings:SyncScale(value)
-    end
-end
-function P.SetInterfaceColor(value)
-    P.db.interfaceColor=P.ApplyInterfaceColor(value)
-end
+P.AutomaticChecks.install({register=register,unregister=unregister,held=function(event) return inviteEvents[event] end})
+P.RelogCycle.install({register=register,unregister=unregister,whoEnteringWorld=function() return whoEnteringWorld end})
 function P.Init()
     if P.initialized then return end
     if not P.addonLoaded then return end
@@ -160,37 +62,18 @@ function P.Init()
     -- Older WhoWho data before the achievement save exists: the player is a veteran (recorded once).
     local function used(saved) return type(saved)=="table" and next(saved)~=nil end
     local veteran=used(old) or used(WhowhoAddressBookDB) or used(WhowhoGuildBlacklistDB) or used(WhowhoEncounterDB)
-    local scale=clampScale(old.scale)
-    local angle=finite(old.minimapAngle) and old.minimapAngle % 360 or 225
-    local automaticTarget=old.automaticTarget~=false
-    local automaticMouseover=old.automaticMouseover~=false
-    local automaticNameplates=old.automaticNameplates~=false
-    local relogRefresh=old.relogRefresh~=false
-    local skipDeleteConfirmation=old.skipDeleteConfirmation==true
-    local position=old.position
-    if type(position)~="table" or not points[position.point] or not points[position.relativePoint] or not finite(position.x) or not finite(position.y) then position=nil end
-    -- lastVersion: for upgrade detection later; nothing reads it yet.
-    WhowhoPreviewDB={scale=scale,minimapAngle=angle,position=position,lastVersion=P.version}; P.db=WhowhoPreviewDB
+    local scale=P.ClampScale(old.scale)
+    WhowhoPreviewDB=P.SavedSettings.restore(old,scale,P.version)
+    local automaticTarget=P.db.automaticTarget~=false
+    local automaticMouseover=P.db.automaticMouseover~=false
+    local automaticNameplates=P.db.automaticNameplates~=false
+    local relogRefresh=P.db.relogRefresh~=false
     P.SetInterfaceColor(old.interfaceColor)
     P.InitLanguage()
     P.BlacklistBanner.setOpacity(old.bannerOpacity)
     P.db.bannerPosition=P.BlacklistBanner.savedPosition(old.bannerPosition)
     UIParent:HookScript("OnSizeChanged",P.BlacklistBanner.resize)
     do
-        for _,key in ipairs({"automaticTarget","automaticMouseover","relogRefresh"}) do
-            if old[key]==false then P.db[key]=false end
-        end
-        if type(old.automaticNameplates)=="boolean" then P.db.automaticNameplates=old.automaticNameplates end
-        P.db.skipDeleteConfirmation=skipDeleteConfirmation
-        P.db.guildBlacklistDefaultWithNote=old.guildBlacklistDefaultWithNote==true
-        -- Retain the R48 key for saves that already have a default mute preference.
-        P.db.muteBlacklistWhispers=old.muteBlacklistWhispers==true
-        P.db.muteBlacklistPartyRaid=old.muteBlacklistPartyRaid==true
-        P.db.muteBlacklistCityTrade=old.muteBlacklistCityTrade==true
-        P.db.muteBlacklistGuild=old.muteBlacklistGuild==true
-        P.db.tooltipMembership=old.tooltipMembership~=false
-        P.db.saveReminder=old.saveReminder~=false
-        if old.newLookNoticeSeen==true then P.db.newLookNoticeSeen=true end
         P.manual.alertSound.setVolume(old.alertSoundVolume==nil and 100 or old.alertSoundVolume)
         P.manual.alertSound.setEnabled(old.alertSoundEnabled==nil or old.alertSoundEnabled==true)
         -- Missing achievement keys start from the alert sound setup, then stay independent.
@@ -230,9 +113,7 @@ function P.Init()
     if automaticTarget then P.manual.setAutomaticTarget(true) end
     if automaticMouseover then P.manual.setAutomaticMouseover(true) end
     if automaticNameplates then P.manual.setAutomaticNameplates(true) end
-    if relogRefresh and P.manual.setRelogRefresh(true) and (whoEnteringWorld or register("PLAYER_ENTERING_WORLD")) then
-        relogCycle={pending={Guild=true,["Recent Allies"]=true}, revision={Guild=0,["Recent Allies"]=0}}
-    end
+    P.RelogCycle.start(relogRefresh)
     P.Launcher.Create()
     -- Last, in one pcall: nothing in the achievement sweep can break boot.
     local sweepOk,sweepErr=pcall(function()
@@ -269,72 +150,6 @@ function P.Toggle()
 end
 SLASH_WHOWHOPREVIEW1="/wwpreview"
 SlashCmdList.WHOWHOPREVIEW=function() P.Toggle() end
-local function finishRelog(run,source)
-    run.pending[source]=nil
-    for event,provider in pairs(relogEvents) do
-        if provider==source then unregister(event) end
-    end
-end
-local function scanRelog(run)
-    if run.scanning then run.wake=true; return end
-    run.scanning=true
-    local changed=false
-    -- A nested signal can wake the other provider once. A consumed snapshot is never retried.
-    for _=1,2 do
-        run.wake=false
-        for _,source in ipairs(relogSources) do
-            if relogCycle~=run then break end
-            if run.pending[source] then
-                local revision=run.revision[source]
-                local ok,done,applied=pcall(P.manual.relogRefresh.attempt,source,function()
-                    return relogCycle==run and run.revision[source]==revision
-                end)
-                if ok and applied then changed=true end
-                if relogCycle==run and (not ok or done) then finishRelog(run,source) end
-            end
-        end
-        if not run.wake or relogCycle~=run then break end
-    end
-    run.scanning=false
-    if relogCycle==run and not next(run.pending) then stopRelog() end
-    if changed then
-        P.manual.refresh()
-        P.Shell.RefreshFriends()
-    end
-end
-local function onRelogEvent(event,initialLogin,reloadingUI)
-    local run=relogCycle
-    if not run then return end
-    if event=="PLAYER_ENTERING_WORLD" then
-        local readable=P.manual.nativeRead.readable
-        if run.started or not (readable(initialLogin) and initialLogin==true
-            or readable(reloadingUI) and reloadingUI==true) then return end
-        if not whoEnteringWorld then unregister(event) end
-        for name in pairs(relogEvents) do
-            if relogCycle~=run then return end
-            register(name)
-        end
-        if relogCycle~=run then return end
-        register("PLAYER_REGEN_ENABLED")
-        if relogCycle~=run then return end
-        run.started=true
-    elseif run.started then
-        -- A guildless character never becomes ready. Trust that only after clubs load, with no club ID.
-        local native=P.manual.nativeRead
-        if event=="INITIAL_CLUBS_LOADED" and native.read(IsInGuild)==false then
-            local ok,club=pcall(native.member(C_Club,"GetGuildClubId"))
-            if relogCycle~=run then return end
-            if ok and native.readable(club) and club==nil then finishRelog(run,"Guild") end
-        end
-        local source=relogEvents[event]
-        for _,provider in ipairs(relogSources) do
-            if run.pending[provider] and (not source or source==provider) then
-                run.revision[provider]=run.revision[provider]+1
-            end
-        end
-    else return end
-    scanRelog(run)
-end
 loader=CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent",function(self,event,addon,extra)
@@ -374,9 +189,9 @@ loader:SetScript("OnEvent",function(self,event,addon,extra)
         if changed then P.Shell.RefreshFriends() end
         return
     end
-    if event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" or relogEvents[event] then
+    if event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" or P.RelogCycle.handles(event) then
         if event=="PLAYER_ENTERING_WORLD" then P.manual.whoLookup.enterWorld() end
-        onRelogEvent(event,addon,extra)
+        P.RelogCycle.onEvent(event,addon,extra)
         return
     end
     addon=P.manual.text(addon)
