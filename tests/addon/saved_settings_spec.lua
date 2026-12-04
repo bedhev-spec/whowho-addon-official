@@ -1,0 +1,217 @@
+-- Saved settings: the rules of P.SavedSettings alone, then the whole restore through the real P.Init.
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local count=0
+local function check(cond,msg)
+    count=count+1
+    if not cond then print("FAIL "..msg); os.exit(1) end
+end
+local function same(a,b)
+    if type(a)~="table" or type(b)~="table" then return a==b end
+    for key,item in pairs(a) do if not same(item,b[key]) then return false end end
+    for key in pairs(b) do if a[key]==nil then return false end end
+    return true
+end
+local function show(value)
+    if type(value)~="table" then return tostring(value) end
+    local keys={}
+    for key in pairs(value) do keys[#keys+1]=key end
+    table.sort(keys)
+    local out={}
+    for _,key in ipairs(keys) do out[#out+1]=key.."="..show(value[key]) end
+    return "{"..table.concat(out,",").."}"
+end
+local nan,inf=0/0,math.huge
+
+local p=H.fresh(root,nil,nil,{region=3,time=100})
+local R=p.SavedSettings
+local function restore(old,scale,version)
+    local db=R.restore(old,scale or 1,version or "v1")
+    check(p.db==db,"restore returns the table it assigns to P.db")
+    return db
+end
+
+-- Every key the module owns, with the value an empty save gives it.
+local owned={scale=1,minimapAngle=225,lastVersion="v1",skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,
+    muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,muteBlacklistGuild=false,
+    tooltipMembership=true,saveReminder=true}
+check(same(restore({}),owned),"an empty save gives "..show(owned))
+check(same(restore({},0.75,"0.9.1"),{scale=0.75,minimapAngle=225,lastVersion="0.9.1",skipDeleteConfirmation=false,
+    guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,
+    muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true}),"scale and version are taken as given")
+check(restore({scale=3}).scale==1,"the old scale is ignored: the caller computes it")
+
+-- Keys other modules restore, and unknown keys, are never copied.
+local foreign={bannerOpacity=60,bannerPosition={x=1,y=2},interfaceColor="midnight",alertSoundVolume=10,alertSoundEnabled=false,
+    achievementSoundVolume=20,achievementSoundEnabled=true,refreshReadyAt=250,language="frFR",unknownKey=7,lastVersion="old"}
+check(same(restore(foreign),owned),"foreign keys and the old lastVersion are dropped")
+
+-- minimapAngle: finite numbers wrap into 0..360, anything else is 225.
+for _,case in ipairs({{nil,225},{false,225},{true,225},{"90",225},{{},225},{nan,225},{inf,225},{-inf,225},
+    {0,0},{90,90},{225,225},{359.5,359.5},{360,0},{361,1},{-30,330},{720.5,0.5}}) do
+    check(restore({minimapAngle=case[1]}).minimapAngle==case[2],"minimapAngle "..show(case[1]).." gives "..case[2])
+end
+
+-- position: kept as the same table only with two known anchors and finite x and y.
+local anchors={"CENTER","TOP","BOTTOM","LEFT","RIGHT","TOPLEFT","TOPRIGHT","BOTTOMLEFT","BOTTOMRIGHT"}
+for _,anchor in ipairs(anchors) do
+    local saved={point=anchor,relativePoint=anchor,x=-12.5,y=40}
+    check(restore({position=saved}).position==saved,"position anchored on "..anchor.." is kept as the same table")
+end
+local extra={point="TOP",relativePoint="BOTTOM",x=0,y=0,note="kept"}
+check(restore({position=extra}).position==extra,"a valid position keeps its extra fields")
+for name,bad in pairs({["false"]=false,number=5,string="TOP",
+    emptyTable={},
+    unknownPoint={point="MIDDLE",relativePoint="TOP",x=1,y=1},
+    unknownRelative={point="TOP",relativePoint="MIDDLE",x=1,y=1},
+    lowercase={point="top",relativePoint="top",x=1,y=1},
+    noPoint={relativePoint="TOP",x=1,y=1},
+    noRelative={point="TOP",x=1,y=1},
+    noX={point="TOP",relativePoint="TOP",y=1},
+    noY={point="TOP",relativePoint="TOP",x=1},
+    stringX={point="TOP",relativePoint="TOP",x="1",y=1},
+    stringY={point="TOP",relativePoint="TOP",x=1,y="1"},
+    nanX={point="TOP",relativePoint="TOP",x=nan,y=1},
+    nanY={point="TOP",relativePoint="TOP",x=1,y=nan},
+    infX={point="TOP",relativePoint="TOP",x=inf,y=1},
+    infY={point="TOP",relativePoint="TOP",x=1,y=-inf}}) do
+    check(restore({position=bad}).position==nil,"position "..name.." is dropped")
+end
+
+-- Switches that default to off: only true turns them on.
+for _,key in ipairs({"skipDeleteConfirmation","guildBlacklistDefaultWithNote","muteBlacklistWhispers","muteBlacklistPartyRaid",
+    "muteBlacklistCityTrade","muteBlacklistGuild"}) do
+    for _,case in ipairs({{nil,false},{false,false},{0,false},{1,false},{"true",false},{{},false},{true,true}}) do
+        local db=restore({[key]=case[1]})
+        check(db[key]==case[2],key.." "..show(case[1]).." gives "..tostring(case[2]))
+    end
+    check(restore({[key]=true})[key]==true and restore({})[key]==false,key.." is stored as a boolean, never absent")
+end
+
+-- Switches that default to on: only false turns them off.
+for _,key in ipairs({"tooltipMembership","saveReminder"}) do
+    for _,case in ipairs({{nil,true},{true,true},{0,true},{1,true},{"false",true},{{},true},{false,false}}) do
+        local db=restore({[key]=case[1]})
+        check(db[key]==case[2],key.." "..show(case[1]).." gives "..tostring(case[2]))
+    end
+end
+
+-- Automatic checks and the relog refresh: the key stays absent unless the save holds false.
+for _,key in ipairs({"automaticTarget","automaticMouseover","relogRefresh"}) do
+    for _,case in ipairs({{nil,nil},{true,nil},{0,nil},{1,nil},{"false",nil},{{},nil},{false,false}}) do
+        local db=restore({[key]=case[1]})
+        check(db[key]==case[2],key.." "..show(case[1]).." gives "..tostring(case[2]))
+    end
+end
+
+-- Nameplates keep either boolean, and anything else leaves the key absent.
+for _,case in ipairs({{nil,nil},{0,nil},{1,nil},{"true",nil},{"false",nil},{{},nil},{true,true},{false,false}}) do
+    check(restore({automaticNameplates=case[1]}).automaticNameplates==case[2],"automaticNameplates "..show(case[1]).." gives "..tostring(case[2]))
+end
+
+-- The new-look notice is remembered only as true; absent otherwise.
+for _,case in ipairs({{nil,nil},{false,nil},{0,nil},{1,nil},{"true",nil},{{},nil},{true,true}}) do
+    check(restore({newLookNoticeSeen=case[1]}).newLookNoticeSeen==case[2],"newLookNoticeSeen "..show(case[1]).." gives "..tostring(case[2]))
+end
+
+-- A save of the wrong type everywhere falls back to the defaults, and the old table is left alone.
+local wrong={}
+for _,key in ipairs({"minimapAngle","position","automaticTarget","automaticMouseover","automaticNameplates","relogRefresh",
+    "skipDeleteConfirmation","guildBlacklistDefaultWithNote","muteBlacklistWhispers","muteBlacklistPartyRaid",
+    "muteBlacklistCityTrade","muteBlacklistGuild","tooltipMembership","saveReminder","newLookNoticeSeen"}) do wrong[key]="wrong" end
+check(same(restore(wrong),owned),"a save of the wrong type everywhere gives the defaults")
+check(wrong.minimapAngle=="wrong" and wrong.position=="wrong","restore does not change the old table")
+local rich={minimapAngle=100,position={point="TOP",relativePoint="TOP",x=1,y=2},automaticTarget=false,automaticNameplates=true,
+    skipDeleteConfirmation=true,guildBlacklistDefaultWithNote=true,muteBlacklistWhispers=true,tooltipMembership=false,
+    saveReminder=false,newLookNoticeSeen=true,bannerOpacity=60,unknownKey=7}
+local snapshot={}
+for key,item in pairs(rich) do snapshot[key]=item end
+restore(rich)
+check(same(rich,snapshot) and same(snapshot,rich),"restore leaves every key of the old table as it was")
+
+local before=p.db
+restore({})
+check(p.db~=before,"each restore builds a new table")
+
+-- Whole restore through the real P.Init. prefs is the old WhowhoPreviewDB; the result is P.db after boot.
+local function boot(prefs,hook)
+    local q,s,e=H.fresh(root,prefs,nil,{region=3,time=100})
+    if hook then hook(e) end
+    s:event("ADDON_LOADED","WhoWho")
+    check(q.initialized and q.db==e.WhowhoPreviewDB,"boot restores one settings table for P.db and the saved variable")
+    check(s.forbiddenCalls==0,"boot makes no guarded native call")
+    return q,e
+end
+local function expect(prefs,expected,what)
+    local q=boot(prefs)
+    check(same(q.db,expected),what..": got "..show(q.db).." expected "..show(expected))
+    return q
+end
+
+-- Fresh install: no saved table.
+local q=expect(nil,{scale=1,minimapAngle=225,lastVersion=p.version,skipDeleteConfirmation=false,
+    guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,
+    muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,newLookNoticeSeen=true,automaticTarget=true,
+    automaticMouseover=true,relogRefresh=true,interfaceColor="default",bannerOpacity=72,alertSoundVolume=100,
+    alertSoundEnabled=true,achievementSoundVolume=100,achievementSoundEnabled=true},"fresh install")
+check(type(q.version)=="string" and q.db.lastVersion==q.version,"a fresh install records the running version")
+check(q.manual.automaticTargetEnabled() and q.manual.automaticMouseoverEnabled() and q.manual.relogRefreshEnabled(),
+    "a fresh install turns the automatic checks and the relog refresh on")
+
+-- A full valid save: every restored value survives; unknown and retired keys do not.
+local saved={scale=0.9,minimapAngle=100,position={point="TOP",relativePoint="TOP",x=10,y=-20},automaticTarget=false,
+    automaticMouseover=true,automaticNameplates=false,relogRefresh=false,skipDeleteConfirmation=true,
+    guildBlacklistDefaultWithNote=true,muteBlacklistWhispers=true,muteBlacklistPartyRaid=true,muteBlacklistCityTrade=true,
+    muteBlacklistGuild=true,tooltipMembership=false,saveReminder=false,newLookNoticeSeen=true,bannerOpacity=70,
+    bannerPosition={x=3,y=4},interfaceColor="graphite",alertSoundVolume=40,alertSoundEnabled=false,achievementSoundVolume=20,
+    achievementSoundEnabled=true,refreshReadyAt=250,language="frFR",unknownKey=7}
+q=expect(saved,{scale=0.9,minimapAngle=100,position={point="TOP",relativePoint="TOP",x=10,y=-20},lastVersion=p.version,
+    automaticTarget=false,automaticMouseover=true,automaticNameplates=false,relogRefresh=false,skipDeleteConfirmation=true,
+    guildBlacklistDefaultWithNote=true,muteBlacklistWhispers=true,muteBlacklistPartyRaid=true,muteBlacklistCityTrade=true,
+    muteBlacklistGuild=true,tooltipMembership=false,saveReminder=false,newLookNoticeSeen=true,bannerOpacity=70,
+    bannerPosition={x=3,y=4},interfaceColor="graphite",alertSoundVolume=40,alertSoundEnabled=false,achievementSoundVolume=20,
+    achievementSoundEnabled=true,refreshReadyAt=250},"full valid save")
+check(q.db.position==saved.position,"a valid saved position stays the same table")
+check(not q.manual.automaticTargetEnabled() and q.manual.automaticMouseoverEnabled() and not q.manual.relogRefreshEnabled(),
+    "saved false switches keep the automatic target and the relog refresh off")
+
+-- Every key of the wrong type: defaults, and the sounds fall back as their own setters decide.
+local junk={}
+for key in pairs(saved) do junk[key]="wrong" end
+expect(junk,{scale=1,minimapAngle=225,lastVersion=p.version,skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,
+    muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,muteBlacklistGuild=false,
+    tooltipMembership=true,saveReminder=true,automaticTarget=true,automaticMouseover=true,relogRefresh=true,
+    interfaceColor="default",bannerOpacity=72,alertSoundVolume=0,alertSoundEnabled=false,achievementSoundVolume=0,
+    achievementSoundEnabled=false},"every key of the wrong type")
+
+-- A legacy save with only the first keys: the rest take their defaults. The notice stays unseen for an older save.
+expect({scale=0.9,minimapAngle=300,language="enUS"},{scale=0.9,minimapAngle=300,lastVersion=p.version,
+    skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,
+    muteBlacklistCityTrade=false,muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,automaticTarget=true,
+    automaticMouseover=true,relogRefresh=true,interfaceColor="default",bannerOpacity=72,alertSoundVolume=100,
+    alertSoundEnabled=true,achievementSoundVolume=100,achievementSoundEnabled=true},"legacy save")
+
+-- Scale is clamped by the client limits before it is saved; a position that fails is dropped through boot too.
+local low,high=q.ScaleLimits()
+check(low==0.5,"the test viewport allows scale down to 0.5")
+check(boot({scale=5}).db.scale==high and boot({scale=0.1}).db.scale==0.5 and boot({scale="x"}).db.scale==1,
+    "scale is clamped to the limits and defaults to 1")
+check(boot({position={point="TOP",relativePoint="TOP",x=1,y=nan}}).db.position==nil,"a position that fails is not restored")
+
+-- Nameplates keep either boolean. With the client API present, only a saved false keeps the check off.
+local function withNameplates(e) e.C_NamePlate={GetNamePlateForUnit=function() end,GetNamePlates=function() return {} end} end
+local plates=boot(nil,withNameplates)
+check(plates.db.automaticNameplates==true and plates.manual.automaticNameplatesEnabled(),"a fresh install turns nameplates on when the client has them")
+plates=boot({automaticNameplates=false},withNameplates)
+check(plates.db.automaticNameplates==false and not plates.manual.automaticNameplatesEnabled(),"a saved nameplates false stays off")
+plates=boot({automaticNameplates="x"},withNameplates)
+check(plates.db.automaticNameplates==true and plates.manual.automaticNameplatesEnabled(),"a saved nameplates of the wrong type turns on")
+check(boot({automaticNameplates=true}).db.automaticNameplates==true,"a saved automatic nameplates true is kept")
+check(boot({automaticNameplates=false}).db.automaticNameplates==false,"a saved automatic nameplates false is kept")
+check(boot({automaticNameplates="x"}).db.automaticNameplates==nil,"a saved automatic nameplates of the wrong type is dropped")
+local mouseoverOff=boot({automaticMouseover=false})
+check(mouseoverOff.db.automaticMouseover==false and not mouseoverOff.manual.automaticMouseoverEnabled(),
+    "a saved automatic mouseover false stays off")
+check(boot({newLookNoticeSeen=1}).db.newLookNoticeSeen==nil,"a new-look notice flag that is not true is dropped for an older save")
+
+print(("RESULT saved settings %d checks passed"):format(count))
