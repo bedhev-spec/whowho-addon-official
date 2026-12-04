@@ -32,6 +32,8 @@ SaveReminder.lua
 GuildBlacklistName.lua
 EditorDialog.lua
 RosterDelete.lua
+RosterActions.lua
+BatchRefreshControls.lua
 Shell.lua
 RecordDetail.lua
 Layout.lua

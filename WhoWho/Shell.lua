@@ -357,75 +357,6 @@ local function openEncounterBlacklist(row,ownsSelection)
     S.revealSaved,S.savedOutside,S.compactDetail=true,false,true
     S.Select(record)
 end
--- shownBatch: message on refreshStatus now. supersededBatch: message a newer footer text replaced; it stays hidden until the batch message changes.
-local shownBatch,supersededBatch
-local function createBatchRefreshControls(w,list)
-    local help="Checks your group, guild, and Recent Allies. Check status can also try Who for an eligible Friend."
-    do
-        local batch=P.manual.batchRefresh
-        S.refreshStatus=placeLabel(w,"",24,-689,"meta",C.muted)
-        S.refreshStatus:SetWordWrap(false)
-        -- Icon-only: the name, help and countdown live in the tooltip.
-        S.refreshButton=P.Button(list,"",32,32,function(button)
-            if S.section~="friend" or not button:IsVisible() or rosterPointerBlocked() then return end
-            supersededBatch=nil
-            batch.run()
-            S.Refresh()
-        end)
-        S.refreshNow=S.refreshButton
-        local function tip()
-            local busy,seconds=batch.state()
-            local line=busy and L("Refreshing…") or seconds==nil and L("Refresh is unavailable right now.")
-                or seconds>0 and L("Ready in %d s",seconds)
-            return L("Refresh rosters").."\n"..L(help)..(line and "\n"..line or "")
-        end
-        P.Tooltip(S.refreshButton,tip)
-        local elapsed=0
-        local function tick(_,delta)
-            elapsed=elapsed+delta
-            if elapsed>=0.25 then
-                elapsed=0
-                S.UpdateBatchRefresh()
-            end
-        end
-        function S.UpdateBatchRefresh()
-            local button=S.refreshButton
-            button:SetShown(S.section=="friend")
-            if not button:IsVisible() then
-                button:SetScript("OnUpdate",nil)
-                elapsed=0
-                S.refreshStatus:Hide(); shownBatch=nil
-                S.footer:Show()
-                return
-            end
-            local busy,seconds,message,issue=batch.state()
-            local cooling=seconds and seconds>0
-            if GameTooltip:GetOwner()==button and GameTooltip:IsShown() then P.ShowTooltip(button,tip()) end
-            local enabled=seconds~=nil and not busy and not cooling
-            if button:IsEnabled()~=enabled then P.SetEnabled(button,enabled) end
-            button:SetScript("OnUpdate",cooling and tick or nil)
-            local status=L(message or "")
-            if S.refreshStatus:GetText()~=status then S.refreshStatus:SetText(status) end
-            P.SetPaletteText(S.refreshStatus,issue and C.warning or C.muted)
-            if message~=supersededBatch then supersededBatch=nil end
-            local show=message~=nil and supersededBatch==nil
-            shownBatch=show and message or nil
-            S.refreshStatus:SetShown(show)
-            S.footer:SetShown(not show)
-        end
-        w:HookScript("OnShow",S.UpdateBatchRefresh)
-        w:HookScript("OnShow",function()
-            local needsVisibleLayout=S.facetLayoutHidden and S.list:IsVisible()
-                and (S.section=="friend" or S.section=="blacklist")
-            if needsVisibleLayout then S.facetLayoutDirty=true end
-            if needsVisibleLayout or friendsChangedWhileHidden then S.Refresh() end
-        end)
-        w:HookScript("OnHide",S.UpdateBatchRefresh)
-        watchMidnight(w)
-    end
-    S.refreshButton.iconOnly=true; S.refreshButton.label:Hide()
-    P.ButtonIcon(S.refreshButton,"refreshAll",22)
-end
 local guildShareNotice
 function S.ResetFooter()
     S.footer:SetText(L(P.manual.error or "Manual checks use target, group, guild and Recent Allies."))
@@ -436,44 +367,12 @@ end
 local function showFooter(message,issue)
     local text=L(message)
     S.footer:SetText(text); S.footer:SetTextColor(unpack(issue and C.warning or C.muted)); S.footer:Show()
-    if shownBatch then supersededBatch,shownBatch=shownBatch,nil; S.refreshStatus:Hide() end
+    P.BatchRefreshControls.Supersede()
     return text
 end
-local function copyRosterRow(row)
-    if not guildPage() and row.record and not rosterPointerBlocked() then S.Copy(row.record) end
-end
-local favoriting,muting=false,false
-local function favoriteRosterRow(row,_,_,press)
-    local record=row.record
-    if not record or record.membership~="friend" or favoriting or rosterPointerBlocked() then return end
-    if press and press.record.favorite~=record.favorite then return end
-    favoriting=true
-    local saved,issue=P.manual.setFavorite(record,not record.favorite)
-    favoriting=false
-    if saved then S.Refresh()
-    else showFooter(issue,true) end
-end
-local function inviteOrMuteRosterRow(row,button,key,press)
-    local record=row.record
-    if guildPage() or not record then return end
-    if S.section=="blacklist" then
-        local binding,muted=row.binding,row.chatMuted
-        if key~="LeftButton" or muting or (press and (press.binding~=binding or press.muted~=muted)) then return end
-        muting=true
-        local saved,issue=P.manual.setChatMuted(record,muted,function()
-            return button:IsVisible() and not rosterPointerBlocked()
-        end,function()
-            return S.section=="blacklist" and row.binding==binding and row.chatMuted==muted
-        end)
-        muting=false
-        if saved then S.Refresh(); return end
-        showFooter(issue,true)
-        return
-    end
-    if rosterPointerBlocked() then return end
-    local sent,message=P.manual.invite.request(record)
-    showFooter(message,not sent)
-end
+local function copyRosterRow(row) P.RosterActions.Copy(row,rosterPointerBlocked) end
+local function favoriteRosterRow(row,_,_,press) P.RosterActions.Favorite(row,press,rosterPointerBlocked,showFooter) end
+local function inviteOrMuteRosterRow(row,button,key,press) P.RosterActions.InviteOrMute(row,button,key,press,rosterPointerBlocked,showFooter) end
 local function deleteRosterRow(row,_,_,press) P.RosterDelete.Row(row,press,rosterPointerBlocked,requestGuildSync) end
 local function lookupSavedBlacklistClass(record)
     if not P.manual.whoLookup.canCheckBlacklist(record) then return end
@@ -639,7 +538,7 @@ function S.Create()
     end,rosterPointerBlocked)
     list:EnableMouseWheel(true); list:SetScript("OnMouseWheel",function(_, delta) if not rosterPointerBlocked() then S.offset=S.offset-delta; S.Refresh() end end)
     S.footer=placeLabel(w,"",24,-689,"meta",C.muted)
-    createBatchRefreshControls(w,list)
+    P.BatchRefreshControls.Create(w,list,rosterPointerBlocked,watchMidnight,function() return friendsChangedWhileHidden end)
     P.RecordDetail.Create(w,{placeLabel=placeLabel,rosterPointerBlocked=rosterPointerBlocked,showFooter=showFooter,fieldText=fieldText})
     do
         P.RoundButton(S.addButton,true)
