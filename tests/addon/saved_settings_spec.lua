@@ -214,4 +214,44 @@ check(mouseoverOff.db.automaticMouseover==false and not mouseoverOff.manual.auto
     "a saved automatic mouseover false stays off")
 check(boot({newLookNoticeSeen=1}).db.newLookNoticeSeen==nil,"a new-look notice flag that is not true is dropped for an older save")
 
+-- Retry after a failed boot: one early call throws once, the next P.Init keeps the plain flags of the first save.
+local function failedBoot(throwAt,retry)
+    local prefs={scale=0.9,minimapAngle=100,position={point="TOP",relativePoint="TOP",x=10,y=-20},
+        skipDeleteConfirmation=true,guildBlacklistDefaultWithNote=true,muteBlacklistWhispers=true,muteBlacklistPartyRaid=true,
+        muteBlacklistCityTrade=true,muteBlacklistGuild=true,tooltipMembership=false,saveReminder=false,automaticTarget=false,
+        automaticMouseover=false,relogRefresh=false,automaticNameplates=false,newLookNoticeSeen=true,bannerOpacity=60,
+        bannerPosition={x=3,y=4},alertSoundVolume=30,alertSoundEnabled=false,refreshReadyAt=250}
+    local q,s,e=H.fresh(root,prefs,nil,{region=3,time=100})
+    local thrown=0
+    local function once(owner,name)
+        local orig=owner[name]
+        owner[name]=function(...) if thrown==0 then thrown=1; error("boom "..name) end return orig(...) end
+    end
+    if throwAt=="UIParent" then once(e.UIParent,"HookScript") else once(throwAt:find("^[A-Z]") and q or q.BlacklistBanner,throwAt) end
+    local ok,err=pcall(s.event,s,"ADDON_LOADED","WhoWho")
+    check(not ok and tostring(err):find("boom "..(throwAt=="UIParent" and "HookScript" or throwAt),1,true),throwAt..": the first ADDON_LOADED fails with the thrown error: "..tostring(err))
+    check(thrown==1 and not q.initialized,throwAt..": the failed boot leaves P.initialized unset")
+    if retry=="toggle" then check(pcall(q.Toggle),throwAt..": P.Toggle retries the boot") else s:event("ADDON_LOADED","WhoWho") end
+    check(q.initialized==true and q.db==e.WhowhoPreviewDB,throwAt..": the retry completes the boot")
+    local db=q.db
+    for key,value in pairs({skipDeleteConfirmation=true,guildBlacklistDefaultWithNote=true,muteBlacklistWhispers=true,
+        muteBlacklistPartyRaid=true,muteBlacklistCityTrade=true,muteBlacklistGuild=true,tooltipMembership=false,saveReminder=false,
+        automaticTarget=false,automaticMouseover=false,relogRefresh=false,automaticNameplates=false,newLookNoticeSeen=true,
+        scale=0.9,minimapAngle=100}) do
+        check(db[key]==value,throwAt..": after the retry "..key.." is still "..tostring(value).." (got "..tostring(db[key])..")")
+    end
+    check(same(db.position,{point="TOP",relativePoint="TOP",x=10,y=-20}),throwAt..": after the retry the position is kept")
+    return db
+end
+failedBoot("SetInterfaceColor","event")
+failedBoot("SetInterfaceColor","toggle")
+failedBoot("InitLanguage","event")
+failedBoot("setOpacity","event")
+failedBoot("savedPosition","toggle")
+failedBoot("UIParent","event")
+-- Keys other modules restore are still lost when the first call throws: the retry reads the rebuilt table.
+local early=failedBoot("SetInterfaceColor","event")
+check(early.bannerOpacity==72 and early.bannerPosition==nil and early.alertSoundVolume==100 and early.alertSoundEnabled==true
+    and early.refreshReadyAt==nil,"a retry after the first call fails loses the sound, banner and refresh settings")
+
 print(("RESULT saved settings %d checks passed"):format(count))
