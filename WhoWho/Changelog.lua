@@ -18,7 +18,7 @@ M.entries={
                 "After an error, Delete buttons keep working without a /reload.",
                 "After an error, Blacklist alerts keep working without a /reload.",
                 "If one part of WhoWho fails, the error is reported once and the rest keeps working, including the Guild Blacklist, Who results and target checks.",
-                "If one loading step fails, the others still run, so the minimap button, automatic checks, achievements and save reminder still start.",
+                "Once your settings and lists are loaded, a failing startup step no longer stops the minimap button, automatic checks, achievements or save reminder from starting.",
                 "After an error, the Favorite star, chat mute and Test banner buttons keep working without a /reload.",
             },
             fr={
@@ -28,7 +28,7 @@ M.entries={
                 "Après une erreur, les boutons de suppression fonctionnent toujours sans /reload.",
                 "Après une erreur, les alertes de liste noire continuent de fonctionner sans /reload.",
                 "Si une partie de WhoWho échoue, l’erreur est signalée une fois et le reste continue de fonctionner, y compris la liste noire de guilde, les résultats Who et les vérifications de cible.",
-                "Si une étape du chargement échoue, les autres s’exécutent quand même : le bouton de la minicarte, les vérifications automatiques, les succès et le rappel de sauvegarde démarrent.",
+                "Une fois vos réglages et vos listes chargés, une étape de démarrage qui échoue n’empêche plus le bouton de la minicarte, les vérifications automatiques, les succès ni le rappel de sauvegarde de démarrer.",
                 "Après une erreur, l’étoile de favori, le masquage des messages et le bouton Tester la bannière fonctionnent toujours sans /reload.",
             }},
         {kind="misc",
