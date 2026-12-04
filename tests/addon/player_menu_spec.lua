@@ -1152,4 +1152,69 @@ do
     u.name, u.guid = "Menu Stranger", "g7"; open()
     assert(onlineAt(friend) == 500, "a stranger records no time")
 end
+do -- identity flips after the menu is built: a click adds nothing, a fresh menu for the new player prefills
+    local pc, sc, ec = H.fresh(root, nil, nil, {region=3, time=100})
+    local u = {exists=true, player=true, name=fullName, guid="g1", safe=true}
+    ec.UnitExists = function() return u.exists end
+    ec.UnitIsPlayer = function() return u.player end
+    ec.GetUnitName = function() return u.name end
+    ec.UnitGUID = function() return u.guid end
+    ec.C_Secrets = {ShouldUnitIdentityBeSecret=function() return not u.safe end}
+    ec.C_ChatInfo = {}
+    local menus = {}
+    ec.Menu = {ModifyMenu=function(tag, callback) menus[tag]=callback end}
+    sc:event("ADDON_LOADED", "WhoWho")
+    pc.manual.playerMenu.install()
+    local seen = {}
+    pc.Shell.OpenPlayerAdd = function(section, name) seen[#seen+1] = section .. ":" .. name end
+    local function make(tag, context)
+        local entries = {}
+        menus[tag](nil, {CreateButton=function(_, _, callback) entries[#entries+1] = callback; return {} end}, context)
+        return entries[1], entries[2]
+    end
+    local function clickBoth(friends, blacklist) friends(); blacklist() end
+    local frame, nameReads, combatReads = {}, 0, 0
+    ec.InCombatLockdown = function() combatReads = combatReads + 1; return false end
+    -- reads of the chat name count the identity re-reads a click makes
+    local function chat(name)
+        local backing = {name=name, chatTarget=name, chatFrame=frame, ownerFrame=frame}
+        return setmetatable({}, {__index=function(_, key)
+            if key == "name" then nameReads = nameReads + 1 end
+            return backing[key]
+        end, __newindex=function(_, key, value) backing[key] = value end})
+    end
+    local other = "Autre Joueur"
+    local function unitWork() return combatReads end
+    local function chatWork() return nameReads end
+    -- A stale click stops at the click-time check: no capture, no evidence lookup, one identity re-read.
+    local function check(flip, restore, build, label, work)
+        seen = {}
+        local friends, blacklist = build(fullName)
+        assert(friends and blacklist, label)
+        flip(); nameReads, combatReads = 0, 0
+        clickBoth(friends, blacklist)
+        assert(#seen == 0, label .. ": stale click opened a form")
+        assert(work() == (work == chatWork and 2 or 0), label .. ": stale click did work past the check: " .. work())
+        restore(); clickBoth(friends, blacklist)
+        assert(#seen == 2 and seen[1] == "friend:" .. fullName and seen[2] == "blacklist:" .. fullName, label .. ": same identity adds")
+    end
+    local function unitBuild() return make("MENU_UNIT_PLAYER", {unit="target"}) end
+    check(function() u.name = other end, function() u.name = fullName end, unitBuild, "unit name", unitWork)
+    check(function() u.guid = "g2" end, function() u.guid = "g1" end, unitBuild, "unit guid", unitWork)
+    check(function() u.player = false end, function() u.player = true end, unitBuild, "unit non-player", unitWork)
+    check(function() u.guid = sc.secret end, function() u.guid = "g1" end, unitBuild, "unit secret", unitWork)
+    local ctx
+    local function chatBuild(name) ctx = chat(name); return make("MENU_UNIT_FRIEND", ctx) end
+    check(function() ctx.name = other end, function() ctx.name = fullName end, chatBuild, "chat name", chatWork)
+    check(function() ctx.chatFrame = {} end, function() ctx.chatFrame = frame end, chatBuild, "chat frame", chatWork)
+    check(function() ctx.lineID = 7 end, function() ctx.lineID = nil end, chatBuild, "chat line", chatWork)
+    check(function() ctx.name = sc.secret end, function() ctx.name = fullName end, chatBuild, "chat secret", chatWork)
+    -- a fresh menu for the new valid player opens that player's form
+    seen = {}
+    u.name, u.guid = other, "g2"
+    local f1, b1 = unitBuild(); clickBoth(f1, b1)
+    local f2, b2 = chatBuild(other); clickBoth(f2, b2)
+    assert(#seen == 4 and seen[1] == "friend:" .. other and seen[2] == "blacklist:" .. other
+        and seen[3] == "friend:" .. other and seen[4] == "blacklist:" .. other)
+end
 print("RESULT player-menu simulated passed; no client capability established")
