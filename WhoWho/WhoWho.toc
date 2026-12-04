@@ -31,6 +31,7 @@ AchievementBanner.lua
 SaveReminder.lua
 GuildBlacklistName.lua
 EditorDialog.lua
+RosterDelete.lua
 Shell.lua
 RecordDetail.lua
 Layout.lua

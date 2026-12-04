@@ -11,7 +11,7 @@ local paintRevision=0
 local guildScope,guildWriteToken
 function S.GuildPage() return S.section=="guildBlacklist" end
 function S.BlacklistPage() return S.section=="blacklist" or S.GuildPage() end
-local guildPage,blacklistPage,displayText=S.GuildPage,S.BlacklistPage,P.DisplayText
+local guildPage,blacklistPage=S.GuildPage,S.BlacklistPage
 local placeLabel=P.PlaceLabel
 local edit=P.Field
 local function fieldText(field)
@@ -36,19 +36,6 @@ local function selectRow(row)
     S.compactDetail=true
     S.Select(record)
 end
--- A peer can delete and re-add the entry, so its open confirmation closes once it is unlisted.
-local function closeStaleGuildDelete()
-    local target=S.deleteTarget
-    if not (target and target.guild) then return end
-    local records,scope,status=P.GuildBlacklistActions.records()
-    -- Unsettled membership lists nothing and says nothing about the entry.
-    if not scope and status~="no_guild" then return end
-    local key=P.GuildBlacklistName.Key(target.name)
-    for _,record in ipairs(records) do
-        if record.searchKey==key then return end
-    end
-    S.deleteDialog:Hide()
-end
 local function paintPeers(peers)
     S.guildPeers:SetText(L("WhoWho guildmates detected: %s",type(peers)=="number" and peers or "—"))
 end
@@ -60,7 +47,7 @@ function S.RefreshGuildPeers(token)
     if revision==paintRevision then paintPeers(peers) end
 end
 function S.RefreshGuildBlacklist()
-    closeStaleGuildDelete()
+    P.RosterDelete.CloseStaleGuild()
     if S.editor then S.editor.RefreshGuildShare() end
     if guildPage() and S.window and S.window:IsVisible() then S.Refresh() end
     if S.settings and S.settings.RefreshGuildAvailability then S.settings:RefreshGuildAvailability() end
@@ -75,81 +62,6 @@ local function requestGuildSync()
 end
 function S.RefreshBlacklistMetadata()
     if S.window and S.window:IsVisible() and S.section=="blacklist" then S.Refresh() end
-end
-local deleteBusy = false
-local function showDeleteError(issue)
-    S.deleteDialog:SetHeight(97+S.deleteBodyEnd)
-    S.deleteError:ClearAllPoints()
-    S.deleteError:SetPoint("TOP",0,-(3+S.deleteBodyEnd))
-    S.deleteError:SetText(L(issue))
-end
--- Title format (one %s for the name) and body for each list.
-local function deleteCopy(membership)
-    local body
-    if membership=="guildBlacklist" then body=L("Removed for the whole guild.")
-    elseif membership=="blacklist" then body=L("Its encounters stay for 30 days.")
-    else body=L("Removed from your friends list.") end
-    return L("Delete %s?"),body
-end
-local function showDeleteDialog(record, target, issue)
-    S.deleteTarget=target
-    local guild=record.membership=="guildBlacklist"
-    local blacklist=record.membership=="blacklist"
-    local name=displayText(record.fullName)
-    local r,g,b,a
-    if guild then r,g,b,a=P.NameColor(nil,true,roster.DisplayClass(record,false))
-    else r,g,b,a=P.NameColor(record,nil,blacklist and roster.DisplayClass(record,true) or nil) end
-    local title,body=deleteCopy(record.membership)
-    if issue then
-        title,body=L("Could not delete entry"),name
-    else
-        -- The name keeps its class color inside the title.
-        title=title:format(string.format("|cff%02x%02x%02x%s|r",math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5),name))
-    end
-    -- An explicit height clips the wrapped text and the measure with it, so measure unconstrained.
-    S.deleteHeading:SetHeight(0)
-    S.deleteHeading:SetText(title)
-    local headingHeight=math.max(24,math.ceil(S.deleteHeading:GetStringHeight()))
-    S.deleteHeading:SetHeight(headingHeight)
-    S.deleteRule:ClearAllPoints()
-    S.deleteRule:SetPoint("TOPLEFT",24,-(headingHeight+30)); S.deleteRule:SetPoint("TOPRIGHT",-24,-(headingHeight+30))
-    S.deleteMessage:SetText(body)
-    if issue then S.deleteMessage:SetTextColor(r,g,b,a) else S.deleteMessage:SetTextColor(unpack(C.muted)) end
-    local bodyTop=headingHeight+38
-    local bodyHeight=math.max(48,math.ceil(S.deleteMessage:GetStringHeight()))
-    S.deleteMessage:ClearAllPoints()
-    S.deleteMessage:SetPoint("TOP",0,-bodyTop)
-    S.deleteMessage:SetHeight(bodyHeight)
-    S.deleteBodyEnd=bodyTop+bodyHeight
-    S.deleteDialog:SetHeight(70+S.deleteBodyEnd)
-    S.deleteError:SetText("")
-    S.deleteConfirm:SetShown(not issue)
-    P.SetEnabled(S.deleteConfirm,not issue)
-    S.deleteCancel.label:SetText(L(issue and "Close" or "Cancel"))
-    S.deleteCancel:ClearAllPoints()
-    S.deleteCancel:SetPoint("BOTTOM",issue and 0 or -(S.deleteConfirm:GetWidth()+12)/2,24)
-    if issue then showDeleteError(issue) end
-    S.deleteDialog:Show()
-    S.deleteDialog:Raise()
-end
-local function deleteRecord(target)
-    local ok, issue
-    if target.guild then
-        -- A paused transport resumes with a new write token; the read scope still identifies the same guild.
-        local token,_,scope=P.GuildBlacklistActions.context()
-        local called,result
-        if token and scope==target.scope then called,result=pcall(P.GuildBlacklist.remove,target.name,token) end
-        ok=called and (result=="removed" or result=="missing")
-        issue="Deleting is unavailable."
-    else
-        ok,issue=P.manual.delete(target)
-    end
-    if ok then S.deleteDialog:Hide(); S.Select(nil) end
-    return ok,issue
-end
-local function quickDeleteTime()
-    local now=P.manual.nativeRead.read(GetTime)
-    if type(now)=="number" and now==now and now>=0 and now<math.huge then return now end
 end
 function S.Select(record)
     P.ClearTooltip()
@@ -562,47 +474,7 @@ local function inviteOrMuteRosterRow(row,button,key,press)
     local sent,message=P.manual.invite.request(record)
     showFooter(message,not sent)
 end
-local function requestGuildDelete(row,record)
-    local owner=row.inputOwner
-    local token,_,scope=P.GuildBlacklistActions.context()
-    if row.inputOwner~=owner or not guildPage() or not row:IsVisible() or rosterPointerBlocked() then return end
-    if not token or scope~=record.scope then S.Refresh(); return end
-    showDeleteDialog(record,{guild=true,name=record.fullName,scope=record.scope})
-    -- Can refresh and rebind rows at once, so the dialog target is captured first.
-    requestGuildSync()
-end
-local function deleteRosterRow(row,_,_,press)
-    local record=row.record
-    local guild=guildPage()
-    -- Guild records are rebuilt on refresh; bindClick already rejects a press whose row changed entry.
-    if not record or (not guild and press and press.record~=record) or deleteBusy or rosterPointerBlocked() then return end
-    if guild then
-        deleteBusy=true
-        requestGuildDelete(row,record)
-        deleteBusy=false
-        return
-    end
-    local target={id=record.id,region=record.region,fullName=record.fullName,guid=record.guid,membership=record.membership}
-    deleteBusy=true
-    if P.db.skipDeleteConfirmation then
-        local now=quickDeleteTime()
-        if row.record==record and not rosterPointerBlocked() then
-            local last=row.lastQuickDelete
-            if not now then
-                showDeleteDialog(record,target)
-            elseif last==true or (last and now<last) then
-                row.lastQuickDelete=now
-            elseif not last or now-last>=0.5 then
-                -- A second click on this button can hit a different entry after the row rebinds.
-                local ok,issue=deleteRecord(target)
-                if ok then row.lastQuickDelete=quickDeleteTime() or true else showDeleteDialog(record,nil,issue) end
-            end
-        end
-    else
-        showDeleteDialog(record,target)
-    end
-    deleteBusy=false
-end
+local function deleteRosterRow(row,_,_,press) P.RosterDelete.Row(row,press,rosterPointerBlocked,requestGuildSync) end
 local function lookupSavedBlacklistClass(record)
     if not P.manual.whoLookup.canCheckBlacklist(record) then return end
     local notified, previousText
@@ -800,27 +672,7 @@ function S.Create()
     -- Grow past 206 so a wrapped hint stays 12px above Close (hint top 121, Close 32 + 24 from the bottom).
     S.copyDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show(); S.copyDialog:SetHeight(math.max(206,189+math.ceil(S.copyHint:GetStringHeight()))) end)
     S.copyDialog:SetScript("OnHide",function() S.copyBox:ClearFocus(); if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end); S.copyBox:SetScript("OnEscapePressed",function() S.copyDialog:Hide() end); S.copyBox:SetScript("OnEnterPressed",function() S.copyDialog:Hide() end)
-    do
-        S.deleteDialog=P.CreateDialog(w,"WhowhoPreviewDeleteDialog",S.scrim); S.deleteDialog:SetSize(384,180)
-        S.deleteHeading=P.Label(S.deleteDialog,"","record",C.text); P.FontSize(S.deleteHeading,16); S.deleteHeading:SetPoint("TOP",0,-19); S.deleteHeading:SetSize(336,24); S.deleteHeading:SetJustifyH("CENTER"); S.deleteHeading:SetWordWrap(true); S.deleteHeading:SetNonSpaceWrap(true)
-        S.deleteRule=P.Rule(S.deleteDialog,24,54,24)
-        S.deleteMessage=P.Label(S.deleteDialog,"","body",C.text); S.deleteMessage:SetPoint("TOP",0,-62); S.deleteMessage:SetSize(336,48); S.deleteMessage:SetJustifyH("CENTER"); S.deleteMessage:SetJustifyV("MIDDLE"); S.deleteMessage:SetWordWrap(true); S.deleteMessage:SetNonSpaceWrap(true)
-        S.deleteError=P.Label(S.deleteDialog,"","action",C.warning); S.deleteError:SetSize(336,25); S.deleteError:SetJustifyH("CENTER"); S.deleteError:SetWordWrap(true)
-        S.deleteDialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
-        S.deleteDialog:SetScript("OnHide",function() S.deleteTarget=nil; if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end end)
-        S.deleteConfirm=P.Button(S.deleteDialog,L("Delete"),100,34,function()
-            local target=S.deleteTarget; if not target or deleteBusy then return end
-            S.deleteTarget=nil
-            P.SetEnabled(S.deleteConfirm,false)
-            deleteBusy=true
-            local ok, issue=deleteRecord(target)
-            if not ok then showDeleteError(issue) end
-            deleteBusy=false
-        end,"Destructive"); S.deleteConfirm:SetPoint("BOTTOM",56,24)
-        S.deleteCancel=P.Button(S.deleteDialog,L("Cancel"),100,34,function() S.deleteDialog:Hide() end); S.deleteCancel:SetPoint("BOTTOM",-56,24)
-        P.RoundButton(S.deleteConfirm,true); P.RoundButton(S.deleteCancel)
-        P.ButtonIcon(S.deleteConfirm,"trash",16); P.FitButton(S.deleteConfirm)
-    end
+    P.RosterDelete.Create(w)
     local copyClose=P.Button(S.copyDialog,L("Close"),100,30,function() S.copyDialog:Hide() end); copyClose:SetPoint("BOTTOMRIGHT",-24,24)
     P.RoundButton(copyClose)
     S.editor=P.EditorDialog.Create(w,{
