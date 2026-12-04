@@ -758,4 +758,66 @@ do
     end
 end
 
+do
+    -- A persistent throw must not repeat every frame: updates retry once per poll, events still scan at once.
+    local sites={
+        {"ledger.revision",function(_,A) return A.encounterLedger,"revision" end},
+        {"saveBlacklistObservations",function(_,A) return A,"saveBlacklistObservations" end},
+        -- The failed scan left a rescan request behind, which an update would otherwise act on every frame.
+        {"saveBlacklistObservations with a rescan pending",function(_,A) return A,"saveBlacklistObservations" end,true},
+    }
+    for _,site in ipairs(sites) do
+        local p,s,e,A=fresh()
+        local sounds=0
+        e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+        local alpha,beta,gamma=s:add("Alpha One","a1"),s:add("Beta Two","b2"),s:add("Gamma Three","g3")
+        s:set("target",alpha.fullName,alpha.guid,true)
+        s:tick(1.5)
+        local owner,key=site[2](p,A)
+        local sampleHeld=T.upvalue(T.upvalue(p.BlacklistBanner.sightingsGuildChanged,"sample"),"sampleHeld")
+        local real,throws,armed=owner[key],0,true
+        owner[key]=function(...)
+            if armed then
+                throws=throws+1
+                if site[3] then
+                    for i=1,debug.getinfo(sampleHeld,"u").nups do
+                        if debug.getupvalue(sampleHeld,i)=="pending" then debug.setupvalue(sampleHeld,i,true) end
+                    end
+                end
+                error("scan throw",0)
+            end
+            return real(...)
+        end
+        pcall(s.set,s,"mouseover",beta.fullName,beta.guid,true)
+        local errors=0
+        for _=1,600 do
+            if not pcall(s.tick,s,1/60) then errors=errors+1 end
+        end
+        check(errors>=10 and errors<=41 and throws<=42,site[1].." failure repeats at most once per poll over 10 seconds, not every frame")
+        armed=false
+        s:set("mouseover",nil,nil,true)
+        s:set("target",nil,nil,true)
+        for _=1,40 do s:tick(1) end
+        local before=sounds
+        s:set("target",gamma.fullName,gamma.guid,true)
+        local live=e.WhowhoBlacklistLiveBanner
+        check(shown(live) and live.character:GetText()=="Gamma Three" and sounds==before+1,
+            site[1].." failure leaves a later scan alerting once the throw stops")
+    end
+    -- The wait covers update scans only: an event right after a failure scans at once.
+    local _,s,e,A=fresh()
+    e.C_Sound={PlaySoundWithOptions=function() end}
+    local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
+    local real,armed=A.encounterLedger.revision,true
+    A.encounterLedger.revision=function(...)
+        if armed then error("scan throw",0) end
+        return real(...)
+    end
+    check(not pcall(s.set,s,"target",alpha.fullName,alpha.guid,true),"the first scan fails")
+    armed=false
+    s:set("target",beta.fullName,beta.guid,true)
+    local live=e.WhowhoBlacklistLiveBanner
+    check(shown(live) and live.character:GetText()=="Beta Two","an event right after a failed scan alerts without waiting for a poll")
+end
+
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")

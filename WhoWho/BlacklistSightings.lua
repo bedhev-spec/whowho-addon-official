@@ -35,7 +35,7 @@ function B.installSightings()
     local sampledOwner=setmetatable({}, {__mode="v"})
     local queue, cooldowns={},{}
     local visible, shownAt
-    local clock, nextPoll=0,0
+    local clock, nextPoll, failedUntil=0,0,0
     local origin
     local function advance(elapsed)
         local now=read(GetTime)
@@ -724,7 +724,7 @@ function B.installSightings()
         if joinOpenBanner(run) then return end
         return showQueued(run)
     end
-    -- Runs with the scanner held; sample releases it.
+    -- One scan: sets and clears the scanner flag itself; sample clears it only if this throws.
     local function sampleHeld(resume, rosterChanged, groupToPaint, paintElapsed)
         local retried=metadataRetry
         scanning,pending,metadataRetry=true,false,false
@@ -787,8 +787,9 @@ function B.installSightings()
             return
         end
         -- A throw must not hold the scanner until reload: release it, then re-raise.
+        -- A failed scan skipped nextPoll, so update waits one poll before it scans again.
         local ok,err=pcall(sampleHeld,resume,rosterChanged,groupToPaint,paintElapsed)
-        if not ok then scanning=false; error(err,0) end
+        if not ok then scanning,failedUntil=false,clock+limits.pollInterval; error(err,0) end
     end
     update=function(_,elapsed)
         if not world or not updating then return end
@@ -823,8 +824,9 @@ function B.installSightings()
                 end
             end
         end
-        if pending or rearmDue or expired or groupToPaint or rosterDue or retryDue
-            or ((retry.blocked or visible or previous.mouseover or trackingPlate()) and clock>=nextPoll) then
+        if (pending or rearmDue or expired or groupToPaint or rosterDue or retryDue
+            or ((retry.blocked or visible or previous.mouseover or trackingPlate()) and clock>=nextPoll))
+            and clock>=failedUntil then
             sample(resumeTest,nil,groupToPaint,elapsed)
         end
         expireEpisodes()
