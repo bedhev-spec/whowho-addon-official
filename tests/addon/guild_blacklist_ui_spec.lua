@@ -1152,6 +1152,22 @@ do
     delete:Click()
     assert(S.deleteDialog:IsShown(),"a rebuilt record for the same entry keeps the press")
 
+    -- A guild read that rebinds the row after the press began must not open the dialog for the entry it left.
+    reset()
+    local reads=p.GuildBlacklist.context
+    p.GuildBlacklist.context=function()
+        p.GuildBlacklist.context=reads
+        table.insert(state.entries,1,{name="Aaron Stone"})
+        S.RefreshGuildBlacklist()
+        return reads()
+    end
+    delete:Click()
+    assert(row.record.fullName=="Aaron Stone" and not S.deleteDialog:IsShown() and S.deleteTarget==nil,"a row rebound by the guild read opens no dialog")
+    delete:Click()
+    assert(S.deleteDialog:IsShown() and S.deleteTarget.name=="Aaron Stone","the next press targets the entry the row shows")
+    S.deleteConfirm:Click()
+    assert(state.removes[1].name=="Aaron Stone" and not S.deleteDialog:IsShown(),"and its confirm deletes that entry")
+
     reset()
     state.onSync=function()
         table.insert(state.entries,1,{name="Aaron Stone"})

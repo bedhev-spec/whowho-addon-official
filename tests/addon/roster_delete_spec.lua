@@ -190,6 +190,22 @@ do
     S.deleteCancel:Click()
 end
 
+-- Opening the dialog closes an open filter menu; filtering works again once the dialog is closed.
+do
+    fill()
+    p.db.skipDeleteConfirmation=false
+    local role=S.facetLinks.roleFilter
+    role:Click()
+    check(S.filterMenu:IsShown(),"fixture: filter menu open")
+    S.rows[1].deleteButton:Click()
+    check(S.deleteDialog:IsShown() and not S.filterMenu:IsShown(),"the dialog hides the open filter menu")
+    S.deleteCancel:Click()
+    role:Click(); S.filterChoices.roleFilter.TANK:Click()
+    check(S.roleFilter=="TANK","a filter pick works after the dialog closes")
+    role.clear:Click()
+    check(S.roleFilter==nil,"fixture: filter cleared")
+end
+
 -- A delete that throws must not block later deletes, and the error still reaches the caller.
 do
     local real=p.manual.delete
