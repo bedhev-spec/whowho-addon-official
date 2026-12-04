@@ -15,8 +15,10 @@ function R.Favorite(row,press,rosterPointerBlocked,showFooter)
     if not record or record.membership~="friend" or favoriting or rosterPointerBlocked() then return end
     if press and press.record.favorite~=record.favorite then return end
     favoriting=true
-    local saved,issue=P.manual.setFavorite(record,not record.favorite)
+    -- A throw must not lock the star until reload: release the guard, then re-raise.
+    local ok,saved,issue=pcall(P.manual.setFavorite,record,not record.favorite)
     favoriting=false
+    if not ok then error(saved,0) end
     if saved then S.Refresh()
     else showFooter(issue,true) end
 end
@@ -28,12 +30,14 @@ function R.InviteOrMute(row,button,key,press,rosterPointerBlocked,showFooter)
         local binding,muted=row.binding,row.chatMuted
         if key~="LeftButton" or muting or (press and (press.binding~=binding or press.muted~=muted)) then return end
         muting=true
-        local saved,issue=P.manual.setChatMuted(record,muted,function()
+        -- Same release-then-re-raise as Favorite.
+        local ok,saved,issue=pcall(P.manual.setChatMuted,record,muted,function()
             return button:IsVisible() and not rosterPointerBlocked()
         end,function()
             return S.section=="blacklist" and row.binding==binding and row.chatMuted==muted
         end)
         muting=false
+        if not ok then error(saved,0) end
         if saved then S.Refresh(); return end
         showFooter(issue,true)
         return

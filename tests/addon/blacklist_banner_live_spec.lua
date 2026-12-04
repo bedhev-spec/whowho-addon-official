@@ -612,6 +612,21 @@ do
 end
 
 do
+    -- With an unavailable clock only an update frame may show a queued sighting, and only while inUpdate is set.
+    local p,s,e=fresh()
+    s:add("First Person","first")
+    e.GetTime=function() return nil end
+    p.BlacklistBanner.toggleTest()
+    s:set("target","First Person","first",true)
+    s:set("target",nil,nil,true)
+    s:tick(1)
+    p.BlacklistBanner.toggleTest()
+    s:tick(.25)
+    check(shown(e.WhowhoBlacklistLiveBanner) and e.WhowhoBlacklistLiveBanner.character:GetText()=="First Person",
+        "a fresh queued sighting appears from an update frame with an unavailable clock")
+end
+
+do
     local p,s,e,A=fresh()
     s:add("First Person","first")
     local second=s:add("Second Person","second")
@@ -720,6 +735,71 @@ do
     B.hideLive()
     B.toggleTest()
     check(B.testShown() and calls==2,"a throwing stage hook leaves the Test banner shown and the next hook called")
+end
+
+do
+    -- A throw while opening the Test banner reaches the caller and releases the guard: the next toggle opens it.
+    local p,_,e=fresh()
+    local B=p.BlacklistBanner
+    local sounds=0
+    e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+    local real=B.hideLive
+    B.hideLive=function() error("test open boom",0) end
+    local ok,err=pcall(B.toggleTest)
+    B.hideLive=real
+    check(not ok and err=="test open boom" and not B.testShown() and sounds==0,
+        "a throw while opening the Test banner reaches the caller and shows nothing")
+    B.toggleTest()
+    check(B.testShown() and sounds==1,"after a failed open the next toggle shows the Test banner with its cue")
+    B.toggleTest()
+    check(not B.testShown(),"and the toggle after that hides it")
+    -- A toggle raised while the Test banner is opening is dropped: one banner, one cue.
+    B.hideLive=function() B.hideLive=real; B.toggleTest() end
+    B.toggleTest()
+    check(B.testShown() and sounds==2,"a toggle raised while opening is dropped, so the open completes once")
+end
+
+do
+    -- A throw inside an update frame (a scan, or the fade) reaches the OnUpdate caller and releases inUpdate; later frames run normally.
+    local sites={
+        {"a failing scan",function(_,A) return A.encounterLedger,"revision" end},
+        {"a failing fade",function(p) return p.BlacklistBanner,"fade" end},
+    }
+    for _,site in ipairs(sites) do
+        local p,s,e,A=fresh()
+        local sounds=0
+        e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
+        local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
+        local owner,key=site[2](p,A)
+        local real,armed,throws=owner[key],false,0
+        owner[key]=function(...)
+            if armed then throws=throws+1; error("frame throw",0) end
+            return real(...)
+        end
+        s:set("target",alpha.fullName,alpha.guid,true)
+        local update=s.observer:GetScript("OnUpdate")
+        check(update and T.upvalue(update,"inUpdate")==false,site[1]..": the fixture polls an idle frame")
+        armed=true
+        local ok,err=true
+        for _=1,600 do
+            ok,err=pcall(s.tick,s,1/60)
+            if not ok then break end
+        end
+        check(not ok and err=="frame throw" and T.upvalue(update,"inUpdate")==false,
+            site[1].." reaches the frame caller with its own message and releases inUpdate")
+        armed=false
+        local before=throws
+        check(pcall(s.tick,s,1/60) and throws==before,site[1].." leaves the next frame running normally")
+        s:set("target",nil,nil,true)
+        for _=1,40 do s:tick(1) end
+        check(not s.observer:GetScript("OnUpdate") and T.upvalue(update,"inUpdate")==false,
+            site[1].." leaves polling able to stop once the banner is gone")
+        local sound=sounds
+        s:set("target",beta.fullName,beta.guid,true)
+        local live=e.WhowhoBlacklistLiveBanner
+        check(shown(live) and live.character:GetText()=="Beta Two" and sounds==sound+1,
+            site[1].." leaves a later scan alerting and sounding")
+    end
 end
 
 do

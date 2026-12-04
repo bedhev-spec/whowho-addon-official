@@ -797,10 +797,7 @@ function B.installSightings()
         end
         retry.failRetried=false
     end
-    update=function(_,elapsed)
-        if not world or not updating then return end
-        advance(elapsed)
-        inUpdate=true
+    local function updateFrame(elapsed)
         for i=#queue,1,-1 do
             local entry=queue[i]
             if clock-entry.at>limits.pendingLifetime then discard(i) end
@@ -844,7 +841,15 @@ function B.installSightings()
                 B.advanceLive(elapsed,visible.count~=count)
             end
         end
+    end
+    update=function(_,elapsed)
+        if not world or not updating then return end
+        advance(elapsed)
+        inUpdate=true
+        local ok,err=pcall(updateFrame,elapsed)
         inUpdate=false
+        -- A throw must not leave inUpdate set until a later frame: release it, then re-raise.
+        if not ok then error(err,0) end
         refreshUpdates()
     end
     function B.sightingsTestChanged()
