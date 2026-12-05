@@ -259,7 +259,7 @@ end
 
 -- French: the strings exist and the panel uses them.
 do
-    check(p.localeFr["Leader"]=="Chef" and p.localeFr["Member"]=="Membre" and p.localeFr["+%d more"]=="+%d de plus","the French entries exist")
+    check(p.localeFr["Leader"]=="Chef" and p.localeFr["Member"]=="Membre" and p.localeFr["+%d more"]=="+%d autres","the French entries exist")
     local p2,s2,e2=T.H.fresh(root,nil,nil,{region=3,time=100})
     e2.GetLocale=function() return "frFR" end
     local w2=fakes(e2,true)
@@ -269,7 +269,8 @@ do
     L.listing(s2,1,"Veyra Ashfall",{"Test Bbb","Test Ccc","Test Ddd","Test Eee","Test Fff","Test Ggg"})
     w2.hover(1)
     local text=lines(s2,w2)
-    check(text:match("^Chef · Veyra Ashfall: Arnaque / fraude\nMembre · Test Bbb: Autre\n") and text:match("\n%+2 de plus$"),"the panel lines are French")
+    check(text:match("^Chef · Veyra Ashfall: Arnaque / fraude\nMembre · Test Bbb: Autre\n") and text:match("\n%+2 autres$"),"the panel lines are French")
+    check(p2.L("Group browser")=="Recherche de groupe" and p2.L("Highlight blacklisted players in the group browser")=="Surligner les joueurs de la liste noire dans la recherche de groupe","the settings band and row read French")
 end
 
 print("RESULT lfg-panel simulated "..T.count().." passed")

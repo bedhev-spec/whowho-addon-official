@@ -16,13 +16,13 @@ If someone earns a spot on your **Personal Blacklist**, pick one or more reasons
 
 Use the **Guild Blacklist** to share selected entries with guildmates who use WhoWho.
 
-In the group browser, a listing led by a blacklisted player turns red, and one with a blacklisted member turns amber. Hover it to see who they are and why they are listed.
-
 Any guild member with an up-to-date WhoWho can delete a Guild Blacklist entry, and the deletion applies to the whole guild. WhoWho always asks you to confirm it. Guildmates catch up when they sync with a member who has the deletion, while older versions of WhoWho keep the entry. Only adding the player again on the **Guild Blacklist** page brings it back; sharing a Personal Blacklist entry does not.
 
 When your character leaves a guild, WhoWho erases the Guild Blacklist saved for it, including its deletion history, unless another of your characters keeps it. Joining another guild while playing erases it at once. Otherwise it takes about five minutes, or happens the next time you play that character. A loading screen or logging out restarts the wait, so you must stay that long. A character that changed guilds while WhoWho was not watching also keeps its new guild's list during that wait, once WhoWho has seen it there while that list was saved. Only guilds that character was seen in with this version are covered. Another of your characters keeps the list only if you have played it in that guild with this version, long enough for WhoWho to notice it while the guild's list was saved. A character you have not played since upgrading, such as a bank alt, does not count. Guildmates are not affected. Encounters with Guild Blacklist players are kept like any other encounter (30 days), even after you leave the guild or the entry is removed; leaving erases only the list.
 
 WhoWho saves at most 64 guild lists. When a new guild needs room, it erases one list that none of your recorded characters keeps, including its deletion history, starting with the one with the fewest entries. If every list is kept, WhoWho cannot save a list for the new guild. Once more than 32 lists are saved, older versions of WhoWho cannot load the Guild Blacklist.
+
+In the group browser, a listing led by a blacklisted player turns red, and one with a blacklisted member turns amber. Hover it to see who they are and why they are listed.
 
 ### Quick Add
 

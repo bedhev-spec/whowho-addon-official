@@ -283,6 +283,24 @@ do
     check(p.db.lfgHighlight==true and row:GetChecked(),"clicking it again turns it on")
 end
 
+do
+    -- A missing key reads as on; a throwing refresh is reported once and the key is still stored.
+    local p,s,S=setup()
+    S.settingsTabs.alerts:Click()
+    local row=S.lfgHighlight
+    p.db.lfgHighlight=nil
+    row:Click()
+    check(p.db.lfgHighlight==false and not row:GetChecked(),"a missing key reads as on: the click turns it off")
+    local seen={}
+    s.errorHandler=function(err) seen[#seen+1]=err end
+    p.LfgHighlight.refresh=function() error("boom",0) end
+    check(pcall(row.Click,row),"a throwing refresh does not raise into the click")
+    check(p.db.lfgHighlight==true and row:GetChecked(),"the key is stored and the row reads on")
+    check(#seen==1 and seen[1]=="boom","the refresh error is reported once")
+    p.LfgHighlight=nil
+    check(pcall(row.Click,row) and p.db.lfgHighlight==false and #seen==1,"a missing module does not raise and reports nothing")
+end
+
 for _,s in ipairs(instances) do
     check(s.forbiddenCalls==0,"no forbidden native call in a scenario")
 end

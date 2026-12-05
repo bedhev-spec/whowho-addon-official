@@ -112,7 +112,12 @@ function P.CreateSettings(window,S)
         ui.lfgTitle=band("Group browser",content)
         ui.lfgRow=toggleRow(content,"Highlight blacklisted players in the group browser",nil,nil,
             function() return P.db.lfgHighlight~=false end,
-            function(value) P.db.lfgHighlight=value; pcall(P.LfgHighlight.refresh); return true end,true)
+            function(value)
+            P.db.lfgHighlight=value
+            local refresh=P.LfgHighlight and P.LfgHighlight.refresh
+            if refresh then local ok,err=pcall(refresh); if not ok then P.Signals.report(err) end end
+            return true
+        end,true)
         S.lfgHighlight=ui.lfgRow.control
         local sound=A.alertSound
         local soundAvailable=sound.available()
