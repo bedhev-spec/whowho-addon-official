@@ -497,6 +497,48 @@ do
     check(r.groups()[1].open==true and #r.groups()==2,"the next read opens a new group")
 end
 
+-- A timer run that throws backs off like an event does: from the second failure later runs are skipped for a while.
+do
+    local r=R.boot()
+    local clock=100
+    r.e.GetTime=function() return clock end
+    local s=r.store()
+    local note,calls=s.noteMember,0
+    s.noteMember=function() calls=calls+1; error("boom",0) end
+    r.party({R.member(1)})
+    local errors=0
+    for _=1,4 do
+        r.fire()
+        if not pcall(r.run) then errors=errors+1 end
+    end
+    check(calls==2 and errors==2,"after the second failure the next timer runs are skipped")
+    clock=clock+1
+    r.fire()
+    local ok=pcall(r.run)
+    check(calls==3 and not ok,"once the wait is over the timer run goes again")
+    s.noteMember=note
+    clock=clock+100
+    r.settle()
+    check(r.row(G1)~=nil and #r.groups()==1,"and records the party when the write works")
+end
+
+-- No address book open: the store would keep every row, so nothing is armed or written until it opens.
+do
+    local r=R.boot()
+    local book=r.p.manual.store
+    check(book~=nil,"fixture: the address book is open")
+    r.p.manual.store=nil
+    r.party({R.member(1),R.member(2)})
+    r.fire()
+    check(r.pending()==0,"no timer without the address book")
+    r.s:event("PLAYER_REGEN_ENABLED")
+    r.run()
+    check(#r.groups()==0 and r.row(G1)==nil,"a read without the address book writes nothing")
+    r.p.manual.store=book
+    r.settle()
+    check(#r.groups()==1 and r.row(G1)~=nil and r.row(G2)~=nil,"once the book opens the next burst records")
+end
+
 -- No store (feature off): events write nothing and arm no timer.
 do
     local r=R.boot({group={version=2,regions={}}})
