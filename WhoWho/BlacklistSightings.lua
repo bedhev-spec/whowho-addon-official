@@ -902,7 +902,10 @@ function B.installSightings()
     end
     -- Stand-ins while those handlers back off: keep the trigger and ask for a scan, which has its own back-off.
     function B.sightingsBookSkipped()
-        if world then sample() end
+        if not world then return end
+        -- The next scan re-reads every plate's record, as the skipped handler would have.
+        guildDirty=true
+        sample()
     end
     function B.sightingsGuildSkipped()
         if not world then return end
