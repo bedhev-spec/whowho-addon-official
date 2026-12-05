@@ -322,8 +322,8 @@ do
     check(r.title()=="Sworn Ally" and #r.notices==2,"a later real rise still shows")
 end
 
--- Two Friends rise together and the first banner throws: the error is reported once, the other Friend still gets
--- a banner, and the first is already marked announced (marked at queueing, so its banner is lost and never repeats).
+-- Two Friends rise in one check and the first banner throws: the error is raised once (the signal reports it), the other
+-- Friend still gets a banner, and the first is already marked announced (marked at queueing: its banner is lost, never repeated).
 do
     local r=login()
     r.friend("Ari North","Player-3-1"); r.friend("Bea North","Player-3-2")
@@ -334,7 +334,13 @@ do
     local AB=r.p.AchievementBanner
     local real=AB.notice
     AB.notice=function(row) calls=calls+1; if calls==1 then error("boom",0) end return real(row) end
-    r.points("Player-3-1","Ari North",5); r.points("Player-3-2","Bea North",5)
+    -- Both rise with no signal between, so one check sees both.
+    for i=2,5 do
+        for _,x in ipairs({{"Player-3-1","Ari North"},{"Player-3-2","Bea North"}}) do
+            assert(r.p.GroupStore.active.noteMember(3,{guid=x[1],name=x[2]},100,string.format("%04d-01-01",2000+i))~=nil)
+        end
+    end
+    r.p.Signals.emit("groupsChanged")
     r.advance(1)
     check(#errors==1 and errors[1]=="boom","the failing banner is reported once")
     check(calls==2 and r.title()=="Friend","the second Friend still gets a banner")
