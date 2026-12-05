@@ -26,6 +26,7 @@ AchievementCatalog.lua
 AchievementRules.lua
 AchievementStore.lua
 GroupStore.lua
+FriendRank.lua
 Achievements.lua
 AchievementBannerFx.lua
 AchievementBanner.lua
