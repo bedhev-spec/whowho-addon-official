@@ -48,6 +48,7 @@ end
 
 -- Returns the table to keep and a store, or the original table and nil (feature off).
 -- options: isFriend(region, guid, name) keeps a Friend's row through trim and clear; now() lets open trim.
+-- store.batching = true holds back the trim of each write: the caller sets it false and calls store.trim(now) once.
 function S.open(saved, options)
     S.active = nil
     if saved == nil then saved = {version=1, regions={}}
@@ -113,6 +114,7 @@ function S.open(saved, options)
         end
     end
     local function trim(region, b, now)
+        if store.batching then return end
         trimPlayers(region, b, now)
         trimGroups(b, now)
     end
