@@ -51,12 +51,13 @@ end
 -- the current one still queues one banner (the first check has no earlier Friend set, so nobody is "new").
 -- Marked at queueing: a reload before the banner shows loses it, and never repeats it.
 -- A Friend new since the last check (re-added, or moved from the Blacklist) is only recorded: its points were earned while not a Friend.
--- One record failing is reported and skipped; the others are still handled. The Friend set is kept only after the loop.
+-- One record failing does not stop the others; the first error is raised after the loop, so the signal guard reports and backs off.
+-- The Friend set is kept only after the loop.
 local friends
 function V.check()
     local store,region=P.GroupStore.active,P.manual.region
     if not store or not region then return end
-    local seen,before={},friends
+    local seen,before,firstErr={},friends
     for _,record in ipairs(P.manual.records) do
         local ok,err=pcall(function()
             local info=V.info(record,true)
@@ -71,7 +72,8 @@ function V.check()
                 P.AchievementBanner.notice({caption=P.L("Friendship"),title=name,line=P.L("%s is now %s",record.fullName,name),texture=V.badge(info.rank)})
             end
         end)
-        if not ok then P.Signals.report(err) end
+        if not ok and firstErr==nil then firstErr=err end
     end
     friends=seen
+    if firstErr~=nil then error(firstErr,0) end
 end
