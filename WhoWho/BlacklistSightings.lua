@@ -989,6 +989,9 @@ function B.installSightings()
             sampled,requested,metadataRetry={},{},false
             sampledOwner.store=nil
             resumeTest,rosterRetryUntil=false,nil
+            -- The new zone starts without the old back-offs (scan and frame work), and its first failure gets the single retry.
+            failures,failedUntil,retry.failRetried=0,0,false
+            guardedFrame=P.Signals.guard(updateFrame)
             hide()
             if next(oldEpisodes) then advance() end
             for _,episode in pairs(oldEpisodes) do stopEncounter(episode,clock) end
