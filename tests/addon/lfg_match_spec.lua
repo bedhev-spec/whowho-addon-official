@@ -180,9 +180,41 @@ do
     end
     for _,name in ipairs(variants) do
         local record=c.a.encounterLedger.findBlacklist(c.a.store,3,name,nil)
-        check(personalHit(name)==(match.usable(name) and record~=nil),"sighting banner lookup agreement for "..name)
+        check(personalHit(name)==(match.usable(name) and record~=nil),"sighting banner lookup agreement (GUID-less records) for "..name)
     end
 end
+-- A Personal record that carries a GUID still matches by name: a listing has no GUID, findBlacklist would refuse it.
+do
+    local name="Marek Thorne"
+    assert(c.a.store.add({region=3,fullName=name,guid="Player-3-0000ABCD",identityState="resolved",membership="blacklist",reasonIds={"fraud"},note=""},100))
+    c.a.refresh()
+    check(c.a.store.find(3,name).guid~=nil,"setup: the record carries a GUID")
+    check(c.a.encounterLedger.findBlacklist(c.a.store,3,name,nil)==nil,"a GUID-bound record is not found by findBlacklist without a GUID")
+    local hit=match.find({{name=name}},L.lookups(p,3))[1]
+    check(hit and hit.source=="personal" and ids(hit.reasonIds)=="fraud","a GUID-bound Personal record matches by name")
+end
+-- A lookup returning a shared table is copied: editing a match does not touch the lookup's table.
+do
+    local shared={"spam"}
+    local list=match.find({{name="Doran Vale"}},{personal=function() return shared end})
+    list[1].reasonIds[1]="changed"
+    check(shared[1]=="spam" and #list[1].reasonIds==1,"a match holds a copy of the lookup's reason ids")
+end
+-- A table the client flags as secret is skipped: the info table, and a player table.
+do
+    local secretTable
+    e.issecrettable=function(value) return value~=nil and value==secretTable end
+    L.listing(s,20,"Veyra Ashfall",{"Doran Vale"})
+    secretTable=s.listings[20].info
+    check(read.listing(20)==nil,"a secret info table reads nothing")
+    L.listing(s,21,"Veyra Ashfall",{"Doran Vale","Mira Stone"})
+    secretTable=s.listings[21].players[1]
+    check(namesOf(read.listing(21))=="Veyra Ashfall*,Mira Stone","a secret player table is skipped, the others are kept")
+    secretTable=nil
+    check(namesOf(read.listing(21))=="Veyra Ashfall*,Doran Vale,Mira Stone","the same listing reads whole once nothing is secret")
+    e.issecrettable=function() return false end
+end
+
 -- A lookup that reads the store mid-way does not disturb the result.
 do
     local calls=0
