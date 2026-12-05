@@ -105,15 +105,44 @@ for _,french in ipairs({false,true}) do
     check(d.rankName:GetText()==p.L("Acquaintance") and d.rankProgress:GetText()=="0 / 5" and not d.rankFill:IsShown(),tag.."rank 1 reads 0 / 5 with an empty bar")
     -- The block stays inside the pane, above the note.
     local function y(widget) local _,_,py=widget:GetPoint(); return -py end
-    check(y(d.rankProgress)+d.rankProgress:GetHeight()<=y(d.noteLabel) and y(d.rankName)>y(d.attempt),tag.."the block sits between the rows and the note")
+    check(d.rankProgress:GetStringHeight()>0 and y(d.rankProgress)+d.rankProgress:GetStringHeight()<=y(d.noteLabel) and y(d.rankName)>y(d.attempt),tag.."the block sits between the rows and the note")
+    check(left(d.rankTrack)+d.rankTrack:GetWidth()<=left(d.rankProgress) and d.rankTrack:GetWidth()>1,tag.."the bar ends before the progress text")
 
     -- Not a Friend: Blacklist records show no icon, no block.
-    assert(A.save(nil,"blacklist","Zed North","",nil,{"other"}))
+    local zed=friend(A,"Zed North","Player-3-00000009")
+    give(p,"Player-3-00000009","Zed North",15)
+    local moved
+    for _,item in ipairs(A.records) do if item.id==zed.id then moved=item end end
+    assert(A.save(moved,"blacklist",moved.fullName,"",nil,{"other"},true))
+    A.refresh()
+    for _,item in ipairs(A.records) do if item.id==zed.id then check(p.FriendRankUi.info(item,true).rank==3,tag.."the Blacklist record does hold rank 3 points") end end
     S.SetSection("blacklist")
+    check(#S.rows>0,tag.."the Blacklist lists the record")
     for _,row in ipairs(S.rows) do check(not row.rankIcon:IsShown() and not row.rankHover:IsShown() and row.rankTip==nil,tag.."Blacklist rows show no rank icon") end
     S.Select(S.rows[1].record)
     check(not d.rankIcon:IsShown() and not d.rankLabel:IsShown() and not d.rankProgress:IsShown() and not d.rankFill:IsShown(),tag.."Blacklist detail shows no rank block")
     S.SetSection("friend")
+end
+
+-- The rank tooltip hides when the row is cleared and when the row's tip changes.
+do
+    local p,s,e,S,A=start({1280,800})
+    friend(A,"Dax North","Player-3-00000004"); give(p,"Player-3-00000004","Dax North",40)
+    S.Refresh()
+    local row=rowOf(S,"Dax North")
+    s:fire(row.rankHover,"OnEnter")
+    check(e.GameTooltip:IsShown(),"hover shows the rank tooltip")
+    p.RosterRows.ClearHover(row)
+    check(not e.GameTooltip:IsShown(),"ClearHover hides the rank tooltip")
+    s:fire(row.rankHover,"OnEnter")
+    local before=row.rankTip
+    give(p,"Player-3-00000004","Dax North",41)
+    -- The same record object, so only the tip changes (a new record clears the hover on its own).
+    p.RosterRows.Bind(row,row.record,"friend",nil,true,nil,false)
+    check(row.rankTip~=before and not e.GameTooltip:IsShown(),"a changed tip hides the shown tooltip")
+    s:fire(row.rankHover,"OnEnter")
+    p.RosterRows.Bind(row,row.record,"friend",nil,true,nil,false)
+    check(e.GameTooltip:IsShown(),"the same tip keeps the shown tooltip")
 end
 
 -- GUID from the record itself, from lastKnown, or none.

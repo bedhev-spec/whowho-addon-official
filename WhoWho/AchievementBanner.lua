@@ -194,13 +194,15 @@ local function finish()
     if not schedule(gapSeconds,release) then release() end
 end
 
--- Left release over the banner: end it first (a banner shown while the window opens is never hidden unseen), then open the window (allowed in combat, like the minimap button) on the Achievements page when it exists.
+-- Left release over the banner: end it first (a banner shown while the window opens is never hidden unseen), then open the window (allowed in combat, like the minimap button) on the Achievements page, or on Friends for a notice, when it exists.
 function AB.click()
     if not shown or P.manual.nativeRead.read(frame.IsMouseOver,frame)~=true then return end
+    local opened=shown
     cancel()
     finish()
     local S=P.Shell
-    if S and S.Open and pcall(S.Open) and S.RefreshAchievements and S.SetSection then pcall(S.SetSection,"achievements") end
+    local notice=type(opened[1])=="table"
+    if S and S.Open and pcall(S.Open) and S.RefreshAchievements and S.SetSection then pcall(S.SetSection,notice and "friend" or "achievements") end
 end
 
 -- True when the banner is on screen. Without a timer it cannot be hidden again, so it is not shown.

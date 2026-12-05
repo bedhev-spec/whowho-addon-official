@@ -252,6 +252,44 @@ do
     check(r.title()=="2 achievements earned","the achievements follow as a summary")
 end
 
+-- Boot: saved rows without an announced rank are baselined at login, with no banner.
+do
+    local r=login()
+    r.friend("Ari North","Player-3-1")
+    r.points("Player-3-1","Ari North",1)
+    r.points("Player-3-1","Ari North",20)
+    r.advance(1)
+    r.advance(HOLD+GAP+1)
+    local saved=r.save()
+    local stripped=0
+    local function strip(t)
+        for k,v in pairs(t) do
+            if k=="announced" and type(v)=="number" then t[k]=nil; stripped=stripped+1 elseif type(v)=="table" then strip(v) end
+        end
+    end
+    strip(saved.group)
+    check(stripped==1,"fixture: the saved row loses its announced rank")
+    local q=login{saved=saved}
+    q.advance(HOLD+GAP+1)
+    check(#q.notices==0 and q.title()==nil and q.row("Player-3-1").announced==3,"the boot step baselines the saved row without a banner")
+end
+
+-- A click on a rank-up banner opens Friends, not Achievements, and ends the banner.
+do
+    local r=login()
+    local S=r.p.Shell
+    r.friend("Ari North","Player-3-1")
+    r.points("Player-3-1","Ari North",1)
+    r.points("Player-3-1","Ari North",5)
+    r.advance(1)
+    check(r.title()=="Companion","fixture: the rank-up shows")
+    r.p.Toggle(); S.SetSection("achievements")
+    check(S.section=="achievements","fixture: the window sits on Achievements")
+    r.frame().pointerOver=true
+    r.frame().scripts.OnMouseUp(r.frame(),"LeftButton")
+    check(S.section=="friend" and r.title()==nil,"a click on the rank-up opens Friends and ends the banner")
+end
+
 -- Bad notices are ignored.
 do
     local r=login()
