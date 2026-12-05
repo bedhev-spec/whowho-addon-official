@@ -370,6 +370,7 @@ function P.CreateSettings(window,S)
         local helpY=bannerY+P.SectionBandHeight+10
         local stacked=bannerButtonX-x-16<220
         ui.bannerHelp:SetWidth(stacked and content or bannerButtonX-x-16)
+        ui.bannerHelp:SetHeight(0) -- a pinned height clips the measure
         local helpHeight=math.ceil(ui.bannerHelp:GetStringHeight())
         ui.bannerHelp:SetHeight(helpHeight)
         local buttonHeight=S.testBannerButton:GetHeight()
