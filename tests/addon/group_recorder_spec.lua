@@ -275,6 +275,153 @@ do
     check(fourth.groups()[1].open==nil,"a login alone closes the old group")
 end
 
+-- An open group from an earlier login: resumed only within an hour of its last write; older ones close at their own end.
+do
+    local first=R.boot()
+    first.party({R.member(1),R.member(2)})
+    first.settle()
+    local saved=R.copy(first.e.WhowhoGroupDB)
+    local old=first.groups()[1]
+    local function login(seconds,list,day)
+        local r=R.boot({group=R.copy(saved)})
+        r.config.time=old.endAt+seconds
+        r.w.day=day or "2026-12-05"
+        if list then r.party(list) end
+        r.s:event("PLAYER_ENTERING_WORLD",false,true)
+        r.run()
+        return r
+    end
+    local days3=3*86400
+    local r=login(days3,nil,"2026-12-08")
+    check(#r.groups()==1 and r.groups()[1].open==nil and r.groups()[1].endAt==old.endAt,"a login days later alone closes the old group at its own end")
+    r.party({R.member(3)})
+    r.settle()
+    check(#r.groups()==2 and r.groups()[1].open==true and r.groups()[1].endAt==old.endAt+days3,"and a later party is a new group")
+    r=login(days3,{R.member(1)},"2026-12-08")
+    check(#r.groups()==2 and r.groups()[1].id~=old.id and r.groups()[1].open==true and #r.groups()[1].members==1,"a subset party days later is a new group")
+    check(r.groups()[2].id==old.id and r.groups()[2].open==nil and r.groups()[2].endAt==old.endAt,"the old group stays closed at its own end")
+    r=login(days3,{R.member(1),R.member(2)},"2026-12-08")
+    check(#r.groups()==2 and r.groups()[1].id~=old.id and r.groups()[2].endAt==old.endAt,"the same members days later are a new group too")
+    r=login(3600,{R.member(1)})
+    check(#r.groups()==1 and r.groups()[1].id==old.id and r.groups()[1].open==true,"a subset party within the hour resumes the group")
+    r=login(3601,{R.member(1)})
+    check(#r.groups()==2 and r.groups()[1].id~=old.id and r.groups()[2].endAt==old.endAt,"one second past the hour starts a new group")
+    r=login(-500,{R.member(1),R.member(2)})
+    check(#r.groups()==1 and r.groups()[1].id==old.id and r.groups()[1].open==true,"a clock set back resumes the group")
+    r=login(3601,nil)
+    check(r.groups()[1].open==nil and r.groups()[1].endAt==old.endAt,"closing past the hour keeps the old end")
+    r=login(3600,nil)
+    check(r.groups()[1].open==nil and r.groups()[1].endAt==old.endAt+3600,"closing within the hour ends it now")
+
+    -- A saved played line without an id is skipped, not a throw.
+    local odd=R.copy(saved)
+    odd.regions[3].groups[1].played={{name="No id"},"junk"}
+    local third=R.boot({group=odd})
+    third.config.time=old.endAt+20
+    third.party({R.member(1),R.member(2)})
+    third.s:event("PLAYER_ENTERING_WORLD",false,true)
+    local ok=pcall(third.run)
+    check(ok and #third.groups()==1 and third.groups()[1].id==old.id and third.groups()[1].open==true,"a played line without an id does not stop the resume")
+end
+
+-- A raid or party whose members are all readable arms no retry and waits for no name.
+do
+    local r=R.boot()
+    r.raid({R.member(1),R.member(2)})
+    r.settle()
+    check(#r.groups()==1 and #r.groups()[1].members==2,"fixture: the raid is recorded")
+    check(r.pending()==0,"the player's own slot arms no retry")
+    local n=r.countReads()
+    for _,unit in ipairs({"raid1","raid2","party1"}) do r.s:event("UNIT_NAME_UPDATE",unit) end
+    check(n.reads==0,"a name event reads nothing while no read waits for names, got "..n.reads)
+    r.w.units.raid2.name="Unknown"
+    r.fire(); r.run()
+    check(r.pending()==1,"fixture: an unloaded name waits again")
+    r.w.units.raid2.name=R.member(2).name
+    r.s:event("UNIT_NAME_UPDATE","raid2")
+    check(n.reads>0,"and then a name event reads")
+end
+do
+    local r=R.boot()
+    r.party({R.member(1),R.member(2)})
+    r.w.members=3
+    r.settle()
+    check(#r.groups()[1].members==2 and r.pending()==0,"an absent slot arms no retry")
+    local other=R.boot()
+    other.party({R.member(1),R.member(2)})
+    other.e.UnitIsPlayer=function(unit) return unit~="party2" end
+    other.settle()
+    check(#other.groups()[1].members==1 and other.pending()==0,"a non-player slot arms no retry")
+end
+
+-- A raid of the player alone ends the group.
+do
+    local r=R.boot()
+    r.party({R.member(1)})
+    r.settle()
+    check(r.groups()[1].open==true,"fixture: the group is open")
+    r.config.time=r.config.time+30
+    r.raid({})
+    r.settle()
+    check(r.groups()[1].open==nil and r.groups()[1].endAt==1030 and r.pending()==0,"a raid with only the player ends the group")
+end
+
+-- No readable place: nothing is written and the read is retried.
+do
+    local r=R.boot()
+    r.w.zone=nil
+    r.party({R.member(1)})
+    r.settle()
+    check(#r.groups()==0 and r.row(G1)==nil and r.pending()==1,"no zone name: nothing written, a retry armed")
+    r.w.zone="Westfall"
+    r.run()
+    check(#r.groups()==1 and r.groups()[1].place=="Westfall" and r.row(G1)~=nil,"the retry records the party")
+end
+
+-- Only the three assigned roles count.
+do
+    local r=R.boot()
+    r.party({R.member(1,{role="TANK"}),R.member(2,{role="NONE"}),R.member(3,{role="GARBAGE"}),R.member(4,{role="SECRET"})})
+    local reader=r.p.manual.unitReader
+    check(reader.role("party1")=="TANK" and reader.role("party2")==nil and reader.role("party3")==nil and reader.role("party4")==nil,
+        "a role is returned only when it is TANK, HEALER or DAMAGER")
+    r.w.units.party2.role="HEALER"; r.w.units.party3.role="DAMAGER"
+    check(reader.role("party2")=="HEALER" and reader.role("party3")=="DAMAGER","HEALER and DAMAGER too")
+end
+
+-- A hidden or missing visibility credits no run.
+do
+    local r=R.boot()
+    r.party({R.member(1),R.member(2)})
+    r.dungeon("Deadmines",36)
+    r.e.UnitIsVisible=function(unit) if unit=="party1" then return r.s.secret end end
+    r.settle()
+    check(r.row(G1)~=nil and r.row(G1).playedIn==nil and (r.row(G1).runs or 0)==0 and r.row(G2).playedIn==nil and (r.row(G2).runs or 0)==0,
+        "a hidden or missing visibility credits no run")
+    check(#r.groups()[1].played==0,"and the group played nothing")
+    r.e.UnitIsVisible=function() return true end
+    r.config.time=r.config.time+10
+    r.settle()
+    check(r.row(G1).playedIn[1].id==36 and r.row(G1).runs==1 and #r.groups()[1].played==1,"visible again: the run is credited")
+end
+
+-- A write that throws reaches the caller; the batch is still closed and trimmed.
+do
+    local r=R.boot()
+    local s=r.store()
+    local note,trim,trims=s.noteMember,s.trim,0
+    s.trim=function(...) trims=trims+1; return trim(...) end
+    s.noteMember=function() error("boom",0) end
+    r.party({R.member(1)})
+    r.fire()
+    local ok,err=pcall(r.run)
+    check(not ok and err=="boom","a throw in a write reaches the caller")
+    check(s.batching==false and trims==1,"the batch is closed and trimmed after the throw")
+    s.noteMember=note
+    r.settle()
+    check(#r.groups()==1 and r.row(G1)~=nil and #r.groups()[1].members==1,"the next read records the party")
+end
+
 -- It never calls into BlacklistParty.
 do
     local r=R.boot()

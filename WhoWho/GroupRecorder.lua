@@ -8,6 +8,8 @@ local recorder = {}
 A.groupRecorder = recorder
 
 local RETRIES, DELAY = 3, 2
+-- An open group from an earlier login is picked up again only within this many seconds of its last write.
+local RESUME_WINDOW = 3600
 local FIELDS = {class=true, level=true, faction=true}
 local revision = 0
 -- True while a read found members whose names are not loaded: UNIT_NAME_UPDATE then re-reads.
@@ -36,30 +38,43 @@ local function barred(kind)
     return kind == nil or kind == "pvp" or kind == "arena"
 end
 
-local function finish(s, region, now)
-    local id = session and session.id or s.openGroupId(region)
-    session = nil
-    return id ~= nil and s.endGroup(region, id, now) == true
-end
-
--- The open group from a previous login, when every member now in the group is recorded in it.
-local function resume(s, region, members)
+-- A copy of the open group saved by the store, or nil.
+local function openSaved(s, region)
     local id = s.openGroupId(region)
     for _, group in ipairs(id and s.groups(region) or {}) do
-        if group.id == id then
-            local known, played = {}, {}
-            for _, entry in ipairs(group.members) do
-                if type(entry) == "table" and type(entry.guid) == "string" then known[entry.guid] = true end
-            end
-            for _, line in ipairs(group.played) do
-                if type(line) == "table" then played[line.id] = true end
-            end
-            for _, one in ipairs(members) do
-                if not known[one.guid] then return end
-            end
-            return {id=id, members=known, played=played, credited={}}
+        if group.id == id then return group end
+    end
+end
+
+-- Ends the open group. One left by an earlier login ended when it was last written, not now.
+local function finish(s, region, now)
+    local id, at = session and session.id, now
+    session = nil
+    if not id then
+        local group = openSaved(s, region)
+        if group then
+            id = group.id
+            if group.endAt < now - RESUME_WINDOW then at = group.endAt end
         end
     end
+    return id ~= nil and s.endGroup(region, id, at) == true
+end
+
+-- The open group from a previous login, when it is recent and every member now in the group is recorded in it.
+local function resume(s, region, members, now)
+    local group = openSaved(s, region)
+    if not group or group.endAt < now - RESUME_WINDOW then return end
+    local known, played = {}, {}
+    for _, entry in ipairs(group.members) do
+        if type(entry) == "table" and type(entry.guid) == "string" then known[entry.guid] = true end
+    end
+    for _, line in ipairs(group.played) do
+        if type(line) == "table" and line.id ~= nil then played[line.id] = true end
+    end
+    for _, one in ipairs(members) do
+        if not known[one.guid] then return end
+    end
+    return {id=group.id, members=known, played=played, credited={}}
 end
 
 -- Writes one read batch; returns whether anything a screen shows changed.
@@ -68,7 +83,7 @@ local function write(s, region, kind, members, place, instance, now, day)
     -- A group the store no longer holds open (cleared, or closed elsewhere) is not written to.
     if session and s.openGroupId(region) ~= session.id then session = nil end
     if not session then
-        session = resume(s, region, members)
+        session = resume(s, region, members, now)
         if not session then
             local id = s.beginGroup(region, {kind=kind, place=place}, now)
             if not id then return false end
