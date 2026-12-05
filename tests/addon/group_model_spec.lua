@@ -85,6 +85,9 @@ do
     check(#G.build({raid,party},NOW,"zzz",{})[1]==0,"no match, no band")
     local accent=group(3,30,"party",{member("Élise Durand",4)})
     check(#G.build({accent},NOW,"élise",{})[1]==2,"the match folds case: the query is a lowered key")
+    local mid=group(4,40,"party",{member("Anna Vale",5)})
+    check(#G.build({mid},NOW,"ale",{})[1]==2,"a query matches inside a name, not only at its start")
+    check(#G.build({mid},NOW,".",{})[1]==0,"a pattern character in the query matches only itself")
 end
 
 -- Skip rules: members without a name or GUID do not count; a group with no usable member, or no id, is dropped.
