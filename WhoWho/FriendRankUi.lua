@@ -47,33 +47,26 @@ function V.progress(info)
 end
 
 -- Keeps each saved player's announced rank at their current rank. Only a rise of a Friend's rank queues a banner:
--- the first sighting and a rank reached on the Blacklist are only recorded. At boot a saved announced rank below
--- the current one still queues one banner (the first check has no earlier Friend set, so nobody is "new").
+-- the first sighting and a rank reached on the Blacklist are only recorded.
 -- Marked at queueing: a reload before the banner shows loses it, and never repeats it.
 -- A Friend new since the last check (re-added, or moved from the Blacklist) is only recorded: its points were earned while not a Friend.
--- One record failing does not stop the others; the first error is raised after the loop, so the signal guard reports and backs off.
--- The Friend set is kept only after the loop.
 local friends
 function V.check()
     local store,region=P.GroupStore.active,P.manual.region
     if not store or not region then return end
-    local seen,before,firstErr={},friends
-    for _,record in ipairs(P.manual.records) do
-        local ok,err=pcall(function()
-            local info=V.info(record,true)
-            local fresh=false
-            if info and info.guid and record.membership=="friend" then
-                fresh=before~=nil and not before[info.guid]
-                seen[info.guid]=true
-            end
-            if info and info.guid and info.announced~=info.rank and store.setAnnounced(region,info.guid,info.rank)
-                and not fresh and record.membership=="friend" and info.announced and info.rank>info.announced then
-                local name=P.FriendRank.name(info.rank)
-                P.AchievementBanner.notice({caption=P.L("Friendship"),title=name,line=P.L("%s is now %s",record.fullName,name),texture=V.badge(info.rank)})
-            end
-        end)
-        if not ok and firstErr==nil then firstErr=err end
-    end
+    local seen,before={},friends
     friends=seen
-    if firstErr~=nil then error(firstErr,0) end
+    for _,record in ipairs(P.manual.records) do
+        local info=V.info(record,true)
+        local fresh=false
+        if info and info.guid and record.membership=="friend" then
+            fresh=before~=nil and not before[info.guid]
+            seen[info.guid]=true
+        end
+        if info and info.guid and info.announced~=info.rank and store.setAnnounced(region,info.guid,info.rank)
+            and not fresh and record.membership=="friend" and info.announced and info.rank>info.announced then
+            local name=P.FriendRank.name(info.rank)
+            P.AchievementBanner.notice({caption=P.L("Friendship"),title=name,line=P.L("%s is now %s",record.fullName,name),texture=V.badge(info.rank)})
+        end
+    end
 end

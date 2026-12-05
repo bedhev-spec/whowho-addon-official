@@ -214,7 +214,7 @@ function P.Init()
     -- Apart from the sweep: a failing sweep step must not disable The Fellowship.
     step(function() P.manual.friendGroup.install() end)
     step(function() P.manual.groupRecorder.install() end)
-    -- Record each Friend's rank; a saved announced rank below the current one shows one banner.
+    -- Baseline the ranks Friends already hold, so only later rises show a banner.
     step(function() P.FriendRankUi.check() end)
     step(function() P.NewLookNotice.start(existing) end)
     -- Apart: a failing install must not skip listen, nor the reverse.
