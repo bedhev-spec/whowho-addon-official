@@ -120,6 +120,7 @@ function P.CreateGroupPane(parent,blocked)
     local tabs,slots,folded={},{},{}
     local current,query,selectedKey,hasGroups=1,"",nil,false
     local lastRegion,lastNow,lastEnded
+    local stale=false -- a skipped refresh left the lists old
     local width,height,paneWidth,dockedWidth
     local rowTop,pageSize=0,0
     local detail,clear,pager
@@ -128,8 +129,8 @@ function P.CreateGroupPane(parent,blocked)
     -- The recorded class and faction travel as menu-style evidence; no level, it goes stale.
     local function add(line,section)
         local member,store,region=line.member,A.store,A.region
-        local saved,blocked=savedAs(member)
-        if not store or not region or saved or blocked then pane:Refresh(); return end
+        local saved,conflict=savedAs(member)
+        if not store or not region or saved or conflict then pane:Refresh(); return end
         local s=P.GroupStore.active
         local row=s and s.player(region,member.guid)
         local evidence={region=region,name=member.name,guid=member.guid,source="Player menu",
@@ -327,11 +328,11 @@ function P.CreateGroupPane(parent,blocked)
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
         slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
-        local saved,blocked=savedAs(member)
+        local saved,conflict=savedAs(member)
         slot.chip:SetShown(saved~=nil)
         slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or "")
         for _,button in ipairs({slot.addFriend,slot.addList}) do
-            button:SetShown(saved==nil and not blocked)
+            button:SetShown(saved==nil and not conflict)
             P.SetEnabled(button,A.store~=nil)
         end
     end
@@ -379,9 +380,9 @@ function P.CreateGroupPane(parent,blocked)
         }
         local names=playedNames(group)
         for i=#names,1,-1 do lines[#lines+1]=L("Played in: %s",names[i]) end
-        local saved,blocked=savedAs(member)
+        local saved,conflict=savedAs(member)
         return {key=line.key,name=P.DisplayText(member.name),color={P.NameColor(nil,true,class)},
-            meta=table.concat(parts,"  ·  "),lines=lines,saved=saved,blocked=blocked,canAdd=A.store~=nil}
+            meta=table.concat(parts,"  ·  "),lines=lines,saved=saved,blocked=conflict,canAdd=A.store~=nil}
     end
 
     -- Binds the current page's lines to slots and refreshes tabs, pager, empty text and detail.
@@ -424,7 +425,7 @@ function P.CreateGroupPane(parent,blocked)
         for index,tab in ipairs(tabs) do tab.entries=lists[index] end
         if fresh then current=M.firstFilled(lists) end
         hasGroups=#groups>0
-        lastNow=now
+        lastNow,stale=now,false
         if lastEnded~=(now==nil) then
             lastEnded=now==nil
             tabs[3].label:SetText(L(lastEnded and "Ended" or M.tabLabels[3]))
@@ -484,10 +485,11 @@ function P.CreateGroupPane(parent,blocked)
 
     -- Time moves the tabs and the ages: rebuild when the minute turns (a missing clock only once).
     local elapsed=0
+    function pane:MarkStale() stale=true end
     local refreshPage=P.Signals.guard(function(self)
         local now=A.encounterLedger.now()
         local same=(now==nil)==(lastNow==nil) and (now==nil or math.floor(now/60)==math.floor(lastNow/60))
-        if not same then self:Refresh() end
+        if stale or not same then self:Refresh() end
     end)
     pane:SetScript("OnUpdate",function(self,delta)
         elapsed=elapsed+delta

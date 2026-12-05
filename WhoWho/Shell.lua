@@ -304,6 +304,10 @@ end
 function S.RefreshGroups()
     if S.groups and S.groups:IsVisible() then S.groups:Refresh() end
 end
+-- A skipped refresh leaves the pane stale: the next minute check or show repaints it.
+function S.RefreshGroupsSkipped()
+    if S.groups then S.groups:MarkStale() end
+end
 function S.SetSection(section)
     if S.scrim and S.scrim:IsShown() then return end
     if section==S.section then
@@ -577,7 +581,9 @@ function S.Create()
         function S.encounters:Arrange(available)
             arrange(self,available)
             S.groups:ClearAllPoints(); S.groups:SetPoint("TOPLEFT",self,"TOPLEFT"); S.groups:SetSize(self:GetWidth(),self:GetHeight())
-            S.groups:Arrange(available)
+            -- A throwing Group pane must not skip the panes laid out after this one.
+            local ok,err=pcall(S.groups.Arrange,S.groups,available)
+            if not ok then P.Signals.report(err) end
         end
         S.viewSwitch=P.CreateViewSwitch(w,function(view)
             if not rosterPointerBlocked() then S.SetEncountersView(view) end
