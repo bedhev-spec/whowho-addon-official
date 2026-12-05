@@ -147,6 +147,16 @@ do
     check(shade(p,other)=="none","a call skipped by the back-off clears its row")
     p.Signals.setClock(nil)
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    -- Without a client error handler Signals.report raises: the hooked update must still not.
+    local handler=e.geterrorhandler
+    e.geterrorhandler=nil
+    p.LfgRead.listing=function() error("boom",0) end
+    check(pcall(e.LFGBrowseSearchEntry_Update,other),"a failing paint without an error handler does not raise into Blizzard's update")
+    check(shade(p,other)=="none","and the row is cleared")
+    p.LfgRead.listing=read
+    e.geterrorhandler=handler
+    e.LFGBrowseSearchEntry_Update(other)
+    check(shade(p,other)=="red","the next paint works again after it")
     w.rows={}
     L.listing(s,5,"Veyra Ashfall",{"Doran Vale"},{isDelisted=true})
     L.listing(s,6,"Veyra Ashfall",{"Doran Vale"},{hasSelf=true})
