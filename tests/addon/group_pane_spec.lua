@@ -521,4 +521,21 @@ for _,french in ipairs({false,true}) do
     check(-select(3,view:GetPoint())+view:GetHeight()<=cardHeight-top and view:GetHeight()>=1,tag.." the text area ends above the buttons")
 end
 
+-- An open group is current whatever its saved end: tab 1 and "Just now"; the same end on a closed group sits in Recent.
+do
+    local c=W.world()
+    local m=W.member(M,1,"PRIEST")
+    local at=c.now-2*3600
+    local id=assert(c.store.beginGroup(3,{kind="party",place="Westfall"},at))
+    assert(c.store.noteMember(3,{guid=m.guid,name=m.name,class=m.class,kind="party",place="Westfall"},at,"2026-12-05")~=nil)
+    assert(c.store.groupMember(3,id,{guid=m.guid,name=m.name,class=m.class},at))
+    c.show(1280)
+    check(equal(c.words(),{"Party · Westfall | Just now · 1 player",M}),"an open group two hours old is in Last hour and reads Just now")
+    assert(c.store.endGroup(3,id,at))
+    c.p.Signals.emit("groupsChanged")
+    check(#c.words()==0,"the same group closed leaves Last hour")
+    c.tab("Recent"):Click()
+    check(equal(c.words(),{"Party · Westfall | 2 h ago · 1 player",M}),"closed, it sits in Recent with its age")
+end
+
 print(string.format("RESULT group-pane %d passed",T.count()))

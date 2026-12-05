@@ -8,6 +8,8 @@ local LM=P.LayoutMetrics
 local D=P.GroupDetail
 local label,clipped=P.EncounterDetail.label,P.EncounterDetail.clipped
 local relativeTime=M.relativeTime
+-- A group you are still in is current: its end is now. Without a clock the saved end stands.
+local function endOf(group,now) return group.open==true and now or group.endAt end
 local inset,tabHeight,listGap=24,28,6
 -- The same rhythm as the encounter pane, one switch row lower.
 local searchTop,tabTop=80+LM.switchRow,118+LM.switchRow
@@ -89,7 +91,7 @@ local function build(groups,now,query,folded)
             if key and key:find(query,1,true) then hit=true; break end
         end
         if hit and #members>0 then
-            local list=lists[M.tabAt(now,group.endAt)]
+            local list=lists[M.tabAt(now,endOf(group,now))]
             local shut=folded[group.id]
             if shut==nil then shut=group.kind=="raid" end
             local open=query~="" or not shut
@@ -312,7 +314,7 @@ function P.CreateGroupPane(parent,blocked)
         local caption=kindName(group).." · "..(#names>0 and table.concat(names,", ") or place)
         if #names>0 then caption=caption.." · "..L("Grouped in %s",place) end
         slot.band.caption:SetText(caption)
-        slot.band.count:SetText(L("%s · %s",relativeTime(group.endAt,lastNow),playersText(entry.count)))
+        slot.band.count:SetText(L("%s · %s",relativeTime(endOf(group,lastNow),lastNow),playersText(entry.count)))
         P.SetGlyph(slot.glyph,entry.open and "chevronDown" or "chevronRight")
     end
 
@@ -372,7 +374,7 @@ function P.CreateGroupPane(parent,blocked)
         local faction=text(row.faction)
         if faction then parts[#parts+1]=L(faction) end
         local lines={
-            L("Grouped in: %s · %s",text(member.joinedIn) or text(group.place) or L("Unknown"),relativeTime(group.endAt,lastNow)),
+            L("Grouped in: %s · %s",text(member.joinedIn) or text(group.place) or L("Unknown"),relativeTime(endOf(group,lastNow),lastNow)),
             L("Group: %s · %s",kindName(group),playersText(line.count)),
         }
         local names=playedNames(group)
