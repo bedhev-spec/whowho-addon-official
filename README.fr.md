@@ -24,7 +24,7 @@ WhoWho enregistre au plus 64 listes de guilde. Quand une nouvelle guilde a besoi
 
 ### Ajout rapide
 
-Faites un clic droit sur le nom d’un personnage dans un message de discussion pris en charge, ou sur son cadre de cible, de focalisation, de groupe ou de raid. Choisissez **Ajouter à WhoWho**, puis **Amis** ou **Liste noire**. Le menu apparaît quand Forever fournit assez d’informations pour identifier le personnage.
+Faites un clic droit sur le nom d’un personnage dans un message de discussion pris en charge, ou sur son cadre de cible, de focalisation, de groupe ou de raid. Choisissez **WhoWho : ajouter aux amis** ou **WhoWho : ajouter à la liste noire**. Le menu apparaît quand Forever fournit assez d’informations pour identifier le personnage.
 
 Vous pouvez aussi cibler un joueur et cliquer sur **Ajouter** dans la liste noire personnelle pour remplir son nom. Pour saisir un nom à la main, cliquez sur **Ajouter un ami** dans Amis ou sur **Ajouter** dans l’une des listes noires. Saisissez le nom tel qu’il s’affiche, avec les deux parties si elles sont visibles.
 

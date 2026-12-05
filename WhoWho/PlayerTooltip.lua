@@ -38,9 +38,12 @@ function playerTooltip.setEnabled(value)
     return true
 end
 
+-- Line 1 is the label and first reason; line 2 (if any) is the second reason, then a "+N" for the rest.
 local function blacklistText(text, ids)
     if not A.validReasons(ids) then return text end
-    return text .. " · " .. A.reasonText(ids, " · ", 2)
+    local rest = {}
+    for i = 2, #ids do rest[#rest + 1] = ids[i] end
+    return text .. " · " .. A.reasonLabel(ids[1]), #rest > 0 and A.reasonText(rest, " · ", 1) or nil
 end
 
 -- Reason ids of the Guild Blacklist row for a full name, else nil; nil too while guild membership is unsettled.
@@ -195,16 +198,17 @@ local function render(tooltip, data, revision)
         or not isPrimary(tooltip, data) or member(data, "guid") ~= guid
         or A.store ~= store or A.region ~= region or revision ~= rimRevision or not playerTooltip.enabled() then return end
     local color = label[2]
-    local text = P.L(label[1])
+    local text, second = P.L(label[1])
     if guildIds then
         if guildReasons(region, name) == nil then return end
-        text = blacklistText(text, guildIds)
+        text, second = blacklistText(text, guildIds)
     elseif record.membership == "blacklist" then
         if not ledger.matchesBlacklistGuid(record,guid,now) then return end
-        text = blacklistText(text, record.reasonIds)
+        text, second = blacklistText(text, record.reasonIds)
     end
     local owner = {token=token, store=store, region=region, data=data, name=name, guid=guid, id=record and record.id, membership=guildIds and "guild" or record.membership}
     addLine(tooltip, text, color[1], color[2], color[3])
+    if second then addLine(tooltip, second, color[1], color[2], color[3]) end
     showRim(tooltip, owner, label[3], revision)
 end
 

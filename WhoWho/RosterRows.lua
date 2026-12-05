@@ -138,9 +138,9 @@ end
 
 -- Line under the name. Friends: "Class Level · note". Compact rows fold Role in and split the line around the
 -- coloured Status label: prefix "Class Level · Role ·", Status, suffix "· note" (see R.PlaceSubLine).
--- Blacklists: the reasons, plus "Chat muted" for a muted Personal entry.
+-- Blacklists: the reasons.
 local maxReasons=2
-local function subLine(record,blacklist,compact,muted)
+local function subLine(record,blacklist,compact)
     local parts={}
     local function add(text) if text and text~="" then parts[#parts+1]=text end end
     if blacklist then
@@ -150,7 +150,6 @@ local function subLine(record,blacklist,compact,muted)
             add(head)
             if #ids>maxReasons then add("+" .. (#ids-maxReasons)) end
         end
-        if muted then add(L("Chat muted")) end
         local tail=head~="" and table.concat(parts," · ",2) or ""
         return table.concat(parts," · "),"",head,tail
     else
@@ -165,7 +164,7 @@ local function subLine(record,blacklist,compact,muted)
     return table.concat(parts," · "),""
 end
 
--- Blacklist sub-line too wide: cut the reasons with "…" and keep "+N" / "Chat muted" whole when they fit.
+-- Blacklist sub-line too wide: cut the reasons with "…" and keep "+N" whole when it fits.
 -- Runs in PlaceSubLine, after Arrange has set the width of this paint.
 local function fitReasons(row,width)
     local line,head,tail=row.reasonLine,row.reasonHead,row.reasonTail
@@ -284,7 +283,7 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         local compact=not blacklist and row.compact==true
         row.role:SetText(blacklist and "" or L(roleNames[record.role] or ""))
         P.ShowRoleIcon(row.roleIcon,not blacklist and not compact and record.role or nil)
-        local line,suffix,head,tail=subLine(record,blacklist,compact,personal and row.chatMuted==true)
+        local line,suffix,head,tail=subLine(record,blacklist,compact)
         row.note:SetText(line); row.suffix:SetText(suffix)
         if blacklist then row.reasonLine,row.reasonHead,row.reasonTail=line,head,tail else row.reasonLine=nil end
         if blacklist then

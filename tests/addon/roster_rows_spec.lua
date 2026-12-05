@@ -137,7 +137,7 @@ do
         "with room the prefix is whole and the suffix follows the Status")
 end
 
--- Blacklists: reasons only, "Chat muted" appended for a muted Personal entry, actions per list.
+-- Blacklists: reasons only (a muted entry shows the icon, not text), actions per list.
 for _,french in ipairs({false,true}) do
     local tag=french and "FR " or "EN "
     local p,_,_,S,A=start({1280,800},french)
@@ -155,21 +155,21 @@ for _,french in ipairs({false,true}) do
     row:Click()
     check(row.leadingEdge:IsShown() and same(row.leadingEdge.color,p.colors.copper),tag.."a selected Personal row has the copper edge")
     p.RosterRows.Bind(row,row.record,"blacklist",nil,true,nil,true)
-    check(row.note:GetText()==reasons.." · "..p.L("Chat muted") and (p.L("Chat muted")=="Chat muted")==(not french),
-        tag.."a muted entry appends Chat muted: "..row.note:GetText())
+    check(row.note:GetText()==reasons and not row.note:GetText():find("muted",1,true) and not row.note:GetText():find("masqu",1,true)
+        and row.muteSlash:IsShown(),tag.."a muted entry shows the same reasons and the mute icon: "..row.note:GetText())
     -- The same row rebinds as a Guild entry: the muted flag of the Personal entry must not leak.
     local early={id="guild:0",fullName="Gus Kin",reasonIds=record.reasonIds}
     p.RosterRows.Bind(row,early,"guildBlacklist",nil,true,nil,true)
     check(row.note:GetText()==reasons,tag.."a muted Personal row rebound as Guild shows reasons only: "..row.note:GetText())
     p.RosterRows.Bind(row,record,"blacklist",nil,true,nil,false)
     check(row.note:GetText()==reasons,tag.."an unmuted entry does not")
-    -- Guild rows: Delete only, never "Chat muted".
+    -- Guild rows: Delete only.
     local guild={id="guild:1",fullName="Gil Kin",reasonIds=record.reasonIds}
     p.RosterRows.Bind(row,guild,"guildBlacklist",nil,true,nil,true)
     check(row.note:GetText()==reasons and row.deleteButton:IsShown() and not row.copyButton:IsShown() and not row.inviteButton:IsShown(),
         tag.."a Guild row shows reasons and Delete only")
 end
--- Reasons in the sub-line: at most two, then "+N"; narrow rows cut the reasons, never "+N" or "Chat muted".
+-- Reasons in the sub-line: at most two, then "+N"; narrow rows cut the reasons, never "+N".
 local allIds={"griefing","sabotage","ninja_looting","camping","harassment","fraud","spam","other"}
 for _,french in ipairs({false,true}) do
     local tag=french and "FR " or "EN "
@@ -179,7 +179,6 @@ for _,french in ipairs({false,true}) do
     local function ids(n) local t={}; for i=1,n do t[i]=allIds[i] end; return t end
     S.SetSection("blacklist")
     local row=S.rows[1]
-    local muted=p.L("Chat muted")
     -- Bind, then place at a given width the way Refresh does (Arrange sets the width between the two).
     local function paint(reasonIds,section,isMuted,width)
         R.Bind(row,{id=section=="guildBlacklist" and "guild:9" or "p:9",fullName="Vex Kin",reasonIds=reasonIds},
@@ -191,42 +190,39 @@ for _,french in ipairs({false,true}) do
     local function line(n,section,isMuted,width) return paint(n>0 and ids(n) or nil,section,isMuted,width) end
     local function widthOf(text) row.note:SetText(text); return row.note:GetUnboundedStringWidth() end
     check(line(0,"blacklist",false)=="",tag.."no reasons: empty line")
-    check(line(0,"blacklist",true)==muted,tag.."no reasons, muted: only Chat muted")
+    check(line(0,"blacklist",true)=="",tag.."no reasons, muted: empty line")
     check(line(1,"blacklist",false)==label(1),tag.."1 reason")
     check(line(2,"blacklist",false)==label(1).." · "..label(2),tag.."2 reasons joined with a dot")
     check(line(3,"blacklist",false)==label(1).." · "..label(2).." · +1",tag.."3 reasons: two then +1")
     check(line(8,"blacklist",false)==label(1).." · "..label(2).." · +6",tag.."8 reasons: two then +6")
-    check(line(8,"blacklist",true)==label(1).." · "..label(2).." · +6 · "..muted,tag.."Personal muted keeps +N then Chat muted")
-    check(line(8,"guildBlacklist",true)==label(1).." · "..label(2).." · +6",tag.."Guild row: same format, never Chat muted")
-    -- Narrow: the reasons are cut with an ellipsis, "+6 · Chat muted" stays whole.
-    local full=label(1).." · "..label(2).." · +6 · "..muted
+    check(line(8,"blacklist",true)==label(1).." · "..label(2).." · +6",tag.."Personal muted: same text as unmuted")
+    check(line(8,"guildBlacklist",true)==label(1).." · "..label(2).." · +6",tag.."Guild row: same format")
+    -- Narrow: the reasons are cut with an ellipsis, "+6" stays whole.
+    local full=label(1).." · "..label(2).." · +6"
     local fullWidth=widthOf(full)
     local narrow=line(8,"blacklist",true,math.floor(fullWidth)-20)
-    check(narrow:find("… · +6 · "..muted,1,true) and narrow~=full and narrow:sub(1,#label(1))==label(1),
+    check(narrow:find("… · +6",1,true) and narrow~=full and narrow:sub(1,#label(1))==label(1),
         tag.."narrow row cuts the reasons, keeps the tail: "..narrow)
     check(widthOf(narrow)<=math.floor(fullWidth)-20,tag.."the narrow text fits")
     check(line(8,"blacklist",true,widthOf(narrow))==narrow,tag.."a width equal to the text keeps that cut")
     check(line(8,"blacklist",true,1)==full,tag.."no room even for the tail: text left to the client clip")
     check(line(8,"blacklist",true,math.ceil(fullWidth))==full,tag.."a row that fits is untouched")
     -- Only the first character of the reasons fits.
-    local one=label(1):sub(1,1).."… · +6 · "..muted
+    local one=label(1):sub(1,1).."… · +6"
     check(line(8,"blacklist",true,widthOf(one))==one,tag.."one character of the reasons still shows")
     check(line(8,"blacklist",true,widthOf(one)-0.5)==full,tag.."below one character the line is left whole")
     -- Without a tail (1-2 reasons, not muted) there is nothing to protect: never cut.
     check(line(2,"blacklist",false,1)==label(1).." · "..label(2),tag.."2 reasons without a tail are left to the client clip")
     check(line(1,"blacklist",false,1)==label(1),tag.."1 reason without a tail is left whole")
-    -- 1-2 reasons plus Chat muted, narrow.
-    local two=label(1).." · "..label(2).." · "..muted
-    local w=math.floor(widthOf(two))-15
-    local cut2=line(2,"blacklist",true,w)
-    check(cut2:find("… · "..muted,1,true) and cut2~=two and widthOf(cut2)<=w,tag.."2 reasons + muted narrow: "..cut2)
-    local cut1=line(1,"blacklist",true,math.floor(widthOf(label(1).." · "..muted))-8)
-    check(cut1:find("… · "..muted,1,true) and cut1:sub(1,1)==label(1):sub(1,1),tag.."1 reason + muted narrow: "..cut1)
+    -- 1-2 reasons, muted, narrow: muting adds no tail, so the line is left whole.
+    local two=label(1).." · "..label(2)
+    check(line(2,"blacklist",true,math.floor(widthOf(two))-15)==two,tag.."2 reasons + muted narrow: left whole")
+    check(line(1,"blacklist",true,1)==label(1),tag.."1 reason + muted narrow: left whole")
     -- Guild narrow: the tail is "+6" only.
     local gfull=label(1).." · "..label(2).." · +6"
     local gw=math.floor(widthOf(gfull))-20
     local gcut=line(8,"guildBlacklist",true,gw)
-    check(gcut:sub(-#"… · +6")=="… · +6" and gcut~=gfull and not gcut:find(muted,1,true) and widthOf(gcut)<=gw,
+    check(gcut:sub(-#"… · +6")=="… · +6" and gcut~=gfull and widthOf(gcut)<=gw,
         tag.."Guild narrow keeps +6 only: "..gcut)
     -- Without a tail (2 reasons, not muted) nothing is cut even when a cut would fit.
     local pair=label(1).." · "..label(2)
@@ -291,7 +287,7 @@ for _,french in ipairs({false,true}) do
     S.SetSection("guildBlacklist")
     row=S.rows[1]
     check(row.record and row.record.membership=="guildBlacklist" and row.subWidth~=personalWidth,tag.."Guild row has its own width")
-    check(fits() and row.note:GetText():find("+6",1,true) and not row.note:GetText():find(p.L("Chat muted"),1,true),
+    check(fits() and row.note:GetText():find("+6",1,true),
         tag.."Guild switch: fits its own width after ONE paint: "..row.note:GetText())
     S.SetSection("blacklist")
     row=S.rows[1]
