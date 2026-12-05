@@ -100,6 +100,7 @@ do
     check(row.days==1 and row.lastAt==200 and row.day=="2026-12-01" and row.name=="Alice Test","the row refreshes, the counter stays")
     check(store.noteMember(3,member(),300,"2026-12-02")==true and store.player(3,"Player-1").days==2,"the next day gives a point")
     check(store.noteMember(3,member(),310,"2026-12-02")==false and store.player(3,"Player-1").days==2,"and only one")
+    check(store.noteMember(3,member(),320,"2026-12-01")==false and store.player(3,"Player-1").days==2 and store.player(3,"Player-1").day=="2026-12-02","an earlier day earns no point")
     check(store.noteMember(3,member("Player-2"),310,"2026-12-02")==true,"another player has a guard of its own")
     check(store.noteMember(4,member(),310,"2026-12-02")==true and store.player(4,"Player-1").days==1 and store.player(3,"Player-1").days==2,"regions are separate")
     store.player(3,"Player-1").days=99
@@ -316,6 +317,20 @@ do
     saved,store=Store.open({version=1,regions={[3]={players={},groups={group(1,1)}}}})
     store.beginGroup(3,{kind="raid",place="Westfall"},40*DAY)
     check(#saved.regions[3].groups==1 and saved.regions[3].groups[1].id==2,"a write drops a group older than 30 days, and its id is not reused")
+    -- The group just begun is never trimmed, even when 70 entries before it cannot be read.
+    local junk={}
+    for i=1,70 do junk[i]="junk" end
+    saved,store=Store.open({version=1,regions={[3]={players={},groups=junk}}})
+    local newId=store.beginGroup(3,{kind="party",place="Westfall"},now)
+    check(newId~=nil and store.openGroupId(3)==newId and saved.regions[3].groups[1].id==newId,"the new group survives 70 unreadable entries")
+    check(store.groupMember(3,newId,{guid="Player-1",name="Alice Test"},now),"the surviving new group takes a member")
+
+    -- A numeric key tied on lastAt does not break the player sort.
+    local tied={}
+    for i=1,300 do tied["P-"..i]={name="Alice Test",lastAt=now} end
+    tied[1]={name="Bob Test",lastAt=now}
+    local okOpen,kept=pcall(Store.open,{version=1,regions={[3]={players=tied,groups={}}}},{now=function() return now end})
+    check(okOpen and kept and size(kept.regions[3].players)==300,"a numeric key tied on lastAt trims without error")
 end
 
 -- Friend rows survive trim and clear.

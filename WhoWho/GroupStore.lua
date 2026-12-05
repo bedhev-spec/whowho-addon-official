@@ -38,9 +38,9 @@ local function readableGroup(group)
     return type(group) == "table" and whole(group.endAt, 0) and type(group.members) == "table" and type(group.played) == "table"
 end
 
--- The day point: +1 the first time a player is seen on a calendar day. Returns whether it was earned.
+-- The day point: +1 the first time a player is seen on a later calendar day than the row's. Returns whether it was earned.
 local function rollDay(row, day)
-    if row.day == day then return false end
+    if row.day == day or (row.day ~= nil and day <= row.day) then return false end
     row.day, row.dayRuns = day, {}
     row.days = (row.days or 0) + 1
     return true
@@ -93,7 +93,7 @@ function S.open(saved, options)
         for guid, row in pairs(players) do
             if type(row) == "table" and whole(row.lastAt, 0) then list[#list + 1] = {guid=guid, at=row.lastAt} end
         end
-        table.sort(list, function(a, b2) if a.at ~= b2.at then return a.at > b2.at end return a.guid < b2.guid end)
+        table.sort(list, function(a, b2) if a.at ~= b2.at then return a.at > b2.at end return tostring(a.guid) < tostring(b2.guid) end)
         for i = MAX_PLAYERS + 1, #list do
             local guid = list[i].guid
             if not friend(region, guid, players[guid]) then players[guid] = nil end
@@ -107,7 +107,7 @@ function S.open(saved, options)
             if readableGroup(list[i]) and list[i].endAt < cutoff then table.remove(list, i) else i = i + 1 end
         end
         i = #list
-        while #list > MAX_GROUPS and i >= 1 do
+        while #list > MAX_GROUPS and i >= 2 do
             if readableGroup(list[i]) then table.remove(list, i) end
             i = i - 1
         end
