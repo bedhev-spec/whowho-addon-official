@@ -322,4 +322,26 @@ do
     check(r.title()=="Sworn Ally" and #r.notices==2,"a later real rise still shows")
 end
 
+-- Two Friends rise together and the first banner throws: the error is reported once, the other Friend still gets
+-- a banner, and the first is already marked announced (marked at queueing, so its banner is lost and never repeats).
+do
+    local r=login()
+    r.friend("Ari North","Player-3-1"); r.friend("Bea North","Player-3-2")
+    r.points("Player-3-1","Ari North",1); r.points("Player-3-2","Bea North",1)
+    r.advance(1)
+    local errors,calls={},0
+    r.s.errorHandler=function(err) errors[#errors+1]=err end
+    local AB=r.p.AchievementBanner
+    local real=AB.notice
+    AB.notice=function(row) calls=calls+1; if calls==1 then error("boom",0) end return real(row) end
+    r.points("Player-3-1","Ari North",5); r.points("Player-3-2","Bea North",5)
+    r.advance(1)
+    check(#errors==1 and errors[1]=="boom","the failing banner is reported once")
+    check(calls==2 and r.title()=="Friend","the second Friend still gets a banner")
+    check(r.row("Player-3-1").announced==2 and r.row("Player-3-2").announced==2,"both are marked announced")
+    r.advance(HOLD+GAP+1)
+    r.p.Signals.emit("groupsChanged"); r.advance(1)
+    check(calls==2 and #errors==1,"the next check repeats nothing and both Friends stay known")
+end
+
 print(string.format("RESULT friend-rank-banner %d passed",count))
