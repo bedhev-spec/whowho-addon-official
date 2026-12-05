@@ -500,4 +500,8 @@ WhowhoPreview.localeFr = {
     ["Ally"] = "Allié",
     ["Comrade"] = "Camarade",
     ["Sworn Ally"] = "Allié juré",
+    ["Friendship"] = "Amitié",
+    ["Friendship: %s · %d / %d"] = "Amitié : %s · %d / %d",
+    ["Friendship: %s · %d"] = "Amitié : %s · %d",
+    ["%s is now %s"] = "%s est maintenant %s",
 }

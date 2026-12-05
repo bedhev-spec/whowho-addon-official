@@ -136,6 +136,15 @@ function S.open(saved, options)
         return type(row) == "table" and copy(row) or nil
     end
 
+    -- Keeps the rank already announced on the player's row. False without a readable row or for a rank that is not a whole number of 1 or more.
+    function store.setAnnounced(region, guid, rank)
+        local b = bucket(region)
+        local row = b and b.players and text(guid, 100) and b.players[guid]
+        if not whole(rank, 1) or not readable(row) then return false end
+        row.announced = rank
+        return true
+    end
+
     -- info: guid, name, and optional class, level, faction, role, kind, place (where the group formed).
     -- Returns true when the day point was earned, false when not, nil when the member was not recorded.
     function store.noteMember(region, info, now, day)

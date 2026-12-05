@@ -6,6 +6,7 @@ local L,C=P.L,P.colors
 local roster=P.RosterModel
 local roleNames=P.roleNames
 local rosterRoleIconGap,classMarkerGap=3,6
+local rankIconSize,rankIconGap=16,4
 
 function R.ClassName(token)
     if not token then return L("Class unknown") end
@@ -37,6 +38,7 @@ function R.ClearHover(row)
         P.ResetButtonFeedback(button)
     end
     if row.statusHover then P.HideTooltip(row.statusHover) end
+    if row.rankHover then P.HideTooltip(row.rankHover) end
 end
 local unknownPresenceHint="No verified online/offline information is available for this player."
 function R.PresenceHint(record)
@@ -126,14 +128,19 @@ function R.RecentDate(value)
     if day==dayOf(yesterdayOf(now)) then return L("Yesterday %s",clock) end
     return text
 end
+-- After the name: the rank icon (Friends of rank 2 or more), then the "(?)" marker. Both come out of the name's width.
 function R.FitName(row, width, showClass)
     local unknown=showClass and row.record~=nil and not row.record.class
+    local icon=row.rankTip~=nil
     row.classMarker:SetShown(unknown)
-    if unknown then
-        local space=width-classMarkerGap-row.classMarker:GetWidth()
-        width=math.max(1,math.min(math.ceil(row.name:GetUnboundedStringWidth()),space))
-    end
+    row.rankIcon:SetShown(icon); row.rankHover:SetShown(icon)
+    local taken=(icon and rankIconGap+rankIconSize or 0)+(unknown and classMarkerGap+row.classMarker:GetWidth() or 0)
+    if taken>0 then width=math.max(1,math.min(math.ceil(row.name:GetUnboundedStringWidth()),width-taken)) end
     row.name:SetWidth(width)
+    row.rankIcon:ClearAllPoints(); row.rankIcon:SetPoint("LEFT",row.name,"RIGHT",rankIconGap,0)
+    row.classMarker:ClearAllPoints()
+    if icon then row.classMarker:SetPoint("LEFT",row.rankIcon,"RIGHT",classMarkerGap,0)
+    else row.classMarker:SetPoint("LEFT",row.name,"RIGHT",classMarkerGap,0) end
 end
 
 -- Line under the name. Friends: "Class Level · note". Compact rows fold Role in and split the line around the
@@ -295,8 +302,14 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         end
         R.BindPresenceHover(row.statusHover,row.status,not blacklist and record or nil)
         row.inviteIcon:SetShown(section=="friend"); row.muteIcon:SetShown(section=="blacklist")
+        local rank=not blacklist and P.FriendRankUi.info(record) or nil
+        local tip=rank and rank.rank>=2 and P.FriendRankUi.tip(rank) or nil
+        if row.rankTip~=tip then P.HideTooltip(row.rankHover) end
+        row.rankTip=tip
+        if tip then row.rankIcon:SetTexture(P.FriendRankUi.badge(rank.rank)) end
         row:Show()
     else
+        row.rankTip=nil
         row.selected=false
         row.copyButton:Disable()
         row.name:SetText("")
@@ -324,6 +337,9 @@ local function createRow(parent,actions)
     row.classMarker:SetPoint("LEFT",row.name,"RIGHT",classMarkerGap,0)
     row.classMarker:SetWidth(math.ceil(row.classMarker:GetUnboundedStringWidth()))
     row.classMarker:Hide()
+    row.rankIcon=row:CreateTexture(nil,"ARTWORK")
+    row.rankIcon:SetSize(rankIconSize,rankIconSize)
+    row.rankIcon:Hide()
     row.role=P.Label(row,"","meta",C.body)
     row.roleIcon=P.RoleIcon(row,row.role,17,rosterRoleIconGap)
     row.note=placeLabel(row,"",22,-32,"meta",C.muted); row.note:SetHeight(16); row.note:SetWordWrap(false)
@@ -354,6 +370,11 @@ local function createRow(parent,actions)
             if hint and not actions.blocked() then P.ShowTooltip(self,hint) end
         end)
         row.statusHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
+        -- Hover for the rank icon: the badge must not read as a PvP rank.
+        row.rankHover=CreateFrame("Button",nil,row); row.rankHover:SetAllPoints(row.rankIcon)
+        bindClick(row,row.rankHover,actions.select)
+        row.rankHover:SetScript("OnEnter",function(self) if row.rankTip and not actions.blocked() then P.ShowTooltip(self,row.rankTip) end end)
+        row.rankHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     end
     row.copyButton=P.CopyNameButton(row,"")
     bindClick(row,row.copyButton,actions.copy)
@@ -401,7 +422,7 @@ local function createRow(parent,actions)
     row:HookScript("OnEnter",function(self) if actions.blocked() then R.ClearHover(self) end end)
     -- Focus is per frame: a child takes it from the row, so the row fill follows the pointer rectangle instead.
     local function syncHover() row.hovered=row:IsEnabled() and row:IsMouseOver() and not actions.blocked(); row.paintFeedback(row) end
-    for _,child in ipairs({row.favoriteButton,row.statusHover,row.copyButton,row.inviteButton,row.deleteButton}) do
+    for _,child in ipairs({row.favoriteButton,row.statusHover,row.rankHover,row.copyButton,row.inviteButton,row.deleteButton}) do
         child:HookScript("OnEnter",function() if not actions.blocked() then row.hovered=row:IsEnabled(); row.paintFeedback(row) end end)
         child:HookScript("OnLeave",syncHover)
     end

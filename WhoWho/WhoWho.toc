@@ -31,6 +31,7 @@ Achievements.lua
 AchievementBannerFx.lua
 AchievementBanner.lua
 SaveReminder.lua
+FriendRankUi.lua
 GuildBlacklistName.lua
 EditorDialog.lua
 RosterDelete.lua
