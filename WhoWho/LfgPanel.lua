@@ -15,6 +15,10 @@ function Pn.hide(panel)
     if own then own.frame:Hide() end
 end
 
+function Pn.hideAll()
+    for _, own in pairs(panels) do own.frame:Hide() end
+end
+
 local function lineFor(match)
     local line = P.L(match.leader and "Leader" or "Member") .. " · " .. match.name
     local reasons = A.reasonText(match.reasonIds)

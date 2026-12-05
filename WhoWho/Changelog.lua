@@ -9,6 +9,15 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.2.0",sections={
+        {kind="new",
+            en={
+                "Group browser listings with a blacklisted leader turn red, amber for a blacklisted member; hover them to see who and why.",
+            },
+            fr={
+                "Dans la recherche de groupe, les groupes dont le chef est sur liste noire passent en rouge, en ambre si seul un membre l’est ; survolez-les pour voir qui et pourquoi.",
+            }},
+    }},
     {version="1.1.1",sections={
         {kind="fixed",
             en={

@@ -211,6 +211,35 @@ do
     w.rows={}
 end
 
+-- Setting: read at paint time; the Settings row repaints the visible rows at once, off and on.
+do
+    p.Toggle(); p.Shell.window:Show(); p.Shell.nav.settings:Click()
+    local row,toggle=w.row(1),p.Shell.lfgHighlight
+    L.listing(s,1,"Veyra Ashfall",{})
+    e.LFGBrowseSearchEntry_Update(row)
+    check(p.db.lfgHighlight==true and toggle:GetChecked() and shade(p,row)=="red","setup: on by default, the row is red")
+    local updates=w.updates
+    toggle:Click()
+    check(p.db.lfgHighlight==false and not toggle:GetChecked(),"the Settings row turns the setting off")
+    check(shade(p,row)=="none" and w.updates==updates,"off clears the visible row at once, without Blizzard's update")
+    e.LFGBrowseSearchEntry_Update(row)
+    check(shade(p,row)=="none","a paint while off shows nothing")
+    p.Signals.emit("bookChanged")
+    check(shade(p,row)=="none","a list change while off paints nothing")
+    updates=w.updates
+    toggle:Click()
+    check(p.db.lfgHighlight==true and shade(p,row)=="red" and w.updates==updates,"on restores the visible row at once")
+    -- Read at paint time: the stored key alone decides.
+    p.db.lfgHighlight=false
+    e.LFGBrowseSearchEntry_Update(row)
+    check(shade(p,row)=="none","the key set off elsewhere is honoured at the next paint")
+    p.db.lfgHighlight=nil
+    e.LFGBrowseSearchEntry_Update(row)
+    check(shade(p,row)=="red","a missing key counts as on")
+    p.db.lfgHighlight=true
+    w.rows={}
+end
+
 -- Guild lookup: absent while the guild state is unsettled, never cached, red once it settles and guildChanged repaints.
 do
     local real=c.g.bannerLookup

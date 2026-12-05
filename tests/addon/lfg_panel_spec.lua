@@ -240,6 +240,23 @@ do
     check(painted,"the row highlight still paints")
 end
 
+-- Setting: off hides a shown panel at once and keeps it hidden; on shows it at the next hover.
+do
+    p.Toggle(); p.Shell.window:Show(); p.Shell.nav.settings:Click()
+    local toggle=p.Shell.lfgHighlight
+    L.listing(s,1,"Guild Person",{"Veyra Ashfall"})
+    w.hover(1)
+    check(lines(s,w)~=nil and p.db.lfgHighlight==true,"setup: on by default, the panel shows")
+    toggle:Click()
+    check(p.db.lfgHighlight==false and lines(s,w)==nil,"off hides the shown panel at once")
+    w.hover(1)
+    check(lines(s,w)==nil,"a hover while off shows no panel")
+    toggle:Click()
+    check(p.db.lfgHighlight==true,"the row turns the setting on again")
+    w.hover(1)
+    check(lines(s,w)~=nil,"on shows the panel at the next hover")
+end
+
 -- French: the strings exist and the panel uses them.
 do
     check(p.localeFr["Leader"]=="Chef" and p.localeFr["Member"]=="Membre" and p.localeFr["+%d more"]=="+%d de plus","the French entries exist")

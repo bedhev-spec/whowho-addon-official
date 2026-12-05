@@ -29,8 +29,9 @@ function H.lookups(region)
     }
 end
 
--- Matches of one listing, leaders first; none for a delisted, own or unreadable listing.
+-- Matches of one listing, leaders first; none with the setting off, or for a delisted, own or unreadable listing.
 local function matches(id, lookups)
+    if P.db and P.db.lfgHighlight == false then return {} end
     local listing = type(id) == "number" and P.LfgRead.listing(id)
     if not listing or listing.delisted or listing.own then return {} end
     return P.LfgMatch.find(listing.names, lookups or H.lookups(A.region))
@@ -98,6 +99,12 @@ function H.install()
         hook()
     end)
     frame:RegisterEvent("ADDON_LOADED")
+end
+
+-- The setting changed: repaint the visible rows at once, and an off setting hides the hover panel.
+function H.refresh()
+    H.repaint()
+    if P.db and P.db.lfgHighlight == false then P.LfgPanel.hideAll() end
 end
 
 -- Repaints the rows on screen with our own paint; Blizzard's update is never called from here.

@@ -268,6 +268,21 @@ do
     check(S.scaleLabel:GetText()=="115%","(x23) the label rounds 1.15 to 115%")
 end
 
+do
+    -- The group browser row sits in Alerts, on by default, and its click stores the key.
+    local p,_,S=setup()
+    S.settingsTabs.alerts:Click()
+    local row=S.lfgHighlight
+    check(row:IsVisible() and row:GetChecked() and p.db.lfgHighlight==true,"the group browser row shows in Alerts, on by default")
+    S.settingsTabs.general:Click()
+    check(not row:IsVisible(),"the group browser row is not on the General tab")
+    S.settingsTabs.alerts:Click()
+    row:Click()
+    check(p.db.lfgHighlight==false and not row:GetChecked(),"clicking the row turns the setting off")
+    row:Click()
+    check(p.db.lfgHighlight==true and row:GetChecked(),"clicking it again turns it on")
+end
+
 for _,s in ipairs(instances) do
     check(s.forbiddenCalls==0,"no forbidden native call in a scenario")
 end
