@@ -531,6 +531,8 @@ do
     assert(c.store.groupMember(3,id,{guid=m.guid,name=m.name,class=m.class},at))
     c.show(1280)
     check(equal(c.words(),{"Party · Westfall | Just now · 1 player",M}),"an open group two hours old is in Last hour and reads Just now")
+    c.press(c.slot(M))
+    check(c.has(c.facts(),"Grouped in: Westfall · Just now"),"the detail of an open group reads Just now: "..table.concat(c.facts()," | "))
     assert(c.store.endGroup(3,id,at))
     c.p.Signals.emit("groupsChanged")
     check(#c.words()==0,"the same group closed leaves Last hour")
@@ -554,6 +556,25 @@ do
     check(#c.slots()==5,"the new group is not shown yet")
     c.s:fire(c.pane,"OnUpdate",1)
     check(#c.slots()==7,"the next tick repaints the skipped refresh")
+    c.s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+end
+
+-- The bookChanged handler backs off on its own: its skipped refresh is repainted on the next minute check too.
+do
+    local c=seeded(1280)
+    local real,broken=c.pane.Refresh,true
+    local reports=0
+    c.s.errorHandler=function() reports=reports+1 end
+    c.pane.Refresh=function(self,...) if broken then error("boom",0) end return real(self,...) end
+    c.p.Signals.emit("bookChanged")
+    c.p.Signals.emit("bookChanged")
+    c.p.Signals.emit("bookChanged")
+    check(reports==2,"two bookChanged throws are reported; the third emit is skipped by back-off")
+    broken=false
+    c.group{kind="party",place="Duskwood",ago=30,members={W.member("Brakk Ironjaw",2,"WARRIOR")}}
+    check(#c.slots()==5,"the new group is not shown yet")
+    c.s:fire(c.pane,"OnUpdate",1)
+    check(#c.slots()==7,"the next tick repaints the refresh skipped for bookChanged")
     c.s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
 end
 
