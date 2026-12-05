@@ -62,6 +62,7 @@ RelogCycle.lua
 BatchRefresh.lua
 PlayerMenu.lua
 PlayerTooltip.lua
+LfgPanel.lua
 LfgHighlight.lua
 WhoResult.lua
 WhoLookup.lua

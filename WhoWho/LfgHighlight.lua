@@ -1,5 +1,5 @@
--- Group browser highlight: a red (leader) or amber (member only) overlay on listings that hold a Blacklist player.
--- Post-hooks Blizzard's row update. The overlays live in a table of ours; nothing is written on a Blizzard frame.
+-- Group browser highlight: a red (leader) or amber (member only) overlay on listings that hold a Blacklist player,
+-- and the hover panel naming them. Post-hooks Blizzard's row update and hover panel; nothing is written on a Blizzard frame.
 local P = WhowhoPreview
 local A = P.manual
 local C = P.colors
@@ -8,6 +8,7 @@ local H = {}
 P.LfgHighlight = H
 
 local BROWSER, UPDATE = "Blizzard_GroupFinder_VanillaStyle", "LFGBrowseSearchEntry_Update"
+local TOOLTIP = "LFGBrowseSearchEntryTooltip_UpdateAndShow"
 local overlays = setmetatable({}, {__mode = "k"})
 -- nil before install, then "waiting" (browser not loaded), "on" or "off" (feature unavailable for the session).
 local state
@@ -28,12 +29,16 @@ function H.lookups(region)
     }
 end
 
+-- Matches of one listing, leaders first; none for a delisted, own or unreadable listing.
+local function matches(id, lookups)
+    local listing = type(id) == "number" and P.LfgRead.listing(id)
+    if not listing or listing.delisted or listing.own then return {} end
+    return P.LfgMatch.find(listing.names, lookups or H.lookups(A.region))
+end
+
 -- Paints one browse row for its current listing; no match, delisted, own or unreadable listings hide the overlay.
 local function paint(row, lookups)
-    local id = member(row, "resultID")
-    local listing = type(id) == "number" and P.LfgRead.listing(id)
-    local found = listing and not listing.delisted and not listing.own
-        and P.LfgMatch.find(listing.names, lookups or H.lookups(A.region))[1]
+    local found = matches(member(row, "resultID"), lookups)[1]
     local overlay = overlays[row]
     if not found then
         if overlay then overlay:Hide() end
@@ -54,18 +59,30 @@ local function clear(row)
     if overlay then overlay:Hide() end
 end
 
--- The post-hook runs inside Blizzard's row chain: a failure is reported, never raised, and the row is not left painted.
-local function hook()
-    if type(hooksecurefunc) ~= "function" or type(LFGBrowseSearchEntry_Update) ~= "function" then state = "off"; return end
-    local guarded = P.Signals.guard(function(row) paint(row) end, clear)
-    local function paintRow(row)
-        local ok, err = pcall(guarded, row)
+-- A post-hook runs inside Blizzard's chain: a failure is reported, never raised, and undo leaves nothing painted.
+local function shielded(work, undo)
+    local guarded = P.Signals.guard(work, undo)
+    return function(...)
+        local ok, err = pcall(guarded, ...)
         if ok then return end
-        pcall(clear, row)
+        pcall(undo, ...)
         -- Signals.report raises only when no error handler exists.
         pcall(P.Signals.report, err)
     end
-    state = pcall(hooksecurefunc, UPDATE, paintRow) and "on" or "off"
+end
+
+-- Blizzard's hover panel is shown for a listing: ours follows, or hides.
+local function showPanel(panel, id)
+    if not A.nativeRead.safeTable(panel) then return end
+    local list = A.nativeRead.readable(id) and matches(id) or {}
+    P.LfgPanel.show(panel, list)
+end
+
+-- The hover panel is optional: without Blizzard's function, or if its hook fails, only the panel is off.
+local function hook()
+    if type(hooksecurefunc) ~= "function" or type(LFGBrowseSearchEntry_Update) ~= "function" then state = "off"; return end
+    state = pcall(hooksecurefunc, UPDATE, shielded(function(row) paint(row) end, clear)) and "on" or "off"
+    pcall(hooksecurefunc, TOOLTIP, shielded(showPanel, P.LfgPanel.hide))
 end
 
 -- Hooks at once when Blizzard's browser is loaded, else when its addon loads. Safe to call again.
