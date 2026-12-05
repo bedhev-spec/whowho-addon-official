@@ -22,6 +22,8 @@ Quand votre personnage quitte une guilde, WhoWho efface la liste noire de guilde
 
 WhoWho enregistre au plus 64 listes de guilde. Quand une nouvelle guilde a besoin de place, il efface une liste qu’aucun de vos personnages repérés ne conserve, y compris l’historique des suppressions, en commençant par celle qui a le moins d’entrées. Si toutes les listes sont conservées, WhoWho ne peut pas enregistrer de liste pour la nouvelle guilde. Au-delà de 32 listes enregistrées, les anciennes versions de WhoWho ne peuvent plus charger la liste noire de guilde.
 
+Dans la recherche de groupe, un groupe dont le chef est sur votre liste noire passe en rouge, et un groupe dont un membre l’est passe en ambre. Survolez-le pour voir qui est concerné et pourquoi.
+
 ### Ajout rapide
 
 Faites un clic droit sur le nom d’un personnage dans un message de discussion pris en charge, ou sur son cadre de cible, de focalisation, de groupe ou de raid. Choisissez **WhoWho : ajouter aux amis** ou **WhoWho : ajouter à la liste noire**. Le menu apparaît quand Forever fournit assez d’informations pour identifier le personnage.
@@ -30,7 +32,7 @@ Vous pouvez aussi cibler un joueur et cliquer sur **Ajouter** dans la liste noir
 
 ## Personnalisation
 
-Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée, et le Ctrl-clic ouvre toujours sa rencontre. Désactivez **Afficher ami et liste noire dans les tooltips** dans **Alertes** pour laisser les tooltips des joueurs inchangés. **Paramètres → Nouveautés** liste les changements de chaque version.
+Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée, et le Ctrl-clic ouvre toujours sa rencontre. Désactivez **Afficher ami et liste noire dans les tooltips** dans **Alertes** pour laisser les tooltips des joueurs inchangés, ou **Surligner les joueurs de la liste noire dans la recherche de groupe** pour laisser la recherche de groupe inchangée. **Paramètres → Nouveautés** liste les changements de chaque version.
 
 ## Succès
 

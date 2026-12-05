@@ -109,6 +109,16 @@ function P.CreateSettings(window,S)
         ui.tooltipRow=toggleRow(content,"Show Friend and Blacklist on tooltips","A player's tooltip shows Friend or Blacklisted, with the Blacklist reasons.",
             "Membership labels are unavailable.",tooltip.enabled,tooltip.setEnabled,tooltip.available())
         S.tooltipMembership=ui.tooltipRow.control
+        ui.lfgTitle=band("Group browser",content)
+        ui.lfgRow=toggleRow(content,"Highlight blacklisted players in the group browser",nil,nil,
+            function() return P.db.lfgHighlight~=false end,
+            function(value)
+            P.db.lfgHighlight=value
+            local refresh=P.LfgHighlight and P.LfgHighlight.refresh
+            if refresh then local ok,err=pcall(refresh); if not ok then P.Signals.report(err) end end
+            return true
+        end,true)
+        S.lfgHighlight=ui.lfgRow.control
         local sound=A.alertSound
         local soundAvailable=sound.available()
         ui.audioRow=toggleRow(content,soundAvailable and "Play sound with alerts" or "Alert sound is unavailable.",
@@ -368,7 +378,9 @@ function P.CreateSettings(window,S)
     local function arrangeAlerts(ui,x,content,right,width,groupY,rowY,viewHeight,inPane)
         local alertStart=groupY-contentTop
         placeBand(ui.tooltipTitle,x,alertStart,content)
-        local bannerY=arrangeToggle(x,content,ui.tooltipRow,rowY-contentTop)+24
+        local lfgY=arrangeToggle(x,content,ui.tooltipRow,rowY-contentTop)+24
+        placeBand(ui.lfgTitle,x,lfgY,content)
+        local bannerY=arrangeToggle(x,content,ui.lfgRow,lfgY+30)+24
         placeBand(ui.bannerTitle,x,bannerY,content)
         local bannerButtonX=right-S.testBannerButton:GetWidth()
         local helpY=bannerY+P.SectionBandHeight+10
