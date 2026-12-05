@@ -92,8 +92,8 @@ do
     check(r.title()==nil,"the banner settles for a second first")
     r.advance(1)
     local f=r.frame()
-    check(r.title()=="Companion" and f.caption:GetText()=="Friendship" and f.rule:GetText()=="Ari North is now Companion",
-        "rank 2 banner reads Friendship / Companion / name is now Companion")
+    check(r.title()=="Friend" and f.caption:GetText()=="Friendship" and f.rule:GetText()=="Ari North is now Friend",
+        "rank 2 banner reads Friendship / Friend / name is now Friend")
     check(f.medallion.texture==badge(2) and f:GetFrameStrata()=="TOOLTIP","the medallion is the rank 2 badge, in the banner frame")
     check(r.row("Player-3-1").announced==2,"the announced rank is saved on the row")
     check(#r.sounds==sounds,"a rank-up plays no achievement sound")
@@ -104,7 +104,7 @@ do
     -- The next rise is its own banner.
     r.points("Player-3-1","Ari North",15)
     r.advance(1)
-    check(r.title()=="Ally" and r.frame().medallion.texture==badge(3) and r.row("Player-3-1").announced==3,"rank 3 is a second banner")
+    check(r.title()=="Best Friend" and r.frame().medallion.texture==badge(3) and r.row("Player-3-1").announced==3,"rank 3 is a second banner")
     r.advance(HOLD+GAP+1)
     r.points("Player-3-1","Ari North",100)
     r.advance(1)
@@ -125,7 +125,7 @@ do
     r.points("Player-3-1","Ari North",5)
     r.advance(1)
     local f=r.frame()
-    check(r.title()=="Compagnon" and f.caption:GetText()=="Amitié" and f.rule:GetText()=="Ari North est maintenant Compagnon","French banner text")
+    check(r.title()=="Ami" and f.caption:GetText()=="Amitié" and f.rule:GetText()=="Ari North est maintenant Ami","French banner text")
 end
 
 -- A reload keeps the announced rank: nothing replays, the next rise still shows.
@@ -135,7 +135,7 @@ do
     r.points("Player-3-1","Ari North",1)
     r.points("Player-3-1","Ari North",5)
     r.advance(1)
-    check(r.title()=="Companion","before the reload")
+    check(r.title()=="Friend","before the reload")
     local saved=r.save()
     local q=login{saved=saved}
     q.advance(HOLD+GAP+1)
@@ -144,7 +144,7 @@ do
     check(q.title()==nil and #q.notices==0,"signals after a reload still announce nothing")
     q.points("Player-3-1","Ari North",15)
     q.advance(1)
-    check(q.title()=="Ally","a rise after a reload shows its banner")
+    check(q.title()=="Best Friend","a rise after a reload shows its banner")
 end
 
 -- A Friend first added at a high rank announces nothing for ranks reached as a stranger.
@@ -156,7 +156,7 @@ do
     check(r.title()==nil and #r.notices==0 and r.row("Player-3-1").announced==3,"added at rank 3: recorded, not announced")
     r.points("Player-3-1","Ari North",40)
     r.advance(1)
-    check(r.title()=="Comrade","the next rise while a Friend shows")
+    check(r.title()=="Ally","the next rise while a Friend shows")
 end
 
 -- The Blacklist: no banner for its records; a Friend moved there and back keeps the points and announces nothing new.
@@ -167,7 +167,7 @@ do
     r.points("Player-3-1","Ari North",1)
     r.points("Player-3-1","Ari North",5)
     r.advance(1)
-    check(r.title()=="Companion","rank 2 as a Friend")
+    check(r.title()=="Friend","rank 2 as a Friend")
     r.advance(HOLD+GAP+1)
     local item
     for _,i in ipairs(A.records) do if i.id==ari.id then item=i end end
@@ -188,7 +188,7 @@ do
     check(#r.notices==1,"back to Friends: nothing is announced for the Blacklist stay")
     r.points("Player-3-1","Ari North",40)
     r.advance(1)
-    check(r.title()=="Comrade","the next rise as a Friend shows")
+    check(r.title()=="Ally","the next rise as a Friend shows")
 end
 
 -- A Blacklist alert has priority: the banner waits and returns after it.
@@ -203,14 +203,14 @@ do
     check(r.title()==nil and r.row("Player-3-1").announced==2,"held while a Blacklist alert is up")
     B.hideLive()
     r.advance(1)
-    check(r.title()=="Companion","shown after the alert")
+    check(r.title()=="Friend","shown after the alert")
     -- An alert arriving while the rank-up shows pulls it back, and it returns whole.
     r.advance(1)
     B.showLive("Chromie","Griefing")
     check(r.title()==nil,"a new alert pulls the rank-up back")
     B.hideLive()
     r.advance(1)
-    check(r.title()=="Companion" and r.frame().rule:GetText()=="Ari North is now Companion","the rank-up returns")
+    check(r.title()=="Friend" and r.frame().rule:GetText()=="Ari North is now Friend","the rank-up returns")
 end
 
 -- Two Friends rising together: two banners in turn, never a summary.
@@ -221,10 +221,10 @@ do
     r.points("Player-3-1","Ari North",5); r.points("Player-3-2","Bea North",5)
     r.advance(1)
     local first=r.frame().rule:GetText()
-    check(r.title()=="Companion" and (first=="Ari North is now Companion" or first=="Bea North is now Companion"),"the first rank-up shows alone")
+    check(r.title()=="Friend" and (first=="Ari North is now Friend" or first=="Bea North is now Friend"),"the first rank-up shows alone")
     r.advance(HOLD+GAP)
     local second=r.frame().rule:GetText()
-    check(r.title()=="Companion" and second~=first,"the second follows after the gap")
+    check(r.title()=="Friend" and second~=first,"the second follows after the gap")
     r.advance(HOLD+GAP+1)
     check(r.title()==nil,"no third banner")
 end
@@ -240,14 +240,14 @@ do
     r.advance(1)
     check(r.title()=="2 achievements earned","the two achievements make their summary")
     r.advance(HOLD+GAP)
-    check(r.title()=="Companion" and r.frame().rule:GetText()=="Ari North is now Companion","the rank-up follows alone")
+    check(r.title()=="Friend" and r.frame().rule:GetText()=="Ari North is now Friend","the rank-up follows alone")
     r.advance(HOLD+GAP+1)
     -- A notice first: it shows alone, the achievements after it.
     r.points("Player-3-1","Ari North",15)
     r.p.AchievementBanner.enqueue("whowho.test-banner")
     r.p.AchievementBanner.enqueue("whowho.test-sound")
     r.advance(1)
-    check(r.title()=="Ally","a queued rank-up shows first, alone")
+    check(r.title()=="Best Friend","a queued rank-up shows first, alone")
     r.advance(HOLD+GAP)
     check(r.title()=="2 achievements earned","the achievements follow as a summary")
 end
@@ -282,7 +282,7 @@ do
     r.points("Player-3-1","Ari North",1)
     r.points("Player-3-1","Ari North",5)
     r.advance(1)
-    check(r.title()=="Companion","fixture: the rank-up shows")
+    check(r.title()=="Friend","fixture: the rank-up shows")
     r.p.Toggle(); S.SetSection("achievements")
     check(S.section=="achievements","fixture: the window sits on Achievements")
     r.frame().pointerOver=true
