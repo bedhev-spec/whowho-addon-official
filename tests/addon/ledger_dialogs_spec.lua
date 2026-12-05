@@ -160,6 +160,35 @@ local function run(locale)
     S.deleteCancel:Click()
     head.GetStringHeight=counted
 
+    -- The body is measured with no pinned height: a long failure body after a short one is not clipped to the old 48 px.
+    do
+        local seen
+        local clipped=msg.GetStringHeight
+        msg.GetStringHeight=function(self) local h=clipped(self); seen={height=self:GetHeight(),measured=h}; return h end
+        S.Select(rowFor("Al Bo").record); rowFor("Al Bo").deleteButton:Click()
+        check(seen.height==0 and msg:GetHeight()==48 and S.deleteDialog:GetHeight()==180,tag.." a short body is measured unpinned and keeps the 48 px floor")
+        S.deleteCancel:Click()
+        check(p.manual.save(nil,"friend","Zed Quick","",nil),tag.." quick friend saved")
+        p.manual.refresh(); S.Refresh()
+        local row=rowFor("Zed Quick")
+        local record=row.record
+        local deleteRecord=p.manual.delete
+        p.manual.delete=function() return false,"Record changed." end
+        p.db.skipDeleteConfirmation=true
+        record.fullName=("Longname "):rep(20)
+        row.deleteButton:Click()
+        local longHeight=seen.measured
+        check(S.deleteHeading:GetText()==p.L("Could not delete entry") and msg:GetText()==record.fullName and seen.height==0,tag.." the long body is measured with no pinned height")
+        check(longHeight>48 and msg:GetHeight()==longHeight and S.deleteDialog:GetHeight()==97+(-select(3,msg:GetPoint()))+longHeight,tag.." the long body is pinned to its full measure, not the old 48 px")
+        S.deleteCancel:Click()
+        p.manual.delete=deleteRecord; p.db.skipDeleteConfirmation=false; record.fullName="Zed Quick"
+        S.Select(record); row.deleteButton:Click()
+        check(S.deleteDialog:IsShown() and seen.height==0 and msg:GetHeight()==48,tag.." a short body after a long one returns to the 48 px floor")
+        S.deleteConfirm:Click()
+        check(not S.deleteDialog:IsShown() and not rowFor("Zed Quick"),tag.." the dialog still deletes the entry")
+        msg.GetStringHeight=clipped
+    end
+
     -- Scrim click (outside the dialog) closes the open dialog like Cancel/Close; a dialog is mouse-enabled and has no click handler, so inside clicks stay put.
     local function outside() s:fire(S.scrim,"OnMouseDown","LeftButton") end
     outside(); check(not S.scrim:IsShown() or not (S.deleteDialog:IsShown() or S.copyDialog:IsShown() or c.form:IsShown()),tag.." scrim click with no dialog open does nothing")
