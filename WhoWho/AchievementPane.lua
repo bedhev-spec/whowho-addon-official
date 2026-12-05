@@ -99,6 +99,7 @@ end
 local function layoutText(row,textWidth)
     row.textWidth=textWidth
     row.line:SetWidth(textWidth)
+    row.line:SetHeight(0) -- a pinned height would clip the measure when the row relays out
     local lineHeight=math.min(row.maxLine,math.ceil(row.line:GetStringHeight()))
     row.line:SetHeight(lineHeight)
     local titleHeight=row.title and 24 or 0

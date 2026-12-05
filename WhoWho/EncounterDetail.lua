@@ -58,6 +58,7 @@ function D.Create(pane,copyRecord)
         field:ClearAllPoints(); field:SetPoint("TOPLEFT",x,-y)
         field:SetWidth(w); field:SetWordWrap(true); field:SetNonSpaceWrap(true)
         field:SetJustifyV("TOP")
+        field:SetHeight(0) -- a pinned height would clip the measure of a reused field
         local h=math.max(1,math.ceil(field:GetStringHeight()))
         field:SetHeight(h)
         return y+h

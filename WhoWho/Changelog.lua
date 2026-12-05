@@ -9,6 +9,15 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.1.1",sections={
+        {kind="fixed",
+            en={
+                "The Blacklist alert, encounter details and Achievements page no longer cut text that is longer than the one shown before; the alert again shows every reason and its \"+N\".",
+            },
+            fr={
+                "L’alerte de liste noire, le détail des rencontres et la page Succès ne coupent plus un texte plus long que le précédent ; l’alerte affiche de nouveau tous les motifs et le « +N ».",
+            }},
+    }},
     {version="1.1.0",sections={
         {kind="improved",
             en={

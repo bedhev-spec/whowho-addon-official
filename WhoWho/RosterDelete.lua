@@ -65,6 +65,7 @@ local function showDeleteDialog(record, target, issue)
     S.deleteHeading:SetHeight(headingHeight)
     S.deleteRule:ClearAllPoints()
     S.deleteRule:SetPoint("TOPLEFT",24,-(headingHeight+30)); S.deleteRule:SetPoint("TOPRIGHT",-24,-(headingHeight+30))
+    S.deleteMessage:SetHeight(0)
     S.deleteMessage:SetText(body)
     if issue then S.deleteMessage:SetTextColor(r,g,b,a) else S.deleteMessage:SetTextColor(unpack(C.muted)) end
     local bodyTop=headingHeight+38
