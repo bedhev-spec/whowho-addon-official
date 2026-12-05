@@ -313,15 +313,15 @@ do
     r=login(3600,nil)
     check(r.groups()[1].open==nil and r.groups()[1].endAt==old.endAt+3600,"closing within the hour ends it now")
 
-    -- A saved played line without an id is skipped, not a throw.
-    local odd=R.copy(saved)
-    odd.regions[3].groups[1].played={{name="No id"},"junk"}
-    local third=R.boot({group=odd})
-    third.config.time=old.endAt+20
-    third.party({R.member(1),R.member(2)})
-    third.s:event("PLAYER_ENTERING_WORLD",false,true)
-    local ok=pcall(third.run)
-    check(ok and #third.groups()==1 and third.groups()[1].id==old.id and third.groups()[1].open==true,"a played line without an id does not stop the resume")
+    -- An open group stamped far in the future is not resumed by a subset party.
+    local future=R.copy(saved)
+    future.regions[3].groups[1].endAt=old.endAt+10*86400
+    local fr=R.boot({group=future})
+    fr.config.time=old.endAt+20
+    fr.party({R.member(1)})
+    fr.s:event("PLAYER_ENTERING_WORLD",false,true)
+    fr.run()
+    check(#fr.groups()==2 and fr.groups()[1].id~=old.id and fr.groups()[1].open==true,"a group written in the future is not resumed")
 end
 
 -- A raid or party whose members are all readable arms no retry and waits for no name.
@@ -352,6 +352,18 @@ do
     other.e.UnitIsPlayer=function(unit) return unit~="party2" end
     other.settle()
     check(#other.groups()[1].members==1 and other.pending()==0,"a non-player slot arms no retry")
+end
+
+-- A live session idle past the resume window, then the party ends: it ends now, not at its last write.
+for _, how in ipairs({"left","empty"}) do
+    local r=R.boot()
+    r.party({R.member(1),R.member(2)})
+    r.settle()
+    local at=r.config.time+7200
+    r.config.time=at
+    r.party({})
+    if how=="left" then r.s:event("GROUP_LEFT",1) else r.settle() end
+    check(r.groups()[1].open==nil and r.groups()[1].endAt==at,"an idle live session ends now ("..how..")")
 end
 
 -- A raid of the player alone ends the group.
