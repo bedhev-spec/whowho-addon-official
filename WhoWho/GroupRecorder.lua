@@ -151,16 +151,20 @@ local function batch(s, region)
 end
 
 local run
+local timed
+-- The timer callback is guarded like the events: a throw repeats every 2 s, so it backs off.
 local function later(left, mine)
     local after = member(C_Timer, "After")
-    if type(after) == "function" then pcall(after, DELAY, function() run(left, mine) end) end
+    timed = timed or P.Signals.guard(function(l, m) run(l, m) end)
+    if type(after) == "function" then pcall(after, DELAY, function() timed(left, mine) end) end
 end
 
 -- A newer event bumps revision, which retires the older timers and retries.
 function run(left, mine)
     if mine ~= revision then return end
     local s, region = store(), A.region
-    if not s or not region or not s.usable(region) then waiting = false; return end
+    -- Without the address book the store keeps every row (none is a Friend's), so nothing is written.
+    if not A.store or not s or not region or not s.usable(region) then waiting = false; return end
     local changed, unresolved = batch(s, region)
     waiting = unresolved == true
     if changed then P.Signals.emit("groupsChanged") end
@@ -171,7 +175,7 @@ end
 local function wanted()
     local s, region = store(), A.region
     local prefix, count = reader.groupRoster()
-    if prefix == nil or s == nil or region == nil then return false end
+    if prefix == nil or s == nil or region == nil or not A.store then return false end
     return (count > 0 and reader.homeGroup() == true) or session ~= nil or s.openGroupId(region) ~= nil
 end
 
