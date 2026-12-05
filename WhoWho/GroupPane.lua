@@ -8,8 +8,8 @@ local LM=P.LayoutMetrics
 local D=P.GroupDetail
 local label,clipped=P.EncounterDetail.label,P.EncounterDetail.clipped
 local relativeTime=M.relativeTime
--- A group you are still in is current: its end is now. Without a clock the saved end stands.
-local function endOf(group,now) return group.open==true and now or group.endAt end
+local G=P.GroupModel
+local endOf=G.endOf
 local inset,tabHeight,listGap=24,28,6
 -- The same rhythm as the encounter pane, one switch row lower.
 local searchTop,tabTop=80+LM.switchRow,118+LM.switchRow
@@ -47,15 +47,6 @@ end
 
 local function text(value) return type(value)=="string" and value~="" and P.DisplayText(value) or nil end
 
--- The members that can be shown: a name and a GUID.
-local function membersOf(group)
-    local list={}
-    for _,m in ipairs(group.members) do
-        if type(m)=="table" and type(m.guid)=="string" and type(m.name)=="string" then list[#list+1]=m end
-    end
-    return list
-end
-
 -- Instance names in the order they were entered.
 local function playedNames(group)
     local names={}
@@ -77,33 +68,6 @@ local function savedAs(member)
     local record,issue=store.find(region,member.name,member.guid)
     local membership=record and record.membership
     return (membership=="friend" or membership=="blacklist") and membership or nil,issue=="conflict"
-end
-
--- The three tab lists of lines: a band per group, then its members unless folded. A match unfolds its group.
--- shortcut: a group wider than one page continues on the next page without its band; no sticky band yet.
-local function build(groups,now,query,folded)
-    local lists={{},{},{}}
-    for _,group in ipairs(groups) do
-        local members=type(group.id)=="number" and membersOf(group) or {}
-        local hit=query==""
-        for _,m in ipairs(hit and {} or members) do
-            local key=P.GuildBlacklistName.Key(m.name)
-            if key and key:find(query,1,true) then hit=true; break end
-        end
-        if hit and #members>0 then
-            local list=lists[M.tabAt(now,endOf(group,now))]
-            local shut=folded[group.id]
-            if shut==nil then shut=group.kind=="raid" end
-            local open=query~="" or not shut
-            list[#list+1]={key="g"..group.id,group=group,count=#members,open=open}
-            if open then
-                for _,m in ipairs(members) do
-                    list[#list+1]={key="m"..group.id..":"..m.guid,group=group,member=m,count=#members}
-                end
-            end
-        end
-    end
-    return lists
 end
 
 -- Builds the Group view: tabs, search, paged bands and members, detail and Clear list.
@@ -190,52 +154,9 @@ function P.CreateGroupPane(parent,blocked)
         if line and not blocked() then add(line,section) end
     end)
 
-    -- The confirmation of Clear list, built on first use: it needs the shell's scrim.
-    local dialog
-    local function confirmation()
-        if dialog then return dialog end
-        local S=P.Shell
-        dialog=P.CreateDialog(parent,"WhowhoGroupClearDialog",S.scrim)
-        dialog:SetSize(384,180)
-        local heading=P.Label(dialog,L("Clear the Group list?"),"record",C.text)
-        P.FontSize(heading,16)
-        heading:SetPoint("TOP",0,-19); heading:SetSize(336,24); heading:SetJustifyH("CENTER"); heading:SetWordWrap(true)
-        P.Rule(dialog,24,54,24)
-        local message=P.Label(dialog,L("All groups and players are removed. Your Friends’ rows stay."),"body",C.text)
-        message:SetPoint("TOP",0,-62); message:SetWidth(336); message:SetJustifyH("CENTER"); message:SetJustifyV("MIDDLE")
-        message:SetWordWrap(true); message:SetNonSpaceWrap(true)
-        message:SetHeight(0)
-        local bodyHeight=math.max(48,math.ceil(message:GetStringHeight()))
-        message:SetHeight(bodyHeight)
-        dialog:SetHeight(132+bodyHeight)
-        local cancel=P.Button(dialog,L("Cancel"),100,34,function() dialog:Hide() end)
-        cancel:SetPoint("BOTTOM",-56,24)
-        local confirm=P.Button(dialog,L("Clear list"),100,34,function()
-            local target=dialog.target
-            dialog:Hide()
-            local s,region=P.GroupStore.active,A.region
-            if target and s==target.store and region==target.region and s.clear(region) then
-                P.Signals.emit("groupsChanged")
-            end
-        end,"Destructive")
-        confirm:SetPoint("BOTTOM",56,24)
-        P.RoundButton(confirm,true); P.RoundButton(cancel)
-        P.ButtonIcon(confirm,"trash",16); P.FitButton(confirm)
-        dialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
-        dialog:SetScript("OnHide",function()
-            dialog.target=nil
-            if not S.editor or not S.editor.IsShown() then S.scrim:Hide() end
-        end)
-        -- A click outside, or hiding the window, closes it as the delete dialog does.
-        S.scrim:HookScript("OnMouseDown",function() dialog:Hide() end)
-        parent:HookScript("OnHide",function() dialog:Hide() end)
-        return dialog
-    end
     clear=P.Button(pane,L("Clear list"),120,30,function(self)
         if not self:IsVisible() or blocked() or not self:IsEnabled() then return end
-        local box=confirmation()
-        box.target={store=P.GroupStore.active,region=A.region}
-        box:Show(); box:Raise()
+        P.GroupClear.Open(parent)
     end)
     P.RoundButton(clear); P.FitButton(clear,0)
 
@@ -421,7 +342,7 @@ function P.CreateGroupPane(parent,blocked)
             for _,tab in ipairs(tabs) do tab.page=1 end
         end
         local anchor=M.firstOnPage(tabs[current].entries,tabs[current].page,pageSize)
-        local lists=build(groups,now,query,folded)
+        local lists=G.build(groups,now,query,folded)
         for index,tab in ipairs(tabs) do tab.entries=lists[index] end
         if fresh then current=M.firstFilled(lists) end
         hasGroups=#groups>0
