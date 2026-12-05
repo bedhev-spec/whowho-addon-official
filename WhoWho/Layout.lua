@@ -289,7 +289,7 @@ local function clampScale(value)
     local low,high=P.ScaleLimits()
     return math.max(low,math.min(high,finite(value) and value or 1))
 end
--- P.Init clamps the saved scale before P.db exists.
+-- P.Init clamps the saved scale in a boot step, once P.db exists.
 P.ClampScale=clampScale
 function P.SetScale(value)
     value=clampScale(value)

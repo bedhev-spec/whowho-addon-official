@@ -902,7 +902,10 @@ function B.installSightings()
     end
     -- Stand-ins while those handlers back off: keep the trigger and ask for a scan, which has its own back-off.
     function B.sightingsBookSkipped()
-        if world then sample() end
+        if not world then return end
+        -- The next scan re-reads every plate's record, as the skipped handler would have.
+        guildDirty=true
+        sample()
     end
     function B.sightingsGuildSkipped()
         if not world then return end
@@ -986,6 +989,9 @@ function B.installSightings()
             sampled,requested,metadataRetry={},{},false
             sampledOwner.store=nil
             resumeTest,rosterRetryUntil=false,nil
+            -- The new zone starts without the old back-offs (scan and frame work), and its first failure gets the single retry.
+            failures,failedUntil,retry.failRetried=0,0,false
+            guardedFrame=P.Signals.guard(updateFrame)
             hide()
             if next(oldEpisodes) then advance() end
             for _,episode in pairs(oldEpisodes) do stopEncounter(episode,clock) end

@@ -40,6 +40,7 @@ check(same(restore({},0.75,"0.9.1"),{scale=0.75,minimapAngle=225,lastVersion="0.
     guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,
     muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true}),"scale and version are taken as given")
 check(restore({scale=3}).scale==1,"the old scale is ignored: the caller computes it")
+for _,junk in ipairs({"abc",0/0,math.huge,-math.huge}) do check(R.restore({},junk,"v1").scale==1,"a non-finite scale becomes 1: "..tostring(junk)) end
 
 -- Keys other modules restore, and unknown keys, are never copied.
 local foreign={bannerOpacity=60,bannerPosition={x=1,y=2},interfaceColor="midnight",alertSoundVolume=10,alertSoundEnabled=false,

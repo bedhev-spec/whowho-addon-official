@@ -116,4 +116,46 @@ do
     end
 end
 
+-- Leaving the world ends the back-off: the new zone does not wait out the old zone's failures.
+local function backedOff()
+    local w=world()
+    w.s:set("mouseover",w.alpha.fullName,w.alpha.guid,true)
+    w.run(10)
+    w.armed=true
+    w.s.units.mouseover=nil
+    w.run(45)
+    check(w.errors>=8,"fixture: "..w.errors.." failures in a row leave a long wait")
+    return w
+end
+local function alertWait(w,before)
+    local waited=0
+    while w.sounds()==before and waited<2*CAP do w.tick(); waited=waited+DT end
+    return waited
+end
+do
+    local w=backedOff()
+    w.armed=false
+    w.s:event("PLAYER_LEAVING_WORLD"); w.s:event("PLAYER_ENTERING_WORLD")
+    -- A hidden target is read again by the frame's first retry, 3 s later; the old wait would hold it.
+    local before=w.sounds()
+    w.s.units.target={name=w.beta.fullName,guid=w.beta.guid,restricted=true}
+    w.s:event("PLAYER_TARGET_CHANGED")
+    check(w.sounds()==before,"fixture: the hidden target is not alerted yet")
+    w.s.units.target.restricted=nil
+    local waited=alertWait(w,before)
+    check(w.sounds()==before+1 and waited<=3+2*DT+.001,
+        "the frame's retry in the new zone runs on time ("..string.format("%.2f",waited).." s)")
+end
+do
+    local w=backedOff()
+    local errors=w.errors
+    w.s:event("PLAYER_LEAVING_WORLD")
+    w.try(w.s.event,w.s,"PLAYER_ENTERING_WORLD")
+    check(w.errors==errors+1,"the first scan in the new zone runs at once, and fails")
+    w.run(5)
+    local gap=w.times[errors+2] and w.times[errors+2]-w.times[errors+1]
+    check(gap and math.abs(gap-.25)<=2*DT+.001,
+        "a first failure in the new zone gets its single retry one poll later (measured "..tostring(gap)..")")
+end
+
 print("RESULT blacklist scan back-off simulated "..T.count().." passed; no client capability established")
