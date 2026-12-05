@@ -320,7 +320,7 @@ end
 
 -- row: caption, title, line and a texture path, all ready to show. Never part of the login catch-up.
 function AB.notice(row)
-    if type(row)~="table" or type(row.title)~="string" or type(row.texture)~="string" then return end
+    if type(row)~="table" or type(row.caption)~="string" or type(row.title)~="string" or type(row.texture)~="string" then return end
     push({notice=true,caption=row.caption,title=row.title,line=row.line,texture=row.texture})
 end
 

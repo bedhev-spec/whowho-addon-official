@@ -49,13 +49,22 @@ end
 -- Keeps each saved player's announced rank at their current rank. Only a rise of a Friend's rank queues a banner:
 -- the first sighting and a rank reached on the Blacklist are only recorded.
 -- Marked at queueing: a reload before the banner shows loses it, and never repeats it.
+-- A Friend new since the last check (re-added, or moved from the Blacklist) is only recorded: its points were earned while not a Friend.
+local friends
 function V.check()
     local store,region=P.GroupStore.active,P.manual.region
     if not store or not region then return end
+    local seen,before={},friends
+    friends=seen
     for _,record in ipairs(P.manual.records) do
         local info=V.info(record,true)
+        local fresh=false
+        if info and info.guid and record.membership=="friend" then
+            fresh=before~=nil and not before[info.guid]
+            seen[info.guid]=true
+        end
         if info and info.guid and info.announced~=info.rank and store.setAnnounced(region,info.guid,info.rank)
-            and record.membership=="friend" and info.announced and info.rank>info.announced then
+            and not fresh and record.membership=="friend" and info.announced and info.rank>info.announced then
             local name=P.FriendRank.name(info.rank)
             P.AchievementBanner.notice({caption=P.L("Friendship"),title=name,line=P.L("%s is now %s",record.fullName,name),texture=V.badge(info.rank)})
         end

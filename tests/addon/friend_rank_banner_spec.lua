@@ -295,11 +295,31 @@ do
     local r=login()
     local B=r.p.AchievementBanner
     B.notice(nil); B.notice("x"); B.notice({title=1,texture="a"}); B.notice({title="a"})
+    B.notice({title="Hello",texture=badge(2),line="Line"})
     r.advance(5)
-    check(r.title()==nil,"a notice needs a text title and a texture")
+    check(r.title()==nil,"a notice needs a text caption, title and texture")
     B.notice({title="Hello",texture=badge(2),caption="Cap",line="Line"})
     r.advance(1)
     check(r.title()=="Hello" and r.frame().caption:GetText()=="Cap" and r.frame().rule:GetText()=="Line","a valid notice shows as given")
+end
+
+-- A Friend deleted and re-added after earning points while not a Friend: no banner for the ranks reached meanwhile.
+do
+    local r=login()
+    local saved=r.friend("Ari North","Player-3-1")
+    r.points("Player-3-1","Ari North",1); r.advance(2)
+    r.points("Player-3-1","Ari North",5); r.advance(1)
+    check(r.title()=="Friend" and #r.notices==1,"fixture: rank 2 shows once")
+    r.advance(HOLD+GAP+1)
+    local item
+    for _,x in ipairs(r.p.manual.records) do if x.id==saved.id then item=x end end
+    check(r.p.manual.delete(item),"fixture: the Friend is deleted")
+    r.p.manual.refresh()
+    r.points("Player-3-1","Ari North",15); r.advance(2)
+    r.friend("Ari North","Player-3-1"); r.advance(2)
+    check(r.title()==nil and #r.notices==1 and r.row("Player-3-1").announced==3,"re-added: no banner, announced is the current rank")
+    r.points("Player-3-1","Ari North",100); r.advance(1)
+    check(r.title()=="Sworn Ally" and #r.notices==2,"a later real rise still shows")
 end
 
 print(string.format("RESULT friend-rank-banner %d passed",count))
