@@ -84,6 +84,8 @@ check(lines(s,w)=="Leader · Doran Vale: Spam / advertising","a second hover rep
 check(ours(s,w.panel)==frame,"the same frame is reused")
 check(frame.height<tall and frame.width<wide,"the frame shrinks to the shorter text")
 local short=frame.width
+check(label:GetWidth()==math.ceil(label:GetStringWidth())+2,"the label is its text's width plus 2")
+check(#frame.points==1,"a re-hover leaves one anchor point")
 w.hover(1)
 check(frame.width==wide and frame.height==tall,"and grows back to the longer text")
 check(label:GetText()~="" and frame.width==label:GetWidth()+16 and frame.height==label:GetStringHeight()+16,"size is the label's plus its padding")
@@ -116,6 +118,15 @@ for _,case in ipairs(cases) do
 end
 w.hover(1)
 check(lines(s,w)~=nil,"a listing with a match shows after all of them")
+do
+    local issecretvalue=e.issecretvalue
+    e.issecretvalue=function(v) return v==1 or issecretvalue(v) end
+    w.hover(1)
+    e.issecretvalue=issecretvalue
+    check(lines(s,w)==nil,"a result id the client flags secret shows nothing and hides the panel")
+    w.hover(1)
+    check(lines(s,w)~=nil,"and the next hover with a readable id shows it again")
+end
 
 -- Cap: 5 lines, then "+N more".
 local names={"Test Aaa","Test Bbb","Test Ccc","Test Ddd","Test Eee","Test Fff","Test Ggg"}
@@ -170,10 +181,12 @@ do
     ours(s,w.panel):Show()
     w.hover(1)
     check(lines(s,w)==nil,"a hover skipped by the back-off hides our frame")
-    p.Signals.setClock(nil)
+    -- Past the wait (resume at 2000.25); then back to Bootstrap's clock.
+    p.Signals.setClock(function() return 2100 end)
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
     w.hover(1)
     check(lines(s,w)~=nil,"and the next hover after the wait shows it again")
+    p.Signals.setClock(function() return p.manual.nativeRead.read(e.GetTime) end)
 end
 
 -- A secret panel is left alone.
