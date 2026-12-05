@@ -23,6 +23,7 @@ local steps={
     {"RelogCycle.start",function(q) return q.RelogCycle end,"start"},
     {"Launcher.Create",function(q) return q.Launcher end,"Create"},
     {"friendGroup.install",function(q) return q.manual.friendGroup end,"install"},
+    {"groupRecorder.install",function(q) return q.manual.groupRecorder end,"install"},
     {"NewLookNotice.start",function(q) return q.NewLookNotice end,"start"},
     {"AchievementBanner.install",function(q) return q.AchievementBanner end,"install"},
     {"SaveReminder.install",function(q) return q.SaveReminder end,"install"},
@@ -43,6 +44,7 @@ local holders={
     ["GuildBlacklist.install"]={function(q) return q end,"GuildBlacklist"},
     ["Launcher.Create"]={function(q) return q end,"Launcher"},
     ["friendGroup.install"]={function(q) return q.manual end,"friendGroup"},
+    ["groupRecorder.install"]={function(q) return q.manual end,"groupRecorder"},
     ["NewLookNotice.start"]={function(q) return q end,"NewLookNotice"},
     ["AchievementBanner.install"]={function(q) return q end,"AchievementBanner"},
     ["SaveReminder.install"]={function(q) return q end,"SaveReminder"},
@@ -99,6 +101,7 @@ local function facts(rig)
         {"loader done",not registered(s,"ADDON_LOADED")},
         {"initialized",q.initialized==true},
         {"saved variable is P.db",q.db==e.WhowhoPreviewDB},
+        {"group recorder listener",q.manual.groupRecorder~=nil and q.manual.groupRecorder.frame~=nil,"groupRecorder.install"},
     }
 end
 
