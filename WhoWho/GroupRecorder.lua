@@ -200,6 +200,16 @@ function recorder.left(category)
     recorder.schedule()
 end
 
+-- Leaving the world (/reload, logout, loading screen) stamps the open group as seen now, so a quiet group still resumes.
+function recorder.leaving()
+    local s, region = store(), A.region
+    if not (session and s and region and s.usable(region) and s.openGroupId(region) == session.id) then return end
+    local _, kind = reader.instance()
+    if barred(kind) then return end
+    local now = clock()
+    if now then s.touchGroup(region, session.id, now) end
+end
+
 function recorder.install()
     if recorder.frame or type(CreateFrame) ~= "function" then return end
     local frame = CreateFrame("Frame")
@@ -214,6 +224,7 @@ function recorder.install()
         missed = false
     end, function() missed = true end)
     frame:SetScript("OnEvent", function(_, event, arg)
+        if event == "PLAYER_LEAVING_WORLD" then pcall(recorder.leaving); return end
         if event == "UNIT_NAME_UPDATE" then
             -- No revision bump: an unrelated unit must not retire the armed retry.
             if not waiting or type(arg) ~= "string" or (type(issecretvalue) == "function" and issecretvalue(arg)) then return end
@@ -221,7 +232,7 @@ function recorder.install()
         end
         work(event, arg)
     end)
-    for _, event in ipairs({"GROUP_ROSTER_UPDATE", "GROUP_LEFT", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "UNIT_NAME_UPDATE"}) do
+    for _, event in ipairs({"GROUP_ROSTER_UPDATE", "GROUP_LEFT", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD", "UNIT_NAME_UPDATE"}) do
         pcall(frame.RegisterEvent, frame, event)
     end
 end
