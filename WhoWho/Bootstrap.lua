@@ -144,7 +144,7 @@ function P.Init()
     WhowhoPreviewDB=P.db
     P.initialized=true
     -- Done is marked, so a throw must not skip the steps below: each runs under step.
-    -- A failed clamp keeps the saved scale as it was.
+    -- A failed clamp keeps a finite saved scale as it was.
     step(function() P.db.scale=P.ClampScale(P.db.scale) end)
     step(function() P.BlacklistBanner.installSightings() end)
     step(function() P.manual.playerEvidence.install() end)

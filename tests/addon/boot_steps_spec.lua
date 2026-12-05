@@ -227,6 +227,14 @@ do
     local rig=boot(nil,nil,{setup=function(_,e) e.WhowhoPreviewDB={scale=0.9} end})
     check(rig.ok and #rig.reports==0 and rig.e.WhowhoPreviewDB.scale==0.9,"fixture: a working clamp keeps an in-range saved scale")
 end
+-- A failed clamp must not leave a junk saved scale for the window and layout readers.
+for _,junk in ipairs({{"text","abc"},{"NaN",0/0},{"infinite",math.huge},{"negative infinite",-math.huge}}) do
+    local label=junk[1]
+    local rig=boot(nil,nil,{setup=function(q,e) e.WhowhoPreviewDB={scale=junk[2]}; q.ClampScale=function() error("boom clamp",0) end end})
+    check(rig.ok and rig.q.initialized and #rig.reports==1 and rig.reports[1]=="boom clamp",label..": failed clamp reported once (got "..#rig.reports..")")
+    check(rig.e.WhowhoPreviewDB.scale==1,label..": the junk scale becomes 1")
+    usable(rig,label.." scale")
+end
 
 -- A throwing Who install releases its world events like a refused one; the relog cycle still runs on them.
 do
