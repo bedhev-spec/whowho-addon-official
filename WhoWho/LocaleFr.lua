@@ -495,4 +495,9 @@ WhowhoPreview.localeFr = {
     ["Coming soon"] = "Bientôt",
     ["New sections"] = "Nouvelles sections",
     ["New sections and achievements arrive with future updates."] = "De nouvelles sections et de nouveaux succès arriveront avec les prochaines mises à jour.",
+    ["Acquaintance"] = "Connaissance",
+    ["Companion"] = "Compagnon",
+    ["Ally"] = "Allié",
+    ["Comrade"] = "Camarade",
+    ["Sworn Ally"] = "Allié juré",
 }
