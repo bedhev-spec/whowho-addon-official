@@ -91,6 +91,14 @@ do
     check(store.noteMember(3,member(),100,"2026-12-01")==true and store.player(3,"Player-1")~=nil,"a complete member is recorded")
 end
 
+-- A non-ISO saved day cannot block day points.
+do
+    local saved,store=fresh()
+    store.noteMember(3,member(),100,"2026-12-02")
+    saved.regions[3].players["Player-1"].day="zzzz"
+    check(store.noteMember(3,member(),110,"2026-12-01")==true and store.player(3,"Player-1").day=="2026-12-01" and store.player(3,"Player-1").days==2,"a corrupt day is overwritten and earns a point")
+end
+
 -- Day guard: one point a calendar day, however often the member is read.
 do
     local saved,store=fresh()

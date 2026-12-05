@@ -40,7 +40,7 @@ end
 
 -- The day point: +1 the first time a player is seen on a later calendar day than the row's. Returns whether it was earned.
 local function rollDay(row, day)
-    if row.day == day or (row.day ~= nil and day <= row.day) then return false end
+    if row.day == day or (dayKey(row.day) and day <= row.day) then return false end
     row.day, row.dayRuns = day, {}
     row.days = (row.days or 0) + 1
     return true
