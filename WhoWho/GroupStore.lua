@@ -156,14 +156,14 @@ function S.open(saved, options)
         trim(region, b, now)
         return point
     end
-    -- instance: id and name. The player must have a readable row. Returns true when the run point was earned.
+    -- instance: id and name. The player must have a readable row. Returns whether the run point was earned and whether the day point was.
     function store.noteInstance(region, guid, instance, now, day)
         if not text(guid, 100) or type(instance) ~= "table" or not whole(instance.id, 1) or not text(instance.name, 100)
             or not whole(now, 0) or not dayKey(day) then return nil end
         local b = bucket(region)
         local row = b and b.players and b.players[guid]
         if not readable(row) then return nil end
-        rollDay(row, day)
+        local dayEarned = rollDay(row, day)
         local list = row.playedIn or {}
         row.playedIn = list
         local line
@@ -183,7 +183,7 @@ function S.open(saved, options)
         end
         row.lastAt = now
         trim(region, b, now)
-        return earned
+        return earned, dayEarned
     end
 
     local function openGroup(b, id)

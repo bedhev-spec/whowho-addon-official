@@ -190,6 +190,16 @@ do
     check(run("Player-1",99,230,"2026-12-02")==false and #store.player(3,"Player-1").playedIn==5 and store.player(3,"Player-1").playedIn[5].id==14,"the oldest line falls off")
     store.noteMember(3,member("Player-2"),100,"2026-12-01")
     check(run("Player-2",11,300)==true and store.player(3,"Player-2").runs==1,"another player has a guard of its own")
+    local runPoint,dayPoint=run("Player-2",12,310,"2026-12-02")
+    check(runPoint==true and dayPoint==true and store.player(3,"Player-2").days==2,"the first call of a new day also reports the day point")
+    runPoint,dayPoint=run("Player-2",13,320,"2026-12-02")
+    check(runPoint==true and dayPoint==false and store.player(3,"Player-2").days==2,"a later call the same day reports run point only")
+    runPoint,dayPoint=run("Player-2",13,330,"2026-12-02")
+    check(runPoint==false and dayPoint==false,"a repeat reports neither")
+    local trimmed,ts=Store.open({version=1,regions={[3]={players={Old={name="Olly Test",lastAt=1,days=1},
+        ["Player-1"]={name="Alice Test",lastAt=40*DAY-1,days=1}},groups={}}}})
+    check(ts.player(3,"Old")~=nil and ts.noteInstance(3,"Player-1",{id=1,name="Deadmines"},40*DAY,"2026-12-01")==true and ts.player(3,"Old")==nil,
+        "an instance call trims what is older than 30 days")
 end
 
 -- Groups: begin, add members and instances, end; every write needs an open group.
@@ -233,6 +243,22 @@ do
     check(#store.groups(4)==0 and store.openGroupId(4)==nil and store.endGroup(4,1,100)==false,"another region has no groups")
     saved.regions[3].groups[#saved.regions[3].groups+1]="junk"
     check(#store.groups(3)==3,"an unreadable group is not listed")
+end
+
+-- Groups: the end time never moves back, and a repeat write still refreshes it.
+do
+    local _,store=fresh()
+    local id=store.beginGroup(3,{kind="party",place="Westfall"},100)
+    store.groupMember(3,id,{guid="Player-1",name="Alice Test"},110)
+    store.groupPlayed(3,id,{id=36,name="Deadmines"},120)
+    check(store.groups(3)[1].endAt==120,"the end time follows the writes")
+    check(store.groupMember(3,id,{guid="Player-1",name="Alice Test"},50)==true and store.groups(3)[1].endAt==120,"a back-dated known member does not shrink it")
+    check(store.groupPlayed(3,id,{id=36,name="Deadmines"},50)==true and store.groups(3)[1].endAt==120,"a back-dated known instance does not shrink it")
+    check(store.groupMember(3,id,{guid="Player-2",name="Bob Test"},50)==true and store.groupPlayed(3,id,{id=43,name="Wailing Caverns"},50)==true
+        and store.groups(3)[1].endAt==120,"nor does a back-dated new member or instance")
+    check(store.groupMember(3,id,{guid="Player-1",name="Alice Test"},300)==true and store.groups(3)[1].endAt==300,"a known member seen later extends it")
+    check(store.groupPlayed(3,id,{id=36,name="Deadmines"},400)==true and store.groups(3)[1].endAt==400,"a known instance seen later extends it")
+    check(store.endGroup(3,id,50)==true and store.groups(3)[1].endAt==400 and store.groups(3)[1].open==nil,"a back-dated end closes the group without shrinking it")
 end
 
 -- Trim: players older than 30 days, then the oldest beyond 300.
@@ -350,10 +376,11 @@ do
     check(e.WhowhoAchievementDB~=nil and q.Launcher.button~=nil,"the rest of boot ran")
 
     local group={version=1,regions={[3]={players={FriOld={name="Fran Test",lastAt=1,days=9},Old={name="Olly Test",lastAt=1,days=9},
-        Gone={name="Gina Test",lastAt=1,days=9},Fresh={name="Finn Test",lastAt=100*DAY-5}},groups={}}}}
+        Gone={name="Gina Test",lastAt=1,days=9},Nameless={lastAt=1,days=9},Fresh={name="Finn Test",lastAt=100*DAY-5}},groups={}}}}
     q,_,e=login{db=deepCopy(saved),group=group}
     local rows=e.WhowhoGroupDB.regions[3].players
     check(e.WhowhoGroupDB==group and rows.FriOld~=nil and rows.Old==nil and rows.Gone==nil and rows.Fresh~=nil,"open trims with the address book: the Friend stays, the Blacklist entry and the stranger go")
+    check(rows.Nameless~=nil and rows.Nameless.days==9,"an old row without a name is kept")
 
     group={version=1,regions={[3]={players={Gone={name="Gina Test",lastAt=1}},groups={}}}}
     login{db="not a book",group=group}
