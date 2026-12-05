@@ -4,7 +4,7 @@ local R = {}
 P.FriendRank = R
 
 local THRESHOLDS = { 0, 5, 15, 40, 100 }
-local NAMES = { "Acquaintance", "Companion", "Ally", "Comrade", "Sworn Ally" }
+local NAMES = { "Acquaintance", "Friend", "Best Friend", "Ally", "Sworn Ally" }
 
 R.thresholds = THRESHOLDS
 
@@ -23,5 +23,7 @@ function R.rank(points)
 end
 
 function R.name(index)
-    return P.L(NAMES[index] or NAMES[1])
+    index = NAMES[index] and index or 1
+    if index == 2 then return P.LC("Friend", "rank") end
+    return P.L(NAMES[index])
 end
