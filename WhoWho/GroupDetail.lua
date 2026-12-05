@@ -1,0 +1,124 @@
+-- Group detail: basic facts of one grouped player and the add actions. It reads nothing: the pane hands it a plain entry.
+local P=WhowhoPreview
+local L=P.L
+local C=P.colors
+local label=P.EncounterDetail.label
+local D={}
+P.GroupDetail=D
+
+local chipHeight,buttonGap=20,8
+
+-- A fixed-width bordered caption: "Friend" or "Blacklist" in place of the add buttons.
+function D.chip(parent,width)
+    local frame=CreateFrame("Frame",nil,parent)
+    frame:SetSize(width,chipHeight)
+    P.Paint(frame,C.controlBorder)
+    local inner=frame:CreateTexture(nil,"BORDER")
+    inner:SetPoint("TOPLEFT",1,-1); inner:SetPoint("BOTTOMRIGHT",-1,1)
+    P.SetPaletteFill(inner,C.hover)
+    frame.caption=P.Label(frame,"","meta",C.body)
+    frame.caption:SetPoint("CENTER"); frame.caption:SetWordWrap(false)
+    return frame
+end
+
+-- add(section) runs for a button press; the pane decides whether the entry may still be added.
+function D.Create(pane,add)
+    local panel=CreateFrame("Frame",nil,pane)
+    P.Paint(panel,C.raised)
+    local paneEdge=P.PaneEdge(panel,"LEFT")
+    local prompt=label(panel,"Select a player to see details","body",C.muted)
+    prompt:SetWordWrap(true); prompt:SetJustifyV("TOP")
+    prompt:SetPoint("TOPLEFT",25,-23)
+    local view=CreateFrame("ScrollFrame",nil,panel)
+    local content=CreateFrame("Frame",nil,view)
+    view:SetScrollChild(content)
+    view:SetScript("OnMouseWheel",function(self,delta)
+        self:SetVerticalScroll(math.max(0,math.min(self:GetVerticalScrollRange(),self:GetVerticalScroll()-delta*32)))
+    end)
+    local name=label(content,"","record",C.text)
+    local meta=label(content,"","body",C.body)
+    local lines={}
+    local friendButton=P.Button(panel,L("Add friend"),96,34,function(button)
+        if button:IsVisible() then add("friend") end
+    end)
+    P.RoundButton(friendButton,true)
+    local listButton=P.Button(panel,L("Add to Blacklist"),96,34,function(button)
+        if button:IsVisible() then add("blacklist") end
+    end)
+    P.RoundButton(listButton)
+    local chip=D.chip(panel,84)
+    local docked,entry,bound
+
+    local function place(field,y,w)
+        field:ClearAllPoints(); field:SetPoint("TOPLEFT",0,-y)
+        field:SetWidth(w); field:SetWordWrap(true); field:SetNonSpaceWrap(true)
+        field:SetJustifyV("TOP")
+        field:SetHeight(0) -- a pinned height would clip the measure of a reused field
+        local h=math.max(1,math.ceil(field:GetStringHeight()))
+        field:SetHeight(h)
+        return y+h
+    end
+    -- Buttons side by side when both fit the card, else one above the other; returns the height they take.
+    local function placeActions(pad,w)
+        local together=not docked and friendButton:GetWidth()+buttonGap+listButton:GetWidth()<=w
+        friendButton:ClearAllPoints(); listButton:ClearAllPoints(); chip:ClearAllPoints()
+        local bottom=docked and 24 or 16
+        chip:SetPoint("BOTTOMLEFT",pad,bottom)
+        listButton:SetPoint("BOTTOMLEFT",pad,bottom)
+        if together then friendButton:SetPoint("BOTTOMLEFT",pad+listButton:GetWidth()+buttonGap,bottom)
+        else friendButton:SetPoint("BOTTOMLEFT",pad,bottom+34+buttonGap) end
+        if entry and entry.saved then return bottom+chipHeight+12 end
+        return bottom+(together and 34 or 68+buttonGap)+12
+    end
+    -- keep: the same player stays at the scroll position it had.
+    local function layout(keep)
+        local w=panel:GetWidth()
+        local pad,top=docked and 25 or 18,docked and 20 or 18
+        local reserve=placeActions(pad,w-2*pad)
+        view:ClearAllPoints(); view:SetPoint("TOPLEFT",pad,-top)
+        view:SetSize(w-2*pad,math.max(1,panel:GetHeight()-top-reserve))
+        prompt:SetWidth(w-50)
+        if not entry then return end
+        local cw=view:GetWidth()
+        local y=place(name,0,cw)+4
+        y=place(meta,y,cw)+12
+        for i,line in ipairs(lines) do
+            if line:IsShown() then y=place(line,y,cw)+4 end
+        end
+        content:SetSize(cw,math.max(view:GetHeight(),y))
+        local limit=math.max(0,content:GetHeight()-view:GetHeight())
+        view:SetVerticalScroll(keep and math.min(view:GetVerticalScroll(),limit) or 0)
+        view:EnableMouseWheel(limit>0)
+    end
+    -- docked: the full-height side pane with the Friends detail margins; otherwise the stacked card.
+    function panel:Arrange(x,y,w,h,dock)
+        docked=dock
+        self:ClearAllPoints(); self:SetPoint("TOPLEFT",x,-y); self:SetSize(w,h)
+        paneEdge:SetShown(docked)
+        layout(true)
+    end
+    function panel:SetPrompt(text) prompt:SetText(L(text)) end
+    -- e: key, name, class, color (r,g,b,a), meta (text), lines (texts), saved ("friend", "blacklist" or nil), canAdd.
+    function panel:Display(e)
+        local keep=e~=nil and bound==e.key
+        entry=e
+        bound=e and e.key
+        self:SetShown(e~=nil or docked==true)
+        prompt:SetShown(e==nil); view:SetShown(e~=nil)
+        friendButton:SetShown(e~=nil and not e.saved); listButton:SetShown(e~=nil and not e.saved)
+        chip:SetShown(e~=nil and e.saved~=nil)
+        if not e then return end
+        name:SetText(e.name); name:SetTextColor(unpack(e.color))
+        meta:SetText(e.meta)
+        for i,text in ipairs(e.lines) do
+            lines[i]=lines[i] or label(content,"","body",C.body)
+            lines[i]:SetText(text); lines[i]:Show()
+        end
+        for i=#e.lines+1,#lines do lines[i]:Hide() end
+        if e.saved then chip.caption:SetText(L(e.saved=="friend" and "Friend" or "Blacklist")) end
+        P.SetEnabled(friendButton,e.canAdd); P.SetEnabled(listButton,e.canAdd)
+        layout(keep)
+    end
+    panel:Hide()
+    return panel
+end

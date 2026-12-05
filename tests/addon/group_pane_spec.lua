@@ -1,0 +1,426 @@
+-- Simulated widgets only: the Group view of the Encounters page: list, tabs, search, paging, chips, detail, Clear list, the switch.
+local root=arg[1] or "."
+local W=dofile(root.."/tests/addon/group_pane_support.lua")(root)
+local T=W.T
+local check=T.check
+local M="Maelis Thornvale"
+
+local function seeded(viewport)
+    local c=W.world()
+    W.seed(c)
+    c.show(viewport)
+    return c
+end
+local function equal(list,want)
+    if #list~=#want then return false end
+    for i,text in ipairs(want) do if list[i]~=text then return false end end
+    return true
+end
+
+-- Lists: newest group first in each time tab, one band per group with its members under it; a raid starts folded.
+do
+    local c=seeded(1280)
+    check(equal(c.words(),{"Party · Deadmines · Grouped in Westfall | 12 min ago · 4 players",M,"Brakk Ironjaw","Sylra Duskwhisper","Tovin Marlowe"}),
+        "Last hour lists the party band, then its four members")
+    c.tab("Recent"):Click()
+    check(equal(c.words(),{"Raid · Molten Core · Grouped in Ironforge | 5 h ago · 8 players",
+        "Party · Stormwind City | 7 h ago · 1 player","Fenwick Aldertree"}),
+        "Recent lists the newer raid first and keeps it folded; a party of one shows its single member")
+    c.tab("Earlier"):Click()
+    check(equal(c.words(),{"Party · Zul'Farrak, Uldaman · Grouped in Stranglethorn Vale | 3 d ago · 2 players","Kaelen Brightforge","Rosalind Pike"}),
+        "Earlier lists the old party with the instances it played")
+    check(c.pane:IsShown() and not c.p.Shell.encounters:IsShown(),"the Group pane is the one shown")
+end
+
+-- Fold: a band click toggles its members; a raid opens on request and folds again; the page stays on the band.
+do
+    local c=seeded(1280)
+    c.tab("Recent"):Click()
+    local raid=c.band(1)
+    check(raid.entry.open==false and #c.slots()==3,"the raid band starts folded")
+    local shut=raid.glyph.texCoord[1]
+    c.press(raid)
+    check(c.band(1).entry.open and c.band(1).entry.group.kind=="raid" and #c.slots()==8,"a click opens the raid; the page holds the band and seven members")
+    check(c.band(1).glyph.texCoord[1]~=shut,"the open band draws the other chevron")
+    check(c.slot("Odrik Stonehelm") and not c.slot("Isolde Farrow"),"the eighth member waits on the next page")
+    c.press(c.band(1))
+    check(equal(c.words(),{"Raid · Molten Core · Grouped in Ironforge | 5 h ago · 8 players",
+        "Party · Stormwind City | 7 h ago · 1 player","Fenwick Aldertree"}),"a second click folds it again")
+    c.press(c.band(2))
+    check(equal(c.words(),{"Raid · Molten Core · Grouped in Ironforge | 5 h ago · 8 players",
+        "Party · Stormwind City | 7 h ago · 1 player"}),"a party folds too")
+    c.press(c.band(2))
+    check(c.slot("Fenwick Aldertree"),"and opens again")
+    -- A press that began on another entry does not fold this one.
+    c.s:fire(c.band(1),"OnMouseDown","LeftButton")
+    c.tab("Earlier"):Click()
+    c.tab("Recent"):Click()
+    c.band(1):Click()
+    check(c.band(1).entry.open==false,"a click without its own press does nothing")
+end
+
+-- A late joiner says where they joined; the others have no such line.
+do
+    local c=seeded(1280)
+    local late=c.slot("Sylra Duskwhisper")
+    check(late.late:IsShown() and late.late:GetText()=="joined in Deadmines","the late joiner reads where they joined")
+    check(not c.slot(M).late:IsShown() and c.slot(M).late:GetText()=="","a member from the start has no joined line")
+    check(select(3,late.name:GetPoint())==-5 and select(3,c.slot(M).name:GetPoint())==-11,"a name with a second line sits higher")
+end
+
+-- Search: it matches member names, keeps only the bands with a match and opens them.
+do
+    local c=seeded(1280)
+    local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    search:SetText("IRONJAW")
+    check(equal(c.words(),{"Party · Deadmines · Grouped in Westfall | 12 min ago · 4 players",M,"Brakk Ironjaw","Sylra Duskwhisper","Tovin Marlowe"}),
+        "a match keeps its whole band, case-folded")
+    c.tab("Recent"):Click()
+    local empty=assert(W.find(c.pane,function(f) return f.kind=="FontString" and f:IsVisible() and f:GetText()=="No matching players." end))
+    check(#c.slots()==0 and empty,"the other tabs lose their bands and say so")
+    search:SetText("odrik")
+    check(#c.slots()==8 and c.band(1).entry.open and c.band(1).entry.group.kind=="raid" and not c.band(2),
+        "a member of the folded raid opens it and drops the unmatched party")
+    local pager=assert(W.find(c.pane,function(f) return f.kind=="FontString" and f:IsVisible() and f:GetText()=="1 of 2" end))
+    check(pager,"the opened raid pages")
+    search:SetText("")
+    check(c.band(1).entry.open==false and #c.slots()==3,"clearing the search folds the raid back")
+    c.tab("Last hour"):Click()
+    search:SetText("zzz")
+    check(#c.slots()==0,"no match, no band")
+    c.s:fire(search,"OnEscapePressed")
+    check(search:GetText()=="" and #c.slots()==5,"Escape clears the search")
+end
+
+-- Paging: the narrow pane holds three lines; a band continues on the next page without its band row.
+do
+    local c=seeded()
+    check(c.pane:IsVisible() and #c.slots()==3,"the 480 px pane holds three lines")
+    local label=assert(W.find(c.pane,function(f) return f.kind=="FontString" and f:IsVisible() and f:GetText()=="1 of 2" end))
+    check(label,"two pages for five lines")
+    check(equal(c.words(),{"Party · Deadmines · Grouped in Westfall | 12 min ago · 4 players",M,"Brakk Ironjaw"}),"page one starts with the band")
+    c.button("Next"):Click()
+    check(equal(c.words(),{"Sylra Duskwhisper","Tovin Marlowe"}),"page two continues with the other members")
+    c.s:routePointer({c.pane},"OnMouseWheel",1)
+    check(#c.slots()==3 and c.slot(M),"the wheel pages back")
+    c.s:routePointer({c.pane},"OnMouseWheel",-1)
+    check(c.slot("Tovin Marlowe") and not c.slot(M),"and forward")
+    c.button("Previous"):Click()
+    c.tab("Recent"):Click()
+    check(#c.slots()==3 and c.slot("Fenwick Aldertree"),"a tab opens on its first page")
+end
+
+-- Time tabs bucket on the group's end time; the minute turn moves a group on; no clock puts every group under Ended.
+do
+    local c=seeded(1280)
+    check(c.tab("Last hour").selected and not c.tab("Recent").selected,"the first tab shows first")
+    c.store.groups=(function(real)
+        return function(...) c.reads=(c.reads or 0)+1; return real(...) end
+    end)(c.store.groups)
+    c.s:fire(c.pane,"OnUpdate",1)
+    check((c.reads or 0)==0,"a second inside the same minute rebuilds nothing")
+    c.now=c.now+3600
+    c.s:fire(c.pane,"OnUpdate",1)
+    check(c.reads==1 and #c.slots()==0,"an hour on, the group left the first tab")
+    c.tab("Recent"):Click()
+    check(c.band(1).entry.group.id==c.g1,"it moved to Recent, newest first")
+    local last,real=c.tab("Earlier"),c.e.GetServerTime
+    c.e.GetServerTime=function() return nil end
+    c.pane:Refresh()
+    last:Click()
+    check(last.label:GetText()=="Ended" and c.band(1) and c.band(1).entry.group.id==c.g1,
+        "without a clock every group sits under Ended")
+    c.e.GetServerTime=real
+    c.pane:Refresh()
+    check(last.label:GetText()=="Earlier","the clock brings the tab name back")
+end
+
+-- Saved players show a fixed-width chip instead of the add buttons.
+do
+    local c=seeded(1280)
+    local friend,listed,plain=c.slot("Tovin Marlowe"),c.slot("Sylra Duskwhisper"),c.slot(M)
+    check(friend.chip:IsShown() and friend.chip.caption:GetText()=="Friend" and not friend.addFriend:IsShown() and not friend.addList:IsShown(),
+        "a Friend shows the Friend chip and no buttons")
+    check(listed.chip:IsShown() and listed.chip.caption:GetText()=="Blacklist" and not listed.addFriend:IsShown(),
+        "a Blacklisted player shows the Blacklist chip")
+    check(friend.chip:GetWidth()==listed.chip:GetWidth() and friend.chip:GetWidth()==84,"both chips share one width")
+    check(not plain.chip:IsShown() and plain.addFriend:IsShown() and plain.addList:IsShown(),"a stranger shows the two buttons")
+    check(plain.addFriend:GetWidth()==28 and plain.addFriend:GetHeight()==28 and plain.addList:GetWidth()==28,"the buttons are 28 px targets")
+    check(plain.addFriend.icon.texCoord[1]==(0*32+4)/128 and plain.addList.icon.texCoord[1]==(1*32+4)/128,
+        "they draw the Friends and Blacklist glyphs")
+    c.s:fire(plain.addFriend,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText()=="Add friend","the first button is named")
+    c.s:fire(plain.addFriend,"OnLeave")
+    c.s:fire(plain.addList,"OnEnter")
+    check(c.e.GameTooltip:GetText()=="Add to Blacklist","the second button is named")
+    c.s:fire(plain.addList,"OnLeave")
+    -- A saved player shows the chip as soon as the book changes, without a reopen.
+    c.s:add("Brakk Ironjaw",W.guid(2),nil,"friend")
+    c.p.Signals.emit("bookChanged")
+    check(c.slot("Brakk Ironjaw").chip:IsShown() and c.slot("Brakk Ironjaw").chip.caption:GetText()=="Friend"
+        and not c.slot("Brakk Ironjaw").addFriend:IsShown(),"a book change repaints the chips while shown")
+end
+
+-- Detail: name, "Class · Level · Faction", grouped in, group, and one played line per instance, newest first.
+do
+    local c=seeded(1280)
+    local facts=c.facts()
+    check(c.has(facts,"Select a player to see details"),"nothing selected, the detail says so")
+    c.press(c.slot(M))
+    facts=c.facts()
+    check(facts[1]==M and facts[2]=="Priest  ·  Level 60  ·  Alliance" and facts[3]=="Grouped in: Westfall · 12 min ago"
+        and facts[4]=="Group: Party · 4 players" and facts[5]=="Played in: Deadmines",
+        "the detail reads the player's facts: "..table.concat(facts," | "))
+    check(c.slot(M).selected and c.slot(M).leadingEdge:IsShown() and not c.slot("Brakk Ironjaw").selected,"the selected row is marked")
+    local detail=c.detail()
+    local buttons={}
+    for _,child in ipairs(detail.children) do if child.kind=="Button" and child:IsVisible() then buttons[#buttons+1]=child.label:GetText() end end
+    check(equal(buttons,{"Add friend","Add to Blacklist"}),"an unsaved player offers the two buttons")
+    c.press(c.slot("Sylra Duskwhisper"))
+    facts=c.facts()
+    check(c.has(facts,"Grouped in: Deadmines · 12 min ago") and c.has(facts,"Blacklist"),"a late joiner is grouped where they joined; a saved player shows the chip")
+    buttons={}
+    for _,child in ipairs(detail.children) do if child.kind=="Button" and child:IsVisible() then buttons[#buttons+1]=child.label:GetText() end end
+    check(#buttons==0,"and no buttons")
+    c.tab("Earlier"):Click()
+    c.press(c.slot("Rosalind Pike"))
+    facts=c.facts()
+    check(facts[2]=="Shaman  ·  Level 45  ·  Alliance" and facts[5]=="Played in: Uldaman" and facts[6]=="Played in: Zul'Farrak",
+        "several instances list newest first: "..table.concat(facts," | "))
+    -- A member whose player row is gone still shows from the group entry.
+    c.store.player=function() return nil end
+    c.pane:Refresh()
+    facts=c.facts()
+    check(facts[1]=="Rosalind Pike" and facts[2]=="Shaman" and facts[3]=="Grouped in: Stranglethorn Vale · 3 d ago",
+        "a missing player row falls back to the group entry: "..table.concat(facts," | "))
+end
+
+-- A press that began on a row the list has since moved does not select the row now under it.
+do
+    local c=seeded(1280)
+    c.tab("Recent"):Click()
+    local slot=c.slot("Fenwick Aldertree")
+    c.s:fire(slot,"OnMouseDown","LeftButton")
+    c.press(c.band(1))
+    check(slot.entry.member and slot.entry.member.name~="Fenwick Aldertree","the unfolded raid took over the slot")
+    slot:Click()
+    check(c.pane:Selected()==nil and c.has(c.facts(),"Select a player to see details"),"a stale press selects nothing")
+    c.s:fire(slot,"OnMouseDown","LeftButton")
+    slot:Click()
+    check(c.pane:Selected()==slot.entry,"a fresh press selects")
+end
+
+-- A dialog over the page blocks the list; a selection the search hides is gone when the search clears; the pane opens on a filled tab.
+do
+    local c=seeded(1280)
+    local S=c.p.Shell
+    local slot=c.slot(M)
+    S.scrim:Show()
+    c.press(slot)
+    check(c.pane:Selected()==nil,"a click under the scrim selects nothing")
+    S.scrim:Hide()
+    c.press(slot)
+    check(c.pane:Selected()~=nil,"and works again without it")
+    local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    search:SetText("odrik")
+    search:SetText("")
+    check(c.pane:Selected()==nil and not c.slot(M).selected,"a selection hidden by the search does not come back")
+    c.press(c.slot(M))
+    c.now=c.now+3600
+    c.s:fire(c.pane,"OnUpdate",1)
+    check(c.pane:Selected()==nil and c.has(c.facts(),"No matching players.")==false,"a group that moved to another tab drops its selection")
+    c.now=c.now-3600
+    c.pane:Refresh()
+    check(c.pane:Selected()==nil and not c.slot(M).selected,"and does not get it back")
+    local old=W.world()
+    old.group{kind="party",place="Westfall",ago=3*86400,members={W.member(M,1,"PRIEST")}}
+    old.show(1280)
+    check(old.tab("Earlier").selected and #old.slots()==2,"with only an old group the pane opens on Earlier")
+end
+
+-- Clear list asks first; confirming drops groups and strangers but keeps a Friend's row.
+do
+    local c=seeded(1280)
+    local clear=assert(c.button("Clear list"))
+    check(clear:IsEnabled(),"Clear list is available with groups listed")
+    clear:Click()
+    local dialog=assert(c.e.WhowhoGroupClearDialog)
+    check(dialog:IsShown() and c.p.Shell.scrim:IsShown() and #c.store.groups(3)==4 and c.store.player(3,W.guid(1)),
+        "the click only asks; nothing is cleared yet")
+    local texts={}
+    for _,child in ipairs(dialog.children) do if child.kind=="FontString" then texts[#texts+1]=child:GetText() end end
+    check(c.has(texts,"Clear the Group list?") and c.has(texts,"All groups and players are removed. Your Friends’ rows stay."),
+        "the dialog names the action and says Friends' rows stay")
+    local cancel=assert(W.find(dialog,function(f) return f.kind=="Button" and f.label:GetText()=="Cancel" end))
+    cancel:Click()
+    check(not dialog:IsShown() and not c.p.Shell.scrim:IsShown() and #c.store.groups(3)==4,"Cancel closes it and keeps everything")
+    clear:Click()
+    c.p.Shell.scrim:Show()
+    c.s:fire(c.p.Shell.scrim,"OnMouseDown")
+    check(not dialog:IsShown() and #c.store.groups(3)==4,"a click outside closes it too")
+    clear:Click()
+    local confirm=assert(W.find(dialog,function(f) return f.kind=="Button" and f.label:GetText()=="Clear list" end))
+    confirm:Click()
+    check(not dialog:IsShown() and #c.store.groups(3)==0 and c.store.player(3,W.guid(1))==nil and c.store.player(3,W.guid(4)),
+        "confirming empties the groups and the strangers; the Friend's row stays")
+    check(#c.slots()==0 and not clear:IsEnabled(),"the list is empty and Clear list is off")
+    local empty=assert(W.find(c.pane,function(f) return f.kind=="FontString" and f:IsVisible() and f:GetText()=="Players you group with appear here." end))
+    check(empty,"the empty state says where players appear")
+    check(c.has(c.facts(),"Select a player to see details")==false and c.has(c.facts(),"Players you group with appear here."),
+        "the detail pane carries the empty state too")
+end
+
+-- A confirmation that waited through a change of store is dropped, not applied to the new one.
+do
+    local c=seeded(1280)
+    c.button("Clear list"):Click()
+    local dialog=c.e.WhowhoGroupClearDialog
+    local confirm=assert(W.find(dialog,function(f) return f.kind=="Button" and f.label:GetText()=="Clear list" end))
+    c.s:fire(c.p.Shell.window,"OnHide")
+    check(not dialog:IsShown(),"hiding the window closes the confirmation")
+    c.p.Shell.window:Show()
+    c.button("Clear list"):Click()
+    -- A reload of the saved data replaces the store while the question is open.
+    local _,newer=c.p.GroupStore.open({version=1,regions={}},{})
+    assert(newer.beginGroup(3,{kind="party",place="Westfall"},c.now))
+    confirm:Click()
+    check(not dialog:IsShown() and #newer.groups(3)==1 and #c.store.groups(3)==4,"a confirmation for another store clears neither")
+
+end
+
+-- No groups at all: the empty state, nothing selectable, Clear list off.
+do
+    local c=W.world()
+    c.show(1280)
+    local empty=assert(W.find(c.pane,function(f) return f.kind=="FontString" and f:IsVisible() and f:GetText()=="Players you group with appear here." end))
+    check(empty and #c.slots()==0 and not c.button("Clear list"):IsEnabled(),"a fresh install shows the empty state")
+    c.group{kind="party",place="Westfall",ago=60,members={W.member(M,1,"PRIEST")}}
+    c.p.Signals.emit("groupsChanged")
+    check(#c.slots()==2 and not empty:IsShown() and c.button("Clear list"):IsEnabled(),"a new group repaints the shown pane")
+    c.p.Shell.SetEncountersView("blacklist")
+    c.group{kind="party",place="Duskwood",ago=30,members={W.member("Brakk Ironjaw",2,"WARRIOR")}}
+    local reads=0
+    local real=c.store.groups
+    c.store.groups=function(...) reads=reads+1; return real(...) end
+    c.p.Signals.emit("groupsChanged")
+    c.p.Signals.emit("bookChanged")
+    check(reads==0,"a hidden pane is not repainted")
+    c.p.Shell.SetEncountersView("group")
+    check(reads==1 and #c.slots()==4,"it catches up when shown")
+end
+
+-- The switch: one row under the title; it shows one pane or the other; a banner click lands on Blacklist.
+for _,french in ipairs({false,true}) do
+    local c=W.world()
+    if french then
+        c.e.GetLocale=function() return "frFR" end
+        c.p.InitLanguage()
+    end
+    local S=c.p.Shell
+    c.p.Toggle()
+    S.SetSection("encounters")
+    local tag=french and "FR" or "EN"
+    local switch=S.viewSwitch
+    local names={french and "Liste noire" or "Blacklist",french and "Groupe" or "Group"}
+    check(S.encountersView=="blacklist" and S.encounters:IsShown() and not S.groups:IsShown() and switch:IsShown(),
+        tag.." the page opens on Blacklist")
+    local buttons={}
+    for _,child in ipairs(switch.children) do if child.kind=="Button" then buttons[#buttons+1]=child end end
+    check(#buttons==2 and buttons[1].label:GetText()==names[1] and buttons[2].label:GetText()==names[2],tag.." the switch reads "..names[1].." and "..names[2])
+    buttons[2]:Click()
+    check(S.encountersView=="group" and S.groups:IsShown() and not S.encounters:IsShown(),tag.." Group shows the Group pane only")
+    buttons[1]:Click()
+    check(S.encountersView=="blacklist" and S.encounters:IsShown() and not S.groups:IsShown(),tag.." Blacklist brings the encounters back")
+    local x,y=select(4,switch:GetPoint()),select(5,switch:GetPoint())
+    local searchY=-select(3,assert(W.find(S.encounters,function(f) return f.kind=="EditBox" end)):GetPoint())
+    local groupSearchY=-select(3,assert(W.find(S.groups,function(f) return f.kind=="EditBox" end)):GetPoint())
+    check(x==24 and -y==76 and -y>=66 and -y+switch:GetHeight()<=searchY and searchY==groupSearchY,
+        tag.." the switch sits on its own row between the title band and the search of both panes")
+    check(switch:GetWidth()<=S.encounters:GetWidth()-48,tag.." the switch fits the narrow pane")
+    buttons[1]:Click()
+    S.scrim:Show()
+    buttons[2]:Click()
+    check(S.encountersView=="blacklist",tag.." a dialog open over the page blocks the switch")
+    S.scrim:Hide()
+    buttons[2]:Click()
+    check(S.encountersView=="group",tag.." and the switch works again once it closes")
+    S.SetEncountersView("blacklist")
+    S.SetSection("friend")
+    check(not switch:IsShown() and not S.encounters:IsShown() and not S.groups:IsShown(),tag.." other pages hide the switch and both panes")
+    S.SetEncountersView("group")
+    check(not S.groups:IsShown(),tag.." choosing a view elsewhere shows nothing")
+    S.SetSection("encounters")
+    check(S.groups:IsShown() and not S.encounters:IsShown(),tag.." the choice lasts for the session")
+end
+
+-- A Blacklist banner always opens the encounter, whatever the page showed before.
+do
+    local c=W.world()
+    local person=c.s:add("Aria Stone","ga1")
+    local id=c.record(person,100)
+    c.show(1280)
+    local S=c.p.Shell
+    check(S.encountersView=="group" and S.groups:IsShown(),"the Group view was on")
+    local _,_,byId=c.ledger.groups(3,c.now)
+    S.OpenEncounter({id=id,key=byId[id].episodeKeys[id]},function() return true end)
+    check(S.encountersView=="blacklist" and S.encounters:IsShown() and not S.groups:IsShown() and S.section=="encounters",
+        "OpenEncounter forces Blacklist and lands on the encounter pane")
+    S.OpenEncounter({id=id,key=byId[id].episodeKeys[id]},function() return false end)
+    S.SetEncountersView("group")
+    S.OpenEncounter({id=id,key=byId[id].episodeKeys[id]},function() return false end)
+    check(S.encountersView=="group","a refused banner leaves the view alone")
+end
+
+-- Narrow window (the 480 px minimum) and French: nothing overlaps, everything stays inside the pane.
+for _,french in ipairs({false,true}) do
+    local c=W.world()
+    W.seed(c)
+    if french then
+        c.e.GetLocale=function() return "frFR" end
+        c.p.InitLanguage()
+    end
+    c.show()
+    local tag=(french and "FR" or "EN").." narrow"
+    local S=c.p.Shell
+    check(S.layoutMode=="compact" and c.pane:GetWidth()==380,tag.." the pane is the 380 px compact one")
+    local L=c.p.L
+    T.checkTabs(c.p,c.pane,{L("Last hour"),L("Recent"),L("Earlier")},1)
+    local width=c.pane:GetWidth()-48
+    for _,slot in ipairs(c.slots()) do
+        check(slot:GetWidth()==width and slot:GetHeight()==44,tag.." each line is as wide as the list")
+        if slot.entry.member then
+            local right=select(2,slot.name:GetPoint())+slot.name:GetWidth()
+            local friendLeft=slot:GetWidth()+select(2,slot.addFriend:GetPoint())-slot.addFriend:GetWidth()
+            local listLeft=slot:GetWidth()+select(2,slot.addList:GetPoint())-slot.addList:GetWidth()
+            local chipLeft=slot:GetWidth()+select(2,slot.chip:GetPoint())-slot.chip:GetWidth()
+            check(right<=friendLeft and right<=chipLeft and friendLeft+slot.addFriend:GetWidth()<=listLeft
+                and listLeft+slot.addList:GetWidth()<=slot:GetWidth()-12,tag.." the name, the buttons and the chip do not overlap")
+            check(slot.chip.caption:GetUnboundedStringWidth()<=slot.chip:GetWidth()-8,tag.." the chip text fits its chip")
+        else
+            local band=slot.band
+            check(band.count:GetUnboundedStringWidth()+8+12+14<=slot:GetWidth()-12,tag.." the band count fits beside the fold chevron")
+        end
+    end
+    local clear=c.button(L("Clear list"))
+    local clearLeft=24+width-clear:GetWidth()
+    check(clearLeft>=24+24+72+24,tag.." Clear list keeps clear of the pager")
+    c.press(c.slot(M) or c.slots()[2])
+    local card=c.detail()
+    local cardHeight=card:GetHeight()
+    check(card:IsVisible() and card:GetWidth()==width and cardHeight==222,tag.." the stacked card is as wide as the list and 222 px high")
+    local function rect(button)
+        local _,x,y=button:GetPoint()
+        return {x,y,x+button:GetWidth(),y+button:GetHeight()}
+    end
+    local buttons={}
+    for _,child in ipairs(card.children) do if child.kind=="Button" and child:IsVisible() then buttons[#buttons+1]=child end end
+    check(#buttons==2,tag.." the card offers both buttons")
+    local a,b=rect(buttons[1]),rect(buttons[2])
+    check(a[1]>=0 and a[3]<=width and b[1]>=0 and b[3]<=width and (a[3]<=b[1] or b[3]<=a[1] or a[4]<=b[2] or b[4]<=a[2]),
+        tag.." the buttons stay inside the card and clear of each other")
+    local view=assert(W.find(card,function(f) return f.kind=="ScrollFrame" end))
+    local top=math.max(a[4],b[4])
+    check(-select(3,view:GetPoint())+view:GetHeight()<=cardHeight-top and view:GetHeight()>=1,tag.." the text area ends above the buttons")
+end
+
+print(string.format("RESULT group-pane %d passed",T.count()))

@@ -11,8 +11,10 @@ local inset=24
 local cellInset,cellRight=22,12
 local pagerHeight,footerGap=P.PagerHeight,8
 local seenWidth,countWidth,factionWidth,columnGap=96,44,72,12
--- Same rhythm as the Friends header: search 14 under the band, tab row 38 below it, list 32 under the tab rule.
-local searchTop,tabTop,tabHeight,listGap=80,118,28,32
+-- Same rhythm as the Friends header: search 14 under the band, tab row 38 below it, list 32 under the tab rule;
+-- the Blacklist / Group switch row sits between the band and the search.
+local switchRow=P.LayoutMetrics.switchRow
+local searchTop,tabTop,tabHeight,listGap=80+switchRow,118+switchRow,28,32
 
 local D=P.EncounterDetail
 local label,clipped=D.label,D.clipped

@@ -320,8 +320,8 @@ do
     pane:SetSize(1040,608); pane:Arrange(1040)
     local prev=c.button(c.p.L("Previous"))
     check(prev:GetHeight()==24,"pager buttons are 24 px high")
-    -- 608 - 16 - 24 - 8 - 178 = 382 px of rows, 50 px each.
-    check(#c.rows()==7,"encounter page holds 7 rows above the 24 px pager, got "..#c.rows())
+    -- 608 - 16 - 24 - 8 - 212 (178 plus the 34 px switch row) = 348 px of rows, 50 px each.
+    check(#c.rows()==6,"encounter page holds 6 rows above the 24 px pager, got "..#c.rows())
 end
 
 -- The selected filter tab label is copperHover.
