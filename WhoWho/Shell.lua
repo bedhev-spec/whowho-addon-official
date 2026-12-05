@@ -289,11 +289,13 @@ function S.Refresh(resetSelectionScroll)
     if S.editor then S.editor.RefreshNameColor() end
     if S.section=="settings" then S.settings:RefreshSummary() end
 end
+local defaultFooter -- the footer line when no notice replaces it
 -- The Encounters page shows one of its two panes under one switch; a hidden pane keeps its state.
 function S.PaintEncounters()
     local page,group=S.section=="encounters",S.encountersView=="group"
     S.encounters:SetShown(page and not group); S.groups:SetShown(page and group)
     S.viewSwitch:SetShown(page); S.viewSwitch:Paint(S.encountersView)
+    if S.footer and S.footer:GetText()==defaultFooter then S.ResetFooter() end -- a notice on screen stays
 end
 function S.SetEncountersView(view)
     S.encountersView=view=="group" and "group" or "blacklist"
@@ -373,8 +375,12 @@ local function openEncounterBlacklist(row,ownsSelection)
     S.Select(record)
 end
 local guildShareNotice
+-- The Group view explains what it records; every other page keeps the manual-checks line.
 function S.ResetFooter()
-    S.footer:SetText(L(P.manual.error or "Manual checks use target, group, guild and Recent Allies."))
+    local group=S.section=="encounters" and S.encountersView=="group"
+    defaultFooter=L(P.manual.error or group and "Players you group with are recorded here for 30 days. Battlegrounds are never recorded."
+        or "Manual checks use target, group, guild and Recent Allies.")
+    S.footer:SetText(defaultFooter)
     S.footer:SetTextColor(unpack(P.manual.error and C.warning or C.muted))
     guildShareNotice=nil
 end

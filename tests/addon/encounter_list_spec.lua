@@ -5,7 +5,7 @@ local T,world=S.T,S.world
 local check=T.check
 local day=86400
 -- The Blacklist / Group switch row pushes the search, tabs and list down by this much.
-local switchRow=34
+local switchRow=32
 local CR=string.char(10)
 
 local function resize(c,available)

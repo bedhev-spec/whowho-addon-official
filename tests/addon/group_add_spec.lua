@@ -152,6 +152,42 @@ do
     check(not S.editor.IsShown(),"the click needs its own press")
 end
 
+-- The recorded identity travels with the add: a Friend gets the GUID and class, a Blacklist entry the class; no stale level.
+do
+    local c=seeded()
+    local S=c.p.Shell
+    c.press(c.slot(M).addFriend)
+    S.editor.controls.formSave:Click()
+    local friend=assert(record(c,M),"the Friend is saved")
+    check(friend.lastKnown and friend.lastKnown.guid==W.guid(1) and friend.lastKnown.class.value=="PRIEST",
+        "the Friend carries the recorded GUID and class")
+    check(friend.lastKnown.level==nil,"and no level, which the group list recorded long ago")
+    back(c)
+    c.press(c.slot("Brakk Ironjaw").addList)
+    S.editor.controls.reasonOptions.other:Click()
+    S.editor.controls.formSave:Click()
+    local listed=assert(record(c,"Brakk Ironjaw"),"the Blacklist entry is saved")
+    check(listed.membership=="blacklist" and listed.lastKnown and listed.lastKnown.guid==W.guid(2)
+        and listed.lastKnown.class.value=="WARRIOR","the Blacklist entry carries the recorded GUID and class")
+end
+
+-- A member recorded without a class still saves, by name.
+do
+    local c=W.world()
+    c.group{kind="party",place="Westfall",ago=60,members={W.member("Wanda Nameless",30,nil,{level=false})}}
+    c.show(1280)
+    local S=c.p.Shell
+    c.press(c.slot("Wanda Nameless").addFriend)
+    check(S.editor.IsShown(),"a classless member still opens the editor")
+    S.editor.controls.formSave:Click()
+    local saved=record(c,"Wanda Nameless")
+    check(not S.editor.IsShown() and saved and saved.membership=="friend","and saves")
+    check(not (saved.lastKnown and saved.lastKnown.class),"with no class invented")
+    back(c)
+    c.press(c.slot("Wanda Nameless").addList)
+    check(S.editor.IsShown()==false,"a saved member opens no second editor")
+end
+
 -- The shell entry: the role fills the Friends editor only, and only a known role.
 do
     local c=W.world()

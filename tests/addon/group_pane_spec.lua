@@ -238,6 +238,83 @@ do
     check(old.tab("Earlier").selected and #old.slots()==2,"with only an old group the pane opens on Earlier")
 end
 
+-- Rows the pane cannot show are dropped: a group with no member, and a member with no name or no GUID.
+do
+    local c=seeded(1280)
+    local real=c.store.groups
+    c.store.groups=function(...)
+        local list={table.unpack(real(...))}
+        list[#list+1]={id=901,kind="party",place="Duskwood",played={},endAt=c.now-30,members={}}
+        list[#list+1]={id=902,kind="party",place="Redridge",played={},endAt=c.now-40,members={{guid=W.guid(77)},{name="No Guid"}}}
+        list[#list+1]={id=903,kind="party",place="Elwynn Forest",played={},endAt=c.now-50,members={{guid=W.guid(78)},
+            {guid=W.guid(79),name="Hale Valorn"}}}
+        return list
+    end
+    c.pane:Refresh()
+    local words=c.words()
+    check(#words==7 and words[1]:find("Party · Deadmines",1,true) and words[6]:find("Elwynn Forest",1,true)
+        and words[6]:find("1 player",1,true) and words[7]=="Hale Valorn",
+        "an empty group and a group of unusable members get no band; a nameless member is not counted: "..table.concat(words," | "))
+    local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    search:SetText("duskwood")
+    check(#c.slots()==0,"the search does not bring an empty group back")
+end
+
+-- A band click while a search is on changes nothing, and does not change how the band comes back when the search clears.
+do
+    local c=seeded(1280)
+    c.tab("Recent"):Click()
+    local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    search:SetText("fenwick")
+    check(c.band(1).entry.open and c.slot("Fenwick Aldertree"),"a match opens its band")
+    c.press(c.band(1))
+    check(c.band(1).entry.open and c.slot("Fenwick Aldertree"),"a band click during the search folds nothing")
+    search:SetText("")
+    check(c.slot("Fenwick Aldertree") and c.band(2).entry.open,"the party is still open when the search clears")
+    c.press(c.band(2))
+    check(c.band(2).entry.open==false and not c.slot("Fenwick Aldertree"),"and a click now folds it")
+end
+
+-- A dialog over the page also blocks paging and the tabs; each works again once it closes.
+do
+    local c=seeded()
+    local S=c.p.Shell
+    local function page() return W.find(c.pane,function(f) return f.kind=="FontString" and f:IsVisible() and f:GetText()=="1 of 2" end) end
+    S.scrim:Show()
+    c.s:routePointer({c.pane},"OnMouseWheel",-1)
+    check(page() and c.slot(M),"the wheel does not page under the scrim")
+    c.tab("Recent"):Click()
+    check(c.tab("Last hour").selected and not c.tab("Recent").selected and c.slot(M),"a tab click under the scrim changes nothing")
+    S.scrim:Hide()
+    c.s:routePointer({c.pane},"OnMouseWheel",-1)
+    check(not page() and c.slot("Tovin Marlowe"),"the wheel pages again without it")
+    c.tab("Recent"):Click()
+    check(c.tab("Recent").selected and not c.tab("Last hour").selected and c.slot("Fenwick Aldertree"),"and the tab opens")
+end
+
+-- Without an address book the add buttons are off, in the row and in the detail, and a press adds nothing; with it they work.
+do
+    local c=seeded(1280)
+    local S=c.p.Shell
+    local A=c.p.manual
+    local store=A.store
+    c.press(c.slot(M))
+    local function named(text)
+        return assert(W.find(c.detail(),function(f) return f.kind=="Button" and f:IsVisible() and f.label:GetText()==text end))
+    end
+    A.store=nil
+    c.pane:Refresh()
+    check(not named("Add friend"):IsEnabled() and not named("Add to Blacklist"):IsEnabled(),"the detail buttons are off without a book")
+    check(not c.slot(M).addFriend:IsEnabled() and not c.slot(M).addList:IsEnabled(),"and so are the row buttons")
+    named("Add friend"):Click()
+    check(not S.editor.IsShown(),"a press on a disabled detail button opens no editor")
+    A.store=store
+    c.pane:Refresh()
+    check(named("Add friend"):IsEnabled() and named("Add to Blacklist"):IsEnabled(),"the buttons come back with the book")
+    named("Add friend"):Click()
+    check(S.editor.IsShown() and S.editor.controls.formName:GetText()==M,"and the press opens the editor")
+end
+
 -- Clear list asks first; confirming drops groups and strangers but keeps a Friend's row.
 do
     local c=seeded(1280)
@@ -285,6 +362,15 @@ do
     assert(newer.beginGroup(3,{kind="party",place="Westfall"},c.now))
     confirm:Click()
     check(not dialog:IsShown() and #newer.groups(3)==1 and #c.store.groups(3)==4,"a confirmation for another store clears neither")
+    -- A change of region while it is open drops it too.
+    c.button("Clear list"):Click()
+    local active=c.p.GroupStore.active
+    local cleared,clearReal=0,active.clear
+    active.clear=function(...) cleared=cleared+1; return clearReal(...) end
+    c.p.manual.region=4
+    confirm:Click()
+    c.p.manual.region=3
+    check(not dialog:IsShown() and cleared==0 and #active.groups(3)==1,"a confirmation for another region clears nothing")
 
 end
 
@@ -327,10 +413,16 @@ for _,french in ipairs({false,true}) do
     local buttons={}
     for _,child in ipairs(switch.children) do if child.kind=="Button" then buttons[#buttons+1]=child end end
     check(#buttons==2 and buttons[1].label:GetText()==names[1] and buttons[2].label:GetText()==names[2],tag.." the switch reads "..names[1].." and "..names[2])
+    local manual,recorded=c.p.L("Manual checks use target, group, guild and Recent Allies."),
+        c.p.L("Players you group with are recorded here for 30 days. Battlegrounds are never recorded.")
+    check(S.footer:GetText()==manual,tag.." the Blacklist view keeps the usual footer")
     buttons[2]:Click()
     check(S.encountersView=="group" and S.groups:IsShown() and not S.encounters:IsShown(),tag.." Group shows the Group pane only")
+    check(S.footer:GetText()==recorded and (french or recorded:find("30 days",1,true))
+        and (not french or recorded:find("30 jours",1,true)),tag.." the Group view says what it records: "..S.footer:GetText())
     buttons[1]:Click()
     check(S.encountersView=="blacklist" and S.encounters:IsShown() and not S.groups:IsShown(),tag.." Blacklist brings the encounters back")
+    check(S.footer:GetText()==manual,tag.." and the usual footer")
     local x,y=select(4,switch:GetPoint()),select(5,switch:GetPoint())
     local searchY=-select(3,assert(W.find(S.encounters,function(f) return f.kind=="EditBox" end)):GetPoint())
     local groupSearchY=-select(3,assert(W.find(S.groups,function(f) return f.kind=="EditBox" end)):GetPoint())
@@ -344,13 +436,19 @@ for _,french in ipairs({false,true}) do
     S.scrim:Hide()
     buttons[2]:Click()
     check(S.encountersView=="group",tag.." and the switch works again once it closes")
+    check(S.footer:GetText()==recorded,tag.." the Group footer is on")
     S.SetEncountersView("blacklist")
     S.SetSection("friend")
+    check(S.footer:GetText()==manual,tag.." leaving the page restores the usual footer")
     check(not switch:IsShown() and not S.encounters:IsShown() and not S.groups:IsShown(),tag.." other pages hide the switch and both panes")
     S.SetEncountersView("group")
-    check(not S.groups:IsShown(),tag.." choosing a view elsewhere shows nothing")
+    check(not S.groups:IsShown() and S.footer:GetText()==manual,tag.." choosing a view elsewhere shows nothing")
     S.SetSection("encounters")
-    check(S.groups:IsShown() and not S.encounters:IsShown(),tag.." the choice lasts for the session")
+    check(S.groups:IsShown() and not S.encounters:IsShown() and S.footer:GetText()==recorded,tag.." the choice lasts for the session")
+    -- A notice on screen is not replaced by a view change.
+    S.footer:SetText("Saved")
+    S.SetEncountersView("blacklist")
+    check(S.footer:GetText()=="Saved",tag.." a notice outlives the switch")
 end
 
 -- A Blacklist banner always opens the encounter, whatever the page showed before.

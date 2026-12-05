@@ -82,7 +82,7 @@ function D.Create(pane,add)
         local cw=view:GetWidth()
         local y=place(name,0,cw)+4
         y=place(meta,y,cw)+12
-        for i,line in ipairs(lines) do
+        for _,line in ipairs(lines) do
             if line:IsShown() then y=place(line,y,cw)+4 end
         end
         content:SetSize(cw,math.max(view:GetHeight(),y))

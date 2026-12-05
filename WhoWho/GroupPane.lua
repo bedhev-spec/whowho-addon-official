@@ -13,7 +13,6 @@ local inset,tabHeight,listGap=24,28,6
 local searchTop,tabTop=80+LM.switchRow,118+LM.switchRow
 local slotHeight,indent,edgePad,actionSize,actionGap,chipWidth=44,30,12,28,8,84
 local pagerHeight,footerGap=P.PagerHeight,8
-local hour,day=3600,86400
 
 -- The Blacklist / Group switch under the Encounters title; pick(view) is the shell's. Paint(view) marks the current one.
 function P.CreateViewSwitch(parent,pick)
@@ -45,13 +44,6 @@ function P.CreateViewSwitch(parent,pick)
 end
 
 local function text(value) return type(value)=="string" and value~="" and P.DisplayText(value) or nil end
-
--- The tab of a group by its end time, as the encounter ledger sorts its rows; without a clock, Ended.
-local function tabOf(group,now)
-    if not now then return 3 end
-    local age=now-group.endAt
-    return age<hour and 1 or age<day and 2 or 3
-end
 
 -- The members that can be shown: a name and a GUID.
 local function membersOf(group)
@@ -95,7 +87,7 @@ local function build(groups,now,query,folded)
             if key and key:find(query,1,true) then hit=true; break end
         end
         if hit and #members>0 then
-            local list=lists[tabOf(group,now)]
+            local list=lists[M.tabAt(now,group.endAt)]
             local shut=folded[group.id]
             if shut==nil then shut=group.kind=="raid" end
             local open=query~="" or not shut
@@ -129,12 +121,16 @@ function P.CreateGroupPane(parent,blocked)
     local detail,clear,pager
 
     -- Add friend / Add to Blacklist go through the shell's add flow; a saved player is never added twice.
-    local function add(member,section)
-        local store,region=A.store,A.region
+    -- The recorded class and faction travel as menu-style evidence; no level, it goes stale.
+    local function add(line,section)
+        local member,store,region=line.member,A.store,A.region
         if not store or not region or savedAs(member) then pane:Refresh(); return end
         local s=P.GroupStore.active
         local row=s and s.player(region,member.guid)
-        P.Shell.OpenPlayerAdd(section,member.name,nil,function() return A.store==store and A.region==region end,
+        local evidence={region=region,name=member.name,guid=member.guid,source="Player menu",
+            at=row and row.lastAt or line.group.endAt,class=type(member.class)=="string" and member.class or nil,
+            faction=row and row.faction}
+        P.Shell.OpenPlayerAdd(section,member.name,evidence,function() return A.store==store and A.region==region end,
             row and row.role)
     end
 
@@ -185,7 +181,7 @@ function P.CreateGroupPane(parent,blocked)
 
     detail=D.Create(pane,function(section)
         local line=selectedKey and pane:Selected()
-        if line and not blocked() then add(line.member,section) end
+        if line and not blocked() then add(line,section) end
     end)
 
     -- The confirmation of Clear list, built on first use: it needs the shell's scrim.
@@ -281,7 +277,7 @@ function P.CreateGroupPane(parent,blocked)
         for _,item in ipairs({{"addFriend","friends","Add friend","friend"},{"addList","blacklist","Add to Blacklist","blacklist"}}) do
             local button=P.Button(slot,"",actionSize,actionSize,function(self)
                 local entry=pressed(self,slot)
-                if entry and entry.member then add(entry.member,item[4]) end
+                if entry and entry.member then add(entry,item[4]) end
             end,"action")
             P.ButtonIcon(button,item[2],16)
             P.Tooltip(button,L(item[3]))

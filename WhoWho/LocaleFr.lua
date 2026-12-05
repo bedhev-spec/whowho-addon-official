@@ -508,6 +508,7 @@ WhowhoPreview.localeFr = {
     ["Level %d"] = "Niveau %d",
     ["Add to Blacklist"] = "Ajouter à la liste noire",
     ["Clear list"] = "Vider la liste",
+    ["Players you group with are recorded here for 30 days. Battlegrounds are never recorded."] = "Les joueurs avec qui vous groupez sont enregistrés ici pendant 30 jours. Les champs de bataille ne sont jamais enregistrés.",
     ["Clear the Group list?"] = "Vider la liste Groupe ?",
     ["All groups and players are removed. Your Friends’ rows stay."] = "Tous les groupes et joueurs sont supprimés. Les lignes de vos amis restent.",
     ["New sections and achievements arrive with future updates."] = "De nouvelles sections et de nouveaux succès arriveront avec les prochaines mises à jour.",

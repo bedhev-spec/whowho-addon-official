@@ -305,11 +305,11 @@ do
     checkFits(1,nextPage)
     pane:SetSize(380,740)
     pane:Arrange(380)
-    -- The 34 px switch row above the search takes one row of 62 px from the stacked 740 px pane, and one of 50 px from the wide one.
+    -- The 32 px switch row above the search takes one row of 62 px from the stacked 740 px pane; the wide pane keeps its 7.
     checkFits(4,nextPage)
     pane:SetSize(1040,608)
     pane:Arrange(1040)
-    checkFits(6,nextPage)
+    checkFits(7,nextPage)
     first=rows()[1]
     first.zone.IsTruncated=function() return true end
     s:fire(first,"OnEnter")
