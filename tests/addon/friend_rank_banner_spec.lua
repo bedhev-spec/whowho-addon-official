@@ -322,4 +322,48 @@ do
     check(r.title()=="Sworn Ally" and #r.notices==2,"a later real rise still shows")
 end
 
+-- An aborted pass keeps the last Friend set: a Friend it never reached is not "new" on the next check, so its rank-up still shows.
+local function twoRisen()
+    local r=login()
+    r.friend("Ari North","Player-3-1"); r.friend("Bea North","Player-3-2")
+    r.points("Player-3-1","Ari North",1); r.points("Player-3-2","Bea North",1)
+    r.advance(HOLD+GAP+2)
+    -- Both reach 5 points with no signal between: one check sees both rises.
+    for i=2,5 do
+        for _,x in ipairs({{"Player-3-1","Ari North"},{"Player-3-2","Bea North"}}) do
+            assert(r.p.GroupStore.active.noteMember(3,{guid=x[1],name=x[2]},100,string.format("%04d-01-01",2000+i))~=nil)
+        end
+    end
+    return r
+end
+do
+    local r=twoRisen()
+    local AB=r.p.AchievementBanner
+    local real,calls=AB.notice,0
+    AB.notice=function(row) calls=calls+1; if calls==1 then error("boom",0) end return real(row) end
+    local n0=#r.notices
+    check(not pcall(r.p.FriendRankUi.check) and calls==1,"fixture: the first banner throws and aborts the pass")
+    AB.notice=real
+    r.p.FriendRankUi.check()
+    check(#r.notices-n0==1 and r.notices[#r.notices].title=="Friend","the Friend the pass never reached still gets its banner")
+    check(r.row("Player-3-1").announced==2 and r.row("Player-3-2").announced==2,"both rows are marked")
+    r.p.FriendRankUi.check()
+    check(#r.notices-n0==1,"a further check adds nothing")
+end
+do
+    local r=twoRisen()
+    local store=r.p.GroupStore.active
+    local real,first,thrown=store.player,nil,false
+    store.player=function(region,guid)
+        first=first or guid
+        if guid==first and not thrown then thrown=true; error("read",0) end
+        return real(region,guid)
+    end
+    local n0=#r.notices
+    check(not pcall(r.p.FriendRankUi.check) and thrown,"fixture: a read throws and aborts the pass")
+    store.player=real
+    r.p.FriendRankUi.check()
+    check(#r.notices-n0==2 and r.row("Player-3-1").announced==2 and r.row("Player-3-2").announced==2,"both Friends get a banner once the read recovers")
+end
+
 print(string.format("RESULT friend-rank-banner %d passed",count))

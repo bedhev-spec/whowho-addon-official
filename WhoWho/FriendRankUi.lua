@@ -50,12 +50,13 @@ end
 -- the first sighting and a rank reached on the Blacklist are only recorded.
 -- Marked at queueing: a reload before the banner shows loses it, and never repeats it.
 -- A Friend new since the last check (re-added, or moved from the Blacklist) is only recorded: its points were earned while not a Friend.
+-- At boot a saved announced rank below the current one still queues one banner (the first check has no earlier Friend set, so nobody is "new").
+-- The Friend set is kept only once the pass completes: an aborted pass leaves the last one.
 local friends
 function V.check()
     local store,region=P.GroupStore.active,P.manual.region
     if not store or not region then return end
     local seen,before={},friends
-    friends=seen
     for _,record in ipairs(P.manual.records) do
         local info=V.info(record,true)
         local fresh=false
@@ -69,4 +70,5 @@ function V.check()
             P.AchievementBanner.notice({caption=P.L("Friendship"),title=name,line=P.L("%s is now %s",record.fullName,name),texture=V.badge(info.rank)})
         end
     end
+    friends=seen
 end
