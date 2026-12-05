@@ -30,6 +30,7 @@ end
 local function build()
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetFrameStrata("TOOLTIP")
+    frame:SetClampedToScreen(true)
     local fill = frame:CreateTexture(nil, "BACKGROUND")
     fill:SetAllPoints(frame)
     P.SetPaletteFill(fill, C.panel)

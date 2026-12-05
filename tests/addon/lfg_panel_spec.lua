@@ -72,6 +72,7 @@ check(lines(s,w)=="Leader · Guild Person: Scam / trade fraud, Spam / advertisin
     "leader first, then members in listing order; Guild and Personal; reasons as their labels; a Friend and an unknown name get no line")
 local frame,label=ours(s,w.panel)
 check(frame.parent==e.UIParent and frame.strata=="TOOLTIP","our frame is ours: on the UI parent, tooltip strata")
+check(frame.SetClampedToScreenArgs and frame.SetClampedToScreenArgs[1]==true,"our frame stays on screen")
 check(frame.points[1][1]=="TOPLEFT" and frame.points[1][3]=="BOTTOMLEFT" and #frame.points==1,"anchored under Blizzard's panel, one point")
 check(frame.mouseEnabled~=true and not frame.scripts.OnEnter,"our frame takes no mouse: Blizzard's panel keeps its hover")
 
@@ -150,6 +151,8 @@ do
     local reported={}
     s.errorHandler=function(err) reported[#reported+1]=err end
     local read=p.LfgRead.listing
+    w.hover(1)
+    check(lines(s,w)~=nil,"setup: our frame shows before the failing hover")
     p.LfgRead.listing=function() error("boom",0) end
     check(pcall(e[TIP],w.panel,1),"a failing read does not raise into Blizzard's update")
     check(#reported==1 and tostring(reported[1]):find("boom",1,true),"the failure reaches the error handler")
@@ -158,11 +161,56 @@ do
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
     w.hover(1)
     check(lines(s,w)~=nil,"the next hover works again")
+    -- During the guard's back-off a skipped hover still hides our frame.
+    p.Signals.setClock(function() return 2000 end)
+    s.errorHandler=function() end
+    p.LfgRead.listing=function() error("boom",0) end
+    e[TIP](w.panel,1); e[TIP](w.panel,1)
+    p.LfgRead.listing=read
+    ours(s,w.panel):Show()
+    w.hover(1)
+    check(lines(s,w)==nil,"a hover skipped by the back-off hides our frame")
+    p.Signals.setClock(nil)
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    w.hover(1)
+    check(lines(s,w)~=nil,"and the next hover after the wait shows it again")
 end
 
 -- A secret panel is left alone.
 local nodes=#s.nodes
 check(pcall(e[TIP],s.secret,1) and #s.nodes==nodes,"a hidden panel does not raise and builds nothing")
+do
+    local flagged=e.CreateFrame("Frame")
+    local before=#s.nodes
+    local issecrettable=e.issecrettable
+    e.issecrettable=function(value) return value==flagged end
+    local ok=pcall(e[TIP],flagged,1)
+    e.issecrettable=issecrettable
+    check(ok and #s.nodes==before and ours(s,flagged)==nil,"a table the client flags secret builds nothing and does not raise")
+    w.hover(1)
+    check(lines(s,w)~=nil,"and the next normal hover works")
+end
+
+-- A panel we cannot hook gets no frame for that hover, and nothing raises.
+do
+    local reported={}
+    s.errorHandler=function(err) reported[#reported+1]=err end
+    local stuck=e.CreateFrame("Frame")
+    stuck.HookScript=function() error("no hook",0) end
+    check(pcall(e[TIP],stuck,1),"a failing HookScript does not raise into Blizzard's update")
+    check(#reported==0 and ours(s,stuck)==nil,"and builds nothing, reports nothing")
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+end
+
+-- A match without reasons is a line without the ": ..." tail.
+do
+    local lookups=p.LfgHighlight.lookups
+    p.LfgHighlight.lookups=function() return {personal=function(name) if name=="Nora Quill" then return {} end end} end
+    L.listing(s,20,"Nora Quill",{})
+    w.hover(20)
+    p.LfgHighlight.lookups=lookups
+    check(lines(s,w)=="Leader · Nora Quill","a match with no reasons has no \": \" tail")
+end
 
 -- Without Blizzard's hover function only the panel is off: the row highlight still hooks.
 do
