@@ -11,7 +11,7 @@ local function session(locale)
     local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
     e.GetLocale=function() return locale end
     s:event("ADDON_LOADED","WhoWho")
-    return p.FriendRank
+    return p.FriendRank,p
 end
 
 local R=session("enUS")
@@ -34,13 +34,15 @@ end
 check(select(3,R.rank(100000))==nil,"no next threshold at rank 5")
 check(select(2,R.rank(nil))==0 and select(3,R.rank(nil))==5,"nil points read as 0")
 
-local english={"Acquaintance","Companion","Ally","Comrade","Sworn Ally"}
+local english={"Acquaintance","Friend","Best Friend","Ally","Sworn Ally"}
 for i,n in ipairs(english) do check(R.name(i)==n,"English name "..i) end
 check(R.name(0)=="Acquaintance" and R.name(nil)=="Acquaintance" and R.name(9)=="Acquaintance","unknown index falls back to rank 1")
 
 local fr=session("frFR")
-local french={"Connaissance","Compagnon","Allié","Camarade","Allié juré"}
+local french={"Connaissance","Ami","Meilleur ami","Allié","Allié juré"}
 for i,n in ipairs(french) do check(fr.name(i)==n,"French name "..i) end
-check(fr.name(fr.rank(41))=="Camarade","French name of rank at 41 points")
+check(fr.name(fr.rank(41))=="Allié","French name of rank at 41 points")
+check(select(2,session("frFR")).L("Friend")=="Ami","Friends list Friend key still gives Ami")
+check(select(2,session("enUS")).L("Friend")=="Friend","English Friend key unchanged")
 
 print(string.format("RESULT friend-rank %d passed 0 failed",count))

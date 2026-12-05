@@ -4,7 +4,7 @@ local R = {}
 P.FriendRank = R
 
 local THRESHOLDS = { 0, 5, 15, 40, 100 }
-local NAMES = { "Acquaintance", "Companion", "Ally", "Comrade", "Sworn Ally" }
+local NAMES = { "Acquaintance", "Friend@rank", "Best Friend", "Ally", "Sworn Ally" }
 
 R.thresholds = THRESHOLDS
 
