@@ -67,12 +67,14 @@ end
 local function kindName(group) return L(group.kind=="raid" and "Raid" or "Party") end
 local function playersText(n) return L(P.Plural(n,"%d player","%d players"),n) end
 
--- "friend" or "blacklist" when the player is saved (by name and GUID), else nil.
+-- "friend" or "blacklist" when the player is saved (by name and GUID), else nil. A second true: the book holds
+-- the name or the GUID under another entry (a renamed save), so the player is neither shown as saved nor addable.
 local function savedAs(member)
     local store,region=A.store,A.region
-    local record=store and region and store.find(region,member.name,member.guid)
+    if not (store and region) then return nil end
+    local record,issue=store.find(region,member.name,member.guid)
     local membership=record and record.membership
-    return (membership=="friend" or membership=="blacklist") and membership or nil
+    return (membership=="friend" or membership=="blacklist") and membership or nil,issue=="conflict"
 end
 
 -- The three tab lists of lines: a band per group, then its members unless folded. A match unfolds its group.
@@ -124,7 +126,8 @@ function P.CreateGroupPane(parent,blocked)
     -- The recorded class and faction travel as menu-style evidence; no level, it goes stale.
     local function add(line,section)
         local member,store,region=line.member,A.store,A.region
-        if not store or not region or savedAs(member) then pane:Refresh(); return end
+        local saved,blocked=savedAs(member)
+        if not store or not region or saved or blocked then pane:Refresh(); return end
         local s=P.GroupStore.active
         local row=s and s.player(region,member.guid)
         local evidence={region=region,name=member.name,guid=member.guid,source="Player menu",
@@ -322,11 +325,11 @@ function P.CreateGroupPane(parent,blocked)
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
         slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
-        local saved=savedAs(member)
+        local saved,blocked=savedAs(member)
         slot.chip:SetShown(saved~=nil)
         slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or "")
         for _,button in ipairs({slot.addFriend,slot.addList}) do
-            button:SetShown(saved==nil)
+            button:SetShown(saved==nil and not blocked)
             P.SetEnabled(button,A.store~=nil)
         end
     end
@@ -374,8 +377,9 @@ function P.CreateGroupPane(parent,blocked)
         }
         local names=playedNames(group)
         for i=#names,1,-1 do lines[#lines+1]=L("Played in: %s",names[i]) end
+        local saved,blocked=savedAs(member)
         return {key=line.key,name=P.DisplayText(member.name),color={P.NameColor(nil,true,class)},
-            meta=table.concat(parts,"  ·  "),lines=lines,saved=savedAs(member),canAdd=A.store~=nil}
+            meta=table.concat(parts,"  ·  "),lines=lines,saved=saved,blocked=blocked,canAdd=A.store~=nil}
     end
 
     -- Binds the current page's lines to slots and refreshes tabs, pager, empty text and detail.

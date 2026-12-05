@@ -138,6 +138,34 @@ do
     check(c.slot("Rosalind Pike").chip:IsShown() and c.slot("Rosalind Pike").chip.caption:GetText()=="Friend","and the row shows the chip")
 end
 
+-- A Friend saved under another name holds this GUID: the book reports a conflict, so no Add is offered anywhere.
+do
+    local c=W.world()
+    W.seed(c)
+    c.s:add("Maelis Renamed",W.guid(1),nil,"friend")
+    local store=c.p.manual.store
+    local _,issue=store.find(3,M,W.guid(1))
+    check(issue=="conflict","the book reports the renamed save as a conflict")
+    c.show(1280)
+    local S=c.p.Shell
+    local slot=c.slot(M)
+    check(not slot.addFriend:IsShown() and not slot.addList:IsShown() and not slot.chip:IsShown(),
+        "the row offers no Add button and shows no chip")
+    c.press(slot)
+    local detail=c.detail()
+    check(not W.find(detail,function(f) return f.kind=="Button" and f:IsVisible() and f.label
+        and (f.label:GetText()=="Add friend" or f.label:GetText()=="Add to Blacklist") end),
+        "the detail offers no Add button either")
+    -- A stale press on a button drawn before the conflict opens nothing.
+    local stale=c.slot("Brakk Ironjaw")
+    S.RefreshGroups=function() end
+    c.s:fire(stale.addFriend,"OnMouseDown","LeftButton")
+    c.s:add("Brakk Renamed",W.guid(2),nil,"blacklist")
+    stale.addFriend:Click()
+    check(not S.editor.IsShown() and S.section=="encounters","a stale press on a conflicting player opens no editor")
+    check(store.find(3,"Brakk Ironjaw")==nil,"and saves nothing")
+end
+
 -- A press that began on another row does not add that row's player.
 do
     local c=seeded()
@@ -162,6 +190,9 @@ do
     check(friend.lastKnown and friend.lastKnown.guid==W.guid(1) and friend.lastKnown.class.value=="PRIEST",
         "the Friend carries the recorded GUID and class")
     check(friend.lastKnown.level==nil,"and no level, which the group list recorded long ago")
+    local seen=c.store.player(3,W.guid(1)).lastAt
+    check(friend.lastKnown.class.source=="Player menu" and friend.lastKnown.class.at==seen,
+        "the Friend class is sourced from the player menu path at the last sighting")
     back(c)
     c.press(c.slot("Brakk Ironjaw").addList)
     S.editor.controls.reasonOptions.other:Click()
@@ -169,6 +200,12 @@ do
     local listed=assert(record(c,"Brakk Ironjaw"),"the Blacklist entry is saved")
     check(listed.membership=="blacklist" and listed.lastKnown and listed.lastKnown.guid==W.guid(2)
         and listed.lastKnown.class.value=="WARRIOR","the Blacklist entry carries the recorded GUID and class")
+    local brakk=c.store.player(3,W.guid(2))
+    check(listed.lastKnown.class.source=="Player menu" and listed.lastKnown.class.at==brakk.lastAt,
+        "the Blacklist class carries its source and the last sighting time")
+    check(listed.lastKnown.faction and listed.lastKnown.faction.value==brakk.faction
+        and listed.lastKnown.faction.source=="Player menu" and listed.lastKnown.faction.at==brakk.lastAt,
+        "and the recorded faction with the same source and time")
 end
 
 -- A member recorded without a class still saves, by name.

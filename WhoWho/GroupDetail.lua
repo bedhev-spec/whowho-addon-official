@@ -98,14 +98,15 @@ function D.Create(pane,add)
         layout(true)
     end
     function panel:SetPrompt(text) prompt:SetText(L(text)) end
-    -- e: key, name, class, color (r,g,b,a), meta (text), lines (texts), saved ("friend", "blacklist" or nil), canAdd.
+    -- e: key, name, class, color (r,g,b,a), meta (text), lines (texts), saved ("friend", "blacklist" or nil), blocked (no add), canAdd.
     function panel:Display(e)
         local keep=e~=nil and bound==e.key
         entry=e
         bound=e and e.key
         self:SetShown(e~=nil or docked==true)
         prompt:SetShown(e==nil); view:SetShown(e~=nil)
-        friendButton:SetShown(e~=nil and not e.saved); listButton:SetShown(e~=nil and not e.saved)
+        local addable=e~=nil and not e.saved and not e.blocked
+        friendButton:SetShown(addable); listButton:SetShown(addable)
         chip:SetShown(e~=nil and e.saved~=nil)
         if not e then return end
         name:SetText(e.name); name:SetTextColor(unpack(e.color))
