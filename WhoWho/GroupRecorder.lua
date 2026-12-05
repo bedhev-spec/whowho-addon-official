@@ -63,18 +63,15 @@ end
 -- The open group from a previous login, when it is recent and every member now in the group is recorded in it.
 local function resume(s, region, members, now)
     local group = openSaved(s, region)
-    if not group or group.endAt < now - RESUME_WINDOW then return end
-    local known, played = {}, {}
+    if not group or math.abs(now - group.endAt) > RESUME_WINDOW then return end
+    local known = {}
     for _, entry in ipairs(group.members) do
         if type(entry) == "table" and type(entry.guid) == "string" then known[entry.guid] = true end
-    end
-    for _, line in ipairs(group.played) do
-        if type(line) == "table" and line.id ~= nil then played[line.id] = true end
     end
     for _, one in ipairs(members) do
         if not known[one.guid] then return end
     end
-    return {id=group.id, members=known, played=played, credited={}}
+    return {id=group.id, members=known, played={}, credited={}}
 end
 
 -- Writes one read batch; returns whether anything a screen shows changed.

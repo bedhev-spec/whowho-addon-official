@@ -109,6 +109,8 @@ globals:
     property: full-write
   WhowhoEncounterDB:
     property: full-write
+  WhowhoGroupDB:
+    property: full-write
   WhowhoPreview:
     property: full-write
   geterrorhandler:
