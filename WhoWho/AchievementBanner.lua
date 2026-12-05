@@ -1,4 +1,5 @@
 -- Achievement unlock banner: one session queue, one banner at a time, fixed at 90 % opacity; a left click opens the Achievements page.
+-- AB.notice queues a plain banner (a rank-up) in the same frame and queue; it always shows alone.
 -- Holds the login catch-up (not live unlocks) for 15 seconds after the first loading screen of a login or reload; everything waits while the world loads, in combat, behind the new-look notice, the save reminder and a Blacklist alert or its test banner.
 local P=WhowhoPreview
 local C=P.colors
@@ -151,10 +152,12 @@ local function paint(rows)
         end
     else
         local row=rows[1]
-        frame.medallion:SetTexture(artPath(row))
-        frame.caption:SetText(P.L("Achievement earned"))
-        frame.title:SetText(P.L(row.title))
-        frame.rule:SetText(P.L(row.line or ""))
+        -- A notice arrives in the player's language already.
+        local notice=row.notice
+        frame.medallion:SetTexture(notice and row.texture or artPath(row))
+        frame.caption:SetText(notice and row.caption or P.L("Achievement earned"))
+        frame.title:SetText(notice and row.title or P.L(row.title))
+        frame.rule:SetText(notice and row.line or P.L(row.line or ""))
     end
     place()
 end
@@ -191,13 +194,15 @@ local function finish()
     if not schedule(gapSeconds,release) then release() end
 end
 
--- Left release over the banner: end it first (a banner shown while the window opens is never hidden unseen), then open the window (allowed in combat, like the minimap button) on the Achievements page when it exists.
+-- Left release over the banner: end it first (a banner shown while the window opens is never hidden unseen), then open the window (allowed in combat, like the minimap button) on the Achievements page, or on Friends for a notice, when it exists.
 function AB.click()
     if not shown or P.manual.nativeRead.read(frame.IsMouseOver,frame)~=true then return end
+    local opened=shown
     cancel()
     finish()
     local S=P.Shell
-    if S and S.Open and pcall(S.Open) and S.RefreshAchievements and S.SetSection then pcall(S.SetSection,"achievements") end
+    local notice=type(opened[1])=="table"
+    if S and S.Open and pcall(S.Open) and S.RefreshAchievements and S.SetSection then pcall(S.SetSection,notice and "friend" or "achievements") end
 end
 
 -- True when the banner is on screen. Without a timer it cannot be hidden again, so it is not shown.
@@ -210,7 +215,10 @@ local function display(ids)
     if not frame then return false end
     if not schedule(holdSeconds,finish) then return false end
     local rows,fresh={},false
-    for i,id in ipairs(ids) do rows[i]=P.AchievementCatalog.byId[id]; fresh=fresh or not soundDone[id] end
+    for i,id in ipairs(ids) do
+        rows[i]=type(id)=="table" and id or P.AchievementCatalog.byId[id]
+        fresh=fresh or type(id)=="string" and not soundDone[id]
+    end
     busy=true
     shown=ids
     paint(rows)
@@ -218,7 +226,7 @@ local function display(ids)
     settle()
     P.AchievementBannerFx.play(frame)
     -- On screen: from here a reload never replays them.
-    for _,id in ipairs(ids) do pcall(P.Achievements.markAnnounced,id) end
+    for _,id in ipairs(ids) do if type(id)=="string" then pcall(P.Achievements.markAnnounced,id) end end
     -- One sound per banner; a batch pulled back and shown again stays silent.
     local sound=P.manual.achievementSound
     if sound and fresh then
@@ -261,15 +269,16 @@ local function blocked()
     if P.NewLookNotice.waiting() or B.liveShown() or B.testShown() or S and S.shown() then return "poll" end
 end
 
--- A slot opens: one pending achievement is a single banner, two or more make one summary.
+-- A slot opens: one pending achievement is a single banner, two or more make one summary. A notice never joins one.
 -- In the grace the catch-up ids stay queued (its timer pumps them) and only live unlocks show.
 function pump()
     if busy then return end
     local kept,ids,held={},{},{}
     for _,id in ipairs(pending) do
-        if P.AchievementCatalog.byId[id] then
+        if type(id)=="table" or P.AchievementCatalog.byId[id] then
             kept[#kept+1]=id
             local list=grace and early[id] and held or ids
+            if list==ids and ids[1] and (type(id)=="table" or type(ids[1])=="table") then list=held end
             list[#list+1]=id
         end
     end
@@ -293,15 +302,26 @@ function resume()
     pump()
 end
 
--- The engine listener: only queues. A free slot settles first, so unlocks of one report become one banner.
+-- A free slot settles first, so unlocks of one report become one banner.
+local function push(entry)
+    pending[#pending+1]=entry
+    if not busy and not (grace and early[entry]) and not blocked() and schedule(settleSeconds,resume) then busy=true; return end
+    pump()
+end
+
+-- The engine listener: only queues.
 function AB.enqueue(id)
     if type(id)~="string" or not P.AchievementCatalog.byId[id] then return end
     -- Catch-up: the boot replay, or anything found before the loading screen ends (the load itself, not a player action).
     if booting or not graceStarted then early[id]=true end
     for _,queued in ipairs(pending) do if queued==id then return end end
-    pending[#pending+1]=id
-    if not busy and not (grace and early[id]) and not blocked() and schedule(settleSeconds,resume) then busy=true; return end
-    pump()
+    push(id)
+end
+
+-- row: caption, title, line and a texture path, all ready to show. Never part of the login catch-up.
+function AB.notice(row)
+    if type(row)~="table" or type(row.caption)~="string" or type(row.title)~="string" or type(row.texture)~="string" then return end
+    push({notice=true,caption=row.caption,title=row.title,line=row.line,texture=row.texture})
 end
 
 -- Boot: the ids the engine replays while its listen runs (saved unannounced ones and the boot sweep) are catch-up.

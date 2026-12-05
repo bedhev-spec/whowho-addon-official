@@ -10,6 +10,7 @@ local R={}
 P.RecordDetail=R
 -- headerTop is the list header's row inset, so the detail name shares the page title's band. Layout reads them from here.
 R.headerTop,R.headerHeight,R.actionInset=15,36,12
+local rankIconSize,rankIconGap=20,6
 local headerTop,headerHeight,actionInset=R.headerTop,R.headerHeight,R.actionInset
 -- Shell helpers handed over by R.Create.
 local placeLabel,rosterPointerBlocked,showFooter,fieldText
@@ -214,6 +215,30 @@ local function leaderRow(d,label,value,y,width)
     return content
 end
 
+-- Friendship block: label and rank name on a row, then a progress bar with its "12 / 15" (the points alone at the top rank).
+local barHeight,barGap=6,8
+local function showRank(d,on)
+    for _,widget in ipairs({d.rankLabel,d.rankName,d.rankTrack,d.rankFill,d.rankProgress}) do widget:SetShown(on) end
+end
+local function arrangeRank(d,y,width)
+    local info=d.rankInfo
+    showRank(d,info~=nil)
+    if not info then return y end
+    d.rankLabel:SetText(L("Friendship")); d.rankName:SetText(P.FriendRank.name(info.rank))
+    y=y+leaderRow(d,d.rankLabel,d.rankName,y,width)+2*rowPad+1
+    d.rankProgress:SetText(P.FriendRankUi.progress(info))
+    local textWidth=math.ceil(d.rankProgress:GetUnboundedStringWidth())
+    d.rankProgress:SetWidth(textWidth)
+    at(d.rankProgress,25+width-textWidth,y)
+    local barWidth=math.max(1,width-textWidth-barGap)
+    local share=info.next and (info.points-P.FriendRank.thresholds[info.rank])/(info.next-P.FriendRank.thresholds[info.rank]) or 1
+    local top=y+math.floor((d.rankProgress:GetStringHeight()-barHeight)/2)
+    d.rankTrack:SetSize(barWidth,barHeight); at(d.rankTrack,25,top)
+    d.rankFill:SetSize(math.max(1,math.floor(barWidth*share)),barHeight); at(d.rankFill,25,top)
+    d.rankFill:SetShown(share>0)
+    return y+math.ceil(d.rankProgress:GetStringHeight())+14
+end
+
 -- Friends note, no text: a dashed box with its prompt and Add note.
 local function arrangeEmptyNote(d,width,top,height)
     local dashes=d.boxDashes
@@ -263,7 +288,9 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
         y=y+leaderRow(d,d.heading,d.current,y,width)+2*rowPad+1
         y=y+leaderRow(d,d.observationLabel,d.observation,y,width)+2*rowPad+1
         y=y+leaderRow(d,d.attemptLabel,d.attempt,y,width)+2*rowPad+1+14
+        y=arrangeRank(d,y,width)
     else
+        showRank(d,false)
         at(d.reasonLabel,25,y)
         y=y+d.reasonLabel:GetStringHeight()+5
         d.reasons:SetWidth(width)
@@ -327,6 +354,12 @@ function S.ArrangeRecordText()
     local shift=S.layoutMode=="compact" and 53 or 0
     -- Check status sits at the right edge of the name's first line; a name wraps before it.
     local nameWidth=S.checkStatus:IsShown() and width-32 or width
+    -- Friends of rank 2 or more: the badge sits left of the name and takes its width out of it.
+    local info=S.section=="friend" and P.FriendRankUi.info(S.selected) or nil
+    d.rankInfo=info
+    local badge=info and P.FriendRankUi.badge(info.rank)
+    local inset=badge and rankIconSize+rankIconGap or 0
+    nameWidth=nameWidth-inset
     d.name:SetWidth(nameWidth)
     d.prompt:SetWidth(width); at(d.prompt,25,23+shift) -- its first line centres on the title
     local nameHeight=math.max(1,math.min(57,math.ceil(d.name:GetStringHeight())))
@@ -334,8 +367,10 @@ function S.ArrangeRecordText()
     -- The first line centres like the title, then drops by the baseline gap of the smaller font (about .3 em).
     local _,titleSize=S.pageTitle:GetFont(); local _,nameSize=d.name:GetFont()
     local nameY=headerTop+shift+math.max(0,(headerHeight-lineHeight)/2)+(titleSize-nameSize)*.3
-    at(d.nameView,25,nameY); textViewport(d.nameView,d.name,nameWidth,nameHeight)
+    at(d.nameView,25+inset,nameY); textViewport(d.nameView,d.name,nameWidth,nameHeight)
     at(S.checkStatus,25+width-S.checkStatus:GetWidth(),nameY+math.floor((lineHeight-S.checkStatus:GetHeight())/2))
+    d.rankIcon:SetShown(badge~=nil)
+    if badge then d.rankIcon:SetTexture(badge); at(d.rankIcon,25,nameY+math.floor((lineHeight-rankIconSize)/2)) end
     S.blacklistDetailsBackground:SetShown(true); S.detailsPaper:SetShown(false)
     arrangeManualDetail(d,width,nameY,nameHeight)
 end
@@ -378,6 +413,13 @@ function R.Create(w,ctx)
     d.attemptHover=CreateFrame("Frame",nil,details); d.attemptHover:EnableMouse(true); d.attemptHover:Hide()
     d.attemptHover:SetScript("OnEnter",function(self) if self.checkHint and not rosterPointerBlocked() then P.ShowTooltip(self,self.checkHint) end end)
     d.attemptHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
+    d.rankIcon=details:CreateTexture(nil,"ARTWORK"); d.rankIcon:SetSize(rankIconSize,rankIconSize); d.rankIcon:Hide()
+    d.rankLabel=placeLabel(details,"Friendship",25,0,"small",C.muted)
+    d.rankName=placeLabel(details,"",0,0,"action",C.text)
+    d.rankProgress=placeLabel(details,"",0,0,"small",C.muted); d.rankProgress:SetJustifyH("RIGHT")
+    d.rankTrack=details:CreateTexture(nil,"BORDER"); P.SetPaletteFill(d.rankTrack,C.line)
+    d.rankFill=details:CreateTexture(nil,"ARTWORK"); P.SetPaletteFill(d.rankFill,C.copper)
+    showRank(d,false)
     d.noteLabel=placeLabel(details,"Personal note",25,-336,"column",C.muted)
     d.rule1=P.Rule(details,25,160,25); d.rule2=P.Rule(details,25,319,25)
     -- Friends detail: solid row rules (one run per line), note count and the empty-note box.
