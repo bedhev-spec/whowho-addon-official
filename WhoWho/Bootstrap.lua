@@ -106,7 +106,7 @@ P.Signals.on("guildPeersChanged",function(token)
 end)
 -- A failing reminder is reported by the signal; the save that emitted it carries on.
 P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
--- The group browser repaints its visible rows when the Blacklists change; a skipped call loses nothing, the next one repaints.
+-- The group browser repaints its visible rows when the Blacklists change; a skipped call can leave a row stale until the next signal or Blizzard update.
 local function repaintBrowser()
     local lfg=P.LfgHighlight
     if lfg then lfg.repaint() end

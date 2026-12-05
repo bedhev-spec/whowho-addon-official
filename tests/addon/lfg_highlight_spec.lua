@@ -118,6 +118,36 @@ do
     e.LFGBrowseSearchEntry_Update(row)
     check(shade(p,row)=="red" and textures(row)==1,"a recycled row paints its new listing, on the same overlay")
     check(keys(row)==before,"still no field written on the row after recycling")
+    local overlay
+    for _,child in ipairs(row.children) do if child.kind=="Texture" then overlay=child end end
+    check(overlay.allPoints==row and overlay.layer=="BACKGROUND","the overlay covers the row, on the background layer")
+    -- A failing paint never reaches Blizzard's chain: reported, and the row is cleared.
+    local reported={}
+    s.errorHandler=function(err) reported[#reported+1]=err end
+    local read=p.LfgRead.listing
+    p.LfgRead.listing=function() error("boom",0) end
+    check(pcall(e.LFGBrowseSearchEntry_Update,row),"a failing paint does not raise into Blizzard's update")
+    check(#reported==1 and tostring(reported[1]):find("boom",1,true),"the failing paint reaches the error handler")
+    check(shade(p,row)=="none","a failing paint clears the previous overlay")
+    p.LfgRead.listing=read
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    e.LFGBrowseSearchEntry_Update(row)
+    check(shade(p,row)=="red","the next paint works again")
+    -- During the guard's back-off a skipped call still clears its row.
+    local other=w.row(1)
+    e.LFGBrowseSearchEntry_Update(other)
+    check(shade(p,other)=="red","setup: a painted row before the back-off")
+    p.Signals.setClock(function() return 1000 end)
+    s.errorHandler=function() end
+    p.LfgRead.listing=function() error("boom",0) end
+    local third=w.row(1)
+    e.LFGBrowseSearchEntry_Update(third); e.LFGBrowseSearchEntry_Update(third)
+    e.LFGBrowseSearchEntry_Update(other)
+    p.LfgRead.listing=read
+    check(shade(p,other)=="none","a call skipped by the back-off clears its row")
+    p.Signals.setClock(nil)
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    w.rows={}
     L.listing(s,5,"Veyra Ashfall",{"Doran Vale"},{isDelisted=true})
     L.listing(s,6,"Veyra Ashfall",{"Doran Vale"},{hasSelf=true})
     s.listings[7]={info=s.secret}
@@ -209,8 +239,10 @@ do
     p2.LfgHighlight.frame.scripts.OnEvent(p2.LfgHighlight.frame,"ADDON_LOADED",BROWSER)
     p2.LfgHighlight.install()
     check(w2.hooks==0,"the feature stays off for the session, even if the global appears later")
+    assert(p2.manual.save(nil,"blacklist","Veyra Ashfall","",nil,{"fraud"}))
     L.listing(s2,1,"Veyra Ashfall",{})
     local row=w2.row(1)
+    check(shade(p2,row)=="none" and p2.LfgMatch.find({{name="Veyra Ashfall"}},p2.LfgHighlight.lookups(3))[1],"setup: the name is blacklisted in this profile")
     check(pcall(p2.LfgHighlight.repaint) and shade(p2,row)=="none","repaint while off does nothing")
     -- A client without hooksecurefunc: the same.
     local p3,s3,e3=T.H.fresh(root,nil,nil,{region=3,time=100})

@@ -49,16 +49,29 @@ local function paint(row, lookups)
     overlay:Show()
 end
 
+local function clear(row)
+    local overlay = overlays[row]
+    if overlay then overlay:Hide() end
+end
+
+-- The post-hook runs inside Blizzard's row chain: a failure is reported, never raised, and the row is not left painted.
 local function hook()
-    if type(hooksecurefunc) ~= "function" or type(_G[UPDATE]) ~= "function" then state = "off"; return end
-    local paintRow = P.Signals.guard(function(row) paint(row) end)
+    if type(hooksecurefunc) ~= "function" or type(LFGBrowseSearchEntry_Update) ~= "function" then state = "off"; return end
+    local guarded = P.Signals.guard(function(row) paint(row) end, clear)
+    local function paintRow(row)
+        local ok, err = pcall(guarded, row)
+        if ok then return end
+        pcall(clear, row)
+        -- Signals.report raises only when no error handler exists.
+        pcall(P.Signals.report, err)
+    end
     state = pcall(hooksecurefunc, UPDATE, paintRow) and "on" or "off"
 end
 
 -- Hooks at once when Blizzard's browser is loaded, else when its addon loads. Safe to call again.
 function H.install()
     if state then return end
-    if type(_G[UPDATE]) == "function" then hook(); return end
+    if type(LFGBrowseSearchEntry_Update) == "function" then hook(); return end
     state = "waiting"
     local frame = CreateFrame("Frame")
     H.frame = frame
@@ -73,7 +86,7 @@ end
 -- Repaints the rows on screen with our own paint; Blizzard's update is never called from here.
 function H.repaint()
     if state ~= "on" then return end
-    local box = member(_G.LFGBrowseFrame, "ScrollBox")
+    local box = member(LFGBrowseFrame, "ScrollBox")
     local each = member(box, "ForEachFrame")
     if type(each) ~= "function" then return end
     local lookups = H.lookups(A.region)

@@ -137,6 +137,10 @@ globals:
     any: true
   IsMouseButtonDown:
     any: true
+  LFGBrowseFrame:
+    any: true
+  LFGBrowseSearchEntry_Update:
+    any: true
   LFGWhoListFrame:
     any: true
   LOCALIZED_CLASS_NAMES_FEMALE:
