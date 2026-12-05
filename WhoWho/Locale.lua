@@ -13,9 +13,13 @@ function P.Plural(n,one,many)
     return many
 end
 
--- A key may end in "@context" to keep one English word apart per meaning; English drops the suffix.
 function P.L(english,...)
-    local text=french and french[english] or (english:gsub("@.*$",""))
+    local text=french and french[english] or english
     if select("#",...)>0 then return string.format(text,...) end
     return text
+end
+
+-- Like P.L, but French may give a separate word for this context (key english.."@"..context).
+function P.LC(english,context)
+    return french and french[english.."@"..context] or P.L(english)
 end
