@@ -13,20 +13,9 @@ s.listings[id]={info=info,players=players}
 return s.listings[id]
 end
 
--- The two lookups LfgMatch takes, built from the existing paths: store.find (no GUID) and G.bannerLookup.
+-- The two lookups LfgMatch takes: the production wiring itself, so the agreement specs exercise the real function.
 local function lookups(p, region)
-local store=p.manual.store
-local lookup=p.GuildBlacklist.bannerLookup(region)
-return {
-    personal=function(name)
-        local record=store.find(region,name)
-        if record and record.membership=="blacklist" then return record.reasonIds or {} end
-    end,
-    guild=lookup and function(name)
-        local id,_,ids=lookup(name)
-        if id then return ids or {} end
-    end,
-}
+return p.LfgHighlight.lookups(region)
 end
 return {listing=listing,lookups=lookups}
 end
