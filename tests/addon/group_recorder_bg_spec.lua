@@ -106,6 +106,23 @@ do
     check(r.row(G1).days==1 and r.groups()[1].endAt==r.config.time,"no second point; the group's end time moved on")
 end
 
+-- Leaving the world inside a battleground or arena writes nothing; outside, the open group is stamped again.
+for _,kind in ipairs({"pvp","arena"}) do
+    local r=R.boot()
+    r.party({R.member(1),R.member(2)})
+    r.settle()
+    local start=r.config.time
+    r.config.time=start+600
+    bgRaid(r)
+    r.w.itype,r.w.iname,r.w.iid=kind,"Warsong Gulch",489
+    local before=R.copy(r.e.WhowhoGroupDB)
+    r.s:event("PLAYER_LEAVING_WORLD")
+    check(same(r.e.WhowhoGroupDB,before) and r.groups()[1].endAt==start,"leaving the world in a "..kind.." writes nothing")
+    r.w.itype,r.w.iname,r.w.iid="none","Eastern Kingdoms",0
+    r.s:event("PLAYER_LEAVING_WORLD")
+    check(r.groups()[1].endAt==start+600 and r.groups()[1].open==true,"leaving outside stamps the open group")
+end
+
 -- A premade that left its home party inside the battleground: the empty roster after it ends the group.
 do
     local r=R.boot()

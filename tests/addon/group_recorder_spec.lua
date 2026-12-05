@@ -447,6 +447,56 @@ do
     check(touched==0 and r.row(G1)~=nil,"a whole session never touches BlacklistParty")
 end
 
+-- Leaving the world stamps the open group: a quiet group still resumes after /reload; a logout keeps its real last time.
+do
+    local first=R.boot()
+    first.party({R.member(1),R.member(2)})
+    first.settle()
+    local id,at=first.groups()[1].id,first.config.time+7200
+    first.config.time=at
+    first.s:event("PLAYER_LEAVING_WORLD")
+    check(first.groups()[1].endAt==at and first.groups()[1].open==true,"leaving the world stamps the open group now and keeps it open")
+    first.config.time=at-500
+    first.s:event("PLAYER_LEAVING_WORLD")
+    check(first.groups()[1].endAt==at,"a clock set back never moves the end time back")
+    local saved=R.copy(first.e.WhowhoGroupDB)
+
+    local second=R.boot({group=R.copy(saved)})
+    second.party({R.member(1),R.member(2)})
+    second.config.time=at+20
+    second.s:event("PLAYER_ENTERING_WORLD",false,true)
+    second.run()
+    check(#second.groups()==1 and second.groups()[1].id==id and second.groups()[1].open==true,"a group quiet for 2 h is resumed after the reload")
+    check(second.row(G1).days==1 and second.row(G2).days==1 and #second.groups()[1].members==2,"no second day point and no duplicate member")
+
+    local third=R.boot({group=R.copy(saved)})
+    third.config.time=at+3*86400
+    third.w.day="2026-12-08"
+    third.s:event("PLAYER_ENTERING_WORLD",false,true)
+    third.run()
+    check(#third.groups()==1 and third.groups()[1].open==nil and third.groups()[1].endAt==at,"a logout while grouped, a login days later alone: closed at the leaving time")
+end
+
+-- Nothing to stamp: no session, a session the store closed, no store.
+do
+    local r=R.boot()
+    r.s:event("PLAYER_LEAVING_WORLD")
+    check(#r.groups()==0 and next(r.e.WhowhoGroupDB.regions)==nil,"no session: nothing is written")
+    r.party({R.member(1),R.member(2)})
+    r.settle()
+    local saved=R.copy(r.e.WhowhoGroupDB)
+    local reloaded=R.boot({group=R.copy(saved)})
+    reloaded.config.time=reloaded.config.time+7200
+    reloaded.s:event("PLAYER_LEAVING_WORLD")
+    check(reloaded.groups()[1].endAt==saved.regions[3].groups[1].endAt,"a group saved by an earlier login, not yet read again, is not stamped")
+    r.store().endGroup(3,r.groups()[1].id,r.config.time)
+    r.config.time=r.config.time+7200
+    r.s:event("PLAYER_LEAVING_WORLD")
+    check(r.groups()[1].open==nil and r.groups()[1].endAt==1000,"a group the store closed is not stamped")
+    r.fire(); r.run()
+    check(r.groups()[1].open==true and #r.groups()==2,"the next read opens a new group")
+end
+
 -- No store (feature off): events write nothing and arm no timer.
 do
     local r=R.boot({group={version=2,regions={}}})
@@ -455,6 +505,8 @@ do
     r.fire()
     check(r.pending()==0,"no timer without a store")
     r.run()
+    r.s:event("PLAYER_LEAVING_WORLD")
+    check(r.pending()==0 and r.e.WhowhoGroupDB.version==2,"leaving the world without a store writes nothing")
 end
 
 print(string.format("RESULT group-recorder %d passed 0 failed",count))

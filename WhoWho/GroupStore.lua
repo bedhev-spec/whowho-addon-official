@@ -255,6 +255,14 @@ function S.open(saved, options)
         touch(group, now)
         return true
     end
+    -- Moves the open group's end time forward to now; false when the group is not open.
+    function store.touchGroup(region, id, now)
+        local b = bucket(region)
+        local group = b and whole(now, 0) and openGroup(b, id)
+        if not group then return false end
+        touch(group, now)
+        return true
+    end
     function store.endGroup(region, id, now)
         local b = bucket(region)
         local group = b and whole(now, 0) and openGroup(b, id)

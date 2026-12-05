@@ -270,6 +270,19 @@ do
     check(store.endGroup(3,id,50)==true and store.groups(3)[1].endAt==400 and store.groups(3)[1].open==nil,"a back-dated end closes the group without shrinking it")
 end
 
+-- touchGroup: moves the end time of the open group forward only.
+do
+    local _,store=fresh()
+    local id=store.beginGroup(3,{kind="party",place="Westfall"},100)
+    check(store.touchGroup(3,id,500)==true and store.groups(3)[1].endAt==500 and store.groups(3)[1].open==true,"the end time moves forward and the group stays open")
+    check(store.touchGroup(3,id,200)==true and store.groups(3)[1].endAt==500,"never back")
+    check(store.touchGroup(3,id,"600")==false and store.touchGroup(3,id,-1)==false and store.touchGroup(3,id,1.5)==false
+        and store.touchGroup(3,id+1,600)==false and store.touchGroup(4,id,600)==false and store.touchGroup(0,id,600)==false
+        and store.groups(3)[1].endAt==500,"a bad clock, another group or another region is refused")
+    store.endGroup(3,id,500)
+    check(store.touchGroup(3,id,900)==false and store.groups(3)[1].endAt==500,"a closed group is not touched")
+end
+
 -- Trim: players older than 30 days, then the oldest beyond 300.
 do
     local function players(n,lastAt) local out={}; for i=1,n do out["P-"..i]={name="Alice Test",lastAt=lastAt(i),days=1} end; return out end
