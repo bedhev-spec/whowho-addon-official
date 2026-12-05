@@ -470,10 +470,22 @@ do
     S.Layout()
     for _,line in ipairs(lines) do
         check(seen[line] and seen[line].height==0,"a relaid-out rule line is measured with no pinned height")
-        check(seen[line] and line:GetHeight()==math.min(line:GetParent().maxLine,math.ceil(seen[line].measured)),
-            "the rule line is pinned to its new measure")
     end
+    check(row.line:GetHeight()==32 and notes[1].line:GetHeight()==17,"the rule lines are pinned to their new measures")
     check(row.line:GetHeight()>oneLine,"the narrower window wraps the rule line past its first height")
+    -- The harness never measures past a row's cap, so a stub forces a taller measure: the pin stops at maxLine.
+    local function stub(line,value)
+        line.GetStringHeight=function(self) seen[self]={height=self:GetHeight(),measured=value}; return value end
+    end
+    stub(row.line,80); stub(notes[1].line,90)
+    e.UIParent:SetSize(724,800)
+    S.Layout()
+    check(seen[row.line].height==0 and seen[notes[1].line].height==0,"a taller line is still measured with no pinned height")
+    check(row.line:GetHeight()==32 and notes[1].line:GetHeight()==34,"a line taller than its row is capped at 32 (rule) and 34 (note)")
+    stub(row.line,20.4)
+    e.UIParent:SetSize(496,800)
+    S.Layout()
+    check(row.line:GetHeight()==21,"a measure under the cap rounds up")
 end
 
 -- Hovering a row names the whole title and rule, for rows a narrow window cuts.
