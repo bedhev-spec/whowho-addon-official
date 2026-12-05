@@ -83,6 +83,9 @@ end,false)
 P.Signals.on("friendsChanged",function() P.Shell.RefreshFriends() end)
 -- Group points change what a Friend row shows.
 P.Signals.on("groupsChanged",function() P.Shell.RefreshFriends() end)
+-- Rank-ups: a Friend added later is only baselined, so both signals check.
+P.Signals.on("groupsChanged",function() P.FriendRankUi.check() end)
+P.Signals.on("bookChanged",function() P.FriendRankUi.check() end)
 P.Signals.on("blacklistMetadataChanged",function() P.Shell.RefreshBlacklistMetadata() end)
 P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshBlacklistLastSeen() end)
 -- WhoSettled exists only once the detail pane is built; a failing one is reported by the signal.
@@ -211,6 +214,8 @@ function P.Init()
     -- Apart from the sweep: a failing sweep step must not disable The Fellowship.
     step(function() P.manual.friendGroup.install() end)
     step(function() P.manual.groupRecorder.install() end)
+    -- Record each Friend's rank; a saved announced rank below the current one shows one banner.
+    step(function() P.FriendRankUi.check() end)
     step(function() P.NewLookNotice.start(existing) end)
     -- Apart: a failing install must not skip listen, nor the reverse.
     step(function() P.AchievementBanner.install() end)

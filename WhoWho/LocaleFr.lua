@@ -495,4 +495,13 @@ WhowhoPreview.localeFr = {
     ["Coming soon"] = "Bientôt",
     ["New sections"] = "Nouvelles sections",
     ["New sections and achievements arrive with future updates."] = "De nouvelles sections et de nouveaux succès arriveront avec les prochaines mises à jour.",
+    ["Acquaintance"] = "Connaissance",
+    ["Friend@rank"] = "Ami",
+    ["Best Friend"] = "Meilleur ami",
+    ["Ally"] = "Allié",
+    ["Sworn Ally"] = "Allié juré",
+    ["Friendship"] = "Amitié",
+    ["Friendship: %s · %d / %d"] = "Amitié : %s · %d / %d",
+    ["Friendship: %s · %d"] = "Amitié : %s · %d",
+    ["%s is now %s"] = "%s est maintenant %s",
 }

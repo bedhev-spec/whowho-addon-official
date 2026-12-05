@@ -432,4 +432,31 @@ do
     check(store.player(3,"Player-Old2")==nil,"with batching off a write trims again")
 end
 
+-- setAnnounced: only a whole rank of 1 or more on a readable row; the rank survives later writes, trim and clear of a Friend.
+do
+    local now=100*DAY
+    local long=string.rep("G",101)
+    local saved,store=Store.open({version=1,regions={[3]={players={
+        ["Player-Fri"]={name="Fran Test",lastAt=now,days=2},
+        ["Player-Bad"]={name="Bad Test",lastAt=now,days="x"},
+        [42]={name="Num Test",lastAt=now,days=1},
+        [long]={name="Long Test",lastAt=now,days=1},
+    },groups={}}}},{isFriend=function(_,guid) return guid=="Player-Fri" end,now=function() return now end})
+    local rows=saved.regions[3].players
+    check(store.setAnnounced(3,"Player-Nobody",2)==false and store.setAnnounced(9,"Player-Fri",2)==false,"setAnnounced: no row or no bucket is false")
+    for _,rank in ipairs({0,1.5,"2",-1,math.huge,0/0,true}) do
+        check(store.setAnnounced(3,"Player-Fri",rank)==false and rows["Player-Fri"].announced==nil,"setAnnounced: rank "..tostring(rank).." is refused")
+    end
+    local badBefore=deepCopy(rows["Player-Bad"])
+    check(store.setAnnounced(3,"Player-Bad",2)==false and same(rows["Player-Bad"],badBefore),"setAnnounced: an unreadable row is left as is")
+    check(store.setAnnounced(3,42,2)==false and rows[42].announced==nil and store.setAnnounced(3,long,2)==false and rows[long].announced==nil,
+        "setAnnounced: a guid that is not a short text is refused")
+    check(store.setAnnounced(3,"Player-Fri",2)==true and store.player(3,"Player-Fri").announced==2,"setAnnounced: a valid call saves the rank")
+    check(store.noteMember(3,{guid="Player-Fri",name="Fran Test"},now,"2026-12-01")~=nil and rows["Player-Fri"].announced==2,"announced survives noteMember")
+    check(store.noteInstance(3,"Player-Fri",{id=36,name="Deadmines"},now,"2026-12-01")~=nil and rows["Player-Fri"].announced==2,"announced survives noteInstance")
+    store.trim(now+60*DAY)
+    check(rows["Player-Fri"]~=nil and rows["Player-Fri"].announced==2,"announced survives trim")
+    check(store.clear(3)==true and rows["Player-Fri"]~=nil and rows["Player-Fri"].announced==2,"announced survives clear")
+end
+
 print(string.format("RESULT group-store %d passed 0 failed",count))
