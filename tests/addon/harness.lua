@@ -14,6 +14,13 @@ function H.fresh(_, preferences, viewport, manual)
         e.C_Secrets={ShouldUnitIdentityBeSecret=function() return false end}
         e.strcmputf8i=function(a,b) return a:lower()==b:lower() and 0 or 1 end
     end
+    -- Group browser fakes: s.listings[id]={info={leaderName=,numMembers=,...},players={{name=,isLeader=},...}}; s.lfgPlayerReads counts member reads.
+    s.listings,s.lfgPlayerReads={},0
+    e.C_LFGList={
+        GetSearchResultInfo=function(id) local item=s.listings[id]; return item and item.info end,
+        GetSearchResultPlayerInfo=function(id,index) s.lfgPlayerReads=s.lfgPlayerReads+1; local item=s.listings[id]; return item and item.players and item.players[index] end,
+        GetFilteredSearchResults=function() local ids={}; for id in pairs(s.listings) do ids[#ids+1]=id end; table.sort(ids); return #ids,ids end,
+    }
     e.IsInInstance=function() return false,"none" end
     -- A reported signal error fails the suite unless the spec installs its own handler in s.errorHandler.
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
