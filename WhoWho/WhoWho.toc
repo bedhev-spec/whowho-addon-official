@@ -25,6 +25,7 @@ CharacterName.lua
 AchievementCatalog.lua
 AchievementRules.lua
 AchievementStore.lua
+FriendRank.lua
 Achievements.lua
 AchievementBannerFx.lua
 AchievementBanner.lua

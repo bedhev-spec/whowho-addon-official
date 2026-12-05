@@ -18,3 +18,8 @@ function P.L(english,...)
     if select("#",...)>0 then return string.format(text,...) end
     return text
 end
+
+-- Like P.L, but French may give a separate word for this context (key english.."@"..context).
+function P.LC(english,context)
+    return french and french[english.."@"..context] or P.L(english)
+end
