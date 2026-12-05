@@ -43,6 +43,7 @@ local french={"Connaissance","Ami","Meilleur ami","Allié","Allié juré"}
 for i,n in ipairs(french) do check(fr.name(i)==n,"French name "..i) end
 check(fr.name(fr.rank(41))=="Allié","French name of rank at 41 points")
 local frR,frP=session("frFR")
+check(frP.L("Friend")=="Ami","Friends list Friend key gives Ami")
 frP.localeFr["Friend"]="Copain"
 check(frR.name(2)=="Ami","rank 2 uses the rank context, not the plain Friend key")
 check(frP.L("Friend")=="Copain","plain Friend key keeps its own French")
