@@ -121,4 +121,22 @@ do
     check(r.groups()[1].open==nil,"no group left afterwards: the old one ends")
 end
 
+-- An open home group, then a group the instance queue assembled: nothing is read or written until the home group is back.
+do
+    local r=R.boot()
+    r.party({R.member(1),R.member(2)})
+    r.settle()
+    local before=R.copy(r.e.WhowhoGroupDB)
+    r.dungeon("Deadmines",36)
+    r.w.home,r.w.instGroup=false,true
+    r.party({R.member(3),R.member(4)})
+    r.config.time=r.config.time+60
+    local n=r.countReads()
+    r.settle()
+    check(n.reads==0 and same(r.e.WhowhoGroupDB,before) and r.groups()[1].open==true,"an instance-queue group reads and writes nothing while a home group is open")
+    r.w.home,r.w.instGroup=true,false
+    r.settle()
+    check(n.reads==2 and r.row(R.guid(3))~=nil and #r.groups()[1].members==4,"as a home group again, the members are recorded")
+end
+
 print(string.format("RESULT group-recorder-bg %d passed 0 failed",count))
