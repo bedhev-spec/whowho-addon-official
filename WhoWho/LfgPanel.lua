@@ -47,12 +47,13 @@ end
 -- matches: LfgMatch.find output, leaders first. None, or a panel we cannot hook: hidden.
 function Pn.show(panel, matches)
     if #matches == 0 then Pn.hide(panel); return end
+    local own = panels[panel]
+    if not own then own = build(); panels[panel] = own end
+    -- Hook after a successful build: a throwing build must not be retried against a hooked panel.
     if not hooked[panel] then
         if not pcall(panel.HookScript, panel, "OnHide", Pn.hide) then return end
         hooked[panel] = true
     end
-    local own = panels[panel]
-    if not own then own = build(); panels[panel] = own end
     local lines = {}
     for index = 1, math.min(#matches, MAX_LINES) do lines[index] = lineFor(matches[index]) end
     local extra = #matches - MAX_LINES

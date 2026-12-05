@@ -280,6 +280,25 @@ do
     w.rows={}
 end
 
+-- A repaint that throws with the setting off still leaves the hover panel hidden; the Settings toggle reports the error.
+do
+    local hidden,reported=0,{}
+    local hideAll=p.LfgPanel.hideAll
+    p.LfgPanel.hideAll=function() hidden=hidden+1; return hideAll() end
+    local repaint=p.LfgHighlight.repaint
+    p.LfgHighlight.repaint=function() error("boom",0) end
+    s.errorHandler=function(err) reported[#reported+1]=err end
+    p.Toggle(); p.Shell.window:Show(); p.Shell.nav.settings:Click()
+    p.Shell.lfgHighlight:Click()
+    check(p.db.lfgHighlight==false and hidden==1,"setting off: the panels are hidden even though the repaint throws")
+    check(#reported==1 and tostring(reported[1]):find("boom",1,true),"and the repaint error is reported")
+    p.Shell.lfgHighlight:Click()
+    p.LfgHighlight.repaint=repaint
+    p.LfgPanel.hideAll=hideAll
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    check(p.db.lfgHighlight==true,"setup restored: on")
+end
+
 -- Guild lookup: absent while the guild state is unsettled, never cached, red once it settles and guildChanged repaints.
 do
     local real=c.g.bannerLookup

@@ -216,6 +216,29 @@ do
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
 end
 
+-- A build that throws leaves the panel unhooked; the retry builds one frame and hooks once.
+do
+    local fresh=e.CreateFrame("Frame")
+    local hooks=0
+    local hookScript=fresh.HookScript
+    fresh.HookScript=function(self,...) hooks=hooks+1; return hookScript(self,...) end
+    local label=p.Label
+    local calls=0
+    p.Label=function(...) calls=calls+1; if calls==1 then error("boom",0) end return label(...) end
+    local frames=0
+    local createFrame=e.CreateFrame
+    e.CreateFrame=function(...) frames=frames+1; return createFrame(...) end
+    s.errorHandler=function() end
+    pcall(e[TIP],fresh,1)
+    check(hooks==0,"a throwing build hooks nothing")
+    pcall(e[TIP],fresh,1)
+    p.Label=label
+    e.CreateFrame=createFrame
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    check(hooks==1 and ours(s,fresh)~=nil,"the retry hooks once and shows the panel")
+    check(frames==2,"one frame orphaned by the throw, one built by the retry, none per later hover")
+end
+
 -- A match without reasons is a line without the ": ..." tail.
 do
     local lookups=p.LfgHighlight.lookups

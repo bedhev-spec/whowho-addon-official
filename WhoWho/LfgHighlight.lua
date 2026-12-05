@@ -103,8 +103,8 @@ end
 
 -- The setting changed: repaint the visible rows at once, and an off setting hides the hover panel.
 function H.refresh()
-    H.repaint()
     if P.db and P.db.lfgHighlight == false then P.LfgPanel.hideAll() end
+    H.repaint()
 end
 
 -- Repaints the rows on screen with our own paint; Blizzard's update is never called from here.
