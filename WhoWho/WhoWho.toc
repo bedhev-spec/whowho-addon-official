@@ -53,6 +53,7 @@ PlayerEvidence.lua
 FriendInvite.lua
 FriendZones.lua
 FriendGroup.lua
+GroupRecorder.lua
 TargetCheck.lua
 NameplateCheck.lua
 AutomaticChecks.lua

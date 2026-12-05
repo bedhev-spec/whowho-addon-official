@@ -524,4 +524,23 @@ do
     check(e.WhowhoGroupDB==nil and q.initialized and e.WhowhoAchievementDB~=nil and q.Launcher.button~=nil,"the global is untouched and the later steps ran")
 end
 
+-- Batching: writes do not trim while store.batching is set; the caller trims once, and plain writes trim again afterwards.
+do
+    local _,store=fresh()
+    store.noteMember(3,member("Player-Old"),100*DAY,"2026-12-01")
+    store.noteMember(3,member("Player-Old"),1,"2026-12-01")
+    store.batching=true
+    store.noteMember(3,member("Player-New"),100*DAY,"2026-12-02")
+    check(store.player(3,"Player-Old")~=nil and store.beginGroup(3,{kind="party",place="Westfall"},100*DAY)~=nil
+        and store.noteInstance(3,"Player-New",{id=36,name="Deadmines"},100*DAY,"2026-12-02")~=nil and store.player(3,"Player-Old")~=nil,
+        "writes held back by batching do not trim")
+    store.batching=false
+    store.trim(100*DAY)
+    check(store.player(3,"Player-Old")==nil and store.player(3,"Player-New")~=nil,"one trim afterwards drops the old row")
+    store.noteMember(3,member("Player-Old2"),1,"2026-12-01")
+    check(store.player(3,"Player-Old2")~=nil,"fixture: a row older than the cutoff survives while the clock is old")
+    store.noteMember(3,member("Player-Third"),100*DAY,"2026-12-02")
+    check(store.player(3,"Player-Old2")==nil,"with batching off a write trims again")
+end
+
 print(string.format("RESULT group-store %d passed 0 failed",count))

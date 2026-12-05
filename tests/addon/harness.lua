@@ -13,6 +13,12 @@ function H.fresh(_, preferences, viewport, manual)
         e.UnitIsUnit=function(unit,other) return unit==other end
         e.C_Secrets={ShouldUnitIdentityBeSecret=function() return false end}
         e.strcmputf8i=function(a,b) return a:lower()==b:lower() and 0 or 1 end
+        -- Group reads: no group, outside any instance. Specs replace these per scenario.
+        e.LE_PARTY_CATEGORY_HOME=1; e.LE_PARTY_CATEGORY_INSTANCE=2
+        e.IsInGroup=function() return false end
+        e.GetInstanceInfo=function() return "Eastern Kingdoms","none",0,"",0,0,false,0 end
+        e.UnitGroupRolesAssigned=function() return "NONE" end
+        e.UnitIsVisible=function() return false end
     end
     e.IsInInstance=function() return false,"none" end
     -- A reported signal error fails the suite unless the spec installs its own handler in s.errorHandler.
