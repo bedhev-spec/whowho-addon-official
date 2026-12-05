@@ -108,11 +108,18 @@ function H.refresh()
 end
 
 -- Repaints the rows on screen with our own paint; Blizzard's update is never called from here.
+-- A hidden browser is skipped: Blizzard rebuilds the rows (and runs its update) when it is shown again.
+-- Each row is shielded on its own: a failing row is reported and cleared, the walk goes on.
 function H.repaint()
     if state ~= "on" then return end
+    local isShown = member(LFGBrowseFrame, "IsShown")
+    if type(isShown) == "function" then
+        local ok, shown = pcall(isShown, LFGBrowseFrame)
+        if ok and not shown then return end
+    end
     local box = member(LFGBrowseFrame, "ScrollBox")
     local each = member(box, "ForEachFrame")
     if type(each) ~= "function" then return end
     local lookups = H.lookups(A.region)
-    each(box, function(row) paint(row, lookups) end)
+    each(box, function(row) shielded(paint, clear)(row, lookups) end)
 end

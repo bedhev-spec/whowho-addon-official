@@ -55,7 +55,9 @@ function Pn.show(panel, matches)
     if not own then own = build(); panels[panel] = own end
     local lines = {}
     for index = 1, math.min(#matches, MAX_LINES) do lines[index] = lineFor(matches[index]) end
-    if #matches > MAX_LINES then lines[#lines + 1] = P.L("+%d more", #matches - MAX_LINES) end
+    local extra = #matches - MAX_LINES
+    if extra == 1 then lines[#lines + 1] = P.L("+1 more")
+    elseif extra > 1 then lines[#lines + 1] = P.L("+%d more", extra) end
     local text = table.concat(lines, "\n")
     local label = own.label
     label:SetWidth(0)

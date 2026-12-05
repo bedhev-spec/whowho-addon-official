@@ -142,6 +142,7 @@ check(count(six)==6 and six:match("\n%+1 more$") and six:find("Test Eee",1,true)
 L.listing(s,12,names[1],members(7))
 w.hover(12)
 check(lines(s,w):match("\n%+2 more$") and count(lines(s,w))==6,"seven matches: five lines then \"+2 more\"")
+check(p.L("+%d more",3)=="+3 more" and p.L("+1 more")=="+1 more","enUS keeps the plain counts")
 check(lines(s,w):match("^Leader · Test Aaa: Other\nMember · Test Bbb: Other\n"),"the leader line comes first in the capped list")
 w.hover(1)
 check(count(lines(s,w))==3,"a shorter list after a capped one has no leftover line")
@@ -270,6 +271,9 @@ do
     w2.hover(1)
     local text=lines(s2,w2)
     check(text:match("^Chef · Veyra Ashfall: Arnaque / fraude\nMembre · Test Bbb: Autre\n") and text:match("\n%+2 autres$"),"the panel lines are French")
+    L.listing(s2,2,"Veyra Ashfall",{"Test Bbb","Test Ccc","Test Ddd","Test Eee","Test Fff"})
+    w2.hover(2)
+    check(lines(s2,w2):match("\n%+1 autre$"),"one more match reads \"+1 autre\" in French")
     check(p2.L("Group browser")=="Recherche de groupe" and p2.L("Highlight blacklisted players in the group browser")=="Surligner les joueurs de la liste noire dans la recherche de groupe","the settings band and row read French")
 end
 

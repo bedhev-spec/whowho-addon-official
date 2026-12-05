@@ -16,7 +16,7 @@ local function fakes(e,withUpdate)
         e[name]=function(...) original(...); fn(...) end
     end
     if withUpdate then e.LFGBrowseSearchEntry_Update=function() w.updates=w.updates+1 end end
-    e.LFGBrowseFrame={ScrollBox={ForEachFrame=function(_,fn) for _,row in ipairs(w.rows) do fn(row) end end}}
+    e.LFGBrowseFrame={shown=true,IsShown=function(self) return self.shown end,ScrollBox={ForEachFrame=function(_,fn) for _,row in ipairs(w.rows) do fn(row) end end}}
     function w.row(id)
         local row=e.CreateFrame("Button")
         row.resultID=id
@@ -208,6 +208,46 @@ do
     e.LFGBrowseFrame={ScrollBox={}}
     check(pcall(p.LfgHighlight.repaint),"no ForEachFrame: repaint does nothing")
     e.LFGBrowseFrame=box
+    w.rows={}
+end
+
+-- Hidden browser: no listing reads and no change; shown again, the next signal repaints.
+do
+    L.listing(s,1,"Mira Stone",{})
+    local row=w.row(1)
+    e.LFGBrowseSearchEntry_Update(row)
+    check(shade(p,row)=="none","setup: a clean listing under a hidden browser test")
+    L.listing(s,1,"Veyra Ashfall",{})
+    e.LFGBrowseFrame.shown=false
+    local reads=s.lfgPlayerReads
+    p.Signals.emit("bookChanged")
+    check(s.lfgPlayerReads==reads and shade(p,row)=="none","a hidden browser: no listing read, the row is left alone")
+    e.LFGBrowseFrame.shown=true
+    p.Signals.emit("bookChanged")
+    check(shade(p,row)=="red","shown again: the next repaint paints the row")
+    w.rows={}
+end
+
+-- One failing row is reported once, cleared, and the walk goes on.
+do
+    L.listing(s,1,"Veyra Ashfall",{})
+    L.listing(s,2,"Veyra Ashfall",{})
+    local bad,good=w.row(1),w.row(2)
+    e.LFGBrowseSearchEntry_Update(bad); e.LFGBrowseSearchEntry_Update(good)
+    check(shade(p,bad)=="red" and shade(p,good)=="red","setup: two painted rows")
+    local reported={}
+    s.errorHandler=function(err) reported[#reported+1]=err end
+    local read=p.LfgRead.listing
+    p.LfgRead.listing=function(id) if id==1 then error("boom",0) end return read(id) end
+    L.listing(s,2,"Mira Stone",{})
+    check(pcall(p.LfgHighlight.repaint),"a failing row does not raise out of the repaint")
+    check(#reported==1 and tostring(reported[1]):find("boom",1,true),"the failing row is reported once")
+    check(shade(p,bad)=="none","the failing row is cleared")
+    check(shade(p,good)=="none","the next row is still repainted (its listing no longer matches)")
+    p.LfgRead.listing=read
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    p.Signals.emit("bookChanged")
+    check(shade(p,bad)=="red","the failing row paints again once it reads")
     w.rows={}
 end
 

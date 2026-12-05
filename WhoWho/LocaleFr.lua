@@ -291,6 +291,7 @@ WhowhoPreview.localeFr = {
     ["+%d others nearby"] = "+%d autres à proximité",
     ["Leader"] = "Chef",
     ["Member"] = "Membre",
+    ["+1 more"] = "+1 autre",
     ["+%d more"] = "+%d autres",
     ["Tank"] = "Tank",
     ["Healer"] = "Soigneur",
