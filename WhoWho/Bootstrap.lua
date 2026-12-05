@@ -176,6 +176,18 @@ function P.Init()
     if automaticNameplates then step(function() P.manual.setAutomaticNameplates(true) end) end
     step(function() P.RelogCycle.start(relogRefresh) end)
     step(function() P.Launcher.Create() end)
+    -- Beside the achievement store: an unreadable table turns the group list off and is kept as it is.
+    -- Without a readable address book or a name every row counts as a Friend's, so nothing is trimmed.
+    step(function()
+        local A=P.manual
+        WhowhoGroupDB=P.GroupStore.open(WhowhoGroupDB,{
+            isFriend=function(region,guid,name)
+                if not A.store or not name then return true end
+                local record=A.store.find(region,name,guid)
+                return record~=nil and record.membership=="friend"
+            end,
+            now=function() return A.nativeRead.read(GetServerTime) end})
+    end)
     -- The sweep and listen record their failure in Achievements.lastError instead of a report.
     local sweepOk,sweepErr=pcall(function()
         local A=P.manual
