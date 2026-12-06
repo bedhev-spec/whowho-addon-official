@@ -186,4 +186,196 @@ do
         "after 120 s the newcomer joins the group and gets the run credit")
 end
 
+-- Timed runs below (r.advance): a timer runs only when the clock reaches its due time.
+
+-- A roster event while a member waits retires the timer; its own read arms a new one, so 120 s still records.
+do
+    local r=R.boot()
+    local t0=r.config.time
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+2)
+    r.fire(); r.advance(t0+64)
+    r.advance(t0+121)
+    check(r.row(G1)==nil,"fixture: nothing before 120 s")
+    r.advance(t0+122)
+    check(r.row(G1)~=nil and r.groups()[1].startAt==t0+2,"a roster event mid-wait: the member is still recorded at 120 s")
+end
+
+-- A timer that fires while the server clock reads a second short arms again.
+do
+    local r=R.boot()
+    local t0=r.config.time
+    local lag=0
+    r.e.GetServerTime=function() return r.config.time-lag end
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+2)
+    lag=1
+    r.advance(t0+122)
+    check(r.row(G1)==nil,"fixture: the clock reads 119 s when the timer fires")
+    r.advance(t0+123)
+    check(r.row(G1)~=nil,"the timer arms again and records a second later")
+end
+
+-- Name retries read again but arm one dwell timer for the revision.
+do
+    local r=R.boot()
+    local t0=r.config.time
+    r.party({R.member(1),R.member(2,{name="Unknown"})})
+    r.fire(); r.advance(t0+8)
+    check(dwellTimers(r)==1,"three retries, one dwell timer, got "..dwellTimers(r))
+    r.advance(t0+122)
+    check(r.row(G1)~=nil and #r.groups()[1].members==1,"which records the readable member")
+end
+
+-- A clock set back an hour: the count restarts from the new time instead of waiting the hour.
+do
+    local r=R.boot()
+    local t0=r.config.time+10000
+    r.config.time=t0
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+2)
+    local back=t0-3600
+    r.config.time=back
+    r.fire(); r.advance(back+2)
+    r.advance(back+121)
+    check(r.row(G1)==nil,"fixture: nothing before 120 s")
+    r.advance(back+122)
+    check(r.row(G1)~=nil and r.groups()[1].startAt==back+2,"the member is recorded 120 s after the clock went back")
+end
+
+-- A party that empties by roster events alone, with no GROUP_LEFT: the count starts over when it forms again.
+do
+    local r=R.boot()
+    local t0=r.config.time
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+2)
+    r.advance(t0+100)
+    r.party({})
+    r.fire(); r.advance(t0+102)
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+223)
+    check(r.row(G1)==nil,"nothing written yet: no group was open")
+    r.advance(t0+224)
+    check(r.row(G1)~=nil and r.groups()[1].startAt==t0+104,"recorded 120 s after the party formed again")
+end
+-- A party gone with no roster event: combat end finds no group and the count starts over too.
+do
+    local r=R.boot()
+    local t0=r.config.time
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+100)
+    r.party({})
+    r.s:event("PLAYER_REGEN_ENABLED")
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+221)
+    check(r.row(G1)==nil,"the count started over at the new read")
+    r.advance(t0+222)
+    check(r.row(G1)~=nil and r.groups()[1].startAt==t0+102,"recorded 120 s after it")
+end
+-- A read where no member can be read restarts the count: the member may have left meanwhile.
+do
+    local r=R.boot()
+    local t0=r.config.time
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+60)
+    r.party({R.member(1,{name="Unknown"})})
+    r.fire(); r.advance(t0+62)
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+183)
+    check(r.row(G1)==nil,"not recorded 120 s after the first read")
+    r.advance(t0+184)
+    check(r.row(G1)~=nil and r.groups()[1].startAt==t0+64,"recorded 120 s after the next readable read")
+end
+-- The same with a group open: the empty roster ends it and the stranger's count starts over.
+do
+    local r=R.boot()
+    local t0=r.config.time
+    r.party({R.member(1),R.member(2)})
+    r.fire(); r.advance(t0+122)
+    check(#r.groups()==1,"fixture: the party is recorded")
+    r.party({R.member(1),R.member(2),R.member(3)})
+    r.fire(); r.advance(t0+200)
+    r.party({})
+    r.fire(); r.advance(t0+202)
+    check(r.groups()[1].open==nil,"fixture: the empty roster ends the group")
+    r.party({R.member(3)})
+    r.fire(); r.advance(t0+323)
+    check(r.row(G3)==nil,"the stranger is not written: the count started over")
+    r.advance(t0+324)
+    check(r.row(G3)~=nil and #r.groups()==2,"recorded 120 s after the new party formed")
+end
+-- The same after a reload, with the saved group open and a stranger waiting.
+do
+    local first=R.boot()
+    first.party({R.member(1),R.member(2)})
+    first.fire(); first.advance(first.config.time+122)
+    local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
+    local t0=first.config.time+20
+    r.config.time=t0
+    r.party({R.member(3)})
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); r.advance(t0+100)
+    r.party({})
+    r.fire(); r.advance(t0+102)
+    check(r.groups()[1].open==nil,"fixture: the empty roster closes the saved group")
+    r.party({R.member(3)})
+    r.fire(); r.advance(t0+223)
+    check(r.row(G3)==nil,"the stranger's count started over")
+    r.advance(t0+224)
+    check(r.row(G3)~=nil,"recorded 120 s after the new party formed")
+end
+
+-- A read that throws once at the dwell timer is tried again 2 s later, with no roster event.
+do
+    local r=R.boot()
+    local t0=r.config.time
+    local s=r.store()
+    local note=s.noteMember
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+2)
+    s.noteMember=function() s.noteMember=note; error("boom",0) end
+    local ok,err=pcall(r.advance,t0+122)
+    check(not ok and err=="boom" and r.row(G1)==nil,"fixture: the dwell read throws once")
+    r.advance(t0+124)
+    check(r.row(G1)~=nil and #r.groups()==1,"the retry records the member")
+end
+-- A fault that stays: the read and one retry, then nothing until the next event.
+do
+    local r=R.boot()
+    local t0=r.config.time
+    local s=r.store()
+    local note,calls=s.noteMember,0
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+2)
+    s.noteMember=function() calls=calls+1; error("boom",0) end
+    pcall(r.advance,t0+122)
+    pcall(r.advance,t0+124)
+    r.advance(t0+600)
+    check(calls==2 and r.pending()==0,"two reads, then no timer left, got "..calls)
+    s.noteMember=note
+    r.fire(); r.advance(t0+602)
+    check(r.row(G1)~=nil,"the next roster event records the member")
+end
+-- A timer run the back-off skips comes back 2 s later instead of being dropped.
+do
+    local r=R.boot()
+    local t0=r.config.time
+    local clock=100
+    r.e.GetTime=function() return clock end
+    local s=r.store()
+    local note=s.noteMember
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+2)
+    s.noteMember=function() error("boom",0) end
+    pcall(r.advance,t0+122)
+    pcall(r.advance,t0+124)
+    s.noteMember=note
+    r.fire(); r.advance(t0+130)
+    check(r.row(G1)==nil and r.pending()==1,"fixture: the back-off skips the reads and keeps one timer")
+    r.fire(); r.advance(t0+136)
+    check(r.pending()==1,"a newer event retires the older skipped run: one timer left")
+    clock=clock+1
+    r.advance(t0+138)
+    check(r.row(G1)~=nil,"once the wait ends the skipped read runs and records")
+end
+
 print(string.format("RESULT group-recorder-dwell %d passed 0 failed",count))

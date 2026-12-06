@@ -153,7 +153,9 @@ do
     check(n.reads==0 and same(r.e.WhowhoGroupDB,before) and r.groups()[1].open==true,"an instance-queue group reads and writes nothing while a home group is open")
     r.w.home,r.w.instGroup=true,false
     r.settle()
-    check(n.reads==4 and r.row(R.guid(3))~=nil and #r.groups()[1].members==4,"as a home group again, the members are recorded after 120 s")
+    local g=r.groups()
+    check(n.reads==4 and r.row(R.guid(3))~=nil and #g==2 and #g[1].members==2 and g[1].open==true and g[2].open==nil and #g[2].members==2,
+        "as a home group again, the new lineup is recorded after 120 s in a new group; the old one ends")
 end
 
 print(string.format("RESULT group-recorder-bg %d passed 0 failed",count))

@@ -1,0 +1,310 @@
+-- Group recorder lineups: a newcomer joins the open group unless a recorded member has left; then a new group starts.
+-- Timed runs (r.advance). Simulated; no client proof.
+local root=arg[1] or "."
+local R=dofile(root.."/tests/addon/group_recorder_support.lua")(root)
+local count=0
+local function check(cond,msg)
+    count=count+1
+    if not cond then print("FAIL "..msg); os.exit(1) end
+end
+local G1,G2,G3,G4=R.guid(1),R.guid(2),R.guid(3),R.guid(4)
+local function wait(r,seconds) r.advance(r.config.time+seconds) end
+-- A roster change: the event, then its read 2 s later.
+local function roster(r,list) r.party(list); r.fire(); wait(r,2) end
+local function lineup(group)
+    local set={}
+    for _,m in ipairs(group.members) do set[m.guid]=true end
+    return set,#group.members
+end
+-- The player with members 1 and 2, recorded: one open group.
+local function formed(opts)
+    local r=R.boot(opts)
+    roster(r,{R.member(1),R.member(2)})
+    wait(r,120)
+    return r
+end
+
+-- A newcomer with nobody gone joins the same group.
+do
+    local r=formed()
+    local id=r.groups()[1].id
+    roster(r,{R.member(1),R.member(2),R.member(3)})
+    wait(r,120)
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and #g[1].members==3 and g[1].open==true,"a newcomer with nobody gone joins the open group")
+end
+
+-- A leave with no newcomer: the record does not change, the leaver stays listed, the end time moves on.
+do
+    local r=formed()
+    local old=R.copy(r.groups()[1])
+    roster(r,{R.member(1)})
+    wait(r,900)
+    r.fire(); wait(r,2)
+    local g=r.groups()
+    check(#g==1 and g[1].id==old.id and g[1].open==true,"a leave alone keeps the same group")
+    local set,n=lineup(g[1])
+    check(n==2 and set[G1] and set[G2],"the leaver stays listed")
+    check(g[1].startAt==old.startAt and g[1].place==old.place and g[1].kind==old.kind,"start, place and kind do not change")
+    check(g[1].endAt==r.config.time and g[1].endAt>old.endAt,"the player still there moves its end time on")
+end
+
+-- A leave, then a newcomer who stays 120 s: a new group with who stayed and the newcomer; the old one ends.
+do
+    local r=formed()
+    local old=R.copy(r.groups()[1])
+    local sig=r.countSignal()
+    roster(r,{R.member(1)})
+    wait(r,600)
+    roster(r,{R.member(1),R.member(3)})
+    local arrived=r.config.time
+    wait(r,119)
+    check(#r.groups()==1 and r.row(G3)==nil and sig.emits==0,"fixture: nothing changes before the newcomer's 120 s")
+    wait(r,1)
+    local g=r.groups()
+    check(#g==2 and g[1].open==true and g[2].id==old.id and g[2].open==nil,"a new group starts and the old one ends")
+    local set,n=lineup(g[1])
+    check(n==2 and set[G1] and set[G3],"the new group holds the player who stayed and the newcomer")
+    set,n=lineup(g[2])
+    check(n==2 and set[G1] and set[G2],"the old group keeps its lineup, the leaver included")
+    check(g[1].startAt==arrived and g[2].endAt==arrived,"the new group starts when the newcomer arrived; the old one ends at its last write")
+    check(g[2].startAt==old.startAt and g[2].place==old.place and g[1].kind=="party" and g[1].place=="Westfall","the old group keeps its start; the new one has a kind and a place")
+    check(r.row(G1).days==1 and r.row(G3).days==1 and sig.emits==1,"no second day point; one signal for the swap")
+end
+-- The leave comes while the newcomer already waits: still a new lineup; the old group ends at the read that saw the leave.
+do
+    local r=formed()
+    roster(r,{R.member(1),R.member(2),R.member(3)})
+    local arrived=r.config.time
+    wait(r,30)
+    roster(r,{R.member(1),R.member(3)})
+    local seenLeft=r.config.time
+    r.advance(arrived+120)
+    local g=r.groups()
+    local set,n=lineup(g[1])
+    check(#g==2 and n==2 and set[G1] and set[G3] and g[1].startAt==arrived and g[2].endAt==seenLeft,"a leave during the wait: a new group from the newcomer's arrival")
+end
+
+-- A recorded member who comes back is no newcomer: written at once, same group, the newcomer then joins it.
+do
+    local r=formed()
+    local id=r.groups()[1].id
+    roster(r,{R.member(1)})
+    wait(r,300)
+    roster(r,{R.member(1),R.member(2)})
+    check(r.row(G2).lastAt==r.config.time and #r.groups()==1,"the member is back: written at once, same group")
+    roster(r,{R.member(1)})
+    roster(r,{R.member(1),R.member(3)})
+    wait(r,60)
+    roster(r,{R.member(1),R.member(3),R.member(2)})
+    wait(r,60)
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and #g[1].members==3,"back before the newcomer's 120 s: nobody is gone, so the newcomer joins")
+    check(r.row(G2).days==1,"no second day point")
+end
+
+-- A live group quiet past the resume window still knows its members: two newcomers replacing both make a new group.
+do
+    local r=formed()
+    local id=r.groups()[1].id
+    wait(r,7200)
+    roster(r,{R.member(3),R.member(4)})
+    wait(r,120)
+    local g=r.groups()
+    local set,n=lineup(g[1])
+    check(#g==2 and g[2].id==id and g[2].open==nil and n==2 and set[G3] and set[G4],"a new group, the old one ended")
+end
+
+-- Newcomers who stay under 120 s after a leave start no group.
+do
+    local r=formed()
+    local id=r.groups()[1].id
+    roster(r,{R.member(1)})
+    roster(r,{R.member(1),R.member(3)})
+    wait(r,60)
+    roster(r,{R.member(1)})
+    roster(r,{R.member(1),R.member(4)})
+    wait(r,100)
+    roster(r,{R.member(1)})
+    wait(r,600)
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and g[1].open==true and #g[1].members==2,"ping-pong newcomers: the same group goes on")
+    check(r.row(G3)==nil and r.row(G4)==nil,"and they are not recorded")
+end
+
+-- Two newcomers after a leave make one new group, together or one after the other.
+do
+    local r=formed()
+    roster(r,{R.member(1)})
+    roster(r,{R.member(1),R.member(3),R.member(4)})
+    wait(r,120)
+    local g=r.groups()
+    local set,n=lineup(g[1])
+    check(#g==2 and n==3 and set[G1] and set[G3] and set[G4],"two newcomers together: one new group with both")
+    local q=formed()
+    roster(q,{R.member(1)})
+    roster(q,{R.member(1),R.member(3)})
+    wait(q,30)
+    roster(q,{R.member(1),R.member(3),R.member(4)})
+    wait(q,90)
+    check(#q.groups()==2 and #q.groups()[1].members==2,"fixture: the first newcomer starts the new group")
+    wait(q,32)
+    g=q.groups()
+    set,n=lineup(g[1])
+    check(#g==2 and n==3 and set[G4],"the second joins that new group: still one new group")
+    -- Both qualify in one read (combat held the reads): the new group starts when the first one arrived.
+    local c=formed()
+    roster(c,{R.member(1)})
+    roster(c,{R.member(1),R.member(3)})
+    local arrived=c.config.time
+    wait(c,30)
+    roster(c,{R.member(1),R.member(3),R.member(4)})
+    c.w.combat=true
+    wait(c,200)
+    c.w.combat=false
+    c.s:event("PLAYER_REGEN_ENABLED")
+    g=c.groups()
+    check(#g==2 and #g[1].members==3 and g[1].startAt==arrived,"two newcomers in one read: one group from the earlier arrival")
+end
+
+-- A swap inside a dungeon: the new group played it, the newcomer gets the run, who stayed earns no second point.
+do
+    local r=formed()
+    r.dungeon("Deadmines",36)
+    r.fire(); wait(r,2)
+    check(#r.groups()[1].played==1 and r.row(G1).runs==1,"fixture: the old group played the dungeon")
+    roster(r,{R.member(1)})
+    roster(r,{R.member(1),R.member(3)})
+    wait(r,120)
+    local g=r.groups()
+    check(#g==2 and g[1].place=="Deadmines" and #g[1].played==1 and g[1].played[1].id==36,"the new group played the dungeon too")
+    check(r.row(G3).runs==1 and r.row(G3).playedIn[1].id==36,"the newcomer gets the run credit")
+    check(r.row(G1).runs==1 and r.row(G1).days==1,"the player who stayed earns no second run or day point")
+end
+
+-- A slot read without an identity is no leave; once every slot reads, the same leave makes the swap.
+for _,how in ipairs({"unreadable","absent","non-player"}) do
+    local r=formed()
+    local id=r.groups()[1].id
+    if how=="unreadable" then
+        r.party({R.member(1),R.member(2,{name="Unknown"}),R.member(3)})
+    elseif how=="absent" then
+        r.party({R.member(1),R.member(3)}); r.w.members=3
+    else
+        r.party({R.member(1),R.member(3),R.member(2)})
+        r.e.UnitIsPlayer=function(unit) return unit~="party3" end
+    end
+    r.fire(); wait(r,122)
+    check(#r.groups()==1 and r.groups()[1].id==id and #r.groups()[1].members==3,"an "..how.." slot may hold the member: the newcomer joins")
+    r.e.UnitIsPlayer=function() return true end
+    roster(r,{R.member(1),R.member(3)})
+    roster(r,{R.member(1),R.member(3),R.member(4)})
+    wait(r,120)
+    check(#r.groups()==2 and #r.groups()[1].members==3,"every slot readable ("..how.."): the newcomer makes the swap")
+end
+
+-- A raid: the conversion keeps the group; a swap in it starts a raid group.
+do
+    local r=formed()
+    local id=r.groups()[1].id
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
+    check(#r.groups()==1 and r.groups()[1].id==id,"turning the party into a raid keeps the group")
+    r.raid({R.member(1)}); r.fire(); wait(r,2)
+    r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,122)
+    local g=r.groups()
+    check(#g==2 and g[1].kind=="raid" and g[2].kind=="party" and g[2].id==id,"a swap in the raid starts a raid group")
+end
+
+-- Leaving the group while the newcomer waits ends the old group now and writes no newcomer.
+do
+    local r=formed()
+    roster(r,{R.member(1)})
+    roster(r,{R.member(1),R.member(3)})
+    wait(r,60)
+    r.party({}); r.s:event("GROUP_LEFT",1)
+    local g=r.groups()
+    check(#g==1 and g[1].open==nil and g[1].endAt==r.config.time and r.row(G3)==nil,"the old group ends now; the newcomer is not written")
+    wait(r,200)
+    check(#r.groups()==1,"no group starts later")
+end
+
+-- In combat the swap waits for combat end; the new group still starts when the newcomer arrived.
+do
+    local r=formed()
+    roster(r,{R.member(1)})
+    roster(r,{R.member(1),R.member(3)})
+    local arrived=r.config.time
+    r.w.combat=true
+    wait(r,150)
+    check(#r.groups()==1,"in combat nothing is written")
+    r.w.combat=false
+    r.s:event("PLAYER_REGEN_ENABLED")
+    check(#r.groups()==2 and r.groups()[1].startAt==arrived,"combat end makes the swap")
+end
+
+-- /reload after the leave: the same group resumes and moves on; a newcomer then still makes the swap.
+do
+    local first=formed()
+    local id=first.groups()[1].id
+    roster(first,{R.member(1)})
+    first.s:event("PLAYER_LEAVING_WORLD")
+    local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
+    r.config.time=first.config.time+20
+    r.party({R.member(1)})
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and g[1].open==true and g[1].endAt==r.config.time and #g[1].members==2,"the group resumes, the leaver still listed")
+    roster(r,{R.member(1),R.member(3)})
+    local arrived=r.config.time
+    wait(r,120)
+    g=r.groups()
+    check(#g==2 and g[1].startAt==arrived and g[2].id==id and g[2].open==nil,"a newcomer after the reload makes the swap")
+end
+-- /reload while the newcomer waits: the old group resumes and the count starts over.
+do
+    local first=formed()
+    local id=first.groups()[1].id
+    roster(first,{R.member(1)})
+    roster(first,{R.member(1),R.member(3)})
+    wait(first,60)
+    first.s:event("PLAYER_LEAVING_WORLD")
+    local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
+    r.config.time=first.config.time+20
+    r.party({R.member(1),R.member(3)})
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
+    local back=r.config.time
+    check(#r.groups()==1 and r.groups()[1].id==id and r.row(G3)==nil,"the old group resumes; the newcomer is not written")
+    r.advance(back+119)
+    check(#r.groups()==1,"the newcomer's count started over")
+    r.advance(back+120)
+    local g=r.groups()
+    check(#g==2 and g[1].startAt==back and g[2].id==id and g[2].open==nil and r.row(G1).days==1,"120 s later the swap is made, no second day point")
+end
+-- /reload with names not loaded: the newcomer who stays 120 s joins the saved group, as nobody is known to be gone.
+do
+    local first=formed()
+    local id=first.groups()[1].id
+    local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
+    r.config.time=first.config.time+20
+    r.party({R.member(1,{name="Unknown"}),R.member(2,{name="Unknown"}),R.member(3)})
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,122)
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and g[1].open==true and #g[1].members==3,"the saved group resumes and the newcomer joins it")
+end
+-- /reload after the swap: the new group resumes and both of its members are written at once.
+do
+    local first=formed()
+    roster(first,{R.member(1)})
+    roster(first,{R.member(1),R.member(3)})
+    wait(first,120)
+    local id=first.groups()[1].id
+    local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
+    r.config.time=first.config.time+20
+    r.party({R.member(1),R.member(3)})
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
+    local g=r.groups()
+    check(#g==2 and g[1].id==id and g[1].open==true and g[1].endAt==r.config.time and #g[1].members==2,"the new group resumes")
+    check(r.row(G1).days==1 and r.row(G3).days==1,"no second day point")
+end
+
+print(string.format("RESULT group-recorder-lineup %d passed 0 failed",count))
