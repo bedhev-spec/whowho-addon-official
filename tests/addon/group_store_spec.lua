@@ -336,6 +336,43 @@ do
     check(saved.regions[3].players["Player-1"]~=nil,"a bad clock trims nothing")
 end
 
+-- Members: a group holds 80; the earliest added goes first, a re-seen member counts once, an old save is cut to 80.
+do
+    local now=100*DAY
+    local saved,store=fresh()
+    local id=store.beginGroup(3,{kind="raid",place="Westfall"},now)
+    store.noteMember(3,member("P-1"),now,"2026-12-01")
+    for i=1,80 do check(store.groupMember(3,id,{guid="P-"..i,name="Alice Test"},now+i)==true,"member "..i.." joins") end
+    check(#store.groups(3)[1].members==80,"80 members fit")
+    check(store.groupMember(3,id,{guid="P-5",name="Alice Test"},now+90)==true and #store.groups(3)[1].members==80
+        and store.groups(3)[1].members[1].guid=="P-1","a re-seen member is not counted twice")
+    check(store.groupMember(3,id,{guid="P-81",name="Alice Test"},now+100)==true,"the 81st member is recorded")
+    local g=store.groups(3)[1]
+    check(#g.members==80 and g.members[1].guid=="P-2" and g.members[80].guid=="P-81" and g.endAt==now+100,"the earliest added member is dropped")
+    check(store.player(3,"P-1")~=nil,"the dropped member keeps its player row")
+    check(store.groupMember(3,id,{guid="P-1",name="Alice Test"},now+110)==true and store.groups(3)[1].members[80].guid=="P-1"
+        and #store.groups(3)[1].members==80,"a dropped member seen again is added as new")
+
+    local list={}
+    for i=1,100 do list[i]={guid="O-"..i,name="Alice Test"} end
+    local function old(id2,at) return {id=id2,startAt=at,endAt=at,kind="raid",place="Westfall",played={},members=deepCopy(list)} end
+    saved=Store.open({version=1,regions={[3]={players={},groups={old(1,now-1),old(2,now-2)}}}},{now=function() return now end})
+    local members=saved.regions[3].groups[1].members
+    check(#members==80 and members[1].guid=="O-21" and members[80].guid=="O-100" and #saved.regions[3].groups[2].members==80,"open caps an old save's groups at 80, keeping the latest added")
+    saved,store=Store.open({version=1,regions={[3]={players={},groups={old(1,now-1)}}}})
+    check(#saved.regions[3].groups[1].members==100,"without a clock open leaves the old save as it is")
+    store.beginGroup(3,{kind="party",place="Westfall"},now)
+    check(#saved.regions[3].groups[2].members==80 and store.groups(3)[2].members[1].guid=="O-21","the first write cuts it when open had no clock")
+    check(#store.groups(3)[2].members==80,"an old group still loads and reads")
+
+    -- The 60-group and 300-player caps still hold with full groups.
+    local groups,players={},{}
+    for i=1,65 do groups[i]=old(i,now-i) end
+    for i=1,305 do players["P-"..i]={name="Alice Test",lastAt=now-i} end
+    saved=Store.open({version=1,regions={[3]={players=players,groups=groups}}},{now=function() return now end})
+    check(#saved.regions[3].groups==60 and size(saved.regions[3].players)==300 and #saved.regions[3].groups[60].members==80,"group and player caps hold with full groups")
+end
+
 -- Trim: groups older than 30 days, then the oldest beyond 60.
 do
     local now=100*DAY
