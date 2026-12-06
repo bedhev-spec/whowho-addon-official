@@ -460,6 +460,13 @@ local function later(delay, fn)
     return type(after) == "function" and pcall(after,delay,fn)
 end
 
+-- Getters run inside UI paints: they see a guild change first, so listeners hear it one frame later, once.
+local notifyPending
+local function notifyNext(changed)
+    if not changed or notifyPending then return end
+    notifyPending=later(0,function() notifyPending=nil; notify() end) or nil
+end
+
 local function reread()
     if not inWorld or checking or settling or not storageReady then return end
     local _, _, changed=currentState()
@@ -555,7 +562,8 @@ local function ownsReady(current, token)
 end
 
 function G.context()
-    local current, currentStatus=currentState(true)
+    local current, currentStatus, changed=currentState(true)
+    notifyNext(changed)
     -- The third result identifies visible rows across pauses. Only the first can authorize writes.
     return current and current.token, currentStatus, current and current.readToken
 end
@@ -570,7 +578,8 @@ function G.peerCount(expectedScope)
 end
 
 function G.list()
-    local current=currentState(true)
+    local current, _, changed=currentState(true)
+    notifyNext(changed)
     local rows={}
     if current then
         for _, entry in pairs(current.data.rows) do
@@ -1103,7 +1112,8 @@ function schedule(current)
 end
 
 function G.requestSync()
-    local current=currentState()
+    local current, _, changed=currentState()
+    notifyNext(changed)
     local token=current and current.token
     local at=current and clock()
     if not at or not ownsReady(current,token) then return false end

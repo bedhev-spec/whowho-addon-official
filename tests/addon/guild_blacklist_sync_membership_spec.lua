@@ -868,5 +868,21 @@ do
     check(a.g.add("After Failure",{"spam"},nil,scope)=="shared" and #reports==2,"a later add works and reports nothing")
 end
 
+-- A paint reading a guild change first must not swallow guildChanged.
+for _, read in ipairs({"context","list","requestSync"}) do
+    local b=bus()
+    local a=b:client("Paint First")
+    b:advance(5)
+    local heard=0
+    a.p.Signals.on("guildChanged",function() heard=heard+1 end)
+    a.guild=202
+    a.g[read]()
+    check(heard==0,read..": no notify inside the getter call")
+    a.g[read]()
+    b:advance(0.1)
+    check(heard==1,read..": the change reaches listeners once on the next frame")
+    check(a.g.context()~=nil and (b:advance(1) or heard==1),read..": no repeat once seen")
+end
+
 check(H.forbiddenCalls==0,"the fake bus never invokes real native actions")
 print(string.format("RESULT guild-blacklist-sync membership %d passed",T.count()))
