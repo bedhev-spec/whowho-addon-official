@@ -457,6 +457,22 @@ do
     q.GroupStore.active.noteMember(3,{guid="Str",name="Sam Test"},100*DAY,"2026-12-01")
     check(q.GroupStore.active.clear(3)==true and rows.Typ~=nil and rows.Typ.days==8 and rows.Str==nil,"clear keeps it too")
 
+    -- Accepted: a stranger carrying a guid-less Friend's name is kept (the Friend may be that player).
+    group={version=1,regions={[3]={players={Oth={name="Tina Typed",lastAt=1,days=5}},groups={}}}}
+    q,_,e=login{db=deepCopy(typed),group=group}
+    rows=e.WhowhoGroupDB.regions[3].players
+    check(rows.Oth~=nil and rows.Oth.days==5,"open keeps a stranger row named like a guid-less Friend")
+    q.GroupStore.active.noteMember(3,{guid="Oth2",name="Tina Typed"},100*DAY,"2026-12-01")
+    check(q.GroupStore.active.clear(3)==true and rows.Oth~=nil and rows.Oth2~=nil,"clear keeps it too")
+
+    -- A Friend whose lastKnown guid differs from the row's: same name, another character.
+    group={version=1,regions={[3]={players={Seen={name="Lena Seen",lastAt=1,days=3},Other={name="Lena Seen",lastAt=1,days=4}},groups={}}}}
+    q,_,e=login{db=deepCopy(observed),group=group}
+    rows=e.WhowhoGroupDB.regions[3].players
+    check(rows.Seen~=nil and rows.Other==nil,"open drops a same-name row whose guid differs from the Friend's lastKnown guid")
+    q.GroupStore.active.noteMember(3,{guid="Other",name="Lena Seen"},100*DAY,"2026-12-01")
+    check(q.GroupStore.active.clear(3)==true and rows.Seen~=nil and rows.Other==nil,"clear drops it too")
+
     local bad={version=2,regions={[3]={players={Gone={name="Gina Test",lastAt=1}}}}}
     local before=deepCopy(bad)
     q,_,e=login{db=deepCopy(saved),group=bad}
