@@ -420,6 +420,19 @@ do
     q.GroupStore.active.noteMember(3,{guid="Str",name="Sam Test"},100*DAY,"2026-12-01")
     check(q.GroupStore.active.clear(3)==true and rows.Ren~=nil and rows.Ren.days==7 and rows.Str==nil,"clear keeps a renamed Friend's row and drops a stranger")
 
+    -- By guid: a renamed Blacklist player and a stranger with a Friend's name are not Friends.
+    local q3=login{time=100}
+    assert(q3.manual.store.add({region=3,fullName="Fran Test",membership="friend",identityState="resolved",guid="FriOld",note="No note"},100))
+    assert(q3.manual.store.add({region=3,fullName="Old Bad",membership="blacklist",identityState="resolved",guid="Bl",note="No note",reasonIds={"griefing"}},100))
+    local mixed=deepCopy(q3.manual.store.export())
+    group={version=1,regions={[3]={players={Bl={name="New Bad",lastAt=1,days=4},Oth={name="Fran Test",lastAt=1,days=5},FriOld={name="Fran Test",lastAt=1,days=6}},groups={}}}}
+    q,_,e=login{db=deepCopy(mixed),group=group}
+    rows=e.WhowhoGroupDB.regions[3].players
+    check(rows.Bl==nil and rows.Oth==nil and rows.FriOld~=nil,"open drops a renamed Blacklist player and a stranger with a Friend's name, keeps the Friend")
+    q.GroupStore.active.noteMember(3,{guid="Bl",name="Newer Bad"},100*DAY,"2026-12-01")
+    q.GroupStore.active.noteMember(3,{guid="Oth",name="Fran Test"},100*DAY,"2026-12-01")
+    check(q.GroupStore.active.clear(3)==true and rows.Bl==nil and rows.Oth==nil and rows.FriOld~=nil,"clear drops them too and keeps the Friend")
+
     local bad={version=2,regions={[3]={players={Gone={name="Gina Test",lastAt=1}}}}}
     local before=deepCopy(bad)
     q,_,e=login{db=deepCopy(saved),group=bad}
