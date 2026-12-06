@@ -158,6 +158,25 @@ do
     c.e.GetServerTime=real
     c.pane:Refresh()
     check(not c.e.GameTooltip:IsShown(),"the clock coming back drops the stale help")
+    c.s:routePointer({c.tab("Earlier")},"OnEnter")
+    check(c.e.GameTooltip:GetText()=="The group ended at least 24 hours ago.","the clock coming back restores the third range help")
+    c.s:fire(c.tab("Earlier"),"OnLeave")
+    -- Hiding the hovered tab or the pane takes the tooltip with it.
+    local tab=c.tab("Recent")
+    c.s:routePointer({tab},"OnEnter")
+    check(c.e.GameTooltip:IsShown(),"the hovered tab shows its help")
+    c.s:fire(tab,"OnHide")
+    check(not c.e.GameTooltip:IsShown(),"hiding the hovered tab hides the tooltip")
+    c.s:routePointer({tab},"OnEnter")
+    check(c.e.GameTooltip:IsShown(),"hovering again shows it")
+    c.pane:Hide()
+    check(not c.e.GameTooltip:IsShown(),"hiding the pane hides the tooltip")
+    -- A shown scrim blocks the help.
+    c.pane:Show()
+    c.p.Shell.scrim:Show()
+    c.s:fire(c.tab("Recent"),"OnEnter")
+    check(not c.e.GameTooltip:IsShown(),"a blocked pointer shows no tab help")
+    c.p.Shell.scrim:Hide()
 end
 
 -- Saved players show a fixed-width chip instead of the add buttons.
