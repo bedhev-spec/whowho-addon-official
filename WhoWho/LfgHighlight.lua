@@ -153,7 +153,7 @@ end
 -- The tooltip lines are optional: without Blizzard's function, or if its hook fails, only they are off.
 local function hook()
     if type(hooksecurefunc) ~= "function" or type(LFGBrowseSearchEntry_Update) ~= "function" then state = "off"; return end
-    state = pcall(hooksecurefunc, UPDATE, function(row) if type(row) == "table" then guardOf(row)(row) end end) and "on" or "off"
+    state = pcall(hooksecurefunc, UPDATE, function(row) if A.nativeRead.safeTable(row) then guardOf(row)(row) end end) and "on" or "off"
     pcall(hooksecurefunc, TOOLTIP, shielded(showPanel, P.LfgPanel.hide))
 end
 
@@ -188,5 +188,5 @@ function H.repaint()
     local each = member(box, "ForEachFrame")
     if type(each) ~= "function" then return end
     local lookups = H.lookups(A.region)
-    each(box, function(row) if type(row) == "table" then guardOf(row)(row, lookups) end end)
+    each(box, function(row) if A.nativeRead.safeTable(row) then guardOf(row)(row, lookups) end end)
 end

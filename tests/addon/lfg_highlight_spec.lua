@@ -341,6 +341,7 @@ do
     check(shade(p,row)=="red","shown again: the next repaint paints the row")
     -- An unreadable IsShown is not "hidden": the repaint goes on.
     L.listing(s,1,"Mira Stone",{})
+    -- The harness cannot fail a boolean test on a secret: this only pins that a non-false answer paints.
     e.LFGBrowseFrame.IsShown=function() return s.secret end
     p.Signals.emit("bookChanged")
     check(shade(p,row)=="none","a hidden IsShown answer does not stop the repaint")
@@ -425,6 +426,41 @@ do
     p.LfgRead.listing=read
     p.Signals.setClock(nil)
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    w.rows={}
+end
+
+-- A row that is nil, text, hidden or flagged secret never reaches a guard: no raise, the good rows around it paint, the flagged row is left alone.
+do
+    L.listing(s,1,"Veyra Ashfall",{})
+    w.rows={}
+    local flagged=w.row(1)
+    e.LFGBrowseSearchEntry_Update(flagged)
+    check(shade(p,flagged)=="red","setup: a row painted red before the client flags it secret")
+    local issecrettable=e.issecrettable
+    e.issecrettable=function(value) return value==flagged end
+    local box=e.LFGBrowseFrame.ScrollBox
+    local each=box.ForEachFrame
+    local odd={n=0}
+    box.ForEachFrame=function(_,fn) for index=1,odd.n do fn(odd[index]) end end
+    local function feed(first,second)
+        odd={first,nil,"text",flagged,s.secret,second,n=6}
+        return odd
+    end
+    local one,two=e.CreateFrame("Button"),e.CreateFrame("Button")
+    one.resultID,two.resultID=1,1
+    local hook=pcall(function()
+        for index=1,6 do e.LFGBrowseSearchEntry_Update(feed(one,two)[index]) end
+    end)
+    check(hook,"the hook path never raises for a nil, text, flagged or hidden row")
+    check(shade(p,one)=="red" and shade(p,two)=="red","the good rows around the odd ones paint on the hook path")
+    local third,fourth=e.CreateFrame("Button"),e.CreateFrame("Button")
+    third.resultID,fourth.resultID=1,1
+    feed(third,fourth)
+    check(pcall(p.LfgHighlight.repaint),"a repaint never raises for a nil, text, flagged or hidden row")
+    check(shade(p,third)=="red" and shade(p,fourth)=="red","the good rows around the odd ones paint on repaint")
+    check(shade(p,flagged)=="red","a row flagged secret is left alone by both paths, not cleared")
+    box.ForEachFrame=each
+    e.issecrettable=issecrettable
     w.rows={}
 end
 
