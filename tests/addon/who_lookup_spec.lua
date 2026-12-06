@@ -6,7 +6,7 @@ local p, s, e = H.fresh(root, nil, nil, config)
 local sends, timers, deferred = {}, {}, {}
 local firstFrame, secondFrame = {}, {}
 local filter, target, rows = nil, nil, {}
-local duringSend
+local duringSend, blocked = nil, 0
 local targetUnreadable, unreadableIdentityReads = true, 0
 e.InCombatLockdown = function() return false end
 e.UnitExists = function(unit)
@@ -36,6 +36,8 @@ local function q(name) return "x-" .. name:gsub(" ", "-") end
 e.RAID_CLASS_COLORS = { SHAMAN={} }
 e.C_FriendList = {
     SendWho=function(name, origin)
+        -- Like the client: a click whose frame was hidden has lost its hardware event; the call is dropped, no error.
+        if s.click and s.click.lost then blocked = blocked + 1; return "blocked" end
         sends[#sends+1] = {name=name, origin=origin}
         if duringSend then duringSend(name, origin) end
     end,
@@ -45,7 +47,7 @@ e.C_FriendList = {
 e.hooksecurefunc = function(api, key, callback)
     local original = api[key]
     api[key] = function(...)
-        original(...)
+        if original(...) == "blocked" then return end -- a blocked call runs no hook
         callback(...)
     end
 end
@@ -84,7 +86,7 @@ assert(#sends == 0 and not filter)
 local form = S.editor.controls
 S.addButton:Click(); form.formName:SetText("Ornek Val"); form.formSave:Click()
 local id = S.selectedId
-assert(#sends == 1 and sends[1].name == q("Ornek Val") and sends[1].origin == 2 and filter,
+assert(#sends == 1 and sends[1].name == q("Ornek Val") and sends[1].origin == 2 and filter and blocked == 0,
     "an unreadable target must not prevent Add Friend from reaching Who")
 assert(unreadableIdentityReads == 0)
 assert(S.detail.attempt:GetText() == "Checking Who…")
@@ -397,6 +399,7 @@ local before=#sends
 addBlacklist("Pasted Character")
 local pasted=S.selectedId
 assert(#sends==before+1 and sends[#sends].name==q("Pasted Character") and S.selected.blacklistWhoClass==nil)
+assert(blocked==0, "the typed Blacklist add sends its Who inside the Save click, before the form hides")
 -- Progress is not an issue, so it stays muted.
 assert(S.footer:GetText()=="Checking Who…" and S.footer.textColor[1]==p.colors.muted[1])
 assert(S.checkStatus.label:GetText()=="Check status" and not S.checkStatus:IsShown() and not S.checkStatus:IsEnabled())
@@ -937,6 +940,38 @@ do
     assert(attempt, "the legacy Friend has a current check attempt")
     sent = #sends
     assert(A.whoLookup.request(legacy) == nil and #sends == sent, "a legacy bar name sends no Who request")
+end
+
+-- A Blacklist Who the client blocks ends with its message and does not strand the lookup for that player.
+do
+    local function view(name)
+        local saved = assert(A.save(nil, "blacklist", name, "", nil, {"other"}))
+        for _, item in ipairs(A.records) do if item.id == saved.id then return item end end
+    end
+    local function run(...) return A.whoLookup.requestBlacklist(...) end
+    local twin, notes = view("Blocked Twin"), {}
+    local button = e.CreateFrame("Button", nil, e.UIParent)
+    button:SetScript("OnClick", function(self)
+        self:Hide() -- the clicked frame is hidden first, so its hardware event is gone
+        run(twin, function(_, message) notes[#notes+1] = message end)
+    end)
+    config.time = config.time + 30
+    local sent, was = #sends, blocked
+    button:Click()
+    assert(blocked == was + 1 and #sends == sent and not filter and notes[1] == "Who could not confirm the search started.",
+        "a blocked Who ends with its message")
+    config.time = config.time + 30
+    assert(run(twin, function() end) == "Checking Who…" and #sends == sent + 1, "the next lookup for the same player is accepted")
+    timers[#timers].callback()
+    assert(not filter)
+
+    -- Hiding a frame that is not the clicked one or its ancestor keeps the event (client probe C).
+    local other, plain = e.CreateFrame("Frame", nil, e.UIParent), e.CreateFrame("Button", nil, e.UIParent)
+    plain:SetScript("OnClick", function() other:Hide(); run(twin, function() end) end)
+    config.time = config.time + 30
+    plain:Click()
+    assert(blocked == was + 1 and #sends == sent + 2, "hiding an unrelated frame does not end the hardware event")
+    timers[#timers].callback()
 end
 
 assert(s.forbiddenCalls == 0)

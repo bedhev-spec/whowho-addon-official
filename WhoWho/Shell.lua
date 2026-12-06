@@ -374,21 +374,28 @@ local function copyRosterRow(row) P.RosterActions.Copy(row,rosterPointerBlocked)
 local function favoriteRosterRow(row,_,_,press) P.RosterActions.Favorite(row,press,rosterPointerBlocked,showFooter) end
 local function inviteOrMuteRosterRow(row,button,key,press) P.RosterActions.InviteOrMute(row,button,key,press,rosterPointerBlocked,showFooter) end
 local function deleteRosterRow(row,_,_,press) P.RosterDelete.Row(row,press,rosterPointerBlocked,requestGuildSync) end
-local function lookupSavedBlacklistClass(record)
+-- Starts the saved entry's class lookup inside the Save click (the Who needs its hardware event). Until the saved
+-- row is selected, notices are held in lookup.early; showSavedBlacklistLookup then shows them.
+local function startSavedBlacklistLookup(record)
     if not P.manual.whoLookup.canCheckBlacklist(record) then return end
-    local notified, previousText
+    local lookup,previousText={}
     local progress={["Class found locally."]=true,["Class found through Who."]=true,["Checking Who…"]=true,
         ["Who check already running."]=true,["Who result has no class."]=true}
-    local function notify(subject,message)
-        notified=true
+    function lookup.notify(subject,message)
+        if not lookup.live then lookup.early=message; return end
         if S.window:IsVisible() and S.section=="blacklist" and S.selected and roster.SameIdentity(S.selected,subject)
             and S.selected.updatedAt==subject.updatedAt and (not previousText or S.footer:GetText()==previousText) then
             previousText=showFooter(message,not progress[message])
         end
     end
-    local message=P.manual.whoLookup.requestBlacklist(record,notify)
+    lookup.record=record
+    lookup.message=P.manual.whoLookup.requestBlacklist(record,lookup.notify)
+    return lookup
+end
+local function showSavedBlacklistLookup(lookup)
+    lookup.live=true
     S.RefreshBlacklistMetadata()
-    if message or not notified then notify(record,message or "Who check unavailable.") end
+    lookup.notify(lookup.record,lookup.early or lookup.message or "Who check unavailable.")
 end
 local function saveGuildBlacklist(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave)
     local function ownsView() return guildPage() and S.editor.IsShown() and S.list:IsVisible() end
@@ -585,14 +592,15 @@ function S.Create()
             P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show()
         end,
         onHide=function() if not S.copyDialog:IsShown() then S.scrim:Hide() end end,
-        onSaved=function(record,guildScope,approval,lookupClass,moving)
+        startLookup=startSavedBlacklistLookup,
+        onSaved=function(record,guildScope,approval,lookupClass,moving,lookup)
             local result=guildScope and P.GuildBlacklistActions.share(record,guildScope,approval)
             if moving then S.SelectAfterMove(record)
             else
                 if S.section~=record.membership then S.SetSection(record.membership) end
                 S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(record)
             end
-            if lookupClass then S.ResetFooter(); lookupSavedBlacklistClass(record) end
+            if lookupClass then S.ResetFooter(); if lookup then showSavedBlacklistLookup(lookup) end end
             if result and result~="shared" and result~="unchanged" then
                 guildShareNotice=showFooter(P.GuildBlacklistActions.personalSaveMessage(result),true)
             end
