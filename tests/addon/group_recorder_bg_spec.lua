@@ -72,7 +72,7 @@ do
     check(n.reads==0 and #r.groups()==0,"an unreadable group category is not read")
     r.e.IsInGroup=function(category) return category==r.e.LE_PARTY_CATEGORY_HOME end
     r.settle()
-    check(n.reads==2 and #r.groups()==1 and r.row(G1).playedIn[1].id==36,"the same group as a home group is recorded")
+    check(n.reads==4 and #r.groups()==1 and r.row(G1).playedIn[1].id==36,"the same group as a home group is recorded: read when it appears, again at 120 s")
 end
 
 -- A premade party: recorded outside, nothing inside the battleground, recorded again after, in the same group.
@@ -153,7 +153,7 @@ do
     check(n.reads==0 and same(r.e.WhowhoGroupDB,before) and r.groups()[1].open==true,"an instance-queue group reads and writes nothing while a home group is open")
     r.w.home,r.w.instGroup=true,false
     r.settle()
-    check(n.reads==2 and r.row(R.guid(3))~=nil and #r.groups()[1].members==4,"as a home group again, the members are recorded")
+    check(n.reads==4 and r.row(R.guid(3))~=nil and #r.groups()[1].members==4,"as a home group again, the members are recorded after 120 s")
 end
 
 print(string.format("RESULT group-recorder-bg %d passed 0 failed",count))

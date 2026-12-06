@@ -23,7 +23,8 @@ end
 -- opts.group: a saved WhowhoGroupDB (a reload keeps the old one).
 function R.boot(opts)
     opts=opts or {}
-    local config={region=3,time=1000}
+    -- 120 s early: a first settle lands on 1000 with its members just recorded.
+    local config={region=3,time=880}
     local p,s,e=H.fresh(root,nil,nil,config)
     local w={raid=false,members=0,units={},combat=false,home=true,instGroup=false,
         itype="none",iname="Eastern Kingdoms",iid=0,zone="Westfall",day="2026-12-05"}
@@ -73,7 +74,17 @@ function R.boot(opts)
             if not t.done then t.done=true; t.fn() end
         end
     end
-    function r.settle() r.fire(); r.run() end
+    -- A roster event, then the clock moves to each dwell timer that read armed and it runs: new members are 120 s in the party.
+    function r.settle()
+        r.fire(); r.run()
+        for _=1,3 do
+            local wait
+            for _,t in ipairs(timers) do if not t.done and t.delay~=2 then wait=math.max(wait or 0,t.delay) end end
+            if not wait then break end
+            r.config.time=r.config.time+wait
+            r.run()
+        end
+    end
     -- The roster: other members as party1..n.
     function r.party(list)
         w.raid,w.members,w.units=false,#list,{}
