@@ -183,7 +183,7 @@ function P.Init()
         WhowhoGroupDB=P.GroupStore.open(WhowhoGroupDB,{
             isFriend=function(region,guid,name)
                 if not A.store or not name then return true end
-                -- The guid's owner first (a rename keeps the Friend); else the name, which find refuses when another record owns the guid.
+                -- The guid's owner first (a rename keeps the Friend); else the name, which find refuses when the named record has a different guid.
                 -- A typed Friend may have no guid yet, so a stranger with that name is kept too.
                 local record=A.store.findByGuid(region,guid)
                 if not record then record=A.store.find(region,name,guid) end
