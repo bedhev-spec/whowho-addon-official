@@ -7,6 +7,8 @@ A.nameplateCheck = nameplates
 -- A token belongs to the current synchronous read. Removal or reuse retires it.
 local pending
 local revision = 0
+-- The observer must survive a throw (the Blacklist alert follows it), so the error is reported, not raised.
+local report = WhowhoPreview.Signals.reporter()
 
 function nameplates.available()
     return reader.nameplateAvailable() and type(UnitIsUnit) == "function"
@@ -29,6 +31,7 @@ local function observe(unit, frame, generation)
     check.busy = true
     local ok, published = pcall(check.observeNameplate, unit, frame, owns)
     check.busy = false
+    if not ok then report(published) end
     if pending == owner then pending = nil end
     local on, currentGeneration = A.automaticNameplatesEnabled()
     return ok and published == true and on and generation == currentGeneration

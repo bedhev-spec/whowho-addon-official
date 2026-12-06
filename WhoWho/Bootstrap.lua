@@ -6,6 +6,7 @@ local inviteEvents = {}
 local nameplateDispatch = {}
 local whoEnteringWorld
 -- Hot events: a throw repeats per event, so each branch backs off on its own. The loader itself is never guarded.
+-- A throw reaches the guard only if the inner code rethrows; sites that must swallow report through Signals.reporter.
 -- A skipped target or mouseover event still invalidates a pending invite, which reads that revision.
 local function invalidateInvite(event)
     if inviteEvents[event] then P.manual.invite.invalidate() end

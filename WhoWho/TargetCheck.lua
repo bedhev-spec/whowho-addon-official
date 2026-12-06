@@ -501,6 +501,7 @@ function check.check(record)
     if check.busy then return "Target check already in progress." end
     check.busy = true
     local ok, message, fallback, direct = pcall(sample, record)
+    local crash = not ok and message or nil
     local remoteEligible = false
     local warning = not fallback and not direct
     if ok and fallback then
@@ -517,7 +518,7 @@ function check.check(record)
             local result
             if source == guild then ok, result = pcall(source, record, false, stronger)
             else ok, result = pcall(source, record, stronger) end
-            if not ok then break end
+            if not ok then crash = result; break end
             if source == group and not (result and result.kind == "absent") then groupUnclear = true end
             if source == group and result and result.kind == "absent" and A.relogRefresh then pcall(A.relogRefresh.groupLeft, record.id) end
             if result and source ~= group and (result.kind == "absent" or result.kind == "guild-absent") then absent = true end
@@ -563,6 +564,7 @@ function check.check(record)
             A.refresh()
         end
     end
+    if not ok and crash then WhowhoPreview.Signals.report(crash) end
     return message, remoteEligible
 end
 
@@ -672,7 +674,8 @@ function check.onTargetChanged()
         return automatic("target", valid)
     end)
     check.busy = false
-    return ok and published == true
+    if not ok then error(published, 0) end
+    return published == true
 end
 function check.cancelMouseover()
     hoverGeneration = hoverGeneration + 1
@@ -685,6 +688,8 @@ end
 function check.mouseoverAvailable()
     return type(member(C_Timer, "NewTimer")) == "function"
 end
+-- The timer callback has no guard above it: one shared guard raises a persistent fault with back-off.
+local hoverFault = WhowhoPreview.Signals.guard(function(err) error(err, 0) end)
 function check.onMouseoverChanged(onPublished)
     local mine = check.cancelMouseover()
     if hoverGeneration ~= mine then return end
@@ -711,6 +716,7 @@ function check.onMouseoverChanged(onPublished)
             return automatic("mouseover", valid)
         end)
         check.busy = false
+        if not success then hoverFault(published) end
         if success and published and type(onPublished) == "function" then pcall(onPublished) end
     end
     local created, timer = pcall(member(C_Timer, "NewTimer"), 0.25, callback)
