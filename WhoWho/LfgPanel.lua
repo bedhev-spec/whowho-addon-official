@@ -1,6 +1,6 @@
 -- Group browser hover tooltip: our Blacklist and Friend lines sit inside Blizzard's own tooltip, in a child frame of it.
 -- The child hides with its parent; Blizzard sets the size from scratch on every show, so our extra height never piles up.
--- Our frames live in a weak table; nothing is written on a Blizzard frame.
+-- Our frames live in a weak table; the only write on a Blizzard frame is the tooltip's size.
 local P = WhowhoPreview
 local A = P.manual
 local C = P.colors

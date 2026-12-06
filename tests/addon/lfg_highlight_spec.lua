@@ -216,12 +216,12 @@ do
     local bothRow=w.row(8)
     e.LFGBrowseSearchEntry_Update(bothRow)
     check(shade(p,bothRow)=="both","setup: a row painted red and green")
-    -- The guard is shared by every row and waits after a second failure: a clock the spec moves gets past the wait.
+    -- A row's own guard waits after its second failure: a clock the spec moves gets past the wait.
     local now=500
     p.Signals.setClock(function() return now end)
     s.errorHandler=function() end
     p.LfgRead.listing=function() error("boom",0) end
-    e.LFGBrowseSearchEntry_Update(bothRow)
+    e.LFGBrowseSearchEntry_Update(bothRow); e.LFGBrowseSearchEntry_Update(bothRow)
     p.LfgRead.listing=read
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
     check(shade(p,bothRow)=="none","a failing paint clears the frame and the brackets")
@@ -229,21 +229,26 @@ do
     e.LFGBrowseSearchEntry_Update(bothRow)
     check(shade(p,bothRow)=="both","and a both row paints again")
     p.Signals.setClock(nil)
-    -- During the guard's back-off a skipped call still clears its row.
+    -- During a row's own back-off a skipped call still clears that row.
     local other=w.row(1)
     e.LFGBrowseSearchEntry_Update(other)
-    check(shade(p,other)=="red","setup: a painted row before the back-off")
+    check(shade(p,other)=="red","setup: a painted row")
     local otherBoth=w.row(8)
     e.LFGBrowseSearchEntry_Update(otherBoth)
-    check(shade(p,otherBoth)=="both","setup: a red and green row before the back-off")
+    check(shade(p,otherBoth)=="both","setup: a red and green row")
     p.Signals.setClock(function() return 1000 end)
     s.errorHandler=function() end
     p.LfgRead.listing=function() error("boom",0) end
-    local third=w.row(1)
-    e.LFGBrowseSearchEntry_Update(third); e.LFGBrowseSearchEntry_Update(third)
+    for _,row in ipairs({other,otherBoth}) do e.LFGBrowseSearchEntry_Update(row); e.LFGBrowseSearchEntry_Update(row) end
+    p.LfgRead.listing=read
+    -- Stale marks the failures could not have left: only a skipped call's clear removes them.
+    for _,row in ipairs({other,otherBoth}) do
+        for _,region in ipairs(textures(row)) do region:SetShown(true) end
+    end
+    local reads=s.lfgPlayerReads
     e.LFGBrowseSearchEntry_Update(other)
     e.LFGBrowseSearchEntry_Update(otherBoth)
-    p.LfgRead.listing=read
+    check(s.lfgPlayerReads==reads,"setup: the calls were skipped by the back-off, no listing read")
     check(shade(p,other)=="none","a call skipped by the back-off clears its row")
     check(shade(p,otherBoth)=="none","a skipped call clears the frame and the brackets of a both row")
     p.Signals.setClock(nil)
@@ -334,6 +339,16 @@ do
     e.LFGBrowseFrame.shown=true
     p.Signals.emit("bookChanged")
     check(shade(p,row)=="red","shown again: the next repaint paints the row")
+    -- An unreadable IsShown is not "hidden": the repaint goes on.
+    L.listing(s,1,"Mira Stone",{})
+    e.LFGBrowseFrame.IsShown=function() return s.secret end
+    p.Signals.emit("bookChanged")
+    check(shade(p,row)=="none","a hidden IsShown answer does not stop the repaint")
+    e.LFGBrowseFrame.IsShown=function() error("boom",0) end
+    L.listing(s,1,"Veyra Ashfall",{})
+    p.Signals.emit("bookChanged")
+    check(shade(p,row)=="red","a throwing IsShown does not stop the repaint")
+    e.LFGBrowseFrame.IsShown=nil
     w.rows={}
 end
 
@@ -357,6 +372,59 @@ do
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
     p.Signals.emit("bookChanged")
     check(shade(p,bad)=="red","the failing row paints again once it reads")
+    w.rows={}
+end
+
+-- One guard per row: a row that keeps failing backs off alone, whichever path paints it.
+do
+    local now,reported=3000,{}
+    p.Signals.setClock(function() return now end)
+    s.errorHandler=function(err) reported[#reported+1]=err end
+    local read=p.LfgRead.listing
+    local failing={}
+    p.LfgRead.listing=function(id) if failing[id] then error("boom",0) end return read(id) end
+    for id=20,22 do L.listing(s,id,"Veyra Ashfall",{}) end
+    L.listing(s,23,"Mira Stone",{})
+    w.rows={}
+    local bad,good,bad2=w.row(20),w.row(21),w.row(22)
+    for _,row in ipairs({bad,good,bad2}) do e.LFGBrowseSearchEntry_Update(row) end
+    check(shade(p,bad)=="red" and shade(p,good)=="red" and shade(p,bad2)=="red","setup: three painted rows")
+    -- A row throwing twice backs off alone: the other rows keep their marks on the next Blizzard update.
+    failing[20]=true
+    e.LFGBrowseSearchEntry_Update(bad); e.LFGBrowseSearchEntry_Update(bad)
+    check(#reported==2 and shade(p,bad)=="none","setup: the bad row failed twice, was reported and cleared")
+    e.LFGBrowseSearchEntry_Update(good); e.LFGBrowseSearchEntry_Update(bad2)
+    check(shade(p,good)=="red" and shade(p,bad2)=="red","another row keeps its frame while the bad row backs off")
+    check(#reported==2,"and nothing more is reported")
+    -- The back-off belongs to the row, not to its listing: recycled to a healthy listing, it stays skipped, and the other rows do not.
+    failing[20]=nil
+    local reads=s.lfgPlayerReads
+    bad.resultID=21
+    e.LFGBrowseSearchEntry_Update(bad)
+    check(s.lfgPlayerReads==reads and shade(p,bad)=="none","a recycled row keeps its own guard: still backing off on a healthy listing")
+    e.LFGBrowseSearchEntry_Update(good)
+    check(shade(p,good)=="red","and a row with its own guard paints on")
+    -- Repaint uses the same guard as the hook, so it skips the backed-off row too.
+    p.LfgHighlight.repaint()
+    check(shade(p,bad)=="none" and shade(p,good)=="red" and shade(p,bad2)=="red","a repaint skips the backed-off row and paints the others")
+    now=3001
+    p.LfgHighlight.repaint()
+    check(shade(p,bad)=="red","past the wait the row paints again")
+    -- A repeating fault on repaint is reported per row at the guard's pace, not once per repaint per row.
+    bad.resultID=23
+    failing[21],failing[22]=true,true
+    reported={}
+    now=4000
+    for _=1,5 do p.LfgHighlight.repaint() end
+    check(#reported==4,"two failing rows over five repaints: two reports each (the second failure starts the wait), then silence")
+    -- Another row's report repeats at most per back-off: past the wait one more per failing row.
+    now=4001
+    p.LfgHighlight.repaint()
+    check(#reported==6,"past the wait the faults report again, once per row")
+    failing[21],failing[22]=nil,nil
+    p.LfgRead.listing=read
+    p.Signals.setClock(nil)
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
     w.rows={}
 end
 

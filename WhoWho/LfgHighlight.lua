@@ -1,5 +1,5 @@
 -- Group browser highlight: a red frame on listings that hold a Blacklist player and green corner brackets on those that
--- hold a Friend (leader or member), and the lines naming them in Blizzard's hover tooltip. Post-hooks Blizzard's row update and tooltip; no field is written on a Blizzard frame.
+-- hold a Friend (leader or member), and the lines naming them in Blizzard's hover tooltip. Post-hooks Blizzard's row update and tooltip; our textures sit on the row and no Lua field is set on a Blizzard frame.
 local P = WhowhoPreview
 local A = P.manual
 local C = P.colors
@@ -11,6 +11,8 @@ local BROWSER, UPDATE = "Blizzard_GroupFinder_VanillaStyle", "LFGBrowseSearchEnt
 local TOOLTIP = "LFGBrowseSearchEntryTooltip_UpdateAndShow"
 local EDGE = 2
 local frames = setmetatable({}, {__mode = "k"})
+-- One paint guard per row: a row that keeps failing backs off alone.
+local guards = setmetatable({}, {__mode = "k"})
 -- nil before install, then "waiting" (browser not loaded), "on" or "off" (feature unavailable for the session).
 local state
 
@@ -131,6 +133,16 @@ local function shielded(work, undo)
     end
 end
 
+-- The row's own guard, built once and used by the hook and by repaint; its values hold no reference to the row.
+local function guardOf(row)
+    local guard = guards[row]
+    if not guard then
+        guard = shielded(paint, clear)
+        guards[row] = guard
+    end
+    return guard
+end
+
 -- Blizzard's hover tooltip is shown for a listing: our lines follow, or hide.
 local function showPanel(tooltip, id)
     if not A.nativeRead.safeTable(tooltip) then return end
@@ -141,7 +153,7 @@ end
 -- The tooltip lines are optional: without Blizzard's function, or if its hook fails, only they are off.
 local function hook()
     if type(hooksecurefunc) ~= "function" or type(LFGBrowseSearchEntry_Update) ~= "function" then state = "off"; return end
-    state = pcall(hooksecurefunc, UPDATE, shielded(function(row) paint(row) end, clear)) and "on" or "off"
+    state = pcall(hooksecurefunc, UPDATE, function(row) if type(row) == "table" then guardOf(row)(row) end end) and "on" or "off"
     pcall(hooksecurefunc, TOOLTIP, shielded(showPanel, P.LfgPanel.hide))
 end
 
@@ -168,17 +180,13 @@ end
 
 -- Repaints the rows on screen with our own paint; Blizzard's update is never called from here.
 -- A hidden browser is skipped: Blizzard rebuilds the rows (and runs its update) when it is shown again.
--- Each row is shielded on its own: a failing row is reported and cleared, the walk goes on.
+-- Each row has its own guard: a failing row is reported and cleared, backs off alone, and the walk goes on.
 function H.repaint()
     if state ~= "on" then return end
-    local isShown = member(LFGBrowseFrame, "IsShown")
-    if type(isShown) == "function" then
-        local ok, shown = pcall(isShown, LFGBrowseFrame)
-        if ok and not shown then return end
-    end
+    if A.nativeRead.read(member(LFGBrowseFrame, "IsShown"), LFGBrowseFrame) == false then return end
     local box = member(LFGBrowseFrame, "ScrollBox")
     local each = member(box, "ForEachFrame")
     if type(each) ~= "function" then return end
     local lookups = H.lookups(A.region)
-    each(box, function(row) shielded(paint, clear)(row, lookups) end)
+    each(box, function(row) if type(row) == "table" then guardOf(row)(row, lookups) end end)
 end
