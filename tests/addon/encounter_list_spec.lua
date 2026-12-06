@@ -400,4 +400,41 @@ do
     c.p.Shell.scrim:Hide()
 end
 
+-- Accented capitals: query and stored name or zone fold alike; accents are kept.
+do
+    local c=world({"Élise Stone"},{100},"Monastère Écarlate")
+    c.open()
+    local search=assert(c.find(function(f) return f.kind=="EditBox" end))
+    local function listed() return #c.rows() end
+    for _,q in ipairs({"monAstèR","Mona","MONASTÈRE","élise","ÉLISE"}) do
+        search:SetText(q)
+        check(listed()>0,"the query "..q.." finds the encounter")
+    end
+    search:SetText("monastere")
+    check(listed()==0,"an unaccented e does not match è")
+end
+
+-- A new search moves to the first tab with hits; a tab with hits stays; clearing keeps the tab.
+do
+    local c=world({"Aria Stone","Bram Stone"},{100,2*day})
+    c.open()
+    local search=assert(c.find(function(f) return f.kind=="EditBox" end))
+    check(c.button("Last hour").selected,"opens on the Last hour tab")
+    search:SetText("bram")
+    check(c.button("Earlier").selected and not c.button("Last hour").selected,"a hit in another tab switches to it")
+    search:SetText("")
+    check(c.button("Earlier").selected,"clearing the search keeps the tab")
+    search:SetText("stone")
+    check(c.button("Earlier").selected,"a tab with hits stays")
+    search:SetText("durotar")
+    check(c.button("Earlier").selected,"a zone hit in the current tab stays")
+    search:SetText("zzz")
+    check(c.button("Earlier").selected,"no hit anywhere keeps the tab")
+    search:SetText("aria")
+    check(c.button("Last hour").selected,"a hit in another tab switches back")
+    c.button("Recent"):Click()
+    search:SetText("")
+    check(c.button("Recent").selected,"clearing from an empty tab keeps it")
+end
+
 print(string.format("RESULT encounter-list %d passed",T.count()))
