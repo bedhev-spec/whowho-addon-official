@@ -279,7 +279,7 @@ function P.CreateGroupPane(parent,blocked)
         slot.band:SetShown(band); slot.rule:SetShown(not band)
         slot.background:SetAlpha(band and 0 or 1)
         for _,field in ipairs({slot.name,slot.late,slot.addFriend,slot.addList,slot.chip}) do field:SetShown(not band) end
-        slot.selected=not band and (entry.key==selectedKey or entry.found==true)
+        slot.selected=not band and (selectedKey and entry.key==selectedKey or not selectedKey and entry.found==true)
         slot.leadingEdge:SetShown(slot.selected)
         if band then bindBand(slot,entry) else bindMember(slot,entry) end
         P.UpdateButton(slot)
@@ -354,7 +354,8 @@ function P.CreateGroupPane(parent,blocked)
         local lists=G.build(groups,now,query,folded)
         for index,tab in ipairs(tabs) do tab.entries=lists[index] end
         if fresh then current=M.firstFilled(lists) end
-        if jump then
+        local jumping=jump; jump=false -- consumed here: a throw below must not leave it set
+        if jumping then
             local first=M.firstFilled(lists)
             if #lists[current]==0 and #lists[first]>0 then current=first end
             for _,entry in ipairs(lists[current]) do

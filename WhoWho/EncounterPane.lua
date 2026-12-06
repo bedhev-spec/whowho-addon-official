@@ -374,7 +374,8 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
             tab.entries=lists[index]
             if regionChanged then tab.page=1 end
         end
-        if jump then
+        local jumping=jump; jump=false -- consumed here: a throw below must not leave it set
+        if jumping then
             local first=M.firstFilled(lists)
             if #lists[current]==0 and #lists[first]>0 then current=first end
         end

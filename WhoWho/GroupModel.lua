@@ -35,7 +35,7 @@ function G.build(groups,now,query,folded)
         if not hit then
             -- A name hit marks that member; a place hit (group place, played-in instance, joined-in) shows the group only.
             local function has(value) local key=type(value)=="string" and fold(value); return key and key:find(query,1,true) end
-            hit=has(group.place)
+            hit=has(type(group.place)=="string" and group.place~="" and group.place or P.L("Unknown")) -- the band shows "Unknown" for a missing place
             for _,line in ipairs(type(group.played)=="table" and group.played or {}) do
                 if type(line)=="table" and has(line.name) then hit=true end
             end

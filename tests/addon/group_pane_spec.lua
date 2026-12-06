@@ -710,4 +710,30 @@ do
     check(c.tab("Last hour").selected and c.slot("Tovin Marlowe").selected,"a new query from another tab jumps back")
 end
 
+-- A search mark yields to a real selection and returns when the selection clears; a missing place is found by "Unknown".
+do
+    local c=seeded(1280)
+    local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    search:SetText("o")
+    local function marked()
+        local n=0
+        for _,slot in ipairs(c.slots()) do if slot.entry.member and slot.selected then n=n+1 end end
+        return n
+    end
+    check(marked()>1,"a broad search marks several members")
+    c.press(c.slot("Tovin Marlowe"))
+    check(marked()==1 and c.slot("Tovin Marlowe").selected,"a click leaves only the clicked member selected")
+    c.tab("Recent"):Click(); c.tab("Last hour"):Click()
+    check(marked()>1,"the marks return when the selection clears")
+end
+do
+    local c=W.world()
+    c.group{kind="party",place="Westfall",ago=60,members={W.member("Anna Vale",1)}}
+    c.e.WhowhoGroupDB.regions[3].groups[1].place=nil
+    c.show(1280)
+    local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    search:SetText("unknown")
+    check(#c.slots()==2,"a group with no place is found by the Unknown text its band shows")
+end
+
 print(string.format("RESULT group-pane %d passed",T.count()))
