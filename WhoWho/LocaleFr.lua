@@ -388,6 +388,7 @@ WhowhoPreview.localeFr = {
     ["Found in your raid."] = "Trouvé dans votre raid.",
     ["Found in your guild."] = "Trouvé dans votre guilde.",
     ["Found in Recent Allies."] = "Trouvé dans les alliés récents.",
+    ["Found nearby."] = "Trouvé à proximité.",
     ["Found through Who."] = "Trouvé via Who.",
     ["No longer in your guild roster."] = "N’est plus dans la liste de votre guilde.",
     ["Who found no exact match."] = "Who n’a trouvé aucune correspondance exacte.",

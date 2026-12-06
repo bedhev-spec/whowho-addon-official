@@ -270,7 +270,8 @@ function A.guildAbsent(record, guid, club, at, validate, commitSession)
         return candidate.guildAbsent(record.id, record.region, record.fullName, guid, club, at)
     end, commitSession)
 end
-function A.checkFriend(record, supplement)
+-- onSave: a typed save that finds the player nearby needs no Who.
+function A.checkFriend(record, supplement, onSave)
     if A.whoLookup.running(record.id) then return "Who check already running." end
     local previous = A.targetCheck.attempts[record.id]
     local message, remoteEligible = A.targetCheck.check(record)
@@ -287,8 +288,13 @@ function A.checkFriend(record, supplement)
         local seen = attempt.observed and A.targetCheck.observations[record.id]
         local expected = seen and seen.guid or effectiveGuid(current)
         local observed = A.playerEvidence.resolve(current.fullName, store, region, expected, owns)
-        if observed and observed.class then publishMetadata(store, current, observed, owns) end
+        local found = observed and observed.class and publishMetadata(store, current, observed, owns)
         if A.targetCheck.attempts[record.id] ~= attempt then return message end
+        if found and onSave then
+            attempt.message, attempt.warning = "Player found nearby.", false
+            A.refresh()
+            return attempt.message
+        end
     end
     if not remoteEligible then return message end
     local whoMessage, warning = A.whoLookup.request(record)
@@ -612,7 +618,7 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     if not saved then return nil,commitIssue end
     if not partial and (not old or draft) and section == "friend" and not moving and A.targetCheck
         and (not quickAdd or picked and evidence.source == "Player menu") then
-        pcall(quickAdd and A.targetCheck.check or A.checkFriend, saved, false)
+        pcall(quickAdd and A.targetCheck.check or A.checkFriend, saved, true, true)
         for _, item in ipairs(A.records) do if item.id == saved.id then return item end end
     end
     return saved
