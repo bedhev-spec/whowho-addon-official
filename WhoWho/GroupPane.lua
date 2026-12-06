@@ -89,6 +89,7 @@ function P.CreateGroupPane(parent,blocked)
     local stale=false -- a skipped refresh left the lists old
     local width,height,paneWidth,dockedWidth
     local rowTop,pageSize=0,0
+    local jump=false -- a new query: move to the first tab with hits
     local detail,clear,pager
 
     -- Add friend / Add to Blacklist go through the shell's add flow; a saved player is never added twice.
@@ -278,7 +279,7 @@ function P.CreateGroupPane(parent,blocked)
         slot.band:SetShown(band); slot.rule:SetShown(not band)
         slot.background:SetAlpha(band and 0 or 1)
         for _,field in ipairs({slot.name,slot.late,slot.addFriend,slot.addList,slot.chip}) do field:SetShown(not band) end
-        slot.selected=not band and entry.key==selectedKey
+        slot.selected=not band and (entry.key==selectedKey or entry.found==true)
         slot.leadingEdge:SetShown(slot.selected)
         if band then bindBand(slot,entry) else bindMember(slot,entry) end
         P.UpdateButton(slot)
@@ -353,6 +354,13 @@ function P.CreateGroupPane(parent,blocked)
         local lists=G.build(groups,now,query,folded)
         for index,tab in ipairs(tabs) do tab.entries=lists[index] end
         if fresh then current=M.firstFilled(lists) end
+        if jump then
+            local first=M.firstFilled(lists)
+            if #lists[current]==0 and #lists[first]>0 then current=first end
+            for _,entry in ipairs(lists[current]) do
+                if entry.found then revealKey=revealKey or entry.key; break end
+            end
+        end
         hasGroups=#groups>0
         lastNow,stale=now,false
         if lastEnded~=(now==nil) then
@@ -371,7 +379,9 @@ function P.CreateGroupPane(parent,blocked)
         if value==query then return end
         query,selectedKey=value,nil
         for _,tab in ipairs(tabs) do tab.page=1 end
+        jump=query~=""
         pane:Refresh()
+        jump=false
     end)
     search:SetScript("OnEscapePressed",function(self) self:SetText("");self:ClearFocus() end)
     search:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)

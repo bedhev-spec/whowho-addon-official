@@ -102,4 +102,21 @@ do
     check(#G.build({group(4,10,"party",{})},NOW,"",{})[1]==0,"an empty group stays out of the list")
 end
 
+-- Search by place: group place, played-in instance and joined-in place show the whole group; only a name marks a member.
+do
+    local g=group(1,10,"raid",{member("Anna Vale",1),{name="Bram Oakes",guid="Player-1-2",joinedIn="Cimetière"}},
+        {place="Clairières d'Ysil",played={{name="Cavernes du Temps"},"junk",{id=5}}})
+    local function lines(query) return G.build({g},NOW,query,{})[1] end
+    check(#lines("clairières")==3 and lines("clairières")[2].found==nil,"the place finds the group and marks nobody")
+    check(#lines("clairi")==3,"the place matches inside")
+    check(#lines("cavernes")==3 and #lines("temps")==3,"a played-in instance finds the group")
+    check(#lines("cimetière")==3 and lines("cimetière")[3].found==nil,"a joined-in place finds the group and marks nobody")
+    local list=lines("bram")
+    check(list[2].found==nil and list[3].found==true,"a name hit marks that member only")
+    check(#lines("")==1 and lines("")[1].open==false and #lines("x")==0 and lines("clairi")[3].found==nil,"no query marks nobody")
+    check(#lines("nowhere")==0,"no place or name, no band")
+    local plain=group(2,10,"party",{member("Cora Hale",3)})
+    check(#G.build({plain},NOW,"x",{})[1]==0,"a group without a place or played list does not break the search")
+end
+
 print(string.format("RESULT group-model %d passed",count))

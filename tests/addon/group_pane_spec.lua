@@ -271,6 +271,7 @@ do
     local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
     search:SetText("odrik")
     search:SetText("")
+    c.tab("Last hour"):Click() -- the search jumped to the raid's tab and clearing keeps it
     check(c.pane:Selected()==nil and not c.slot(M).selected,"a selection hidden by the search does not come back")
     c.press(c.slot(M))
     c.now=c.now+3600
@@ -638,6 +639,75 @@ do
     check(#reports==1 and tostring(reports[1]):find("layout boom",1,true),"the layout error is reported once")
     check(arranged==1,"the Achievements pane is still arranged")
     c.s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+end
+
+-- Accented capitals: query and stored text fold alike (UTF-8 aware); accents are kept, so e does not match è.
+do
+    local c=W.world()
+    c.group{kind="party",place="Monastère Écarlate",ago=60,played={{id=1,name="Écho"}},members={W.member("Élise Durand",1,"MAGE")}}
+    c.show(1280)
+    local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    for _,q in ipairs({"monAstèR","Mona","MONASTÈRE","écho","ÉCHO","élise","ÉLISE"}) do
+        search:SetText(q)
+        check(#c.slots()==2,"the query "..q.." finds the group")
+    end
+    search:SetText("monastere")
+    check(#c.slots()==0,"an unaccented e does not match è")
+end
+
+-- Clearing the search never jumps, even from an empty tab.
+do
+    local c=W.world()
+    c.group{kind="party",place="Westfall",ago=60,members={W.member("Anna Vale",1)}}
+    c.show(1280)
+    local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    c.tab("Recent"):Click()
+    search:SetText("x"); search:SetText("")
+    check(c.tab("Recent").selected,"clearing from an empty tab keeps it")
+end
+
+-- Search by place and the tab jump: a new query moves to the first tab with hits, marks the found member, keeps a tab with hits.
+do
+    local c=seeded(1280)
+    local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    local function marked()
+        local n=0
+        for _,slot in ipairs(c.slots()) do if slot.entry.member and slot.selected then n=n+1 end end
+        return n
+    end
+    check(c.tab("Last hour").selected,"the pane opens on the Last hour tab")
+    search:SetText("IRONFORGE")
+    check(c.tab("Recent").selected and c.band(1).entry.group.kind=="raid" and c.band(1).entry.open and #c.slots()==8,
+        "a place hit jumps to its tab and shows the whole group, case-folded")
+    check(marked()==0,"a place hit marks no member")
+    search:SetText("")
+    check(c.tab("Recent").selected,"clearing the search keeps the tab")
+    search:SetText("molten core")
+    check(c.tab("Recent").selected and c.band(1).entry.group.kind=="raid" and marked()==0,"a played-in instance finds its group")
+    search:SetText("uldaman")
+    check(c.tab("Earlier").selected and c.slot("Rosalind Pike") and marked()==0,"the second instance of a group finds it too")
+    search:SetText("deadmines")
+    check(c.tab("Last hour").selected and #c.slots()==5 and marked()==0,"a played-in or joined-in place finds the group")
+    search:SetText("kaelen")
+    check(c.tab("Earlier").selected and c.slot("Kaelen Brightforge").selected and not c.slot("Rosalind Pike").selected and marked()==1,
+        "a name hit in another tab switches the tab and marks the member only")
+    check(c.pane:Selected()==nil,"the mark is not a selection")
+    search:SetText("isolde")
+    check(c.tab("Recent").selected and c.slot("Isolde Farrow") and c.slot("Isolde Farrow").selected,
+        "the page holding the found member is shown")
+    search:SetText("")
+    c.tab("Last hour"):Click()
+    search:SetText("e")
+    check(c.tab("Last hour").selected,"a tab with hits stays")
+    c.tab("Recent"):Click()
+    search:SetText("r")
+    check(c.tab("Recent").selected,"a tab with hits stays even when an earlier tab has hits too")
+    c.tab("Last hour"):Click()
+    search:SetText("zzz")
+    check(c.tab("Last hour").selected and #c.slots()==0,"no hit anywhere keeps the tab")
+    c.tab("Earlier"):Click()
+    search:SetText("tovin")
+    check(c.tab("Last hour").selected and c.slot("Tovin Marlowe").selected,"a new query from another tab jumps back")
 end
 
 print(string.format("RESULT group-pane %d passed",T.count()))
