@@ -19,24 +19,26 @@ local pagerHeight,footerGap=P.PagerHeight,8
 -- The Blacklist / Group switch under the Encounters title; pick(view) is the shell's. Paint(view) marks the current one.
 function P.CreateViewSwitch(parent,pick)
     local switch=CreateFrame("Frame",nil,parent)
-    P.Paint(switch,C.controlBorder)
-    local buttons,x={},1
+    -- The flat skin's rounded 1 px ring; buttons sit 2 px inside so they never cover it.
+    P.SetPaletteTint(P.Material(switch,"FlatFill",{5,5,5,5}),C.noteInset)
+    P.SetPaletteTint(P.Material(switch,"FlatEdge",{5,5,5,5},"BORDER"),C.controlBorder)
+    local buttons,x={},2
     for _,item in ipairs({{"blacklist","Blacklist"},{"group","Group"}}) do
         local view=item[1]
-        local button=P.Button(switch,L(item[2]),1,LM.switchHeight-2,function(self)
+        local button=P.Button(switch,L(item[2]),1,LM.switchHeight-4,function(self)
             if self:IsVisible() then pick(view) end
         end,"action")
         button:SetWidth(math.ceil(button.label:GetUnboundedStringWidth())+28)
-        button:SetPoint("TOPLEFT",x,-1)
+        button:SetPoint("TOPLEFT",x,-2)
         P.BindPalette(button,P.UpdateButton)
         x=x+button:GetWidth()+1
         buttons[view]=button
     end
-    switch:SetSize(x,LM.switchHeight)
+    switch:SetSize(x+1,LM.switchHeight)
     function switch:Paint(view)
         for key,button in pairs(buttons) do
             local on=key==view
-            button.baseColor=on and C.copper or C.noteInset
+            button.baseColor=on and C.copper or C.clear
             P.SetPaletteText(button.label,on and C.ink or C.body)
             P.UpdateButton(button)
         end
