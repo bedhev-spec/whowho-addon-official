@@ -736,4 +736,36 @@ do
     check(#c.slots()==2,"a group with no place is found by the Unknown text its band shows")
 end
 
+-- A selection that leaves the tab's list at the minute turn is cleared before the bind: the remaining hit stays marked.
+do
+    local c=W.world()
+    c.group{kind="party",place="Westfall",ago=3500,members={W.member("Anna Vale",1)}}
+    c.group{kind="party",place="Duskwood",ago=10,members={W.member("Anna Cole",2)}}
+    c.show(1280)
+    local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    search:SetText("anna")
+    c.press(c.slot("Anna Vale"))
+    check(c.pane:Selected() and not c.slot("Anna Cole").selected,"a real selection yields the mark")
+    c.now=c.now+200
+    c.s:fire(c.pane,"OnUpdate",1)
+    check(c.pane:Selected()==nil and #c.slots()==2 and c.slot("Anna Cole").selected,
+        "the selected member's group left the tab: the remaining hit is marked in that paint")
+end
+
+-- A tab click drops the selection; a later refresh after a search does not jump tabs again.
+do
+    local c=seeded(1280)
+    c.press(c.slot(M))
+    check(c.pane:Selected()~=nil,"a member is selected")
+    c.tab("Recent"):Click()
+    c.tab("Last hour"):Click()
+    check(c.pane:Selected()==nil and not c.slot(M).selected,"leaving the tab drops the selection")
+    local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    search:SetText("kaelen")
+    check(c.tab("Earlier").selected,"the search jumped")
+    c.tab("Last hour"):Click()
+    c.p.Signals.emit("groupsChanged")
+    check(c.tab("Last hour").selected,"a later refresh does not jump again")
+end
+
 print(string.format("RESULT group-pane %d passed",T.count()))

@@ -324,14 +324,14 @@ function P.CreateGroupPane(parent,blocked)
         local first=(tab.page-1)*pageSize
         local visible=math.max(0,math.min(pageSize,#tab.entries-first))
         for index=#slots+1,visible do arrangeSlot(createSlot(index),index) end
+        local line=self:Selected()
+        if not line then selectedKey=nil end -- before bind: a stale key would suppress the search marks
         for index,slot in ipairs(slots) do bind(slot,index<=visible and tab.entries[first+index] or nil) end
         for _,button in ipairs(tabs) do
             button.selected=button==tab
             P.UpdateButton(button)
         end
         pager:SetPage(tab.page,pages)
-        local line=self:Selected()
-        if not line then selectedKey=nil end
         local emptyText=query~="" and "No matching players." or "Players you group with appear here."
         empty:SetText(L(emptyText))
         empty:SetShown(#tab.entries==0)
@@ -382,7 +382,6 @@ function P.CreateGroupPane(parent,blocked)
         for _,tab in ipairs(tabs) do tab.page=1 end
         jump=query~=""
         pane:Refresh()
-        jump=false
     end)
     search:SetScript("OnEscapePressed",function(self) self:SetText("");self:ClearFocus() end)
     search:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
