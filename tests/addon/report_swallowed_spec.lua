@@ -49,28 +49,57 @@ local function world(prefs)
     return w
 end
 
--- Target event: the throw reaches the loader guard (counted as raised), the flag is released, the next event works.
+-- Target event: a throw is reported (not raised), so the loader guard keeps running every event; the flag is released.
 do
     local w=world()
     local A=w.p.manual
     assert(A.setAutomaticTarget(true))
     w.units.target={name="Ari North",guid="a"}
-    w.armed=false
     local calls=0
     local real=A.automaticTargetEnabled
     A.automaticTargetEnabled=function() calls=calls+1; if w.armed and calls%2==0 then error("settings down",0) end return real() end
-    w.armed=true
-    check(not w.fire("PLAYER_TARGET_CHANGED") and w.raised==1,"target: a throw in the automatic read is raised to the loader guard")
+    local refreshes=0
+    local realRefresh=w.p.Shell.RefreshFriends
+    w.p.Shell.RefreshFriends=function(...) refreshes=refreshes+1; return realRefresh(...) end
+    local function target(throw,dt) calls=0; w.armed=throw; w.clock=w.clock+(dt or 6); return w.fire("PLAYER_TARGET_CHANGED") end
+    check(target(true) and not w.raised,"target: a throw in the automatic read is not raised to the loader guard")
+    check(#w.reports==1 and w.reports[1]:find("settings down"),"target: the throw reaches the error handler")
     check(A.targetCheck.busy==false,"target: the busy flag is released after the throw")
-    w.armed=false
-    check(w.fire("PLAYER_TARGET_CHANGED") and A.targetCheck.observations[w.friend.id],"target: the next event still observes the Friend")
-    -- Persistent fault: raised errors stay bounded.
-    w.armed=true; w.raised=0
-    for _=1,3600 do w.clock=w.clock+1; w.fire("PLAYER_TARGET_CHANGED") end
-    check(w.raised>=20 and w.raised<=150,"target: an hour of throwing events raises "..w.raised.." errors, bounded by the back-off")
+    check(target(false) and A.targetCheck.observations[w.friend.id],"target: the next event still observes the Friend")
+    -- During a back-off wait only reports are throttled: every event still runs the work and publishes.
+    w.reports,refreshes={},0
+    local enabledCalls=0
+    local inner=A.automaticTargetEnabled
+    A.automaticTargetEnabled=function() enabledCalls=enabledCalls+1; return inner() end
+    for _=1,100 do target(true); target(false) end
+    check(enabledCalls>=300,"target: the work ran on every event during the back-off ("..enabledCalls.." reads)")
+    check(refreshes>=90,"target: observations kept publishing during the back-off ("..refreshes.." refreshes)")
+    check(#w.reports>=5 and #w.reports<=60,"target: reports stay bounded during the back-off ("..#w.reports..")")
+    A.automaticTargetEnabled=inner
+    -- Persistent fault: reports stay bounded.
+    w.reports={}
+    for _=1,3600 do target(true,1) end
+    check(#w.reports>=20 and #w.reports<=150,"target: an hour of throwing events reports "..#w.reports.." errors, bounded by the back-off")
+    check(not w.raised,"target: nothing was raised to the loader")
 end
 
--- Mouseover timer: no loader guard above the callback, so one module guard raises with back-off.
+-- After a long quiet the first error is reported at once; inside the wait the next ones are not.
+do
+    local w=world()
+    local A=w.p.manual
+    assert(A.setAutomaticTarget(true))
+    w.units.target={name="Ari North",guid="a"}
+    local calls=0
+    local real=A.automaticTargetEnabled
+    A.automaticTargetEnabled=function() calls=calls+1; if w.armed and calls%2==0 then error("settings down",0) end return real() end
+    local function throwAt(dt) w.clock=w.clock+dt; calls=0; w.armed=true; w.fire("PLAYER_TARGET_CHANGED"); return #w.reports end
+    check(throwAt(0)==1,"quiet: the first error is reported at once")
+    check(throwAt(.1)==2,"quiet: the second error is reported at once")
+    check(throwAt(.05)==2,"quiet: an error inside the wait is not reported")
+    check(throwAt(1000)==3,"quiet: after a long quiet the first error is reported at once")
+end
+
+-- Mouseover timer: no loader guard above the callback, so the error is reported with back-off, never raised.
 do
     local w=world()
     local A=w.p.manual
@@ -78,20 +107,23 @@ do
     w.units.mouseover={name="Ari North",guid="a"}
     local real=A.automaticMouseoverEnabled
     local calls=0
-    A.automaticMouseoverEnabled=function() calls=calls+1; if w.armed and calls%2==0 then error("hover down",0) end return real() end
-    local function hover()
+    local reads=0
+    A.automaticMouseoverEnabled=function() reads=reads+1; calls=calls+1; if w.armed and calls%2==0 then error("hover down",0) end return real() end
+    local function hover(dt)
         w.s:event("UPDATE_MOUSEOVER_UNIT")
         local t=w.timers[#w.timers]
-        w.clock=w.clock+.3
+        w.clock=w.clock+(dt or .3)
         return pcall(t.fn)
     end
     w.armed=true
-    local ok,err=hover()
-    check(not ok and tostring(err):find("hover down"),"mouseover: a throw in the hover work is raised from the timer callback")
+    local ok=hover()
+    check(ok,"mouseover: a throw in the hover work is not raised from the timer callback")
+    check(#w.reports==1 and w.reports[1]:find("hover down"),"mouseover: the throw reaches the error handler")
     check(A.targetCheck.busy==false,"mouseover: the busy flag is released after the throw")
-    local raised=0
-    for _=1,3600 do w.clock=w.clock+1; if not hover() then raised=raised+1 end end
-    check(raised>=20 and raised<=200,"mouseover: an hour of throwing hovers raises "..raised.." errors, bounded by the back-off")
+    w.reports,reads={},0
+    for _=1,3600 do hover(1) end
+    check(#w.reports>=20 and #w.reports<=200,"mouseover: an hour of throwing hovers reports "..#w.reports.." errors, bounded by the back-off")
+    check(reads>=3600,"mouseover: the hover work ran on every hover during the back-off ("..reads.." reads)")
     w.armed=false
     w.clock=w.clock+1000
     check(hover() and A.targetCheck.observations[w.friend.id],"mouseover: the next hover still observes the Friend")
@@ -109,6 +141,19 @@ do
     check(message=="Target check unavailable; try again.","button: the player message is kept")
     check(#w.reports==1 and w.reports[1]:find("store down"),"button: the error is reported")
     check(A.targetCheck.busy==false and A.targetCheck.check(w.friend)~="Target check already in progress.","button: the follow-up check runs")
+end
+
+-- Manual check, source throw: the loop keeps the crash, the message stays, the error is reported once.
+do
+    local w=world()
+    local A=w.p.manual
+    local real=A.unitReader.groupRoster
+    A.unitReader.groupRoster=function() error("group down",0) end
+    local message=A.targetCheck.check(w.friend)
+    check(message=="Target check unavailable; try again.","source: the player message is kept")
+    check(#w.reports==1 and w.reports[1]:find("group down"),"source: the error is reported")
+    A.unitReader.groupRoster=real
+    check(A.targetCheck.busy==false and A.targetCheck.check(w.friend)~="Target check already in progress.","source: the follow-up check runs")
 end
 
 -- Nameplate: the observer error is reported, never raised, so the Blacklist observer still runs.

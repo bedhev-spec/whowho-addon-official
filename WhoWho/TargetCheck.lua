@@ -570,6 +570,8 @@ end
 
 -- Each event owns one synchronous attempt; nested events invalidate its read.
 local generation, hoverGeneration, attempts, repeats, lastClock = 0, 0, {}, {}, nil
+-- Target and hover work must keep running after a throw, so the error is reported (backed off), not raised.
+local report = WhowhoPreview.Signals.reporter()
 function check.forget(id)
     check.observations[id], check.cached[id], check.roster[id] = nil, nil, nil
     check.latest[id], check.attempts[id], repeats[id] = nil, nil, nil
@@ -674,8 +676,8 @@ function check.onTargetChanged()
         return automatic("target", valid)
     end)
     check.busy = false
-    if not ok then error(published, 0) end
-    return published == true
+    if not ok then report(published) end
+    return ok and published == true
 end
 function check.cancelMouseover()
     hoverGeneration = hoverGeneration + 1
@@ -688,8 +690,6 @@ end
 function check.mouseoverAvailable()
     return type(member(C_Timer, "NewTimer")) == "function"
 end
--- The timer callback has no guard above it: one shared guard raises a persistent fault with back-off.
-local hoverFault = WhowhoPreview.Signals.guard(function(err) error(err, 0) end)
 function check.onMouseoverChanged(onPublished)
     local mine = check.cancelMouseover()
     if hoverGeneration ~= mine then return end
@@ -716,7 +716,7 @@ function check.onMouseoverChanged(onPublished)
             return automatic("mouseover", valid)
         end)
         check.busy = false
-        if not success then hoverFault(published) end
+        if not success then report(published) end
         if success and published and type(onPublished) == "function" then pcall(onPublished) end
     end
     local created, timer = pcall(member(C_Timer, "NewTimer"), 0.25, callback)

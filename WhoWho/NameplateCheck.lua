@@ -31,8 +31,8 @@ local function observe(unit, frame, generation)
     check.busy = true
     local ok, published = pcall(check.observeNameplate, unit, frame, owns)
     check.busy = false
-    if not ok then report(published) end
     if pending == owner then pending = nil end
+    if not ok then report(published) end
     local on, currentGeneration = A.automaticNameplatesEnabled()
     return ok and published == true and on and generation == currentGeneration
 end
