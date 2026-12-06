@@ -917,5 +917,60 @@ do
     check(heard==3,"two changes in one frame are heard once")
 end
 
+-- A change first seen by the post-check read inside a handler or the flush is heard on the next frame, never inside it.
+local function lateChange(site,k)
+    local b=bus()
+    local a=b:client("Late Reader")
+    b:advance(10)
+    a.g.context()
+    local inZero,outside,heard=false,0,0
+    local after=a.e.C_Timer.After
+    a.e.C_Timer.After=function(delay,fn)
+        if delay ~= 0 then return after(delay,fn) end
+        return after(delay,function() inZero=true; fn(); inZero=false end)
+    end
+    a.p.Signals.on("guildChanged",function() heard=heard+1; if not inZero then outside=outside+1 end end)
+    local calls,armed=0,false
+    a.e.C_Club.GetGuildClubId=function()
+        if armed then calls=calls+1; if calls==k then a.guild=202 end end
+        return a.guild
+    end
+    local message=site
+    if site=="flush" then a.g.requestSync()
+    elseif site=="ack" then
+        a.g.requestSync(); b:advance(25)
+        message="A|3:101|"..assert(b.packets[#b.packets].message:match("^Q|3:101|(0%d+%.%d+)$"))
+    end
+    armed=true
+    if site=="flush" then b:advance(60) else event(a,message,nil,nil,"Peer One") end
+    b:advance(0.1)
+    return outside,heard
+end
+local lateCases={{"E|3:101|MAGE,12799,Late Probe",3},{"E|3:101|MAGE,12799,Late Probe",4},{"Q|3:101|1.5",3},{"Q|3:101|1.5",4},
+    {"flush",3},{"flush",9},
+    {"X|3:101|12800,1,Late Probe",3},{"X|3:101|12800,1,Late Probe",4},
+    {detailPackets("3:101","1.1","0|fraud|Late Probe|")[1],3},{detailPackets("3:101","1.1","0|fraud|Late Probe|")[1],4},
+    {"ack",3},{"ack",4}}
+for _, case in ipairs(lateCases) do
+    local outside,heard=lateChange(case[1],case[2])
+    check(outside==0 and heard==1,case[1]:sub(1,1).." read "..case[2]..": heard once, only on the next frame")
+end
+
+-- A failed zero-delay timer must not leave the pending flag set: the next change is still heard.
+do
+    local b=bus()
+    local a=b:client("Timer Fault")
+    b:advance(5)
+    local heard=0
+    a.p.Signals.on("guildChanged",function() heard=heard+1 end)
+    a.timerThrows=true
+    a.guild=202; a.g.context()
+    a.timerThrows=false
+    b:advance(0.1)
+    local before=heard
+    a.guild=303; a.g.context(); b:advance(0.1)
+    check(heard==before+1,"after a failed timer the next change is still heard once")
+end
+
 check(H.forbiddenCalls==0,"the fake bus never invokes real native actions")
 print(string.format("RESULT guild-blacklist-sync membership %d passed",T.count()))
