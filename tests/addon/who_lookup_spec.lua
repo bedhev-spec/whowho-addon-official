@@ -942,7 +942,8 @@ do
     assert(A.whoLookup.request(legacy) == nil and #sends == sent, "a legacy bar name sends no Who request")
 end
 
--- A Blacklist Who the client blocks ends with its message and does not strand the lookup for that player.
+-- Existing behaviour (the base passes too, not part of the Save-order fix): a blocked Blacklist Who ends with its
+-- message and does not strand the lookup for that player.
 do
     local function view(name)
         local saved = assert(A.save(nil, "blacklist", name, "", nil, {"other"}))
@@ -961,7 +962,7 @@ do
     assert(blocked == was + 1 and #sends == sent and not filter and notes[1] == "Who could not confirm the search started.",
         "a blocked Who ends with its message")
     config.time = config.time + 30
-    assert(run(twin, function() end) == "Checking Who…" and #sends == sent + 1, "the next lookup for the same player is accepted")
+    assert(run(twin, function() end) == "Checking Who…" and #sends == sent + 1, "existing behaviour: a lookup after a blocked one for the same player is accepted")
     timers[#timers].callback()
     assert(not filter)
 
@@ -972,6 +973,158 @@ do
     plain:Click()
     assert(blocked == was + 1 and #sends == sent + 2, "hiding an unrelated frame does not end the hardware event")
     timers[#timers].callback()
+end
+
+-- Every Blacklist save that looks up a class sends its Who inside the Save click, before the form (the Save
+-- button's parent) hides: edit, player-menu add with a typed name, and a save with the guild-share approval.
+do
+    local function inClick(label, name, act)
+        config.time = config.time + 30
+        local sent, was = #sends, blocked
+        act()
+        assert(#sends == sent + 1 and sends[#sends].name == q(name) and blocked == was and filter, label)
+        exactBlacklist(name, "SHAMAN"); flush()
+        assert(S.selected.fullName == name and S.selected.blacklistWhoClass == "SHAMAN", label .. ": class found")
+        assert(not form.form:IsShown(), label .. ": the form closed after the Who")
+    end
+    S.SetSection("blacklist")
+    target = nil
+    local entry = assert(A.save(nil, "blacklist", "Edit Target", "", nil, {"other"}))
+    for _, item in ipairs(A.records) do if item.id == entry.id then S.Select(item) end end
+    inClick("edit", "Edit Target", function()
+        S.editButton:Click(); form.formNote:SetText("Edited"); form.formSave:Click()
+    end)
+    inClick("player menu", "Typed Name", function()
+        S.OpenPlayerAdd("blacklist", "Menu Name")
+        form.formName:SetText("Typed Name"); form.reasonOptions.other:Click(); form.formSave:Click()
+    end)
+
+    local real, shared = p.GuildBlacklist, {}
+    p.GuildBlacklist = {
+        canShareNote=real.canShareNote,
+        context=function() return "guild-a", "ready", "read:guild-a" end,
+        list=function() return {} end,
+        peerCount=function() end,
+        requestSync=function() end,
+        share=function(record, scope, approval)
+            local saved = A.store.get(record.id) -- the store is what the real share reads its class from
+            local known = saved.lastKnown and saved.lastKnown.class
+            shared[#shared+1] = {name=record.fullName, scope=scope, approval=approval, class=known and known.value}
+            return "shared"
+        end,
+    }
+    local function addShared(name)
+        S.SetSection("blacklist"); S.addButton:Click()
+        form.formName:SetText(name); form.reasonOptions.other:Click()
+        assert(form.guildShare:IsVisible()); form.guildShare:Click()
+        return form.formSave
+    end
+    local save = addShared("Shared Typed")
+    inClick("guild share", "Shared Typed", function() save:Click() end)
+    assert(#shared == 1 and shared[1].name == "Shared Typed" and shared[1].scope == "guild-a" and shared[1].class == nil,
+        "the share goes out after the lookup started; no class is known yet")
+
+    -- A class found locally inside the click is already saved when the share reads it.
+    local unitClass, faction = e.UnitClass, playerFaction
+    e.UnitClass = function() return "Mage", "MAGE" end
+    playerFaction = "Alliance"
+    config.time = config.time + 30
+    save = addShared("Shared Local")
+    target = {fullName="Shared Local", guid="shared-local", faction="Alliance"}
+    local sent, was = #sends, blocked
+    save:Click()
+    assert(#sends == sent and blocked == was and S.footer:GetText() == "Class found locally.")
+    assert(#shared == 2 and shared[2].name == "Shared Local" and shared[2].class == "MAGE",
+        "the guild row carries the class the lookup found inside the click")
+    target, e.UnitClass, playerFaction, p.GuildBlacklist = nil, unitClass, faction, real
+end
+
+-- A saved Blacklist row's lookup shows its notices only while that row is still selected on the open Blacklist page
+-- and the footer is untouched; an early or missing notice is still shown once the row is selected.
+do
+    S.SetSection("blacklist")
+    local function typed(name, sameTime)
+        if not sameTime then config.time = config.time + 30 end
+        addBlacklist(name)
+        assert(filter and S.footer:GetText() == "Checking Who…", name)
+    end
+    local function late(name) exactBlacklist(name, "SHAMAN"); flush() end
+    local function classOf(name)
+        for _, item in ipairs(A.records) do if item.fullName == name then return item.blacklistWhoClass end end
+    end
+    config.time = config.time + 30
+    local other = assert(A.save(nil, "blacklist", "Other Row", "", nil, {"other"}))
+    typed("Late One", true) -- saved at the same time as the other row, so only the identity tells them apart
+    for _, item in ipairs(A.records) do if item.id == other.id then S.Select(item) end end
+    local text = S.footer:GetText()
+    late("Late One")
+    assert(classOf("Late One") == "SHAMAN" and S.footer:GetText() == text, "another selected row keeps its footer")
+
+    S.SetSection("blacklist")
+    typed("Late Two")
+    S.nav.friend:Click(); text = S.footer:GetText()
+    late("Late Two")
+    assert(classOf("Late Two") == "SHAMAN" and S.footer:GetText() == text, "another page keeps its footer")
+    S.nav.blacklist:Click()
+
+    typed("Late Three")
+    S.window:Hide(); text = S.footer:GetText()
+    late("Late Three")
+    assert(classOf("Late Three") == "SHAMAN" and S.footer:GetText() == text, "a closed window keeps its footer")
+    S.window:Show()
+
+    S.SetSection("blacklist")
+    typed("Late Four")
+    S.ResetFooter(); text = S.footer:GetText()
+    late("Late Four")
+    assert(classOf("Late Four") == "SHAMAN" and S.footer:GetText() == text and text ~= "Class found through Who.",
+        "a footer changed since the notice keeps its text")
+
+    -- The row is gone before the Who call returns: the lookup ends silently, and the footer still says so.
+    S.SetSection("blacklist")
+    config.time = config.time + 30
+    duringSend = function()
+        for _, item in ipairs(A.records) do
+            if item.fullName == "Gone Midway" then A.whoLookup.forget(item.id) end
+        end
+        A.whoLookup.cancel()
+    end
+    local sent = #sends
+    addBlacklist("Gone Midway")
+    duringSend = nil
+    A.whoLookup.enterWorld()
+    assert(#sends == sent + 1 and S.footer:GetText() == "Who check unavailable.", S.footer:GetText())
+
+    -- An entry Who cannot query is saved without a lookup or a notice (stub the seam: the form refuses such names).
+    config.time = config.time + 30
+    sent = #sends
+    local canCheck = A.whoLookup.canCheckBlacklist
+    A.whoLookup.canCheckBlacklist = function() return false end
+    addBlacklist("Unchecked Name")
+    A.whoLookup.canCheckBlacklist = canCheck
+    text = S.footer:GetText()
+    S.ResetFooter()
+    assert(#sends == sent and S.selected.fullName == "Unchecked Name" and S.footer:GetText() == text,
+        "an unchecked entry shows no lookup notice: " .. text)
+end
+
+-- Harness click model: hiding the clicked frame or an ancestor ends the hardware event; hiding a hidden frame does not.
+do
+    local parent = e.CreateFrame("Frame", nil, e.UIParent)
+    local child = e.CreateFrame("Button", nil, parent)
+    local function lost(act)
+        child:SetScript("OnClick", act)
+        local seen
+        child:SetScript("OnClick", function() act(); seen = s.click.lost end)
+        child:Click()
+        return seen
+    end
+    assert(lost(function() child:Hide() end) and not child:IsShown(), "hiding the clicked frame ends the event")
+    child:Show()
+    assert(lost(function() parent:Hide() end) and not parent:IsShown(), "hiding an ancestor ends the event")
+    assert(not lost(function() parent:Hide() end), "hiding an already hidden ancestor changes nothing")
+    parent:Show()
+    assert(not lost(function() end), "a click that hides nothing keeps the event")
 end
 
 assert(s.forbiddenCalls == 0)
