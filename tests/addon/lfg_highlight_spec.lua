@@ -120,6 +120,10 @@ check(w.hooks==1,"a repeated event or install does not hook again")
 do
     L.listing(s,1,"Veyra Ashfall",{"Doran Vale"})
     L.listing(s,2,"Mira Stone",{"Ari North"})
+    -- A Friend of this profile: listing 8 holds a Friend and a Blacklist player, listing 9 only the Friend.
+    assert(c.a.save(nil,"friend","Fenn Ward","",nil))
+    L.listing(s,8,"Fenn Ward",{"Veyra Ashfall"})
+    L.listing(s,9,"Fenn Ward",{"Ari North"})
     local row=w.row(1)
     local before=keys(row)
     e.LFGBrowseSearchEntry_Update(row)
@@ -167,6 +171,33 @@ do
     e.LFGBrowseSearchEntry_Update(flagged)
     e.issecrettable=issecrettable
     check(shade(p,flagged)=="red" and textures(flagged)[1].points[1][2]==flagged and textures(flagged)[1].points[2][2]==flagged,"a ResultBG flagged secret falls back to the row")
+    -- Friend brackets anchor like the frame: a readable ResultBG, else the row (a hidden or secret-flagged bar).
+    local function anchoredTo(row,target)
+        local regions=0
+        for _,region in ipairs(textures(row)) do
+            regions=regions+1
+            for _,point in ipairs(region.points) do if point[2]~=target then return false end end
+        end
+        return regions>0
+    end
+    local friendBar=w.row(9)
+    friendBar.ResultBG=e.CreateFrame("Frame")
+    e.LFGBrowseSearchEntry_Update(friendBar)
+    check(shade(p,friendBar)=="green" and #textures(friendBar)==8 and anchoredTo(friendBar,friendBar.ResultBG),"Friend brackets hug the row's ResultBG bar")
+    local bothBar=w.row(8)
+    bothBar.ResultBG=e.CreateFrame("Frame")
+    e.LFGBrowseSearchEntry_Update(bothBar)
+    check(shade(p,bothBar)=="both" and anchoredTo(bothBar,bothBar.ResultBG),"frame and brackets both hug the bar")
+    local friendHidden=w.row(9)
+    friendHidden.ResultBG=s.secret
+    e.LFGBrowseSearchEntry_Update(friendHidden)
+    check(shade(p,friendHidden)=="green" and anchoredTo(friendHidden,friendHidden),"a hidden ResultBG: the brackets fall back to the row")
+    local friendFlagged=w.row(9)
+    friendFlagged.ResultBG=e.CreateFrame("Frame")
+    e.issecrettable=function(value) return value==friendFlagged.ResultBG end
+    e.LFGBrowseSearchEntry_Update(friendFlagged)
+    e.issecrettable=issecrettable
+    check(shade(p,friendFlagged)=="green" and anchoredTo(friendFlagged,friendFlagged),"a ResultBG flagged secret: the brackets fall back to the row")
     -- A second flagged row has its own four edges.
     check(#textures(barRow)==4 and textures(barRow)[1]~=textures(row)[1],"every row owns its edges")
     -- A failing paint never reaches Blizzard's chain: reported, and the row is cleared.
@@ -181,18 +212,40 @@ do
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
     e.LFGBrowseSearchEntry_Update(row)
     check(shade(p,row)=="red","the next paint works again")
+    -- A row with a Friend and a Blacklist player is cleared whole by a failing paint: frame and brackets.
+    local bothRow=w.row(8)
+    e.LFGBrowseSearchEntry_Update(bothRow)
+    check(shade(p,bothRow)=="both","setup: a row painted red and green")
+    -- The guard is shared by every row and waits after a second failure: a clock the spec moves gets past the wait.
+    local now=500
+    p.Signals.setClock(function() return now end)
+    s.errorHandler=function() end
+    p.LfgRead.listing=function() error("boom",0) end
+    e.LFGBrowseSearchEntry_Update(bothRow)
+    p.LfgRead.listing=read
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    check(shade(p,bothRow)=="none","a failing paint clears the frame and the brackets")
+    now=501
+    e.LFGBrowseSearchEntry_Update(bothRow)
+    check(shade(p,bothRow)=="both","and a both row paints again")
+    p.Signals.setClock(nil)
     -- During the guard's back-off a skipped call still clears its row.
     local other=w.row(1)
     e.LFGBrowseSearchEntry_Update(other)
     check(shade(p,other)=="red","setup: a painted row before the back-off")
+    local otherBoth=w.row(8)
+    e.LFGBrowseSearchEntry_Update(otherBoth)
+    check(shade(p,otherBoth)=="both","setup: a red and green row before the back-off")
     p.Signals.setClock(function() return 1000 end)
     s.errorHandler=function() end
     p.LfgRead.listing=function() error("boom",0) end
     local third=w.row(1)
     e.LFGBrowseSearchEntry_Update(third); e.LFGBrowseSearchEntry_Update(third)
     e.LFGBrowseSearchEntry_Update(other)
+    e.LFGBrowseSearchEntry_Update(otherBoth)
     p.LfgRead.listing=read
     check(shade(p,other)=="none","a call skipped by the back-off clears its row")
+    check(shade(p,otherBoth)=="none","a skipped call clears the frame and the brackets of a both row")
     p.Signals.setClock(nil)
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
     -- Without a client error handler Signals.report raises: the hooked update must still not.
@@ -201,6 +254,8 @@ do
     p.LfgRead.listing=function() error("boom",0) end
     check(pcall(e.LFGBrowseSearchEntry_Update,other),"a failing paint without an error handler does not raise into Blizzard's update")
     check(shade(p,other)=="none","and the row is cleared")
+    e.LFGBrowseSearchEntry_Update(otherBoth)
+    check(shade(p,otherBoth)=="none","and a both row is cleared whole")
     p.LfgRead.listing=read
     e.geterrorhandler=handler
     e.LFGBrowseSearchEntry_Update(other)
