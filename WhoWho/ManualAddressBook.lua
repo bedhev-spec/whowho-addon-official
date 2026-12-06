@@ -91,7 +91,7 @@ local function refresh(at, metadataOnly)
                 if not item.class and who.class then item.class, item.evidenceName = who.class, item.fullName end
                 item.level = item.level or who.level
             elseif not item.blacklistSavedClass and who.class then
-                item.blacklistWhoClass, item.blacklistWhoSaved = who.class, true
+                item.blacklistWhoClass = who.class
             end
         end
         if A.whoLookup then

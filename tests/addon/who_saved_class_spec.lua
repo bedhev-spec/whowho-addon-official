@@ -185,24 +185,14 @@ do
     local find, p2 = reloaded()
     local item = find(black)
     assert(item.blacklistWhoClass == "SHAMAN" and not item.blacklistSavedClass, "the Blacklist keeps the Who class after a reload")
-    assert(p2.manual.whoLookup.canCheckBlacklist(item), "a saved Who class does not block a later check")
+    assert(not p2.manual.whoLookup.canCheckBlacklist(item), "a Blacklist entry with a Who class is not offered Who again")
 end
-assert(not A.whoLookup.canCheckBlacklist(pick(bid)), "the class this session's Who just gave blocks a second check")
--- Past the report lifetime a check runs again and its newer result replaces the note.
-config.time = 1400
-s:fire(S.window, "OnUpdate", 1)
-assert(A.whoLookup.canCheckBlacklist(pick(bid)) and pick(bid).blacklistWhoClass == "SHAMAN")
-assert(A.whoLookup.requestBlacklist(pick(bid), function() end) == "Checking Who…" and filter, "the re-check sends a Who")
-answer(black, 45, "MAGE")
-note = A.store.get(bid).whoSeen
-assert(note.class == "MAGE" and note.level == 45 and note.at == 1400 and pick(bid).blacklistWhoClass == "MAGE", "a newer Who replaces the note")
-assert(A.store.observeBlacklist(bid, {region=3, name=black, guid="G-2", source="Target", at=1450, class="SHAMAN"}))
+assert(A.store.observeBlacklist(bid, {region=3, name=black, guid="G-2", source="Target", at=1100, class="MAGE"}))
 A.refresh(); pick(bid)
-assert(S.selected.blacklistSavedClass == "SHAMAN" and not S.selected.blacklistWhoClass, "a verified Blacklist class wins")
-assert(not A.whoLookup.canCheckBlacklist(S.selected))
+assert(S.selected.blacklistSavedClass == "MAGE" and not S.selected.blacklistWhoClass, "a verified Blacklist class wins")
 do
     local find = reloaded(A.store.export()) -- observeBlacklist wrote the live store only
-    assert(find(black).blacklistSavedClass == "SHAMAN" and not find(black).blacklistWhoClass)
+    assert(find(black).blacklistSavedClass == "MAGE" and not find(black).blacklistWhoClass)
 end
 
 -- A Blacklist Who row without a class writes nothing.

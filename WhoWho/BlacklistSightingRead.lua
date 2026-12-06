@@ -30,7 +30,7 @@ local function savedSighting(store,region,name,guid,guildLookup)
         local reasons=A.reasonText(record.reasonIds," · ")
         local seen=type(record.lastKnown)=="table" and type(record.lastKnown.class)=="table" and record.lastKnown.class.value
         local class=seen
-        -- A class found by Who reaches only the roster item (blacklistWhoClass: the session report or the saved Who note), and only while no verified class exists.
+        -- A class found by Who reaches only the roster item (blacklistWhoClass); a saved Who note stands until a guid-verified class replaces it.
         if not class then
             for _,item in ipairs(A.records) do
                 if item.id==record.id then class=item.blacklistSavedClass or item.blacklistWhoClass break end
