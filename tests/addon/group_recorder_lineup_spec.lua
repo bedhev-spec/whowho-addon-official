@@ -303,28 +303,148 @@ do
 end
 
 -- A raid is one group: a party turned raid keeps its group, and a swap in the raid joins it instead of starting another.
+-- Held for 120 s the group becomes a raid, and the kind is saved.
 do
     local r=formed()
     local id=r.groups()[1].id
     r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
-    check(#r.groups()==1 and r.groups()[1].id==id,"turning the party into a raid keeps the group")
+    check(#r.groups()==1 and r.groups()[1].id==id and r.groups()[1].kind=="party","turning the party into a raid keeps the group, still a party")
     r.raid({R.member(1)}); r.fire(); wait(r,2)
     r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,122)
     local g=r.groups()
-    check(#g==1 and g[1].id==id and g[1].kind=="party" and g[1].open==true and #g[1].members==3 and r.row(G3)~=nil,"a swap in the converted raid joins the same group")
+    check(#g==1 and g[1].id==id and g[1].kind=="raid" and g[1].open==true and #g[1].members==3 and r.row(G3)~=nil,"a swap in the converted raid joins the same group, now a raid")
 end
 
--- A party turned raid, then shrunk back to a party: it was a raid, so a swap still joins the group.
+-- A party that stayed a raid for 120 s, then shrunk back to a party: it was a raid, so a swap still joins the group.
 do
     local r=formed()
     local id=r.groups()[1].id
-    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,120)
     roster(r,{R.member(1)})
     wait(r,60)
     roster(r,{R.member(1),R.member(3)})
     wait(r,122)
     local g=r.groups()
-    check(#g==1 and g[1].id==id and #g[1].members==3 and r.row(G3)~=nil,"a swap after the converted raid shrank to a party joins the group")
+    check(#g==1 and g[1].id==id and g[1].kind=="raid" and #g[1].members==3 and r.row(G3)~=nil,"a swap after the converted raid shrank to a party joins the group")
+end
+
+-- A mistaken party-raid-party switch (30 s as a raid) marks nothing: the group stays a party and the swap rule applies.
+do
+    local r=formed()
+    local id=r.groups()[1].id
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,30)
+    roster(r,{R.member(1),R.member(2)})
+    wait(r,200)
+    check(r.groups()[1].kind=="party","a short raid leaves the kind alone")
+    roster(r,{R.member(1)})
+    wait(r,60)
+    roster(r,{R.member(1),R.member(3)})
+    wait(r,122)
+    local g=r.groups()
+    check(#g==2 and g[1].id~=id and g[1].open==true and g[1].kind=="party" and r.row(G3)~=nil,"a swap then starts a new group")
+    check(g[2].id==id and g[2].open==nil and g[2].kind=="party","the old group ended as a party")
+end
+
+-- The raid time restarts after a party read: two raid stretches of 70 s are not one of 140 s.
+do
+    local r=formed()
+    local id=r.groups()[1].id
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,70)
+    roster(r,{R.member(1),R.member(2)})
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,70)
+    check(r.groups()[1].kind=="party","70 s twice is not 120 s")
+    wait(r,60)
+    check(r.groups()[1].id==id and r.groups()[1].kind=="raid","the second stretch alone reaches 120 s")
+end
+
+-- A raid with no roster event for 120 s is still marked: the timer reads it.
+do
+    local r=formed()
+    local sig=r.countSignal()
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
+    local before=sig.emits
+    wait(r,100)
+    check(r.groups()[1].kind=="party" and sig.emits==before,"not yet at 100 s")
+    wait(r,25)
+    check(r.groups()[1].kind=="raid" and sig.emits==before+1,"the timer marks it and the pane is told")
+    local at=r.pending()
+    wait(r,600)
+    check(r.pending()==at and sig.emits==before+1,"nothing more is armed or emitted")
+end
+
+-- A read with nobody to write (only a newcomer in the party) ends the raid stretch too.
+do
+    local r=formed()
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,100)
+    r.party({R.member(3)}); r.fire(); wait(r,2)
+    wait(r,22)
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
+    check(r.groups()[1].kind=="party","a read with nobody to write restarts the raid time")
+    wait(r,125)
+    check(r.groups()[1].kind=="raid","it marks 120 s after the new stretch")
+end
+
+-- The raid timer never delays a newcomer's dwell timer that is due sooner.
+do
+    local r=formed()
+    roster(r,{R.member(1),R.member(2),R.member(3)})
+    local arrived=r.config.time
+    wait(r,50)
+    r.raid({R.member(1),R.member(2),R.member(3)}); r.fire(); wait(r,2)
+    r.advance(arrived+125)
+    check(r.groups()[1].kind=="party" and r.row(G3)~=nil,"the newcomer is written at 120 s, before the raid is marked")
+end
+
+-- A clock set back while raid restarts the count instead of marking early.
+do
+    local r=formed()
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,100)
+    r.config.time=r.config.time-500
+    r.fire(); wait(r,2)
+    check(r.groups()[1].kind=="party","a backward clock does not mark")
+    wait(r,125)
+    check(r.groups()[1].kind=="raid","it marks 120 s after the clamped start")
+end
+
+-- A group begun as a raid is never marked again.
+do
+    local r=R.boot()
+    local store,calls=r.store(),0
+    local mark=store.markRaid
+    store.markRaid=function(...) calls=calls+1; return mark(...) end
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,300)
+    check(#r.groups()==1 and r.groups()[1].kind=="raid" and calls==0,"a raid from the start is not marked")
+end
+
+-- /reload after the mark: the saved kind is a raid, so a swap in a party joins the group.
+do
+    local first=formed()
+    local id=first.groups()[1].id
+    first.raid({R.member(1),R.member(2)}); first.fire(); wait(first,2); wait(first,120)
+    check(first.groups()[1].kind=="raid","fixture: marked before the reload")
+    first.s:event("PLAYER_LEAVING_WORLD")
+    local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
+    r.config.time=first.config.time+20
+    r.party({R.member(1)})
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
+    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,120)
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and g[1].kind=="raid" and r.row(G3)~=nil,"a converted raid keeps its group after a reload")
+end
+
+-- /reload before the 120 s: still a party group, so the swap rule applies.
+do
+    local first=formed()
+    local id=first.groups()[1].id
+    first.raid({R.member(1),R.member(2)}); first.fire(); wait(first,2); wait(first,30)
+    first.s:event("PLAYER_LEAVING_WORLD")
+    local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
+    r.config.time=first.config.time+20
+    r.party({R.member(1)})
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
+    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,120)
+    local g=r.groups()
+    check(#g==2 and g[1].id~=id and g[2].kind=="party","an unmarked party swaps after the reload")
 end
 
 -- A raid's roster: the player with raiders 1..n, named without clashing with the six fixed names.

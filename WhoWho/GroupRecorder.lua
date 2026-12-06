@@ -3,6 +3,7 @@
 -- A player is written only after 120 s in the home party, so short swap parties and passers-by leave no trace.
 -- One group is one lineup: a newcomer joins the open group, unless a member recorded in it has left; then a new group starts.
 -- A raid is one group per raid: its roster moves all night, so the swap rule applies to parties only.
+-- A party that has been a raid for 120 s becomes a raid group: the kind is saved, so a /reload keeps it.
 local P = WhowhoPreview
 local A = P.manual
 local read, member = A.nativeRead.read, A.nativeRead.member
@@ -14,14 +15,16 @@ local RETRIES, DELAY = 3, 2
 local HOLD = RETRIES * DELAY
 -- Seconds a player must stay in the party before being recorded: layer-swap parties and one-mob groups are short.
 local MIN_DWELL = 120
+-- Seconds a party must stay a raid before its group is a raid: a mistaken party-raid-party switch marks nothing.
+local RAID_DWELL = 120
 -- An open group from an earlier login is picked up again only within this many seconds of its last write.
 local RESUME_WINDOW = 3600
 local FIELDS = {class=true, level=true, faction=true}
 local revision = 0
 -- True while a read found members whose names are not loaded: UNIT_NAME_UPDATE then re-reads.
 local waiting = false
--- The open group: id, kind, the member guids and instance ids already written, the (guid, instance) pairs credited.
--- A reload rebuilds it from the store.
+-- The open group: id, kind, the member guids and instance ids already written, the (guid, instance) pairs credited,
+-- and raidSince (when a party group was first read as a raid, in this stretch). A reload rebuilds it from the store.
 local session
 -- guid -> server time first seen in the home party, for players not yet recorded. Memory only, never saved.
 local seen = {}
@@ -115,11 +118,29 @@ local function write(s, region, kind, members, unknown, retry, place, instance, 
     local group, known
     if session then known = session.members else group, known = savedOpen(s, region, now) end
     local ready, first, due = dwell(members, known, now)
-    if #ready == 0 then holdSince = nil; return false, due end
+    if #ready == 0 then
+        holdSince = nil
+        if session then session.raidSince = nil end
+        return false, due
+    end
     if not session and group then session = {id=group.id, kind=group.kind, members=known, played={}, credited={}} end
-    -- No swap once the group has been a raid: a party turned raid keeps its group, and so does a raid shrunk to a party.
-    -- Known limit: the store keeps the kind it began with, so a party group turned raid and then reloaded may swap.
-    if session and kind == "raid" then session.kind = "raid" end
+    -- A raid read never swaps; after RAID_DWELL s as a raid the group stays a raid even when shrunk to a party.
+    -- Only a party that stayed a raid for RAID_DWELL s becomes one (kept and saved); a quicker switch back changes nothing.
+    -- The wait rides the dwell timer: its due time joins the next one, and that read marks it.
+    if session and session.kind ~= "raid" then
+        if kind ~= "raid" then
+            session.raidSince = nil
+        else
+            local since = math.min(session.raidSince or now, now)
+            session.raidSince = since
+            if now - since >= RAID_DWELL then
+                session.kind, session.raidSince = "raid", nil
+                if s.markRaid(region, session.id) then changed = true end
+            elseif not due or since + RAID_DWELL < due then
+                due = since + RAID_DWELL
+            end
+        end
+    end
     local raid = kind == "raid" or (session ~= nil and session.kind == "raid")
     -- Left: a recorded member missing from the read, with no unreadable slot left that could be them.
     local missing = 0

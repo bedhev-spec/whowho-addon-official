@@ -283,6 +283,30 @@ do
     check(store.touchGroup(3,id,900)==false and store.groups(3)[1].endAt==500,"a closed group is not touched")
 end
 
+-- markRaid: a party group that stayed a raid becomes a raid; only an open group with a good id changes.
+do
+    local saved,store=fresh()
+    local id=store.beginGroup(3,{kind="party",place="Westfall"},100)
+    store.groupMember(3,id,{guid="Player-1",name="Alice Test"},110)
+    local before=deepCopy(store.groups(3)[1])
+    check(store.markRaid(3,id+1)==false and store.markRaid(3,nil)==false and store.markRaid(3,"1")==false and store.markRaid(3,0)==false
+        and store.markRaid(3,1.5)==false and store.markRaid(4,id)==false and store.markRaid(0,id)==false and store.markRaid(nil,id)==false
+        and store.groups(3)[1].kind=="party","a bad id or region changes nothing")
+    check(store.markRaid(3,id)==true,"the open group is marked")
+    local g=store.groups(3)[1]
+    before.kind="raid"
+    check(same(g,before) and g.open==true,"only the kind changes")
+    check(store.markRaid(3,id)==false and store.groups(3)[1].kind=="raid","marking again changes nothing")
+    local id2=store.beginGroup(3,{kind="raid",place="Duskwood"},300)
+    check(store.markRaid(3,id2)==false and store.markRaid(3,id)==false,"a group begun as a raid, or a closed one, is not changed")
+    local id3=store.beginGroup(3,{kind="party",place="Duskwood"},400)
+    store.endGroup(3,id3,450)
+    check(store.markRaid(3,id3)==false and store.groups(3)[1].kind=="party","a closed party is not marked")
+    saved.regions[3].groups[#saved.regions[3].groups+1]="junk"
+    local id4=store.beginGroup(3,{kind="party",place="Duskwood"},500)
+    check(store.markRaid(3,id4)==true,"an unreadable row elsewhere does not block it")
+end
+
 -- Trim: players older than 30 days, then the oldest beyond 300.
 do
     local function players(n,lastAt) local out={}; for i=1,n do out["P-"..i]={name="Alice Test",lastAt=lastAt(i),days=1} end; return out end

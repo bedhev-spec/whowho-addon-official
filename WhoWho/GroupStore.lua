@@ -271,6 +271,14 @@ function S.open(saved, options)
         group.open = nil
         return true
     end
+    -- Marks the open group a raid (a party that stayed raid). Returns whether it changed.
+    function store.markRaid(region, id)
+        local b = bucket(region)
+        local group = b and whole(id, 1) and openGroup(b, id)
+        if not group or group.kind == "raid" then return false end
+        group.kind = "raid"
+        return true
+    end
     -- Copies of the readable groups, newest first.
     function store.groups(region)
         local b, list = bucket(region), {}
