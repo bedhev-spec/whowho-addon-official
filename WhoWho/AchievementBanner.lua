@@ -215,7 +215,8 @@ function AB.click()
     if update then
         if S.SetSection and S.settings then
             pcall(S.SetSection,"settings")
-            pcall(S.settings.SelectTab,S.settings,"changelog")
+            -- A refused switch (editor or copy dialog open) must not move the hidden tab.
+            if S.section=="settings" then pcall(S.settings.SelectTab,S.settings,"changelog") end
         end
     elseif S.RefreshAchievements and S.SetSection then
         pcall(S.SetSection,"achievements")
