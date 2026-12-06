@@ -154,7 +154,7 @@ do
     c.e.GetServerTime=function() return nil end
     c.pane:Refresh()
     c.s:routePointer({c.tab("Ended")},"OnEnter")
-    check(c.e.GameTooltip:GetText()=="The current time is unavailable. This tab shows ended groups of unknown age.","without a clock the third tab says so")
+    check(c.e.GameTooltip:GetText()=="The current time is unavailable. This tab shows groups of unknown age.","without a clock the third tab says so")
     c.e.GetServerTime=real
     c.pane:Refresh()
     check(not c.e.GameTooltip:IsShown(),"the clock coming back drops the stale help")

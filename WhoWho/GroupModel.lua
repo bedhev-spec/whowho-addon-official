@@ -13,7 +13,7 @@ G.tabHelp={
     "The group ended at least 1 hour ago and less than 24 hours ago.",
     "The group ended at least 24 hours ago.",
 }
-G.endedHelp="The current time is unavailable. This tab shows ended groups of unknown age."
+G.endedHelp="The current time is unavailable. This tab shows groups of unknown age."
 
 -- The members that can be shown: a name and a GUID.
 function G.membersOf(group)
