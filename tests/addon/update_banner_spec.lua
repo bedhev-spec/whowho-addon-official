@@ -16,11 +16,12 @@ local function copy(value)
     return out
 end
 
--- One login on a virtual clock. o: prefs (a table is an older save), ach, locale, noTimer.
+-- One login on a virtual clock. o: prefs (a table is an older save), ach, locale, noTimer, top (hook run on the addon table before it loads).
 local function login(o)
     o=o or {}
     local p,s,e=H.fresh(root,o.prefs,{484,800},{region=3,time=1000})
-    local rig={now=0,timers={},sounds={},p=p,s=s,e=e}
+    local rig={now=0,timers={},sounds={},errors={},p=p,s=s,e=e}
+    e.geterrorhandler=function() return function(err) rig.errors[#rig.errors+1]=err end end
     e.InCombatLockdown=function() return false end
     rig.timerApi={NewTimer=function(delay,cb)
         local t={due=rig.now+delay,cb=cb,delay=delay}
@@ -32,6 +33,7 @@ local function login(o)
     e.C_Sound={PlaySoundWithOptions=function(options) rig.sounds[#rig.sounds+1]=options end}
     if o.locale then e.GetLocale=function() return o.locale end end
     e.WhowhoAchievementDB=copy(o.ach or SETTLED)
+    if o.top then o.top(p) end
     s:event("ADDON_LOADED","WhoWho")
     function rig.advance(dt)
         local target=rig.now+dt
@@ -76,6 +78,10 @@ do
     check(r.seen()==r.version(),"marked seen the moment it shows")
     check(#r.sounds==0,"no unlock sound")
     check(f:GetFrameStrata()=="TOOLTIP","same strata as the achievement banner")
+    check(f.height==94,"settled to the one-line rule height")
+    local playing=#f.fxGroups>0
+    for _,g in ipairs(f.fxGroups) do if not (g.playing and g.plays==1) then playing=false end end
+    check(playing,"the unlock animation plays")
     r.advance(HOLD)
     check(r.title()==nil,"hidden after the hold")
     r.advance(100)
@@ -201,6 +207,94 @@ do
     r.e.C_Timer=r.timerApi
     r.s:event("PLAYER_REGEN_ENABLED")
     check(r.title()=="Version "..r.version() and r.seen()==r.version(),"shown once timers work")
+end
+
+-- The save reminder (and anything else asking AB.active) waits while only the update is pending.
+do
+    local idleVersion=login().version()
+    local r=login{prefs=copy(OLD)}
+    local AB=r.p.AchievementBanner
+    r.enterRaw()
+    check(AB.active(),"active during the login grace with only the update pending")
+    r.advance(GRACE)
+    check(r.title()~=nil and AB.active(),"active while the update shows")
+    r.advance(HOLD)
+    check(r.title()==nil and AB.active(),"active in the gap after it")
+    r.advance(30)
+    check(not AB.active(),"free again once the gap has run")
+    -- Nothing pending: the grace alone does not hold the reminder.
+    local idle=login{prefs={newLookNoticeSeen=true,changelogSeen=idleVersion}}
+    idle.enterRaw()
+    check(not idle.p.AchievementBanner.active(),"a grace with nothing pending is not active")
+    -- Not held for good when nothing can show it.
+    local q=login{prefs=copy(OLD),noTimer=true}
+    q.enter()
+    check(not q.p.AchievementBanner.active(),"no timer: nothing pending that the reminder must wait for")
+end
+
+-- A refused Shell.SetSection (editor or copy dialog open) leaves the hidden Settings tab alone.
+do
+    local r=login{prefs=copy(OLD)}
+    r.enter()
+    local S=r.p.Shell
+    S.Open()
+    S.SetSection("settings"); S.settings:SelectTab("friends"); S.SetSection("friend")
+    S.scrim:Show()
+    r.frame().pointerOver=true
+    r.frame().scripts.OnMouseUp(r.frame(),"LeftButton")
+    check(r.title()==nil,"the click still ends the banner")
+    check(S.section=="friend" and S.settingsTabs.friends.selected==true and not S.settingsTabs.changelog.selected,"a refused switch does not move the hidden Settings tab")
+    S.scrim:Hide()
+    S.SetSection("settings")
+    check(S.settingsTabs.friends.selected==true,"Settings opens on its own tab afterwards")
+end
+
+-- Not a version: nothing queues, nothing throws.
+do
+    local CUR=login().version()
+    for _,bad in ipairs({"",7,true,{}}) do
+        local r=login{prefs={newLookNoticeSeen=true,changelogSeen=CUR}}
+        check(pcall(r.p.AchievementBanner.enqueueUpdate,bad),"enqueueUpdate takes any value")
+        r.enter()
+        r.advance(100)
+        check(r.frame()==nil and r.seen()==CUR,"no banner for a non-version: the frame is never even built")
+    end
+    local r=login{prefs={newLookNoticeSeen=true,changelogSeen=CUR}}
+    check(pcall(r.p.AchievementBanner.enqueueUpdate),"enqueueUpdate takes nothing")
+    -- A version queued once the world is entered and the grace is over shows at once.
+    r.enter()
+    r.p.AchievementBanner.enqueueUpdate("9.9.9")
+    check(r.title()=="Version 9.9.9" and r.seen()=="9.9.9","a late enqueue shows without waiting for another trigger")
+    -- The same through boot: a newest change log entry without a string version.
+    for _,top in ipairs({7,""}) do
+        for _,prefs in ipairs({copy(OLD),false}) do
+            local q=login{prefs=prefs or nil,top=function(p) p.Changelog.entries[1].version=top end}
+            check(pcall(q.enter),"boot with a non-string or empty version does not throw")
+            q.advance(100)
+            check(q.frame()==nil or not q.frame():IsShown(),"no banner for version "..tostring(top))
+            check(q.seen()==(not prefs and top=="" and "" or nil),"only a fresh install marks an empty version, nothing else is marked")
+        end
+    end
+    -- No change log entry at all: nothing queued, nothing marked, no error.
+    local n=login{prefs=copy(OLD),top=function(p) p.Changelog.entries={} end}
+    check(pcall(n.enter) and n.seen()==nil and #n.errors==0,"no entry: nothing queued or marked, no error reported")
+    n.advance(100)
+    check(n.frame()==nil,"no entry: no banner")
+end
+
+-- Settings tab selection: an unknown key and the open tab change nothing (a click on the open tab too); a click on another tab switches.
+do
+    local r=login{prefs=copy(OLD)}
+    local S=r.p.Shell
+    S.Open(); S.SetSection("settings"); S.settings:SelectTab("friends")
+    local cancels=0
+    local cancel=S.settings.CancelScale
+    S.settings.CancelScale=function(...) cancels=cancels+1; return cancel(...) end
+    check(pcall(S.settings.SelectTab,S.settings,"nope") and S.settingsTabs.friends.selected==true,"an unknown tab key changes nothing")
+    S.settings:SelectTab("friends"); S.settingsTabs.friends:Click()
+    check(cancels==0,"the open tab is not selected again")
+    S.settingsTabs.general:Click()
+    check(cancels==1 and S.settingsTabs.general.selected==true and not S.settingsTabs.friends.selected,"a tab click still switches")
 end
 
 print(string.format("RESULT update-banner %d passed 0 failed",count))
