@@ -4,7 +4,7 @@ local P = WhowhoPreview
 local S = {}
 P.GroupStore = S
 
-local MAX_AGE, MAX_PLAYERS, MAX_GROUPS = 30 * 86400, 300, 60
+local MAX_AGE, MAX_PLAYERS, MAX_GROUPS, MAX_MEMBERS = 30 * 86400, 300, 60, 80
 local MAX_PLAYED, MAX_DAY_RUNS = 5, 3
 local ROLES = {TANK=true, HEALER=true, DAMAGER=true}
 local KINDS = {party=true, raid=true}
@@ -36,6 +36,11 @@ local function readable(row)
 end
 local function readableGroup(group)
     return type(group) == "table" and whole(group.endAt, 0) and type(group.members) == "table" and type(group.played) == "table"
+end
+-- Members carry no timestamp and are appended in join order, so the head is the longest-held entry: it goes first.
+local function capMembers(group)
+    local members = group.members
+    for _ = 1, #members - MAX_MEMBERS do table.remove(members, 1) end
 end
 
 -- The day point: +1 the first time a player is seen on a later calendar day than the row's. Returns whether it was earned.
@@ -105,7 +110,11 @@ function S.open(saved, options)
         if not list then return end
         local i = 1
         while i <= #list do
-            if readableGroup(list[i]) and list[i].endAt < cutoff then table.remove(list, i) else i = i + 1 end
+            if readableGroup(list[i]) and list[i].endAt < cutoff then table.remove(list, i)
+            else
+                if readableGroup(list[i]) then capMembers(list[i]) end
+                i = i + 1
+            end
         end
         i = #list
         while #list > MAX_GROUPS and i >= 2 do
@@ -230,6 +239,7 @@ function S.open(saved, options)
         if text(member.class, 32) then entry.class = member.class end
         if text(member.joinedIn, 100) and member.joinedIn ~= group.place then entry.joinedIn = member.joinedIn end
         group.members[#group.members + 1] = entry
+        capMembers(group)
         touch(group, now)
         return true
     end
