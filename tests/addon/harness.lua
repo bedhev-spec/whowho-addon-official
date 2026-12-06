@@ -150,7 +150,7 @@ function H.fresh(_, preferences, viewport, manual)
     function methods:SetStartPoint(...) self.startPoint={...} end
     function methods:SetEndPoint(...) self.endPoint={...} end
     function methods:SetThickness(value) self.thickness=value end
-    function methods:CreateTexture(name,layer) local v=node("Texture",name,self); v.layer=layer; return v end
+    function methods:CreateTexture(name,layer,template,sublevel) local v=node("Texture",name,self); v.layer=layer; v.sublevel=sublevel; return v end
     function methods:CreateFontString(name,layer,font) local v=node("FontString",name,self); v.layer=layer; v.font=font; return v end
     function methods:SetColorTexture(...) self.color={...} end
     function methods:SetTextColor(...) self.textColor={...} end

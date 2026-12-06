@@ -17,7 +17,8 @@ local function fakes(e,withTip)
         e[name]=function(...) original(...); fn(...) end
     end
     e.LFGBrowseSearchEntry_Update=function() end
-    if withTip~=false then e[TIP]=function(self) if self.Show then self:SetWidth(WIDTH); self:SetHeight(HEIGHT); self:Show() end end end
+    w.tipWidth=WIDTH
+    if withTip~=false then e[TIP]=function(self) if self.Show then self:SetWidth(w.tipWidth); self:SetHeight(HEIGHT); self:Show() end end end
     w.panel=e.CreateFrame("Frame")
     w.panel:SetSize(WIDTH,HEIGHT)
     w.panel:Hide()
@@ -79,6 +80,27 @@ check(w.panel.height==HEIGHT+label:GetStringHeight()+6,"the tooltip grows by the
 check(w.panel.width==math.max(WIDTH,label:GetWidth()+22),"the tooltip is at least as wide as the lines and their sides")
 check(label:GetWidth()==math.min(math.ceil(label:GetStringWidth())+2,380),"the label is its text's width plus 2, at most 380")
 local tall=w.panel.height
+
+-- A tooltip already wider than our lines keeps its width; a wide one is never shrunk to the lines.
+do
+    w.tipWidth=400
+    L.listing(s,31,"Doran Vale",{})
+    w.hover(31)
+    local _,short=ours(s,w.panel)
+    check(short:GetWidth()+22<400,"setup: the lines are narrower than the tooltip")
+    check(w.panel.width==400 and w.panel.height==HEIGHT+short:GetStringHeight()+6,"a wider tooltip keeps Blizzard's width; the height still grows")
+    w.tipWidth=WIDTH
+    w.hover(1)
+end
+-- The label is measured at its natural width, whatever width the previous hover left on it.
+do
+    local measured={}
+    local getWidth=label.GetStringWidth
+    label.GetStringWidth=function(self) measured[#measured+1]=self:GetWidth(); return getWidth(self) end
+    w.hover(1)
+    label.GetStringWidth=nil
+    check(label:GetWidth()>0 and measured[1]==0,"the previous width is cleared before the text is measured")
+end
 
 -- A second hover on another listing replaces the lines; the size is rebuilt from Blizzard's, never piled up.
 L.listing(s,2,"Doran Vale",{})

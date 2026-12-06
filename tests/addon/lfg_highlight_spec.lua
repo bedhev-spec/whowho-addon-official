@@ -134,6 +134,9 @@ do
     check(anchored(left,row,{"TOPLEFT","TOPLEFT",0,0},{"BOTTOMRIGHT","BOTTOMLEFT",2,0}),"the left edge is 2 px")
     check(anchored(right,row,{"TOPLEFT","TOPRIGHT",-2,0},{"BOTTOMRIGHT","BOTTOMRIGHT",0,0}),"the right edge is 2 px")
     check(top.color[4]==1,"the frame is opaque and has no fill")
+    for _,edge in ipairs({top,bottom,left,right}) do
+        check(edge.layer=="OVERLAY" and edge.sublevel==7,"every edge draws on overlay sublevel 7, above the row's own art")
+    end
     -- A readable ResultBG is the anchor; a hidden one falls back to the row.
     local barRow=w.row(1)
     barRow.ResultBG=e.CreateFrame("Frame")
@@ -144,6 +147,14 @@ do
     hiddenRow.ResultBG=s.secret
     e.LFGBrowseSearchEntry_Update(hiddenRow)
     check(shade(p,hiddenRow)=="red" and textures(hiddenRow)[1].points[1][2]==hiddenRow,"a hidden ResultBG falls back to the row")
+    -- A bar the client flags as a secret table is never an anchor, though its value reads.
+    local flagged=w.row(1)
+    flagged.ResultBG=e.CreateFrame("Frame")
+    local issecrettable=e.issecrettable
+    e.issecrettable=function(value) return value==flagged.ResultBG end
+    e.LFGBrowseSearchEntry_Update(flagged)
+    e.issecrettable=issecrettable
+    check(shade(p,flagged)=="red" and textures(flagged)[1].points[1][2]==flagged and textures(flagged)[1].points[2][2]==flagged,"a ResultBG flagged secret falls back to the row")
     -- A second flagged row has its own four edges.
     check(#textures(barRow)==4 and textures(barRow)[1]~=textures(row)[1],"every row owns its edges")
     -- A failing paint never reaches Blizzard's chain: reported, and the row is cleared.
@@ -193,6 +204,12 @@ do
         row.resultID=case[1]; e.LFGBrowseSearchEntry_Update(row)
         check(shade(p,row)=="none",case[2].." is not painted and clears the overlay")
     end
+    -- A result id that is not a number never reaches the client, even if the client would answer it.
+    L.listing(s,"1","Veyra Ashfall",{"Doran Vale"})
+    row.resultID=1; e.LFGBrowseSearchEntry_Update(row)
+    check(shade(p,row)=="red","setup: red before a text result id")
+    row.resultID="1"; e.LFGBrowseSearchEntry_Update(row)
+    check(shade(p,row)=="none","a text result id paints nothing and clears the frame")
     row.resultID=s.secret; e.LFGBrowseSearchEntry_Update(row)
     check(shade(p,row)=="none","a hidden result id paints nothing")
     row.resultID=nil; e.LFGBrowseSearchEntry_Update(row)
