@@ -1,4 +1,4 @@
--- Group browser highlight: a red frame on listings that hold a Blacklist player and green corner brackets on those that
+-- Group browser highlight: a red bar on the left of listings that hold a Blacklist player and green corner brackets on those that
 -- hold a Friend (leader or member), and the lines naming them in Blizzard's hover tooltip. Post-hooks Blizzard's row update and tooltip; our textures sit on the row and no Lua field is set on a Blizzard frame.
 local P = WhowhoPreview
 local A = P.manual
@@ -42,21 +42,17 @@ local function matches(id, lookups)
     return P.LfgMatch.find(listing.names, lookups or H.lookups(A.region))
 end
 
--- Top, bottom, left and right edge: each spans two corners of the row's visible bar and is EDGE thick.
-local EDGES = {
-    {"TOPLEFT", "TOPLEFT", 0, 0, "BOTTOMRIGHT", "TOPRIGHT", 0, -EDGE},
-    {"TOPLEFT", "BOTTOMLEFT", 0, EDGE, "BOTTOMRIGHT", "BOTTOMRIGHT", 0, 0},
-    {"TOPLEFT", "TOPLEFT", 0, 0, "BOTTOMRIGHT", "BOTTOMLEFT", EDGE, 0},
-    {"TOPLEFT", "TOPRIGHT", -EDGE, 0, "BOTTOMRIGHT", "BOTTOMRIGHT", 0, 0},
-}
--- Corner brackets: the corner point and its inset, so each bracket sits just inside the red frame's width.
+-- The Blacklist bar: BAR wide on the left edge of the row's visible bar, BAR_INSET short of its top and bottom. The inset clears
+-- the top-left and bottom-left bracket arms (their inset EDGE plus ARM), so a row with both marks shows both.
+local BAR, BAR_INSET = 4, 12
+-- Corner brackets: the corner point and its inset from the bar's corner.
 local CORNERS = {{"TOPLEFT", EDGE, -EDGE}, {"TOPRIGHT", -EDGE, -EDGE}, {"BOTTOMLEFT", EDGE, EDGE}, {"BOTTOMRIGHT", -EDGE, EDGE}}
 local ARM = 8
 
--- An opaque texture on the row, overlay layer sublevel 7 (above the bar).
+-- A texture on the row, overlay layer sublevel 7 (above the bar), in the given colour and its alpha.
 local function texture(row, color)
     local t = row:CreateTexture(nil, "OVERLAY", nil, 7)
-    t:SetColorTexture(color[1], color[2], color[3], 1)
+    t:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
     return t
 end
 
@@ -66,15 +62,12 @@ local function anchorOf(row)
     return A.nativeRead.safeTable(bg) and bg or row
 end
 
-local function buildFrame(row)
-    local anchor, list = anchorOf(row), {}
-    for index, e in ipairs(EDGES) do
-        local edge = texture(row, C.lfgBlacklist)
-        edge:SetPoint(e[1], anchor, e[2], e[3], e[4])
-        edge:SetPoint(e[5], anchor, e[6], e[7], e[8])
-        list[index] = edge
-    end
-    return list
+local function buildBar(row)
+    local anchor = anchorOf(row)
+    local bar = texture(row, C.lfgBlacklist)
+    bar:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, -BAR_INSET)
+    bar:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMLEFT", BAR, BAR_INSET)
+    return {bar}
 end
 
 -- Eight arms, two per corner: ARM long and EDGE thick.
@@ -95,7 +88,7 @@ local function setShown(list, on)
     if list then for _, region in ipairs(list) do region:SetShown(on) end end
 end
 
--- The red frame and the green brackets, each built when first needed and kept per row.
+-- The red bar and the green brackets, each built when first needed and kept per row.
 local function show(row, red, green)
     local own = frames[row]
     if not own then
@@ -103,13 +96,13 @@ local function show(row, red, green)
         own = {}
         frames[row] = own
     end
-    if red and not own.red then own.red = buildFrame(row) end
+    if red and not own.red then own.red = buildBar(row) end
     if green and not own.green then own.green = buildBrackets(row) end
     setShown(own.red, red)
     setShown(own.green, green)
 end
 
--- Paints one browse row for its current listing: red for any Blacklist player, green brackets for any Friend, both for both.
+-- Paints one browse row for its current listing: the red bar for any Blacklist player, green brackets for any Friend, both for both.
 -- No match, delisted, own or unreadable listings hide everything.
 local function paint(row, lookups)
     local red, green = false, false

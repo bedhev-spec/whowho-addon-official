@@ -1,4 +1,4 @@
--- Group browser highlight: a red frame for Blacklist players, green corner brackets for Friends, install and repaint. Simulated client; no taint proof.
+-- Group browser highlight: a red bar on the left for Blacklist players, green corner brackets for Friends, install and repaint. Simulated client; no taint proof.
 local root=arg[1] or "."
 local T=dofile(root.."/tests/addon/guild_sync_support.lua")(root)
 local L=dofile(root.."/tests/addon/lfg_support.lua")()
@@ -31,24 +31,24 @@ local function textures(row)
     for _,child in ipairs(row.children) do if child.kind=="Texture" then list[#list+1]=child end end
     return list
 end
--- What is shown on the row: "none"; "red" (the 4 frame edges); "green" (the 8 bracket arms); "both"; else "other".
--- A region counts only if it is shown, opaque and in one of the two fixed colours.
+-- What is shown on the row: "none"; "red" (the one bar); "green" (the 8 bracket arms); "both"; else "other".
+-- A region counts only if it is shown and in one of the two fixed colours, alpha included.
 local function shade(p,row)
     local red,green,other=0,0,0
     local r,g=p.colors.lfgBlacklist,p.colors.lfgFriend
     for _,region in ipairs(textures(row)) do
         local color=region.color
         if region.shown then
-            if color and color[4]==1 and color[1]==r[1] and color[2]==r[2] and color[3]==r[3] then red=red+1
-            elseif color and color[4]==1 and color[1]==g[1] and color[2]==g[2] and color[3]==g[3] then green=green+1
+            if color and color[4]==r[4] and color[1]==r[1] and color[2]==r[2] and color[3]==r[3] then red=red+1
+            elseif color and color[4]==g[4] and color[1]==g[1] and color[2]==g[2] and color[3]==g[3] then green=green+1
             else other=other+1 end
         end
     end
     if other>0 then return "other" end
     if red==0 and green==0 then return "none" end
-    if red==4 and green==0 then return "red" end
+    if red==1 and green==0 then return "red" end
     if red==0 and green==8 then return "green" end
-    if red==4 and green==8 then return "both" end
+    if red==1 and green==8 then return "both" end
     return "other"
 end
 local function keys(t)
@@ -74,7 +74,7 @@ do
     local lead,mem,clean=w.row(1),w.row(2),w.row(3)
     for _,row in ipairs({lead,mem,clean}) do e.LFGBrowseSearchEntry_Update(row) end
     check(shade(p,lead)=="red","a blacklisted leader paints the row red")
-    check(shade(p,mem)=="both","a Friend leader with a blacklisted member: red frame and green brackets")
+    check(shade(p,mem)=="both","a Friend leader with a blacklisted member: red bar and green brackets")
     check(shade(p,clean)=="green","a Friend with an unknown name: green brackets only")
     L.listing(s,4,"Ari North",{"Nora Quill"})
     local plain=w.row(4)
@@ -92,7 +92,7 @@ do
     e.LFGBrowseSearchEntry_Update(lead)
     check(reads==1 and finds==1,"a paint reads the listing once and matches once")
     p.LfgRead.listing,p.LfgMatch.find=read,find
-    check(#textures(lead)==4,"the four edges are created once per row")
+    check(#textures(lead)==1,"the bar is created once per row")
 end
 
 -- Loads later, with guild lookups. The waiter hooks once when Blizzard's addon loads.
@@ -134,31 +134,22 @@ do
     check(shade(p,row)=="none","a recycled row loses its overlay when the new listing has no match")
     row.resultID=1
     e.LFGBrowseSearchEntry_Update(row)
-    check(shade(p,row)=="red" and #textures(row)==4,"a recycled row paints its new listing, on the same four edges")
+    check(shade(p,row)=="red" and #textures(row)==1,"a recycled row paints its new listing, on the same bar")
     check(keys(row)==before,"still no field written on the row after recycling")
-    -- No ResultBG: the row is the anchor. Each edge spans two corners, 2 px thick, on the overlay layer.
-    local top,bottom,left,right=table.unpack(textures(row))
-    local function anchored(edge,anchor,a,b)
-        local first,second=edge.points[1],edge.points[2]
-        return edge.layer=="OVERLAY" and #edge.points==2
-            and first[1]==a[1] and first[2]==anchor and first[3]==a[2] and first[4]==a[3] and first[5]==a[4]
-            and second[1]==b[1] and second[2]==anchor and second[3]==b[2] and second[4]==b[3] and second[5]==b[4]
-    end
-    check(anchored(top,row,{"TOPLEFT","TOPLEFT",0,0},{"BOTTOMRIGHT","TOPRIGHT",0,-2}),"the top edge is 2 px, on the overlay layer, anchored to the row")
-    check(anchored(bottom,row,{"TOPLEFT","BOTTOMLEFT",0,2},{"BOTTOMRIGHT","BOTTOMRIGHT",0,0}),"the bottom edge is 2 px")
-    check(anchored(left,row,{"TOPLEFT","TOPLEFT",0,0},{"BOTTOMRIGHT","BOTTOMLEFT",2,0}),"the left edge is 2 px")
-    check(anchored(right,row,{"TOPLEFT","TOPRIGHT",-2,0},{"BOTTOMRIGHT","BOTTOMRIGHT",0,0}),"the right edge is 2 px")
-    check(#textures(row)==4,"a Blacklist-only row builds the frame and no bracket")
-    check(top.color[4]==1,"the frame is opaque and has no fill")
-    for _,edge in ipairs({top,bottom,left,right}) do
-        check(edge.layer=="OVERLAY" and edge.sublevel==7,"every edge draws on overlay sublevel 7, above the row's own art")
-    end
+    -- No ResultBG: the row is the anchor. One bar, 4 px wide on the left edge, 12 px short at the top and the bottom.
+    check(#textures(row)==1,"a Blacklist-only row builds one bar: no edges, no bracket")
+    local bar=textures(row)[1]
+    local first,second=bar.points[1],bar.points[2]
+    check(#bar.points==2 and first[1]=="TOPLEFT" and first[2]==row and first[3]=="TOPLEFT" and first[4]==0 and first[5]==-12,"the bar starts 12 px below the top-left corner")
+    check(second[1]=="BOTTOMRIGHT" and second[2]==row and second[3]=="BOTTOMLEFT" and second[4]==4 and second[5]==12,"and ends 12 px above the bottom, 4 px from the left edge: 4 px wide")
+    check(bar.layer=="OVERLAY" and bar.sublevel==7,"the bar draws on overlay sublevel 7, above the row's own art")
+    check(bar.color[1]==.75 and bar.color[2]==.25 and bar.color[3]==.22 and bar.color[4]==.8,"the bar is brick red at .8 alpha")
     -- A readable ResultBG is the anchor; a hidden one falls back to the row.
     local barRow=w.row(1)
     barRow.ResultBG=e.CreateFrame("Frame")
     e.LFGBrowseSearchEntry_Update(barRow)
-    local bar=table.unpack(textures(barRow))
-    check(bar.points[1][2]==barRow.ResultBG and bar.points[2][2]==barRow.ResultBG,"the frame hugs the row's ResultBG bar")
+    local lit=table.unpack(textures(barRow))
+    check(lit.points[1][2]==barRow.ResultBG and lit.points[2][2]==barRow.ResultBG,"the bar sits on the row's ResultBG bar")
     local hiddenRow=w.row(1)
     hiddenRow.ResultBG=s.secret
     e.LFGBrowseSearchEntry_Update(hiddenRow)
@@ -171,7 +162,7 @@ do
     e.LFGBrowseSearchEntry_Update(flagged)
     e.issecrettable=issecrettable
     check(shade(p,flagged)=="red" and textures(flagged)[1].points[1][2]==flagged and textures(flagged)[1].points[2][2]==flagged,"a ResultBG flagged secret falls back to the row")
-    -- Friend brackets anchor like the frame: a readable ResultBG, else the row (a hidden or secret-flagged bar).
+    -- Friend brackets anchor like the bar: a readable ResultBG, else the row (a hidden or secret-flagged bar).
     local function anchoredTo(row,target)
         local regions=0
         for _,region in ipairs(textures(row)) do
@@ -187,7 +178,7 @@ do
     local bothBar=w.row(8)
     bothBar.ResultBG=e.CreateFrame("Frame")
     e.LFGBrowseSearchEntry_Update(bothBar)
-    check(shade(p,bothBar)=="both" and anchoredTo(bothBar,bothBar.ResultBG),"frame and brackets both hug the bar")
+    check(shade(p,bothBar)=="both" and anchoredTo(bothBar,bothBar.ResultBG),"bar and brackets both sit on the ResultBG bar")
     local friendHidden=w.row(9)
     friendHidden.ResultBG=s.secret
     e.LFGBrowseSearchEntry_Update(friendHidden)
@@ -198,8 +189,8 @@ do
     e.LFGBrowseSearchEntry_Update(friendFlagged)
     e.issecrettable=issecrettable
     check(shade(p,friendFlagged)=="green" and anchoredTo(friendFlagged,friendFlagged),"a ResultBG flagged secret: the brackets fall back to the row")
-    -- A second flagged row has its own four edges.
-    check(#textures(barRow)==4 and textures(barRow)[1]~=textures(row)[1],"every row owns its edges")
+    -- A second flagged row has its own bar.
+    check(#textures(barRow)==1 and textures(barRow)[1]~=textures(row)[1],"every row owns its bar")
     -- A failing paint never reaches Blizzard's chain: reported, and the row is cleared.
     local reported={}
     s.errorHandler=function(err) reported[#reported+1]=err end
@@ -212,7 +203,7 @@ do
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
     e.LFGBrowseSearchEntry_Update(row)
     check(shade(p,row)=="red","the next paint works again")
-    -- A row with a Friend and a Blacklist player is cleared whole by a failing paint: frame and brackets.
+    -- A row with a Friend and a Blacklist player is cleared whole by a failing paint: bar and brackets.
     local bothRow=w.row(8)
     e.LFGBrowseSearchEntry_Update(bothRow)
     check(shade(p,bothRow)=="both","setup: a row painted red and green")
@@ -224,7 +215,7 @@ do
     e.LFGBrowseSearchEntry_Update(bothRow); e.LFGBrowseSearchEntry_Update(bothRow)
     p.LfgRead.listing=read
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
-    check(shade(p,bothRow)=="none","a failing paint clears the frame and the brackets")
+    check(shade(p,bothRow)=="none","a failing paint clears the bar and the brackets")
     now=501
     e.LFGBrowseSearchEntry_Update(bothRow)
     check(shade(p,bothRow)=="both","and a both row paints again")
@@ -250,7 +241,7 @@ do
     e.LFGBrowseSearchEntry_Update(otherBoth)
     check(s.lfgPlayerReads==reads,"setup: the calls were skipped by the back-off, no listing read")
     check(shade(p,other)=="none","a call skipped by the back-off clears its row")
-    check(shade(p,otherBoth)=="none","a skipped call clears the frame and the brackets of a both row")
+    check(shade(p,otherBoth)=="none","a skipped call clears the bar and the brackets of a both row")
     p.Signals.setClock(nil)
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
     -- Without a client error handler Signals.report raises: the hooked update must still not.
@@ -538,7 +529,7 @@ do
     w.rows={}
 end
 
--- Friends: green corner brackets; with a Blacklist player red frame plus brackets; a Friend wins over the Guild Blacklist.
+-- Friends: green corner brackets; with a Blacklist player red bar plus brackets; a Friend wins over the Guild Blacklist.
 do
     assert(c.a.save(nil,"friend","Mira Stone","",nil))
     assert(c.a.save(nil,"friend","Guild Person","",nil))
@@ -561,12 +552,26 @@ do
     check(shade(p,paintOf(40))=="none","no Friend, no Blacklist player: nothing")
     local friend=paintOf(41)
     check(shade(p,friend)=="green" and #textures(friend)==8,"a Friend leader: green brackets only, no red")
-    check(shade(p,paintOf(42))=="red","a blacklisted member: red frame only, no brackets")
+    check(shade(p,paintOf(42))=="red","a blacklisted member: red bar only, no brackets")
     local both=paintOf(43)
-    check(shade(p,both)=="both" and #textures(both)==12,"a Friend and a blacklisted player: red frame plus green brackets")
+    check(shade(p,both)=="both" and #textures(both)==9,"a Friend and a blacklisted player: red bar plus green brackets")
+    -- The bar stops short of the left bracket arms: their reach from the top or bottom edge is under the bar's inset.
+    local lit
+    for _,region in ipairs(textures(both)) do if region.color[4]==.8 then lit=region end end
+    local topInset,bottomInset=-lit.points[1][5],lit.points[2][5]
+    local left=0
+    for _,region in ipairs(textures(both)) do
+        local pt=region.points[1]
+        if region~=lit and (pt[1]=="TOPLEFT" or pt[1]=="BOTTOMLEFT") then
+            left=left+1
+            local reach=math.abs(pt[5])+region.height
+            check(reach<(pt[1]=="TOPLEFT" and topInset or bottomInset),"a left bracket arm ends clear of the bar")
+        end
+    end
+    check(left==4,"setup: four arms on the left corners")
     check(shade(p,paintOf(44))=="green","a Friend who is also on the Guild Blacklist counts as a Friend only")
     check(shade(p,paintOf(45))=="green","a Friend member paints the same brackets as a Friend leader")
-    -- Bracket geometry: two 8 x 2 and 2 x 8 arms per corner, inside the frame's 2 px, overlay sublevel 7.
+    -- Bracket geometry: two 8 x 2 and 2 x 8 arms per corner, inset 2 px from the bar's corner, overlay sublevel 7.
     local arms,corners={},{}
     for _,region in ipairs(textures(friend)) do
         arms[#arms+1]=region.width.."x"..region.height
@@ -576,8 +581,8 @@ do
     end
     table.sort(arms); table.sort(corners)
     check(table.concat(arms,",")=="2x8,2x8,2x8,2x8,8x2,8x2,8x2,8x2","four horizontal and four vertical arms")
-    check(table.concat(corners,",")=="BOTTOMLEFT:2,2,BOTTOMLEFT:2,2,BOTTOMRIGHT:-2,2,BOTTOMRIGHT:-2,2,TOPLEFT:2,-2,TOPLEFT:2,-2,TOPRIGHT:-2,-2,TOPRIGHT:-2,-2","two arms at each corner, inset by the frame's width")
-    -- A recycled row moves between every state on the same twelve regions at most.
+    check(table.concat(corners,",")=="BOTTOMLEFT:2,2,BOTTOMLEFT:2,2,BOTTOMRIGHT:-2,2,BOTTOMRIGHT:-2,2,TOPLEFT:2,-2,TOPLEFT:2,-2,TOPRIGHT:-2,-2,TOPRIGHT:-2,-2","two arms at each corner, inset 2 px")
+    -- A recycled row moves between every state on the same nine regions at most.
     local row=w.row(40)
     local seen={}
     for _,step in ipairs({{40,"none"},{41,"green"},{42,"red"},{43,"both"},{44,"green"},{40,"none"},{43,"both"},{42,"red"},{45,"green"},{43,"both"}}) do
@@ -585,7 +590,7 @@ do
         e.LFGBrowseSearchEntry_Update(row)
         check(shade(p,row)==step[2],"a recycled row shows "..step[2].." for listing "..step[1])
     end
-    check(#textures(row)==12,"the recycled row built its frame and brackets once")
+    check(#textures(row)==9,"the recycled row built its bar and brackets once")
     -- The existing triggers repaint Friends: a save and a delete.
     row.resultID=40
     e.LFGBrowseSearchEntry_Update(row)
@@ -594,12 +599,12 @@ do
     check(shade(p,row)=="green","saving a Friend repaints the visible row")
     assert(c.a.delete(c.a.store.get(saved.id)))
     check(shade(p,row)=="none","deleting the Friend repaints it away")
-    -- Setting off hides frame and brackets, on restores both.
+    -- Setting off hides bar and brackets, on restores both.
     row.resultID=43
     e.LFGBrowseSearchEntry_Update(row)
     p.db.lfgHighlight=false
     p.Signals.emit("bookChanged")
-    check(shade(p,row)=="none","the setting off hides the red frame and the brackets")
+    check(shade(p,row)=="none","the setting off hides the red bar and the brackets")
     e.LFGBrowseSearchEntry_Update(row)
     check(shade(p,row)=="none","a paint while off shows nothing")
     p.db.lfgHighlight=true
@@ -612,7 +617,7 @@ do
     assert(c.a.delete(c.a.store.find(3,"Mira Stone")))
     check(shade(p,row)=="none","the Friend deleted: nothing")
     T.add(c,"Mira Stone",nil,"note",{"spam"})
-    check(shade(p,row)=="red","the same name blacklisted: the brackets stay hidden and the frame shows")
+    check(shade(p,row)=="red","the same name blacklisted: the brackets stay hidden and the bar shows")
     w.rows={}
 end
 

@@ -27,7 +27,7 @@ end
 local function lineFor(match)
     if match.kind == "friend" then return colored(match.name, C.lfgFriend) end
     local reasons = A.reasonText(match.reasonIds, " ", 1)
-    return colored(reasons ~= "" and match.name .. " - " .. reasons or match.name, C.lfgBlacklist)
+    return colored(reasons ~= "" and match.name .. " - " .. reasons or match.name, C.lfgBlacklistText)
 end
 
 -- The client skips SetText with unchanged text: clear first so a new width lays the lines out again.
