@@ -278,6 +278,15 @@ function A.checkFriend(record, supplement, onSave)
     local attempt = A.targetCheck.attempts[record.id]
     local store, region = A.store, A.region
     local current = store and store.get(record.id)
+    local function foundLocally()
+        attempt.message, attempt.warning = "Class found locally.", false
+        A.refresh()
+        return attempt.message
+    end
+    -- The save itself kept a class (chat cache): nothing is left to ask Who.
+    if onSave and attempt and remoteEligible and current and current.lastKnown and current.lastKnown.class then
+        return foundLocally()
+    end
     if supplement ~= false and attempt and attempt ~= previous and (attempt.observed or remoteEligible)
         and current and current.membership == "friend" and current.region == region
         and current.fullName == record.fullName and not (current.lastKnown and current.lastKnown.class) then
@@ -290,11 +299,7 @@ function A.checkFriend(record, supplement, onSave)
         local observed = A.playerEvidence.resolve(current.fullName, store, region, expected, owns)
         local found = observed and observed.class and publishMetadata(store, current, observed, owns)
         if A.targetCheck.attempts[record.id] ~= attempt then return message end
-        if found and onSave then
-            attempt.message, attempt.warning = "Player found nearby.", false
-            A.refresh()
-            return attempt.message
-        end
+        if found and onSave then return foundLocally() end
     end
     if not remoteEligible then return message end
     local whoMessage, warning = A.whoLookup.request(record)

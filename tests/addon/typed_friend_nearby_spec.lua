@@ -1,5 +1,6 @@
--- Simulated sources: a typed Friend save finds a nearby player (target, mouseover, nameplate, group) and keeps the
--- guid and verified class without sending Who; a name nothing local matches still sends Who in the same click.
+-- Simulated sources: a typed Friend save finds the player (target, mouseover, nameplate, group, guild roster, Recent Allies,
+-- native Friends, chat cache) and keeps the guid and verified class without sending Who; a name nothing local matches
+-- still sends Who in the same click.
 local root = arg[1] or "."
 local H = dofile(root .. "/tests/addon/harness.lua")
 local config = {region=3, time=100}
@@ -10,18 +11,22 @@ local units = {player={name="Current Character", guid="Player-12-012345"}}
 local function player(fullName, guid, class)
     return {name=fullName, guid=guid, class=class, level=23, faction="Horde"}
 end
-e.InCombatLockdown = function() return false end
-e.UnitExists = function(token) return units[token] ~= nil end
-e.UnitIsPlayer = function(token) return units[token] ~= nil end
-e.UnitGUID = function(token) return units[token] and units[token].guid end
-e.GetUnitName = function(token) return units[token] and units[token].name end
-e.UnitClass = function(token) return nil, units[token] and units[token].class end
-e.UnitLevel = function(token) return units[token] and units[token].level end
-e.UnitIsConnected = function() return true end
-e.UnitFactionGroup = function(token) return units[token] and units[token].faction end
-e.C_Secrets.ShouldUnitIdentityBeSecret = function() return false end
-e.RAID_CLASS_COLORS = {MAGE={}, WARRIOR={}, DRUID={}, SHAMAN={}}
-e.IsInRaid = function() return false end
+-- The unit and class stubs shared by the English and the French client.
+local function stubUnits(env)
+    env.InCombatLockdown = function() return false end
+    env.UnitExists = function(token) return units[token] ~= nil end
+    env.UnitIsPlayer = function(token) return units[token] ~= nil end
+    env.UnitGUID = function(token) return units[token] and units[token].guid end
+    env.GetUnitName = function(token) return units[token] and units[token].name end
+    env.UnitClass = function(token) return nil, units[token] and units[token].class end
+    env.UnitLevel = function(token) return units[token] and units[token].level end
+    env.UnitIsConnected = function() return true end
+    env.UnitFactionGroup = function(token) return units[token] and units[token].faction end
+    env.C_Secrets.ShouldUnitIdentityBeSecret = function() return false end
+    env.RAID_CLASS_COLORS = {MAGE={}, WARRIOR={}, DRUID={}, SHAMAN={}}
+    env.IsInRaid = function() return false end
+end
+stubUnits(e)
 local partySize = 0
 e.GetNumSubgroupMembers = function() return partySize end
 e.Enum = {SocialWhoOrigin={Chat=2}, GameRule={IngameWhoListDisabled=5}}
@@ -100,8 +105,11 @@ for _, case in ipairs({
     assert(#sends == before, source .. ": no Who is sent for a player found nearby")
     assert(found(id, guid, "MAGE"), source .. ": the guid and the verified class are saved")
     assert(S.selected.class == "MAGE" and S.selected.level == 23, source)
+    assert(saved(id).whoSeen == nil, source .. ": no Who note")
     if source == "Mouseover" or source == "Nameplate" then
-        assert(S.detail.attempt:GetText() == "Found nearby.", source .. ": the check line says where it was found")
+        assert(S.detail.attempt:GetText() == "Class found locally.", source .. ": the check line")
+        assert(A.targetCheck.attempts[id].warning == false, source .. ": a hit is not a warning")
+        for i, component in ipairs(p.colors.text) do assert(S.detail.attempt.textColor[i] == component, source .. ": plain color") end
     end
     clear()
     -- The save is on disk: a reload shows the class with no Who.
@@ -111,7 +119,21 @@ for _, case in ipairs({
     for _, row in ipairs(p2.manual.records) do if row.fullName == name then item = row end end
     assert(item and item.class == "MAGE" and item.level == 23, source .. ": reload")
 end
-assert(A.store.get(S.selectedId).whoSeen == nil, "no Who note was needed")
+
+-- The French client shows the same line in French.
+do
+    local p3, s3, e3 = H.fresh(root, nil, nil, {region=3, time=config.time})
+    stubUnits(e3)
+    e3.GetNumSubgroupMembers = function() return 0 end
+    e3.GetLocale = function() return "frFR" end
+    s3:event("ADDON_LOADED", "WhoWho"); p3.Toggle()
+    units.mouseover = player("Cédric Valmont", "Player-12-ABCDF1", "MAGE")
+    local S3 = p3.Shell
+    S3.addButton:Click(); S3.editor.controls.formName:SetText("Cédric Valmont"); S3.editor.controls.formSave:Click()
+    assert(S3.selected.fullName == "Cédric Valmont" and S3.selected.class == "MAGE")
+    assert(S3.detail.attempt:GetText() == "Classe trouvée localement.", "French check line")
+    units.mouseover = nil
+end
 
 -- Nothing local matches: the Who goes out in the same click.
 do
@@ -157,6 +179,83 @@ do
     local id = addFriend("Solo")
     assert(not id or saved(id).lastKnown == nil and saved(id).guid == nil)
     assert(#sends == before, "a one-part name sends no Who")
+    units.mouseover = nil
+end
+
+-- The other sources: guild roster, Recent Allies, native Friends and the chat cache keep guid and class and send no Who.
+do
+    local member, ally, friend
+    e.Enum.ClubMemberPresence = {Online=1, Offline=3}
+    e.C_CreatureInfo = {GetClassInfo=function(id) return {classFile=id == 1 and "WARRIOR" or "MAGE"} end}
+    e.C_Club = {GetGuildClubId=function() return 7 end, AreMembersReady=function() return true end,
+        GetClubMembers=function() return member and {1} or {} end, GetMemberInfo=function() return member end}
+    e.C_RecentAllies = {IsSystemSupported=function() return true end, IsSystemEnabled=function() return true end,
+        IsRecentAllyDataReady=function() return true end,
+        GetRecentAllyByFullName=function(name) return ally and ally.fullName == name and {characterData=ally, stateData={isOnline=true}} or nil end}
+    e.LOCALIZED_CLASS_NAMES_MALE = {MAGE="Mage", WARRIOR="Guerrier", DRUID="Druide"}
+    e.LOCALIZED_CLASS_NAMES_FEMALE = {MAGE="Mage", WARRIOR="Guerrière", DRUID="Druidesse"}
+    e.C_FriendList.IsLegacyFriendSystemEnabled = function() return true end
+    e.C_FriendList.GetFriendInfo = function(name) return friend and friend.name == name and friend or nil end
+    e.GetPlayerInfoByGUID = function() return nil, "DRUID" end
+    e.C_ChatInfo = {InChatMessagingLockdown=function() return false end}
+    A.playerEvidence.install()
+    local function check(label, name, guid, class)
+        local before = #sends
+        local id = addFriend(name)
+        assert(S.selected.fullName == name and #sends == before, label .. ": no Who is sent")
+        assert(found(id, guid, class), label .. ": the guid and the verified class are saved")
+        assert(saved(id).whoSeen == nil and S.selected.class == class, label)
+        settle()
+    end
+    member = {name="Gwenaëlle Rivebrune", guid="Player-12-ABCD01", classID=1, level=51, presence=1}
+    check("Guild roster", "Gwenaëlle Rivebrune", "Player-12-ABCD01", "WARRIOR")
+    member = nil
+    ally = {fullName="Thibault Mareval", guid="Player-12-ABCD02", classID=2, level=36}
+    check("Recent Allies", "Thibault Mareval", "Player-12-ABCD02", "MAGE")
+    ally = nil
+    friend = {name="Anaïs Ventclair", guid="Player-12-ABCD03", className="Guerrière", level=31, connected=false}
+    check("Native Friends", "Anaïs Ventclair", "Player-12-ABCD03", "WARRIOR")
+    friend = nil
+    s:event("CHAT_MSG_GUILD", s.secret, "Rémi Lanvert", nil, nil, nil, nil, nil, nil, nil, nil, nil, "Player-12-ABCD04")
+    check("Chat cache", "Rémi Lanvert", "Player-12-ABCD04", "DRUID")
+end
+
+-- The nearby lookup is a layer above the saved Friend: a stale attempt (replaced while the save publishes) is left alone.
+do
+    local name, guid = "Gaëtan Mirevent", "Player-12-ABCD21"
+    local id = addFriend(name)
+    assert(#sends > 0 and saved(id).lastKnown == nil)
+    settle()
+    units.mouseover = player(name, guid, "MAGE")
+    local item
+    for _, row in ipairs(A.records) do if row.id == id then item = row end end
+    local engine, before = p.Achievements, #sends
+    p.Achievements = {report=function(fact)
+        if fact.kind == "roster" then
+            for key, attempt in pairs(A.targetCheck.attempts) do
+                A.targetCheck.attempts[key] = {id=attempt.id, region=attempt.region, name=attempt.name, guid=attempt.guid,
+                    message="Replaced.", warning=false}
+            end
+        end
+    end}
+    config.time = config.time + 100
+    local message = A.checkFriend(item, true, true)
+    p.Achievements = engine
+    assert(found(id, guid, "MAGE"), "the class is saved")
+    assert(message ~= "Class found locally." and A.targetCheck.attempts[id].message == "Replaced." and #sends == before,
+        "a replaced attempt gets neither the found line nor a Who")
+    units.mouseover = nil
+end
+
+-- resolve itself refuses a guid another record owns.
+do
+    local owner = assert(A.store.find(3, "Aël Brunefeuille"))
+    local ownerGuid = owner.lastKnown.guid
+    units.mouseover = player("Nouveau Nom", ownerGuid, "WARRIOR")
+    assert(A.playerEvidence.resolve("Nouveau Nom", A.store, 3, nil, nil) == nil, "a guid owned by another record is no evidence")
+    units.mouseover = player("Nouveau Nom", "Player-12-ABCD22", "WARRIOR")
+    local fine = A.playerEvidence.resolve("Nouveau Nom", A.store, 3, nil, nil)
+    assert(fine and fine.guid == "Player-12-ABCD22" and fine.class == "WARRIOR", "a free guid is evidence")
     units.mouseover = nil
 end
 
