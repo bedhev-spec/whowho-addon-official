@@ -126,9 +126,9 @@ function P.Init()
     -- Older WhoWho data before the achievement save exists: the player is a veteran (recorded once).
     local function used(saved) return type(saved)=="table" and next(saved)~=nil end
     local veteran=used(old) or used(WhowhoAddressBookDB) or used(WhowhoGuildBlacklistDB) or used(WhowhoEncounterDB)
-    local scale=P.ClampScale(old.scale)
     -- The saved global keeps the loaded table until the restores finish: a retry or logout after a throw still sees it.
-    P.SavedSettings.restore(old,scale,P.version)
+    -- The scale is clamped by a step below: the clamp lives in Layout, which may have failed to load.
+    P.SavedSettings.restore(old,old.scale,P.version)
     local automaticTarget=P.db.automaticTarget~=false
     local automaticMouseover=P.db.automaticMouseover~=false
     local automaticNameplates=P.db.automaticNameplates~=false
@@ -152,6 +152,8 @@ function P.Init()
     WhowhoPreviewDB=P.db
     P.initialized=true
     -- Done is marked, so a throw must not skip the steps below: each runs under step.
+    -- A failed clamp keeps a finite saved scale as it was.
+    step(function() P.db.scale=P.ClampScale(P.db.scale) end)
     step(function() P.BlacklistBanner.installSightings() end)
     step(function() P.manual.playerEvidence.install() end)
     step(function() P.manual.playerMenu.install() end)
@@ -163,13 +165,17 @@ function P.Init()
             register("PLAYER_LOGOUT")
             local canMonitor=register("PLAYER_LEAVING_WORLD") and register("PLAYER_REGEN_DISABLED")
             local enteringWorld=canMonitor and register("PLAYER_ENTERING_WORLD")
-            if canMonitor and P.manual.whoLookup.install(enteringWorld) then
+            -- A throwing install releases its events like a refused one, then is reported by the step.
+            local ok,installed=true,false
+            if canMonitor then ok,installed=pcall(function() return P.manual.whoLookup.install(enteringWorld) end) end
+            if ok and installed then
                 whoEnteringWorld=enteringWorld
             else
                 unregister("PLAYER_LEAVING_WORLD")
                 unregister("PLAYER_REGEN_DISABLED")
                 unregister("PLAYER_ENTERING_WORLD")
             end
+            if not ok then error(installed,0) end
         end
     end)
     step(function()

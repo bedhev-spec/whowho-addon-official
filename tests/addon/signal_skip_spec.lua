@@ -124,4 +124,25 @@ do
     check(w.ran.plates==ran+1 and #w.reports==2,"once the wait ends the handler itself runs again")
 end
 
+-- A player blacklisted during a bookChanged wait while their plate is up is alerted, with no later plate event.
+do
+    local N=dofile(root.."/tests/addon/nameplate_support.lua")(root)
+    local s=N.fresh()
+    local p,B=s.e.WhowhoPreview,s.B
+    local reports={}
+    s.errorHandler=function(err) reports[#reports+1]=err end
+    s:add(N.hostile,N.hostileGuid)
+    s:plate("nameplate1",N.ally,N.allyGuid,"Alliance")
+    check(s.sounds()==0 and not s:live(),"fixture: the unlisted player's plate is up, with no alert")
+    local real=upvalue(B.sightingsBookChanged,"readSkippedPlates")
+    setUpvalue(B.sightingsBookChanged,"readSkippedPlates",function() error("book throw",0) end)
+    p.Signals.emit("bookChanged"); p.Signals.emit("bookChanged")
+    check(#reports==2,"fixture: the sightings handler failed twice in a row")
+    s:add(N.ally,N.allyGuid)
+    check(#reports==2,"the bookChanged of the add is skipped, not reported")
+    check(s.sounds()==1 and s:live() and s.e.WhowhoBlacklistLiveBanner.character:GetText()==N.ally,
+        "the skipped call still alerts for the visible plate")
+    setUpvalue(B.sightingsBookChanged,"readSkippedPlates",real)
+end
+
 print(("RESULT signal skip %d checks passed"):format(T.count()))

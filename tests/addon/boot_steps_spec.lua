@@ -59,7 +59,8 @@ local function boot(throws,missing,opts)
     local q,s,e=H.fresh(root,nil,nil,config)
     local rig={q=q,s=s,e=e,config=config,reports={},ran={},first={},order={},flushes=0}
     if opts and opts.plates then e.C_NamePlate={GetNamePlateForUnit=function() end,GetNamePlates=function() return {} end} end
-    if opts and opts.setup then opts.setup(q) end
+    if opts and opts.setup then opts.setup(q,e) end
+    for _,node in ipairs(s.nodes) do if node.events.ADDON_LOADED then rig.loader=node end end
     s.errorHandler=function(err) rig.reports[#rig.reports+1]=err end
     local owners={}
     for i,step in ipairs(steps) do owners[i]=step[2](q) end
@@ -208,6 +209,46 @@ do
     check(#reports==0 and not q.initialized and registered(s,"ADDON_LOADED"),"a failed restore is not reported, boot is not marked done and the loader stays")
     check(pcall(q.Toggle) and q.initialized and q.db==e.WhowhoPreviewDB and #reports==0,"the retry finishes the boot")
     check(q.Launcher.button~=nil and e.WhowhoAchievementDB~=nil,"the retry runs every step")
+end
+
+-- The scale clamp lives in Layout: a throwing or missing clamp is reported once, the boot and alerts go on,
+-- and the saved scale is kept as it was.
+for _,case in ipairs({
+    {"throwing clamp",function(q) q.ClampScale=function() error("boom clamp",0) end end,"boom clamp"},
+    {"missing clamp",function(q) q.ClampScale=nil end},
+}) do
+    local label,breakClamp,message=case[1],case[2],case[3]
+    local rig=boot(nil,nil,{setup=function(q,e) e.WhowhoPreviewDB={scale=0.9}; breakClamp(q) end})
+    check(rig.ok and rig.q.initialized and rig.q.db==rig.e.WhowhoPreviewDB,label..": the boot completes")
+    check(#rig.reports==1 and (not message or rig.reports[1]==message),label..": reported once (got "..#rig.reports..")")
+    for _,other in ipairs(steps) do check(rig.ran[other[1]]==1,label..": "..other[1].." ran once") end
+    check(rig.q.BlacklistBanner.sightingsBookChanged~=nil,label..": the Blacklist alerts are installed")
+    check(rig.e.WhowhoPreviewDB.scale==0.9,label..": the saved scale is unchanged")
+    usable(rig,label)
+end
+do
+    local rig=boot(nil,nil,{setup=function(_,e) e.WhowhoPreviewDB={scale=0.9} end})
+    check(rig.ok and #rig.reports==0 and rig.e.WhowhoPreviewDB.scale==0.9,"fixture: a working clamp keeps an in-range saved scale")
+end
+-- A failed clamp must not leave a junk saved scale for the window and layout readers.
+for _,junk in ipairs({{"text","abc"},{"NaN",0/0},{"infinite",math.huge},{"negative infinite",-math.huge}}) do
+    local label=junk[1]
+    local rig=boot(nil,nil,{setup=function(q,e) e.WhowhoPreviewDB={scale=junk[2]}; q.ClampScale=function() error("boom clamp",0) end end})
+    check(rig.ok and rig.q.initialized and #rig.reports==1 and rig.reports[1]=="boom clamp",label..": failed clamp reported once (got "..#rig.reports..")")
+    check(rig.e.WhowhoPreviewDB.scale==1,label..": the junk scale becomes 1")
+    usable(rig,label.." scale")
+end
+
+-- A throwing Who install releases its world events like a refused one; the relog cycle still runs on them.
+do
+    local rig=boot({["whoLookup.install"]=true})
+    local loader,s=rig.loader,rig.s
+    check(rig.ok and #rig.reports==1 and rig.reports[1]=="boom whoLookup.install","the install error is reported once")
+    check(not loader.events.PLAYER_LEAVING_WORLD and not loader.events.PLAYER_REGEN_DISABLED,"the Who world events are released")
+    check(loader.events.PLAYER_ENTERING_WORLD,"fixture: the relog cycle holds PLAYER_ENTERING_WORLD itself")
+    check(pcall(s.event,s,"PLAYER_ENTERING_WORLD",true,false) and loader.events.INITIAL_CLUBS_LOADED
+        and not loader.events.PLAYER_ENTERING_WORLD,"PLAYER_ENTERING_WORLD raises nothing and starts the relog cycle, which releases it")
+    check(#rig.reports==1,"no new report")
 end
 
 -- A throw inside an automatic setter's own hook: one report, the setting stays usable, later steps run.
