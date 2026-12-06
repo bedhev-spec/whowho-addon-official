@@ -136,7 +136,7 @@ function S.open(saved, options)
         return type(row) == "table" and copy(row) or nil
     end
 
-    -- info: guid, name, and optional class, level, faction, role, kind, place (where the group formed).
+    -- info: guid, name, and optional class, level, faction, role, kind, place (where the player was grouped).
     -- Returns true when the day point was earned, false when not, nil when the member was not recorded.
     function store.noteMember(region, info, now, day)
         if type(info) ~= "table" or not identity(info.guid, info.name) or not whole(now, 0) or not dayKey(day) then return nil end
@@ -218,7 +218,7 @@ function S.open(saved, options)
         local group = b and openGroup(b)
         return group and group.id or nil
     end
-    -- member: guid, name, class and joinedIn (kept only when it differs from where the group formed).
+    -- member: guid, name, class and joinedIn (kept only when it differs from the group's place).
     function store.groupMember(region, id, member, now)
         local b = bucket(region)
         local group = b and whole(now, 0) and type(member) == "table" and identity(member.guid, member.name) and openGroup(b, id)

@@ -1,4 +1,5 @@
 -- Shared rig for the group recorder specs: one login with a scripted party or raid, a virtual C_Timer.After and a clock.
+-- r.run fires every armed timer at once; r.advance fires each only when the clock reaches it.
 -- Simulated reads only; no client proof.
 return function(root)
 local H=dofile(root.."/tests/addon/harness.lua")
@@ -56,7 +57,7 @@ function R.boot(opts)
     e.GetInstanceInfo=function() return w.iname,w.itype,0,"",5,0,false,w.iid end
     e.GetRealZoneText=function() return w.zone end
     e.date=function() return w.day end
-    e.C_Timer={After=function(delay,fn) timers[#timers+1]={fn=fn,delay=delay} end}
+    e.C_Timer={After=function(delay,fn) timers[#timers+1]={fn=fn,delay=delay,due=config.time+delay} end}
     if opts.group then e.WhowhoGroupDB=opts.group end
     s:event("ADDON_LOADED","WhoWho")
 
@@ -73,6 +74,20 @@ function R.boot(opts)
             local t=timers[i]
             if not t.done then t.done=true; t.fn() end
         end
+    end
+    -- Moves the clock to `to`; each timer due by then runs at its due time, earliest first, timers it arms included.
+    function r.advance(to)
+        while true do
+            local due
+            for _,t in ipairs(timers) do
+                if not t.done and t.due<=to and (not due or t.due<due.due) then due=t end
+            end
+            if not due then break end
+            due.done=true
+            if due.due>config.time then config.time=due.due end
+            due.fn()
+        end
+        config.time=to
     end
     -- A roster event, then the clock moves to each dwell timer that read armed and it runs: new members are 120 s in the party.
     function r.settle()
