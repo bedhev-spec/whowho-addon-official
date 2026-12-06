@@ -177,6 +177,9 @@ do
     c.s:fire(c.tab("Recent"),"OnEnter")
     check(not c.e.GameTooltip:IsShown(),"a blocked pointer shows no tab help")
     c.p.Shell.scrim:Hide()
+    c.s:fire(c.tab("Recent"),"OnEnter")
+    check(c.e.GameTooltip:IsShown(),"with the scrim gone the tab help shows again")
+    c.s:fire(c.tab("Recent"),"OnLeave")
 end
 
 -- Saved players show a fixed-width chip instead of the add buttons.
