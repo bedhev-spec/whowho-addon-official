@@ -10,6 +10,7 @@ local recorder = {}
 A.groupRecorder = recorder
 
 local RETRIES, DELAY = 3, 2
+local HOLD = RETRIES * DELAY
 -- Seconds a player must stay in the party before being recorded: layer-swap parties and one-mob groups are short.
 local MIN_DWELL = 120
 -- An open group from an earlier login is picked up again only within this many seconds of its last write.
@@ -25,6 +26,11 @@ local session
 local seen = {}
 -- The dwell timer armed (revision:due), so one pending member arms one timer.
 local armed
+-- Server time of the first read that held newcomers back for a name still loading; the wait ends HOLD seconds later.
+-- A roster event starts a new wait.
+local holdSince
+-- True while the one extra retry timer of a held read is armed.
+local pending = false
 -- The latest day used: a clock set back must not earn another day point.
 local lastDay
 
@@ -99,8 +105,9 @@ local function dwell(members, known, now)
 end
 
 -- Writes one read batch; returns whether anything a screen shows changed, and when a pending member is due.
--- unknown: slots read without an identity; each may still hold a recorded member.
-local function write(s, region, kind, members, unknown, place, instance, now, day)
+-- unknown: slots read without an identity, each may still hold a recorded member; retry: those whose name may still load.
+-- The third result is true when newcomers were held back this read.
+local function write(s, region, kind, members, unknown, retry, place, instance, now, day)
     local changed = false
     -- A group the store no longer holds open (cleared, or closed elsewhere) is not written to.
     if session and s.openGroupId(region) ~= session.id then session = nil end
@@ -113,6 +120,22 @@ local function write(s, region, kind, members, unknown, place, instance, now, da
     local missing = 0
     for guid in pairs(known) do
         if not seen[guid] then missing = missing + 1 end
+    end
+    local hold = false
+    -- A newcomer at 120 s while a name still loads could be the replacement for the one who left: written now, it would
+    -- sit in the old group's lineup. It waits for the retry or name event; only recorded members are written meanwhile.
+    if first and missing > 0 and missing <= unknown and missing > unknown - retry then
+        holdSince = holdSince or now
+        hold = now - holdSince < HOLD
+    end
+    if hold then
+        first = nil
+        local kept = {}
+        for _, one in ipairs(ready) do
+            if known[one.guid] then kept[#kept + 1] = one end
+        end
+        ready = kept
+        if #ready == 0 then return false, due, true end
     end
     if first and (not session or missing > unknown) then
         -- A new lineup: the group starts when its first newcomer arrived. Beginning it ends the old one at its last write.
@@ -146,10 +169,11 @@ local function write(s, region, kind, members, unknown, place, instance, now, da
     if credited and not session.played[instance.id] and s.groupPlayed(region, session.id, instance, now) then
         session.played[instance.id], changed = true, true
     end
-    return changed, due
+    return changed, due, hold
 end
 
--- One read of the roster. Returns changed, unresolved (a member could not be read yet), due (a member reaches the dwell), seconds to it.
+-- One read of the roster. Returns changed, unresolved (a member could not be read yet), due (a member reaches the dwell),
+-- seconds to it, and whether newcomers were held back.
 local function batch(s, region)
     local iname, kind, id = reader.instance()
     if barred(kind) then return end
@@ -159,7 +183,7 @@ local function batch(s, region)
     if not now then return end
     if count == 0 or (prefix == "raid" and count == 1) then return finish(s, region, now) end
     if reader.homeGroup() ~= true then return end
-    local members, unresolved, unknown = {}, false, 0
+    local members, unknown, retry = {}, 0, 0
     for i = 1, count do
         local token = prefix .. i
         local name, guid, issue = reader.playerIdentity(token)
@@ -168,9 +192,10 @@ local function batch(s, region)
         elseif issue ~= "self" then
             -- Only an unreadable name is retried, but no slot without an identity ever counts as a leave.
             unknown = unknown + 1
-            if issue ~= "absent" and issue ~= "non-player" then unresolved = true end
+            if issue ~= "absent" and issue ~= "non-player" then retry = retry + 1 end
         end
     end
+    local unresolved = retry > 0
     if #members == 0 then seen = {}; return false, unresolved end
     local inside = (kind == "party" or kind == "raid") and type(iname) == "string" and iname ~= ""
     local instance = inside and type(id) == "number" and {id=id, name=iname} or nil
@@ -179,11 +204,11 @@ local function batch(s, region)
     if not place then return false, true end
     -- Each write would trim: the trim runs once, after the batch.
     s.batching = true
-    local ok, changed, due = pcall(write, s, region, prefix, members, unknown, place, instance, now, day)
+    local ok, changed, due, hold = pcall(write, s, region, prefix, members, unknown, retry, place, instance, now, day)
     s.batching = false
     s.trim(now)
     if not ok then error(changed, 0) end
-    return changed, unresolved, due, due and math.max(due - now, 1)
+    return changed, unresolved, due, due and math.max(due - now, 1), hold
 end
 
 local run
@@ -195,7 +220,7 @@ local function later(left, mine, delay, key)
     timed = timed or P.Signals.guard(function(l, m) run(l, m) end, function(l, m) if m == revision then later(l, m) end end)
     if type(after) == "function" then
         pcall(after, delay or DELAY, function()
-            if key and armed == key then armed = nil end
+            if key == "hold" then pending = false elseif key and armed == key then armed = nil end
             timed(left, mine)
         end)
     end
@@ -207,7 +232,7 @@ function run(left, mine)
     local s, region = store(), A.region
     -- Without the address book the store keeps every row (none is a Friend's), so nothing is written.
     if not A.store or not s or not region or not s.usable(region) then waiting = false; return end
-    local ok, changed, unresolved, due, wait = pcall(batch, s, region)
+    local ok, changed, unresolved, due, wait, hold = pcall(batch, s, region)
     if not ok then
         -- A quiet party may send no event: a read that throws is tried once more (left -1 marks that try).
         if left >= 0 then later(-1, mine) end
@@ -215,7 +240,9 @@ function run(left, mine)
     end
     waiting = unresolved == true
     if changed then P.Signals.emit("groupsChanged") end
-    if unresolved and left > 0 then later(left - 1, mine) end
+    if unresolved and left > 0 then later(left - 1, mine)
+    -- The dwell timer and name events run with no retries left: a held read gets one timer to read again.
+    elseif hold and not pending then pending = true; later(0, mine, nil, "hold") end
     -- No roster event may come: a timer reads when the earliest pending member reaches the dwell.
     if due and armed ~= mine .. ":" .. due then
         armed = mine .. ":" .. due
@@ -233,13 +260,13 @@ end
 
 -- Roster events restart one timer; the read runs when it fires.
 function recorder.schedule()
-    revision = revision + 1
+    revision, holdSince, pending = revision + 1, nil, false
     if wanted() then later(RETRIES, revision) else seen = {} end
 end
 
 -- Reads now; combat end calls it for a read skipped in combat.
 function recorder.recheck()
-    revision = revision + 1
+    revision, holdSince, pending = revision + 1, nil, false
     if wanted() then run(RETRIES, revision) else seen = {} end
 end
 

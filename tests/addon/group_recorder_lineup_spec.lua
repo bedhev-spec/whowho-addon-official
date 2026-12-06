@@ -194,13 +194,112 @@ for _,how in ipairs({"unreadable","absent","non-player"}) do
         r.party({R.member(1),R.member(3),R.member(2)})
         r.e.UnitIsPlayer=function(unit) return unit~="party3" end
     end
+    -- An unreadable slot holds the newcomer back until the wait ends (a few seconds); the others are never retried.
     r.fire(); wait(r,122)
+    check((#r.groups()[1].members==3)==(how~="unreadable"),"an "..how.." slot "..(how=="unreadable" and "holds the newcomer back" or "does not hold the newcomer back"))
+    wait(r,8)
     check(#r.groups()==1 and r.groups()[1].id==id and #r.groups()[1].members==3,"an "..how.." slot may hold the member: the newcomer joins")
     r.e.UnitIsPlayer=function() return true end
     roster(r,{R.member(1),R.member(3)})
     roster(r,{R.member(1),R.member(3),R.member(4)})
     wait(r,120)
     check(#r.groups()==2 and #r.groups()[1].members==3,"every slot readable ("..how.."): the newcomer makes the swap")
+end
+
+-- A newcomer reaches 120 s while another newcomer's name is still loading: the newcomer waits for the name.
+-- Bea left; the loading slot may be the replacement, so Cia must not join the old group and then sit in two lineups.
+local function ready(name)
+    local r=formed()
+    roster(r,{R.member(1)})
+    wait(r,60)
+    roster(r,{R.member(1),R.member(3)})
+    local arrived=r.config.time
+    wait(r,114)
+    r.party({R.member(1),R.member(3),R.member(4,{name=name or "Unknown"})}); r.fire()
+    return r,arrived
+end
+do
+    local r,arrived=ready()
+    local id=r.groups()[1].id
+    r.advance(arrived+121)
+    local g=r.groups()
+    local set,n=lineup(g[1])
+    check(#g==1 and g[1].id==id and n==2 and set[G1] and set[G2] and r.row(G3)==nil,"120 s with a name loading: the newcomer is held back, the old lineup stays")
+    check(g[1].endAt==arrived+120 and r.row(G1).lastAt==arrived+120,"a recorded member is still written meanwhile")
+    r.w.units.party3.name="Dax North"
+    r.s:event("UNIT_NAME_UPDATE","party3")
+    g=r.groups()
+    set,n=lineup(g[1])
+    check(#g==2 and n==2 and set[G1] and set[G3] and g[2].id==id and g[2].open==nil,"the name loads: a new group starts with the newcomer")
+    wait(r,125)
+    g=r.groups()
+    set,n=lineup(g[1])
+    check(#g==2 and n==3 and set[G1] and set[G3] and set[G4],"the second newcomer joins the new group")
+    set,n=lineup(g[2])
+    check(n==2 and set[G1] and set[G2] and not set[G3] and not set[G4],"the old group never held a newcomer")
+end
+
+-- The name never loads: the held read is retried a few times only, then the newcomer joins the old group.
+do
+    local r,arrived=ready()
+    r.advance(arrived+121)
+    local timers=#r.timers
+    check(#r.groups()[1].members==2,"fixture: held at 120 s")
+    wait(r,3)
+    check(#r.groups()[1].members==2,"still held on the first retry")
+    wait(r,10)
+    local g=r.groups()
+    check(#g==1 and #g[1].members==3 and r.row(G3)~=nil,"the wait ends: the newcomer joins the old group")
+    check(#r.timers-timers<=4 and r.pending()==0,"the wait arms a few timers only, none left over")
+    wait(r,600)
+    check(#r.groups()==1 and #r.timers-timers<=4,"nothing more is armed later")
+end
+
+-- Name events during the wait (other units loading) read again but arm no further timers.
+do
+    local r,arrived=ready()
+    r.advance(arrived+121)
+    local timers=#r.timers
+    for _=1,5 do r.s:event("UNIT_NAME_UPDATE","party3") end
+    check(#r.groups()[1].members==2 and #r.timers==timers,"name events during the wait arm no timer pile")
+end
+
+-- The same wait through the roster-event retries (the read already had its retries left).
+do
+    local r=formed()
+    roster(r,{R.member(1)})
+    wait(r,60)
+    roster(r,{R.member(1),R.member(3)})
+    wait(r,117)
+    r.party({R.member(1),R.member(3),R.member(4,{name="Unknown"})}); r.fire(); wait(r,2)
+    check(#r.groups()[1].members==2,"fixture: held on the first read")
+    wait(r,4)
+    check(#r.groups()[1].members==2,"held through the retries")
+    wait(r,4)
+    check(#r.groups()==1 and #r.groups()[1].members==3,"the retries end: the newcomer joins the old group")
+end
+
+-- The recorded member is back before the wait ends: nobody is gone, so the newcomer joins.
+do
+    local r,arrived=ready()
+    r.advance(arrived+121)
+    r.party({R.member(1),R.member(2),R.member(3)}); r.fire(); wait(r,2)
+    local g=r.groups()
+    check(#g==1 and #g[1].members==3 and r.row(G3)~=nil,"the member is back: nobody is gone, the newcomer joins")
+end
+
+-- A slot that is absent or not a player is never retried: next to a loading name it does not hold the newcomer back more.
+do
+    local r=formed()
+    roster(r,{R.member(1)})
+    wait(r,60)
+    roster(r,{R.member(1),R.member(3)})
+    local arrived=r.config.time
+    wait(r,114)
+    r.party({R.member(1),R.member(3),R.member(4,{name="Unknown"})}); r.w.members=4; r.fire()
+    r.advance(arrived+121)
+    local g=r.groups()
+    check(#g==1 and #g[1].members==3 and r.row(G3)~=nil,"an absent slot may hold the member: the newcomer joins at once")
 end
 
 -- A raid: the conversion keeps the group; a swap in it starts a raid group.
@@ -280,14 +379,14 @@ do
     local g=r.groups()
     check(#g==2 and g[1].startAt==back and g[2].id==id and g[2].open==nil and r.row(G1).days==1,"120 s later the swap is made, no second day point")
 end
--- /reload with names not loaded: the newcomer who stays 120 s joins the saved group, as nobody is known to be gone.
+-- /reload with names not loaded: the newcomer who stays 120 s joins the saved group once the wait for the names ends.
 do
     local first=formed()
     local id=first.groups()[1].id
     local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
     r.config.time=first.config.time+20
     r.party({R.member(1,{name="Unknown"}),R.member(2,{name="Unknown"}),R.member(3)})
-    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,122)
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,130)
     local g=r.groups()
     check(#g==1 and g[1].id==id and g[1].open==true and #g[1].members==3,"the saved group resumes and the newcomer joins it")
 end
