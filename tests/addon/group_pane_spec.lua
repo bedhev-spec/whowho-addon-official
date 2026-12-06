@@ -768,4 +768,21 @@ do
     check(c.tab("Last hour").selected,"a later refresh does not jump again")
 end
 
+-- The list header already draws the first line: only the first visible slot's band has no top edge; later bands keep it.
+do
+    local c=seeded(1280)
+    c.tab("Recent"):Click()
+    local slots=c.slots()
+    check(#slots>=2 and not slots[1].entry.member and slots[1].band.topEdge:IsShown()==false,"the first band draws no top line")
+    check(not slots[2].entry.member and slots[2].band.topEdge:IsShown(),"the second band keeps its top line")
+    local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    search:SetText("odrik")
+    check(c.slots()[1].band.topEdge:IsShown()==false,"a search keeps the first band without a top line")
+    local n=seeded()
+    n.button("Next"):Click()
+    check(n.slots()[1].entry.member~=nil,"page two starts on a member")
+    n.button("Previous"):Click()
+    check(n.band(1).band.topEdge:IsShown()==false,"back on page one the first band has no top line")
+end
+
 print(string.format("RESULT group-pane %d passed",T.count()))

@@ -268,7 +268,7 @@ function P.CreateGroupPane(parent,blocked)
         end
     end
 
-    local function bind(slot,entry)
+    local function bind(slot,entry,index)
         if (slot.entry and slot.entry.key)~=(entry and entry.key) then
             clearInput(slot); clearInput(slot.addFriend); clearInput(slot.addList)
         end
@@ -276,6 +276,7 @@ function P.CreateGroupPane(parent,blocked)
         slot:SetShown(entry~=nil)
         if not entry then return end
         local band=entry.member==nil
+        slot.band.topEdge:SetShown(index>1) -- the list header already draws the first line
         slot.band:SetShown(band); slot.rule:SetShown(not band)
         slot.background:SetAlpha(band and 0 or 1)
         for _,field in ipairs({slot.name,slot.late,slot.addFriend,slot.addList,slot.chip}) do field:SetShown(not band) end
@@ -326,7 +327,7 @@ function P.CreateGroupPane(parent,blocked)
         for index=#slots+1,visible do arrangeSlot(createSlot(index),index) end
         local line=self:Selected()
         if not line then selectedKey=nil end -- before bind: a stale key would suppress the search marks
-        for index,slot in ipairs(slots) do bind(slot,index<=visible and tab.entries[first+index] or nil) end
+        for index,slot in ipairs(slots) do bind(slot,index<=visible and tab.entries[first+index] or nil,index) end
         for _,button in ipairs(tabs) do
             button.selected=button==tab
             P.UpdateButton(button)
