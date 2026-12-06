@@ -72,7 +72,7 @@ do
     check(n.reads==0 and #r.groups()==0,"an unreadable group category is not read")
     r.e.IsInGroup=function(category) return category==r.e.LE_PARTY_CATEGORY_HOME end
     r.settle()
-    check(n.reads==2 and #r.groups()==1 and r.row(G1).playedIn[1].id==36,"the same group as a home group is recorded")
+    check(n.reads==4 and #r.groups()==1 and r.row(G1).playedIn[1].id==36,"the same group as a home group is recorded: read when it appears, again at 120 s")
 end
 
 -- A premade party: recorded outside, nothing inside the battleground, recorded again after, in the same group.
@@ -106,6 +106,23 @@ do
     check(r.row(G1).days==1 and r.groups()[1].endAt==r.config.time,"no second point; the group's end time moved on")
 end
 
+-- Leaving the world inside a battleground or arena writes nothing; outside, the open group is stamped again.
+for _,kind in ipairs({"pvp","arena"}) do
+    local r=R.boot()
+    r.party({R.member(1),R.member(2)})
+    r.settle()
+    local start=r.config.time
+    r.config.time=start+600
+    bgRaid(r)
+    r.w.itype,r.w.iname,r.w.iid=kind,"Warsong Gulch",489
+    local before=R.copy(r.e.WhowhoGroupDB)
+    r.s:event("PLAYER_LEAVING_WORLD")
+    check(same(r.e.WhowhoGroupDB,before) and r.groups()[1].endAt==start,"leaving the world in a "..kind.." writes nothing")
+    r.w.itype,r.w.iname,r.w.iid="none","Eastern Kingdoms",0
+    r.s:event("PLAYER_LEAVING_WORLD")
+    check(r.groups()[1].endAt==start+600 and r.groups()[1].open==true,"leaving outside stamps the open group")
+end
+
 -- A premade that left its home party inside the battleground: the empty roster after it ends the group.
 do
     local r=R.boot()
@@ -136,7 +153,9 @@ do
     check(n.reads==0 and same(r.e.WhowhoGroupDB,before) and r.groups()[1].open==true,"an instance-queue group reads and writes nothing while a home group is open")
     r.w.home,r.w.instGroup=true,false
     r.settle()
-    check(n.reads==2 and r.row(R.guid(3))~=nil and #r.groups()[1].members==4,"as a home group again, the members are recorded")
+    local g=r.groups()
+    check(n.reads==4 and r.row(R.guid(3))~=nil and #g==2 and #g[1].members==2 and g[1].open==true and g[2].open==nil and #g[2].members==2,
+        "as a home group again, the new lineup is recorded after 120 s in a new group; the old one ends")
 end
 
 print(string.format("RESULT group-recorder-bg %d passed 0 failed",count))

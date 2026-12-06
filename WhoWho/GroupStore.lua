@@ -38,9 +38,9 @@ local function readableGroup(group)
     return type(group) == "table" and whole(group.endAt, 0) and type(group.members) == "table" and type(group.played) == "table"
 end
 
--- The day point: +1 the first time a player is seen on a calendar day. Returns whether it was earned.
+-- The day point: +1 the first time a player is seen on a later calendar day than the row's. Returns whether it was earned.
 local function rollDay(row, day)
-    if row.day == day then return false end
+    if row.day == day or (dayKey(row.day) and day <= row.day) then return false end
     row.day, row.dayRuns = day, {}
     row.days = (row.days or 0) + 1
     return true
@@ -94,7 +94,7 @@ function S.open(saved, options)
         for guid, row in pairs(players) do
             if type(row) == "table" and whole(row.lastAt, 0) then list[#list + 1] = {guid=guid, at=row.lastAt} end
         end
-        table.sort(list, function(a, b2) if a.at ~= b2.at then return a.at > b2.at end return a.guid < b2.guid end)
+        table.sort(list, function(a, b2) if a.at ~= b2.at then return a.at > b2.at end return tostring(a.guid) < tostring(b2.guid) end)
         for i = MAX_PLAYERS + 1, #list do
             local guid = list[i].guid
             if not friend(region, guid, players[guid]) then players[guid] = nil end
@@ -108,7 +108,7 @@ function S.open(saved, options)
             if readableGroup(list[i]) and list[i].endAt < cutoff then table.remove(list, i) else i = i + 1 end
         end
         i = #list
-        while #list > MAX_GROUPS and i >= 1 do
+        while #list > MAX_GROUPS and i >= 2 do
             if readableGroup(list[i]) then table.remove(list, i) end
             i = i - 1
         end
@@ -136,7 +136,7 @@ function S.open(saved, options)
         return type(row) == "table" and copy(row) or nil
     end
 
-    -- info: guid, name, and optional class, level, faction, role, kind, place (where the group formed).
+    -- info: guid, name, and optional class, level, faction, role, kind, place (where the player was grouped).
     -- Returns true when the day point was earned, false when not, nil when the member was not recorded.
     function store.noteMember(region, info, now, day)
         if type(info) ~= "table" or not identity(info.guid, info.name) or not whole(now, 0) or not dayKey(day) then return nil end
@@ -218,7 +218,7 @@ function S.open(saved, options)
         local group = b and openGroup(b)
         return group and group.id or nil
     end
-    -- member: guid, name, class and joinedIn (kept only when it differs from where the group formed).
+    -- member: guid, name, class and joinedIn (kept only when it differs from the group's place).
     function store.groupMember(region, id, member, now)
         local b = bucket(region)
         local group = b and whole(now, 0) and type(member) == "table" and identity(member.guid, member.name) and openGroup(b, id)
@@ -245,12 +245,28 @@ function S.open(saved, options)
         touch(group, now)
         return true
     end
+    -- Moves the open group's end time forward to now; false when the group is not open.
+    function store.touchGroup(region, id, now)
+        local b = bucket(region)
+        local group = b and whole(now, 0) and openGroup(b, id)
+        if not group then return false end
+        touch(group, now)
+        return true
+    end
     function store.endGroup(region, id, now)
         local b = bucket(region)
         local group = b and whole(now, 0) and openGroup(b, id)
         if not group then return false end
         touch(group, now)
         group.open = nil
+        return true
+    end
+    -- Marks the open group a raid (a party that stayed raid). Returns whether it changed.
+    function store.markRaid(region, id)
+        local b = bucket(region)
+        local group = b and whole(id, 1) and openGroup(b, id)
+        if not group or group.kind == "raid" then return false end
+        group.kind = "raid"
         return true
     end
     -- Copies of the readable groups, newest first.

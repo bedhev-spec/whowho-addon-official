@@ -91,6 +91,14 @@ do
     check(store.noteMember(3,member(),100,"2026-12-01")==true and store.player(3,"Player-1")~=nil,"a complete member is recorded")
 end
 
+-- A non-ISO saved day cannot block day points.
+do
+    local saved,store=fresh()
+    store.noteMember(3,member(),100,"2026-12-02")
+    saved.regions[3].players["Player-1"].day="zzzz"
+    check(store.noteMember(3,member(),110,"2026-12-01")==true and store.player(3,"Player-1").day=="2026-12-01" and store.player(3,"Player-1").days==2,"a corrupt day is overwritten and earns a point")
+end
+
 -- Day guard: one point a calendar day, however often the member is read.
 do
     local saved,store=fresh()
@@ -100,6 +108,7 @@ do
     check(row.days==1 and row.lastAt==200 and row.day=="2026-12-01" and row.name=="Alice Test","the row refreshes, the counter stays")
     check(store.noteMember(3,member(),300,"2026-12-02")==true and store.player(3,"Player-1").days==2,"the next day gives a point")
     check(store.noteMember(3,member(),310,"2026-12-02")==false and store.player(3,"Player-1").days==2,"and only one")
+    check(store.noteMember(3,member(),320,"2026-12-01")==false and store.player(3,"Player-1").days==2 and store.player(3,"Player-1").day=="2026-12-02","an earlier day earns no point")
     check(store.noteMember(3,member("Player-2"),310,"2026-12-02")==true,"another player has a guard of its own")
     check(store.noteMember(4,member(),310,"2026-12-02")==true and store.player(4,"Player-1").days==1 and store.player(3,"Player-1").days==2,"regions are separate")
     store.player(3,"Player-1").days=99
@@ -261,6 +270,43 @@ do
     check(store.endGroup(3,id,50)==true and store.groups(3)[1].endAt==400 and store.groups(3)[1].open==nil,"a back-dated end closes the group without shrinking it")
 end
 
+-- touchGroup: moves the end time of the open group forward only.
+do
+    local _,store=fresh()
+    local id=store.beginGroup(3,{kind="party",place="Westfall"},100)
+    check(store.touchGroup(3,id,500)==true and store.groups(3)[1].endAt==500 and store.groups(3)[1].open==true,"the end time moves forward and the group stays open")
+    check(store.touchGroup(3,id,200)==true and store.groups(3)[1].endAt==500,"never back")
+    check(store.touchGroup(3,id,"600")==false and store.touchGroup(3,id,-1)==false and store.touchGroup(3,id,1.5)==false
+        and store.touchGroup(3,id+1,600)==false and store.touchGroup(4,id,600)==false and store.touchGroup(0,id,600)==false
+        and store.groups(3)[1].endAt==500,"a bad clock, another group or another region is refused")
+    store.endGroup(3,id,500)
+    check(store.touchGroup(3,id,900)==false and store.groups(3)[1].endAt==500,"a closed group is not touched")
+end
+
+-- markRaid: a party group that stayed a raid becomes a raid; only an open group with a good id changes.
+do
+    local saved,store=fresh()
+    local id=store.beginGroup(3,{kind="party",place="Westfall"},100)
+    store.groupMember(3,id,{guid="Player-1",name="Alice Test"},110)
+    local before=deepCopy(store.groups(3)[1])
+    check(store.markRaid(3,id+1)==false and store.markRaid(3,nil)==false and store.markRaid(3,"1")==false and store.markRaid(3,0)==false
+        and store.markRaid(3,1.5)==false and store.markRaid(4,id)==false and store.markRaid(0,id)==false and store.markRaid(nil,id)==false
+        and store.groups(3)[1].kind=="party","a bad id or region changes nothing")
+    check(store.markRaid(3,id)==true,"the open group is marked")
+    local g=store.groups(3)[1]
+    before.kind="raid"
+    check(same(g,before) and g.open==true,"only the kind changes")
+    check(store.markRaid(3,id)==false and store.groups(3)[1].kind=="raid","marking again changes nothing")
+    local id2=store.beginGroup(3,{kind="raid",place="Duskwood"},300)
+    check(store.markRaid(3,id2)==false and store.markRaid(3,id)==false,"a group begun as a raid, or a closed one, is not changed")
+    local id3=store.beginGroup(3,{kind="party",place="Duskwood"},400)
+    store.endGroup(3,id3,450)
+    check(store.markRaid(3,id3)==false and store.groups(3)[1].kind=="party","a closed party is not marked")
+    saved.regions[3].groups[#saved.regions[3].groups+1]="junk"
+    local id4=store.beginGroup(3,{kind="party",place="Duskwood"},500)
+    check(store.markRaid(3,id4)==true,"an unreadable row elsewhere does not block it")
+end
+
 -- Trim: players older than 30 days, then the oldest beyond 300.
 do
     local function players(n,lastAt) local out={}; for i=1,n do out["P-"..i]={name="Alice Test",lastAt=lastAt(i),days=1} end; return out end
@@ -316,6 +362,20 @@ do
     saved,store=Store.open({version=1,regions={[3]={players={},groups={group(1,1)}}}})
     store.beginGroup(3,{kind="raid",place="Westfall"},40*DAY)
     check(#saved.regions[3].groups==1 and saved.regions[3].groups[1].id==2,"a write drops a group older than 30 days, and its id is not reused")
+    -- The group just begun is never trimmed, even when 70 entries before it cannot be read.
+    local junk={}
+    for i=1,70 do junk[i]="junk" end
+    saved,store=Store.open({version=1,regions={[3]={players={},groups=junk}}})
+    local newId=store.beginGroup(3,{kind="party",place="Westfall"},now)
+    check(newId~=nil and store.openGroupId(3)==newId and saved.regions[3].groups[1].id==newId,"the new group survives 70 unreadable entries")
+    check(store.groupMember(3,newId,{guid="Player-1",name="Alice Test"},now),"the surviving new group takes a member")
+
+    -- A numeric key tied on lastAt does not break the player sort.
+    local tied={}
+    for i=1,300 do tied["P-"..i]={name="Alice Test",lastAt=now} end
+    tied[1]={name="Bob Test",lastAt=now}
+    local okOpen,kept=pcall(Store.open,{version=1,regions={[3]={players=tied,groups={}}}},{now=function() return now end})
+    check(okOpen and kept and size(kept.regions[3].players)==300,"a numeric key tied on lastAt trims without error")
 end
 
 -- Friend rows survive trim and clear.
@@ -385,6 +445,70 @@ do
     group={version=1,regions={[3]={players={Gone={name="Gina Test",lastAt=1}},groups={}}}}
     login{db="not a book",group=group}
     check(group.regions[3].players.Gone~=nil,"without a readable address book nothing is trimmed")
+
+    -- A renamed Friend: the row carries the newest name, the address book the old one under the same guid.
+    local q2=login{time=100}
+    assert(q2.manual.store.add({region=3,fullName="Old Name",membership="friend",identityState="resolved",guid="Ren",note="No note"},100))
+    local renamed=deepCopy(q2.manual.store.export())
+    group={version=1,regions={[3]={players={Ren={name="New Name",lastAt=1,days=7,announced=2},Gone={name="Gina Test",lastAt=1,days=9}},groups={}}}}
+    q,_,e=login{db=deepCopy(renamed),group=group}
+    rows=e.WhowhoGroupDB.regions[3].players
+    check(rows.Ren~=nil and rows.Ren.days==7 and rows.Ren.announced==2 and rows.Gone==nil,"open keeps a renamed Friend's row and still drops a stranger")
+    q.GroupStore.active.noteMember(3,{guid="Str",name="Sam Test"},100*DAY,"2026-12-01")
+    check(q.GroupStore.active.clear(3)==true and rows.Ren~=nil and rows.Ren.days==7 and rows.Str==nil,"clear keeps a renamed Friend's row and drops a stranger")
+
+    -- By guid: a renamed Blacklist player and a stranger with a Friend's name are not Friends.
+    local q3=login{time=100}
+    assert(q3.manual.store.add({region=3,fullName="Fran Test",membership="friend",identityState="resolved",guid="FriOld",note="No note"},100))
+    assert(q3.manual.store.add({region=3,fullName="Old Bad",membership="blacklist",identityState="resolved",guid="Bl",note="No note",reasonIds={"griefing"}},100))
+    local mixed=deepCopy(q3.manual.store.export())
+    group={version=1,regions={[3]={players={Bl={name="New Bad",lastAt=1,days=4},Oth={name="Fran Test",lastAt=1,days=5},FriOld={name="Fran Test",lastAt=1,days=6}},groups={}}}}
+    q,_,e=login{db=deepCopy(mixed),group=group}
+    rows=e.WhowhoGroupDB.regions[3].players
+    check(rows.Bl==nil and rows.Oth==nil and rows.FriOld~=nil,"open drops a renamed Blacklist player and a stranger with a Friend's name, keeps the Friend")
+    q.GroupStore.active.noteMember(3,{guid="Bl",name="Newer Bad"},100*DAY,"2026-12-01")
+    q.GroupStore.active.noteMember(3,{guid="Oth",name="Fran Test"},100*DAY,"2026-12-01")
+    check(q.GroupStore.active.clear(3)==true and rows.Bl==nil and rows.Oth==nil and rows.FriOld~=nil,"clear drops them too and keeps the Friend")
+
+    -- A Friend whose guid is known only through lastKnown (observed, never saved on the record).
+    local q4=login{time=100}
+    local seen=assert(q4.manual.store.add({region=3,fullName="Lena Seen",membership="friend",identityState="resolved",note="No note"},100))
+    assert(q4.manual.store.observe(seen.id,3,"Lena Seen","Seen","Target",101,"MAGE"))
+    local observed=deepCopy(q4.manual.store.export())
+    assert(q4.manual.store.get(seen.id).guid==nil)
+    group={version=1,regions={[3]={players={Seen={name="Lena Seen",lastAt=1,days=3},Gone={name="Gina Test",lastAt=1,days=9}},groups={}}}}
+    q,_,e=login{db=deepCopy(observed),group=group}
+    rows=e.WhowhoGroupDB.regions[3].players
+    check(rows.Seen~=nil and rows.Seen.days==3 and rows.Gone==nil,"open keeps a Friend known only by lastKnown guid")
+    q.GroupStore.active.noteMember(3,{guid="Str",name="Sam Test"},100*DAY,"2026-12-01")
+    check(q.GroupStore.active.clear(3)==true and rows.Seen~=nil and rows.Seen.days==3 and rows.Str==nil,"clear keeps it too")
+
+    -- A typed Friend with no guid at all: the name finds it while no record owns the row's guid.
+    local q5=login{time=100}
+    assert(q5.manual.store.add({region=3,fullName="Tina Typed",membership="friend",identityState="resolved",note="No note"},100))
+    local typed=deepCopy(q5.manual.store.export())
+    group={version=1,regions={[3]={players={Typ={name="Tina Typed",lastAt=1,days=8},Gone={name="Gina Test",lastAt=1,days=9}},groups={}}}}
+    q,_,e=login{db=deepCopy(typed),group=group}
+    rows=e.WhowhoGroupDB.regions[3].players
+    check(rows.Typ~=nil and rows.Typ.days==8 and rows.Gone==nil,"open keeps a typed Friend with no guid")
+    q.GroupStore.active.noteMember(3,{guid="Str",name="Sam Test"},100*DAY,"2026-12-01")
+    check(q.GroupStore.active.clear(3)==true and rows.Typ~=nil and rows.Typ.days==8 and rows.Str==nil,"clear keeps it too")
+
+    -- Accepted: a stranger carrying a guid-less Friend's name is kept (the Friend may be that player).
+    group={version=1,regions={[3]={players={Oth={name="Tina Typed",lastAt=1,days=5}},groups={}}}}
+    q,_,e=login{db=deepCopy(typed),group=group}
+    rows=e.WhowhoGroupDB.regions[3].players
+    check(rows.Oth~=nil and rows.Oth.days==5,"open keeps a stranger row named like a guid-less Friend")
+    q.GroupStore.active.noteMember(3,{guid="Oth2",name="Tina Typed"},100*DAY,"2026-12-01")
+    check(q.GroupStore.active.clear(3)==true and rows.Oth~=nil and rows.Oth2~=nil,"clear keeps it too")
+
+    -- A Friend whose lastKnown guid differs from the row's: same name, another character.
+    group={version=1,regions={[3]={players={Seen={name="Lena Seen",lastAt=1,days=3},Other={name="Lena Seen",lastAt=1,days=4}},groups={}}}}
+    q,_,e=login{db=deepCopy(observed),group=group}
+    rows=e.WhowhoGroupDB.regions[3].players
+    check(rows.Seen~=nil and rows.Other==nil,"open drops a same-name row whose guid differs from the Friend's lastKnown guid")
+    q.GroupStore.active.noteMember(3,{guid="Other",name="Lena Seen"},100*DAY,"2026-12-01")
+    check(q.GroupStore.active.clear(3)==true and rows.Seen~=nil and rows.Other==nil,"clear drops it too")
 
     local bad={version=2,regions={[3]={players={Gone={name="Gina Test",lastAt=1}}}}}
     local before=deepCopy(bad)

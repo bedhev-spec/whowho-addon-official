@@ -80,7 +80,10 @@ do
     check(n.reads==0 and #r.groups()==0 and r.row(G1)==nil,"in combat nothing is read or written")
     r.w.combat=false
     r.s:event("PLAYER_REGEN_ENABLED")
-    check(n.reads==2 and #r.groups()==1 and r.row(G1)~=nil,"combat end reads the roster")
+    check(n.reads==2 and #r.groups()==0 and r.pending()==1,"combat end reads the roster; the members have not stayed 120 s yet")
+    r.config.time=r.config.time+120
+    r.run()
+    check(n.reads==4 and #r.groups()==1 and r.row(G1)~=nil,"the dwell timer then records them")
 end
 
 -- Debounce: many roster events give one read; a newer event retires the older retry.
@@ -91,7 +94,7 @@ do
     for _=1,6 do r.fire() end
     check(r.pending()==6,"each event arms a timer")
     r.run()
-    check(n.reads==2 and #r.groups()==1,"six events read the two members once")
+    check(n.reads==2 and #r.groups()==0 and r.pending()==1,"six events read the two members once, and arm one dwell timer")
 end
 do
     local r=R.boot()
@@ -124,7 +127,10 @@ do
     for _,unit in ipairs({"target","partypet1"}) do r.s:event("UNIT_NAME_UPDATE",unit) end
     check(n.reads==0 and r.row(G1)==nil,"unrelated units read nothing while a read waits")
     r.s:event("UNIT_NAME_UPDATE","party1")
-    check(r.row(G1)~=nil and #r.groups()==1,"the member's late name records it without a roster event")
+    check(r.row(G1)==nil and #r.groups()==0,"the member's late name is read without a roster event and starts the 120 s count")
+    r.config.time=r.config.time+120
+    r.run()
+    check(r.row(G1)~=nil and #r.groups()==1,"the timers then record the member")
     r.run()
     check(r.row(G1).days==1,"the armed retry adds nothing")
 end
@@ -243,7 +249,10 @@ do
     local note=s.noteMember
     s.noteMember=function(...) during[#during+1]=s.batching; return note(...) end
     r.party({R.member(1),R.member(2),R.member(3)})
-    r.settle()
+    r.fire(); r.run()
+    trims=0
+    r.config.time=r.config.time+120
+    r.run()
     check(trims==1 and #during==3 and during[1]==true and during[2]==true and during[3]==true,"three members, one trim, writes held back")
     check(s.batching==false and s.player(3,"Player-1-0000099")==nil,"the trim ran after the batch and dropped the old row")
 end
@@ -267,6 +276,9 @@ do
     third.party({R.member(4),R.member(5)})
     third.s:event("PLAYER_ENTERING_WORLD",false,true)
     third.run()
+    check(#third.groups()==1 and third.groups()[1].open==true,"strangers after a reload wait 120 s: the old group stays open meanwhile")
+    third.config.time=third.config.time+120
+    third.run()
     check(#third.groups()==2 and third.groups()[1].open==true and third.groups()[2].open==nil,"another group after a reload closes the old one and starts a new one")
     local fourth=R.boot({group=R.copy(saved)})
     fourth.s:event("PLAYER_ENTERING_WORLD",false,true)
@@ -289,6 +301,8 @@ do
         if list then r.party(list) end
         r.s:event("PLAYER_ENTERING_WORLD",false,true)
         r.run()
+        -- Members the old group does not hold are written after 120 s.
+        if list and seconds>3600 then r.config.time=r.config.time+120; r.run() end
         return r
     end
     local days3=3*86400
@@ -296,7 +310,7 @@ do
     check(#r.groups()==1 and r.groups()[1].open==nil and r.groups()[1].endAt==old.endAt,"a login days later alone closes the old group at its own end")
     r.party({R.member(3)})
     r.settle()
-    check(#r.groups()==2 and r.groups()[1].open==true and r.groups()[1].endAt==old.endAt+days3,"and a later party is a new group")
+    check(#r.groups()==2 and r.groups()[1].open==true and r.groups()[1].endAt==old.endAt+days3+120,"and a later party is a new group, written once it has stayed 120 s")
     r=login(days3,{R.member(1)},"2026-12-08")
     check(#r.groups()==2 and r.groups()[1].id~=old.id and r.groups()[1].open==true and #r.groups()[1].members==1,"a subset party days later is a new group")
     check(r.groups()[2].id==old.id and r.groups()[2].open==nil and r.groups()[2].endAt==old.endAt,"the old group stays closed at its own end")
@@ -321,6 +335,7 @@ do
     fr.party({R.member(1)})
     fr.s:event("PLAYER_ENTERING_WORLD",false,true)
     fr.run()
+    fr.config.time=fr.config.time+120; fr.run()
     check(#fr.groups()==2 and fr.groups()[1].id~=old.id and fr.groups()[1].open==true,"a group written in the future is not resumed")
 end
 
@@ -387,7 +402,9 @@ do
     check(#r.groups()==0 and r.row(G1)==nil and r.pending()==1,"no zone name: nothing written, a retry armed")
     r.w.zone="Westfall"
     r.run()
-    check(#r.groups()==1 and r.groups()[1].place=="Westfall" and r.row(G1)~=nil,"the retry records the party")
+    r.config.time=r.config.time+120
+    r.run()
+    check(#r.groups()==1 and r.groups()[1].place=="Westfall" and r.row(G1)~=nil,"the retry reads the party, which is recorded at 120 s")
 end
 
 -- Only the three assigned roles count.
@@ -425,7 +442,9 @@ do
     s.trim=function(...) trims=trims+1; return trim(...) end
     s.noteMember=function() error("boom",0) end
     r.party({R.member(1)})
-    r.fire()
+    r.fire(); r.run()
+    trims=0
+    r.config.time=r.config.time+120
     local ok,err=pcall(r.run)
     check(not ok and err=="boom","a throw in a write reaches the caller")
     check(s.batching==false and trims==1,"the batch is closed and trimmed after the throw")
@@ -447,6 +466,100 @@ do
     check(touched==0 and r.row(G1)~=nil,"a whole session never touches BlacklistParty")
 end
 
+-- Leaving the world stamps the open group: a quiet group still resumes after /reload; a logout keeps its real last time.
+do
+    local first=R.boot()
+    first.party({R.member(1),R.member(2)})
+    first.settle()
+    local id,at=first.groups()[1].id,first.config.time+7200
+    first.config.time=at
+    first.s:event("PLAYER_LEAVING_WORLD")
+    check(first.groups()[1].endAt==at and first.groups()[1].open==true,"leaving the world stamps the open group now and keeps it open")
+    first.config.time=at-500
+    first.s:event("PLAYER_LEAVING_WORLD")
+    check(first.groups()[1].endAt==at,"a clock set back never moves the end time back")
+    local saved=R.copy(first.e.WhowhoGroupDB)
+
+    local second=R.boot({group=R.copy(saved)})
+    second.party({R.member(1),R.member(2)})
+    second.config.time=at+20
+    second.s:event("PLAYER_ENTERING_WORLD",false,true)
+    second.run()
+    check(#second.groups()==1 and second.groups()[1].id==id and second.groups()[1].open==true,"a group quiet for 2 h is resumed after the reload")
+    check(second.row(G1).days==1 and second.row(G2).days==1 and #second.groups()[1].members==2,"no second day point and no duplicate member")
+
+    local third=R.boot({group=R.copy(saved)})
+    third.config.time=at+3*86400
+    third.w.day="2026-12-08"
+    third.s:event("PLAYER_ENTERING_WORLD",false,true)
+    third.run()
+    check(#third.groups()==1 and third.groups()[1].open==nil and third.groups()[1].endAt==at,"a logout while grouped, a login days later alone: closed at the leaving time")
+end
+
+-- Nothing to stamp: no session, a session the store closed, no store.
+do
+    local r=R.boot()
+    r.s:event("PLAYER_LEAVING_WORLD")
+    check(#r.groups()==0 and next(r.e.WhowhoGroupDB.regions)==nil,"no session: nothing is written")
+    r.party({R.member(1),R.member(2)})
+    r.settle()
+    local saved=R.copy(r.e.WhowhoGroupDB)
+    local reloaded=R.boot({group=R.copy(saved)})
+    reloaded.config.time=reloaded.config.time+7200
+    reloaded.s:event("PLAYER_LEAVING_WORLD")
+    check(reloaded.groups()[1].endAt==saved.regions[3].groups[1].endAt,"a group saved by an earlier login, not yet read again, is not stamped")
+    r.store().endGroup(3,r.groups()[1].id,r.config.time)
+    r.config.time=r.config.time+7200
+    r.s:event("PLAYER_LEAVING_WORLD")
+    check(r.groups()[1].open==nil and r.groups()[1].endAt==1000,"a group the store closed is not stamped")
+    r.fire(); r.run()
+    check(r.groups()[1].open==true and #r.groups()==2,"the next read opens a new group")
+end
+
+-- A timer run that throws backs off like an event does: from the second failure later runs are skipped for a while.
+do
+    local r=R.boot()
+    local clock=100
+    r.e.GetTime=function() return clock end
+    local s=r.store()
+    local note,calls=s.noteMember,0
+    r.party({R.member(1)})
+    r.fire(); r.run()
+    r.config.time=r.config.time+120
+    s.noteMember=function() calls=calls+1; error("boom",0) end
+    local errors=0
+    for _=1,4 do
+        r.fire()
+        if not pcall(r.run) then errors=errors+1 end
+    end
+    check(calls==2 and errors==2,"after the second failure the next timer runs are skipped")
+    clock=clock+1
+    r.fire()
+    local ok=pcall(r.run)
+    check(calls==3 and not ok,"once the wait is over the timer run goes again")
+    s.noteMember=note
+    clock=clock+100
+    r.settle()
+    check(r.row(G1)~=nil and #r.groups()==1,"and records the party when the write works")
+end
+
+-- No address book open: the store would keep every row, so nothing is armed or written until it opens.
+do
+    local r=R.boot()
+    local book=r.p.manual.store
+    check(book~=nil,"fixture: the address book is open")
+    r.p.manual.store=nil
+    r.party({R.member(1),R.member(2)})
+    r.fire()
+    check(r.pending()==0,"no timer without the address book")
+    r.s:event("PLAYER_REGEN_ENABLED")
+    r.run()
+    check(#r.groups()==0 and r.row(G1)==nil,"a read without the address book writes nothing")
+    r.p.manual.store=book
+    r.settle()
+    check(#r.groups()==1 and r.row(G1)~=nil and r.row(G2)~=nil,"once the book opens the next burst records")
+end
+
 -- No store (feature off): events write nothing and arm no timer.
 do
     local r=R.boot({group={version=2,regions={}}})
@@ -455,6 +568,8 @@ do
     r.fire()
     check(r.pending()==0,"no timer without a store")
     r.run()
+    r.s:event("PLAYER_LEAVING_WORLD")
+    check(r.pending()==0 and r.e.WhowhoGroupDB.version==2,"leaving the world without a store writes nothing")
 end
 
 print(string.format("RESULT group-recorder %d passed 0 failed",count))
