@@ -302,7 +302,7 @@ do
     check(#g==1 and #g[1].members==3 and r.row(G3)~=nil,"an absent slot may hold the member: the newcomer joins at once")
 end
 
--- A raid: the conversion keeps the group; a swap in it starts a raid group.
+-- A raid is one group: a party turned raid keeps its group, and a swap in the raid joins it instead of starting another.
 do
     local r=formed()
     local id=r.groups()[1].id
@@ -311,7 +311,103 @@ do
     r.raid({R.member(1)}); r.fire(); wait(r,2)
     r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,122)
     local g=r.groups()
-    check(#g==2 and g[1].kind=="raid" and g[2].kind=="party" and g[2].id==id,"a swap in the raid starts a raid group")
+    check(#g==1 and g[1].id==id and g[1].kind=="party" and g[1].open==true and #g[1].members==3 and r.row(G3)~=nil,"a swap in the converted raid joins the same group")
+end
+
+-- A party turned raid, then shrunk back to a party: it was a raid, so a swap still joins the group.
+do
+    local r=formed()
+    local id=r.groups()[1].id
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
+    roster(r,{R.member(1)})
+    wait(r,60)
+    roster(r,{R.member(1),R.member(3)})
+    wait(r,122)
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and #g[1].members==3 and r.row(G3)~=nil,"a swap after the converted raid shrank to a party joins the group")
+end
+
+-- A raid's roster: the player with raiders 1..n, named without clashing with the six fixed names.
+local function raider(n) return R.member(n,{name="Ra"..string.char(97+math.floor(n/26))..string.char(97+n%26).." North"}) end
+local function raiders(from,to)
+    local list={}
+    for n=from,to do list[#list+1]=raider(n) end
+    return list
+end
+
+-- A 20-player raid over an evening, twelve swaps: one group holding everybody who stayed 120 s.
+do
+    local r=R.boot()
+    r.raid(raiders(1,19)); r.fire(); wait(r,2); wait(r,120)
+    local id=r.groups()[1].id
+    check(#r.groups()==1 and #r.groups()[1].members==19 and r.groups()[1].kind=="raid","fixture: the raid is one group of 19")
+    for i=1,12 do
+        local list=raiders(i+1,19)
+        for n=20,19+i do list[#list+1]=raider(n) end
+        r.raid(list); r.fire(); wait(r,2)
+        wait(r,600)
+    end
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and g[1].open==true,"twelve swaps in a raid leave one open group")
+    check(#g[1].members==31 and r.row(R.guid(31))~=nil and r.row(R.guid(1))~=nil,"every raider who stayed is in it, the leavers included")
+end
+
+-- A raid shrunk to a party keeps its group: it began as a raid.
+do
+    local r=R.boot()
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,120)
+    local id=r.groups()[1].id
+    roster(r,{R.member(1)})
+    wait(r,60)
+    roster(r,{R.member(1),R.member(3)})
+    wait(r,122)
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and g[1].kind=="raid" and #g[1].members==3 and r.row(G3)~=nil,"a swap after the raid shrank to a party joins the raid's group")
+end
+
+-- A raid never holds a newcomer for a name still loading: no swap can follow, so the wait would only delay the record.
+do
+    local r=R.boot()
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,120)
+    r.raid({R.member(1)}); r.fire(); wait(r,60)
+    r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,2)
+    local arrived=r.config.time
+    wait(r,114)
+    r.raid({R.member(1),R.member(3),R.member(4,{name="Unknown"})}); r.fire()
+    r.advance(arrived+121)
+    check(#r.groups()==1 and #r.groups()[1].members==3 and r.row(G3)~=nil,"a loading name does not hold a raid newcomer back")
+end
+
+-- /reload in a raid: the saved raid group resumes and a swap after it joins it.
+do
+    local first=R.boot()
+    first.raid({R.member(1),R.member(2)}); first.fire(); wait(first,2); wait(first,120)
+    local id=first.groups()[1].id
+    first.raid({R.member(1)}); first.fire(); wait(first,2)
+    first.s:event("PLAYER_LEAVING_WORLD")
+    local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
+    r.config.time=first.config.time+20
+    r.raid({R.member(1)})
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
+    check(#r.groups()==1 and r.groups()[1].id==id and r.groups()[1].open==true,"fixture: the raid group resumes")
+    r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,120)
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and #g[1].members==3 and r.row(G3)~=nil,"a swap after the reload joins the resumed raid group")
+end
+
+-- /reload of a raid group, back as a party: the saved kind still keeps the group.
+do
+    local first=R.boot()
+    first.raid({R.member(1),R.member(2)}); first.fire(); wait(first,2); wait(first,120)
+    local id=first.groups()[1].id
+    first.s:event("PLAYER_LEAVING_WORLD")
+    local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
+    r.config.time=first.config.time+20
+    r.party({R.member(1)})
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
+    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,120)
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and g[1].kind=="raid" and r.row(G3)~=nil,"a swap in a party after the reload joins the saved raid group")
 end
 
 -- Leaving the group while the newcomer waits ends the old group now and writes no newcomer.
