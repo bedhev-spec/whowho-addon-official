@@ -423,6 +423,31 @@ do
     r.advance(r.config.time+130)
     check(#r.groups()[1].members==3,"a clock set back does not extend the wait")
 end
+-- A clock set back after a combat gap: a newcomer who already stayed long is not held for a fresh wait.
+do
+    local r=formed()
+    roster(r,{R.member(1)}); wait(r,60)
+    roster(r,{R.member(1),R.member(3),R.member(4,{name="Unknown"})}); wait(r,60)
+    r.w.combat=true; wait(r,240); r.w.combat=false
+    r.s:event("PLAYER_REGEN_ENABLED"); wait(r,1)
+    check(#r.groups()[1].members==2,"the long-staying newcomer is held back at combat end")
+    r.config.time=r.config.time-100
+    r.fire(); wait(r,12)
+    check(#r.groups()[1].members==3,"a clock set back after combat does not restart the wait")
+end
+-- A hold that ended with nobody ready does not carry over: a later newcomer is held on its own wait.
+do
+    local r=formed()
+    roster(r,{R.member(1)}); wait(r,60)
+    roster(r,{R.member(1),R.member(3),R.member(4,{name="Unknown"})}); wait(r,125)
+    check(#r.groups()[1].members==2,"newcomer 3 is held back")
+    r.party({R.member(5),R.member(4,{name="Unknown"}),R.member(6,{name="Unknown"})}); r.fire()
+    local at=r.config.time
+    r.advance(at+123)
+    check(#r.groups()==1 and r.row(R.guid(5))==nil,"a later newcomer is not written at 120 s")
+    r.advance(at+140)
+    check(r.row(R.guid(5))~=nil,"the later newcomer is written once its own wait ends")
+end
 -- /reload with names not loaded: the newcomer who stays 120 s joins the saved group once the wait for the names ends.
 do
     local first=formed()
