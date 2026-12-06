@@ -66,16 +66,6 @@ local function refresh(at, metadataOnly)
                 item.blacklistGuid = record.lastKnown.guid
             end
         end
-        -- A Who class is no guid-verified evidence: it shows only where lastKnown has none.
-        local who = record.whoSeen
-        if who then
-            if record.membership == "friend" then
-                item.class, item.level = item.class or who.class, item.level or who.level
-                if item.class then item.evidenceName = item.fullName end
-            else
-                item.blacklistWhoClass = not item.blacklistSavedClass and who.class or nil
-            end
-        end
         if record.membership == "friend" then
             local seen = onlineSession[record.id]
             local saved = record.lastKnown and record.lastKnown.onlineAt
@@ -94,6 +84,16 @@ local function refresh(at, metadataOnly)
             item.localChecksOnly = playerFaction ~= nil and item.faction ~= playerFaction
         end
         if A.relogRefresh then A.relogRefresh.apply(item, record, rosterContext) end
+        -- A saved Who note is name-only evidence: it fills only what lastKnown and this session's guid-bound reads left empty.
+        local who = record.whoSeen
+        if who then
+            if record.membership == "friend" then
+                if not item.class and who.class then item.class, item.evidenceName = who.class, item.fullName end
+                item.level = item.level or who.level
+            elseif not item.blacklistSavedClass and who.class then
+                item.blacklistWhoClass, item.blacklistWhoSaved = who.class, true
+            end
+        end
         if A.whoLookup then
             local due = A.whoLookup.apply(item, at)
             if due and (not expiry or due < expiry) then expiry = due end

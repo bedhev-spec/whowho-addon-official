@@ -45,7 +45,7 @@ end
 
 function lookup.canCheckBlacklist(item)
     return item and item.membership == "blacklist" and item.identityState == "resolved"
-        and not item.blacklistSavedClass and not item.blacklistWhoClass
+        and not item.blacklistSavedClass and (not item.blacklistWhoClass or item.blacklistWhoSaved)
         and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
 end
 
@@ -494,7 +494,7 @@ function lookup.apply(item, at)
             reports[item.id] = nil
             return
         end
-        item.blacklistWhoClass = report.class
+        item.blacklistWhoClass, item.blacklistWhoSaved = report.class, nil
         return report.at + lifetime
     end
     if not same(item, report.subject) then return end

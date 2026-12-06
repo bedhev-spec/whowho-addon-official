@@ -1,5 +1,5 @@
 -- Simulated Who: the class and level a Who gave a typed Friend or Blacklist entry survive a reload,
--- below any guid-verified class. These cases do not establish in-game behavior.
+-- below any guid-verified class and any fresh guid-bound read. These cases do not establish in-game behavior.
 local root = arg[1] or "."
 local H = dofile(root .. "/tests/addon/harness.lua")
 local config = {region=3, time=100}
@@ -139,12 +139,37 @@ do
     assert(find(verified).class == "MAGE", "the verified class still wins after a reload")
 end
 
--- The same Who class is the fallback for Encounters and the Group lookups of the record.
+-- A fresh guid-bound read of this session (here a Guild roster row) beats the saved note; the note shows once it is gone.
 do
-    local known = A.encounterLedger.knownFor({region=3, name=friend, playerId=fid})
-    assert(known and known.class.value == "SHAMAN", "Encounters read the Who class of a typed Friend")
-    local verifiedKnown = A.encounterLedger.knownFor({region=3, name=verified, guid="G-1", playerId=vid})
-    assert(verifiedKnown and verifiedKnown.class.value == "MAGE", "Encounters prefer the verified class")
+    local check = A.targetCheck
+    assert(pick(fid).class == "SHAMAN" and pick(fid).level == 42)
+    check.roster[fid] = {id=fid, region=3, name=friend, guid="G-9", class="PRIEST", level=60, source="Guild", at=config.time, online=true}
+    A.refresh()
+    assert(pick(fid).class == "PRIEST" and pick(fid).level == 60, "a roster read beats the Who note")
+    check.roster[fid] = nil
+    A.refresh()
+    assert(pick(fid).class == "SHAMAN" and pick(fid).level == 42 and pick(fid).evidenceName == friend, "the note shows again without it")
+end
+
+-- Encounters: the row never copies the name-only class (fill reads lastKnown only); knownFor falls back to it at read time,
+-- after lastKnown and the row's own class.
+do
+    local ledger = A.encounterLedger
+    local function start(id, name, guid, class)
+        local row = assert(ledger.start({id=id, name=name, guid=guid}, 3, 5000), "the ledger takes the row")
+        if class then ledger.observe(row, true, false, 0, "Durotar", nil, nil, nil, class) end
+        local now = ledger.snapshot(3, 5000).Now
+        for _, entry in ipairs(now) do if entry.id == row then return entry end end
+    end
+    local noted = start(fid, friend, "G-5")
+    assert(noted.class == nil, "the persisted row gets no name-only class")
+    assert(ledger.knownFor(noted).class.value == "SHAMAN", "knownFor reads the Who class of a typed Friend")
+    local ownClass = start(fid, friend, "G-6", "MAGE")
+    assert(ownClass.class == "MAGE" and ledger.knownFor(ownClass).class.value == "MAGE", "the row's own class beats the Who class")
+    local verifiedRow = start(vid, verified, "G-1")
+    assert(verifiedRow.class == "MAGE", "fill still copies the guid-verified class")
+    local contested = start(vid, verified, "G-1", "SHAMAN")
+    assert(ledger.knownFor(contested).class.value == "MAGE", "the verified class beats the row's own class")
 end
 
 -- Typed Blacklist entry.
@@ -160,66 +185,78 @@ do
     local find, p2 = reloaded()
     local item = find(black)
     assert(item.blacklistWhoClass == "SHAMAN" and not item.blacklistSavedClass, "the Blacklist keeps the Who class after a reload")
-    assert(not p2.manual.whoLookup.canCheckBlacklist(item), "a Blacklist entry with a Who class is not offered Who again")
+    assert(p2.manual.whoLookup.canCheckBlacklist(item), "a saved Who class does not block a later check")
 end
-assert(A.store.observeBlacklist(bid, {region=3, name=black, guid="G-2", source="Target", at=1100, class="MAGE"}))
+assert(not A.whoLookup.canCheckBlacklist(pick(bid)), "the class this session's Who just gave blocks a second check")
+-- Past the report lifetime a check runs again and its newer result replaces the note.
+config.time = 1400
+s:fire(S.window, "OnUpdate", 1)
+assert(A.whoLookup.canCheckBlacklist(pick(bid)) and pick(bid).blacklistWhoClass == "SHAMAN")
+assert(A.whoLookup.requestBlacklist(pick(bid), function() end) == "Checking Who…" and filter, "the re-check sends a Who")
+answer(black, 45, "MAGE")
+note = A.store.get(bid).whoSeen
+assert(note.class == "MAGE" and note.level == 45 and note.at == 1400 and pick(bid).blacklistWhoClass == "MAGE", "a newer Who replaces the note")
+assert(A.store.observeBlacklist(bid, {region=3, name=black, guid="G-2", source="Target", at=1450, class="SHAMAN"}))
 A.refresh(); pick(bid)
-assert(S.selected.blacklistSavedClass == "MAGE" and not S.selected.blacklistWhoClass, "a verified Blacklist class wins")
+assert(S.selected.blacklistSavedClass == "SHAMAN" and not S.selected.blacklistWhoClass, "a verified Blacklist class wins")
+assert(not A.whoLookup.canCheckBlacklist(S.selected))
 do
     local find = reloaded(A.store.export()) -- observeBlacklist wrote the live store only
-    assert(find(black).blacklistSavedClass == "MAGE" and not find(black).blacklistWhoClass)
+    assert(find(black).blacklistSavedClass == "SHAMAN" and not find(black).blacklistWhoClass)
 end
 
 -- A Blacklist Who row without a class writes nothing.
 local silent = "Ôrlane Vertepierre"
-config.time = 1200
+config.time = 1500
 local sid = addBlacklist(silent)
 answer(silent, 41, false)
 assert(A.store.get(sid).whoSeen == nil and not S.selected.blacklistWhoClass, "no class, no note")
 
--- A Friend that moves to the Blacklist and back starts without the note; a re-added name starts clean.
+-- A move keeps the note, as it keeps lastKnown; a deleted then re-added name starts clean.
 assert(A.save(pick(fid), "blacklist", friend, "", nil, {"other"}, true))
-assert(A.store.get(fid).membership == "blacklist" and A.store.get(fid).whoSeen == nil, "a move drops the Who note")
+assert(A.store.get(fid).membership == "blacklist" and A.store.get(fid).whoSeen.class == "SHAMAN", "a move keeps the Who note")
 A.refresh()
 do
     local item = pick(fid)
-    assert(item.membership == "blacklist" and not item.blacklistWhoClass)
-    assert(A.delete(item))
-    config.time = 1300
+    assert(item.membership == "blacklist" and item.blacklistWhoClass == "SHAMAN" and not item.blacklistSavedClass)
+    assert(A.move(item) and pick(fid).class == "SHAMAN" and pick(fid).level == 42, "and back to Friends")
+    assert(A.delete(pick(fid)))
+    config.time = 1600
     local again = addFriend(friend)
     assert(again ~= fid and A.store.get(again).whoSeen == nil and not pick(again).class, "a re-added name starts clean")
 end
 
--- A deleted record gets no late write.
+-- A snapshot that no longer matches the record writes nothing: the record moved to the other list, was renamed,
+-- re-identified or changed region, or the caller's validate refused.
 do
     local name = "Maëlys Boisclair"
-    config.time = 1400
+    config.time = 1700
     local did = addFriend(name)
-    config.time = 1500
-    S.checkStatus:Click(); assert(filter)
-    rows = {whoRow(name, 44)}
-    assert(chat("[44:Maëlys Boisclair]: Level 44 Tauren Shaman - Stranglethorn Vale") and chat("1 players total"))
-    local armed = true
-    local achievements = p.Achievements
-    p.Achievements = {report=function(fact)
-        if armed and fact.kind == "roster" then armed = false end
-    end}
-    local gone = pick(did)
-    assert(A.delete(gone)); flush()
-    p.Achievements = achievements
-    assert(not A.store.get(did), "the Friend is deleted before the Who settles")
-    assert(not A.store.get(did) and pick(did) == nil)
-    local candidate = A.store
-    assert(select(2, candidate.observeWho(did, 3, name, 1500, "SHAMAN", 44)) == "stale_identity", "the store refuses a deleted record")
-    assert(not A.observeWho(gone, "SHAMAN", 44, 1500, function() return true end), "a stale subject writes nothing")
-    assert(select(2, A.store.observeWho(fid, 3, "Someone Else", 1500, "SHAMAN", 44)) ~= nil, "another name is refused")
+    local stale = pick(did)
+    assert(A.save(stale, "blacklist", name, "", nil, {"other"}, true))
+    A.refresh()
+    local current = pick(did)
+    local function with(key, value)
+        local copy = {}
+        for k, v in pairs(current) do copy[k] = v end
+        copy[key] = value
+        return copy
+    end
+    local function noted() return A.store.get(did).whoSeen end
+    local yes, no = function() return true end, function() return false end
+    assert(not A.observeWho(stale, "SHAMAN", 44, 1700, yes) and not noted(), "a Friend snapshot of a moved record")
+    assert(not A.observeWho(with("fullName", "Another Name"), "SHAMAN", 44, 1700, yes) and not noted(), "another name")
+    assert(not A.observeWho(with("guid", "G-X"), "SHAMAN", 44, 1700, yes) and not noted(), "another guid")
+    assert(not A.observeWho(with("region", 1), "SHAMAN", 44, 1700, yes) and not noted(), "another region")
+    assert(not A.observeWho(current, "SHAMAN", 44, 1700, no) and not noted(), "a refusing validate")
+    assert(A.observeWho(current, "SHAMAN", 44, 1700, yes) and noted().class == "SHAMAN", "the matching snapshot writes")
 end
 
 -- Store rules: name fold, region, order of rows, partial rows.
 do
     local store = A.store
     local name = "Océane Valbrume"
-    config.time = 1600
+    config.time = 1800
     local oid = addFriend(name)
     assert(A.store.get(oid).whoSeen == nil)
     store = A.store
@@ -237,7 +274,7 @@ end
 
 -- Corrupt notes never reject the roster; an old save loads unchanged.
 do
-    config.time = 1700
+    config.time = 1900
     addFriend("Élodie Brumefeu")
     local db = A.store.export()
     local ids = {}

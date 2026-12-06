@@ -532,7 +532,7 @@ function AddressBook.open(input)
             record.favorite = nil
         end
         if membership ~= record.membership then
-            record.whisperMuted, record.whoSeen = nil, nil -- a Who note is check data: it does not outlive the list
+            record.whisperMuted = nil
             -- A returning Friend must not show online times from before it left.
             -- A lastKnown left with only its guid would be dropped on the next load, so drop it (and its index entry) now.
             local k = record.lastKnown

@@ -163,8 +163,9 @@ end
 -- Blacklist: the guild share reads only the saved class, so a Who class never reaches it.
 assert(A.save(S.selected, "blacklist", who, "", nil, {"other"}, true)); assert(A.store.get(wid).membership == "blacklist" and A.store.get(wid).lastKnown.class == nil)
 assert(A.move(select(wid)))
-assert(S.Refresh and select(wid).membership == "friend" and not select(wid).class,
-    "a Friend that left and came back shows no session data from before")
+-- The saved Who note is a fact of the character, so it survives the move like lastKnown; session reports do not.
+assert(S.Refresh and select(wid).membership == "friend" and select(wid).class == "SHAMAN" and select(wid).level == 42
+    and not select(wid).presenceReport, "a Friend that left and came back keeps its Who note but no session report")
 assert(A.store.observe(wid, 3, who, "G-3", "Chat", 1700, "MAGE", nil), "a Who class never blocks the Chat class fill")
 A.refresh(); assert(select(wid).class == "MAGE")
 
