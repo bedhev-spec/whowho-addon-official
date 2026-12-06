@@ -7,6 +7,14 @@ P.GroupModel=G
 -- A group you are still in is current: its end is now. Without a clock the saved end stands.
 function G.endOf(group,now) return group.open==true and now or group.endAt end
 
+-- Tab tooltips: one per time tab, and the third one while the clock is missing.
+G.tabHelp={
+    "You are in this group now, or it ended less than 1 hour ago.",
+    "The group ended at least 1 hour ago and less than 24 hours ago.",
+    "The group ended at least 24 hours ago.",
+}
+G.endedHelp="The current time is unavailable. This tab shows ended groups of unknown age."
+
 -- The members that can be shown: a name and a GUID.
 function G.membersOf(group)
     local list={}

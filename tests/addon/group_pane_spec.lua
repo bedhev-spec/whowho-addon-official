@@ -135,6 +135,31 @@ do
     check(last.label:GetText()=="Earlier","the clock brings the tab name back")
 end
 
+-- Each time tab explains which groups it lists; the third says so when the clock is missing; leaving hides it.
+do
+    local c=seeded(1280)
+    for _,example in ipairs({
+        {"Last hour","You are in this group now, or it ended less than 1 hour ago."},
+        {"Recent","The group ended at least 1 hour ago and less than 24 hours ago."},
+        {"Earlier","The group ended at least 24 hours ago."},
+    }) do
+        local tab=c.tab(example[1])
+        c.s:routePointer({tab},"OnEnter")
+        check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetOwner()==tab and c.e.GameTooltip:GetText()==example[2],
+            example[1].." hover explains its range")
+        c.s:fire(tab,"OnLeave")
+        check(not c.e.GameTooltip:IsShown(),example[1].." leave hides the tooltip")
+    end
+    local real=c.e.GetServerTime
+    c.e.GetServerTime=function() return nil end
+    c.pane:Refresh()
+    c.s:routePointer({c.tab("Ended")},"OnEnter")
+    check(c.e.GameTooltip:GetText()=="The current time is unavailable. This tab shows ended groups of unknown age.","without a clock the third tab says so")
+    c.e.GetServerTime=real
+    c.pane:Refresh()
+    check(not c.e.GameTooltip:IsShown(),"the clock coming back drops the stale help")
+end
+
 -- Saved players show a fixed-width chip instead of the add buttons.
 do
     local c=seeded(1280)

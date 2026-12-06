@@ -147,7 +147,14 @@ function P.CreateGroupPane(parent,blocked)
             current,selectedKey=index,nil
             pane:PaintPage()
         end,index==3 and L("Ended") or nil)
-        button.entries,button.page={},1
+        button.entries,button.page,button.help={},1,G.tabHelp[index]
+        if type(button.SetMouseMotionEnabled)=="function" and pcall(button.SetMouseMotionEnabled,button,true) then
+            button:HookScript("OnEnter",function(self)
+                if self:IsVisible() and not blocked() then P.ShowTooltip(self,L(self.help)) end
+            end)
+            button:HookScript("OnLeave",P.HideTooltip)
+            button:HookScript("OnHide",P.HideTooltip)
+        end
         tabs[index]=button
     end
 
@@ -351,6 +358,8 @@ function P.CreateGroupPane(parent,blocked)
         lastNow,stale=now,false
         if lastEnded~=(now==nil) then
             lastEnded=now==nil
+            P.HideTooltip(tabs[3])
+            tabs[3].help=lastEnded and G.endedHelp or G.tabHelp[3]
             tabs[3].label:SetText(L(lastEnded and "Ended" or M.tabLabels[3]))
         end
         reveal(tabs[current],revealKey or selectedKey or (anchor and anchor.key))
