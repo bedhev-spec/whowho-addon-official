@@ -533,8 +533,13 @@ for _,viewport in ipairs({1500,1150,940,500}) do
             check(select(3,search:GetPoint())==-80 and select(3,tab:GetPoint())==-118,
                 tag.." "..view.." search at 80 and tabs at 118: the list gained the switch row")
             local title=pane.title
-            check(24+title:GetWidth()+12<=x-switch:GetWidth(),
-                tag.." "..view.." the title stops 12 px before the switch, so they never overlap")
+            -- The shell caps the title at the room left of the switch: 24 in, 12 clear of the switch.
+            local room=math.max(1,x-switch:GetWidth()-12-24)
+            check(title:GetWidth()==room and 24+title:GetWidth()+12<=x-switch:GetWidth(),
+                tag.." "..view.." the title is capped 12 px before the switch, so they never overlap")
+            if french and viewport==500 then
+                check(room<title:GetUnboundedStringWidth(),tag.." "..view.." a narrow French title is wider than its room: it truncates")
+            end
         end
         check(x<=S.encounters:GetWidth()-24,tag.." the switch stays inside the pane")
     end
@@ -838,6 +843,36 @@ do
     check(n.slots()[1].entry.member~=nil,"page two starts on a member")
     n.button("Previous"):Click()
     check(n.band(1).band.topEdge:IsShown()==false,"back on page one the first band has no top line")
+end
+
+-- A page that starts on a band hides that band's top edge too: the list header draws the line on every page.
+do
+    local c=seeded(); shorter(c)
+    c.group{kind="party",place="Darkshore",ago=60,members={W.member("Ilvane Stormrider",40,"HUNTER"),W.member("Corvin Ashgrove",41,"MAGE")}}
+    c.p.Signals.emit("groupsChanged")
+    -- The refresh keeps the leading band in view, so the pane lands on page two, which starts on that band.
+    local first=c.slots()[1]
+    check(first.entry.member==nil and first.entry.group.place=="Westfall","page two starts on a band")
+    check(first.band.topEdge:IsShown()==false,"page two's first band has no top line either")
+    check(c.slots()[2].entry.member~=nil,"and its members follow")
+    c.button("Previous"):Click()
+    local words=c.words()
+    check(#words==3 and words[1]:find("Darkshore",1,true) and words[2]=="Ilvane Stormrider" and words[3]=="Corvin Ashgrove",
+        "page one holds the new band and its two members: "..table.concat(words," / "))
+    check(c.slots()[1].band.topEdge:IsShown()==false,"page one's first band has no top line")
+    c.button("Next"):Click()
+    check(c.slots()[1].entry.member==nil and c.slots()[1].band.topEdge:IsShown()==false,
+        "back on page two the band still has no top line")
+end
+
+-- The shipped pane height, without the shorter() shrink: the switch row's 32 px bought one more line.
+do
+    local wide=seeded(1280)
+    wide.tab("Recent"):Click()
+    wide.press(wide.band(1))
+    check(#wide.slots()==9,"a wide pane holds nine lines: the raid band and all eight members")
+    local narrow=seeded()
+    check(#narrow.slots()==4,"the 480 px pane holds four lines")
 end
 
 print(string.format("RESULT group-pane %d passed",T.count()))
