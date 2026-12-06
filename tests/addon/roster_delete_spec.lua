@@ -317,14 +317,16 @@ do
     fill()
     p.db.skipDeleteConfirmation=false
     local keep=S.rows[3].record
-    S.Select(keep)
+    S.Select(keep); S.compactDetail=true
     confirmDelete(S.rows[1])
     check(names()=="Bravo Stone,Charlie Stone,Delta Stone,Echo Stone","fixture: Alpha deleted")
     check(S.selectedId==keep.id and S.selected and S.selected.fullName=="Charlie Stone","deleting another row keeps the selection")
+    check(S.compactDetail==true,"deleting another row keeps the compact detail")
     for _,row in ipairs(S.rows) do
         if row.record and row.record.id==keep.id then confirmDelete(row); break end
     end
     check(names()=="Bravo Stone,Delta Stone,Echo Stone" and S.selected==nil and S.selectedId==nil,"deleting the selected row clears it")
+    check(S.compactDetail==false,"deleting the selected row leaves the compact detail")
 end
 
 -- With a revealed record outside the results: another delete keeps the reveal; deleting the revealed one clears the notice.
