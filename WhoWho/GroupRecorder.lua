@@ -2,6 +2,7 @@
 -- Reads nothing in battlegrounds, arenas or groups the instance queue assembled.
 -- A player is written only after 120 s in the home party, so short swap parties and passers-by leave no trace.
 -- One group is one lineup: a newcomer joins the open group, unless a member recorded in it has left; then a new group starts.
+-- A raid is one group per raid: its roster moves all night, so the swap rule applies to parties only.
 local P = WhowhoPreview
 local A = P.manual
 local read, member = A.nativeRead.read, A.nativeRead.member
@@ -19,7 +20,7 @@ local FIELDS = {class=true, level=true, faction=true}
 local revision = 0
 -- True while a read found members whose names are not loaded: UNIT_NAME_UPDATE then re-reads.
 local waiting = false
--- The open group: id, the member guids and instance ids already written, the (guid, instance) pairs credited.
+-- The open group: id, kind, the member guids and instance ids already written, the (guid, instance) pairs credited.
 -- A reload rebuilds it from the store.
 local session
 -- guid -> server time first seen in the home party, for players not yet recorded. Memory only, never saved.
@@ -27,7 +28,7 @@ local seen = {}
 -- The dwell timer armed (revision:due), so one pending member arms one timer.
 local armed
 -- Server time of the first read that held newcomers back for a name still loading; the wait ends HOLD seconds later,
--- whatever roster events come meanwhile. A read with nothing to hold clears it.
+-- whatever roster events come meanwhile. A read with nothing to hold clears it. Parties only: a raid never holds.
 local holdSince
 -- True while the one extra retry timer of a held read is armed.
 local pending = false
@@ -115,7 +116,11 @@ local function write(s, region, kind, members, unknown, retry, place, instance, 
     if session then known = session.members else group, known = savedOpen(s, region, now) end
     local ready, first, due = dwell(members, known, now)
     if #ready == 0 then holdSince = nil; return false, due end
-    if not session and group then session = {id=group.id, members=known, played={}, credited={}} end
+    if not session and group then session = {id=group.id, kind=group.kind, members=known, played={}, credited={}} end
+    -- No swap once the group has been a raid: a party turned raid keeps its group, and so does a raid shrunk to a party.
+    -- Known limit: the store keeps the kind it began with, so a party group turned raid and then reloaded may swap.
+    if session and kind == "raid" then session.kind = "raid" end
+    local raid = kind == "raid" or (session ~= nil and session.kind == "raid")
     -- Left: a recorded member missing from the read, with no unreadable slot left that could be them.
     local missing = 0
     for guid in pairs(known) do
@@ -124,7 +129,7 @@ local function write(s, region, kind, members, unknown, retry, place, instance, 
     local hold = false
     -- A newcomer at 120 s while a name still loads could be the replacement for the one who left: written now, it would
     -- sit in the old group's lineup. It waits for the retry or name event; only recorded members are written meanwhile.
-    if first and missing > 0 and missing <= unknown and missing > unknown - retry then
+    if not raid and first and missing > 0 and missing <= unknown and missing > unknown - retry then
         holdSince = math.min(holdSince or now, now)
         hold = now - holdSince < HOLD
     else
@@ -138,11 +143,11 @@ local function write(s, region, kind, members, unknown, retry, place, instance, 
         ready = kept
         if #ready == 0 then return false, due, true end
     end
-    if first and (not session or missing > unknown) then
+    if first and (not session or (not raid and missing > unknown)) then
         -- A new lineup: the group starts when its first newcomer arrived. Beginning it ends the old one at its last write.
         local id = s.beginGroup(region, {kind=kind, place=place}, first)
         if not id then return false, due end
-        session, changed = {id=id, members={}, played={}, credited={}}, true
+        session, changed = {id=id, kind=kind, members={}, played={}, credited={}}, true
     end
     local credited = false
     for _, one in ipairs(ready) do
