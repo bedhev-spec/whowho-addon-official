@@ -433,6 +433,19 @@ do
     q.GroupStore.active.noteMember(3,{guid="Oth",name="Fran Test"},100*DAY,"2026-12-01")
     check(q.GroupStore.active.clear(3)==true and rows.Bl==nil and rows.Oth==nil and rows.FriOld~=nil,"clear drops them too and keeps the Friend")
 
+    -- A Friend whose guid is known only through lastKnown (observed, never saved on the record).
+    local q4=login{time=100}
+    local seen=assert(q4.manual.store.add({region=3,fullName="Lena Seen",membership="friend",identityState="resolved",note="No note"},100))
+    assert(q4.manual.store.observe(seen.id,3,"Lena Seen","Seen","Target",101,"MAGE"))
+    local observed=deepCopy(q4.manual.store.export())
+    assert(q4.manual.store.get(seen.id).guid==nil)
+    group={version=1,regions={[3]={players={Seen={name="Lena Seen",lastAt=1,days=3},Gone={name="Gina Test",lastAt=1,days=9}},groups={}}}}
+    q,_,e=login{db=deepCopy(observed),group=group}
+    rows=e.WhowhoGroupDB.regions[3].players
+    check(rows.Seen~=nil and rows.Seen.days==3 and rows.Gone==nil,"open keeps a Friend known only by lastKnown guid")
+    q.GroupStore.active.noteMember(3,{guid="Str",name="Sam Test"},100*DAY,"2026-12-01")
+    check(q.GroupStore.active.clear(3)==true and rows.Seen~=nil and rows.Seen.days==3 and rows.Str==nil,"clear keeps it too")
+
     local bad={version=2,regions={[3]={players={Gone={name="Gina Test",lastAt=1}}}}}
     local before=deepCopy(bad)
     q,_,e=login{db=deepCopy(saved),group=bad}

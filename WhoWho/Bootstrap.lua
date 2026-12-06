@@ -183,15 +183,8 @@ function P.Init()
         WhowhoGroupDB=P.GroupStore.open(WhowhoGroupDB,{
             isFriend=function(region,guid,name)
                 if not A.store or not name then return true end
-                if guid then
-                    -- By guid like the rank UI: a rename keeps the Friend, a stranger with a Friend's name is not one.
-                    local found=false
-                    A.store.eachActive(region,function(r)
-                        if (r.guid or r.lastKnown and r.lastKnown.guid)==guid and r.membership=="friend" then found=true; return false end
-                    end)
-                    return found
-                end
-                local record=A.store.find(region,name)
+                -- By guid like the rank UI: a rename keeps the Friend, a stranger with a Friend's name is not one.
+                local record=A.store.findByGuid(region,guid)
                 return record~=nil and record.membership=="friend"
             end,
             now=function() return A.nativeRead.read(GetServerTime) end})
