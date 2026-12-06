@@ -27,6 +27,7 @@ local waiting = false
 -- and raidSince (when a party group was first read as a raid, in this stretch). A reload rebuilds it from the store.
 local session
 -- guid -> server time first seen in the home party, for players not yet recorded. Memory only, never saved.
+-- Kept through reads where the player's slot is unreadable; dropped when the player is gone from the roster.
 local seen = {}
 -- The dwell timer armed (revision:due), so one pending member arms one timer.
 local armed
@@ -88,13 +89,25 @@ local function savedOpen(s, region, now)
     return group, known
 end
 
+-- Forgets first-seen times of players absent from this read, unless unreadable slots could still hold them all:
+-- a name still loading must not restart the dwell. More absent players than unreadable slots means someone left.
+local function forget(here, unknown)
+    local gone = {}
+    for guid in pairs(seen) do
+        if not here[guid] then gone[#gone + 1] = guid end
+    end
+    if #gone <= unknown then return end
+    for _, guid in ipairs(gone) do seen[guid] = nil end
+end
+
 -- Splits members into those to write (recorded already, or 120 s in the party) and the rest.
--- Returns them, when the earliest newcomer among them arrived (nil: none), and when the next pending one is due.
-local function dwell(members, known, now)
-    local keep, ready, first, due = {}, {}, nil, nil
+-- Returns them, when the earliest newcomer among them arrived (nil: none), when the next pending one is due,
+-- and the guids read in this very read (seen also keeps unreadable ones).
+local function dwell(members, known, now, unknown)
+    local here, ready, first, due = {}, {}, nil, nil
     for _, one in ipairs(members) do
         local at = math.min(seen[one.guid] or now, now)
-        keep[one.guid] = at
+        seen[one.guid], here[one.guid] = at, true
         if known[one.guid] then
             ready[#ready + 1] = one
         elseif now - at >= MIN_DWELL then
@@ -104,8 +117,8 @@ local function dwell(members, known, now)
             due = at + MIN_DWELL
         end
     end
-    seen = keep
-    return ready, first, due
+    forget(here, unknown)
+    return ready, first, due, here
 end
 
 -- Writes one read batch; returns whether anything a screen shows changed, and when a pending member is due.
@@ -117,7 +130,7 @@ local function write(s, region, kind, members, unknown, retry, place, instance, 
     if session and s.openGroupId(region) ~= session.id then session = nil end
     local group, known
     if session then known = session.members else group, known = savedOpen(s, region, now) end
-    local ready, first, due = dwell(members, known, now)
+    local ready, first, due, here = dwell(members, known, now, unknown)
     if #ready == 0 then
         holdSince = nil
         if session then session.raidSince = nil end
@@ -145,7 +158,7 @@ local function write(s, region, kind, members, unknown, retry, place, instance, 
     -- Left: a recorded member missing from the read, with no unreadable slot left that could be them.
     local missing = 0
     for guid in pairs(known) do
-        if not seen[guid] then missing = missing + 1 end
+        if not here[guid] then missing = missing + 1 end
     end
     local hold = false
     -- A newcomer at 120 s while a name still loads could be the replacement for the one who left: written now, it would
@@ -223,7 +236,7 @@ local function batch(s, region)
         end
     end
     local unresolved = retry > 0
-    if #members == 0 then seen = {}; return false, unresolved end
+    if #members == 0 then forget({}, unknown); return false, unresolved end
     local inside = (kind == "party" or kind == "raid") and type(iname) == "string" and iname ~= ""
     local instance = inside and type(id) == "number" and {id=id, name=iname} or nil
     -- Read now, when members are first written (120 s after they arrived), not where the party formed.
