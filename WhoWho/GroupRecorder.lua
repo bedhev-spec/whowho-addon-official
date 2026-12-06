@@ -26,8 +26,8 @@ local session
 local seen = {}
 -- The dwell timer armed (revision:due), so one pending member arms one timer.
 local armed
--- Server time of the first read that held newcomers back for a name still loading; the wait ends HOLD seconds later.
--- A roster event starts a new wait.
+-- Server time of the first read that held newcomers back for a name still loading; the wait ends HOLD seconds later,
+-- whatever roster events come meanwhile. A read with nothing to hold clears it.
 local holdSince
 -- True while the one extra retry timer of a held read is armed.
 local pending = false
@@ -63,7 +63,7 @@ end
 -- Ends the open group. One left by an earlier login ended when it was last written, not now.
 local function finish(s, region, now)
     local id, at = session and session.id, now
-    session, seen = nil, {}
+    session, seen, holdSince = nil, {}, nil
     if not id then
         local group = openSaved(s, region)
         if group then
@@ -125,11 +125,12 @@ local function write(s, region, kind, members, unknown, retry, place, instance, 
     -- A newcomer at 120 s while a name still loads could be the replacement for the one who left: written now, it would
     -- sit in the old group's lineup. It waits for the retry or name event; only recorded members are written meanwhile.
     if first and missing > 0 and missing <= unknown and missing > unknown - retry then
-        holdSince = holdSince or now
+        holdSince = math.min(holdSince or now, now)
         hold = now - holdSince < HOLD
+    else
+        holdSince = nil
     end
     if hold then
-        first = nil
         local kept = {}
         for _, one in ipairs(ready) do
             if known[one.guid] then kept[#kept + 1] = one end
@@ -260,13 +261,13 @@ end
 
 -- Roster events restart one timer; the read runs when it fires.
 function recorder.schedule()
-    revision, holdSince, pending = revision + 1, nil, false
+    revision, pending = revision + 1, false
     if wanted() then later(RETRIES, revision) else seen = {} end
 end
 
 -- Reads now; combat end calls it for a read skipped in combat.
 function recorder.recheck()
-    revision, holdSince, pending = revision + 1, nil, false
+    revision, pending = revision + 1, false
     if wanted() then run(RETRIES, revision) else seen = {} end
 end
 

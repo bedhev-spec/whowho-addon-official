@@ -379,6 +379,50 @@ do
     local g=r.groups()
     check(#g==2 and g[1].startAt==back and g[2].id==id and g[2].open==nil and r.row(G1).days==1,"120 s later the swap is made, no second day point")
 end
+-- Roster events every 4 s with a slot that never reads: the newcomer still joins a few seconds after the wait began.
+do
+    local r,arrived=ready()
+    local joined
+    for _=1,12 do
+        wait(r,4); r.fire()
+        if not joined and #r.groups()[1].members==3 then joined=r.config.time end
+    end
+    check(joined and joined<=arrived+120+8,"roster events do not restart the wait for a slot that never reads")
+end
+do
+    local r,arrived=ready()
+    local joined
+    for _=1,12 do
+        wait(r,4); r.s:event("PLAYER_REGEN_ENABLED")
+        if not joined and #r.groups()[1].members==3 then joined=r.config.time end
+    end
+    check(joined and joined<=arrived+120+8,"combat-end reads do not restart the wait either")
+end
+
+-- After a wait ends, a later newcomer with the slot still unread is held back again.
+do
+    local r,arrived=ready()
+    r.advance(arrived+135)
+    check(#r.groups()[1].members==3,"the first newcomer joined once the wait ended")
+    r.advance(arrived+200)
+    roster(r,{R.member(1),R.member(3),R.member(4,{name="Unknown"}),R.member(5)})
+    local later=r.config.time
+    r.advance(later+121)
+    check(#r.groups()[1].members==3,"a later newcomer is held back, the old wait does not count")
+    r.advance(later+135)
+    check(#r.groups()[1].members==4,"the later newcomer joins when its own wait ends")
+end
+
+-- A clock set back during the wait does not make it longer.
+do
+    local r,arrived=ready()
+    r.advance(arrived+121)
+    check(#r.groups()[1].members==2,"the newcomer is held back")
+    r.config.time=r.config.time-100
+    r.fire()
+    r.advance(r.config.time+130)
+    check(#r.groups()[1].members==3,"a clock set back does not extend the wait")
+end
 -- /reload with names not loaded: the newcomer who stays 120 s joins the saved group once the wait for the names ends.
 do
     local first=formed()
@@ -386,7 +430,9 @@ do
     local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
     r.config.time=first.config.time+20
     r.party({R.member(1,{name="Unknown"}),R.member(2,{name="Unknown"}),R.member(3)})
-    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,130)
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,122)
+    check(#r.groups()[1].members==2,"the newcomer is held back while the names load")
+    wait(r,8)
     local g=r.groups()
     check(#g==1 and g[1].id==id and g[1].open==true and #g[1].members==3,"the saved group resumes and the newcomer joins it")
 end
