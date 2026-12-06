@@ -216,8 +216,8 @@ do
     c.press(c.slot(M))
     facts=c.facts()
     check(facts[1]==M and facts[2]=="Priest  ·  Level 60  ·  Alliance" and facts[3]=="Grouped in: Westfall · 12 min ago"
-        and facts[4]=="Group: Party · 4 players" and facts[5]=="Played in: Deadmines",
-        "the detail reads the player's facts: "..table.concat(facts," | "))
+        and facts[4]=="Played in: Deadmines" and not c.has(facts,"Group: Party · 4 players"),
+        "the detail reads the player's facts, with no Group line: "..table.concat(facts," | "))
     check(c.slot(M).selected and c.slot(M).leadingEdge:IsShown() and not c.slot("Brakk Ironjaw").selected,"the selected row is marked")
     local detail=c.detail()
     local buttons={}
@@ -232,7 +232,7 @@ do
     c.tab("Earlier"):Click()
     c.press(c.slot("Rosalind Pike"))
     facts=c.facts()
-    check(facts[2]=="Shaman  ·  Level 45  ·  Alliance" and facts[5]=="Played in: Uldaman" and facts[6]=="Played in: Zul'Farrak",
+    check(facts[2]=="Shaman  ·  Level 45  ·  Alliance" and facts[4]=="Played in: Uldaman" and facts[5]=="Played in: Zul'Farrak",
         "several instances list newest first: "..table.concat(facts," | "))
     -- A member whose player row is gone still shows from the group entry.
     c.store.player=function() return nil end

@@ -306,7 +306,6 @@ function P.CreateGroupPane(parent,blocked)
         if faction then parts[#parts+1]=L(faction) end
         local lines={
             L("Grouped in: %s · %s",text(member.joinedIn) or text(group.place) or L("Unknown"),relativeTime(endOf(group,lastNow),lastNow)),
-            L("Group: %s · %s",kindName(group),playersText(line.count)),
         }
         local names=playedNames(group)
         for i=#names,1,-1 do lines[#lines+1]=L("Played in: %s",names[i]) end

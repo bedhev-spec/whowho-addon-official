@@ -507,7 +507,6 @@ WhowhoPreview.localeFr = {
     ["Grouped in %s"] = "Groupé à %s",
     ["joined in %s"] = "a rejoint à %s",
     ["Grouped in: %s · %s"] = "Groupé à : %s · %s",
-    ["Group: %s · %s"] = "Groupe : %s · %s",
     ["Played in: %s"] = "Joué à : %s",
     ["Level %d"] = "Niveau %d",
     ["Add to Blacklist"] = "Ajouter à la liste noire",

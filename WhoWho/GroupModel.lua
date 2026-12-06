@@ -43,7 +43,7 @@ function G.build(groups,now,query,folded)
             list[#list+1]={key="g"..group.id,group=group,count=#members,open=open}
             if open then
                 for _,m in ipairs(members) do
-                    list[#list+1]={key="m"..group.id..":"..m.guid,group=group,member=m,count=#members}
+                    list[#list+1]={key="m"..group.id..":"..m.guid,group=group,member=m}
                 end
             end
         end

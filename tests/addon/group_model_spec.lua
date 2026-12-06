@@ -51,12 +51,12 @@ do
     check(keys(lists[1])=="g1 m1:Player-1-1" and keys(lists[3])=="g2 m2:Player-1-2","an open group lists as current, the same end closed does not")
 end
 
--- Line shape: a band then its members, each knowing its group and the member count.
+-- Line shape: a band then its members; a band knows its member count, a member its group.
 do
     local g=group(7,10,"party",{member("Anna Vale",1),member("Bram Oakes",2)})
     local list=G.build({g},NOW,"",{})[1]
     check(#list==3 and list[1].key=="g7" and list[1].group==g and list[1].count==2 and list[1].open==true and list[1].member==nil,"the band line")
-    check(list[2].key=="m7:Player-1-1" and list[2].member==g.members[1] and list[2].group==g and list[2].count==2,"the first member line")
+    check(list[2].key=="m7:Player-1-1" and list[2].member==g.members[1] and list[2].group==g,"the first member line")
     check(list[3].key=="m7:Player-1-2" and list[3].member==g.members[2],"the second member line")
 end
 
