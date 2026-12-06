@@ -1,6 +1,6 @@
 -- Group recorder: writes who the player groups with, and where, into GroupStore.
 -- Reads nothing in battlegrounds, arenas or groups the instance queue assembled.
--- A player is written only after 120 s in the home party, so short swap parties and passers-by leave no trace.
+-- A player is written only after the Groups setting's stay (2, 5 or 10 min) in the home party, so short swap parties and passers-by leave no trace.
 -- One group is one lineup: a newcomer joins the open group, unless a member recorded in it has left; then a new group starts.
 -- A raid is one group per raid: its roster moves all night, so the swap rule applies to parties only.
 -- A party that has been a raid for 120 s becomes a raid group: the kind is saved, so a /reload keeps it.
@@ -14,7 +14,8 @@ A.groupRecorder = recorder
 local RETRIES, DELAY = 3, 2
 local HOLD = RETRIES * DELAY
 -- Seconds a player must stay in the party before being recorded: layer-swap parties and one-mob groups are short.
-local MIN_DWELL = 120
+-- Read live from the setting at each check, never cached.
+local function minDwell() return P.SavedSettings.groupDwell(P.db and P.db.groupDwell) end
 -- Seconds a party must stay a raid before its group is a raid: a mistaken party-raid-party switch marks nothing.
 local RAID_DWELL = 120
 -- An open group from an earlier login is picked up again only within this many seconds of its last write.
@@ -100,21 +101,22 @@ local function forget(here, people)
     for _, guid in ipairs(gone) do seen[guid] = nil end
 end
 
--- Splits members into those to write (recorded already, or 120 s in the party) and the rest.
+-- Splits members into those to write (recorded already, or the set stay in the party) and the rest.
 -- Returns them, when the earliest newcomer among them arrived (nil: none), when the next pending one is due,
 -- and the guids read in this very read (seen also keeps unreadable ones).
 local function dwell(members, known, now, people)
     local here, ready, first, due = {}, {}, nil, nil
+    local need = minDwell()
     for _, one in ipairs(members) do
         local at = math.min(seen[one.guid] or now, now)
         seen[one.guid], here[one.guid] = at, true
         if known[one.guid] then
             ready[#ready + 1] = one
-        elseif now - at >= MIN_DWELL then
+        elseif now - at >= need then
             ready[#ready + 1] = one
             if not first or at < first then first = at end
-        elseif not due or at + MIN_DWELL < due then
-            due = at + MIN_DWELL
+        elseif not due or at + need < due then
+            due = at + need
         end
     end
     forget(here, people)
@@ -162,7 +164,7 @@ local function write(s, region, kind, members, unknown, retry, people, place, in
         if not here[guid] then missing = missing + 1 end
     end
     local hold = false
-    -- A newcomer at 120 s while a name still loads could be the replacement for the one who left: written now, it would
+    -- A newcomer at the set stay while a name still loads could be the replacement for the one who left: written now, it would
     -- sit in the old group's lineup. It waits for the retry or name event; only recorded members are written meanwhile.
     if not raid and first and missing > 0 and missing <= unknown and missing > unknown - retry then
         holdSince = math.min(holdSince or now, now)
@@ -241,7 +243,7 @@ local function batch(s, region)
     if #members == 0 then forget({}, people); return false, unresolved end
     local inside = (kind == "party" or kind == "raid") and type(iname) == "string" and iname ~= ""
     local instance = inside and type(id) == "number" and {id=id, name=iname} or nil
-    -- Read now, when members are first written (120 s after they arrived), not where the party formed.
+    -- Read now, when members are first written (after the stay), not where the party formed.
     local place = inside and iname or reader.zone()
     if not place then return false, true end
     -- Each write would trim: the trim runs once, after the batch.
@@ -298,6 +300,14 @@ local function wanted()
     local prefix, count = reader.groupRoster()
     if prefix == nil or s == nil or region == nil or not A.store then return false end
     return (count > 0 and reader.homeGroup() == true) or session ~= nil or s.openGroupId(region) ~= nil
+end
+
+-- Saves the stay setting (a choice of SavedSettings) and re-reads: a due time armed under the old value is retired.
+function recorder.setDwell(value)
+    if not P.db or P.SavedSettings.groupDwell(value) ~= value then return false end
+    P.db.groupDwell = value
+    recorder.schedule()
+    return true
 end
 
 -- Roster events restart one timer; the read runs when it fires.

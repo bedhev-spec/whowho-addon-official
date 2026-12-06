@@ -54,6 +54,8 @@ The screenshots show the English interface, with made-up names.
 
 ![Encounter history with last-seen times, zones, counts, and factions, and a player's last three encounters](.github/readme/encounters.png)
 
+Switch to **Group** to see the players you group with. WhoWho records a player once they have stayed 5 minutes in your group, so a layer change or a group formed for a single monster leaves no trace. Under **Settings → General → Groups**, **Record a player after** lets you choose 2, 5 or 10 minutes. Battlegrounds are never recorded.
+
 ### Achievements
 
 ![Achievements page with earned and locked achievements by group](.github/readme/achievements.png)

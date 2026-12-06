@@ -34,11 +34,11 @@ end
 -- Every key the module owns, with the value an empty save gives it.
 local owned={scale=1,minimapAngle=225,lastVersion="v1",skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,
     muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,muteBlacklistGuild=false,
-    tooltipMembership=true,saveReminder=true}
+    tooltipMembership=true,saveReminder=true,groupDwell=300}
 check(same(restore({}),owned),"an empty save gives "..show(owned))
 check(same(restore({},0.75,"0.9.1"),{scale=0.75,minimapAngle=225,lastVersion="0.9.1",skipDeleteConfirmation=false,
     guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,
-    muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true}),"scale and version are taken as given")
+    muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,groupDwell=300}),"scale and version are taken as given")
 check(restore({scale=3}).scale==1,"the old scale is ignored: the caller computes it")
 
 -- Keys other modules restore, and unknown keys, are never copied.
@@ -153,7 +153,7 @@ local q=expect(nil,{scale=1,minimapAngle=225,lastVersion=p.version,skipDeleteCon
     guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,
     muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,newLookNoticeSeen=true,automaticTarget=true,
     automaticMouseover=true,relogRefresh=true,interfaceColor="default",bannerOpacity=72,alertSoundVolume=100,
-    alertSoundEnabled=true,achievementSoundVolume=100,achievementSoundEnabled=true},"fresh install")
+    alertSoundEnabled=true,achievementSoundVolume=100,achievementSoundEnabled=true,groupDwell=300},"fresh install")
 check(type(q.version)=="string" and q.db.lastVersion==q.version,"a fresh install records the running version")
 check(q.manual.automaticTargetEnabled() and q.manual.automaticMouseoverEnabled() and q.manual.relogRefreshEnabled(),
     "a fresh install turns the automatic checks and the relog refresh on")
@@ -170,7 +170,7 @@ q=expect(saved,{scale=0.9,minimapAngle=100,position={point="TOP",relativePoint="
     guildBlacklistDefaultWithNote=true,muteBlacklistWhispers=true,muteBlacklistPartyRaid=true,muteBlacklistCityTrade=true,
     muteBlacklistGuild=true,tooltipMembership=false,saveReminder=false,newLookNoticeSeen=true,bannerOpacity=70,
     bannerPosition={x=3,y=4},interfaceColor="graphite",alertSoundVolume=40,alertSoundEnabled=false,achievementSoundVolume=20,
-    achievementSoundEnabled=true,refreshReadyAt=250},"full valid save")
+    achievementSoundEnabled=true,refreshReadyAt=250,groupDwell=300},"full valid save")
 check(q.db.position==saved.position,"a valid saved position stays the same table")
 check(not q.manual.automaticTargetEnabled() and q.manual.automaticMouseoverEnabled() and not q.manual.relogRefreshEnabled(),
     "saved false switches keep the automatic target and the relog refresh off")
@@ -182,14 +182,22 @@ expect(junk,{scale=1,minimapAngle=225,lastVersion=p.version,skipDeleteConfirmati
     muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,muteBlacklistGuild=false,
     tooltipMembership=true,saveReminder=true,automaticTarget=true,automaticMouseover=true,relogRefresh=true,
     interfaceColor="default",bannerOpacity=72,alertSoundVolume=0,alertSoundEnabled=false,achievementSoundVolume=0,
-    achievementSoundEnabled=false},"every key of the wrong type")
+    achievementSoundEnabled=false,groupDwell=300},"every key of the wrong type")
 
 -- A legacy save with only the first keys: the rest take their defaults. The notice stays unseen for an older save.
 expect({scale=0.9,minimapAngle=300,language="enUS"},{scale=0.9,minimapAngle=300,lastVersion=p.version,
     skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,
     muteBlacklistCityTrade=false,muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,automaticTarget=true,
     automaticMouseover=true,relogRefresh=true,interfaceColor="default",bannerOpacity=72,alertSoundVolume=100,
-    alertSoundEnabled=true,achievementSoundVolume=100,achievementSoundEnabled=true},"legacy save")
+    alertSoundEnabled=true,achievementSoundVolume=100,achievementSoundEnabled=true,groupDwell=300},"legacy save")
+
+-- groupDwell: the three choices survive a boot; anything else, including a near miss, falls back to 300.
+for _,seconds in ipairs({120,300,600}) do
+    check(boot({groupDwell=seconds}).db.groupDwell==seconds,"a saved groupDwell of "..seconds.." is kept through boot")
+end
+for _,bad in ipairs({0,60,121,299,601,1200,-120,120.5,nan,math.huge,"300","120",true,false,{}}) do
+    check(boot({groupDwell=bad}).db.groupDwell==300,"a saved groupDwell of "..show(bad).." falls back to 300")
+end
 
 -- Scale is clamped by the client limits before it is saved; a position that fails is dropped through boot too.
 local low,high=q.ScaleLimits()

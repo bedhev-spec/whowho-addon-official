@@ -22,6 +22,7 @@ function R.copy(v)
 end
 
 -- opts.group: a saved WhowhoGroupDB (a reload keeps the old one).
+-- opts.dwell: the stay setting; 120 by default, the older specs' 2 min. false keeps the saved-settings default (300).
 function R.boot(opts)
     opts=opts or {}
     -- 120 s early: a first settle lands on 1000 with its members just recorded.
@@ -60,6 +61,7 @@ function R.boot(opts)
     e.C_Timer={After=function(delay,fn) timers[#timers+1]={fn=fn,delay=delay,due=config.time+delay} end}
     if opts.group then e.WhowhoGroupDB=opts.group end
     s:event("ADDON_LOADED","WhoWho")
+    if opts.dwell~=false then p.db.groupDwell=opts.dwell or 120 end
 
     local r={p=p,s=s,e=e,w=w,config=config,timers=timers}
     function r.fire() s:event("GROUP_ROSTER_UPDATE") end

@@ -17,13 +17,15 @@ local slotHeight,indent,edgePad,actionSize,actionGap,chipWidth=44,30,12,28,8,84
 local pagerHeight,footerGap=P.PagerHeight,8
 
 -- The Blacklist / Group switch in the Encounters title band; pick(view) is the shell's. Paint(view) marks the current one.
-function P.CreateViewSwitch(parent,pick)
+-- Settings reuses it with its own items ({key,caption} pairs; the first is painted until Paint is called).
+function P.CreateViewSwitch(parent,pick,items)
     local switch=CreateFrame("Frame",nil,parent)
     -- The flat skin's rounded 1 px ring; buttons sit 2 px inside so they never cover it.
     P.SetPaletteTint(P.Material(switch,"FlatFill",{5,5,5,5}),C.noteInset)
     P.SetPaletteTint(P.Material(switch,"FlatEdge",{5,5,5,5},"BORDER"),C.controlBorder)
     local buttons,x={},2
-    for _,item in ipairs({{"blacklist","Blacklist"},{"group","Group"}}) do
+    items=items or {{"blacklist","Blacklist"},{"group","Group"}}
+    for _,item in ipairs(items) do
         local view=item[1]
         local button=P.Button(switch,L(item[2]),1,LM.switchHeight-4,function(self)
             if self:IsVisible() then pick(view) end
@@ -43,7 +45,7 @@ function P.CreateViewSwitch(parent,pick)
             P.UpdateButton(button)
         end
     end
-    switch:Paint("blacklist")
+    switch:Paint(items[1][1])
     return switch
 end
 

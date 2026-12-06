@@ -289,6 +289,26 @@ local function toggleRow(arrange,parent,caption,description,unavailable,get,set,
     return {control=control,heading=heading,help=help}
 end
 
+-- A row like toggleRow with a segmented switch (P.CreateViewSwitch) in place of the box.
+-- choices: {key,caption} pairs; set(key) returns true once saved. Arrange it with arrangeToggle.
+local function choiceRow(parent,caption,description,choices,get,set)
+    local control=CreateFrame("Frame",nil,parent)
+    local edge=P.Paint(control,C.line)
+    local surface=control:CreateTexture(nil,"BACKGROUND",nil,1)
+    surface:SetPoint("TOPLEFT",edge,"TOPLEFT",1,-1)
+    surface:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
+    P.SetPaletteFill(surface,C.raised)
+    local row={control=control,heading=label(caption,"body",C.text,control),help=label(description,"small",C.muted,control)}
+    local switch
+    switch=P.CreateViewSwitch(control,function(key)
+        if set(key) then switch:Paint(get()) end
+    end,choices)
+    switch:Paint(get())
+    control.box=switch
+    row.switch,row.reserve=switch,switch:GetWidth()
+    return row
+end
+
 local function arrangeSlider(x,caption,control,percent,y,limit,maxWidth)
     local gap,percentWidth=8,40
     local sliderX=x+math.ceil(caption:GetUnboundedStringWidth())+gap
@@ -304,7 +324,7 @@ end
 
 local function arrangeToggle(x,content,row,y,layout)
     layout=layout or defaultRow
-    local textWidth=content-54
+    local textWidth=content-54-(row.reserve or 0)
     row.heading:SetWidth(textWidth); row.heading:SetWordWrap(true)
     row.help:SetWidth(textWidth); row.help:SetWordWrap(true)
     local headingHeight=math.ceil(row.heading:GetStringHeight())
@@ -392,5 +412,5 @@ end
 
 P.SettingsControls={scrollBar=scrollBar,sizeThumb=sizeThumb,syncBar=syncBar,position=position,contentTop=contentTop,scrollPage=scrollPage,arrangeScroll=arrangeScroll,
     swatchHitSize=swatchHitSize,swatchGap=swatchGap,interfaceSwatch=interfaceSwatch,label=label,slider=slider,
-    toggleRow=toggleRow,arrangeSlider=arrangeSlider,arrangeToggle=arrangeToggle,soundSlider=soundSlider,
+    toggleRow=toggleRow,choiceRow=choiceRow,arrangeSlider=arrangeSlider,arrangeToggle=arrangeToggle,soundSlider=soundSlider,
     testSoundButton=testSoundButton,report=report,sidePane=sidePane}
