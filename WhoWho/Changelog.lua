@@ -12,10 +12,10 @@ M.entries={
     {version="1.2.0",sections={
         {kind="new",
             en={
-                "Group browser listings with a blacklisted leader turn red, amber for a blacklisted member; hover them to see who and why.",
+                "Group browser listings with a blacklisted player get a red frame, and listings with one of your Friends get green corner brackets; hover them to see who, and why for the blacklisted.",
             },
             fr={
-                "Dans la recherche de groupe, les groupes dont le chef est sur liste noire passent en rouge, en ambre si seul un membre l’est ; survolez-les pour voir qui et pourquoi.",
+                "Dans la recherche de groupe, les groupes avec un joueur de la liste noire reçoivent un cadre rouge, et ceux avec un de vos amis des coins verts ; survolez-les pour voir qui, et pourquoi pour la liste noire.",
             }},
     }},
     {version="1.1.1",sections={
