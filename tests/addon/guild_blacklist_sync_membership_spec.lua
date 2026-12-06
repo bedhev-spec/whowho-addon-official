@@ -884,5 +884,38 @@ for _, read in ipairs({"context","list","requestSync"}) do
     check(a.g.context()~=nil and (b:advance(1) or heard==1),read..": no repeat once seen")
 end
 
+-- A write path reading the change first also tells listeners, once, on the next frame.
+for _, write in ipairs({"add","remove","share"}) do
+    local b=bus()
+    local a=b:client("Write First")
+    b:advance(5)
+    local scope=a.g.context()
+    local heard=0
+    a.p.Signals.on("guildChanged",function() heard=heard+1 end)
+    a.guild=202
+    if write=="add" then a.g.add("Some One",{"spam"},nil,scope)
+    elseif write=="remove" then a.g.remove("Some One",scope)
+    else a.g.share({name="Some One",reasonIds={"spam"}},scope,true) end
+    check(heard==0,write..": no notify inside the write call")
+    b:advance(0.1)
+    check(heard==1,write..": the change reaches listeners once on the next frame")
+end
+
+-- Two changes on one client are each heard (a stuck pending flag would drop the second); a same-frame pair is heard once.
+do
+    local b=bus()
+    local a=b:client("Two Changes")
+    b:advance(5)
+    local heard=0
+    a.p.Signals.on("guildChanged",function() heard=heard+1 end)
+    a.guild=202; a.g.context(); b:advance(0.1)
+    a.guild=303; a.g.context(); b:advance(0.1)
+    check(heard==2,"two changes, one per frame, are heard twice")
+    a.guild=404; a.g.context()
+    a.guild=505; a.g.list()
+    b:advance(0.1)
+    check(heard==3,"two changes in one frame are heard once")
+end
+
 check(H.forbiddenCalls==0,"the fake bus never invokes real native actions")
 print(string.format("RESULT guild-blacklist-sync membership %d passed",T.count()))

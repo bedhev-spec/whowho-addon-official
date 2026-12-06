@@ -464,7 +464,8 @@ end
 local notifyPending
 local function notifyNext(changed)
     if not changed or notifyPending then return end
-    notifyPending=later(0,function() notifyPending=nil; notify() end) or nil
+    notifyPending=true
+    if not later(0,function() notifyPending=nil; notify() end) then notifyPending=nil end
 end
 
 local function reread()
@@ -557,13 +558,19 @@ function currentState(allowReadOnly)
     return (allowReadOnly or currentStatus == "ready") and current or nil, currentStatus, changed
 end
 
+-- For readers not followed by their own notify(): a change they see first still reaches listeners.
+local function observe(allowReadOnly)
+    local current, currentStatus, changed=currentState(allowReadOnly)
+    notifyNext(changed)
+    return current, currentStatus, changed
+end
+
 local function ownsReady(current, token)
     return current == state and status == "ready" and current.token == token
 end
 
 function G.context()
-    local current, currentStatus, changed=currentState(true)
-    notifyNext(changed)
+    local current, currentStatus=observe(true)
     -- The third result identifies visible rows across pauses. Only the first can authorize writes.
     return current and current.token, currentStatus, current and current.readToken
 end
@@ -578,8 +585,7 @@ function G.peerCount(expectedScope)
 end
 
 function G.list()
-    local current, _, changed=currentState(true)
-    notifyNext(changed)
+    local current=observe(true)
     local rows={}
     if current then
         for _, entry in pairs(current.data.rows) do
@@ -739,12 +745,12 @@ end
 
 function G.share(record, expectedScope, consent)
     local approvedReasons, approvedNote=approvedDetails(consent)
-    local current=currentState()
+    local current=observe()
     if not current or not readable(expectedScope) or expectedScope ~= current.token then return "unavailable" end
     if not plain(record) or not A.store then return "invalid_record" end
     local id, store=member(record,"id"), A.store
     local first, last=revisionWindow()
-    if not first or currentState() ~= current or current.token ~= expectedScope or A.store ~= store then return "unavailable" end
+    if not first or observe() ~= current or current.token ~= expectedScope or A.store ~= store then return "unavailable" end
     local saved=store.get(id)
     if not saved or saved.membership ~= "blacklist" or saved.identityState ~= "resolved" or saved.region ~= current.region
         or saved.membership ~= member(record,"membership") or saved.identityState ~= member(record,"identityState")
@@ -763,11 +769,11 @@ function G.add(name, reasonIds, note, expectedScope, ownsSave)
     if not validReasons(reasonIds) then return "invalid_reasons" end
     local reasons=D.mergeReasons(nil,reasonIds)
     if not readable(note) or note ~= nil and note ~= "" and not D.validNote(note) then return "invalid_note" end
-    local current=currentState()
+    local current=observe()
     if not current or not readable(expectedScope) or expectedScope ~= current.token then return "unavailable" end
     local playerName=A.currentCharacterName()
     local first, last=revisionWindow()
-    if not playerName or not first or currentState() ~= current or not ownsReady(current,expectedScope) then return "unavailable" end
+    if not playerName or not first or observe() ~= current or not ownsReady(current,expectedScope) then return "unavailable" end
     if N.Key(name) == N.Key(playerName) then return "self" end
     -- All native policy/scope reads must finish before the first durable row or queue change.
     if ownsSave and not ownsSave() or not ownsReady(current,expectedScope) then return "unavailable" end
@@ -777,10 +783,10 @@ end
 
 function G.remove(name, expectedScope)
     if not readable(name) or not validName(name) then return "invalid_name" end
-    local current=currentState()
+    local current=observe()
     if not current or not readable(expectedScope) or expectedScope ~= current.token then return "unavailable" end
     local first, last=revisionWindow()
-    if not first or currentState() ~= current or not ownsReady(current,expectedScope) then return "unavailable" end
+    if not first or observe() ~= current or not ownsReady(current,expectedScope) then return "unavailable" end
     local identity=N.Key(name)
     local row=current.data.rows[identity]
     if not row then return "missing" end
@@ -932,7 +938,7 @@ local function flush(current)
     if not ownsReady(current,token) then return end
     local at=clock()
     local send=member(C_ChatInfo,"SendAddonMessage")
-    if not at or currentState() ~= current or not ownsReady(current,token) then return end
+    if not at or observe() ~= current or not ownsReady(current,token) then return end
     advanceSample(current,at)
     if not ownsReady(current,token) then return end
     if at < nextSend then schedule(current); return end
@@ -1112,8 +1118,7 @@ function schedule(current)
 end
 
 function G.requestSync()
-    local current, _, changed=currentState()
-    notifyNext(changed)
+    local current=observe()
     local token=current and current.token
     local at=current and clock()
     if not at or not ownsReady(current,token) then return false end
@@ -1130,7 +1135,7 @@ local function receiveAck(current, token, payload, sender)
     local sample=current.sample
     if not sample or not sample.responders or payload ~= sample.nonce then return end
     local at=clock()
-    if not at or at >= sample.settlesAt or currentState() ~= current or not ownsReady(current,token)
+    if not at or at >= sample.settlesAt or observe() ~= current or not ownsReady(current,token)
         or current.sample ~= sample or payload ~= sample.nonce or sample.overflow
         or not sample.responders or sample.responders[sender] then return end
     if sample.count >= MAX_RESPONDERS then
@@ -1156,7 +1161,7 @@ end
 local function receiveDetails(current, token, payload, sender)
     local at=clock()
     local _, last=revisionWindow()
-    if not at or not last or currentState() ~= current or not ownsReady(current,token) then return end
+    if not at or not last or observe() ~= current or not ownsReady(current,token) then return end
     local name, ids, note, rev=D.receive(current.detailPending,sender,payload,at,last,validName)
     if not name then return end
     local identity=N.Key(name)
@@ -1176,7 +1181,7 @@ end
 local function receiveRemovals(current, token, payload)
     local _, last=revisionWindow()
     local records=last and readRecords(payload,last)
-    if not records or currentState() ~= current or not ownsReady(current,token) then return end
+    if not records or observe() ~= current or not ownsReady(current,token) then return end
     local updated=false
     for identity, record in pairs(records) do
         for _, queue in ipairs({current.pushRemoved,current.snapshotRemoved}) do
@@ -1207,7 +1212,7 @@ local function receiveRequest(command, current, token, payload, sender)
     if #payload > 24 or not payload:match("^%d+%.%d+$") or payload == current.nonce then return end
     for _, nonce in ipairs(current.requests) do if nonce == payload then return end end
     local at=clock()
-    if not at or currentState() ~= current or not ownsReady(current,token) then return end
+    if not at or observe() ~= current or not ownsReady(current,token) then return end
     rememberRequest(current,payload)
     if command == "Q" and payload:sub(1,1) == "0" then
         queueAck(current,sender,payload,at)
@@ -1232,7 +1237,7 @@ end
 local function receiveEntries(current, token, payload)
     local _, last=revisionWindow()
     local entries=last and readEntries(payload,last)
-    if not entries or currentState() ~= current or not ownsReady(current,token) then return end
+    if not entries or observe() ~= current or not ownsReady(current,token) then return end
     local updated=false
     for identity, row in pairs(entries) do
         local snapshot, push=current.snapshot[identity],current.push[identity]
