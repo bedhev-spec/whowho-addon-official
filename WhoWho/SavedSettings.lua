@@ -32,6 +32,8 @@ function SavedSettings.restore(old,scale,version)
     end
     if type(old.automaticNameplates)=="boolean" then db.automaticNameplates=old.automaticNameplates end
     if old.newLookNoticeSeen==true then db.newLookNoticeSeen=true end
+    -- The newest change log version the update banner has shown.
+    if type(old.changelogSeen)=="string" then db.changelogSeen=old.changelogSeen end
     P.db=db
     return db
 end

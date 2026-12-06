@@ -206,6 +206,13 @@ function P.Init()
     -- Apart: a failing install must not skip listen, nor the reverse.
     step(function() P.AchievementBanner.install() end)
     step(function() P.SaveReminder.install() end)
+    -- A new change log version shows its banner once; a fresh install is marked seen without one.
+    step(function()
+        local entry=P.Changelog.entries[1]
+        local version=entry and entry.version
+        if type(version)~="string" or P.db.changelogSeen==version then return end
+        if existing then P.AchievementBanner.enqueueUpdate(version) else P.db.changelogSeen=version end
+    end)
     local listenOk,listenErr=pcall(function() P.AchievementBanner.listen(P.Achievements.listen) end)
     if not listenOk then pcall(function() P.Achievements.fail("listen",listenErr) end) end
 end

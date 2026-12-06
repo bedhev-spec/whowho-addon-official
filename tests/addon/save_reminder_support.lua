@@ -16,6 +16,8 @@ function T.login(o)
     -- config.time is the session clock (GetTime); specs move it to pass the back-off of a failing callback.
     local config={region=3,time=1000,db=o.db}
     local p,s,e=H.fresh(root,prefs,{484,800},config)
+    -- An older save that has already seen the newest change log: no update banner.
+    if prefs.changelogSeen==nil then prefs.changelogSeen=p.Changelog.entries[1].version end
     local rig={combat=o.combat==true,reloads=0,p=p,s=s,e=e,config=config}
     e.InCombatLockdown=function() return rig.combat end
     if o.reload~=false then e.ReloadUI=function() rig.reloads=rig.reloads+1 end end

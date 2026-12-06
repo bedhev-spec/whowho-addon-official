@@ -58,12 +58,14 @@ function P.CreateSettings(window,S)
         local page=CreateFrame("Frame",nil,pane)
         page:SetAllPoints(pane)
         pages[key]=page
-        S.settingsTabs[key]=P.TextTab(pane,L(caption),40,function()
-            if selected==key then return end
-            pane:CancelScale()
-            P.ClearTooltip()
-            selectPage(key)
-        end)
+        S.settingsTabs[key]=P.TextTab(pane,L(caption),40,function() pane:SelectTab(key) end)
+    end
+    -- Also the public way to open a tab (the update banner opens "changelog").
+    function pane:SelectTab(key)
+        if not pages[key] or selected==key then return end
+        pane:CancelScale()
+        P.ClearTooltip()
+        selectPage(key)
     end
     selectPage(selected)
 
