@@ -183,7 +183,9 @@ function P.Init()
         WhowhoGroupDB=P.GroupStore.open(WhowhoGroupDB,{
             isFriend=function(region,guid,name)
                 if not A.store or not name then return true end
-                local record=A.store.find(region,name,guid)
+                local record,issue=A.store.find(region,name,guid)
+                -- A renamed Friend: the guid is saved under another name, so keep the row.
+                if issue=="conflict" then return true end
                 return record~=nil and record.membership=="friend"
             end,
             now=function() return A.nativeRead.read(GetServerTime) end})

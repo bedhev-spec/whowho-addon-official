@@ -409,6 +409,17 @@ do
     login{db="not a book",group=group}
     check(group.regions[3].players.Gone~=nil,"without a readable address book nothing is trimmed")
 
+    -- A renamed Friend: the row carries the newest name, the address book the old one under the same guid.
+    local q2=login{time=100}
+    assert(q2.manual.store.add({region=3,fullName="Old Name",membership="friend",identityState="resolved",guid="Ren",note="No note"},100))
+    local renamed=deepCopy(q2.manual.store.export())
+    group={version=1,regions={[3]={players={Ren={name="New Name",lastAt=1,days=7,announced=2},Gone={name="Gina Test",lastAt=1,days=9}},groups={}}}}
+    q,_,e=login{db=deepCopy(renamed),group=group}
+    rows=e.WhowhoGroupDB.regions[3].players
+    check(rows.Ren~=nil and rows.Ren.days==7 and rows.Ren.announced==2 and rows.Gone==nil,"open keeps a renamed Friend's row and still drops a stranger")
+    q.GroupStore.active.noteMember(3,{guid="Str",name="Sam Test"},100*DAY,"2026-12-01")
+    check(q.GroupStore.active.clear(3)==true and rows.Ren~=nil and rows.Ren.days==7 and rows.Str==nil,"clear keeps a renamed Friend's row and drops a stranger")
+
     local bad={version=2,regions={[3]={players={Gone={name="Gina Test",lastAt=1}}}}}
     local before=deepCopy(bad)
     q,_,e=login{db=deepCopy(saved),group=bad}
