@@ -1,17 +1,17 @@
--- Group browser hover panel: a frame of ours under Blizzard's, one line per Blacklist match, hidden with Blizzard's.
--- Our frames and hook flags live in weak tables; nothing is written on a Blizzard frame.
+-- Group browser hover tooltip: our Blacklist lines sit inside Blizzard's own tooltip, in a child frame of it.
+-- The child hides with its parent; Blizzard sets the size from scratch on every show, so our extra height never piles up.
+-- Our frames live in a weak table; nothing is written on a Blizzard frame.
 local P = WhowhoPreview
 local A = P.manual
 local C = P.colors
 local Pn = {}
 P.LfgPanel = Pn
 
-local MAX_LINES, WIDTH_CAP, PAD = 5, 380, 8
+local MAX_LINES, WIDTH_CAP, SIDE, BOTTOM, GAP = 5, 380, 11, 10, 6
 local panels = setmetatable({}, {__mode = "k"})
-local hooked = setmetatable({}, {__mode = "k"})
 
-function Pn.hide(panel)
-    local own = panels[panel]
+function Pn.hide(tooltip)
+    local own = panels[tooltip]
     if own then own.frame:Hide() end
 end
 
@@ -19,10 +19,15 @@ function Pn.hideAll()
     for _, own in pairs(panels) do own.frame:Hide() end
 end
 
+local function colored(text)
+    local c = C.lfgBlacklist
+    return string.format("|cff%02x%02x%02x%s|r", math.floor(c[1] * 255 + .5), math.floor(c[2] * 255 + .5), math.floor(c[3] * 255 + .5), text)
+end
+
+-- "Name - first reason +N"; the name alone when the record has no reason.
 local function lineFor(match)
-    local line = P.L(match.leader and "Leader" or "Member") .. " · " .. match.name
-    local reasons = A.reasonText(match.reasonIds)
-    return reasons ~= "" and line .. ": " .. reasons or line
+    local reasons = A.reasonText(match.reasonIds, " ", 1)
+    return colored(reasons ~= "" and match.name .. " - " .. reasons or match.name)
 end
 
 -- The client skips SetText with unchanged text: clear first so a new width lays the lines out again.
@@ -31,29 +36,23 @@ local function setText(label, text)
     label:SetText(text)
 end
 
-local function build()
-    local frame = CreateFrame("Frame", nil, UIParent)
-    frame:SetFrameStrata("TOOLTIP")
-    frame:SetClampedToScreen(true)
-    local fill = frame:CreateTexture(nil, "BACKGROUND")
-    fill:SetAllPoints(frame)
-    P.SetPaletteFill(fill, C.panel)
+local function build(tooltip)
+    local frame = CreateFrame("Frame", nil, tooltip)
+    frame:SetAllPoints(tooltip)
     local label = P.Label(frame, "", "small", C.text)
-    label:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -PAD)
+    label:SetPoint("BOTTOMLEFT", tooltip, "BOTTOMLEFT", SIDE, BOTTOM)
     label:SetJustifyH("LEFT")
     return {frame = frame, label = label}
 end
 
--- matches: LfgMatch.find output, leaders first. None, or a panel we cannot hook: hidden.
-function Pn.show(panel, matches)
-    if #matches == 0 then Pn.hide(panel); return end
-    local own = panels[panel]
-    if not own then own = build(); panels[panel] = own end
-    -- Hook after a successful build: a throwing build must not be retried against a hooked panel.
-    if not hooked[panel] then
-        if not pcall(panel.HookScript, panel, "OnHide", Pn.hide) then return end
-        hooked[panel] = true
-    end
+-- matches: LfgMatch.find output. None, or a tooltip whose size is unreadable: our lines are hidden and its size is left alone.
+function Pn.show(tooltip, matches)
+    if #matches == 0 then Pn.hide(tooltip); return end
+    local read, member = A.nativeRead.read, A.nativeRead.member
+    local width, height = read(member(tooltip, "GetWidth"), tooltip), read(member(tooltip, "GetHeight"), tooltip)
+    if type(width) ~= "number" or type(height) ~= "number" then Pn.hide(tooltip); return end
+    local own = panels[tooltip]
+    if not own then own = build(tooltip); panels[tooltip] = own end
     local lines = {}
     for index = 1, math.min(#matches, MAX_LINES) do lines[index] = lineFor(matches[index]) end
     local extra = #matches - MAX_LINES
@@ -63,11 +62,10 @@ function Pn.show(panel, matches)
     local label = own.label
     label:SetWidth(0)
     setText(label, text)
-    local width = math.min(math.ceil(label:GetStringWidth()) + 2, WIDTH_CAP)
-    label:SetWidth(width)
+    local labelWidth = math.min(math.ceil(label:GetStringWidth()) + 2, WIDTH_CAP)
+    label:SetWidth(labelWidth)
     setText(label, text)
-    own.frame:SetSize(width + 2 * PAD, label:GetStringHeight() + 2 * PAD)
-    own.frame:ClearAllPoints()
-    own.frame:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -2)
+    tooltip:SetWidth(math.max(width, labelWidth + 2 * SIDE))
+    tooltip:SetHeight(height + label:GetStringHeight() + GAP)
     own.frame:Show()
 end

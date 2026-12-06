@@ -15,24 +15,19 @@ local function copy(ids)
     return out
 end
 
--- entries: {name=, leader=} in listing order. lookups: personal(name) and guild(name), each the reason ids of a saved
+-- entries: {name=} in listing order. lookups: personal(name) and guild(name), each the reason ids of a saved
 -- Blacklist player or nil; the name goes to them untouched, so folding is theirs. Personal wins, as in the sighting banner.
--- Returns {name=, source="personal"|"guild", leader=, reasonIds=}, leaders first.
+-- Returns {name=, source="personal"|"guild", reasonIds=} in listing order.
 function M.find(entries, lookups)
     lookups = lookups or {}
-    local matches, members = {}, {}
+    local matches = {}
     for _, entry in ipairs(entries or {}) do
         local name = entry.name
         if M.usable(name) then
             local source, ids = "personal", lookups.personal and lookups.personal(name)
             if not ids then source, ids = "guild", lookups.guild and lookups.guild(name) end
-            if ids then
-                local found = {name = name, source = source, leader = entry.leader == true, reasonIds = copy(ids)}
-                local list = found.leader and matches or members
-                list[#list + 1] = found
-            end
+            if ids then matches[#matches + 1] = {name = name, source = source, reasonIds = copy(ids)} end
         end
     end
-    for _, found in ipairs(members) do matches[#matches + 1] = found end
     return matches
 end

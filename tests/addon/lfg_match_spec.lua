@@ -25,12 +25,12 @@ check(lookups.guild~=nil,"setup: the Guild Blacklist is ready")
 local function ids(list) return table.concat(list,",") end
 local function namesOf(result)
     local out={}
-    for _,entry in ipairs(result.names) do out[#out+1]=entry.name..(entry.leader and "*" or "") end
+    for _,entry in ipairs(result.names) do out[#out+1]=entry.name end
     return table.concat(out,",")
 end
 local function found(list)
     local out={}
-    for _,m in ipairs(list) do out[#out+1]=m.name.."/"..m.source..(m.leader and "/leader" or "") end
+    for _,m in ipairs(list) do out[#out+1]=m.name.."/"..m.source end
     return table.concat(out,",")
 end
 local function matches(id)
@@ -40,10 +40,11 @@ end
 
 -- Read: leader first, no duplicate when the leader is also listed as a member.
 L.listing(s,1,"Veyra Ashfall",{"Doran Vale","Veyra Ashfall","Mira Stone"})
-check(namesOf(read.listing(1))=="Veyra Ashfall*,Doran Vale,Mira Stone","the leader comes first and once, members follow")
--- A leader known only from a member entry is still marked.
+check(namesOf(read.listing(1))=="Veyra Ashfall,Doran Vale,Mira Stone","the leader comes first and once, members follow")
+-- No leader name: the members alone.
 L.listing(s,2,nil,{"Doran Vale",{name="Veyra Ashfall",isLeader=true}})
-check(namesOf(read.listing(2))=="Doran Vale,Veyra Ashfall*","a member flagged as leader is marked when leaderName is absent")
+check(namesOf(read.listing(2))=="Doran Vale,Veyra Ashfall","a listing without a leader name reads its members")
+check(read.listing(2).names[2].leader==nil,"a name carries no leader flag")
 
 -- Read: unusable names are skipped, the rest of the listing is kept.
 L.listing(s,3,"Veyra",{"Veyra","Doran Vale","Solo","|cffff0000Bad Name|r","Two  Spaces",42,"Mira Stone"})
@@ -88,19 +89,19 @@ do
     read.listing(9)
     check(s.lfgPlayerReads==40,"an absurd member count is still capped")
     s.listings[9].info.numMembers=-3
-    check(namesOf(read.listing(9))==list[1].name.."*","a negative member count reads the leader only")
+    check(namesOf(read.listing(9))==list[1].name,"a negative member count reads the leader only")
 end
 
--- Match: leader, member, both, none.
+-- Match: leader, member, both, none; no difference between leader and member.
 L.listing(s,10,"Veyra Ashfall",{"Veyra Ashfall","Clean One","Clean Two"})
-check(found(matches(10))=="Veyra Ashfall/personal/leader","a Personal Blacklist leader is a leader match")
+check(found(matches(10))=="Veyra Ashfall/personal","a Personal Blacklist leader matches")
 L.listing(s,11,"Clean One",{"Clean One","Doran Vale","Clean Two"})
-check(found(matches(11))=="Doran Vale/personal","a Personal Blacklist member is a member match")
+check(found(matches(11))=="Doran Vale/personal","a Personal Blacklist member matches the same way")
 L.listing(s,12,"Veyra Ashfall",{"Doran Vale","Veyra Ashfall"})
-check(found(matches(12))=="Veyra Ashfall/personal/leader,Doran Vale/personal","leader and member both match, leader first")
+check(found(matches(12))=="Veyra Ashfall/personal,Doran Vale/personal","leader and member both match, in listing order")
 L.listing(s,13,"Clean One",{"Clean One","Clean Two","Mira Stone"})
 check(found(match.find({{name="Doran Vale"},{name="Veyra Ashfall",leader=true},{name="Guild Person"}},lookups))
-    =="Veyra Ashfall/personal/leader,Doran Vale/personal,Guild Person/personal","leaders come first whatever the input order")
+    =="Doran Vale/personal,Veyra Ashfall/personal,Guild Person/personal","matches keep the input order, a leader flag changes nothing")
 check(#matches(13)==0,"a clean listing, with a Friend in it, has no match")
 check(#match.find(nil,lookups)==0 and #match.find({},lookups)==0,"no names, no match")
 check(#match.find({{name="Veyra Ashfall"}},nil)==0,"no lookups, no match")
@@ -116,7 +117,7 @@ end
 -- Match: Personal vs Guild source and reason ids.
 L.listing(s,14,"Guild Person",{"Guild Person","Ünal Çelik","Doran Vale"})
 local list=matches(14)
-check(found(list)=="Guild Person/personal/leader,Ünal Çelik/guild,Doran Vale/personal","each match names its source")
+check(found(list)=="Guild Person/personal,Ünal Çelik/guild,Doran Vale/personal","each match names its source")
 check(ids(list[1].reasonIds)==ids(c.a.store.find(3,"Guild Person").reasonIds) and ids(list[1].reasonIds)=="fraud",
     "a name on both lists is a Personal match with the Personal reasons")
 check(ids(list[2].reasonIds)=="other","a Guild match carries the Guild reason ids")
@@ -133,9 +134,9 @@ end
 -- A Friend named on the Guild Blacklist still matches there, as in the sighting banner.
 assert(c.a.store.add({region=3,fullName="Ünal Çelik",identityState="resolved",membership="friend",note=""},100))
 c.a.refresh()
-check(found(matches(14))=="Guild Person/personal/leader,Ünal Çelik/guild,Doran Vale/personal","a Friend on the Guild Blacklist still matches as Guild")
+check(found(matches(14))=="Guild Person/personal,Ünal Çelik/guild,Doran Vale/personal","a Friend on the Guild Blacklist still matches as Guild")
 -- No Guild lookup (not in a guild or unsettled) leaves the Personal matches.
-check(found(match.find(read.listing(14).names,{personal=lookups.personal}))=="Guild Person/personal/leader,Doran Vale/personal","without a Guild lookup only Personal names match")
+check(found(match.find(read.listing(14).names,{personal=lookups.personal}))=="Guild Person/personal,Doran Vale/personal","without a Guild lookup only Personal names match")
 
 -- Agreement with every existing lookup of the same field: the same names, in the same spelling variants.
 local variants={"Élodie Brûlé","ÉLODIE BRÛLÉ","élodie brûlé","Elodie Brule","Élodie  Brûlé","Élodie","Veyra Ashfall","VEYRA ASHFALL","veyra ashfall","Veyra Ashfal"}
@@ -209,9 +210,9 @@ do
     check(read.listing(20)==nil,"a secret info table reads nothing")
     L.listing(s,21,"Veyra Ashfall",{"Doran Vale","Mira Stone"})
     secretTable=s.listings[21].players[1]
-    check(namesOf(read.listing(21))=="Veyra Ashfall*,Mira Stone","a secret player table is skipped, the others are kept")
+    check(namesOf(read.listing(21))=="Veyra Ashfall,Mira Stone","a secret player table is skipped, the others are kept")
     secretTable=nil
-    check(namesOf(read.listing(21))=="Veyra Ashfall*,Doran Vale,Mira Stone","the same listing reads whole once nothing is secret")
+    check(namesOf(read.listing(21))=="Veyra Ashfall,Doran Vale,Mira Stone","the same listing reads whole once nothing is secret")
     e.issecrettable=function() return false end
 end
 
@@ -223,7 +224,7 @@ do
         if calls==1 then c.a.store.find(3,"Doran Vale") end
         return lookups.personal(name)
     end})
-    check(found(result)=="Veyra Ashfall/personal/leader,Doran Vale/personal","a lookup that reads the store mid-way is fine")
+    check(found(result)=="Veyra Ashfall/personal,Doran Vale/personal","a lookup that reads the store mid-way is fine")
 end
 
 print("RESULT lfg-match simulated "..T.count().." passed")

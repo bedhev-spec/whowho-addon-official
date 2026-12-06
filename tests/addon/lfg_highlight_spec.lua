@@ -1,4 +1,4 @@
--- Group browser highlight: overlays on listings that hold a Blacklist player, install and repaint. Simulated client; no taint proof.
+-- Group browser highlight: a red frame on listings that hold a Blacklist player, install and repaint. Simulated client; no taint proof.
 local root=arg[1] or "."
 local T=dofile(root.."/tests/addon/guild_sync_support.lua")(root)
 local L=dofile(root.."/tests/addon/lfg_support.lua")()
@@ -26,20 +26,23 @@ local function fakes(e,withUpdate)
     return w
 end
 
-local function shade(p,row)
-    local overlay
-    for _,child in ipairs(row.children) do if child.kind=="Texture" then overlay=child end end
-    if not overlay or not overlay.shown then return "none" end
-    local c=p.colors
-    for name,color in pairs({red=c.danger,amber=c.warning}) do
-        if overlay.color[1]==color[1] and overlay.color[2]==color[2] and overlay.color[3]==color[3] then return name end
-    end
-    return "other"
-end
 local function textures(row)
-    local n=0
-    for _,child in ipairs(row.children) do if child.kind=="Texture" then n=n+1 end end
-    return n
+    local list={}
+    for _,child in ipairs(row.children) do if child.kind=="Texture" then list[#list+1]=child end end
+    return list
+end
+-- "none": every edge hidden or no edge yet; "red": four edges shown in the opaque Blacklist red; else "other".
+local function shade(p,row)
+    local list=textures(row)
+    local shown=0
+    for _,edge in ipairs(list) do if edge.shown then shown=shown+1 end end
+    if shown==0 then return "none" end
+    local c=p.colors.lfgBlacklist
+    for _,edge in ipairs(list) do
+        local color=edge.color
+        if not (edge.shown and color and color[1]==c[1] and color[2]==c[2] and color[3]==c[3] and color[4]==1) then return "other" end
+    end
+    return #list==4 and "red" or "other"
 end
 local function keys(t)
     local list={}
@@ -64,8 +67,8 @@ do
     local lead,mem,clean=w.row(1),w.row(2),w.row(3)
     for _,row in ipairs({lead,mem,clean}) do e.LFGBrowseSearchEntry_Update(row) end
     check(shade(p,lead)=="red","a blacklisted leader paints the row red")
-    check(shade(p,mem)=="amber","a blacklisted member only paints it amber")
-    check(shade(p,clean)=="none" and textures(clean)==0,"a Friend and an unknown name paint nothing")
+    check(shade(p,mem)=="red","a blacklisted member paints it the same red")
+    check(shade(p,clean)=="none" and #textures(clean)==0,"a Friend and an unknown name paint nothing")
     -- Installing again, and the browser's addon loading afterwards, hook nothing more.
     p.LfgHighlight.install(); p.LfgHighlight.install()
     s:event("ADDON_LOADED",BROWSER); s:event("ADDON_LOADED",BROWSER)
@@ -78,7 +81,7 @@ do
     e.LFGBrowseSearchEntry_Update(lead)
     check(reads==1 and finds==1,"a paint reads the listing once and matches once")
     p.LfgRead.listing,p.LfgMatch.find=read,find
-    check(textures(lead)==1,"the overlay is created once per row")
+    check(#textures(lead)==4,"the four edges are created once per row")
 end
 
 -- Loads later, with guild lookups. The waiter hooks once when Blizzard's addon loads.
@@ -116,11 +119,33 @@ do
     check(shade(p,row)=="none","a recycled row loses its overlay when the new listing has no match")
     row.resultID=1
     e.LFGBrowseSearchEntry_Update(row)
-    check(shade(p,row)=="red" and textures(row)==1,"a recycled row paints its new listing, on the same overlay")
+    check(shade(p,row)=="red" and #textures(row)==4,"a recycled row paints its new listing, on the same four edges")
     check(keys(row)==before,"still no field written on the row after recycling")
-    local overlay
-    for _,child in ipairs(row.children) do if child.kind=="Texture" then overlay=child end end
-    check(overlay.allPoints==row and overlay.layer=="BACKGROUND","the overlay covers the row, on the background layer")
+    -- No ResultBG: the row is the anchor. Each edge spans two corners, 2 px thick, on the overlay layer.
+    local top,bottom,left,right=table.unpack(textures(row))
+    local function anchored(edge,anchor,a,b)
+        local first,second=edge.points[1],edge.points[2]
+        return edge.layer=="OVERLAY" and #edge.points==2
+            and first[1]==a[1] and first[2]==anchor and first[3]==a[2] and first[4]==a[3] and first[5]==a[4]
+            and second[1]==b[1] and second[2]==anchor and second[3]==b[2] and second[4]==b[3] and second[5]==b[4]
+    end
+    check(anchored(top,row,{"TOPLEFT","TOPLEFT",0,0},{"BOTTOMRIGHT","TOPRIGHT",0,-2}),"the top edge is 2 px, on the overlay layer, anchored to the row")
+    check(anchored(bottom,row,{"TOPLEFT","BOTTOMLEFT",0,2},{"BOTTOMRIGHT","BOTTOMRIGHT",0,0}),"the bottom edge is 2 px")
+    check(anchored(left,row,{"TOPLEFT","TOPLEFT",0,0},{"BOTTOMRIGHT","BOTTOMLEFT",2,0}),"the left edge is 2 px")
+    check(anchored(right,row,{"TOPLEFT","TOPRIGHT",-2,0},{"BOTTOMRIGHT","BOTTOMRIGHT",0,0}),"the right edge is 2 px")
+    check(top.color[4]==1,"the frame is opaque and has no fill")
+    -- A readable ResultBG is the anchor; a hidden one falls back to the row.
+    local barRow=w.row(1)
+    barRow.ResultBG=e.CreateFrame("Frame")
+    e.LFGBrowseSearchEntry_Update(barRow)
+    local bar=table.unpack(textures(barRow))
+    check(bar.points[1][2]==barRow.ResultBG and bar.points[2][2]==barRow.ResultBG,"the frame hugs the row's ResultBG bar")
+    local hiddenRow=w.row(1)
+    hiddenRow.ResultBG=s.secret
+    e.LFGBrowseSearchEntry_Update(hiddenRow)
+    check(shade(p,hiddenRow)=="red" and textures(hiddenRow)[1].points[1][2]==hiddenRow,"a hidden ResultBG falls back to the row")
+    -- A second flagged row has its own four edges.
+    check(#textures(barRow)==4 and textures(barRow)[1]~=textures(row)[1],"every row owns its edges")
     -- A failing paint never reaches Blizzard's chain: reported, and the row is cleared.
     local reported={}
     s.errorHandler=function(err) reported[#reported+1]=err end

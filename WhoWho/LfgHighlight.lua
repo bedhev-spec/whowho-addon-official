@@ -1,5 +1,5 @@
--- Group browser highlight: a red (leader) or amber (member only) overlay on listings that hold a Blacklist player,
--- and the hover panel naming them. Post-hooks Blizzard's row update and hover panel; nothing is written on a Blizzard frame.
+-- Group browser highlight: a red frame on listings that hold a Blacklist player (leader or member),
+-- and the lines naming them in Blizzard's hover tooltip. Post-hooks Blizzard's row update and tooltip; no field is written on a Blizzard frame.
 local P = WhowhoPreview
 local A = P.manual
 local C = P.colors
@@ -9,7 +9,8 @@ P.LfgHighlight = H
 
 local BROWSER, UPDATE = "Blizzard_GroupFinder_VanillaStyle", "LFGBrowseSearchEntry_Update"
 local TOOLTIP = "LFGBrowseSearchEntryTooltip_UpdateAndShow"
-local overlays = setmetatable({}, {__mode = "k"})
+local EDGE = 2
+local frames = setmetatable({}, {__mode = "k"})
 -- nil before install, then "waiting" (browser not loaded), "on" or "off" (feature unavailable for the session).
 local state
 
@@ -29,7 +30,7 @@ function H.lookups(region)
     }
 end
 
--- Matches of one listing, leaders first; none with the setting off, or for a delisted, own or unreadable listing.
+-- Matches of one listing; none with the setting off, or for a delisted, own or unreadable listing.
 local function matches(id, lookups)
     if P.db and P.db.lfgHighlight == false then return {} end
     local listing = type(id) == "number" and P.LfgRead.listing(id)
@@ -37,28 +38,42 @@ local function matches(id, lookups)
     return P.LfgMatch.find(listing.names, lookups or H.lookups(A.region))
 end
 
--- Paints one browse row for its current listing; no match, delisted, own or unreadable listings hide the overlay.
-local function paint(row, lookups)
-    local found = matches(member(row, "resultID"), lookups)[1]
-    local overlay = overlays[row]
-    if not found then
-        if overlay then overlay:Hide() end
-        return
+-- Top, bottom, left and right edge: each spans two corners of the row's visible bar and is EDGE thick.
+local EDGES = {
+    {"TOPLEFT", "TOPLEFT", 0, 0, "BOTTOMRIGHT", "TOPRIGHT", 0, -EDGE},
+    {"TOPLEFT", "BOTTOMLEFT", 0, EDGE, "BOTTOMRIGHT", "BOTTOMRIGHT", 0, 0},
+    {"TOPLEFT", "TOPLEFT", 0, 0, "BOTTOMRIGHT", "BOTTOMLEFT", EDGE, 0},
+    {"TOPLEFT", "TOPRIGHT", -EDGE, 0, "BOTTOMRIGHT", "BOTTOMRIGHT", 0, 0},
+}
+
+-- Four edge textures on the row, anchored to its ResultBG bar (the row when it has none); overlay layer, above the bar.
+local function build(row)
+    local bg = member(row, "ResultBG")
+    local anchor = A.nativeRead.safeTable(bg) and bg or row
+    local c = C.lfgBlacklist
+    local edges = {}
+    for index, e in ipairs(EDGES) do
+        local edge = row:CreateTexture(nil, "OVERLAY", nil, 7)
+        edge:SetColorTexture(c[1], c[2], c[3], 1)
+        edge:SetPoint(e[1], anchor, e[2], e[3], e[4])
+        edge:SetPoint(e[5], anchor, e[6], e[7], e[8])
+        edges[index] = edge
     end
-    if not overlay then
-        overlay = row:CreateTexture(nil, "BACKGROUND", nil, 7)
-        overlay:SetAllPoints(row)
-        overlays[row] = overlay
-    end
-    local color = found.leader and C.danger or C.warning
-    overlay:SetColorTexture(color[1], color[2], color[3], found.leader and .6 or .4)
-    overlay:Show()
+    return edges
 end
 
-local function clear(row)
-    local overlay = overlays[row]
-    if overlay then overlay:Hide() end
+local function show(row, on)
+    local edges = frames[row]
+    if on and not edges then edges = build(row); frames[row] = edges end
+    if edges then for _, edge in ipairs(edges) do edge:SetShown(on) end end
 end
+
+-- Paints one browse row for its current listing; no match, delisted, own or unreadable listings hide the frame.
+local function paint(row, lookups)
+    show(row, matches(member(row, "resultID"), lookups)[1] ~= nil)
+end
+
+local function clear(row) show(row, false) end
 
 -- A post-hook runs inside Blizzard's chain: a failure is reported, never raised, and undo leaves nothing painted.
 local function shielded(work, undo)
@@ -72,14 +87,14 @@ local function shielded(work, undo)
     end
 end
 
--- Blizzard's hover panel is shown for a listing: ours follows, or hides.
-local function showPanel(panel, id)
-    if not A.nativeRead.safeTable(panel) then return end
+-- Blizzard's hover tooltip is shown for a listing: our lines follow, or hide.
+local function showPanel(tooltip, id)
+    if not A.nativeRead.safeTable(tooltip) then return end
     local list = A.nativeRead.readable(id) and matches(id) or {}
-    P.LfgPanel.show(panel, list)
+    P.LfgPanel.show(tooltip, list)
 end
 
--- The hover panel is optional: without Blizzard's function, or if its hook fails, only the panel is off.
+-- The tooltip lines are optional: without Blizzard's function, or if its hook fails, only they are off.
 local function hook()
     if type(hooksecurefunc) ~= "function" or type(LFGBrowseSearchEntry_Update) ~= "function" then state = "off"; return end
     state = pcall(hooksecurefunc, UPDATE, shielded(function(row) paint(row) end, clear)) and "on" or "off"
@@ -101,7 +116,7 @@ function H.install()
     frame:RegisterEvent("ADDON_LOADED")
 end
 
--- The setting changed: repaint the visible rows at once, and an off setting hides the hover panel.
+-- The setting changed: repaint the visible rows at once, and an off setting hides the tooltip lines.
 function H.refresh()
     if P.db and P.db.lfgHighlight == false then P.LfgPanel.hideAll() end
     H.repaint()
