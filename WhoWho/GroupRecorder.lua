@@ -1,5 +1,6 @@
 -- Group recorder: writes who the player groups with, and where, into GroupStore.
 -- Reads nothing in battlegrounds, arenas or groups the instance queue assembled.
+-- A player is written only after 120 s in the home party, so short swap parties and passers-by leave no trace.
 local P = WhowhoPreview
 local A = P.manual
 local read, member = A.nativeRead.read, A.nativeRead.member
@@ -8,6 +9,8 @@ local recorder = {}
 A.groupRecorder = recorder
 
 local RETRIES, DELAY = 3, 2
+-- Seconds a player must stay in the party before being recorded: layer-swap parties and one-mob groups are short.
+local MIN_DWELL = 120
 -- An open group from an earlier login is picked up again only within this many seconds of its last write.
 local RESUME_WINDOW = 3600
 local FIELDS = {class=true, level=true, faction=true}
@@ -17,6 +20,10 @@ local waiting = false
 -- The open group: id, the member guids and instance ids already written, the (guid, instance) pairs credited.
 -- A reload rebuilds it from the store.
 local session
+-- guid -> server time first seen in the home party, for players not yet recorded. Memory only, never saved.
+local seen = {}
+-- The dwell timer armed (revision:due), so one pending member arms one timer.
+local armed
 -- The latest day used: a clock set back must not earn another day point.
 local lastDay
 
@@ -49,7 +56,7 @@ end
 -- Ends the open group. One left by an earlier login ended when it was last written, not now.
 local function finish(s, region, now)
     local id, at = session and session.id, now
-    session = nil
+    session, seen = nil, {}
     if not id then
         local group = openSaved(s, region)
         if group then
@@ -60,35 +67,63 @@ local function finish(s, region, now)
     return id ~= nil and s.endGroup(region, id, at) == true
 end
 
--- The open group from a previous login, when it is recent and every member now in the group is recorded in it.
-local function resume(s, region, members, now)
-    local group = openSaved(s, region)
-    if not group or math.abs(now - group.endAt) > RESUME_WINDOW then return end
-    local known = {}
+-- The open group saved by a previous login, when recent, and the guids recorded in it.
+local function savedOpen(s, region, now)
+    local group, known = openSaved(s, region), {}
+    if not group or math.abs(now - group.endAt) > RESUME_WINDOW then return nil, known end
     for _, entry in ipairs(group.members) do
         if type(entry) == "table" and type(entry.guid) == "string" then known[entry.guid] = true end
     end
-    for _, one in ipairs(members) do
+    return group, known
+end
+
+-- Resumes that group when every member ready to be written is recorded in it.
+local function resume(group, known, ready)
+    if not group or #ready == 0 then return end
+    for _, one in ipairs(ready) do
         if not known[one.guid] then return end
     end
     return {id=group.id, members=known, played={}, credited={}}
 end
 
--- Writes one read batch; returns whether anything a screen shows changed.
+-- Splits members into those to write (recorded already, or 120 s in the party) and the rest.
+-- Returns them, the earliest first-seen of anyone, and when the next pending one is due.
+local function dwell(members, known, now)
+    local keep, ready, first, due = {}, {}, now, nil
+    for _, one in ipairs(members) do
+        local at = math.min(seen[one.guid] or now, now)
+        keep[one.guid] = at
+        if at < first then first = at end
+        if known[one.guid] or now - at >= MIN_DWELL then
+            ready[#ready + 1] = one
+        elseif not due or at + MIN_DWELL < due then
+            due = at + MIN_DWELL
+        end
+    end
+    seen = keep
+    return ready, first, due
+end
+
+-- Writes one read batch; returns whether anything a screen shows changed, and when a pending member is due.
 local function write(s, region, kind, members, place, instance, now, day)
     local changed = false
     -- A group the store no longer holds open (cleared, or closed elsewhere) is not written to.
     if session and s.openGroupId(region) ~= session.id then session = nil end
+    local group, known
+    if session then known = session.members else group, known = savedOpen(s, region, now) end
+    local ready, first, due = dwell(members, known, now)
+    if #ready == 0 then return false, due end
     if not session then
-        session = resume(s, region, members, now)
+        session = resume(group, known, ready)
         if not session then
-            local id = s.beginGroup(region, {kind=kind, place=place}, now)
-            if not id then return false end
+            -- The group starts when its earliest member arrived, though it is written only now.
+            local id = s.beginGroup(region, {kind=kind, place=place}, first)
+            if not id then return false, due end
             session, changed = {id=id, members={}, played={}, credited={}}, true
         end
     end
     local credited = false
-    for _, one in ipairs(members) do
+    for _, one in ipairs(ready) do
         local info = {guid=one.guid, name=one.name, kind=kind, role=reader.role(one.token)}
         local meta = reader.playerMetadata(one.token, nil, FIELDS)
         if meta then info.class, info.level, info.faction = meta.class, meta.level, meta.faction end
@@ -113,10 +148,10 @@ local function write(s, region, kind, members, place, instance, now, day)
     if credited and not session.played[instance.id] and s.groupPlayed(region, session.id, instance, now) then
         session.played[instance.id], changed = true, true
     end
-    return changed
+    return changed, due
 end
 
--- One read of the roster. Returns changed, unresolved (a member could not be read yet).
+-- One read of the roster. Returns changed, unresolved (a member could not be read yet), due (a member reaches the dwell), seconds to it.
 local function batch(s, region)
     local iname, kind, id = reader.instance()
     if barred(kind) then return end
@@ -136,27 +171,32 @@ local function batch(s, region)
             unresolved = true
         end
     end
-    if #members == 0 then return false, unresolved end
+    if #members == 0 then seen = {}; return false, unresolved end
     local inside = (kind == "party" or kind == "raid") and type(iname) == "string" and iname ~= ""
     local instance = inside and type(id) == "number" and {id=id, name=iname} or nil
     local place = inside and iname or reader.zone()
     if not place then return false, true end
     -- Each write would trim: the trim runs once, after the batch.
     s.batching = true
-    local ok, changed = pcall(write, s, region, prefix, members, place, instance, now, day)
+    local ok, changed, due = pcall(write, s, region, prefix, members, place, instance, now, day)
     s.batching = false
     s.trim(now)
     if not ok then error(changed, 0) end
-    return changed, unresolved
+    return changed, unresolved, due, due and math.max(due - now, 1)
 end
 
 local run
 local timed
 -- The timer callback is guarded like the events: a throw repeats every 2 s, so it backs off.
-local function later(left, mine)
+local function later(left, mine, delay, key)
     local after = member(C_Timer, "After")
     timed = timed or P.Signals.guard(function(l, m) run(l, m) end)
-    if type(after) == "function" then pcall(after, DELAY, function() timed(left, mine) end) end
+    if type(after) == "function" then
+        pcall(after, delay or DELAY, function()
+            if key and armed == key then armed = nil end
+            timed(left, mine)
+        end)
+    end
 end
 
 -- A newer event bumps revision, which retires the older timers and retries.
@@ -165,10 +205,15 @@ function run(left, mine)
     local s, region = store(), A.region
     -- Without the address book the store keeps every row (none is a Friend's), so nothing is written.
     if not A.store or not s or not region or not s.usable(region) then waiting = false; return end
-    local changed, unresolved = batch(s, region)
+    local changed, unresolved, due, wait = batch(s, region)
     waiting = unresolved == true
     if changed then P.Signals.emit("groupsChanged") end
     if unresolved and left > 0 then later(left - 1, mine) end
+    -- No roster event may come: a timer reads when the earliest pending member reaches the dwell.
+    if due and armed ~= mine .. ":" .. due then
+        armed = mine .. ":" .. due
+        later(0, mine, wait, armed)
+    end
 end
 
 -- False when a read could not write or close anything: solo with no open group, or a group that is not a home group.
@@ -182,13 +227,13 @@ end
 -- Roster events restart one timer; the read runs when it fires.
 function recorder.schedule()
     revision = revision + 1
-    if wanted() then later(RETRIES, revision) end
+    if wanted() then later(RETRIES, revision) else seen = {} end
 end
 
 -- Reads now; combat end calls it for a read skipped in combat.
 function recorder.recheck()
     revision = revision + 1
-    if wanted() then run(RETRIES, revision) end
+    if wanted() then run(RETRIES, revision) else seen = {} end
 end
 
 -- Leaving the home group ends the session at once; an instance group going away is only a roster change.
