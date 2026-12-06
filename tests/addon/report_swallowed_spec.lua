@@ -8,10 +8,11 @@ local function check(cond,msg)
 end
 
 -- Unit world with timers, one saved Friend and the error handler counted.
-local function world(prefs)
+local function world(prefs,withInvite)
     local w={clock=100,units={},timers={},reports={},armed=false,calls=0}
     local p,s,e=H.fresh(root,prefs or {automaticTarget=false,automaticMouseover=false},nil,{region=3,time=100})
     w.p,w.s,w.e=p,s,e
+    if withInvite then e.C_PartyInfo={InviteUnit=function() end,CanInvite=function() return true end} end
     e.C_Timer={NewTimer=function(_,fn) local t={fn=fn}; function t:Cancel() end; w.timers[#w.timers+1]=t; return t end}
     e.issecrettable=function() return false end
     e.InCombatLockdown=function() return false end
@@ -81,6 +82,30 @@ do
     for _=1,3600 do target(true,1) end
     check(#w.reports>=20 and #w.reports<=150,"target: an hour of throwing events reports "..#w.reports.." errors, bounded by the back-off")
     check(not w.raised,"target: nothing was raised to the loader")
+end
+
+-- With the invite feature on the target event, a throwing check must not skip the publish or the invite invalidation.
+do
+    local w=world(nil,true)
+    local A=w.p.manual
+    assert(A.setAutomaticTarget(true))
+    w.units.target={name="Ari North",guid="a"}
+    local calls=0
+    local real=A.automaticTargetEnabled
+    A.automaticTargetEnabled=function() calls=calls+1; if w.armed and calls%2==0 then error("settings down",0) end return real() end
+    local refreshes,invalidations=0,0
+    local realRefresh=w.p.Shell.RefreshFriends
+    w.p.Shell.RefreshFriends=function(...) refreshes=refreshes+1; return realRefresh(...) end
+    local realInvalidate=A.invite.invalidate
+    A.invite.invalidate=function(...) invalidations=invalidations+1; return realInvalidate(...) end
+    w.armed=true
+    local n=200
+    for _=1,n do calls=0; w.clock=w.clock+1; w.fire("PLAYER_TARGET_CHANGED") end
+    check(not w.raised,"invite target: nothing was raised to the loader")
+    check(refreshes==n,"invite target: every throwing event still refreshed the Friends ("..refreshes.."/"..n..")")
+    check(invalidations==n,"invite target: every throwing event still invalidated the invite ("..invalidations.."/"..n..")")
+    check(#w.reports>=3 and #w.reports<=60,"invite target: reports stay bounded ("..#w.reports..")")
+    check(A.targetCheck.busy==false,"invite target: the busy flag is released")
 end
 
 -- After a long quiet the first error is reported at once; inside the wait the next ones are not.
