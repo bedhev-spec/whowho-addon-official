@@ -16,6 +16,12 @@ local function equal(list,want)
     for i,text in ipairs(want) do if list[i]~=text then return false end end
     return true
 end
+-- The switch left the list room for one more slot: a 32 px shorter pane keeps the raid paging in these specs.
+local function shorter(c)
+    local pane=c.pane
+    pane:SetSize(pane:GetWidth(),pane:GetHeight()-32)
+    pane:Arrange(pane:GetWidth())
+end
 
 -- Lists: newest group first in each time tab, one band per group with its members under it; a raid starts folded.
 do
@@ -34,7 +40,7 @@ end
 
 -- Fold: a band click toggles its members; a raid opens on request and folds again; the page stays on the band.
 do
-    local c=seeded(1280)
+    local c=seeded(1280); shorter(c)
     c.tab("Recent"):Click()
     local raid=c.band(1)
     check(raid.entry.open==false and #c.slots()==3,"the raid band starts folded")
@@ -70,7 +76,7 @@ end
 
 -- Search: it matches member names, keeps only the bands with a match and opens them.
 do
-    local c=seeded(1280)
+    local c=seeded(1280); shorter(c)
     local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
     search:SetText("IRONJAW")
     check(equal(c.words(),{"Party · Deadmines · Grouped in Westfall | 12 min ago · 4 players",M,"Brakk Ironjaw","Sylra Duskwhisper","Tovin Marlowe"}),
@@ -94,7 +100,7 @@ end
 
 -- Paging: the narrow pane holds three lines; a band continues on the next page without its band row.
 do
-    local c=seeded()
+    local c=seeded(); shorter(c)
     check(c.pane:IsVisible() and #c.slots()==3,"the 480 px pane holds three lines")
     local label=assert(W.find(c.pane,function(f) return f.kind=="FontString" and f:IsVisible() and f:GetText()=="1 of 2" end))
     check(label,"two pages for five lines")
@@ -471,11 +477,9 @@ for _,french in ipairs({false,true}) do
     buttons[1]:Click()
     check(S.encountersView=="blacklist" and S.encounters:IsShown() and not S.groups:IsShown(),tag.." Blacklist brings the encounters back")
     check(S.footer:GetText()==manual,tag.." and the usual footer")
-    local x,y=select(4,switch:GetPoint()),select(5,switch:GetPoint())
     local searchY=-select(3,assert(W.find(S.encounters,function(f) return f.kind=="EditBox" end)):GetPoint())
     local groupSearchY=-select(3,assert(W.find(S.groups,function(f) return f.kind=="EditBox" end)):GetPoint())
-    check(x==24 and -y==76 and -y>=66 and -y+switch:GetHeight()<=searchY and searchY==groupSearchY,
-        tag.." the switch sits on its own row between the title band and the search of both panes")
+    check(searchY==80 and groupSearchY==80,tag.." the search of both panes sits 14 px under the band: the switch takes no row")
     check(switch:GetWidth()<=S.encounters:GetWidth()-48,tag.." the switch fits the narrow pane")
     buttons[1]:Click()
     S.scrim:Show()
@@ -497,6 +501,57 @@ for _,french in ipairs({false,true}) do
     S.footer:SetText("Saved")
     S.SetEncountersView("blacklist")
     check(S.footer:GetText()=="Saved",tag.." a notice outlives the switch")
+end
+
+-- The switch lives in the title band, right-aligned with the list, centred on the title: wide, intermediate and compact.
+for _,viewport in ipairs({1500,1150,940,500}) do
+    for _,french in ipairs({false,true}) do
+        local c=W.world()
+        if french then
+            c.e.GetLocale=function() return "frFR" end
+            c.p.InitLanguage()
+        end
+        c.e.UIParent:SetSize(viewport,800)
+        local S=c.p.Shell
+        c.p.Toggle()
+        S.Layout()
+        S.SetSection("encounters")
+        local switch=S.viewSwitch
+        local tag=(french and "FR " or "EN ")..S.layoutMode.." "..viewport
+        local point,relative,relativePoint,x,y=switch:GetPoint()
+        check(point=="TOPRIGHT" and relative==S.encounters and relativePoint=="TOPLEFT" and -y==20,
+            tag.." the switch hangs from its top right corner in the title band")
+        check(-y>=0 and -y+switch:GetHeight()<=66 and -y+switch:GetHeight()/2==33,
+            tag.." and sits inside the 66 px band, centred on the title row (15 to 51)")
+        for _,view in ipairs({"blacklist","group"}) do
+            S.SetEncountersView(view)
+            local pane=view=="group" and S.groups or S.encounters
+            local search=assert(W.find(pane,function(f) return f.kind=="EditBox" end))
+            local tab=assert(W.find(pane,function(f) return f.kind=="Button" and f.underline end))
+            check(x==select(2,search:GetPoint())+search:GetWidth() and select(2,search:GetPoint())==24,
+                tag.." "..view.." the switch right edge is the list right edge (the search box's)")
+            check(select(3,search:GetPoint())==-80 and select(3,tab:GetPoint())==-118,
+                tag.." "..view.." search at 80 and tabs at 118: the list gained the switch row")
+            local title=pane.title
+            check(24+title:GetWidth()+12<=x-switch:GetWidth(),
+                tag.." "..view.." the title stops 12 px before the switch, so they never overlap")
+        end
+        check(x<=S.encounters:GetWidth()-24,tag.." the switch stays inside the pane")
+    end
+end
+
+-- Other pages keep their headers and show no switch.
+do
+    local c=W.world()
+    local S=c.p.Shell
+    c.p.Toggle()
+    S.Layout()
+    for _,section in ipairs({"friend","blacklist","guildBlacklist","settings","achievements","encounters"}) do
+        S.SetSection(section)
+        check(S.viewSwitch:IsShown()==(section=="encounters"),section.." shows the switch only on Encounters")
+    end
+    check(S.settings.header:GetHeight()==66 and S.achievements.header:GetHeight()==66 and S.encounters.header:GetHeight()==66
+        and S.groups.header:GetHeight()==66,"the page headers keep their 66 px height")
 end
 
 -- A Blacklist banner always opens the encounter, whatever the page showed before.
@@ -677,7 +732,7 @@ do
     end
     check(c.tab("Last hour").selected,"the pane opens on the Last hour tab")
     search:SetText("IRONFORGE")
-    check(c.tab("Recent").selected and c.band(1).entry.group.kind=="raid" and c.band(1).entry.open and #c.slots()==8,
+    check(c.tab("Recent").selected and c.band(1).entry.group.kind=="raid" and c.band(1).entry.open and #c.slots()==9,
         "a place hit jumps to its tab and shows the whole group, case-folded")
     check(marked()==0,"a place hit marks no member")
     search:SetText("")

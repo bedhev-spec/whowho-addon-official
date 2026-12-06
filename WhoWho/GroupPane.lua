@@ -11,12 +11,12 @@ local relativeTime=M.relativeTime
 local G=P.GroupModel
 local endOf=G.endOf
 local inset,tabHeight,listGap=24,28,6
--- The same rhythm as the encounter pane, one switch row lower.
-local searchTop,tabTop=80+LM.switchRow,118+LM.switchRow
+-- The same rhythm as the encounter pane.
+local searchTop,tabTop=80,118
 local slotHeight,indent,edgePad,actionSize,actionGap,chipWidth=44,30,12,28,8,84
 local pagerHeight,footerGap=P.PagerHeight,8
 
--- The Blacklist / Group switch under the Encounters title; pick(view) is the shell's. Paint(view) marks the current one.
+-- The Blacklist / Group switch in the Encounters title band; pick(view) is the shell's. Paint(view) marks the current one.
 function P.CreateViewSwitch(parent,pick)
     local switch=CreateFrame("Frame",nil,parent)
     -- The flat skin's rounded 1 px ring; buttons sit 2 px inside so they never cover it.
@@ -78,6 +78,7 @@ function P.CreateGroupPane(parent,blocked)
     P.Paint(pane,C.panel)
     pane.header=P.PageHeader(pane,66)
     local title=label(pane,"Encounters","page")
+    pane.title=title
     title:SetPoint("TOPLEFT",inset,-15); title:SetHeight(36); title:SetJustifyV("MIDDLE")
     local search=P.SearchField(pane,"Search players",160)
     local empty=label(pane,"","body",C.muted)

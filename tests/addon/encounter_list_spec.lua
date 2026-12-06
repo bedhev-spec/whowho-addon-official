@@ -4,8 +4,6 @@ local S=dofile(root.."/tests/addon/encounter_support.lua")(root)
 local T,world=S.T,S.world
 local check=T.check
 local day=86400
--- The Blacklist / Group switch row pushes the search, tabs and list down by this much.
-local switchRow=32
 local CR=string.char(10)
 
 local function resize(c,available)
@@ -64,8 +62,8 @@ for _,french in ipairs({false,true}) do
     local tag=french and "FR" or "EN"
     check(search.icon and F.searchBox.icon and search.hint and F.searchBox.hint,tag.." both searches come from the shared helper")
     check(search:GetHeight()==F.searchBox:GetHeight() and search:GetHeight()==36,tag.." search height equals Friends (36)")
-    check(select(2,search:GetPoint())==select(2,F.searchBox:GetPoint()) and select(3,search:GetPoint())==select(3,F.searchBox:GetPoint())-switchRow,
-        tag.." search x equals the Friends search, y one switch row lower")
+    check(select(2,search:GetPoint())==select(2,F.searchBox:GetPoint()) and select(3,search:GetPoint())==select(3,F.searchBox:GetPoint()),
+        tag.." search x equals the Friends search, y the same")
     local pane=c.pane
     local rowsWidth=pane:GetWidth()-48-F.DetailWidth()
     check(search:GetWidth()==rowsWidth and F.searchBox:GetWidth()==F.list:GetWidth()-48 and rowsWidth==F.searchBox:GetWidth(),tag.." each search spans its list width inside the 24 px insets")
@@ -83,8 +81,8 @@ for _,french in ipairs({false,true}) do
     check(search.hint:IsShown(),tag.." the placeholder returns when empty and unfocused")
     local empty=assert(c.find(function(f) return f.kind=="FontString" and f:GetText()==c.p.L("No encounters in the last hour.") end))
     local friendEmpty=F.emptyLabel
-    -- Friends puts it 25 px under its list top (178); Encounters rows start at 178 too, one switch row lower.
-    check(select(2,empty:GetPoint())==select(2,friendEmpty:GetPoint()) and select(3,empty:GetPoint())==-(178+switchRow+25),
+    -- Friends puts it 25 px under its list top (178); Encounters rows start at 178 too.
+    check(select(2,empty:GetPoint())==select(2,friendEmpty:GetPoint()) and select(3,empty:GetPoint())==-(178+25),
         tag.." the empty text sits 40 px in and 25 px under the list top, as in Friends")
     check(empty.fontStyle and friendEmpty.fontStyle and empty.fontStyle[2]==friendEmpty.fontStyle[2],tag.." the empty text has the Friends body size")
     check(empty:GetWidth()==rowsWidth-32,tag.." the empty text wraps 40 px in from the list edges")
@@ -169,7 +167,7 @@ for _,french in ipairs({false,true}) do
     end
     check(french==(L("Character")=="Personnage"),"the language switch took effect")
     check(header.count.justifyH=="RIGHT","the Count header is right-aligned")
-    check(select(3,header:GetPoint())==-(150+switchRow),"the wide Encounters header sits 4 px under the tab row (tabs at 118 plus the switch row)")
+    check(select(3,header:GetPoint())==-(150),"the wide Encounters header sits 4 px under the tab row")
     check(select(3,c.button(L("Previous")):GetPoint())==16,"the wide pager sits 16 px above the bottom")
     local expected={"Just now","1 min ago","3 h ago","2 d ago"}
     if french then expected={"À l’instant","il y a 1 min","il y a 3 h","il y a 2 j"} end
@@ -223,7 +221,7 @@ do
     check(row.count:GetText()=="1 encounter" and row.count.justifyH=="RIGHT","the stacked count is right-aligned text")
     check(x(row.time)==22 and select(3,row.time:GetPoint())<select(3,row.name:GetPoint()),
         "the detail line sits under the name")
-    check(select(3,row:GetPoint())==-(148+switchRow),"the first stacked row sits 2 px under the tab row (tabs one switch row lower)")
+    check(select(3,row:GetPoint())==-(148),"the first stacked row sits 2 px under the tab row")
     resize(c,830)
     check(row.zone:IsShown() and row.faction:IsShown() and row.count:GetText()=="1","830 px is the first wide layout")
 end
@@ -336,22 +334,22 @@ do
     check(x(row.faction)+row.faction:GetWidth()==row:GetWidth()-12,"the last wide column ends 12 px inside the row")
     check(row.time:GetWidth()==96 and row.count:GetWidth()==44 and row.faction:GetWidth()==72,
         "Last seen is 96 px, Count 44 px and Faction 72 px")
-    check(select(3,row:GetPoint())==-(178+switchRow),"wide rows start 32 px under the tab rule, as Friends rows do (plus the switch row)")
+    check(select(3,row:GetPoint())==-(178),"wide rows start 32 px under the tab rule, as Friends rows do")
     local search=assert(c.find(function(f) return f.kind=="EditBox" end))
     check(search:GetWidth()==row:GetWidth(),"the search field spans the list width")
     local function card() return assert(c.find(function(f) return type(f.Display)=="function" end)) end
     local function geometry(tag,wide)
         local _,_,cardY=card():GetPoint()
         local cardBottom=-cardY+card():GetHeight()
-        check(select(3,search:GetPoint())==-(80+switchRow) and select(3,c.button("Last hour"):GetPoint())==-(118+switchRow),
-            tag.." search top 80 and tabs top 118, each plus the switch row")
+        check(select(3,search:GetPoint())==-(80) and select(3,c.button("Last hour"):GetPoint())==-(118),
+            tag.." search top 80 and tabs top 118")
         if wide then check(cardY==0 and card():GetHeight()==c.pane:GetHeight(),tag.." the docked detail takes the full pane height")
         else check(cardBottom+16==c.pane:GetHeight() and card():GetHeight()==222,tag.." the stacked card is 222 px high, 16 px above the pane bottom") end
     end
     -- The tab rule and the row rule under the column header share their left and right edges.
     local function rules(tag)
         local r=c.rows()[1]
-        local tabRule=assert(c.find(function(f) return f.kind=="Texture" and f:GetHeight()==1 and select(3,f:GetPoint())==-(146+switchRow) end))
+        local tabRule=assert(c.find(function(f) return f.kind=="Texture" and f:GetHeight()==1 and select(3,f:GetPoint())==-(146) end))
         local rowX=select(2,r:GetPoint())
         local left,right=select(2,tabRule:GetPoint()),select(2,tabRule:GetPoint())+tabRule:GetWidth()
         check(left==rowX+select(2,r.rule:GetPoint(1)) and right==rowX+r:GetWidth()+select(2,r.rule:GetPoint(2)),

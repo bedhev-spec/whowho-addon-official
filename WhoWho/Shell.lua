@@ -576,10 +576,21 @@ function S.Create()
     S.encounters=P.CreateEncounterPane(w,openEncounterBlacklist,rosterPointerBlocked)
     S.groups=P.CreateGroupPane(w,rosterPointerBlocked)
     do
+        -- The switch sits in the title band, right-aligned with the list; a title too long for the room left truncates.
+        local function placeSwitch()
+            local listWidth=S.encounters.listWidth
+            if not (S.viewSwitch and listWidth) then return end
+            local right=24+listWidth
+            S.viewSwitch:ClearAllPoints()
+            S.viewSwitch:SetPoint("TOPRIGHT",S.encounters,"TOPLEFT",right,-D.switchTop)
+            local room=math.max(1,right-S.viewSwitch:GetWidth()-12-24)
+            S.encounters.title:SetWidth(room); S.groups.title:SetWidth(room)
+        end
         -- Layout arranges the encounter pane only: the Group pane takes its box and width from it.
         local arrange=S.encounters.Arrange
         function S.encounters:Arrange(available)
             arrange(self,available)
+            placeSwitch()
             S.groups:ClearAllPoints(); S.groups:SetPoint("TOPLEFT",self,"TOPLEFT"); S.groups:SetSize(self:GetWidth(),self:GetHeight())
             -- A throwing Group pane must not skip the panes laid out after this one.
             local ok,err=pcall(S.groups.Arrange,S.groups,available)
@@ -588,7 +599,7 @@ function S.Create()
         S.viewSwitch=P.CreateViewSwitch(w,function(view)
             if not rosterPointerBlocked() then S.SetEncountersView(view) end
         end)
-        S.viewSwitch:SetPoint("TOPLEFT",S.encounters,"TOPLEFT",24,-D.switchTop)
+        placeSwitch()
         S.viewSwitch:Hide()
     end
     S.achievements=P.CreateAchievementPane(w)

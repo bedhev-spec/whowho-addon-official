@@ -305,8 +305,8 @@ do
     checkFits(1,nextPage)
     pane:SetSize(380,740)
     pane:Arrange(380)
-    -- The 32 px switch row above the search takes one row of 62 px from the stacked 740 px pane; the wide pane keeps its 7.
-    checkFits(4,nextPage)
+    -- The 740 px stacked pane fits five 62 px rows: the switch sits in the title band and takes no row.
+    checkFits(5,nextPage)
     pane:SetSize(1040,608)
     pane:Arrange(1040)
     checkFits(7,nextPage)
