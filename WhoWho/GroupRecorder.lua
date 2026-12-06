@@ -114,7 +114,7 @@ local function write(s, region, kind, members, unknown, retry, place, instance, 
     local group, known
     if session then known = session.members else group, known = savedOpen(s, region, now) end
     local ready, first, due = dwell(members, known, now)
-    if #ready == 0 then return false, due end
+    if #ready == 0 then holdSince = nil; return false, due end
     if not session and group then session = {id=group.id, members=known, played={}, credited={}} end
     -- Left: a recorded member missing from the read, with no unreadable slot left that could be them.
     local missing = 0
