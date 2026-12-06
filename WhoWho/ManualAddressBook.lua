@@ -66,6 +66,16 @@ local function refresh(at, metadataOnly)
                 item.blacklistGuid = record.lastKnown.guid
             end
         end
+        -- A Who class is no guid-verified evidence: it shows only where lastKnown has none.
+        local who = record.whoSeen
+        if who then
+            if record.membership == "friend" then
+                item.class, item.level = item.class or who.class, item.level or who.level
+                if item.class then item.evidenceName = item.fullName end
+            else
+                item.blacklistWhoClass = not item.blacklistSavedClass and who.class or nil
+            end
+        end
         if record.membership == "friend" then
             local seen = onlineSession[record.id]
             local saved = record.lastKnown and record.lastKnown.onlineAt
@@ -153,11 +163,13 @@ local function publish(candidate, metadataOnly)
     if A.friendGroup and not metadataOnly then pcall(A.friendGroup.recheck) end
     refresh(nil, metadataOnly)
 end
-local function publishObservation(record, validate, update, commitSession)
+-- opts: membership (default "friend") the record must still hold; metadataOnly publishes without bookChanged.
+local function publishObservation(record, validate, update, commitSession, opts)
     local original = A.store
+    local membership = opts and opts.membership or "friend"
     if not original or currentRegion() ~= A.region then return false end
     local current = original.get(record.id)
-    if not current or current.membership ~= "friend" or current.region ~= record.region
+    if not current or current.membership ~= membership or current.region ~= record.region
         or current.fullName ~= record.fullName or current.guid ~= record.guid then return false end
     local candidate = namespace.AddressBook.open(original.export())
     if not candidate then return false end
@@ -165,11 +177,11 @@ local function publishObservation(record, validate, update, commitSession)
     if not saved and issue ~= "unchanged" then return false end
     if currentRegion() ~= A.region or not validate() or A.store ~= original then return false end
     current = original.get(record.id)
-    if not current or current.membership ~= "friend"
+    if not current or current.membership ~= membership
         or current.region ~= record.region or current.fullName ~= record.fullName or current.guid ~= record.guid then return false end
     -- The view rebuild in publish can call native readers and reenter roster refresh.
     if commitSession then commitSession() end
-    if saved then publish(candidate) end
+    if saved then publish(candidate, opts and opts.metadataOnly) end
     return true, saved ~= nil
 end
 local function durableEvidence(evidence)
@@ -229,6 +241,12 @@ function A.observe(record, guid, source, at, class, level, validate, hint, commi
     return publishObservation(record, validate, function(candidate)
         return candidate.observe(record.id, record.region, record.fullName, guid, source, at, class, level, hint)
     end, commitSession)
+end
+-- Who rows carry no guid: keep their class and level on the record (Friend or Blacklist entry), under saved evidence.
+function A.observeWho(record, class, level, at, validate)
+    return publishObservation(record, validate, function(candidate)
+        return candidate.observeWho(record.id, record.region, record.fullName, at, class, level)
+    end, nil, {membership=record.membership, metadataOnly=true})
 end
 -- Logout: save the session's online times in one publish. Skipped when the region changed; each record must still match its id, name and guid.
 function A.flushOnline()

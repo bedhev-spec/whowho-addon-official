@@ -152,12 +152,19 @@ local function remember(row,class,faction,keepOld)
     if changed then revision=revision+1 end
 end
 
+-- The saved class: the guid-verified one first, else the one a Who gave.
+local function savedClass(saved)
+    local known=saved and saved.lastKnown
+    if known and known.class then return known.class.value end
+    return saved and saved.whoSeen and saved.whoSeen.class
+end
+
 -- Fills what the saved entry knows and the row still lacks.
 local function fill(row)
     if row.class and row.faction then return end
     local saved=savedForRow(row,true)
     local known=saved and saved.lastKnown
-    remember(row,known and known.class and known.class.value,known and known.faction and known.faction.value,true)
+    remember(row,savedClass(saved),known and known.faction and known.faction.value,true)
 end
 
 -- A stable local id per guild-listed player: region, folded name and GUID, from the guild range.
@@ -517,7 +524,8 @@ function E.knownFor(row)
     local saved,ok=savedForRow(row,true)
     if not ok then return end
     local known=saved and saved.lastKnown
-    local class=known and known.class or classOf(row) and {value=row.class}
+    local who=saved and saved.whoSeen and saved.whoSeen.class
+    local class=known and known.class or classOf(row) and {value=row.class} or who and {value=who}
     local faction=known and known.faction or factionOf(row) and {value=row.faction}
     if class or faction then return {class=class,faction=faction} end
 end

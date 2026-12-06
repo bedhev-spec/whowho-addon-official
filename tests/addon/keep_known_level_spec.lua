@@ -105,7 +105,7 @@ do -- /reload: the saved level comes back.
     assert(found and found.level == 41 and found.class == "SHAMAN", "the level survives a reload")
 end
 
--- A Friend with no guid cannot save the level; the session keeps it.
+-- A Friend with no guid saves no lastKnown; the Who note on the record keeps the level (who_saved_class_spec).
 config.time = 1100
 local plain = "Aël Brunefeuille"
 local pid = addFriend(plain)
@@ -139,7 +139,7 @@ A.targetCheck.check(record)
 assert(A.targetCheck.roster[gid] and A.targetCheck.roster[gid].level == 50,
     "a Guild report without presence or level keeps the earlier level")
 
--- Only the Who level is saved; the Who class stays in the session.
+-- Only the Who level is saved as lastKnown; the Who class is no guid-verified evidence.
 local who = "Ïsolde Brumevent"
 config.time = 1500
 local wid = addFriend(who)
@@ -148,7 +148,8 @@ config.time = 1600
 whoFinds(who)
 assert(S.selected.class == "SHAMAN" and S.selected.level == 41)
 assert(A.store.get(wid).lastKnown.level.value == 41 and A.store.get(wid).lastKnown.class == nil,
-    "a Who class is shown but never saved")
+    "a Who class is shown but never saved as lastKnown")
+assert(A.store.get(wid).whoSeen.class == "SHAMAN", "it is kept as a Who note instead")
 config.time = 1650
 whoFinds(who, 42, false)
 assert(S.selected.level == 42 and S.selected.class == "SHAMAN", "a later Who row without a class token keeps the session class")
