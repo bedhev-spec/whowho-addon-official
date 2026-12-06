@@ -41,6 +41,20 @@ for _,seconds in ipairs({120,300,600}) do
     check(r.row(G1)~=nil and r.row(G2)~=nil and #r.groups()==1 and r.groups()[1].startAt==t0,seconds.." s: recorded at the chosen time, from when the party formed")
 end
 
+-- Roster reads before the stay is up record nobody (a read is not only the due timer).
+for _,case in ipairs({{300,{150,299}},{600,{150,299,599}}}) do
+    local seconds,reads=case[1],case[2]
+    local r=R.boot({dwell=seconds})
+    local t0=joined(r)
+    for _,at in ipairs(reads) do
+        r.advance(t0+at)
+        r.fire(); r.run()
+        check(r.row(G1)==nil and r.row(G2)==nil and #r.groups()==0,seconds.." s: a roster read at "..at.." s records nobody")
+    end
+    r.advance(t0+seconds)
+    check(r.row(G1)~=nil and #r.groups()==1,seconds.." s: recorded at the set time")
+end
+
 -- A value that is not a choice reads as 300, whatever is in memory.
 for _,bad in ipairs({0,60,121,301,1200,-120,"120",true,false,{}}) do
     local r=R.boot({dwell=bad})

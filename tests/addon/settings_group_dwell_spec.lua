@@ -7,8 +7,9 @@ local function check(cond,msg)
     if not cond then print("FAIL "..msg); os.exit(1) end
 end
 
-local function boot(saved,locale)
-    local p,s,e=H.fresh(root,saved,nil,{region=3,time=100})
+-- size: the Settings pane size to arrange at; nil keeps the window's own (viewport) size.
+local function boot(saved,locale,viewport,size)
+    local p,s,e=H.fresh(root,saved,viewport,{region=3,time=100})
     if locale then e.GetLocale=function() return locale end end
     s:event("ADDON_LOADED","WhoWho")
     p.Toggle()
@@ -16,7 +17,7 @@ local function boot(saved,locale)
     S.window:Show()
     S.nav.settings:Click()
     S.settingsTabs.general:Click()
-    S.settings:SetSize(900,900); S.settings:Arrange(900)
+    if size or not viewport then S.settings:SetSize(size or 900,900); S.settings:Arrange(size or 900) end
     return p,s,S,e
 end
 local function texts(frame,out)
@@ -82,6 +83,33 @@ do
     check(all["Record a player after"]:GetWidth()+14<=row:GetWidth()-14-S.groupDwell:GetWidth(),"the label stops before the switch")
 end
 
+-- The narrowest window: the switch goes under the text, which keeps a readable column and a sane row height.
+for _,case in ipairs({{"English",nil,"Record a player after"},{"French","frFR","Enregistrer un joueur après"}}) do
+    local p,_,S=boot(case[2] and {language="frFR"} or nil,case[2],{496,800})
+    local row,switch=S.groupDwell:GetParent(),S.groupDwell
+    local all=texts(S.settings)
+    local heading=all[case[3]]
+    local help=all[case[2] and "Il doit rester ce temps dans le groupe. Évite d’enregistrer un changement de couche ou un groupe formé pour un seul monstre."
+        or "They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster."]
+    check(heading and help and row:IsVisible(),case[1]..": the row is shown at 496")
+    check(row:GetWidth()<400,case[1]..": fixture, a compact Settings pane")
+    check(heading:GetWidth()>=180 and help:GetWidth()>=180,case[1]..": the text column is at least 180 wide, got "..heading:GetWidth())
+    check(row:GetHeight()<=150,case[1]..": the row is at most 150 high, got "..row:GetHeight())
+    -- GetPoint gives point,x,y; with an anchor frame, point,frame,relativePoint,x,y.
+    local function at(w)
+        local pt={w:GetPoint(#w.points)}
+        if type(pt[2])=="number" then return pt[2],-pt[3] end
+        return pt[4],-pt[5]
+    end
+    local _,helpTop=at(help)
+    local switchX,switchTop=at(switch)
+    check(switchTop>=helpTop+help:GetHeight(),case[1]..": the switch starts under the help text")
+    check(switchX>=0 and switchX+switch:GetWidth()<=row:GetWidth() and switchTop+switch:GetHeight()<=row:GetHeight(),case[1]..": the switch stays inside the row")
+    check(heading:GetWidth()+14<=row:GetWidth()-14,case[1]..": the heading fits the row")
+    buttons(switch)["10 min"]:Click()
+    check(p.db.groupDwell==600 and chosen(p,switch)=="10 min",case[1]..": the stacked switch still saves and paints")
+end
+
 -- A saved choice is shown on the next login; a value that is not a choice shows 5 min.
 for _,case in ipairs({{120,"2 min"},{300,"5 min"},{600,"10 min"},{999,"5 min"},{"600","5 min"},{true,"5 min"}}) do
     local p,_,S=boot({groupDwell=case[1]})
@@ -96,6 +124,21 @@ do
     p.manual.groupRecorder.schedule=function(...) calls=calls+1; return real(...) end
     buttons(S.groupDwell)["5 min"]:Click()
     check(p.db.groupDwell==300 and calls==1,"a click saves the value and asks the recorder to re-read once")
+end
+
+-- A click that cannot save keeps the saved value, painted and in the db: no recorder, or a save that fails.
+do
+    local p,_,S=boot()
+    p.manual.groupRecorder=nil
+    buttons(S.groupDwell)["10 min"]:Click()
+    check(p.db.groupDwell==300 and chosen(p,S.groupDwell)=="5 min","no recorder: the click saves nothing and 5 min stays painted")
+end
+do
+    local p,_,S=boot()
+    local calls=0
+    p.manual.groupRecorder.setDwell=function() calls=calls+1; return false end
+    buttons(S.groupDwell)["10 min"]:Click()
+    check(calls==1 and p.db.groupDwell==300 and chosen(p,S.groupDwell)=="5 min","a refused save keeps 5 min saved and painted")
 end
 
 -- A hidden switch ignores clicks.
