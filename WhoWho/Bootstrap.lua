@@ -184,7 +184,9 @@ function P.Init()
             isFriend=function(region,guid,name)
                 if not A.store or not name then return true end
                 -- By guid like the rank UI: a rename keeps the Friend, a stranger with a Friend's name is not one.
+                -- find refuses a guid another record owns ("conflict"), so only an unowned guid falls back to the name: a typed Friend may have no guid yet (a stranger with that name is then kept too).
                 local record=A.store.findByGuid(region,guid)
+                if not record then record=A.store.find(region,name,guid) end
                 return record~=nil and record.membership=="friend"
             end,
             now=function() return A.nativeRead.read(GetServerTime) end})

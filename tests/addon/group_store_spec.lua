@@ -446,6 +446,17 @@ do
     q.GroupStore.active.noteMember(3,{guid="Str",name="Sam Test"},100*DAY,"2026-12-01")
     check(q.GroupStore.active.clear(3)==true and rows.Seen~=nil and rows.Seen.days==3 and rows.Str==nil,"clear keeps it too")
 
+    -- A typed Friend with no guid at all: the name finds it while no record owns the row's guid.
+    local q5=login{time=100}
+    assert(q5.manual.store.add({region=3,fullName="Tina Typed",membership="friend",identityState="resolved",note="No note"},100))
+    local typed=deepCopy(q5.manual.store.export())
+    group={version=1,regions={[3]={players={Typ={name="Tina Typed",lastAt=1,days=8},Gone={name="Gina Test",lastAt=1,days=9}},groups={}}}}
+    q,_,e=login{db=deepCopy(typed),group=group}
+    rows=e.WhowhoGroupDB.regions[3].players
+    check(rows.Typ~=nil and rows.Typ.days==8 and rows.Gone==nil,"open keeps a typed Friend with no guid")
+    q.GroupStore.active.noteMember(3,{guid="Str",name="Sam Test"},100*DAY,"2026-12-01")
+    check(q.GroupStore.active.clear(3)==true and rows.Typ~=nil and rows.Typ.days==8 and rows.Str==nil,"clear keeps it too")
+
     local bad={version=2,regions={[3]={players={Gone={name="Gina Test",lastAt=1}}}}}
     local before=deepCopy(bad)
     q,_,e=login{db=deepCopy(saved),group=bad}
