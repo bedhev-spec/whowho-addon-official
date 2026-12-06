@@ -1,4 +1,4 @@
--- Group browser highlight: a red frame on listings that hold a Blacklist player, install and repaint. Simulated client; no taint proof.
+-- Group browser highlight: a red frame for Blacklist players, green corner brackets for Friends, install and repaint. Simulated client; no taint proof.
 local root=arg[1] or "."
 local T=dofile(root.."/tests/addon/guild_sync_support.lua")(root)
 local L=dofile(root.."/tests/addon/lfg_support.lua")()
@@ -31,18 +31,25 @@ local function textures(row)
     for _,child in ipairs(row.children) do if child.kind=="Texture" then list[#list+1]=child end end
     return list
 end
--- "none": every edge hidden or no edge yet; "red": four edges shown in the opaque Blacklist red; else "other".
+-- What is shown on the row: "none"; "red" (the 4 frame edges); "green" (the 8 bracket arms); "both"; else "other".
+-- A region counts only if it is shown, opaque and in one of the two fixed colours.
 local function shade(p,row)
-    local list=textures(row)
-    local shown=0
-    for _,edge in ipairs(list) do if edge.shown then shown=shown+1 end end
-    if shown==0 then return "none" end
-    local c=p.colors.lfgBlacklist
-    for _,edge in ipairs(list) do
-        local color=edge.color
-        if not (edge.shown and color and color[1]==c[1] and color[2]==c[2] and color[3]==c[3] and color[4]==1) then return "other" end
+    local red,green,other=0,0,0
+    local r,g=p.colors.lfgBlacklist,p.colors.lfgFriend
+    for _,region in ipairs(textures(row)) do
+        local color=region.color
+        if region.shown then
+            if color and color[4]==1 and color[1]==r[1] and color[2]==r[2] and color[3]==r[3] then red=red+1
+            elseif color and color[4]==1 and color[1]==g[1] and color[2]==g[2] and color[3]==g[3] then green=green+1
+            else other=other+1 end
+        end
     end
-    return #list==4 and "red" or "other"
+    if other>0 then return "other" end
+    if red==0 and green==0 then return "none" end
+    if red==4 and green==0 then return "red" end
+    if red==0 and green==8 then return "green" end
+    if red==4 and green==8 then return "both" end
+    return "other"
 end
 local function keys(t)
     local list={}
@@ -67,8 +74,12 @@ do
     local lead,mem,clean=w.row(1),w.row(2),w.row(3)
     for _,row in ipairs({lead,mem,clean}) do e.LFGBrowseSearchEntry_Update(row) end
     check(shade(p,lead)=="red","a blacklisted leader paints the row red")
-    check(shade(p,mem)=="red","a blacklisted member paints it the same red")
-    check(shade(p,clean)=="none" and #textures(clean)==0,"a Friend and an unknown name paint nothing")
+    check(shade(p,mem)=="both","a Friend leader with a blacklisted member: red frame and green brackets")
+    check(shade(p,clean)=="green","a Friend with an unknown name: green brackets only")
+    L.listing(s,4,"Ari North",{"Nora Quill"})
+    local plain=w.row(4)
+    e.LFGBrowseSearchEntry_Update(plain)
+    check(shade(p,plain)=="none" and #textures(plain)==0,"unknown names paint nothing and build nothing")
     -- Installing again, and the browser's addon loading afterwards, hook nothing more.
     p.LfgHighlight.install(); p.LfgHighlight.install()
     s:event("ADDON_LOADED",BROWSER); s:event("ADDON_LOADED",BROWSER)
@@ -133,6 +144,7 @@ do
     check(anchored(bottom,row,{"TOPLEFT","BOTTOMLEFT",0,2},{"BOTTOMRIGHT","BOTTOMRIGHT",0,0}),"the bottom edge is 2 px")
     check(anchored(left,row,{"TOPLEFT","TOPLEFT",0,0},{"BOTTOMRIGHT","BOTTOMLEFT",2,0}),"the left edge is 2 px")
     check(anchored(right,row,{"TOPLEFT","TOPRIGHT",-2,0},{"BOTTOMRIGHT","BOTTOMRIGHT",0,0}),"the right edge is 2 px")
+    check(#textures(row)==4,"a Blacklist-only row builds the frame and no bracket")
     check(top.color[4]==1,"the frame is opaque and has no fill")
     for _,edge in ipairs({top,bottom,left,right}) do
         check(edge.layer=="OVERLAY" and edge.sublevel==7,"every edge draws on overlay sublevel 7, above the row's own art")
@@ -364,6 +376,84 @@ do
     e.LFGBrowseSearchEntry_Update(row)
     check(shade(p,row)=="red","the next Blizzard update finds the Guild lookup again: the absence was never cached")
     c.g.bannerLookup=real
+    w.rows={}
+end
+
+-- Friends: green corner brackets; with a Blacklist player red frame plus brackets; a Friend wins over the Guild Blacklist.
+do
+    assert(c.a.save(nil,"friend","Mira Stone","",nil))
+    assert(c.a.save(nil,"friend","Guild Person","",nil))
+    local lookup=p.LfgHighlight.lookups(3)
+    local kind,ids=lookup.personal("Mira Stone")
+    check(kind=="friend" and ids==nil,"setup: the store gives the Friend lookup its kind")
+    check(select(1,lookup.personal("Doran Vale"))=="blacklist" and lookup.personal("Ari North")==nil,"and a Blacklist player, and nobody")
+    L.listing(s,40,"Ari North",{"Nora Quill"})
+    L.listing(s,41,"Mira Stone",{"Ari North"})
+    L.listing(s,42,"Ari North",{"Doran Vale"})
+    L.listing(s,43,"Mira Stone",{"Doran Vale"})
+    L.listing(s,44,"Guild Person",{"Ari North"})
+    L.listing(s,45,"Ari North",{"Mira Stone"})
+    w.rows={}
+    local function paintOf(id)
+        local row=w.row(id)
+        e.LFGBrowseSearchEntry_Update(row)
+        return row
+    end
+    check(shade(p,paintOf(40))=="none","no Friend, no Blacklist player: nothing")
+    local friend=paintOf(41)
+    check(shade(p,friend)=="green" and #textures(friend)==8,"a Friend leader: green brackets only, no red")
+    check(shade(p,paintOf(42))=="red","a blacklisted member: red frame only, no brackets")
+    local both=paintOf(43)
+    check(shade(p,both)=="both" and #textures(both)==12,"a Friend and a blacklisted player: red frame plus green brackets")
+    check(shade(p,paintOf(44))=="green","a Friend who is also on the Guild Blacklist counts as a Friend only")
+    check(shade(p,paintOf(45))=="green","a Friend member paints the same brackets as a Friend leader")
+    -- Bracket geometry: two 8 x 2 and 2 x 8 arms per corner, inside the frame's 2 px, overlay sublevel 7.
+    local arms,corners={},{}
+    for _,region in ipairs(textures(friend)) do
+        arms[#arms+1]=region.width.."x"..region.height
+        local pt=region.points[1]
+        corners[#corners+1]=pt[1]..":"..pt[4]..","..pt[5]
+        check(#region.points==1 and pt[2]==friend and pt[3]==pt[1] and region.layer=="OVERLAY" and region.sublevel==7,"every arm is one point at a corner of the row, overlay sublevel 7")
+    end
+    table.sort(arms); table.sort(corners)
+    check(table.concat(arms,",")=="2x8,2x8,2x8,2x8,8x2,8x2,8x2,8x2","four horizontal and four vertical arms")
+    check(table.concat(corners,",")=="BOTTOMLEFT:2,2,BOTTOMLEFT:2,2,BOTTOMRIGHT:-2,2,BOTTOMRIGHT:-2,2,TOPLEFT:2,-2,TOPLEFT:2,-2,TOPRIGHT:-2,-2,TOPRIGHT:-2,-2","two arms at each corner, inset by the frame's width")
+    -- A recycled row moves between every state on the same twelve regions at most.
+    local row=w.row(40)
+    local seen={}
+    for _,step in ipairs({{40,"none"},{41,"green"},{42,"red"},{43,"both"},{44,"green"},{40,"none"},{43,"both"},{42,"red"},{45,"green"},{43,"both"}}) do
+        row.resultID=step[1]
+        e.LFGBrowseSearchEntry_Update(row)
+        check(shade(p,row)==step[2],"a recycled row shows "..step[2].." for listing "..step[1])
+    end
+    check(#textures(row)==12,"the recycled row built its frame and brackets once")
+    -- The existing triggers repaint Friends: a save and a delete.
+    row.resultID=40
+    e.LFGBrowseSearchEntry_Update(row)
+    check(shade(p,row)=="none","setup: Ari North is not a Friend")
+    local saved=assert(c.a.save(nil,"friend","Ari North","",nil))
+    check(shade(p,row)=="green","saving a Friend repaints the visible row")
+    assert(c.a.delete(c.a.store.get(saved.id)))
+    check(shade(p,row)=="none","deleting the Friend repaints it away")
+    -- Setting off hides frame and brackets, on restores both.
+    row.resultID=43
+    e.LFGBrowseSearchEntry_Update(row)
+    p.db.lfgHighlight=false
+    p.Signals.emit("bookChanged")
+    check(shade(p,row)=="none","the setting off hides the red frame and the brackets")
+    e.LFGBrowseSearchEntry_Update(row)
+    check(shade(p,row)=="none","a paint while off shows nothing")
+    p.db.lfgHighlight=true
+    p.Signals.emit("bookChanged")
+    check(shade(p,row)=="both","the setting on restores both")
+    -- The Friend removed and the same name blacklisted: green turns into red.
+    row.resultID=41
+    e.LFGBrowseSearchEntry_Update(row)
+    check(shade(p,row)=="green","setup: Mira Stone is a Friend")
+    assert(c.a.delete(c.a.store.find(3,"Mira Stone")))
+    check(shade(p,row)=="none","the Friend deleted: nothing")
+    T.add(c,"Mira Stone",nil,"note",{"spam"})
+    check(shade(p,row)=="red","the same name blacklisted: the brackets stay hidden and the frame shows")
     w.rows={}
 end
 

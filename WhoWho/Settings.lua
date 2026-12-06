@@ -110,7 +110,7 @@ function P.CreateSettings(window,S)
             "Membership labels are unavailable.",tooltip.enabled,tooltip.setEnabled,tooltip.available())
         S.tooltipMembership=ui.tooltipRow.control
         ui.lfgTitle=band("Group browser",content)
-        ui.lfgRow=toggleRow(content,"Highlight blacklisted players in the group browser",nil,nil,
+        ui.lfgRow=toggleRow(content,"Highlight Friends and blacklisted players in the group browser",nil,nil,
             function() return P.db.lfgHighlight~=false end,
             function(value)
             P.db.lfgHighlight=value

@@ -1,4 +1,4 @@
--- Group browser listings: LfgRead names and LfgMatch Blacklist matches, against the real lookups. Simulated client data.
+-- Group browser listings: LfgRead names and LfgMatch Blacklist and Friend matches, against the real lookups. Simulated client data.
 local root=arg[1] or "."
 local T=dofile(root.."/tests/addon/guild_sync_support.lua")(root)
 local L=dofile(root.."/tests/addon/lfg_support.lua")()
@@ -30,7 +30,7 @@ local function namesOf(result)
 end
 local function found(list)
     local out={}
-    for _,m in ipairs(list) do out[#out+1]=m.name.."/"..m.source end
+    for _,m in ipairs(list) do out[#out+1]=m.name.."/"..(m.kind=="friend" and "friend" or m.source) end
     return table.concat(out,",")
 end
 local function matches(id)
@@ -102,16 +102,26 @@ check(found(matches(12))=="Veyra Ashfall/personal,Doran Vale/personal","leader a
 L.listing(s,13,"Clean One",{"Clean One","Clean Two","Mira Stone"})
 check(found(match.find({{name="Doran Vale"},{name="Veyra Ashfall",leader=true},{name="Guild Person"}},lookups))
     =="Doran Vale/personal,Veyra Ashfall/personal,Guild Person/personal","matches keep the input order, a leader flag changes nothing")
-check(#matches(13)==0,"a clean listing, with a Friend in it, has no match")
+check(found(matches(13))=="Mira Stone/friend","a Friend in a listing is a friend match")
+check(matches(13)[1].kind=="friend" and matches(13)[1].reasonIds==nil and matches(13)[1].source==nil,"a friend match has no source and no reasons")
+L.listing(s,15,"Clean One",{"Clean One","Clean Two"})
+check(#matches(15)==0,"a clean listing has no match")
+-- Blacklist matches come first, Friends after, each in listing order; both kinds in one listing.
+L.listing(s,16,"Mira Stone",{"Mira Stone","Doran Vale","Clean One","Veyra Ashfall"})
+check(found(matches(16))=="Doran Vale/personal,Veyra Ashfall/personal,Mira Stone/friend","Blacklist matches first, then the Friend, whatever the listing order")
+check(matches(16)[1].kind=="blacklist" and matches(16)[3].kind=="friend","each match names its kind")
 check(#match.find(nil,lookups)==0 and #match.find({},lookups)==0,"no names, no match")
 check(#match.find({{name="Veyra Ashfall"}},nil)==0,"no lookups, no match")
 
 -- Match: one-part and colour-coded names never reach a lookup, even from a caller that skips LfgRead.
 do
     local asked=0
-    local probe={personal=function() asked=asked+1; return {"other"} end,guild=function() asked=asked+1; return {"other"} end}
+    local probe={personal=function() asked=asked+1; return "blacklist",{"other"} end,guild=function() asked=asked+1; return {"other"} end}
     local list=match.find({{name="Veyra"},{name="|cffff0000Veyra Ashfall|r"},{name=false},{name="Veyra Ashfall"}},probe)
     check(asked==1 and found(list)=="Veyra Ashfall/personal","only the complete two-part name is looked up")
+    asked=0
+    probe.personal=function() asked=asked+1; return "friend" end
+    check(#match.find({{name="Mira"},{name="Mira  Stone"}},probe)==0 and asked==0,"a one-part or badly spaced name is never looked up for a Friend either")
 end
 
 -- Match: Personal vs Guild source and reason ids.
@@ -131,12 +141,18 @@ do
     local want=select(3,p.GuildBlacklist.bannerLookup(3)("Guild Person"))
     check(#want==2 and ids(guildOnly[1].reasonIds)==ids(want),"the Guild reasons are those of the banner lookup")
 end
--- A Friend named on the Guild Blacklist still matches there, as in the sighting banner.
+-- A Friend named on the Guild Blacklist is a Friend only: no Blacklist match, and the Guild lookup is not asked.
 assert(c.a.store.add({region=3,fullName="Ünal Çelik",identityState="resolved",membership="friend",note=""},100))
 c.a.refresh()
-check(found(matches(14))=="Guild Person/personal,Ünal Çelik/guild,Doran Vale/personal","a Friend on the Guild Blacklist still matches as Guild")
+check(found(matches(14))=="Guild Person/personal,Doran Vale/personal,Ünal Çelik/friend","a Friend on the Guild Blacklist is a friend match, listed after the Blacklist matches")
+do
+    local guildAsked=0
+    local counted={personal=lookups.personal,guild=function(name) guildAsked=guildAsked+1; return lookups.guild(name) end}
+    match.find({{name="Ünal Çelik"}},counted)
+    check(guildAsked==0,"the Guild lookup is not asked for a Friend")
+end
 -- No Guild lookup (not in a guild or unsettled) leaves the Personal matches.
-check(found(match.find(read.listing(14).names,{personal=lookups.personal}))=="Guild Person/personal,Doran Vale/personal","without a Guild lookup only Personal names match")
+check(found(match.find(read.listing(14).names,{personal=lookups.personal}))=="Guild Person/personal,Doran Vale/personal,Ünal Çelik/friend","without a Guild lookup only Personal names match")
 
 -- Agreement with every existing lookup of the same field: the same names, in the same spelling variants.
 local variants={"Élodie Brûlé","ÉLODIE BRÛLÉ","élodie brûlé","Elodie Brule","Élodie  Brûlé","Élodie","Veyra Ashfall","VEYRA ASHFALL","veyra ashfall","Veyra Ashfal"}
@@ -158,6 +174,16 @@ do
         check(personalHit(name)==(match.usable(name) and record~=nil and record.membership=="blacklist"),"index agreement for "..name)
         check(personalHit(name)==(expected[name]==true),"index folding result for "..name)
     end
+end
+-- The Friend side of the same index: a variant is a friend match exactly when the store finds a Friend record.
+do
+    local friendVariants={"Mira Stone","MIRA STONE","mira stone","Mira  Stone","Mira","Mirá Stone"}
+    for _,name in ipairs(friendVariants) do
+        local record=c.a.store.find(3,name)
+        local m=match.find({{name=name}},{personal=lookups.personal})[1]
+        check((m~=nil and m.kind=="friend")==(match.usable(name) and record~=nil and record.membership=="friend"),"friend index agreement for "..name)
+    end
+    check(match.find({{name="MIRA STONE"}},{personal=lookups.personal})[1].name=="MIRA STONE","a folded Friend match keeps the listing's spelling")
 end
 -- GuildBlacklistName: the Guild match holds exactly when the folded keys are equal.
 do
@@ -197,7 +223,7 @@ end
 -- A lookup returning a shared table is copied: editing a match does not touch the lookup's table.
 do
     local shared={"spam"}
-    local list=match.find({{name="Doran Vale"}},{personal=function() return shared end})
+    local list=match.find({{name="Doran Vale"}},{personal=function() return "blacklist",shared end})
     list[1].reasonIds[1]="changed"
     check(shared[1]=="spam" and #list[1].reasonIds==1,"a match holds a copy of the lookup's reason ids")
 end

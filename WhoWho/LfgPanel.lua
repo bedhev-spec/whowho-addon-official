@@ -1,4 +1,4 @@
--- Group browser hover tooltip: our Blacklist lines sit inside Blizzard's own tooltip, in a child frame of it.
+-- Group browser hover tooltip: our Blacklist and Friend lines sit inside Blizzard's own tooltip, in a child frame of it.
 -- The child hides with its parent; Blizzard sets the size from scratch on every show, so our extra height never piles up.
 -- Our frames live in a weak table; nothing is written on a Blizzard frame.
 local P = WhowhoPreview
@@ -19,15 +19,15 @@ function Pn.hideAll()
     for _, own in pairs(panels) do own.frame:Hide() end
 end
 
-local function colored(text)
-    local c = C.lfgBlacklist
+local function colored(text, c)
     return string.format("|cff%02x%02x%02x%s|r", math.floor(c[1] * 255 + .5), math.floor(c[2] * 255 + .5), math.floor(c[3] * 255 + .5), text)
 end
 
--- "Name - first reason +N"; the name alone when the record has no reason.
+-- Friend: the name in green. Blacklist: "Name - first reason +N" in red, the name alone when the record has no reason.
 local function lineFor(match)
+    if match.kind == "friend" then return colored(match.name, C.lfgFriend) end
     local reasons = A.reasonText(match.reasonIds, " ", 1)
-    return colored(reasons ~= "" and match.name .. " - " .. reasons or match.name)
+    return colored(reasons ~= "" and match.name .. " - " .. reasons or match.name, C.lfgBlacklist)
 end
 
 -- The client skips SetText with unchanged text: clear first so a new width lays the lines out again.
@@ -45,7 +45,7 @@ local function build(tooltip)
     return {frame = frame, label = label}
 end
 
--- matches: LfgMatch.find output. None, or a tooltip whose size is unreadable: our lines are hidden and its size is left alone.
+-- matches: LfgMatch.find output, Blacklist first so the cap drops Friends before a Blacklist player. None, or a tooltip whose size is unreadable: our lines are hidden and its size is left alone.
 function Pn.show(tooltip, matches)
     if #matches == 0 then Pn.hide(tooltip); return end
     local read, member = A.nativeRead.read, A.nativeRead.member

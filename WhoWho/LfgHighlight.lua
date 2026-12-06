@@ -1,5 +1,5 @@
--- Group browser highlight: a red frame on listings that hold a Blacklist player (leader or member),
--- and the lines naming them in Blizzard's hover tooltip. Post-hooks Blizzard's row update and tooltip; no field is written on a Blizzard frame.
+-- Group browser highlight: a red frame on listings that hold a Blacklist player and green corner brackets on those that
+-- hold a Friend (leader or member), and the lines naming them in Blizzard's hover tooltip. Post-hooks Blizzard's row update and tooltip; no field is written on a Blizzard frame.
 local P = WhowhoPreview
 local A = P.manual
 local C = P.colors
@@ -14,14 +14,16 @@ local frames = setmetatable({}, {__mode = "k"})
 -- nil before install, then "waiting" (browser not loaded), "on" or "off" (feature unavailable for the session).
 local state
 
--- The two LfgMatch lookups for a region. No Guild lookup while the guild state is unsettled: callers ask again on every paint.
+-- The two LfgMatch lookups for a region; the Personal one reads the store once per name. No Guild lookup while the guild state is unsettled: callers ask again on every paint.
 function H.lookups(region)
     local store = A.store
     local guild = P.GuildBlacklist.bannerLookup(region)
     return {
         personal = store and function(name)
             local record = store.find(region, name)
-            if record and record.membership == "blacklist" then return record.reasonIds or {} end
+            if not record then return end
+            if record.membership == "friend" then return "friend" end
+            if record.membership == "blacklist" then return "blacklist", record.reasonIds or {} end
         end,
         guild = guild and function(name)
             local id, _, ids = guild(name)
@@ -30,7 +32,7 @@ function H.lookups(region)
     }
 end
 
--- Matches of one listing; none with the setting off, or for a delisted, own or unreadable listing.
+-- Matches of one listing, Blacklist first; none with the setting off, or for a delisted, own or unreadable listing.
 local function matches(id, lookups)
     if P.db and P.db.lfgHighlight == false then return {} end
     local listing = type(id) == "number" and P.LfgRead.listing(id)
@@ -45,35 +47,77 @@ local EDGES = {
     {"TOPLEFT", "TOPLEFT", 0, 0, "BOTTOMRIGHT", "BOTTOMLEFT", EDGE, 0},
     {"TOPLEFT", "TOPRIGHT", -EDGE, 0, "BOTTOMRIGHT", "BOTTOMRIGHT", 0, 0},
 }
+-- Corner brackets: the corner point and its inset, so each bracket sits just inside the red frame's width.
+local CORNERS = {{"TOPLEFT", EDGE, -EDGE}, {"TOPRIGHT", -EDGE, -EDGE}, {"BOTTOMLEFT", EDGE, EDGE}, {"BOTTOMRIGHT", -EDGE, EDGE}}
+local ARM = 8
 
--- Four edge textures on the row, anchored to its ResultBG bar (the row when it has none); overlay layer, above the bar.
-local function build(row)
+-- An opaque texture on the row, overlay layer sublevel 7 (above the bar).
+local function texture(row, color)
+    local t = row:CreateTexture(nil, "OVERLAY", nil, 7)
+    t:SetColorTexture(color[1], color[2], color[3], 1)
+    return t
+end
+
+-- The row's visible ResultBG bar is the anchor; the row when it has none.
+local function anchorOf(row)
     local bg = member(row, "ResultBG")
-    local anchor = A.nativeRead.safeTable(bg) and bg or row
-    local c = C.lfgBlacklist
-    local edges = {}
+    return A.nativeRead.safeTable(bg) and bg or row
+end
+
+local function buildFrame(row)
+    local anchor, list = anchorOf(row), {}
     for index, e in ipairs(EDGES) do
-        local edge = row:CreateTexture(nil, "OVERLAY", nil, 7)
-        edge:SetColorTexture(c[1], c[2], c[3], 1)
+        local edge = texture(row, C.lfgBlacklist)
         edge:SetPoint(e[1], anchor, e[2], e[3], e[4])
         edge:SetPoint(e[5], anchor, e[6], e[7], e[8])
-        edges[index] = edge
+        list[index] = edge
     end
-    return edges
+    return list
 end
 
-local function show(row, on)
-    local edges = frames[row]
-    if on and not edges then edges = build(row); frames[row] = edges end
-    if edges then for _, edge in ipairs(edges) do edge:SetShown(on) end end
+-- Eight arms, two per corner: ARM long and EDGE thick.
+local function buildBrackets(row)
+    local anchor, list = anchorOf(row), {}
+    for _, corner in ipairs(CORNERS) do
+        for _, size in ipairs({{ARM, EDGE}, {EDGE, ARM}}) do
+            local arm = texture(row, C.lfgFriend)
+            arm:SetPoint(corner[1], anchor, corner[1], corner[2], corner[3])
+            arm:SetSize(size[1], size[2])
+            list[#list + 1] = arm
+        end
+    end
+    return list
 end
 
--- Paints one browse row for its current listing; no match, delisted, own or unreadable listings hide the frame.
+local function setShown(list, on)
+    if list then for _, region in ipairs(list) do region:SetShown(on) end end
+end
+
+-- The red frame and the green brackets, each built when first needed and kept per row.
+local function show(row, red, green)
+    local own = frames[row]
+    if not own then
+        if not (red or green) then return end
+        own = {}
+        frames[row] = own
+    end
+    if red and not own.red then own.red = buildFrame(row) end
+    if green and not own.green then own.green = buildBrackets(row) end
+    setShown(own.red, red)
+    setShown(own.green, green)
+end
+
+-- Paints one browse row for its current listing: red for any Blacklist player, green brackets for any Friend, both for both.
+-- No match, delisted, own or unreadable listings hide everything.
 local function paint(row, lookups)
-    show(row, matches(member(row, "resultID"), lookups)[1] ~= nil)
+    local red, green = false, false
+    for _, found in ipairs(matches(member(row, "resultID"), lookups)) do
+        if found.kind == "friend" then green = true else red = true end
+    end
+    show(row, red, green)
 end
 
-local function clear(row) show(row, false) end
+local function clear(row) show(row, false, false) end
 
 -- A post-hook runs inside Blizzard's chain: a failure is reported, never raised, and undo leaves nothing painted.
 local function shielded(work, undo)

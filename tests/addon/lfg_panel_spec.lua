@@ -1,4 +1,4 @@
--- Group browser hover tooltip: our red lines inside Blizzard's tooltip, sizing, cap, hiding, no field on Blizzard's frame. Simulated client; no taint proof.
+-- Group browser hover tooltip: our red Blacklist and green Friend lines inside Blizzard's tooltip, sizing, cap, hiding, no field on Blizzard's frame. Simulated client; no taint proof.
 local root=arg[1] or "."
 local T=dofile(root.."/tests/addon/guild_sync_support.lua")(root)
 local L=dofile(root.."/tests/addon/lfg_support.lua")()
@@ -46,6 +46,7 @@ local function lines(s,w)
     return label:GetText()
 end
 local function red(text) return "|cffe03c31"..text.."|r" end
+local function green(text) return "|cff2fcb4f"..text.."|r" end
 local function count(text)
     local n=0
     for _ in (text.."\n"):gmatch("[^\n]*\n") do n=n+1 end
@@ -65,11 +66,11 @@ T.add(c,"Doran Vale",nil,"note",{"spam"})
 assert(p.manual.save(nil,"friend","Mira Stone","",nil))
 local before=keys(w.panel)
 
--- Lines and order: listing order, both sources, "Name - first reason +N", red; a Friend and an unknown name get no line.
+-- Lines and order: Blacklist first in listing order, both sources, "Name - first reason +N" in red; then the Friend, name only, in green.
 L.listing(s,1,"Guild Person",{"Veyra Ashfall","Mira Stone","Ari North","Doran Vale"})
 w.hover(1)
-check(lines(s,w)==red("Guild Person - Scam / trade fraud +1").."\n"..red("Veyra Ashfall - Scam / trade fraud").."\n"..red("Doran Vale - Spam / advertising"),
-    "listing order; Guild and Personal; first reason then +N; red; a Friend and an unknown name get no line")
+check(lines(s,w)==red("Guild Person - Scam / trade fraud +1").."\n"..red("Veyra Ashfall - Scam / trade fraud").."\n"..red("Doran Vale - Spam / advertising").."\n"..green("Mira Stone"),
+    "Blacklist first in listing order, Guild and Personal, first reason then +N, red; the Friend after them, green; an unknown name gets no line")
 local frame,label=ours(s,w.panel)
 check(frame.parent==w.panel and frame.allPoints==w.panel,"our frame is a child of Blizzard's tooltip and covers it")
 check(frame.mouseEnabled~=true and not frame.scripts.OnEnter,"our frame takes no mouse: Blizzard's tooltip keeps its hover")
@@ -138,7 +139,7 @@ end
 
 -- Nothing without a match, and nothing for a delisted, own, secret or missing listing: a shown frame is hidden.
 -- The tooltip keeps Blizzard's size when it is shown for a clean row.
-L.listing(s,3,"Mira Stone",{"Ari North"})
+L.listing(s,3,"Ari North",{"Nora Quill"})
 L.listing(s,5,"Veyra Ashfall",{"Doran Vale"},{isDelisted=true})
 L.listing(s,6,"Veyra Ashfall",{"Doran Vale"},{hasSelf=true})
 s.listings[7]={info=s.secret}
@@ -156,7 +157,7 @@ do
     L.listing(s,30,"Doran Vale",{})
     w.hover(30)
     check(lines(s,w)~=nil,"setup: lines for a blacklisted listing")
-    L.listing(s,30,"Mira Stone",{})
+    L.listing(s,30,"Ari North",{})
     w.hover(30)
     check(lines(s,w)==nil and w.panel.height==HEIGHT,"the same id, now clean: no lines")
 end
@@ -187,7 +188,21 @@ check(lines(s,w):match("\n%+2 more$") and count(lines(s,w))==6,"seven matches: f
 check(p.L("+%d more",3)=="+3 more" and p.L("+1 more")=="+1 more","enUS keeps the plain counts")
 check(lines(s,w):sub(1,#red("Test Aaa - Other")+1+#red("Test Bbb - Other"))==red("Test Aaa - Other").."\n"..red("Test Bbb - Other"),"the capped list keeps the listing order")
 w.hover(1)
-check(count(lines(s,w))==3,"a shorter list after a capped one has no leftover line")
+check(count(lines(s,w))==4,"a shorter list after a capped one has no leftover line")
+
+-- The cap counts both kinds; Blacklist lines come first, so the cap drops Friends before a Blacklist player.
+for _,name in ipairs({"Nina Fox","Omar Wren","Pia Dane","Quin Hale"}) do assert(p.manual.save(nil,"friend",name,"",nil)) end
+L.listing(s,13,"Mira Stone",{"Nina Fox","Omar Wren","Pia Dane","Test Aaa","Test Bbb"})
+w.hover(13)
+check(lines(s,w)==red("Test Aaa - Other").."\n"..red("Test Bbb - Other").."\n"..green("Mira Stone").."\n"..green("Nina Fox").."\n"..green("Omar Wren").."\n+1 more",
+    "six matches of both kinds: five lines, Blacklist first, then \"+1 more\"")
+L.listing(s,14,"Mira Stone",{"Ari North","Nina Fox"})
+w.hover(14)
+check(lines(s,w)==green("Mira Stone").."\n"..green("Nina Fox"),"Friends only: green names, no reason, in listing order")
+check(w.panel.height==HEIGHT+select(2,ours(s,w.panel)):GetStringHeight()+6,"the tooltip grows for Friend lines too")
+L.listing(s,15,"Test Aaa",{"Test Bbb","Test Ccc","Test Ddd","Test Eee","Test Fff","Mira Stone"})
+w.hover(15)
+check(not lines(s,w):find("Mira",1,true) and lines(s,w):match("\n%+2 more$"),"a Friend past the cap is dropped, never a Blacklist player")
 
 -- A long list wraps at the cap width instead of growing without limit.
 local capped=ours(s,w.panel)
@@ -270,7 +285,7 @@ end
 -- A match without reasons is a line without the " - ..." tail.
 do
     local lookups=p.LfgHighlight.lookups
-    p.LfgHighlight.lookups=function() return {personal=function(name) if name=="Nora Quill" then return {} end end} end
+    p.LfgHighlight.lookups=function() return {personal=function(name) if name=="Nora Quill" then return "blacklist",{} end end} end
     L.listing(s,20,"Nora Quill",{})
     w.hover(20)
     p.LfgHighlight.lookups=lookups
@@ -325,7 +340,7 @@ do
     L.listing(s2,2,"Veyra Ashfall",{"Test Bbb","Test Ccc","Test Ddd","Test Eee","Test Fff"})
     w2.hover(2)
     check(lines(s2,w2):match("\n%+1 autre$"),"one more match reads \"+1 autre\" in French")
-    check(p2.L("Group browser")=="Recherche de groupe" and p2.L("Highlight blacklisted players in the group browser")=="Surligner les joueurs de la liste noire dans la recherche de groupe","the settings band and row read French")
+    check(p2.L("Group browser")=="Recherche de groupe" and p2.L("Highlight Friends and blacklisted players in the group browser")=="Surligner les amis et les joueurs de la liste noire dans la recherche de groupe","the settings band and row read French")
 end
 
 print("RESULT lfg-panel simulated "..T.count().." passed")
