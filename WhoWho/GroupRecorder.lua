@@ -89,21 +89,21 @@ local function savedOpen(s, region, now)
     return group, known
 end
 
--- Forgets first-seen times of players absent from this read, unless unreadable slots could still hold them all:
+-- Forgets first-seen times of players absent from this read, unless slots that may hold a player (people) could hold them all:
 -- a name still loading must not restart the dwell. More absent players than unreadable slots means someone left.
-local function forget(here, unknown)
+local function forget(here, people)
     local gone = {}
     for guid in pairs(seen) do
         if not here[guid] then gone[#gone + 1] = guid end
     end
-    if #gone <= unknown then return end
+    if #gone <= people then return end
     for _, guid in ipairs(gone) do seen[guid] = nil end
 end
 
 -- Splits members into those to write (recorded already, or 120 s in the party) and the rest.
 -- Returns them, when the earliest newcomer among them arrived (nil: none), when the next pending one is due,
 -- and the guids read in this very read (seen also keeps unreadable ones).
-local function dwell(members, known, now, unknown)
+local function dwell(members, known, now, people)
     local here, ready, first, due = {}, {}, nil, nil
     for _, one in ipairs(members) do
         local at = math.min(seen[one.guid] or now, now)
@@ -117,20 +117,21 @@ local function dwell(members, known, now, unknown)
             due = at + MIN_DWELL
         end
     end
-    forget(here, unknown)
+    forget(here, people)
     return ready, first, due, here
 end
 
 -- Writes one read batch; returns whether anything a screen shows changed, and when a pending member is due.
 -- unknown: slots read without an identity, each may still hold a recorded member; retry: those whose name may still load.
+-- people: the unknown slots that are not known non-players (a companion never held a player).
 -- The third result is true when newcomers were held back this read.
-local function write(s, region, kind, members, unknown, retry, place, instance, now, day)
+local function write(s, region, kind, members, unknown, retry, people, place, instance, now, day)
     local changed = false
     -- A group the store no longer holds open (cleared, or closed elsewhere) is not written to.
     if session and s.openGroupId(region) ~= session.id then session = nil end
     local group, known
     if session then known = session.members else group, known = savedOpen(s, region, now) end
-    local ready, first, due, here = dwell(members, known, now, unknown)
+    local ready, first, due, here = dwell(members, known, now, people)
     if #ready == 0 then
         holdSince = nil
         if session then session.raidSince = nil end
@@ -223,7 +224,7 @@ local function batch(s, region)
     if not now then return end
     if count == 0 or (prefix == "raid" and count == 1) then return finish(s, region, now) end
     if reader.homeGroup() ~= true then return end
-    local members, unknown, retry = {}, 0, 0
+    local members, unknown, retry, people = {}, 0, 0, 0
     for i = 1, count do
         local token = prefix .. i
         local name, guid, issue = reader.playerIdentity(token)
@@ -232,11 +233,12 @@ local function batch(s, region)
         elseif issue ~= "self" then
             -- Only an unreadable name is retried, but no slot without an identity ever counts as a leave.
             unknown = unknown + 1
+            if issue ~= "non-player" then people = people + 1 end
             if issue ~= "absent" and issue ~= "non-player" then retry = retry + 1 end
         end
     end
     local unresolved = retry > 0
-    if #members == 0 then forget({}, unknown); return false, unresolved end
+    if #members == 0 then forget({}, people); return false, unresolved end
     local inside = (kind == "party" or kind == "raid") and type(iname) == "string" and iname ~= ""
     local instance = inside and type(id) == "number" and {id=id, name=iname} or nil
     -- Read now, when members are first written (120 s after they arrived), not where the party formed.
@@ -244,7 +246,7 @@ local function batch(s, region)
     if not place then return false, true end
     -- Each write would trim: the trim runs once, after the batch.
     s.batching = true
-    local ok, changed, due, hold = pcall(write, s, region, prefix, members, unknown, retry, place, instance, now, day)
+    local ok, changed, due, hold = pcall(write, s, region, prefix, members, unknown, retry, people, place, instance, now, day)
     s.batching = false
     s.trim(now)
     if not ok then error(changed, 0) end

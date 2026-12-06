@@ -334,6 +334,40 @@ do
     r.advance(t0+224)
     check(r.row(G1)~=nil,"recorded 120 s after that read")
 end
+-- A roster shrunk to one unreadable slot holds two absent players: one of them left, so both counts start over.
+do
+    local r=R.boot()
+    local t0=r.config.time
+    r.party({R.member(1),R.member(2)})
+    r.fire(); r.advance(t0+60)
+    r.party({R.member(1,{name="Unknown"})})
+    r.fire(); r.advance(t0+62)
+    r.party({R.member(1)})
+    r.fire(); r.advance(t0+125)
+    check(r.row(G1)==nil and r.row(G2)==nil,"nothing is written 120 s after the first read")
+    r.advance(t0+183)
+    check(r.row(G1)==nil,"member 1 is counted from the read where it came back")
+    r.advance(t0+184)
+    check(r.row(G1)~=nil,"recorded 120 s after that read")
+end
+-- A companion slot is not a player who may be loading: a partner who left and comes back much later starts over.
+do
+    local r=R.boot()
+    local t0=r.config.time
+    r.e.UnitIsPlayer=function(unit) local u=r.w.units[unit]; return not (u and u.npc) end
+    local companion=R.member(3,{npc=true})
+    r.party({R.member(1),R.member(2),companion})
+    r.fire(); r.advance(t0+50)
+    r.party({R.member(2),companion})
+    r.fire(); r.advance(t0+122)
+    check(r.row(G2)~=nil and r.row(G1)==nil,"fixture: member 2 recorded, member 1 left before 120 s")
+    r.config.time=t0+600
+    r.party({R.member(1),R.member(2),companion})
+    r.fire(); r.advance(t0+721)
+    check(r.row(G1)==nil,"the returner is not recorded at once")
+    r.advance(t0+722)
+    check(r.row(G1)~=nil and #r.groups()==1,"recorded 120 s after the return")
+end
 -- The same with a group open: the empty roster ends it and the stranger's count starts over.
 do
     local r=R.boot()
