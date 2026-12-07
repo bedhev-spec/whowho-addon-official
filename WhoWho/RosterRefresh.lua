@@ -344,7 +344,8 @@ function refresh.manual(isCurrent)
     manualBusy = true
     local ok, matched, absent = pcall(manualSnapshot, isCurrent)
     manualBusy = false
-    if ok then return matched, absent end
+    if not ok then error(matched, 0) end
+    return matched, absent
 end
 local function renderGuild(context)
     if context and context.guildChecked then return context.guild end

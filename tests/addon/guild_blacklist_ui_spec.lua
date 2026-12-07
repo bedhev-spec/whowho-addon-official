@@ -1093,6 +1093,11 @@ do
     S.deleteConfirm:Click()
     assert(not S.deleteDialog:IsShown() and not S.selected,"an already missing entry closes the dialog")
 
+    reset(); S.Select(S.rows[1].record); S.rows[2].deleteButton:Click(); S.deleteConfirm:Click()
+    assert(#state.entries==2 and state.removes[1].name=="Bravo Stone" and not S.deleteDialog:IsShown(),"fixture: another guild row deleted")
+    assert(S.selected and S.selected.fullName=="Alpha|r Stone","deleting another guild row keeps the selection")
+    S.Select(nil)
+
     for _,failure in ipairs({"unavailable","invalid_name","throw"}) do
         reset(); delete:Click()
         if failure=="throw" then state.onRemove=function() error("backend fault") end
