@@ -373,6 +373,26 @@ do
     check(lines(s,w)==nil and w.panel.height==HEIGHT,"an unreadable size on a refresh to no lines: Blizzard's size is back")
 end
 
+-- A new hover on a tooltip of another size forgets the old base: the next refresh builds on the new Blizzard size.
+do
+    local function sized(width) w.tipWidth=width; return width end
+    L.listing(s,50,"Veyra Ashfall",{})
+    L.listing(s,51,"Ari North",{})
+    sized(500)
+    w.hover(50)
+    check(lines(s,w)~=nil and w.panel.width==500,"setup: lines at Blizzard's width 500")
+    sized(450)
+    w.hover(51)
+    check(lines(s,w)==nil and w.panel.width==450,"setup: a listing without a match at Blizzard's width 450")
+    L.listing(s,51,"Veyra Ashfall",{})
+    p.Signals.emit("bookChanged")
+    check(lines(s,w)~=nil and w.panel.width==450,"the refresh builds on width 450, not on the stale 500")
+    L.listing(s,51,"Ari North",{})
+    p.Signals.emit("bookChanged")
+    check(lines(s,w)==nil and w.panel.width==450 and w.panel.height==HEIGHT,"and gives 450 back when the lines go")
+    w.tipWidth=WIDTH
+end
+
 -- Setting: off hides shown lines at once and keeps them hidden; on shows them at the next hover.
 do
     p.Toggle(); p.Shell.window:Show(); p.Shell.nav.settings:Click()
