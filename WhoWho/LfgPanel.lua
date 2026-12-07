@@ -56,9 +56,10 @@ function Pn.show(tooltip, matches, refresh)
         return
     end
     local read, member = A.nativeRead.read, A.nativeRead.member
-    local width, height = read(member(tooltip, "GetWidth"), tooltip), read(member(tooltip, "GetHeight"), tooltip)
+    local width, height
+    if base then width, height = base[1], base[2]
+    else width, height = read(member(tooltip, "GetWidth"), tooltip), read(member(tooltip, "GetHeight"), tooltip) end
     if type(width) ~= "number" or type(height) ~= "number" then Pn.hide(tooltip); return end
-    if base then width, height = base[1], base[2] end
     if not own then own = build(tooltip); panels[tooltip] = own end
     own.base = {width, height}
     local lines = {}

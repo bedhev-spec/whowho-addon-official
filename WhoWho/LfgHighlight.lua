@@ -160,9 +160,9 @@ local function refreshTooltips()
     for tooltip, id in pairs(shown) do
         if A.nativeRead.read(member(tooltip, "IsShown"), tooltip) == true then
             local ok, err = pcall(lines, tooltip, id, true)
-            -- The tooltip still carries our size: hideAll hides the lines and keeps the base the next refresh needs.
+            -- The tooltip still carries our size: showing no lines hides ours and restores Blizzard's.
             if not ok then
-                pcall(P.LfgPanel.hideAll)
+                pcall(P.LfgPanel.show, tooltip, {}, true)
                 pcall(P.Signals.report, err)
             end
         end

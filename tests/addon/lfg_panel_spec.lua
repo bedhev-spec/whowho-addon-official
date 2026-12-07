@@ -347,7 +347,7 @@ do
     check(shows==0 and w.panel.height==panelHeight,"a hidden tooltip: the data change shows no panel")
     w.hover(40)
     check(lines(s,w)==red("Veyra Ashfall - Scam / trade fraud"),"and the next Blizzard show works")
-    -- A failing refresh is reported, not raised, and hides our lines.
+    -- A failing refresh is reported, not raised, and hides our lines and the room they took.
     local reported={}
     s.errorHandler=function(err) reported[#reported+1]=err end
     local read=p.LfgRead.listing
@@ -356,8 +356,21 @@ do
     p.LfgRead.listing=read
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
     check(#reported>=1 and tostring(reported[1]):find("boom",1,true) and lines(s,w)==nil,"the failure is reported and the stale lines are hidden")
+    check(w.panel.height==HEIGHT and w.panel.width==WIDTH,"and the tooltip is back to Blizzard's size")
     p.Signals.emit("bookChanged")
     check(lines(s,w)~=nil and w.panel.height==HEIGHT+select(2,ours(s,w.panel)):GetStringHeight()+6,"the next signal shows them again, the size still built from Blizzard's")
+    -- A refresh rebuilds from the stored base: a size the client cannot read does not hide the lines or leave the room behind.
+    L.listing(s,40,"Veyra Ashfall",{"Doran Vale"})
+    w.panel.GetHeight=function() return s.secret end
+    p.Signals.emit("bookChanged")
+    w.panel.GetHeight=nil
+    check(lines(s,w)==red("Veyra Ashfall - Scam / trade fraud")..string.char(10)..red("Doran Vale - Spam / advertising") and w.panel.height==HEIGHT+select(2,ours(s,w.panel)):GetStringHeight()+6,
+        "an unreadable size on a refresh: the lines follow, sized from the stored base")
+    L.listing(s,40,"Ari North",{})
+    w.panel.GetHeight=function() return s.secret end
+    p.Signals.emit("bookChanged")
+    w.panel.GetHeight=nil
+    check(lines(s,w)==nil and w.panel.height==HEIGHT,"an unreadable size on a refresh to no lines: Blizzard's size is back")
 end
 
 -- Setting: off hides shown lines at once and keeps them hidden; on shows them at the next hover.
