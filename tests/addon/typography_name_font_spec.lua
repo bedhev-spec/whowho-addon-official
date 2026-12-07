@@ -46,9 +46,11 @@ l:SetText("Торибас"); check(font(l)==NOTO,"same text keeps Noto")
 local l2=brand("Thoribas")
 local calls={}
 local inner=l2.SetText
-l2.SetText=function(self,t,...) calls[#calls+1]=t; return inner(self,t,...) end
+l2.SetText=function(self,t,...) calls[#calls+1]="T:"..t; return inner(self,t,...) end
+local innerFont=l2.SetFont
+l2.SetFont=function(self,file,...) calls[#calls+1]="F:"..file; return innerFont(self,file,...) end
 l2:SetText("Торибас")
-check(#calls==3 and calls[2]=="" and calls[3]=="Торибас" and l2:GetText()=="Торибас","a swap clears and re-sets the text once, then stops")
+check(table.concat(calls,"|")==table.concat({"T:Торибас","F:"..NOTO,"T:","T:Торибас"},"|") and l2:GetText()=="Торибас","a swap sets the font between the new text and one clear and re-set, then stops")
 local n=#calls
 l2:SetText("Секира")
 check(#calls-n==1,"a second Cyrillic text does not swap again")
