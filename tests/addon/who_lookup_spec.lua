@@ -376,6 +376,19 @@ local function saveBlacklistEdit(note)
     form.formSave:Click()
     assert(not S.editor.IsShown())
 end
+-- The saved Who class outlives the session report and an edit. Later cases need a class-less entry again:
+-- reopen the book without that record's Who note.
+local function dropWhoNote(id)
+    local namespace
+    for i=1,debug.getinfo(A.init,"u").nups do
+        local name,value=debug.getupvalue(A.init,i)
+        if name=="namespace" then namespace=value end
+    end
+    local book=A.store.export()
+    assert(book.regions[3][id].whoSeen.class=="SHAMAN")
+    book.regions[3][id].whoSeen=nil
+    A.store=namespace.AddressBook.open(book); A.refresh(); S.RefreshBlacklistMetadata()
+end
 local function exactBlacklist(name, file)
     rows={lookupRow(name)}
     rows[1].filename=file
@@ -446,11 +459,14 @@ form.formSave:Click()
 assert(S.selectedId==pasted and #sends==before+2)
 config.time=1670
 s:fire(S.window,"OnUpdate",1)
-assert(S.selectedId==pasted and S.detail.name.textColor[1]==1 and S.rows[1].name.textColor[1]==1 and not S.checkStatus:IsShown())
+-- The Who class is saved on the record, so it outlives the five-minute report (it used to expire here).
+assert(S.selectedId==pasted and S.detail.name.textColor[1]==.5 and S.rows[1].name.textColor[1]==.5 and not S.checkStatus:IsShown())
 S.rows[1].deleteButton:Click()
-assert(S.deleteDialog:IsShown() and S.deleteHeading:GetText():find(("|cff%02x"):format(math.floor(p.colors.text[1]*255+.5)),1,true) and #sends==before+2,
-    "Delete stays neutral after the Who class expires")
+assert(S.deleteDialog:IsShown() and S.deleteHeading:GetText():find("|cff80",1,true) and #sends==before+2,
+    "Delete keeps the saved Who class after the report expires")
 S.deleteCancel:Click()
+dropWhoNote(pasted)
+assert(S.rows[1].name.textColor[1]==1 and not S.selected.blacklistWhoClass)
 
 saveBlacklistEdit()
 assert(#sends==before+3 and filter)
@@ -621,6 +637,7 @@ assert(#sends==beforeMove+1 and not filter and S.selected.note=="Who class alrea
     "editing a row that already showed a Who class does not start another search")
 
 config.time=1950
+dropWhoNote(S.selectedId)
 saveBlacklistEdit()
 assert(#sends==beforeMove+2 and filter and not S.selected.blacklistWhoClass)
 S.editButton:Click()

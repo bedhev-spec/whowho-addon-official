@@ -517,7 +517,9 @@ function E.knownFor(row)
     local saved,ok=savedForRow(row,true)
     if not ok then return end
     local known=saved and saved.lastKnown
-    local class=known and known.class or classOf(row) and {value=row.class}
+    -- Read time only: the name-only Who class is never copied into a persisted row (see fill).
+    local who=saved and saved.whoSeen and saved.whoSeen.class
+    local class=known and known.class or classOf(row) and {value=row.class} or who and {value=who}
     local faction=known and known.faction or factionOf(row) and {value=row.faction}
     if class or faction then return {class=class,faction=faction} end
 end
