@@ -154,7 +154,7 @@ local q=expect(nil,{scale=1,minimapAngle=225,lastVersion=p.version,skipDeleteCon
     guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,
     muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,lfgHighlight=true,newLookNoticeSeen=true,automaticTarget=true,
     automaticMouseover=true,relogRefresh=true,interfaceColor="default",bannerOpacity=72,alertSoundVolume=100,
-    alertSoundEnabled=true,achievementSoundVolume=100,achievementSoundEnabled=true,groupDwell=300},"fresh install")
+    alertSoundEnabled=true,achievementSoundVolume=100,achievementSoundEnabled=true,groupDwell=300,changelogSeen=p.Changelog.entries[1].version},"fresh install")
 check(type(q.version)=="string" and q.db.lastVersion==q.version,"a fresh install records the running version")
 check(q.manual.automaticTargetEnabled() and q.manual.automaticMouseoverEnabled() and q.manual.relogRefreshEnabled(),
     "a fresh install turns the automatic checks and the relog refresh on")
@@ -222,6 +222,8 @@ local mouseoverOff=boot({automaticMouseover=false})
 check(mouseoverOff.db.automaticMouseover==false and not mouseoverOff.manual.automaticMouseoverEnabled(),
     "a saved automatic mouseover false stays off")
 check(boot({newLookNoticeSeen=1}).db.newLookNoticeSeen==nil,"a new-look notice flag that is not true is dropped for an older save")
+check(boot({changelogSeen="1.0.0"}).db.changelogSeen=="1.0.0","the saved change log version is kept")
+check(boot({changelogSeen=7}).db.changelogSeen==nil,"a change log version that is not a string is dropped")
 
 -- Retry after a failed boot: one call before the boot completes throws once, and the next P.Init still reads the whole first save.
 local function copy(value)

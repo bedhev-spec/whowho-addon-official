@@ -1,4 +1,5 @@
 -- Achievement unlock banner: one session queue, one banner at a time, fixed at 90 % opacity; a left click opens the Achievements page.
+-- The same frame also carries the one-time "WhoWho updated" banner (own banner, first in line; a click opens Settings > Change log).
 -- Holds the login catch-up (not live unlocks) for 15 seconds after the first loading screen of a login or reload; everything waits while the world loads, in combat, behind the new-look notice, the save reminder and a Blacklist alert or its test banner.
 local P=WhowhoPreview
 local C=P.colors
@@ -25,6 +26,8 @@ local soundDone,broken,regen={},false,true
 -- early: catch-up ids (boot replay while the engine's listen runs, or queued before the grace starts); a live unlock is never held by the grace.
 local busy,waiting,away,generation,timer=false,false,true,0,nil
 local grace,graceStarted,early,booting=false,false,{},false
+-- The update banner: pendingUpdate is the version waiting (held by the grace like catch-up); updating is the one on screen.
+local pendingUpdate,updating
 -- fallbackSeconds: wait for LOADING_SCREEN_DISABLED after an entry before assuming the screen is gone; armed: that wait runs; lsd: the event registered.
 local fallbackSeconds,armed,lsd=10,false,false
 local pump,resume
@@ -159,6 +162,16 @@ local function paint(rows)
     place()
 end
 
+-- The update banner: the window mascot, no unlock art.
+local function paintUpdate(version)
+    arrange(false)
+    frame.medallion:SetTexture(P.media.."MascotBadge.tga")
+    frame.caption:SetText(P.L("WhoWho updated"))
+    frame.title:SetText(P.L("Version %s",version))
+    frame.rule:SetText(P.L("Click to open the change log."))
+    place()
+end
+
 -- Rule lines (1 or 2) as laid out; 2 when the client gives no usable number.
 local function ruleLines(rule)
     local ok,n=pcall(function() return rule:GetNumLines() end)
@@ -187,27 +200,56 @@ end
 local function finish()
     P.AchievementBannerFx.stop(frame)
     frame:Hide()
-    shown=nil
+    shown,updating=nil,nil
     if not schedule(gapSeconds,release) then release() end
 end
 
--- Left release over the banner: end it first (a banner shown while the window opens is never hidden unseen), then open the window (allowed in combat, like the minimap button) on the Achievements page when it exists.
+-- Left release over the banner: end it first (a banner shown while the window opens is never hidden unseen), then open the window (allowed in combat, like the minimap button) on the Achievements page when it exists, or Settings > Change log for the update banner.
 function AB.click()
     if not shown or P.manual.nativeRead.read(frame.IsMouseOver,frame)~=true then return end
+    local update=updating
     cancel()
     finish()
     local S=P.Shell
-    if S and S.Open and pcall(S.Open) and S.RefreshAchievements and S.SetSection then pcall(S.SetSection,"achievements") end
+    if not (S and S.Open and pcall(S.Open)) then return end
+    if update then
+        if S.SetSection and S.settings then
+            pcall(S.SetSection,"settings")
+            -- A refused switch (editor or copy dialog open) must not move the hidden tab.
+            if S.section=="settings" then pcall(S.settings.SelectTab,S.settings,"changelog") end
+        end
+    elseif S.RefreshAchievements and S.SetSection then
+        pcall(S.SetSection,"achievements")
+    end
 end
 
--- True when the banner is on screen. Without a timer it cannot be hidden again, so it is not shown.
-local function display(ids)
-    -- A build that throws is not retried: each try would create another global-named frame.
+-- The frame, built once. A build that throws is not retried: each try would create another global-named frame.
+local function ensureFrame()
     if not frame and not broken then
         local ok,built=pcall(build)
         if ok then frame=built else broken=true end
     end
-    if not frame then return false end
+    return frame
+end
+
+-- True when the update banner is on screen (seen from then on, even if ignored). Without a timer it cannot be hidden again, so it is not shown.
+local function displayUpdate()
+    if not ensureFrame() or not schedule(holdSeconds,finish) then return false end
+    local version=pendingUpdate
+    pendingUpdate,updating=nil,version
+    busy=true
+    shown={}
+    paintUpdate(version)
+    frame:Show()
+    settle()
+    P.AchievementBannerFx.play(frame)
+    P.db.changelogSeen=version
+    return true
+end
+
+-- True when the banner is on screen. Without a timer it cannot be hidden again, so it is not shown.
+local function display(ids)
+    if not ensureFrame() then return false end
     if not schedule(holdSeconds,finish) then return false end
     local rows,fresh={},false
     for i,id in ipairs(ids) do rows[i]=P.AchievementCatalog.byId[id]; fresh=fresh or not soundDone[id] end
@@ -274,13 +316,16 @@ function pump()
         end
     end
     pending=kept
-    if not ids[1] then return end
+    -- The update banner is its own banner and goes first; the grace holds it like catch-up.
+    local update=pendingUpdate and not grace
+    if not ids[1] and not update then return end
     local kind=blocked()
     if kind then
         if kind=="poll" and not schedule(pollSeconds,resume) then return end
         busy,waiting=true,true
         return
     end
+    if update then displayUpdate(); return end
     pending=held
     if not display(ids) then
         for i=#ids,1,-1 do table.insert(pending,1,ids[i]) end
@@ -312,8 +357,15 @@ function AB.listen(listen)
     if not ok then error(err,0) end
 end
 
+-- The version of a new change log entry: shown once, before any achievement. The caller decides that it is new.
+function AB.enqueueUpdate(version)
+    if type(version)~="string" or version=="" then return end
+    pendingUpdate=version
+    pump()
+end
+
 -- True while a banner is settling, showing, in its gap or holding, or catch-up waits for the grace; the save reminder waits for it.
-function AB.active() return busy or grace and pending[1]~=nil end
+function AB.active() return busy or grace and (pending[1]~=nil or pendingUpdate~=nil) end
 
 -- A Blacklist alert or its test banner took the stage, or the world is left: pull the banner back to the queue front until it is clear.
 function AB.interrupt()
@@ -323,6 +375,7 @@ function AB.interrupt()
     P.AchievementBannerFx.stop(frame)
     frame:Hide()
     shown=nil
+    if updating then pendingUpdate,updating=updating,nil end
     for i=#ids,1,-1 do table.insert(pending,1,ids[i]) end
     busy=false
     pump()

@@ -276,4 +276,21 @@ do
     check(r.shown() and r.card():IsShown(),"shown 45 minutes after the change, although the grace ended meanwhile")
 end
 
+-- Due before the world loads: with only the update banner pending, the reminder waits through the login grace and the update, then shows.
+do
+    local function earned(e) e.WhowhoAchievementDB.regions[3].earned["friend.hello-stranger"]={at=1,announced=true} end
+    local r=login{timers=true,settled=true,prefs={changelogSeen="0.0.1"},env=earned}
+    r.change()
+    r.advance(45*MIN)
+    r.enter()
+    r.advance(4)
+    check(r.title()==nil and not r.shown(),"the reminder does not jump the held update banner")
+    r.advance(11)
+    check(r.title()=="Version "..r.p.Changelog.entries[1].version and not r.shown(),"the update banner shows first")
+    r.advance(8+30-1)
+    check(not r.shown(),"the reminder waits out the update and its gap")
+    r.advance(3)
+    check(r.shown(),"then the reminder shows")
+end
+
 print(string.format("RESULT save-reminder-banner %d passed 0 failed",T.count))

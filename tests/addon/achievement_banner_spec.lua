@@ -14,6 +14,8 @@ local HOLD=8
 local function login(o)
     o=o or {}
     local p,s,e=H.fresh(root,o.prefs,{484,800},{region=3,time=1000})
+    -- An older save has already seen the newest change log: no update banner.
+    if type(o.prefs)=="table" and next(o.prefs) and o.prefs.changelogSeen==nil then o.prefs.changelogSeen=p.Changelog.entries[1].version end
     local rig={now=0,timers={},sounds={},combat=o.combat==true,p=p,s=s,e=e}
     e.InCombatLockdown=function() return rig.combat end
     -- The virtual-clock timer API; r.e.C_Timer=r.timerApi brings timers back after a noTimer login.
