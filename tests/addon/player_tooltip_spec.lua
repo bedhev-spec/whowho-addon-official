@@ -262,6 +262,76 @@ do -- unit frame hover: tooltip built for "target" while "mouseover" is absent o
     assert(not show({guid="g2"}), "secret target GUID gives no styling")
     units = {target=alden}
     safe = false; assert(not show({guid="g2"}), "unsafe target identity gives no styling"); safe = true
+    -- raid/party frame hover: GetUnit token resolves while mouseover is stale and nothing is targeted
+    local getInfo, args = tooltip.GetPrimaryTooltipInfo, {"raid5"}
+    tooltip.GetPrimaryTooltipInfo = function() return {getterName="GetUnit", getterArgs=args} end
+    units = {raid5=alden, mouseover=other}
+    assert(blacklistShown(), "raid frame hover with stale mouseover and no target")
+    units = {raid5=alden}
+    assert(blacklistShown(), "raid frame hover with absent mouseover")
+    units = {raid5=friendUnit}
+    local frameFriend = show({guid="g5"})
+    assert(frameFriend and frameFriend[1] == "Friend", "raid frame hover labels a Friend")
+    units = {raid5=other, mouseover=other}
+    assert(not show({guid="g2"}), "frame token with another GUID gives no line")
+    units = {raid5={"Alden Vale", s.secret}}
+    assert(not show({guid="g2"}), "secret frame token GUID gives no line")
+    units = {raid5=alden}
+    combat = true; assert(not show({guid="g2"})); combat = false
+    args = {"mouseover"}; units = {mouseover=alden}
+    assert(blacklistShown() and #lines == 2, "mouseover as frame token is not duplicated")
+    args = {s.secret}; units = {raid5=alden, target=alden}
+    assert(blacklistShown(), "secret frame token falls back to target")
+    args = {"raid5"}; units = {raid5=alden}
+    for _, bad in ipairs({s.secret, "", 5, {}}) do
+        args = {bad}
+        assert(not show({guid="g2"}), "unusable frame token gives no line")
+    end
+    for _, bad in ipairs({s.secret, "raid5", 5}) do
+        args = bad
+        assert(not show({guid="g2"}), "unusable getterArgs gives no line")
+    end
+    args = {"raid5"}
+    tooltip.GetPrimaryTooltipInfo = function() return {getterName="GetWorldCursor", getterArgs=args} end
+    assert(not show({guid="g2"}), "frame token ignored for a non-GetUnit getter")
+    tooltip.GetPrimaryTooltipInfo = function() return {getterName="GetUnit", getterArgs=args} end
+    units = {raid5=alden, target=alden}
+    assert(blacklistShown(), "frame token plus target both match")
+    do -- real secret strings: never compared, never an error, fall back to the old tokens
+        local isSecret, secretStr, errors = e.issecretvalue, nil, 0
+        e.issecretvalue = function(v) return (secretStr ~= nil and v == secretStr) or isSecret(v) end
+        local handler = s.errorHandler
+        s.errorHandler = function() errors = errors + 1 end
+        local info = {getterName="GetUnit", getterArgs={"raid5"}}
+        tooltip.GetPrimaryTooltipInfo = function() return info end
+        units = {raid5=alden}
+        secretStr = "raid5"
+        assert(not show({guid="g2"}), "secret frame token string gives no line")
+        secretStr = "GetUnit"
+        assert(not show({guid="g2"}), "secret getterName string gives no line")
+        units = {raid5=alden, target=alden}
+        assert(blacklistShown(), "secret getterName falls back to target")
+        secretStr = nil
+        info = s.secret
+        units = {raid5=alden}
+        assert(not show({guid="g2"}), "secret info table gives no line")
+        assert(errors == 0, "secret reads raise no error")
+        s.errorHandler, e.issecretvalue = handler, isSecret
+    end
+    do -- frame token goes first; "mouseover" or "target" as the token is not read twice
+        local reads, base = {}, e.UnitGUID
+        e.UnitGUID = function(t) reads[t] = (reads[t] or 0) + 1; return base(t) end
+        tooltip.GetPrimaryTooltipInfo = function() return {getterName="GetUnit", getterArgs=args} end
+        args = {"raid5"}; units = {raid5=alden, target=alden, mouseover=other}
+        assert(blacklistShown() and reads.raid5 and not reads.target and not reads.mouseover,
+            "frame token is tried before mouseover and target")
+        reads = {}; args = {"mouseover"}; units = {mouseover=other}
+        assert(not show({guid="g2"}) and reads.mouseover == 1, "mouseover as frame token is read once")
+        reads = {}; args = {"target"}; units = {mouseover=other, target=other}
+        assert(not show({guid="g2"}) and reads.target == 1, "target as frame token is read once")
+        e.UnitGUID = base
+    end
+    tooltip.GetPrimaryTooltipInfo = getInfo
     e.UnitExists, e.GetUnitName, e.UnitGUID = exists, getName, getGuid
 end
 for swapAt=1,4 do -- identity replaced at any GUID read, including the cheap pre-read
