@@ -72,11 +72,22 @@ end
 
 local unitTokens = {"mouseover", "target"}
 
--- Unit frames build the tooltip for "target" while "mouseover" can lag or stay stale; match by tooltip guid.
-local function tooltipUnit(data, store, region)
+-- Party/raid frames build the tooltip with GetUnit(token) while "mouseover" is still stale.
+local function frameToken(tooltip)
+    local info = read(member(tooltip, "GetPrimaryTooltipInfo"), tooltip)
+    if member(info, "getterName") ~= "GetUnit" then return end
+    local token = member(member(info, "getterArgs"), 1)
+    if type(token) == "string" and token ~= "" then return token end
+end
+
+-- Unit frames build the tooltip for a frame token or "target" while "mouseover" can lag; match by tooltip guid.
+local function tooltipUnit(tooltip, data, store, region)
     local want = member(data, "guid")
     if not readable(want) then return end
-    for _, token in ipairs(unitTokens) do
+    local tokens, first = {}, frameToken(tooltip)
+    if first and first ~= "mouseover" and first ~= "target" then tokens[1] = first end
+    for _, token in ipairs(unitTokens) do tokens[#tokens + 1] = token end
+    for _, token in ipairs(tokens) do
         local seen = A.unitReader.guid(token)
         -- Skip a token whose GUID differs from the tooltip GUID; the read returns nil when unreadable.
         if seen == want then
@@ -122,7 +133,7 @@ local function ownsRim(tooltip, owner, revision)
     if A.store ~= store or A.region ~= region or revision ~= rimRevision or not playerTooltip.enabled() then return false end
     local ledger = A.encounterLedger
     local now = owner.membership == "blacklist" and ledger.now() or nil
-    local token, name, guid = tooltipUnit(data, store, region)
+    local token, name, guid = tooltipUnit(tooltip, data, store, region)
     if token ~= owner.token or name ~= owner.name or guid ~= owner.guid then return false end
     local slice, layout = rimSource(tooltip, data)
     if not rawequal(slice, owner.slice) or layout ~= owner.layout or not isPrimary(tooltip, data)
@@ -179,7 +190,7 @@ local function render(tooltip, data, revision)
     if not playerTooltip.enabled() or not safeTooltip(tooltip) or not isPrimary(tooltip, data) then return end
 
     local store, region = A.store, A.region
-    local token, name, guid = tooltipUnit(data, store, region)
+    local token, name, guid = tooltipUnit(tooltip, data, store, region)
     if not token then return end
 
     local record, issue = store.find(region, name, guid)
