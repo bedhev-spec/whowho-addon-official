@@ -332,6 +332,38 @@ do
     w.rows={}
 end
 
+-- A walk that keeps throwing is reported at the back-off's pace, not once per signal; a working walk paints again.
+do
+    L.listing(s,1,"Mira Stone",{})
+    local row=w.row(1)
+    e.LFGBrowseSearchEntry_Update(row)
+    L.listing(s,1,"Veyra Ashfall",{})
+    local now,reported=7000,{}
+    p.Signals.setClock(function() return now end)
+    s.errorHandler=function(err) reported[#reported+1]=err end
+    local box=e.LFGBrowseFrame.ScrollBox
+    local each=box.ForEachFrame
+    box.ForEachFrame=function() error("walk",0) end
+    for _=1,5 do check(pcall(p.LfgHighlight.repaint),"a persistent walk fault does not raise") end
+    check(#reported==2,"the first two failures are reported, the rest back off")
+    now=7001
+    p.LfgHighlight.repaint()
+    check(#reported==3,"past the wait the fault is reported again")
+    -- A lookup that throws is shielded the same way.
+    local lookups=p.LfgHighlight.lookups
+    p.LfgHighlight.lookups=function() error("lookups",0) end
+    box.ForEachFrame=each
+    now=8000
+    check(pcall(p.LfgHighlight.repaint),"a throwing lookup does not raise out of the repaint")
+    check(#reported==4 and tostring(reported[4]):find("lookups",1,true) and shade(p,row)=="none","the lookup failure is reported and nothing is painted")
+    p.LfgHighlight.lookups=lookups
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    p.LfgHighlight.repaint()
+    check(shade(p,row)=="red","a working walk paints the row after the faults")
+    p.Signals.setClock(nil)
+    w.rows={}
+end
+
 -- A walk that throws is reported and does not escape; the rows it painted stay, and the next repaint paints the rest.
 do
     L.listing(s,1,"Mira Stone",{})

@@ -15,6 +15,7 @@ local frames = setmetatable({}, {__mode = "k"})
 local guards = setmetatable({}, {__mode = "k"})
 -- nil before install, then "waiting" (browser not loaded), "on" or "off" (feature unavailable for the session).
 local state
+local report = P.Signals.reporter()
 
 -- The two LfgMatch lookups for a region; the Personal one reads the store once per name. No Guild lookup while the guild state is unsettled: callers ask again on every paint.
 function H.lookups(region)
@@ -206,8 +207,10 @@ function H.repaint()
     local box = member(LFGBrowseFrame, "ScrollBox")
     local each = member(box, "ForEachFrame")
     if type(each) ~= "function" then return end
-    local lookups = H.lookups(A.region)
-    -- A throwing walk is reported here; the rows it already painted stay.
-    local ok, err = pcall(each, box, function(row) if A.nativeRead.safeTable(row) then guardOf(row)(row, lookups) end end)
-    if not ok then pcall(P.Signals.report, err) end
+    -- A throwing walk or lookup is reported here, with back-off; the rows it already painted stay.
+    local ok, err = pcall(function()
+        local lookups = H.lookups(A.region)
+        each(box, function(row) if A.nativeRead.safeTable(row) then guardOf(row)(row, lookups) end end)
+    end)
+    if not ok then pcall(report, err) end
 end
