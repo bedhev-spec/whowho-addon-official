@@ -307,6 +307,59 @@ do
     check(painted==2,"the row highlight still paints")
 end
 
+-- A data change under an open tooltip updates our lines for its listing without a new hover; a hidden tooltip is left alone.
+do
+    L.listing(s,40,"Lane Hart",{"Mira Stone"})
+    L.listing(s,41,"Mira Stone",{})
+    w.hover(40)
+    check(lines(s,w)==green("Mira Stone") and w.panel.height>HEIGHT,"setup: the open tooltip shows the Friend line")
+    local _,own=ours(s,w.panel)
+    T.add(c,"Lane Hart",nil,"note",{"other"})
+    check(lines(s,w)==red("Lane Hart - Other").."\n"..green("Mira Stone"),"a name blacklisted under the open tooltip: the lines follow without a hover")
+    check(w.panel.height==HEIGHT+own:GetStringHeight()+6,"and the size is rebuilt from Blizzard's, not added to ours")
+    for _,name in ipairs({"bookChanged","userDataChanged","guildChanged","bookChanged"}) do p.Signals.emit(name) end
+    check(w.panel.height==HEIGHT+own:GetStringHeight()+6,"more signals add nothing to the size")
+    -- The refresh follows the listing of the last Blizzard show.
+    w.hover(41)
+    p.Signals.emit("bookChanged")
+    check(lines(s,w)==green("Mira Stone"),"another listing hovered: the refresh keeps that listing")
+    w.hover(40)
+    -- The name leaves the Blacklist (the listing changes under the same id): lines and size go.
+    L.listing(s,40,"Ari North",{})
+    p.Signals.emit("bookChanged")
+    check(lines(s,w)==nil and w.panel.height==HEIGHT and w.panel.width==WIDTH,"a listing that no longer matches: the lines hide and Blizzard's size is back")
+    -- The setting off keeps the lines hidden through a data change.
+    L.listing(s,40,"Lane Hart",{})
+    w.hover(40)
+    check(lines(s,w)~=nil,"setup: lines for the listing")
+    p.db.lfgHighlight=false
+    p.Signals.emit("bookChanged")
+    check(lines(s,w)==nil and w.panel.height==HEIGHT,"setting off: a data change shows no lines and restores the size")
+    p.db.lfgHighlight=true
+    -- A hidden tooltip shows nothing: no lines, no size change, and the next hover works.
+    w.hover(40)
+    w.panel:Hide()
+    L.listing(s,40,"Veyra Ashfall",{})
+    local panelHeight,shows,show=w.panel.height,0,p.LfgPanel.show
+    p.LfgPanel.show=function(tooltip,...) if tooltip==w.panel then shows=shows+1 end return show(tooltip,...) end
+    p.Signals.emit("bookChanged")
+    p.LfgPanel.show=show
+    check(shows==0 and w.panel.height==panelHeight,"a hidden tooltip: the data change shows no panel")
+    w.hover(40)
+    check(lines(s,w)==red("Veyra Ashfall - Scam / trade fraud"),"and the next Blizzard show works")
+    -- A failing refresh is reported, not raised, and hides our lines.
+    local reported={}
+    s.errorHandler=function(err) reported[#reported+1]=err end
+    local read=p.LfgRead.listing
+    p.LfgRead.listing=function() error("boom",0) end
+    check(pcall(p.Signals.emit,"bookChanged"),"a failing refresh does not raise out of the signal")
+    p.LfgRead.listing=read
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    check(#reported>=1 and tostring(reported[1]):find("boom",1,true) and lines(s,w)==nil,"the failure is reported and the stale lines are hidden")
+    p.Signals.emit("bookChanged")
+    check(lines(s,w)~=nil and w.panel.height==HEIGHT+select(2,ours(s,w.panel)):GetStringHeight()+6,"the next signal shows them again, the size still built from Blizzard's")
+end
+
 -- Setting: off hides shown lines at once and keeps them hidden; on shows them at the next hover.
 do
     p.Toggle(); p.Shell.window:Show(); p.Shell.nav.settings:Click()

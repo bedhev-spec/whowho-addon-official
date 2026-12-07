@@ -12,7 +12,7 @@ local panels = setmetatable({}, {__mode = "k"})
 
 function Pn.hide(tooltip)
     local own = panels[tooltip]
-    if own then own.frame:Hide() end
+    if own then own.frame:Hide(); own.base = nil end
 end
 
 function Pn.hideAll()
@@ -46,13 +46,21 @@ local function build(tooltip)
 end
 
 -- matches: LfgMatch.find output, Blacklist first so the cap drops Friends before a Blacklist player. None, or a tooltip whose size is unreadable: our lines are hidden and its size is left alone.
-function Pn.show(tooltip, matches)
-    if #matches == 0 then Pn.hide(tooltip); return end
+-- refresh: the tooltip still carries our size (Blizzard did not show it again), so the size is rebuilt from the base Blizzard gave it.
+function Pn.show(tooltip, matches, refresh)
+    local own = panels[tooltip]
+    local base = refresh and own and own.base
+    if #matches == 0 then
+        if base then tooltip:SetWidth(base[1]); tooltip:SetHeight(base[2]) end
+        Pn.hide(tooltip)
+        return
+    end
     local read, member = A.nativeRead.read, A.nativeRead.member
     local width, height = read(member(tooltip, "GetWidth"), tooltip), read(member(tooltip, "GetHeight"), tooltip)
     if type(width) ~= "number" or type(height) ~= "number" then Pn.hide(tooltip); return end
-    local own = panels[tooltip]
+    if base then width, height = base[1], base[2] end
     if not own then own = build(tooltip); panels[tooltip] = own end
+    own.base = {width, height}
     local lines = {}
     for index = 1, math.min(#matches, MAX_LINES) do lines[index] = lineFor(matches[index]) end
     local extra = #matches - MAX_LINES

@@ -140,11 +140,32 @@ local function guardOf(row)
     return own.run
 end
 
+-- The listing id of each tooltip's last Blizzard show, so the lines can follow a data change. Weak: no frame is kept alive.
+local shown = setmetatable({}, {__mode = "k"})
+
+local function lines(tooltip, id, refresh)
+    P.LfgPanel.show(tooltip, A.nativeRead.readable(id) and matches(id) or {}, refresh)
+end
+
 -- Blizzard's hover tooltip is shown for a listing: our lines follow, or hide.
 local function showPanel(tooltip, id)
     if not A.nativeRead.safeTable(tooltip) then return end
-    local list = A.nativeRead.readable(id) and matches(id) or {}
-    P.LfgPanel.show(tooltip, list)
+    shown[tooltip] = A.nativeRead.readable(id) and type(id) == "number" and id or nil
+    lines(tooltip, id)
+end
+
+-- A tooltip open while the data changes gets its lines again for the same listing; a hidden one is left alone.
+local function refreshTooltips()
+    for tooltip, id in pairs(shown) do
+        if A.nativeRead.read(member(tooltip, "IsShown"), tooltip) == true then
+            local ok, err = pcall(lines, tooltip, id, true)
+            -- The tooltip still carries our size: hideAll hides the lines and keeps the base the next refresh needs.
+            if not ok then
+                pcall(P.LfgPanel.hideAll)
+                pcall(P.Signals.report, err)
+            end
+        end
+    end
 end
 
 -- The tooltip lines are optional: without Blizzard's function, or if its hook fails, only they are off.
@@ -175,12 +196,13 @@ function H.refresh()
     H.repaint()
 end
 
--- Repaints the rows on screen with our own paint; Blizzard's update is never called from here.
+-- Repaints the rows on screen, and the lines of an open tooltip, with our own paint; Blizzard's update is never called from here.
 -- A hidden browser is skipped: Blizzard rebuilds the rows (and runs its update) when it is shown again.
 -- Each row has its own guard: a failing row is reported and cleared, backs off alone, and the walk goes on.
 function H.repaint()
     if state ~= "on" then return end
     if A.nativeRead.read(member(LFGBrowseFrame, "IsShown"), LFGBrowseFrame) == false then return end
+    refreshTooltips()
     local box = member(LFGBrowseFrame, "ScrollBox")
     local each = member(box, "ForEachFrame")
     if type(each) ~= "function" then return end
