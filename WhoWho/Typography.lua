@@ -14,18 +14,60 @@ local typeRoles={
     presence={14}, section={16,"semi"}, nav={14}, body={14}, action={14,"semi"},
     small={13}, meta={12}, column={12,"semi"}, compactNav={12}, compactSelected={12,"semi"}
 }
+-- Gelasio covers U+0020..U+017F and the punctuation block U+2000..U+203F (dashes, quotes, ellipsis);
+-- any other scalar (Cyrillic, Greek...) or invalid UTF-8 needs Noto. Returns nil when the text cannot be scanned.
+local function gelasioCovers(text)
+    local ok,rest=pcall(function()
+        return text:gsub("[%z\1-\127]",""):gsub("[\194-\197][\128-\191]",""):gsub("\226\128[\128-\191]","")
+    end)
+    if ok then return rest=="" end
+end
+local function brandFile(covers)
+    return P.media..(covers==false and "NotoSans-SemiBold.ttf" or "Gelasio-Regular.ttf")
+end
+-- Sets the font and redraws; true when the client accepted it.
+local function applyFont(label,file,size)
+    local ok,result=pcall(label.SetFont,label,file,size,"")
+    if not ok or result==false then return false end
+    -- The client skips SetText when the text is unchanged: clear first so a font change redraws.
+    local text=label:GetText()
+    if text then
+        label.wwBusy=true
+        -- A failing redraw must not leave the label busy or empty.
+        if not pcall(function() label:SetText(""); label:SetText(text) end) then pcall(label.SetText,label,text) end
+        label.wwBusy=nil
+    end
+    return true
+end
+-- Brand labels re-pick Gelasio or Noto SemiBold each time their text is set.
+local function followText(label)
+    if label.wwFollow or type(label.SetText)~="function" then return end
+    label.wwFollow=true
+    local set=label.SetText
+    label.SetText=function(self,...)
+        set(self,...)
+        if not self.wwBrand or self.wwBusy then return end
+        -- Cleared or unreadable text keeps the current font.
+        local text=self:GetText()
+        local covers=gelasioCovers(text)
+        if covers==nil or text=="" then return end
+        local file=brandFile(covers)
+        if file~=self.wwFile and applyFont(self,file,self.wwBrand) then self.wwFile=file end
+    end
+end
 function P.FontSize(label,size,weight)
     local path=label:GetFont()
     local locale=P.clientLocale or "enUS"
     local latin=locale=="enUS" or locale=="enGB" or locale=="frFR" or locale=="deDE" or locale=="esES" or locale=="esMX" or locale=="ptBR" or locale=="itIT"
     local preferred=path
-    if weight=="brand" and latin then preferred=P.media.."Gelasio-Regular.ttf"
+    label.wwBrand=nil
+    if weight=="brand" and latin then
+        preferred=brandFile(gelasioCovers(label:GetText())); label.wwBrand=size; followText(label)
     elseif latin then preferred=P.media..(weight=="semi" and "NotoSans-SemiBold.ttf" or "NotoSans-Regular.ttf") end
-    local ok,result=pcall(label.SetFont,label,preferred,size,"")
-    if (not ok or result==false) and path then pcall(label.SetFont,label,path,size,"") end
-    if ok and result~=false then
-        -- The client skips SetText when the text is unchanged: clear first so a font change redraws.
-        local text=label:GetText(); if text then label:SetText(""); label:SetText(text) end
+    if applyFont(label,preferred,size) then label.wwFile=preferred
+    else
+        label.wwFile=nil
+        if path then pcall(label.SetFont,label,path,size,"") end
     end
     label:SetShadowColor(0,0,0,0); label:SetShadowOffset(0,0)
 end

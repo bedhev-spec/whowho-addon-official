@@ -98,7 +98,12 @@ local function deleteRecord(target)
     else
         ok,issue=P.manual.delete(target)
     end
-    if ok then S.deleteDialog:Hide(); S.Select(nil) end
+    if ok then
+        S.deleteDialog:Hide()
+        -- Another row going away keeps the selection; Reconcile drops it if it vanished too.
+        if target.id and S.selectedId==target.id then S.revealSaved=false; S.savedOutside=false; S.compactDetail=false; S.Select(nil)
+        else S.Refresh() end
+    end
     return ok,issue
 end
 local function quickDeleteTime()

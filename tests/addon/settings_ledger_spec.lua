@@ -18,7 +18,7 @@ local function setup(saved)
     S.layoutMode="compact"
     return p,s,S,e
 end
-local TOGGLES={"tooltipMembership","liveSoundToggle","achievementSoundToggle","automaticTarget","automaticMouseover",
+local TOGGLES={"tooltipMembership","lfgHighlight","liveSoundToggle","achievementSoundToggle","automaticTarget","automaticMouseover",
     "relogRefresh","automaticNameplates","guildBlacklistDefault","muteBlacklistWhispers","muteBlacklistPartyRaid",
     "muteBlacklistCityTrade","muteBlacklistGuild","skipDeleteConfirmation"}
 
@@ -194,7 +194,7 @@ end
 do
     -- Every group heading is a section band: lighter fill, 1px edges, muted caption, palette colours.
     local p,s,S=setup()
-    local expected={alerts=4,friends=1,general=4}
+    local expected={alerts=5,friends=1,general=4}
     local rowOf={alerts="tooltipMembership",friends="automaticTarget",general="skipDeleteConfirmation"}
     local function bands()
         local found={}

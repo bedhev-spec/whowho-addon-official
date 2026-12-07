@@ -9,6 +9,15 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.2.0",sections={
+        {kind="new",
+            en={
+                "Group browser listings with a blacklisted player get a red bar on each side, and listings with one of your Friends get green corner brackets; hover them to see who, and why for the blacklisted.",
+            },
+            fr={
+                "Dans la recherche de groupe, les groupes avec un joueur de la liste noire reçoivent une barre rouge de chaque côté, et ceux avec un de vos amis des coins verts ; survolez-les pour voir qui, et pourquoi pour la liste noire.",
+            }},
+    }},
     {version="1.1.1",sections={
         {kind="fixed",
             en={

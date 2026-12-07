@@ -84,6 +84,16 @@ local function refresh(at, metadataOnly)
             item.localChecksOnly = playerFaction ~= nil and item.faction ~= playerFaction
         end
         if A.relogRefresh then A.relogRefresh.apply(item, record, rosterContext) end
+        -- A saved Who note is name-only evidence: it fills only what lastKnown and this session's guid-bound reads left empty.
+        local who = record.whoSeen
+        if who then
+            if record.membership == "friend" then
+                if not item.class and who.class then item.class, item.evidenceName = who.class, item.fullName end
+                item.level = item.level or who.level
+            elseif not item.blacklistSavedClass and who.class then
+                item.blacklistWhoClass = who.class
+            end
+        end
         if A.whoLookup then
             local due = A.whoLookup.apply(item, at)
             if due and (not expiry or due < expiry) then expiry = due end
@@ -153,11 +163,13 @@ local function publish(candidate, metadataOnly)
     if A.friendGroup and not metadataOnly then pcall(A.friendGroup.recheck) end
     refresh(nil, metadataOnly)
 end
-local function publishObservation(record, validate, update, commitSession)
+-- opts: membership (default "friend") the record must still hold; metadataOnly publishes without bookChanged.
+local function publishObservation(record, validate, update, commitSession, opts)
     local original = A.store
+    local membership = opts and opts.membership or "friend"
     if not original or currentRegion() ~= A.region then return false end
     local current = original.get(record.id)
-    if not current or current.membership ~= "friend" or current.region ~= record.region
+    if not current or current.membership ~= membership or current.region ~= record.region
         or current.fullName ~= record.fullName or current.guid ~= record.guid then return false end
     local candidate = namespace.AddressBook.open(original.export())
     if not candidate then return false end
@@ -165,11 +177,11 @@ local function publishObservation(record, validate, update, commitSession)
     if not saved and issue ~= "unchanged" then return false end
     if currentRegion() ~= A.region or not validate() or A.store ~= original then return false end
     current = original.get(record.id)
-    if not current or current.membership ~= "friend"
+    if not current or current.membership ~= membership
         or current.region ~= record.region or current.fullName ~= record.fullName or current.guid ~= record.guid then return false end
     -- The view rebuild in publish can call native readers and reenter roster refresh.
     if commitSession then commitSession() end
-    if saved then publish(candidate) end
+    if saved then publish(candidate, opts and opts.metadataOnly) end
     return true, saved ~= nil
 end
 local function durableEvidence(evidence)
@@ -230,6 +242,12 @@ function A.observe(record, guid, source, at, class, level, validate, hint, commi
         return candidate.observe(record.id, record.region, record.fullName, guid, source, at, class, level, hint)
     end, commitSession)
 end
+-- Who rows carry no guid: keep their class and level on the record (Friend or Blacklist entry), under saved evidence.
+function A.observeWho(record, class, level, at, validate)
+    return publishObservation(record, validate, function(candidate)
+        return candidate.observeWho(record.id, record.region, record.fullName, at, class, level)
+    end, nil, {membership=record.membership, metadataOnly=true})
+end
 -- Logout: save the session's online times in one publish. Skipped when the region changed; each record must still match its id, name and guid.
 function A.flushOnline()
     local store = A.store
@@ -252,13 +270,23 @@ function A.guildAbsent(record, guid, club, at, validate, commitSession)
         return candidate.guildAbsent(record.id, record.region, record.fullName, guid, club, at)
     end, commitSession)
 end
-function A.checkFriend(record, supplement)
+-- onSave: a typed save that finds the player nearby needs no Who.
+function A.checkFriend(record, supplement, onSave)
     if A.whoLookup.running(record.id) then return "Who check already running." end
     local previous = A.targetCheck.attempts[record.id]
     local message, remoteEligible = A.targetCheck.check(record)
     local attempt = A.targetCheck.attempts[record.id]
     local store, region = A.store, A.region
     local current = store and store.get(record.id)
+    local function foundLocally()
+        attempt.message, attempt.warning = "Class found locally.", false
+        A.refresh()
+        return attempt.message
+    end
+    -- The save itself kept a class (chat cache): nothing is left to ask Who.
+    if onSave and attempt and remoteEligible and current and current.lastKnown and current.lastKnown.class then
+        return foundLocally()
+    end
     if supplement ~= false and attempt and attempt ~= previous and (attempt.observed or remoteEligible)
         and current and current.membership == "friend" and current.region == region
         and current.fullName == record.fullName and not (current.lastKnown and current.lastKnown.class) then
@@ -269,8 +297,9 @@ function A.checkFriend(record, supplement)
         local seen = attempt.observed and A.targetCheck.observations[record.id]
         local expected = seen and seen.guid or effectiveGuid(current)
         local observed = A.playerEvidence.resolve(current.fullName, store, region, expected, owns)
-        if observed and observed.class then publishMetadata(store, current, observed, owns) end
+        local found = observed and observed.class and publishMetadata(store, current, observed, owns)
         if A.targetCheck.attempts[record.id] ~= attempt then return message end
+        if found and onSave then return foundLocally() end
     end
     if not remoteEligible then return message end
     local whoMessage, warning = A.whoLookup.request(record)
@@ -594,7 +623,7 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     if not saved then return nil,commitIssue end
     if not partial and (not old or draft) and section == "friend" and not moving and A.targetCheck
         and (not quickAdd or picked and evidence.source == "Player menu") then
-        pcall(quickAdd and A.targetCheck.check or A.checkFriend, saved, false)
+        pcall(quickAdd and A.targetCheck.check or A.checkFriend, saved, true, true)
         for _, item in ipairs(A.records) do if item.id == saved.id then return item end end
     end
     return saved

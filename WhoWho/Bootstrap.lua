@@ -6,6 +6,8 @@ local inviteEvents = {}
 local nameplateDispatch = {}
 local whoEnteringWorld
 -- Hot events: a throw repeats per event, so each branch backs off on its own. The loader itself is never guarded.
+-- A throw reaches the guard only if the inner code rethrows (Roster refresh). Target, hover and nameplate checks report through
+-- Signals.reporter so the work keeps running; the check, invite and batch buttons report once through Signals.report.
 -- A skipped target or mouseover event still invalidates a pending invite, which reads that revision.
 local function invalidateInvite(event)
     if inviteEvents[event] then P.manual.invite.invalidate() end
@@ -106,6 +108,14 @@ P.Signals.on("guildPeersChanged",function(token)
 end)
 -- A failing reminder is reported by the signal; the save that emitted it carries on.
 P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
+-- The group browser repaints its visible rows when the Blacklists change; a skipped call can leave a row stale until the next signal or Blizzard update.
+-- No userDataChanged: every edit that emits it also emits bookChanged (Friends, Blacklist) or guildChanged (Guild), so it would walk the rows twice.
+local function repaintBrowser()
+    local lfg=P.LfgHighlight
+    if lfg then lfg.repaint() end
+end
+P.Signals.on("bookChanged",repaintBrowser)
+P.Signals.on("guildChanged",repaintBrowser)
 P.AutomaticChecks.install({register=register,unregister=unregister,held=function(event) return inviteEvents[event] end})
 P.RelogCycle.install({register=register,unregister=unregister,whoEnteringWorld=function() return whoEnteringWorld end})
 function P.Init()
@@ -206,6 +216,7 @@ function P.Init()
     -- Apart: a failing install must not skip listen, nor the reverse.
     step(function() P.AchievementBanner.install() end)
     step(function() P.SaveReminder.install() end)
+    step(function() P.LfgHighlight.install() end)
     -- A new change log version shows its banner once; a fresh install is marked seen without one.
     step(function()
         local entry=P.Changelog.entries[1]
