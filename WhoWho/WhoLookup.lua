@@ -121,8 +121,14 @@ local function finishBlacklist(work, message, accept)
         local opposing = otherFaction(subject)
         if number(at) and not opposing and context(subject.region) and blacklistEligible(work) and not work.interrupted then
             if work.row.class then
-                reports[subject.id] = {subject=subject, at=at, class=work.row.class}
-                message = "Class found through Who."
+                pcall(A.observeWho, subject, work.row.class, work.row.level, at, function()
+                    return context(subject.region) and blacklistEligible(work) and not work.interrupted
+                end)
+                -- The save can reenter native readers and refresh.
+                if blacklistEligible(work) and not work.interrupted then
+                    reports[subject.id] = {subject=subject, at=at, class=work.row.class}
+                    message = "Class found through Who."
+                end
             else
                 message = "Who result has no class."
             end
@@ -150,13 +156,14 @@ local function unmuteWhoPanel()
     if frame and pcall(function() frame:RegisterEvent("WHO_LIST_UPDATE") end) then mutedWhoPanel = nil end
 end
 
--- Who rows carry no guid: the save needs one already known for this Friend. Only the level is saved;
--- the class stays in the session, since a saved class counts as guid-verified (guild share, Chat fill).
+-- Who rows carry no guid. The class and level go on the record as a Who note (never guid-verified: the guild
+-- share and Chat fill ignore it); a guid already known for this Friend also takes the level as lastKnown.
 local function keepKnown(subject, row, validate)
     if not (row.class or row.level) then return end
     local before = known[subject.id] -- a move or delete forgets it, so it is always this subject's
     known[subject.id] = {subject=subject, class=row.class or before and before.class,
         level=row.level or before and before.level}
+    pcall(A.observeWho, subject, row.class, row.level, row.at, validate)
     local saved = A.store and A.store.get(subject.id)
     local guid = subject.guid or (saved and saved.lastKnown and saved.lastKnown.guid)
     if type(guid) == "string" and guid ~= "" then

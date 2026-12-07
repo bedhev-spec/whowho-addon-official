@@ -395,6 +395,7 @@ local function onChat(name, guid)
     if observation and A.publishPlayerEvidence then A.publishPlayerEvidence(observation) end
 end
 
+local report = P.Signals.reporter()
 function evidence.install()
     if installed or not A.store or type(CreateFrame) ~= "function" then return end
     installed = true
@@ -404,8 +405,9 @@ function evidence.install()
     frame:SetScript("OnEvent", function(_, event, _, name, _, _, _, _, _, _, _, _, _, guid)
         if handling or not readable(event) or not events[event] then return end
         handling = true
-        pcall(onChat, name, guid)
+        local ok, err = pcall(onChat, name, guid)
         handling = false
+        if not ok then report(err) end
     end)
     for _, event in ipairs(chatEvents) do
         if read(frame.RegisterEvent, frame, event) == true then events[event] = true end
