@@ -109,12 +109,12 @@ end)
 -- A failing reminder is reported by the signal; the save that emitted it carries on.
 P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
 -- The group browser repaints its visible rows when the Blacklists change; a skipped call can leave a row stale until the next signal or Blizzard update.
+-- No userDataChanged: every edit that emits it also emits bookChanged (Friends, Blacklist) or guildChanged (Guild), so it would walk the rows twice.
 local function repaintBrowser()
     local lfg=P.LfgHighlight
     if lfg then lfg.repaint() end
 end
 P.Signals.on("bookChanged",repaintBrowser)
-P.Signals.on("userDataChanged",repaintBrowser)
 P.Signals.on("guildChanged",repaintBrowser)
 P.AutomaticChecks.install({register=register,unregister=unregister,held=function(event) return inviteEvents[event] end})
 P.RelogCycle.install({register=register,unregister=unregister,whoEnteringWorld=function() return whoEnteringWorld end})

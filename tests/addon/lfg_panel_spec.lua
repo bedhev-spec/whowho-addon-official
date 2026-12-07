@@ -317,7 +317,7 @@ do
     T.add(c,"Lane Hart",nil,"note",{"other"})
     check(lines(s,w)==red("Lane Hart - Other").."\n"..green("Mira Stone"),"a name blacklisted under the open tooltip: the lines follow without a hover")
     check(w.panel.height==HEIGHT+own:GetStringHeight()+6,"and the size is rebuilt from Blizzard's, not added to ours")
-    for _,name in ipairs({"bookChanged","userDataChanged","guildChanged","bookChanged"}) do p.Signals.emit(name) end
+    for _,name in ipairs({"bookChanged","guildChanged","bookChanged"}) do p.Signals.emit(name) end
     check(w.panel.height==HEIGHT+own:GetStringHeight()+6,"more signals add nothing to the size")
     -- The refresh follows the listing of the last Blizzard show.
     w.hover(41)

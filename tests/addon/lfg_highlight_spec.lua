@@ -291,7 +291,7 @@ do
     e.LFGBrowseSearchEntry_Update(row)
     check(shade(p,row)=="none","setup: a clean listing")
     local updates=w.updates
-    for _,name in ipairs({"bookChanged","userDataChanged","guildChanged"}) do
+    for _,name in ipairs({"bookChanged","guildChanged"}) do
         L.listing(s,1,"Mira Stone",{})
         e.LFGBrowseSearchEntry_Update(row)
         L.listing(s,1,"Veyra Ashfall",{})
@@ -308,6 +308,18 @@ do
     updates=w.updates
     T.add(c,"Newly Listed",nil,"note",{"other"})
     check(shade(p,row)=="red" and w.updates==updates,"a Blacklist save repaints the visible row without Blizzard's update")
+    -- Each edit walks the rows once: a Blacklist save emits bookChanged and userDataChanged, a Guild edit userDataChanged and guildChanged.
+    local scroll=e.LFGBrowseFrame.ScrollBox
+    local each,walks=scroll.ForEachFrame,0
+    scroll.ForEachFrame=function(...) walks=walks+1; return each(...) end
+    p.Signals.emit("userDataChanged")
+    check(walks==0,"userDataChanged alone walks no rows: the edits that emit it also emit the signal that repaints")
+    T.add(c,"Walk Once",nil,"note",{"other"})
+    check(walks==1,"a Blacklist save walks the rows once")
+    walks=0
+    check(c.g.add("Walk Guild",{"spam"},nil,(assert(c.g.context())))=="shared","setup: a Guild add is shared")
+    check(walks==1,"a Guild edit walks the rows once")
+    scroll.ForEachFrame=each
     -- No ScrollBox, or one without ForEachFrame: nothing happens.
     local box=e.LFGBrowseFrame
     e.LFGBrowseFrame=nil
