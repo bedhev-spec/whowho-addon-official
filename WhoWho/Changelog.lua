@@ -1,6 +1,7 @@
 -- Change log shown in Settings: data only, newest version first.
 -- A release adds one entry at the top: the final version (no "v", no "-rc.N") and its sections, in this order:
 -- new, improved, fixed, misc. Omit an empty section; each section has the same lines in English and French.
+-- A line is a string, or {"main text", sub={"a","b"}} for indented sub-items; both languages need the same sub-item counts.
 local P=WhowhoPreview
 local M={}
 P.Changelog=M
@@ -12,19 +13,45 @@ M.entries={
     {version="1.2.0",sections={
         {kind="new",
             en={
-                "Group browser listings with a blacklisted player get a red bar on each side, and listings with one of your Friends get green corner brackets; hover them to see who, and why for the blacklisted.",
+                {"Encounters now has a PvE and PvP group record. Players you group with are saved once they stay 2, 5 or 10 minutes (Settings > Encounters, 5 by default), so layer swaps and one-mob groups stay out of your history.",
+                    sub={
+                        "A newcomer after someone leaves starts a new group, a join keeps the group, and a raid is one group. Dungeons you played are listed, and you can search by name or place, ignoring accents and case.",
+                        "Last hour, Recent and Earlier. You can Add friend or Add to Blacklist, and clear the list for a fresh start.",
+                        "In battlegrounds and arenas, one group per match, bragging rights not included (kept 30 days).",
+                    }},
+                "Group finder (LFG): listings with a blacklisted player get a red bar on each side, and listings with one of your Friends get green corner brackets. Blizzard's group tooltip shows who, and the first reason for the blacklisted. One setting turns it on or off.",
+                "A banner tells you once per new version, and a click opens this change log. Yes, you are reading it.",
             },
             fr={
-                "Dans la recherche de groupe, les groupes avec un joueur de la liste noire reçoivent une barre rouge de chaque côté, et ceux avec un de vos amis des coins verts ; survolez-les pour voir qui, et pourquoi pour la liste noire.",
+                {"Les Rencontres ont désormais un historique de groupe JcE et JcJ. Les joueurs avec qui vous jouez sont enregistrés après 2, 5 ou 10 minutes de présence (Paramètres > Rencontres, 5 par défaut) : les changements de couche et les groupes d’un seul monstre restent hors de votre historique.",
+                    sub={
+                        "Un nouvel arrivant après un départ crée un nouveau groupe, une arrivée garde le groupe, et un raid est un seul groupe. Les donjons joués sont listés, et vous pouvez chercher par nom ou lieu, sans tenir compte des accents ni de la casse.",
+                        "Dernière heure, Récentes et Antérieures. Vous pouvez Ajouter un ami ou Ajouter à la liste noire, et vider la liste pour repartir de zéro.",
+                        "En champ de bataille et en arène, une rencontre équivaut à un groupe par match, gloire non incluse (conservé 30 jours).",
+                    }},
+                "Outils de recherche de groupe (LFG) : les groupes avec un joueur de la liste noire reçoivent une barre rouge de chaque côté, et ceux avec un de vos amis des coins verts. Le tooltip de groupe de Blizzard indique qui, et le premier motif pour la liste noire. Un seul réglage l’active ou la coupe.",
+                "Une bannière vous prévient une fois par nouvelle version, et un clic ouvre ces nouveautés. Oui, vous êtes en train de les lire.",
             }},
-    }},
-    {version="1.1.1",sections={
         {kind="fixed",
             en={
-                "The Blacklist alert, encounter details and Achievements page no longer cut text that is longer than the one shown before; the alert again shows every reason and its \"+N\".",
+                "A name typed in the add dialog keeps its class after /reload, for Friends and Blacklist. It was lost since 1.0, sorry.",
+                "A typed Blacklist add no longer gets its Who search blocked by the game, and a typed Friend you can see nearby is found at once, no Who needed.",
+                "Hovering a Friend or blacklisted player's raid or party frame shows the WhoWho line without targeting them first.",
+                "Cyrillic and Greek names no longer turn into little squares in headers and the Blacklist alert.",
+                "When you join or leave a guild, or a guild sync arrives, nameplates, the group browser and the Guild page update at once instead of showing the old Guild Blacklist.",
+                "Deleting a row keeps your selection, and the window fits again after a resolution or UI scale change.",
+                "Hidden errors are now reported, with back-off, instead of silently breaking checks. That way you can complain about them in the comments.",
+                "The Blacklist alert, encounter details and Achievements page no longer cut text that is too long; the alert again shows every reason and its \"+N\".",
             },
             fr={
-                "L’alerte de liste noire, le détail des rencontres et la page Succès ne coupent plus un texte plus long que le précédent ; l’alerte affiche de nouveau tous les motifs et le « +N ».",
+                "Un nom saisi dans la fenêtre d’ajout garde sa classe après /reload, pour les amis et la liste noire. Elle se perdait depuis la 1.0, désolé.",
+                "Un ajout saisi à la liste noire ne voit plus sa recherche Who bloquée par le jeu, et un ami saisi que vous voyez à proximité est trouvé aussitôt, sans Who.",
+                "Survoler le cadre de raid ou de groupe d’un ami ou d’un joueur de la liste noire affiche la ligne WhoWho sans devoir le cibler.",
+                "Les noms en cyrillique ou en grec ne se transforment plus en petits carrés dans les en-têtes et l’alerte de liste noire.",
+                "Quand vous rejoignez ou quittez une guilde, ou qu’une synchro de guilde arrive, les barres de nom, la recherche de groupe et la page Guilde se mettent à jour aussitôt au lieu d’afficher l’ancienne liste noire de guilde.",
+                "Supprimer une ligne garde votre sélection, et la fenêtre s’ajuste de nouveau après un changement de résolution ou d’échelle de l’interface.",
+                "Les erreurs cachées sont maintenant signalées, avec temporisation, au lieu de casser les vérifications en silence. Comme ça, vous pourrez mieux vous plaindre en commentaire.",
+                "L’alerte de liste noire, le détail des rencontres et la page Succès ne coupent plus un texte trop long ; l’alerte affiche de nouveau tous les motifs et le « +N ».",
             }},
     }},
     {version="1.1.0",sections={
