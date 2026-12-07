@@ -329,6 +329,7 @@ function S.open(saved, options)
     -- PvP groups: the same calls on their own list (store.pvp["end"] closes one). A match records no player rows.
     local pvp = groupApi(PVP)
     store.pvp = pvp
+    -- Must return false, not nil: the recorder writes members only when the point is not nil.
     function pvp.noteMember() return false end
     -- False for a region that is not a positive integer or whose PvP list has the wrong type.
     function pvp.usable(region) return whole(region, 1) and (regions[region] == nil or bucket(region, false, PVP.field) ~= nil) end

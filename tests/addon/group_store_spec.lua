@@ -502,9 +502,10 @@ do
         check(not st.usable(3) and st.pvp.usable(3) and pid2==1 and st.pvp.member(3,pid2,guest(1),now)==true and st.beginGroup(3,PARTY,now)==nil,
             "a bad PvE list disables PvE only")
     end
-    local _,st=Store.open({version=1,regions={[3]="junk",[4]={}}})
+    local partial,st=Store.open({version=1,regions={[3]="junk",[4]={}}})
     check(not st.pvp.usable(3) and st.pvp.begin(3,BG,now)==nil and st.pvp.usable(4) and st.pvp.begin(4,BG,now)==1 and not st.pvp.usable("3"),
         "a bucket that is not a table is unusable for PvP")
+    check(#partial.regions[4].pvpGroups==1 and partial.regions[4].players==nil and partial.regions[4].groups==nil,"a PvP begin in a partial bucket adds only pvpGroups")
 
     -- Caps: 30 groups and 40 members; the open group stays.
     _,store=fresh()
