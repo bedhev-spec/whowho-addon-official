@@ -11,7 +11,7 @@ local BROWSER, UPDATE = "Blizzard_GroupFinder_VanillaStyle", "LFGBrowseSearchEnt
 local TOOLTIP = "LFGBrowseSearchEntryTooltip_UpdateAndShow"
 local EDGE = 2
 local frames = setmetatable({}, {__mode = "k"})
--- One paint guard per row: a row that keeps failing backs off alone.
+-- One paint guard per row and listing: a row that keeps failing on one listing backs off alone.
 local guards = setmetatable({}, {__mode = "k"})
 -- nil before install, then "waiting" (browser not loaded), "on" or "off" (feature unavailable for the session).
 local state
@@ -128,14 +128,16 @@ local function shielded(work, undo)
     end
 end
 
--- The row's own guard, built once and used by the hook and by repaint; its values hold no reference to the row.
+-- The row's own guard, used by the hook and by repaint; its values hold no reference to the row.
+-- Blizzard reuses a row for another listing: that starts a new guard, so a healthy listing paints at once.
 local function guardOf(row)
-    local guard = guards[row]
-    if not guard then
-        guard = shielded(paint, clear)
-        guards[row] = guard
+    local id = member(row, "resultID")
+    local own = guards[row]
+    if not own or own.id ~= id then
+        own = {id = id, run = shielded(paint, clear)}
+        guards[row] = own
     end
-    return guard
+    return own.run
 end
 
 -- Blizzard's hover tooltip is shown for a listing: our lines follow, or hide.

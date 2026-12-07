@@ -420,12 +420,11 @@ do
     e.LFGBrowseSearchEntry_Update(good); e.LFGBrowseSearchEntry_Update(bad2)
     check(shade(p,good)=="red" and shade(p,bad2)=="red","another row keeps its frame while the bad row backs off")
     check(#reported==2,"and nothing more is reported")
-    -- The back-off belongs to the row, not to its listing: recycled to a healthy listing, it stays skipped, and the other rows do not.
+    -- The same listing keeps backing off, even once it reads again; the other rows do not.
     failing[20]=nil
     local reads=s.lfgPlayerReads
-    bad.resultID=21
     e.LFGBrowseSearchEntry_Update(bad)
-    check(s.lfgPlayerReads==reads and shade(p,bad)=="none","a recycled row keeps its own guard: still backing off on a healthy listing")
+    check(s.lfgPlayerReads==reads and shade(p,bad)=="none","the same listing on the row is still backing off")
     e.LFGBrowseSearchEntry_Update(good)
     check(shade(p,good)=="red","and a row with its own guard paints on")
     -- Repaint uses the same guard as the hook, so it skips the backed-off row too.
@@ -434,6 +433,20 @@ do
     now=3001
     p.LfgHighlight.repaint()
     check(shade(p,bad)=="red","past the wait the row paints again")
+    -- Blizzard reuses the row for another listing: the back-off belonged to the old one, on the hook path and on repaint.
+    for _,path in ipairs({"hook","repaint"}) do
+        bad.resultID=20
+        failing[20]=true
+        now=now+100
+        e.LFGBrowseSearchEntry_Update(bad); e.LFGBrowseSearchEntry_Update(bad)
+        failing[20]=nil
+        reads=s.lfgPlayerReads
+        e.LFGBrowseSearchEntry_Update(bad)
+        check(s.lfgPlayerReads==reads and shade(p,bad)=="none","setup: the row backs off on its listing ("..path..")")
+        bad.resultID=21
+        if path=="hook" then e.LFGBrowseSearchEntry_Update(bad) else p.LfgHighlight.repaint() end
+        check(shade(p,bad)=="red","a reused row paints its new listing at once ("..path..")")
+    end
     -- A repeating fault on repaint is reported per row at the guard's pace, not once per repaint per row.
     bad.resultID=23
     failing[21],failing[22]=true,true
