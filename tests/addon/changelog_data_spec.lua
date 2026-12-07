@@ -14,6 +14,34 @@ local function boot(locale)
     return p
 end
 
+-- A line is plain one-line text, or {text, sub={...}} of plain texts; both languages pair line for line and sub-item for sub-item.
+local function plain(s) return type(s)=="string" and s:find("%S") and not s:find("[|\n]") end
+local function pairedLines(section)
+    if type(section.fr)~="table" or #section.fr~=#section.en then return false,"has one French line per English line" end
+    for n,en in ipairs(section.en) do
+        local fr=section.fr[n]
+        for _,line in ipairs({en,fr}) do
+            local main=type(line)=="table" and line[1] or line
+            if not plain(main) then return false,"line "..n.." is plain one-line text" end
+            for _,sub in ipairs(type(line)=="table" and line.sub or {}) do
+                if not plain(sub) then return false,"line "..n.." sub-item is plain one-line text" end
+            end
+        end
+        local ens,frs=type(en)=="table" and #(en.sub or {}) or 0,type(fr)=="table" and #(fr.sub or {}) or 0
+        if ens~=frs then return false,"line "..n.." has the same sub-item count in both languages" end
+        if type(en)=="table" and (type(en.sub)~="table" or ens==0) then return false,"line "..n.." has sub-items when it is a table" end
+    end
+    return true
+end
+-- The pairing rule catches what it must, and accepts plain and nested lines.
+check(pairedLines({en={"a",{"b",sub={"c","d"}}},fr={"a",{"b",sub={"c","d"}}}}),"plain and nested lines pair")
+check(not pairedLines({en={{"b",sub={"c","d"}}},fr={{"b",sub={"c"}}}}),"fewer French sub-items is caught")
+check(not pairedLines({en={{"b",sub={"c"}}},fr={{"b",sub={"c","d"}}}}),"fewer English sub-items is caught")
+check(not pairedLines({en={{"b",sub={"c"}}},fr={"b"}}),"a French line without sub-items is caught")
+check(not pairedLines({en={"b"},fr={{"b",sub={"c"}}}}),"an English line without sub-items is caught")
+check(not pairedLines({en={{"b",sub={"c\nd"}}},fr={{"b",sub={"c"}}}}),"a multi-line sub-item is caught")
+check(not pairedLines({en={"a","b"},fr={"a"}}),"a missing French line is caught")
+
 local p=boot()
 local M=p.Changelog
 check(type(M.entries)=="table" and #M.entries>=1,"at least one entry")
@@ -35,12 +63,8 @@ for i,entry in ipairs(M.entries) do
         previous=rankOf[section.kind]
         check(M.titles[section.kind] and M.titles[section.kind]:find("%S"),st.."has a heading")
         check(type(section.en)=="table" and #section.en>=1,st.."is not empty")
-        check(type(section.fr)=="table" and #section.fr==#section.en,st.."has one French line per English line")
-        for _,language in ipairs({"en","fr"}) do
-            for n,line in ipairs(section[language]) do
-                check(type(line)=="string" and line:find("%S") and not line:find("[|\n]"),st..language.." line "..n.." is plain one-line text")
-            end
-        end
+        local ok,why=pairedLines(section)
+        check(ok,st..tostring(why))
         check(M.lines(section)==section.en,st.."English client reads the English lines")
     end
 end

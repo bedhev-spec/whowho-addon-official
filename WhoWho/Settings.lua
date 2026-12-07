@@ -322,7 +322,9 @@ function P.CreateSettings(window,S)
             for j,section in ipairs(entry.sections) do
                 local items={}
                 for k,line in ipairs(P.Changelog.lines(section)) do
-                    items[k]={mark=text("body",C.body,"-",false),text=text("body",C.body,line,true)}
+                    local main=type(line)=="table" and line[1] or line
+                    items[k]={mark=text("body",C.body,"-",false),text=text("body",C.body,main,true),subs={}}
+                    for n,sub in ipairs(type(line)=="table" and line.sub or {}) do items[k].subs[n]=text("body",C.body,sub,true) end
                 end
                 block.sections[j]={heading=text("section",C.teal,L(P.Changelog.titles[section.kind]),true),items=items}
             end
@@ -507,6 +509,12 @@ function P.CreateSettings(window,S)
                         item.mark:SetWidth(12); position(item.mark,0,y)
                         item.text:SetWidth(math.max(1,textWidth-14)); position(item.text,14,y)
                         y=y+math.ceil(item.text:GetStringHeight())
+                        -- Sub-items: one more indent, no mark of their own.
+                        for _,sub in ipairs(item.subs) do
+                            y=y+3
+                            sub:SetWidth(math.max(1,textWidth-28)); position(sub,28,y)
+                            y=y+math.ceil(sub:GetStringHeight())
+                        end
                     end
                 end
             end
