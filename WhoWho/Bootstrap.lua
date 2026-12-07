@@ -6,6 +6,8 @@ local inviteEvents = {}
 local nameplateDispatch = {}
 local whoEnteringWorld
 -- Hot events: a throw repeats per event, so each branch backs off on its own. The loader itself is never guarded.
+-- A throw reaches the guard only if the inner code rethrows (Roster refresh). Target, hover and nameplate checks report through
+-- Signals.reporter so the work keeps running; the check, invite and batch buttons report once through Signals.report.
 -- A skipped target or mouseover event still invalidates a pending invite, which reads that revision.
 local function invalidateInvite(event)
     if inviteEvents[event] then P.manual.invite.invalidate() end
@@ -112,6 +114,14 @@ P.Signals.on("guildPeersChanged",function(token)
 end)
 -- A failing reminder is reported by the signal; the save that emitted it carries on.
 P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
+-- The group browser repaints its visible rows when the Blacklists change; a skipped call can leave a row stale until the next signal or Blizzard update.
+-- No userDataChanged: every edit that emits it also emits bookChanged (Friends, Blacklist) or guildChanged (Guild), so it would walk the rows twice.
+local function repaintBrowser()
+    local lfg=P.LfgHighlight
+    if lfg then lfg.repaint() end
+end
+P.Signals.on("bookChanged",repaintBrowser)
+P.Signals.on("guildChanged",repaintBrowser)
 P.AutomaticChecks.install({register=register,unregister=unregister,held=function(event) return inviteEvents[event] end})
 P.RelogCycle.install({register=register,unregister=unregister,whoEnteringWorld=function() return whoEnteringWorld end})
 function P.Init()
@@ -124,9 +134,9 @@ function P.Init()
     -- Older WhoWho data before the achievement save exists: the player is a veteran (recorded once).
     local function used(saved) return type(saved)=="table" and next(saved)~=nil end
     local veteran=used(old) or used(WhowhoAddressBookDB) or used(WhowhoGuildBlacklistDB) or used(WhowhoEncounterDB)
-    local scale=P.ClampScale(old.scale)
     -- The saved global keeps the loaded table until the restores finish: a retry or logout after a throw still sees it.
-    P.SavedSettings.restore(old,scale,P.version)
+    -- The scale is clamped by a step below: the clamp lives in Layout, which may have failed to load.
+    P.SavedSettings.restore(old,old.scale,P.version)
     local automaticTarget=P.db.automaticTarget~=false
     local automaticMouseover=P.db.automaticMouseover~=false
     local automaticNameplates=P.db.automaticNameplates~=false
@@ -150,6 +160,8 @@ function P.Init()
     WhowhoPreviewDB=P.db
     P.initialized=true
     -- Done is marked, so a throw must not skip the steps below: each runs under step.
+    -- A failed clamp keeps a finite saved scale as it was.
+    step(function() P.db.scale=P.ClampScale(P.db.scale) end)
     step(function() P.BlacklistBanner.installSightings() end)
     step(function() P.manual.playerEvidence.install() end)
     step(function() P.manual.playerMenu.install() end)
@@ -161,13 +173,17 @@ function P.Init()
             register("PLAYER_LOGOUT")
             local canMonitor=register("PLAYER_LEAVING_WORLD") and register("PLAYER_REGEN_DISABLED")
             local enteringWorld=canMonitor and register("PLAYER_ENTERING_WORLD")
-            if canMonitor and P.manual.whoLookup.install(enteringWorld) then
+            -- A throwing install releases its events like a refused one, then is reported by the step.
+            local ok,installed=true,false
+            if canMonitor then ok,installed=pcall(function() return P.manual.whoLookup.install(enteringWorld) end) end
+            if ok and installed then
                 whoEnteringWorld=enteringWorld
             else
                 unregister("PLAYER_LEAVING_WORLD")
                 unregister("PLAYER_REGEN_DISABLED")
                 unregister("PLAYER_ENTERING_WORLD")
             end
+            if not ok then error(installed,0) end
         end
     end)
     step(function()
@@ -222,6 +238,7 @@ function P.Init()
     -- Apart: a failing install must not skip listen, nor the reverse.
     step(function() P.AchievementBanner.install() end)
     step(function() P.SaveReminder.install() end)
+    step(function() P.LfgHighlight.install() end)
     local listenOk,listenErr=pcall(function() P.AchievementBanner.listen(P.Achievements.listen) end)
     if not listenOk then pcall(function() P.Achievements.fail("listen",listenErr) end) end
 end

@@ -19,13 +19,14 @@ function SavedSettings.groupDwell(value)
 end
 
 -- Builds P.db from the old saved table. scale and version come from the caller: they need the client.
+-- A scale that is not a finite number becomes 1: Settings reads it unclamped.
 -- Keys other modules restore (colour, banner, sounds, refresh cooldown) are not set here.
 function SavedSettings.restore(old,scale,version)
     local angle=finite(old.minimapAngle) and old.minimapAngle % 360 or 225
     local position=old.position
     if type(position)~="table" or not points[position.point] or not points[position.relativePoint] or not finite(position.x) or not finite(position.y) then position=nil end
     -- lastVersion: for upgrade detection later; nothing reads it yet.
-    local db={scale=scale,minimapAngle=angle,position=position,lastVersion=version,
+    local db={scale=finite(scale) and scale or 1,minimapAngle=angle,position=position,lastVersion=version,
         skipDeleteConfirmation=old.skipDeleteConfirmation==true,
         guildBlacklistDefaultWithNote=old.guildBlacklistDefaultWithNote==true,
         -- Retain the R48 key for saves that already have a default mute preference.
@@ -35,6 +36,7 @@ function SavedSettings.restore(old,scale,version)
         muteBlacklistGuild=old.muteBlacklistGuild==true,
         tooltipMembership=old.tooltipMembership~=false,
         saveReminder=old.saveReminder~=false,
+        lfgHighlight=old.lfgHighlight~=false,
         groupDwell=SavedSettings.groupDwell(old.groupDwell)}
     -- On by default: only an explicit false is kept. Nameplates keeps either boolean.
     for _,key in ipairs({"automaticTarget","automaticMouseover","relogRefresh"}) do

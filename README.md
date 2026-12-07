@@ -22,6 +22,8 @@ When your character leaves a guild, WhoWho erases the Guild Blacklist saved for 
 
 WhoWho saves at most 64 guild lists. When a new guild needs room, it erases one list that none of your recorded characters keeps, including its deletion history, starting with the one with the fewest entries. If every list is kept, WhoWho cannot save a list for the new guild. Once more than 32 lists are saved, older versions of WhoWho cannot load the Guild Blacklist.
 
+In the group browser, a listing with a player from your Personal or Guild Blacklist, as leader or member, gets a red bar on each side. A listing with one of your Friends gets green corner brackets, and one with both gets both marks. Hover a listing: Blizzard's tooltip names the blacklisted players in red with their first reason, and your Friends in green.
+
 ### Quick Add
 
 Right-click a character's name in supported chat messages, or right-click their target, focus, party, or raid frame. Choose **WhoWho: Add to Friends** or **WhoWho: Add to Blacklist**. The menu appears when Forever gives WhoWho enough information to identify the character.
@@ -30,7 +32,7 @@ You can also target a player and click **Add entry** in **Personal Blacklist** t
 
 ## Make it yours
 
-Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber under **Settings → General**. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too, and Ctrl-click still opens its encounter. Turn off **Show Friend and Blacklist on tooltips** under **Alerts** to keep player tooltips unchanged. **Settings → Change log** lists what each version changed.
+Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber under **Settings → General**. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too, and Ctrl-click still opens its encounter. Turn off **Show Friend and Blacklist on tooltips** under **Alerts** to keep player tooltips unchanged, or **Highlight Friends and blacklisted players in the group browser** to keep the group browser unchanged. **Settings → Change log** lists what each version changed.
 
 ## Achievements
 

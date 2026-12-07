@@ -31,6 +31,7 @@ AchievementBannerFx.lua
 AchievementBanner.lua
 SaveReminder.lua
 GuildBlacklistName.lua
+LfgMatch.lua
 EditorDialog.lua
 RosterDelete.lua
 RosterActions.lua
@@ -49,6 +50,7 @@ GuildBlacklistActions.lua
 AlertSound.lua
 GuildRosterRead.lua
 UnitReader.lua
+LfgRead.lua
 PlayerEvidence.lua
 FriendInvite.lua
 FriendZones.lua
@@ -62,6 +64,8 @@ RelogCycle.lua
 BatchRefresh.lua
 PlayerMenu.lua
 PlayerTooltip.lua
+LfgPanel.lua
+LfgHighlight.lua
 WhoResult.lua
 WhoLookup.lua
 EncounterLedger.lua

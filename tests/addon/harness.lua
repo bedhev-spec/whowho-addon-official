@@ -20,6 +20,13 @@ function H.fresh(_, preferences, viewport, manual)
         e.UnitGroupRolesAssigned=function() return "NONE" end
         e.UnitIsVisible=function() return false end
     end
+    -- Group browser fakes: s.listings[id]={info={leaderName=,numMembers=,...},players={{name=,isLeader=},...}}; s.lfgPlayerReads counts member reads.
+    s.listings,s.lfgPlayerReads={},0
+    e.C_LFGList={
+        GetSearchResultInfo=function(id) local item=s.listings[id]; return item and item.info end,
+        GetSearchResultPlayerInfo=function(id,index) s.lfgPlayerReads=s.lfgPlayerReads+1; local item=s.listings[id]; return item and item.players and item.players[index] end,
+        GetFilteredSearchResults=function() local ids={}; for id in pairs(s.listings) do ids[#ids+1]=id end; table.sort(ids); return #ids,ids end,
+    }
     e.IsInInstance=function() return false,"none" end
     -- A reported signal error fails the suite unless the spec installs its own handler in s.errorHandler.
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
@@ -136,7 +143,15 @@ function H.fresh(_, preferences, viewport, manual)
         if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self,true) end
     end
     function methods:Show() if self.kind=="GameTooltip" then self.showLines=self.showLines or {}; table.insert(self.showLines,#(self.addedLines or {})) end local old=self.shown; self.shown=true; if not old and self.scripts.OnShow then self.scripts.OnShow(self) end end
-    function methods:Hide() local old=self.shown; self.shown=false; if old and self.scripts.OnHide then self.scripts.OnHide(self) end end
+    function methods:Hide()
+        local old=self.shown; self.shown=false
+        -- Hiding the clicked frame or an ancestor ends the click's hardware event (Forever then blocks protected calls).
+        if old and s.click then
+            local f=s.click.frame
+            while f do if f==self then s.click.lost=true; break end f=f.parent end
+        end
+        if old and self.scripts.OnHide then self.scripts.OnHide(self) end
+    end
     function methods:IsShown() return self.shown end
     function methods:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
     function methods:SetShown(v) if v then self:Show() else self:Hide() end end
@@ -144,12 +159,19 @@ function H.fresh(_, preferences, viewport, manual)
     function methods:Disable() self.enabled=false end
     function methods:SetEnabled(v) self.enabled=not not v end
     function methods:IsEnabled() return self.enabled end
-    function methods:Click(button) if self.enabled and self.scripts.OnClick then self.scripts.OnClick(self,button or "LeftButton") end end
+    -- A click is a hardware event until its frame (or an ancestor) is hidden. Calls made outside any click are not judged.
+    function methods:Click(button)
+        if not (self.enabled and self.scripts.OnClick) then return end
+        local outer=s.click; s.click={frame=self}
+        local ok,err=pcall(self.scripts.OnClick,self,button or "LeftButton")
+        s.click=outer
+        if not ok then error(err,0) end
+    end
     function methods:CreateLine(name,layer) local v=node("Line",name,self); v.layer=layer; return v end
     function methods:SetStartPoint(...) self.startPoint={...} end
     function methods:SetEndPoint(...) self.endPoint={...} end
     function methods:SetThickness(value) self.thickness=value end
-    function methods:CreateTexture(name,layer) local v=node("Texture",name,self); v.layer=layer; return v end
+    function methods:CreateTexture(name,layer,template,sublevel) local v=node("Texture",name,self); v.layer=layer; v.sublevel=sublevel; return v end
     function methods:CreateFontString(name,layer,font) local v=node("FontString",name,self); v.layer=layer; v.font=font; return v end
     function methods:SetColorTexture(...) self.color={...} end
     function methods:SetTextColor(...) self.textColor={...} end

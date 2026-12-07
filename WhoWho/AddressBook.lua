@@ -42,7 +42,7 @@ local function copy(value, active, lastKnown)
             active[value] = nil; return nil, false
         end
         local cloned, ok = copy(item, active, key == "lastKnown")
-        if not ok and key ~= "lastKnown" and not (lastKnown and key == "faction") then active[value] = nil; return nil, false end
+        if not ok and key ~= "lastKnown" and key ~= "whoSeen" and not (lastKnown and key == "faction") then active[value] = nil; return nil, false end
         if ok then result[key] = cloned end
     end
     active[value] = nil
@@ -144,13 +144,22 @@ local function validate(data)
     return data.nextId > maxId
 end
 
+-- A whoSeen is kept only whole: a valid time and at least one valid class or level.
+local function cleanWhoSeen(record)
+    local seen = record.whoSeen
+    if type(seen) ~= "table" or not timestamp(seen.at) then record.whoSeen = nil; return end
+    local class, level = classToken(seen.class), integer(seen.level)
+    record.whoSeen = (class or level) and {class=class and seen.class or nil, level=level and seen.level or nil, at=seen.at} or nil
+end
+
 -- Optional evidence never invalidates an otherwise valid roster.
 local function cleanLastKnown(data)
-    for _, record in pairs(data.drafts) do record.lastKnown = nil end
+    for _, record in pairs(data.drafts) do record.lastKnown, record.whoSeen = nil, nil end
     for scope, records in pairs(data.regions) do
         local owners = {}
         for _, record in pairs(records) do if record.guid then owners[record.guid] = record.id end end
         for _, record in pairs(records) do
+            cleanWhoSeen(record)
             local k = record.lastKnown
             if type(k) == "table" and k.id == record.id and k.region == scope and k.name == record.fullName
                 and text(k.guid) and (not record.guid or record.guid == k.guid) then
@@ -308,7 +317,7 @@ function AddressBook.open(input)
         elseif record.identityState ~= "unresolved" or record.region ~= nil or record.guid ~= nil then
             return nil, "invalid_identity"
         end
-        record.lastKnown = nil -- Only observations may set this evidence.
+        record.lastKnown, record.whoSeen = nil, nil -- Only observations may set this evidence.
         record.favorite = nil
         record.whisperMuted = nil
         -- Caller cannot choose IDs or record schema.
@@ -435,6 +444,22 @@ function AddressBook.open(input)
         if not changed then return nil, "unchanged" end
         record.lastKnown = k
         byGuid[scope][guid] = record
+        return clone(record)
+    end
+    -- Class and level a Who row gave (it carries no guid): a fallback below lastKnown, for either list.
+    -- A newer row wins and fills only what it has; an older one is refused.
+    function store.observeWho(id, scope, name, at, class, level)
+        if not integer(id) or not region(scope) or not text(name) or not timestamp(at)
+            or (class ~= nil and not classToken(class)) or (level ~= nil and not integer(level))
+            or (not class and not level) then return nil, "invalid_observation" end
+        local record = locate(id)
+        if not record or record.identityState ~= "resolved" or record.region ~= scope
+            or fold(record.fullName) ~= fold(name) then return nil, "stale_identity" end
+        local old = record.whoSeen
+        if old and at < old.at then return nil, "stale_observation" end
+        local seen = {class=class or old and old.class, level=level or old and old.level, at=at}
+        if old and old.class == seen.class and old.level == seen.level and old.at == at then return nil, "unchanged" end
+        record.whoSeen = seen
         return clone(record)
     end
     -- The last time the Friend was proven online; only moves forward.

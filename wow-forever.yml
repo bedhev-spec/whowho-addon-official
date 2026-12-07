@@ -5,6 +5,8 @@ globals:
     any: true
   C_Club:
     any: true
+  C_LFGList:
+    any: true
   C_CreatureInfo:
     any: true
   C_NamePlate:
@@ -144,6 +146,10 @@ globals:
   IsLoggedIn:
     any: true
   IsMouseButtonDown:
+    any: true
+  LFGBrowseFrame:
+    any: true
+  LFGBrowseSearchEntry_Update:
     any: true
   LFGWhoListFrame:
     any: true
