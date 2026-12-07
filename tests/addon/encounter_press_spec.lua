@@ -10,8 +10,8 @@ local function setup(ages)
     c.ids={}
     for i,age in ipairs(ages or {100,200,300}) do c.ids[i]=c.record(c.people[i],age) end
     c.open()
-    -- Three rows must fit in the stacked pane: 640 px keeps what 608 px held before the taller header.
-    c.pane:SetSize(380,640); c.pane:Arrange(380)
+    -- Three rows must fit in the stacked pane: 672 px keeps what 640 px held before the 32 px switch row.
+    c.pane:SetSize(380,672); c.pane:Arrange(380)
     assert(c.pane:Refresh(c.ids[1]))
     c.view=assert(c.button("View Blacklist entry"))
     c.copy=assert(c.button("Copy name"))

@@ -457,11 +457,12 @@ function P.EditorDialog.Create(parent, options)
     controls.formCancel=P.Button(controls.form,L("Cancel"),86,34,function() controls.form:Hide() end); controls.formCancel:SetPoint("BOTTOMRIGHT",-130,24)
     P.RoundButton(controls.formSave,true); P.RoundButton(controls.formCancel); placeCancel()
 
-    local function open(record, section, query, noResults, moving, directGuildScope, name, evidence, fromPlayerMenu)
+    -- Role is the prefill of a new Friend; a Blacklist entry and an unknown token take none.
+    local function open(record, section, query, noResults, moving, directGuildScope, name, evidence, fromPlayerMenu, role)
         if savingGuild then return end
         if directGuildScope and (controls.form:IsShown() or guildReadScope()~=directGuildScope or controls.form:IsShown()) then return end
         formRevision=formRevision+1
-        draft.formRecord = record; draft.formSection=section; draft.formRoleValue=record and record.role or nil; draft.moving=moving
+        draft.formRecord = record; draft.formSection=section; draft.formRoleValue=record and record.role or (not record and section=="friend" and P.roleNames[role] and role) or nil; draft.moving=moving
         draft.region=P.manual.region
         draft.addEvidence=evidence
         draft.playerMenuName=fromPlayerMenu and name or nil
@@ -525,9 +526,9 @@ function P.EditorDialog.Create(parent, options)
     function editor.Open(record,section,query,noResults,moving,directGuildScope)
         open(record,section,query,noResults,moving,directGuildScope)
     end
-    function editor.OpenForPlayer(section, name, evidence, fromPlayerMenu)
+    function editor.OpenForPlayer(section, name, evidence, fromPlayerMenu, role)
         if not Name.IsComplete(name) then return end
-        open(nil,section,nil,nil,nil,nil,name,evidence,fromPlayerMenu)
+        open(nil,section,nil,nil,nil,nil,name,evidence,fromPlayerMenu,role)
     end
     function editor.RefreshNameColor()
         if not paintingName and controls.form:IsVisible() then paintName() end

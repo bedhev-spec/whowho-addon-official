@@ -83,6 +83,12 @@ P.Signals.on("nameplateSettingChanged",function(enabled)
     if hook then hook(enabled) end
 end,false)
 P.Signals.on("friendsChanged",function() P.Shell.RefreshFriends() end)
+-- Group points change what a Friend row shows.
+P.Signals.on("groupsChanged",function() P.Shell.RefreshFriends() end)
+-- The Group pane repaints while shown: a new group, or a saved player whose chip changes.
+local function groupsSkipped() P.Shell.RefreshGroupsSkipped() end
+P.Signals.on("groupsChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
+P.Signals.on("bookChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
 P.Signals.on("blacklistMetadataChanged",function() P.Shell.RefreshBlacklistMetadata() end)
 P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshBlacklistLastSeen() end)
 -- WhoSettled exists only once the detail pane is built; a failing one is reported by the signal.
@@ -192,6 +198,21 @@ function P.Init()
     if automaticNameplates then step(function() P.manual.setAutomaticNameplates(true) end) end
     step(function() P.RelogCycle.start(relogRefresh) end)
     step(function() P.Launcher.Create() end)
+    -- Beside the achievement store: an unreadable table turns the group list off and is kept as it is.
+    -- Without a readable address book or a name every row counts as a Friend's, so nothing is trimmed.
+    step(function()
+        local A=P.manual
+        WhowhoGroupDB=P.GroupStore.open(WhowhoGroupDB,{
+            isFriend=function(region,guid,name)
+                if not A.store or not name then return true end
+                -- The guid's owner first (a rename keeps the Friend); else the name, which find refuses when the named record has a different guid.
+                -- A typed Friend may have no guid yet, so a stranger with that name is kept too.
+                local record=A.store.findByGuid(region,guid)
+                if not record then record=A.store.find(region,name,guid) end
+                return record~=nil and record.membership=="friend"
+            end,
+            now=function() return A.nativeRead.read(GetServerTime) end})
+    end)
     -- The sweep and listen record their failure in Achievements.lastError instead of a report.
     local sweepOk,sweepErr=pcall(function()
         local A=P.manual
@@ -212,6 +233,7 @@ function P.Init()
     if not sweepOk then pcall(function() P.Achievements.fail("sweep",sweepErr) end) end
     -- Apart from the sweep: a failing sweep step must not disable The Fellowship.
     step(function() P.manual.friendGroup.install() end)
+    step(function() P.manual.groupRecorder.install() end)
     step(function() P.NewLookNotice.start(existing) end)
     -- Apart: a failing install must not skip listen, nor the reverse.
     step(function() P.AchievementBanner.install() end)

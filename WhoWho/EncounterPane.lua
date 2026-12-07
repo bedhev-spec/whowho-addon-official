@@ -28,6 +28,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
 
     local search=P.SearchField(pane,"Search encounters",160)
     local query=""
+    local jump=false -- a new query: move to the first tab with hits
     local empty=label(pane,"","body",C.muted)
     empty:SetWordWrap(true)
     local tabRule=P.Rule(pane,inset,tabTop+tabHeight,inset)
@@ -371,6 +372,11 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
             tab.entries=lists[index]
             if regionChanged then tab.page=1 end
         end
+        local jumping=jump; jump=false -- consumed here: a throw below must not leave it set
+        if jumping then
+            local first=M.firstFilled(lists)
+            if #lists[current]==0 and #lists[first]>0 then current=first end
+        end
         if regionChanged then
             current=M.firstFilled(lists)
         elseif not id and selected then
@@ -401,7 +407,9 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         lastRevision=nil
         for _,tab in ipairs(tabs) do tab.page=1 end
         setSelection(nil)
+        jump=query~=""
         pane:Refresh()
+        jump=false
     end)
     search:SetScript("OnEscapePressed",function(self) self:SetText("");self:ClearFocus() end)
     search:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
@@ -420,6 +428,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         local detailHeight=split and height or math.min(222,math.floor(height*.40)-10)
         width=available-2*inset-(split and detailWidth or 0)
         stacked=not split
+        self.listWidth=width -- the shell right-aligns the Blacklist / Group switch with the list
         search:SetWidth(width)
         search:ClearAllPoints()
         search:SetPoint("TOPLEFT",inset,-searchTop)

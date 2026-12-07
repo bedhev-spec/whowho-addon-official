@@ -320,7 +320,7 @@ do
     pane:SetSize(1040,608); pane:Arrange(1040)
     local prev=c.button(c.p.L("Previous"))
     check(prev:GetHeight()==24,"pager buttons are 24 px high")
-    -- 608 - 16 - 24 - 8 - 178 = 382 px of rows, 50 px each.
+    -- 608 - 16 - 24 - 8 - 210 (178 plus the 32 px switch row) = 350 px of rows, 50 px each.
     check(#c.rows()==7,"encounter page holds 7 rows above the 24 px pager, got "..#c.rows())
 end
 

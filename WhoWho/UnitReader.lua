@@ -107,6 +107,33 @@ function unit.faction(token)
     local tag = read(UnitFactionGroup, token)
     if tag == "Alliance" or tag == "Horde" then return tag end
 end
+-- The assigned role, only when it is one of the three real ones.
+function unit.role(token)
+    local role = read(UnitGroupRolesAssigned, token)
+    if role == "TANK" or role == "HEALER" or role == "DAMAGER" then return role end
+end
+function unit.visible(token)
+    return read(UnitIsVisible, token) == true
+end
+local function instanceField(index)
+    return read(function() return (select(index, GetInstanceInfo())) end)
+end
+-- Name, type and instance id from GetInstanceInfo, each nil when hidden. Outside an instance name and id describe the world map.
+function unit.instance()
+    return instanceField(1), instanceField(2), instanceField(8)
+end
+function unit.zone()
+    local zone = read(GetRealZoneText)
+    if type(zone) == "string" and zone ~= "" then return zone end
+end
+function unit.homeCategory()
+    if readable(LE_PARTY_CATEGORY_HOME) and type(LE_PARTY_CATEGORY_HOME) == "number" then return LE_PARTY_CATEGORY_HOME end
+end
+-- True for a group the player made (not one the instance queue assembled); nil when unreadable.
+function unit.homeGroup()
+    local home = unit.homeCategory()
+    if home then return read(IsInGroup, home) end
+end
 function unit.otherRuleset(token)
     local rule = member(member(Enum, "PhaseReason"), "RuleSet")
     return type(rule) == "number" and read(UnitPhaseReason, token) == rule

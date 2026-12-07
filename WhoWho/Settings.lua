@@ -259,6 +259,14 @@ function P.CreateSettings(window,S)
             guildBlacklistRow.control:SetShown(not noGuild)
             if self:GetWidth()>0 then self:Arrange(self:GetWidth()) end
         end
+        ui.groupsTitle=band("Groups",general)
+        local choices={{120,"2 min"},{300,"5 min"},{600,"10 min"}}
+        ui.dwellRow=K.choiceRow(general,"Record a player after",
+            "They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster. The same stay applies to your team in battlegrounds and arenas.",
+            -- A recorder that failed to load must not stop the window: the click then saves nothing.
+            choices,function() return P.SavedSettings.groupDwell(P.db.groupDwell) end,
+            function(value) return A.groupRecorder~=nil and A.groupRecorder.setDwell(value) end)
+        S.groupDwell=ui.dwellRow.switch
         ui.muteTitle=band("Mute chat",general)
         local mute=A.chatMute
         local muteDescription=mute.baselineComplete()
@@ -463,7 +471,9 @@ function P.CreateSettings(window,S)
             guildBottom=arrangeToggle(x,content,ui.guildBlacklistRow,guildY,compactGeneralRow)
         end
         guildBottom=arrangeToggle(x,content,ui.saveRow,guildBottom+layout.rowGap,layout)
-        local muteY=guildBottom+layout.sectionGap
+        local groupsY=guildBottom+layout.sectionGap
+        placeBand(ui.groupsTitle,x,groupsY,content)
+        local muteY=arrangeToggle(x,content,ui.dwellRow,groupsY+layout.titleGap,layout)+layout.sectionGap
         placeBand(ui.muteTitle,x,muteY,content)
         local y=muteY+layout.titleGap
         for _,row in ipairs(ui.muteRows) do y=arrangeToggle(x,content,row,y,layout)+layout.rowGap end
