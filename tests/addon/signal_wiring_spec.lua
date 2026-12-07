@@ -3,6 +3,7 @@ local root=arg[1] or "."
 local R=dofile(root.."/tests/addon/save_reminder_support.lua")(root)
 local G=dofile(root.."/tests/addon/guild_sync_support.lua")(root)
 local Bn=dofile(root.."/tests/addon/banner_support.lua")(root)
+local GR=dofile(root.."/tests/addon/group_recorder_support.lua")(root)
 local count=0
 local function check(cond,msg)
     count=count+1
@@ -280,6 +281,24 @@ do
     repaints=0
     check(finishWho("Fifth Name") and repaints==1 and not filter and #reports==2,"the next Who ends and repaints without a new report")
     check(s.forbiddenCalls==0,"no guarded native call during the Who scenario")
+end
+
+-- Group recorder: a batch that wrote repaints the Friends list; a failing repaint is reported once and the data stays written.
+do
+    local r=GR.boot()
+    local repaints,reports,failure=0,{},{}
+    r.p.Shell.RefreshFriends=function() repaints=repaints+1 end
+    r.party({GR.member(1)})
+    r.settle()
+    check(repaints==1 and r.row(GR.guid(1))~=nil,"a group batch that wrote repaints the Friends list once")
+    r.config.time=r.config.time+5
+    r.settle()
+    check(repaints==1,"a batch that changed nothing repaints nothing")
+    r.s.errorHandler=function(err) reports[#reports+1]=err end
+    r.p.Shell.RefreshFriends=function() error(failure) end
+    r.party({GR.member(1),GR.member(2)})
+    r.settle()
+    check(#reports==1 and reports[1]==failure and r.row(GR.guid(2))~=nil,"a failing repaint is reported once and the member was recorded")
 end
 
 print(("RESULT signal wiring %d checks passed"):format(count))

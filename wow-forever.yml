@@ -29,6 +29,8 @@ globals:
     any: true
   GetCursorPosition:
     any: true
+  GetInstanceInfo:
+    any: true
   GetLocale:
     any: true
   GetNumGroupMembers:
@@ -45,7 +47,11 @@ globals:
     any: true
   IsControlKeyDown:
     any: true
+  IsInGroup:
+    any: true
   IsInGuild:
+    any: true
+  LE_PARTY_CATEGORY_HOME:
     any: true
   IsInRaid:
     any: true
@@ -75,6 +81,8 @@ globals:
     any: true
   UnitFactionGroup:
     any: true
+  UnitGroupRolesAssigned:
+    any: true
   UnitGUID:
     any: true
   UnitInParty:
@@ -100,6 +108,8 @@ globals:
   WhowhoAchievementDB:
     property: full-write
   WhowhoEncounterDB:
+    property: full-write
+  WhowhoGroupDB:
     property: full-write
   WhowhoPreview:
     property: full-write

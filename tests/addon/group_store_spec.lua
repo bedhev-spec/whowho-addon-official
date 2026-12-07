@@ -270,6 +270,43 @@ do
     check(store.endGroup(3,id,50)==true and store.groups(3)[1].endAt==400 and store.groups(3)[1].open==nil,"a back-dated end closes the group without shrinking it")
 end
 
+-- touchGroup: moves the end time of the open group forward only.
+do
+    local _,store=fresh()
+    local id=store.beginGroup(3,{kind="party",place="Westfall"},100)
+    check(store.touchGroup(3,id,500)==true and store.groups(3)[1].endAt==500 and store.groups(3)[1].open==true,"the end time moves forward and the group stays open")
+    check(store.touchGroup(3,id,200)==true and store.groups(3)[1].endAt==500,"never back")
+    check(store.touchGroup(3,id,"600")==false and store.touchGroup(3,id,-1)==false and store.touchGroup(3,id,1.5)==false
+        and store.touchGroup(3,id+1,600)==false and store.touchGroup(4,id,600)==false and store.touchGroup(0,id,600)==false
+        and store.groups(3)[1].endAt==500,"a bad clock, another group or another region is refused")
+    store.endGroup(3,id,500)
+    check(store.touchGroup(3,id,900)==false and store.groups(3)[1].endAt==500,"a closed group is not touched")
+end
+
+-- markRaid: a party group that stayed a raid becomes a raid; only an open group with a good id changes.
+do
+    local saved,store=fresh()
+    local id=store.beginGroup(3,{kind="party",place="Westfall"},100)
+    store.groupMember(3,id,{guid="Player-1",name="Alice Test"},110)
+    local before=deepCopy(store.groups(3)[1])
+    check(store.markRaid(3,id+1)==false and store.markRaid(3,nil)==false and store.markRaid(3,"1")==false and store.markRaid(3,0)==false
+        and store.markRaid(3,1.5)==false and store.markRaid(4,id)==false and store.markRaid(0,id)==false and store.markRaid(nil,id)==false
+        and store.groups(3)[1].kind=="party","a bad id or region changes nothing")
+    check(store.markRaid(3,id)==true,"the open group is marked")
+    local g=store.groups(3)[1]
+    before.kind="raid"
+    check(same(g,before) and g.open==true,"only the kind changes")
+    check(store.markRaid(3,id)==false and store.groups(3)[1].kind=="raid","marking again changes nothing")
+    local id2=store.beginGroup(3,{kind="raid",place="Duskwood"},300)
+    check(store.markRaid(3,id2)==false and store.markRaid(3,id)==false,"a group begun as a raid, or a closed one, is not changed")
+    local id3=store.beginGroup(3,{kind="party",place="Duskwood"},400)
+    store.endGroup(3,id3,450)
+    check(store.markRaid(3,id3)==false and store.groups(3)[1].kind=="party","a closed party is not marked")
+    saved.regions[3].groups[#saved.regions[3].groups+1]="junk"
+    local id4=store.beginGroup(3,{kind="party",place="Duskwood"},500)
+    check(store.markRaid(3,id4)==true,"an unreadable row elsewhere does not block it")
+end
+
 -- Trim: players older than 30 days, then the oldest beyond 300.
 do
     local function players(n,lastAt) local out={}; for i=1,n do out["P-"..i]={name="Alice Test",lastAt=lastAt(i),days=1} end; return out end
@@ -522,6 +559,25 @@ do
     end}
     check(#reports==1 and tostring(reports[1]):find("boom group",1,true),"a throwing open is reported once")
     check(e.WhowhoGroupDB==nil and q.initialized and e.WhowhoAchievementDB~=nil and q.Launcher.button~=nil,"the global is untouched and the later steps ran")
+end
+
+-- Batching: writes do not trim while store.batching is set; the caller trims once, and plain writes trim again afterwards.
+do
+    local _,store=fresh()
+    store.noteMember(3,member("Player-Old"),100*DAY,"2026-12-01")
+    store.noteMember(3,member("Player-Old"),1,"2026-12-01")
+    store.batching=true
+    store.noteMember(3,member("Player-New"),100*DAY,"2026-12-02")
+    check(store.player(3,"Player-Old")~=nil and store.beginGroup(3,{kind="party",place="Westfall"},100*DAY)~=nil
+        and store.noteInstance(3,"Player-New",{id=36,name="Deadmines"},100*DAY,"2026-12-02")~=nil and store.player(3,"Player-Old")~=nil,
+        "writes held back by batching do not trim")
+    store.batching=false
+    store.trim(100*DAY)
+    check(store.player(3,"Player-Old")==nil and store.player(3,"Player-New")~=nil,"one trim afterwards drops the old row")
+    store.noteMember(3,member("Player-Old2"),1,"2026-12-01")
+    check(store.player(3,"Player-Old2")~=nil,"fixture: a row older than the cutoff survives while the clock is old")
+    store.noteMember(3,member("Player-Third"),100*DAY,"2026-12-02")
+    check(store.player(3,"Player-Old2")==nil,"with batching off a write trims again")
 end
 
 print(string.format("RESULT group-store %d passed 0 failed",count))

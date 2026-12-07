@@ -53,6 +53,7 @@ end
 
 -- Returns the table to keep and a store, or the original table and nil (feature off).
 -- options: isFriend(region, guid, name) keeps a Friend's row through trim and clear; now() lets open trim.
+-- store.batching = true holds back the trim of each write: the caller sets it false and calls store.trim(now) once.
 function S.open(saved, options)
     S.active = nil
     if saved == nil then saved = {version=1, regions={}}
@@ -122,6 +123,7 @@ function S.open(saved, options)
         end
     end
     local function trim(region, b, now)
+        if store.batching then return end
         trimPlayers(region, b, now)
         trimGroups(b, now)
     end
@@ -143,7 +145,7 @@ function S.open(saved, options)
         return type(row) == "table" and copy(row) or nil
     end
 
-    -- info: guid, name, and optional class, level, faction, role, kind, place (where the group formed).
+    -- info: guid, name, and optional class, level, faction, role, kind, place (where the player was grouped).
     -- Returns true when the day point was earned, false when not, nil when the member was not recorded.
     function store.noteMember(region, info, now, day)
         if type(info) ~= "table" or not identity(info.guid, info.name) or not whole(now, 0) or not dayKey(day) then return nil end
@@ -225,7 +227,7 @@ function S.open(saved, options)
         local group = b and openGroup(b)
         return group and group.id or nil
     end
-    -- member: guid, name, class and joinedIn (kept only when it differs from where the group formed).
+    -- member: guid, name, class and joinedIn (kept only when it differs from the group's place).
     function store.groupMember(region, id, member, now)
         local b = bucket(region)
         local group = b and whole(now, 0) and type(member) == "table" and identity(member.guid, member.name) and openGroup(b, id)
@@ -253,12 +255,28 @@ function S.open(saved, options)
         touch(group, now)
         return true
     end
+    -- Moves the open group's end time forward to now; false when the group is not open.
+    function store.touchGroup(region, id, now)
+        local b = bucket(region)
+        local group = b and whole(now, 0) and openGroup(b, id)
+        if not group then return false end
+        touch(group, now)
+        return true
+    end
     function store.endGroup(region, id, now)
         local b = bucket(region)
         local group = b and whole(now, 0) and openGroup(b, id)
         if not group then return false end
         touch(group, now)
         group.open = nil
+        return true
+    end
+    -- Marks the open group a raid (a party that stayed raid). Returns whether it changed.
+    function store.markRaid(region, id)
+        local b = bucket(region)
+        local group = b and whole(id, 1) and openGroup(b, id)
+        if not group or group.kind == "raid" then return false end
+        group.kind = "raid"
         return true
     end
     -- Copies of the readable groups, newest first.
