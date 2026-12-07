@@ -380,7 +380,7 @@ do
         "the click only asks; nothing is cleared yet")
     local texts={}
     for _,child in ipairs(dialog.children) do if child.kind=="FontString" then texts[#texts+1]=child:GetText() end end
-    check(c.has(texts,"Clear the Group list?") and c.has(texts,"All groups and players are removed. Your Friends’ rows stay."),
+    check(c.has(texts,"Clear the PvE group list?") and c.has(texts,"All PvE groups and their players are removed. Your Friends’ rows and PvP groups stay."),
         "the dialog names the action and says Friends' rows stay")
     local cancel=assert(W.find(dialog,function(f) return f.kind=="Button" and f.label:GetText()=="Cancel" end))
     cancel:Click()
@@ -449,7 +449,7 @@ do
     check(reads==1 and #c.slots()==4,"it catches up when shown")
 end
 
--- The switch: one row under the title; it shows one pane or the other; a banner click lands on Blacklist.
+-- The switch: one row under the title; it shows one of three panes; a banner click lands on Blacklist.
 for _,french in ipairs({false,true}) do
     local c=W.world()
     if french then
@@ -461,19 +461,20 @@ for _,french in ipairs({false,true}) do
     S.SetSection("encounters")
     local tag=french and "FR" or "EN"
     local switch=S.viewSwitch
-    local names={french and "Liste noire" or "Blacklist",french and "Groupe" or "Group"}
+    local names={french and "Liste noire" or "Blacklist",french and "Groupe JcE" or "PvE group",french and "Groupe JcJ" or "PvP group"}
     check(S.encountersView=="blacklist" and S.encounters:IsShown() and not S.groups:IsShown() and switch:IsShown(),
         tag.." the page opens on Blacklist")
     local buttons={}
     for _,child in ipairs(switch.children) do if child.kind=="Button" then buttons[#buttons+1]=child end end
-    check(#buttons==2 and buttons[1].label:GetText()==names[1] and buttons[2].label:GetText()==names[2],tag.." the switch reads "..names[1].." and "..names[2])
+    check(#buttons==3 and buttons[1].label:GetText()==names[1] and buttons[2].label:GetText()==names[2] and buttons[3].label:GetText()==names[3],
+        tag.." the switch reads "..table.concat(names," | "))
     local manual,recorded=c.p.L("Manual checks use target, group, guild and Recent Allies."),
-        c.p.L("Players you group with are recorded here for 30 days. Battlegrounds are never recorded.")
+        c.p.L("Players you group with are recorded here for 30 days.")
     check(S.footer:GetText()==manual,tag.." the Blacklist view keeps the usual footer")
     buttons[2]:Click()
-    check(S.encountersView=="group" and S.groups:IsShown() and not S.encounters:IsShown(),tag.." Group shows the Group pane only")
+    check(S.encountersView=="group" and S.groups:IsShown() and not S.encounters:IsShown() and not S.pvpGroups:IsShown(),tag.." PvE group shows its pane only")
     check(S.footer:GetText()==recorded and (french or recorded:find("30 days",1,true))
-        and (not french or recorded:find("30 jours",1,true)),tag.." the Group view says what it records: "..S.footer:GetText())
+        and (not french or recorded:find("30 jours",1,true)),tag.." the PvE view says what it records: "..S.footer:GetText())
     buttons[1]:Click()
     check(S.encountersView=="blacklist" and S.encounters:IsShown() and not S.groups:IsShown(),tag.." Blacklist brings the encounters back")
     check(S.footer:GetText()==manual,tag.." and the usual footer")
@@ -523,9 +524,9 @@ for _,viewport in ipairs({1500,1150,940,500}) do
             tag.." the switch hangs from its top right corner in the title band")
         check(-y>=0 and -y+switch:GetHeight()<=66 and -y+switch:GetHeight()/2==33,
             tag.." and sits inside the 66 px band, centred on the title row (15 to 51)")
-        for _,view in ipairs({"blacklist","group"}) do
+        for _,view in ipairs({"blacklist","group","pvp"}) do
             S.SetEncountersView(view)
-            local pane=view=="group" and S.groups or S.encounters
+            local pane=({blacklist=S.encounters,group=S.groups,pvp=S.pvpGroups})[view]
             local search=assert(W.find(pane,function(f) return f.kind=="EditBox" end))
             local tab=assert(W.find(pane,function(f) return f.kind=="Button" and f.underline end))
             check(x==select(2,search:GetPoint())+search:GetWidth() and select(2,search:GetPoint())==24,
@@ -537,8 +538,10 @@ for _,viewport in ipairs({1500,1150,940,500}) do
             local room=math.max(1,x-switch:GetWidth()-12-24)
             check(title:GetWidth()==room and 24+title:GetWidth()+12<=x-switch:GetWidth(),
                 tag.." "..view.." the title is capped 12 px before the switch, so they never overlap")
+            -- A title that does not fit is hidden, never truncated.
+            check(title:IsShown()==(room>=math.ceil(title:GetUnboundedStringWidth())),tag.." "..view.." the title shows only when it fits its room")
             if french and viewport==500 then
-                check(room<title:GetUnboundedStringWidth(),tag.." "..view.." a narrow French title is wider than its room: it truncates")
+                check(not title:IsShown(),tag.." "..view.." a narrow French title is hidden")
             end
         end
         check(x<=S.encounters:GetWidth()-24,tag.." the switch stays inside the pane")

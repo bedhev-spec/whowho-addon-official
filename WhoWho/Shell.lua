@@ -9,7 +9,7 @@ local caseMargins={16,72,16,40}
 local roster,rows=P.RosterModel,P.RosterRows
 local paintRevision=0
 local guildScope,guildWriteToken
-S.encountersView="blacklist" -- "blacklist" or "group": which pane the Encounters page shows; this session only
+S.encountersView="blacklist" -- "blacklist", "group" (PvE) or "pvp": which pane the Encounters page shows; this session only
 function S.GuildPage() return S.section=="guildBlacklist" end
 function S.BlacklistPage() return S.section=="blacklist" or S.GuildPage() end
 local guildPage,blacklistPage=S.GuildPage,S.BlacklistPage
@@ -290,23 +290,27 @@ function S.Refresh(resetSelectionScroll)
     if S.section=="settings" then S.settings:RefreshSummary() end
 end
 local defaultFooter -- the footer line when no notice replaces it
--- The Encounters page shows one of its two panes under one switch; a hidden pane keeps its state.
+-- The Encounters page shows one of its three panes under one switch; a hidden pane keeps its state.
 function S.PaintEncounters()
-    local page,group=S.section=="encounters",S.encountersView=="group"
-    S.encounters:SetShown(page and not group); S.groups:SetShown(page and group)
+    local page,view=S.section=="encounters",S.encountersView
+    S.encounters:SetShown(page and view=="blacklist"); S.groups:SetShown(page and view=="group"); S.pvpGroups:SetShown(page and view=="pvp")
     S.viewSwitch:SetShown(page); S.viewSwitch:Paint(S.encountersView)
     if S.footer and S.footer:GetText()==defaultFooter then S.ResetFooter() end -- a notice on screen stays
 end
 function S.SetEncountersView(view)
-    S.encountersView=view=="group" and "group" or "blacklist"
-    if S.groups then P.ClearTooltip(); S.PaintEncounters() end
+    S.encountersView=(view=="group" or view=="pvp") and view or "blacklist"
+    if S.pvpGroups then P.ClearTooltip(); S.PaintEncounters() end
 end
+-- The group pane the current view shows, or nil on Blacklist.
+local function shownGroupPane() return S.encountersView=="group" and S.groups or S.encountersView=="pvp" and S.pvpGroups or nil end
 function S.RefreshGroups()
-    if S.groups and S.groups:IsVisible() then S.groups:Refresh() end
+    for _,pane in ipairs({S.groups,S.pvpGroups}) do
+        if pane:IsVisible() then pane:Refresh() end
+    end
 end
--- A skipped refresh leaves the pane stale: the next minute check or show repaints it.
+-- A skipped refresh leaves the panes stale: the next minute check or show repaints them.
 function S.RefreshGroupsSkipped()
-    if S.groups then S.groups:MarkStale() end
+    for _,pane in ipairs({S.groups,S.pvpGroups}) do pane:MarkStale() end
 end
 function S.SetSection(section)
     if S.scrim and S.scrim:IsShown() then return end
@@ -379,10 +383,11 @@ local function openEncounterBlacklist(row,ownsSelection)
     S.Select(record)
 end
 local guildShareNotice
--- The Group view explains what it records; every other page keeps the manual-checks line.
+-- A group view explains what it records; every other page keeps the manual-checks line.
 function S.ResetFooter()
-    local group=S.section=="encounters" and S.encountersView=="group"
-    defaultFooter=L(P.manual.error or group and "Players you group with are recorded here for 30 days. Battlegrounds are never recorded."
+    local view=S.section=="encounters" and S.encountersView
+    defaultFooter=L(P.manual.error or view=="group" and "Players you group with are recorded here for 30 days."
+        or view=="pvp" and "Your team in battlegrounds and arenas is recorded here for 30 days."
         or "Manual checks use target, group, guild and Recent Allies.")
     S.footer:SetText(defaultFooter)
     S.footer:SetTextColor(unpack(P.manual.error and C.warning or C.muted))
@@ -575,8 +580,9 @@ function S.Create()
     S.settings=P.CreateSettings(w,S)
     S.encounters=P.CreateEncounterPane(w,openEncounterBlacklist,rosterPointerBlocked)
     S.groups=P.CreateGroupPane(w,rosterPointerBlocked)
+    S.pvpGroups=P.CreateGroupPane(w,rosterPointerBlocked,"pvp")
     do
-        -- The switch sits in the title band, right-aligned with the list; a title too long for the room left truncates.
+        -- The switch sits in the title band, right-aligned with the list; a title too long for the room left is hidden (the nav names the page).
         local function placeSwitch()
             local listWidth=S.encounters.listWidth
             if not (S.viewSwitch and listWidth) then return end
@@ -584,21 +590,25 @@ function S.Create()
             S.viewSwitch:ClearAllPoints()
             S.viewSwitch:SetPoint("TOPRIGHT",S.encounters,"TOPLEFT",right,-D.switchTop)
             local room=math.max(1,right-S.viewSwitch:GetWidth()-12-24)
-            S.encounters.title:SetWidth(room); S.groups.title:SetWidth(room)
+            for _,pane in ipairs({S.encounters,S.groups,S.pvpGroups}) do
+                pane.title:SetWidth(room); pane.title:SetShown(room>=math.ceil(pane.title:GetUnboundedStringWidth()))
+            end
         end
-        -- Layout arranges the encounter pane only: the Group pane takes its box and width from it.
+        -- Layout arranges the encounter pane only: the group panes take their box and width from it.
         local arrange=S.encounters.Arrange
         function S.encounters:Arrange(available)
             arrange(self,available)
             placeSwitch()
-            S.groups:ClearAllPoints(); S.groups:SetPoint("TOPLEFT",self,"TOPLEFT"); S.groups:SetSize(self:GetWidth(),self:GetHeight())
-            -- A throwing Group pane must not skip the panes laid out after this one.
-            local ok,err=pcall(S.groups.Arrange,S.groups,available)
-            if not ok then P.Signals.report(err) end
+            for _,pane in ipairs({S.groups,S.pvpGroups}) do
+                pane:ClearAllPoints(); pane:SetPoint("TOPLEFT",self,"TOPLEFT"); pane:SetSize(self:GetWidth(),self:GetHeight())
+                -- A throwing group pane must not skip the panes laid out after this one.
+                local ok,err=pcall(pane.Arrange,pane,available)
+                if not ok then P.Signals.report(err) end
+            end
         end
         S.viewSwitch=P.CreateViewSwitch(w,function(view)
             if not rosterPointerBlocked() then S.SetEncountersView(view) end
-        end)
+        end,nil,20) -- three captions: a 20 px pad keeps the French switch inside the 472 px window
         placeSwitch()
         S.viewSwitch:Hide()
     end
@@ -663,7 +673,7 @@ function S.Open()
     S.window:Show(); S.window:Raise()
     refreshAgedRecords()
     S.RefreshBlacklistMetadata(); S.RefreshBlacklistLastSeen()
-    if S.section=="encounters" then (S.encountersView=="group" and S.groups or S.encounters):Refresh() end
+    if S.section=="encounters" then (shownGroupPane() or S.encounters):Refresh() end
     if S.section=="achievements" then S.achievements:Refresh() end
     S.RefreshGuildBlacklist()
     if reopening then requestGuildSync() end

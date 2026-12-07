@@ -1,4 +1,4 @@
--- Clear list confirmation of the Group pane: built on first use, it clears the saved groups of the region it was opened for.
+-- Clear list confirmation of the group panes: built on first use, it clears the PvE or the PvP list of the region it was opened for.
 local P=WhowhoPreview
 local L=P.L
 local A=P.manual
@@ -12,24 +12,25 @@ local function confirmation(parent)
     local S=P.Shell -- needs the shell's scrim
     dialog=P.CreateDialog(parent,"WhowhoGroupClearDialog",S.scrim)
     dialog:SetSize(384,180)
-    local heading=P.Label(dialog,L("Clear the Group list?"),"record",C.text)
+    local heading=P.Label(dialog,"","record",C.text)
+    dialog.heading=heading
     P.FontSize(heading,16)
     heading:SetPoint("TOP",0,-19); heading:SetSize(336,24); heading:SetJustifyH("CENTER"); heading:SetWordWrap(true)
     P.Rule(dialog,24,54,24)
-    local message=P.Label(dialog,L("All groups and players are removed. Your Friends’ rows stay."),"body",C.text)
+    local message=P.Label(dialog,"","body",C.text)
+    dialog.message=message
     message:SetPoint("TOP",0,-62); message:SetWidth(336); message:SetJustifyH("CENTER"); message:SetJustifyV("MIDDLE")
     message:SetWordWrap(true); message:SetNonSpaceWrap(true)
-    message:SetHeight(0)
-    local bodyHeight=math.max(48,math.ceil(message:GetStringHeight()))
-    message:SetHeight(bodyHeight)
-    dialog:SetHeight(132+bodyHeight)
     local cancel=P.Button(dialog,L("Cancel"),100,34,function() dialog:Hide() end)
     cancel:SetPoint("BOTTOM",-56,24)
     local confirm=P.Button(dialog,L("Clear list"),100,34,function()
         local target=dialog.target
         dialog:Hide()
         local s,region=P.GroupStore.active,A.region
-        if target and s==target.store and region==target.region and s.clear(region) then
+        -- The list is picked by mode: a PvP confirm never falls back to the PvE clear.
+        local pvp=target and target.mode=="pvp"
+        local api=s and (pvp and s.pvp or not pvp and s)
+        if api and target and s==target.store and region==target.region and api.clear(region) then
             P.Signals.emit("groupsChanged")
         end
     end,"Destructive")
@@ -47,9 +48,17 @@ local function confirmation(parent)
     return dialog
 end
 
--- Asks to clear the current store and region; confirming checks that both are still the same.
-function Clear.Open(parent)
+-- Asks to clear the current store and region (mode "pvp": the PvP list only); confirming checks that both are still the same.
+function Clear.Open(parent,mode)
     local box=confirmation(parent)
-    box.target={store=P.GroupStore.active,region=A.region}
+    local pvp=mode=="pvp"
+    box.heading:SetText(L(pvp and "Clear the PvP group list?" or "Clear the PvE group list?"))
+    box.message:SetText(L(pvp and "All PvP groups are removed. Your PvE groups and players stay."
+        or "All PvE groups and their players are removed. Your Friends’ rows and PvP groups stay."))
+    box.message:SetHeight(0)
+    local bodyHeight=math.max(48,math.ceil(box.message:GetStringHeight()))
+    box.message:SetHeight(bodyHeight)
+    box:SetHeight(132+bodyHeight)
+    box.target={store=P.GroupStore.active,region=A.region,mode=mode}
     box:Show(); box:Raise()
 end
