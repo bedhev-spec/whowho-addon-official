@@ -27,7 +27,9 @@ local function confirmation(parent)
         local target=dialog.target
         dialog:Hide()
         local s,region=P.GroupStore.active,A.region
-        local api=s and (target and target.mode=="pvp" and s.pvp or s)
+        -- The list is picked by mode: a PvP confirm never falls back to the PvE clear.
+        local pvp=target and target.mode=="pvp"
+        local api=s and (pvp and s.pvp or not pvp and s)
         if api and target and s==target.store and region==target.region and api.clear(region) then
             P.Signals.emit("groupsChanged")
         end
@@ -50,9 +52,9 @@ end
 function Clear.Open(parent,mode)
     local box=confirmation(parent)
     local pvp=mode=="pvp"
-    box.heading:SetText(L(pvp and "Clear the PvP group list?" or "Clear the Group list?"))
+    box.heading:SetText(L(pvp and "Clear the PvP group list?" or "Clear the PvE group list?"))
     box.message:SetText(L(pvp and "All PvP groups are removed. Your PvE groups and players stay."
-        or "All groups and players are removed. Your Friends’ rows stay."))
+        or "All PvE groups and their players are removed. Your Friends’ rows and PvP groups stay."))
     box.message:SetHeight(0)
     local bodyHeight=math.max(48,math.ceil(box.message:GetStringHeight()))
     box.message:SetHeight(bodyHeight)

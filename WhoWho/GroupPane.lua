@@ -98,7 +98,7 @@ function P.CreateGroupPane(parent,blocked,mode)
     local detail,clear,pager
 
     -- Add friend / Add to Blacklist go through the shell's add flow; a saved player is never added twice.
-    -- The recorded class and faction travel as menu-style evidence; no level, it goes stale.
+    -- The recorded class and faction travel as menu-style evidence; no level, it goes stale. A match member is dated by the match end, whatever PvE row the GUID has.
     local function add(line,section)
         local member,store,region=line.member,A.store,A.region
         local saved,conflict=savedAs(member)
@@ -106,7 +106,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         local s=P.GroupStore.active
         local row=s and s.player(region,member.guid)
         local evidence={region=region,name=member.name,guid=member.guid,source="Player menu",
-            at=row and row.lastAt or line.group.endAt,class=type(member.class)=="string" and member.class or nil,
+            at=not pvp and row and row.lastAt or line.group.endAt,class=type(member.class)=="string" and member.class or nil,
             faction=row and row.faction}
         P.Shell.OpenPlayerAdd(section,member.name,evidence,function() return A.store==store and A.region==region end,
             row and row.role)
@@ -351,7 +351,7 @@ function P.CreateGroupPane(parent,blocked,mode)
     function pane:Refresh(revealKey)
         local s,region=P.GroupStore.active,A.region
         local now=A.encounterLedger.now()
-        local api=s and (pvp and s.pvp or s)
+        local api=s and (pvp and s.pvp or not pvp and s)
         local groups=api and region and api.usable(region) and api.groups(region) or {}
         local fresh=lastRegion~=region
         if fresh then

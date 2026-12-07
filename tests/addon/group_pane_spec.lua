@@ -380,7 +380,7 @@ do
         "the click only asks; nothing is cleared yet")
     local texts={}
     for _,child in ipairs(dialog.children) do if child.kind=="FontString" then texts[#texts+1]=child:GetText() end end
-    check(c.has(texts,"Clear the Group list?") and c.has(texts,"All groups and players are removed. Your Friends’ rows stay."),
+    check(c.has(texts,"Clear the PvE group list?") and c.has(texts,"All PvE groups and their players are removed. Your Friends’ rows and PvP groups stay."),
         "the dialog names the action and says Friends' rows stay")
     local cancel=assert(W.find(dialog,function(f) return f.kind=="Button" and f.label:GetText()=="Cancel" end))
     cancel:Click()

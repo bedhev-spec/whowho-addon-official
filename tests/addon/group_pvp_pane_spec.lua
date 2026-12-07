@@ -217,7 +217,7 @@ for _,french in ipairs({false,true}) do
     local dialog=assert(c.e.WhowhoGroupClearDialog)
     local texts=dialogTexts(dialog)
     check(dialog:IsShown() and c.has(texts,L("Clear the PvP group list?")) and c.has(texts,L("All PvP groups are removed. Your PvE groups and players stay."))
-        and not c.has(texts,L("Clear the Group list?")),tag.." the PvP dialog names its list and says PvE stays")
+        and not c.has(texts,L("Clear the PvE group list?")),tag.." the PvP dialog names its list and says PvE stays")
     check(french==(L("Clear the PvP group list?")=="Vider la liste Groupe JcJ ?") and (not french or L("All PvP groups are removed. Your PvE groups and players stay.")
         =="Tous les groupes JcJ sont supprimés. Vos groupes JcE et vos joueurs restent."),tag.." the texts are localized")
     check(#c.store.pvp.groups(3)==2 and #c.store.groups(3)==4,tag.." asking clears nothing")
@@ -237,8 +237,10 @@ for _,french in ipairs({false,true}) do
     view(c,"group")
     c.button(L("Clear list")):Click()
     texts=dialogTexts(dialog)
-    check(c.has(texts,L("Clear the Group list?")) and c.has(texts,L("All groups and players are removed. Your Friends’ rows stay."))
+    check(c.has(texts,L("Clear the PvE group list?")) and c.has(texts,L("All PvE groups and their players are removed. Your Friends’ rows and PvP groups stay."))
         and not c.has(texts,L("Clear the PvP group list?")),tag.." the PvE dialog has its own texts again")
+    check(french==(L("Clear the PvE group list?")=="Vider la liste Groupe JcE ?") and (not french or L("All PvE groups and their players are removed. Your Friends’ rows and PvP groups stay.")
+        =="Tous les groupes JcE et leurs joueurs sont supprimés. Les lignes de vos amis et les groupes JcJ restent."),tag.." and they are localized")
     confirmButton(c,dialog):Click()
     check(#c.store.groups(3)==0 and #c.store.pvp.groups(3)==2 and c.store.player(3,W.guid(1))==nil,tag.." a PvE clear keeps the PvP groups")
 end
@@ -273,6 +275,28 @@ do
     check(#c.slots()>0 and c.button("Clear list"):IsEnabled() and c.e.WhowhoGroupDB.regions[3].pvpGroups=="junk","the PvE view still works and leaves the bad list as it is")
 end
 
+-- A PvP confirm picks the PvP list by mode: with no PvP calls it clears nothing, and never the PvE list.
+do
+    local c=world()
+    W.seed(c)
+    seedPvp(c)
+    open(c,"pvp",1280)
+    c.button("Clear list"):Click()
+    local dialog=c.e.WhowhoGroupClearDialog
+    local pvpCalls,pveClears=c.store.pvp,0
+    local realClear=c.store.clear
+    c.store.clear=function(...) pveClears=pveClears+1; return realClear(...) end
+    c.store.pvp=nil
+    confirmButton(c,dialog):Click()
+    c.store.pvp=pvpCalls
+    check(not dialog:IsShown() and pveClears==0 and #c.store.groups(3)==4 and #c.store.pvp.groups(3)==2,"a PvP confirm without PvP calls clears nothing and never falls back to the PvE clear")
+    c.store.pvp=nil
+    c.pane:Refresh()
+    check(#c.slots()==0 and not c.button("Clear list"):IsEnabled(),"and the PvP view shows no PvE groups in its place")
+    c.store.pvp=pvpCalls
+    c.store.clear=realClear
+end
+
 -- Add friend / Add to Blacklist on a PvP member that has no player row.
 do
     local c=world()
@@ -303,6 +327,35 @@ do
     view(c,"pvp")
     local saved=c.slot("Quillon Aster")
     check(saved.chip:IsShown() and not saved.addFriend:IsShown() and saved.chip.caption:GetText()=="Friend","a saved player shows the chip")
+end
+
+-- A PvP Add carries the recorded class and faction, dated by the match end even when the GUID has an older PvE row.
+do
+    local c=world()
+    seedPvp(c)
+    assert(c.store.noteMember(3,{guid=W.guid(63),name="Rook Embergale",class="WARRIOR",faction="Horde"},c.now-5000,"2026-12-01")~=nil)
+    assert(c.store.noteMember(3,{guid=W.guid(64),name="Sable Quickhand",class="HUNTER",faction="Horde"},c.now-5000,"2026-12-01")~=nil)
+    open(c,"pvp",1280)
+    local S=c.p.Shell
+    local ended=c.store.pvp.groups(3)[1].endAt
+    check(c.store.player(3,W.guid(63)).lastAt~=ended and ended==c.now-600,"fixture: the PvE row is older than the match")
+    c.press(c.band(1))
+    c.press(c.slot("Rook Embergale").addFriend)
+    S.editor.controls.formSave:Click()
+    local friend=assert(c.p.manual.store.find(3,"Rook Embergale"),"the Friend is saved")
+    local last=friend.lastKnown
+    check(last and last.guid==W.guid(63) and last.class.value=="WARRIOR" and last.class.source=="Player menu" and last.class.at==ended,
+        "the Friend carries the class, dated by the match end")
+    check(last.level==nil,"and no level")
+    S.SetSection("encounters")
+    view(c,"pvp")
+    c.press(c.slot("Sable Quickhand").addList)
+    S.editor.controls.reasonOptions.other:Click()
+    S.editor.controls.formSave:Click()
+    local listed=assert(c.p.manual.store.find(3,"Sable Quickhand"),"the Blacklist entry is saved")
+    local known=listed.lastKnown
+    check(known.class.value=="HUNTER" and known.class.at==ended and known.faction and known.faction.value=="Horde"
+        and known.faction.source=="Player menu" and known.faction.at==ended,"a Blacklist entry carries the class and the faction, dated by the match end")
 end
 
 -- The switch: three buttons EN and FR, each picks its pane; the footer says what each view records.
@@ -382,6 +435,26 @@ for _,french in ipairs({false,true}) do
         local room=x-S.viewSwitch:GetWidth()-12-24
         check(not pane.title:IsShown() and pane.title:GetWidth()==math.max(1,room) and room<pane.title:GetUnboundedStringWidth(),
             tag.." "..name.." the title does not fit and is hidden (room "..room..", title "..pane.title:GetUnboundedStringWidth()..")")
+    end
+end
+
+-- The title shows when its width equals the room and hides one pixel over.
+do
+    local c=world()
+    local S=c.p.Shell
+    c.e.UIParent:SetSize(480,800)
+    c.p.Toggle()
+    S.Layout()
+    S.SetSection("encounters")
+    for _,pane in ipairs({S.encounters,S.groups,S.pvpGroups}) do
+        local _,_,_,x=S.viewSwitch:GetPoint()
+        local room=x-S.viewSwitch:GetWidth()-12-24
+        for _,case in ipairs({{room-.5,true},{room,true},{room+.5,false},{room+1,false}}) do
+            pane.title.GetUnboundedStringWidth=function() return case[1] end
+            S.encounters:Arrange(S.encounters:GetWidth())
+            check(pane.title:IsShown()==case[2],"a title "..case[1].." wide in a room of "..room..(case[2] and " shows" or " is hidden"))
+        end
+        pane.title.GetUnboundedStringWidth=nil
     end
 end
 

@@ -523,7 +523,7 @@ WhowhoPreview.localeFr = {
     ["Arena"] = "Arène",
     ["Clear the PvP group list?"] = "Vider la liste Groupe JcJ ?",
     ["All PvP groups are removed. Your PvE groups and players stay."] = "Tous les groupes JcJ sont supprimés. Vos groupes JcE et vos joueurs restent.",
-    ["Clear the Group list?"] = "Vider la liste Groupe ?",
-    ["All groups and players are removed. Your Friends’ rows stay."] = "Tous les groupes et joueurs sont supprimés. Les lignes de vos amis restent.",
+    ["Clear the PvE group list?"] = "Vider la liste Groupe JcE ?",
+    ["All PvE groups and their players are removed. Your Friends’ rows and PvP groups stay."] = "Tous les groupes JcE et leurs joueurs sont supprimés. Les lignes de vos amis et les groupes JcJ restent.",
     ["New sections and achievements arrive with future updates."] = "De nouvelles sections et de nouveaux succès arriveront avec les prochaines mises à jour.",
 }
