@@ -305,6 +305,7 @@ do
     checkFits(1,nextPage)
     pane:SetSize(380,740)
     pane:Arrange(380)
+    -- The 740 px stacked pane fits five 62 px rows: the switch sits in the title band and takes no row.
     checkFits(5,nextPage)
     pane:SetSize(1040,608)
     pane:Arrange(1040)

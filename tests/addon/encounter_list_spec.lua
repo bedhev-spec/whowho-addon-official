@@ -63,7 +63,7 @@ for _,french in ipairs({false,true}) do
     check(search.icon and F.searchBox.icon and search.hint and F.searchBox.hint,tag.." both searches come from the shared helper")
     check(search:GetHeight()==F.searchBox:GetHeight() and search:GetHeight()==36,tag.." search height equals Friends (36)")
     check(select(2,search:GetPoint())==select(2,F.searchBox:GetPoint()) and select(3,search:GetPoint())==select(3,F.searchBox:GetPoint()),
-        tag.." search x and y equal the Friends search")
+        tag.." search x equals the Friends search, y the same")
     local pane=c.pane
     local rowsWidth=pane:GetWidth()-48-F.DetailWidth()
     check(search:GetWidth()==rowsWidth and F.searchBox:GetWidth()==F.list:GetWidth()-48 and rowsWidth==F.searchBox:GetWidth(),tag.." each search spans its list width inside the 24 px insets")
@@ -167,7 +167,7 @@ for _,french in ipairs({false,true}) do
     end
     check(french==(L("Character")=="Personnage"),"the language switch took effect")
     check(header.count.justifyH=="RIGHT","the Count header is right-aligned")
-    check(select(3,header:GetPoint())==-150,"the wide Encounters header sits 4 px under the tab row (tabs at 118)")
+    check(select(3,header:GetPoint())==-(150),"the wide Encounters header sits 4 px under the tab row")
     check(select(3,c.button(L("Previous")):GetPoint())==16,"the wide pager sits 16 px above the bottom")
     local expected={"Just now","1 min ago","3 h ago","2 d ago"}
     if french then expected={"À l’instant","il y a 1 min","il y a 3 h","il y a 2 j"} end
@@ -221,7 +221,7 @@ do
     check(row.count:GetText()=="1 encounter" and row.count.justifyH=="RIGHT","the stacked count is right-aligned text")
     check(x(row.time)==22 and select(3,row.time:GetPoint())<select(3,row.name:GetPoint()),
         "the detail line sits under the name")
-    check(select(3,row:GetPoint())==-148,"the first stacked row sits 2 px under the tab row")
+    check(select(3,row:GetPoint())==-(148),"the first stacked row sits 2 px under the tab row")
     resize(c,830)
     check(row.zone:IsShown() and row.faction:IsShown() and row.count:GetText()=="1","830 px is the first wide layout")
 end
@@ -334,21 +334,22 @@ do
     check(x(row.faction)+row.faction:GetWidth()==row:GetWidth()-12,"the last wide column ends 12 px inside the row")
     check(row.time:GetWidth()==96 and row.count:GetWidth()==44 and row.faction:GetWidth()==72,
         "Last seen is 96 px, Count 44 px and Faction 72 px")
-    check(select(3,row:GetPoint())==-178,"wide rows start 32 px under the tab rule, as Friends rows do")
+    check(select(3,row:GetPoint())==-(178),"wide rows start 32 px under the tab rule, as Friends rows do")
     local search=assert(c.find(function(f) return f.kind=="EditBox" end))
     check(search:GetWidth()==row:GetWidth(),"the search field spans the list width")
     local function card() return assert(c.find(function(f) return type(f.Display)=="function" end)) end
     local function geometry(tag,wide)
         local _,_,cardY=card():GetPoint()
         local cardBottom=-cardY+card():GetHeight()
-        check(select(3,search:GetPoint())==-80 and select(3,c.button("Last hour"):GetPoint())==-118,tag.." search top 80, tabs top 118")
+        check(select(3,search:GetPoint())==-(80) and select(3,c.button("Last hour"):GetPoint())==-(118),
+            tag.." search top 80 and tabs top 118")
         if wide then check(cardY==0 and card():GetHeight()==c.pane:GetHeight(),tag.." the docked detail takes the full pane height")
         else check(cardBottom+16==c.pane:GetHeight() and card():GetHeight()==222,tag.." the stacked card is 222 px high, 16 px above the pane bottom") end
     end
     -- The tab rule and the row rule under the column header share their left and right edges.
     local function rules(tag)
         local r=c.rows()[1]
-        local tabRule=assert(c.find(function(f) return f.kind=="Texture" and f:GetHeight()==1 and select(3,f:GetPoint())==-146 end))
+        local tabRule=assert(c.find(function(f) return f.kind=="Texture" and f:GetHeight()==1 and select(3,f:GetPoint())==-(146) end))
         local rowX=select(2,r:GetPoint())
         local left,right=select(2,tabRule:GetPoint()),select(2,tabRule:GetPoint())+tabRule:GetWidth()
         check(left==rowX+select(2,r.rule:GetPoint(1)) and right==rowX+r:GetWidth()+select(2,r.rule:GetPoint(2)),
@@ -395,6 +396,43 @@ do
     c.s:fire(next,"OnEnter")
     check(not c.e.GameTooltip:IsShown(),"a blocking dialog suppresses the pager tooltip")
     c.p.Shell.scrim:Hide()
+end
+
+-- Accented capitals: query and stored name or zone fold alike; accents are kept.
+do
+    local c=world({"Élise Stone"},{100},"Monastère Écarlate")
+    c.open()
+    local search=assert(c.find(function(f) return f.kind=="EditBox" end))
+    local function listed() return #c.rows() end
+    for _,q in ipairs({"monAstèR","Mona","MONASTÈRE","élise","ÉLISE"}) do
+        search:SetText(q)
+        check(listed()>0,"the query "..q.." finds the encounter")
+    end
+    search:SetText("monastere")
+    check(listed()==0,"an unaccented e does not match è")
+end
+
+-- A new search moves to the first tab with hits; a tab with hits stays; clearing keeps the tab.
+do
+    local c=world({"Aria Stone","Bram Stone"},{100,2*day})
+    c.open()
+    local search=assert(c.find(function(f) return f.kind=="EditBox" end))
+    check(c.button("Last hour").selected,"opens on the Last hour tab")
+    search:SetText("bram")
+    check(c.button("Earlier").selected and not c.button("Last hour").selected,"a hit in another tab switches to it")
+    search:SetText("")
+    check(c.button("Earlier").selected,"clearing the search keeps the tab")
+    search:SetText("stone")
+    check(c.button("Earlier").selected,"a tab with hits stays")
+    search:SetText("durotar")
+    check(c.button("Earlier").selected,"a zone hit in the current tab stays")
+    search:SetText("zzz")
+    check(c.button("Earlier").selected,"no hit anywhere keeps the tab")
+    search:SetText("aria")
+    check(c.button("Last hour").selected,"a hit in another tab switches back")
+    c.button("Recent"):Click()
+    search:SetText("")
+    check(c.button("Recent").selected,"clearing from an empty tab keeps it")
 end
 
 print(string.format("RESULT encounter-list %d passed",T.count()))

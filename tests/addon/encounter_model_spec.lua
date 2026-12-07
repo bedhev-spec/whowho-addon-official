@@ -140,4 +140,13 @@ do
         and M.matches({row={name="Aria Stone",groupContext="Raid"}},"unknown"),"search matches the shown zone")
 end
 
+-- The tab of something that ended at a time: under an hour, under a day, older; no clock, the Ended tab.
+do
+    local M=world({}).p.EncounterModel
+    check(M.tabAt(10000,10000)==1 and M.tabAt(10000,10000-3599)==1,"under an hour is the first tab")
+    check(M.tabAt(10000,10000-3600)==2 and M.tabAt(100000,100000-86399)==2,"an hour to a day is the second tab")
+    check(M.tabAt(100000,100000-86400)==3 and M.tabAt(200000,0)==3,"a day or more is the third tab")
+    check(M.tabAt(nil,5)==3,"without a clock it is the third tab")
+end
+
 print(string.format("RESULT encounter-model %d passed",T.count()))

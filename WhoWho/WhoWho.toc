@@ -67,8 +67,12 @@ WhoLookup.lua
 EncounterLedger.lua
 BlacklistChatMute.lua
 EncounterModel.lua
+GroupModel.lua
 EncounterDetail.lua
 EncounterPane.lua
+GroupDetail.lua
+GroupClear.lua
+GroupPane.lua
 AchievementPane.lua
 BlacklistSightingRead.lua
 BlacklistParty.lua

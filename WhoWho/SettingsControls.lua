@@ -289,6 +289,26 @@ local function toggleRow(arrange,parent,caption,description,unavailable,get,set,
     return {control=control,heading=heading,help=help}
 end
 
+-- A row like toggleRow with a segmented switch (P.CreateViewSwitch) in place of the box.
+-- choices: {key,caption} pairs; set(key) returns true once saved. Arrange it with arrangeToggle.
+local function choiceRow(parent,caption,description,choices,get,set)
+    local control=CreateFrame("Frame",nil,parent)
+    local edge=P.Paint(control,C.line)
+    local surface=control:CreateTexture(nil,"BACKGROUND",nil,1)
+    surface:SetPoint("TOPLEFT",edge,"TOPLEFT",1,-1)
+    surface:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
+    P.SetPaletteFill(surface,C.raised)
+    local row={control=control,heading=label(caption,"body",C.text,control),help=label(description,"small",C.muted,control)}
+    local switch
+    switch=P.CreateViewSwitch(control,function(key)
+        if set(key) then switch:Paint(get()) end
+    end,choices)
+    switch:Paint(get())
+    control.box=switch
+    row.switch,row.reserve=switch,switch:GetWidth()
+    return row
+end
+
 local function arrangeSlider(x,caption,control,percent,y,limit,maxWidth)
     local gap,percentWidth=8,40
     local sliderX=x+math.ceil(caption:GetUnboundedStringWidth())+gap
@@ -305,6 +325,9 @@ end
 local function arrangeToggle(x,content,row,y,layout)
     layout=layout or defaultRow
     local textWidth=content-54
+    -- A row with a wide control (reserve) stacks it under the text when the beside-the-text column would be narrower than this.
+    local stacked=row.reserve~=nil and textWidth-row.reserve<180
+    if row.reserve and not stacked then textWidth=textWidth-row.reserve end
     row.heading:SetWidth(textWidth); row.heading:SetWordWrap(true)
     row.help:SetWidth(textWidth); row.help:SetWordWrap(true)
     local headingHeight=math.ceil(row.heading:GetStringHeight())
@@ -312,12 +335,17 @@ local function arrangeToggle(x,content,row,y,layout)
     local helpOffset=headingHeight+layout.lineGap
     local textHeight=hasHelp and helpOffset+math.ceil(row.help:GetStringHeight()) or headingHeight
     local minHeight=hasHelp and layout.minHeight or layout.singleLineHeight or layout.minHeight
-    local height=math.max(minHeight,textHeight+2*layout.padding)
-    local headingY=(layout.center or not hasHelp) and math.floor((height-textHeight)/2) or layout.padding
+    local stack=stacked and row.control.box:GetHeight()+8 or 0
+    local height=math.max(minHeight,textHeight+stack+2*layout.padding)
+    local headingY=(layout.center or not hasHelp) and math.floor((height-textHeight-stack)/2) or layout.padding
     position(row.control,x,y); row.control:SetSize(content,height)
     -- Floor removes the half-unit offset of odd-height rows; the box border is in its .tga, so it cannot vanish.
     row.control.box:ClearAllPoints()
-    row.control.box:SetPoint("TOPRIGHT",row.control,"TOPRIGHT",-14,-math.floor((height-row.control.box:GetHeight())/2))
+    if stacked then
+        row.control.box:SetPoint("TOPLEFT",row.control,"TOPLEFT",14,-(headingY+textHeight+8))
+    else
+        row.control.box:SetPoint("TOPRIGHT",row.control,"TOPRIGHT",-14,-math.floor((height-row.control.box:GetHeight())/2))
+    end
     position(row.heading,14,headingY)
     position(row.help,14,headingY+helpOffset)
     return y+height
@@ -392,5 +420,5 @@ end
 
 P.SettingsControls={scrollBar=scrollBar,sizeThumb=sizeThumb,syncBar=syncBar,position=position,contentTop=contentTop,scrollPage=scrollPage,arrangeScroll=arrangeScroll,
     swatchHitSize=swatchHitSize,swatchGap=swatchGap,interfaceSwatch=interfaceSwatch,label=label,slider=slider,
-    toggleRow=toggleRow,arrangeSlider=arrangeSlider,arrangeToggle=arrangeToggle,soundSlider=soundSlider,
+    toggleRow=toggleRow,choiceRow=choiceRow,arrangeSlider=arrangeSlider,arrangeToggle=arrangeToggle,soundSlider=soundSlider,
     testSoundButton=testSoundButton,report=report,sidePane=sidePane}

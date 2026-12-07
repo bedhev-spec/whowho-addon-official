@@ -8,6 +8,16 @@ local function finite(value)
 end
 local points={CENTER=true,TOP=true,BOTTOM=true,LEFT=true,RIGHT=true,TOPLEFT=true,TOPRIGHT=true,BOTTOMLEFT=true,BOTTOMRIGHT=true}
 
+-- Seconds a player must stay in a group before the recorder writes them; any other saved value is the default.
+SavedSettings.dwellChoices={120,300,600}
+SavedSettings.defaultDwell=300
+function SavedSettings.groupDwell(value)
+    for _,choice in ipairs(SavedSettings.dwellChoices) do
+        if value==choice then return value end
+    end
+    return SavedSettings.defaultDwell
+end
+
 -- Builds P.db from the old saved table. scale and version come from the caller: they need the client.
 -- Keys other modules restore (colour, banner, sounds, refresh cooldown) are not set here.
 function SavedSettings.restore(old,scale,version)
@@ -24,7 +34,8 @@ function SavedSettings.restore(old,scale,version)
         muteBlacklistCityTrade=old.muteBlacklistCityTrade==true,
         muteBlacklistGuild=old.muteBlacklistGuild==true,
         tooltipMembership=old.tooltipMembership~=false,
-        saveReminder=old.saveReminder~=false}
+        saveReminder=old.saveReminder~=false,
+        groupDwell=SavedSettings.groupDwell(old.groupDwell)}
     -- On by default: only an explicit false is kept. Nameplates keeps either boolean.
     for _,key in ipairs({"automaticTarget","automaticMouseover","relogRefresh"}) do
         if old[key]==false then db[key]=false end
