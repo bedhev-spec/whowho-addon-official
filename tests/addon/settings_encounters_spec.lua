@@ -51,6 +51,34 @@ for _,case in ipairs({{"enUS",{"Alerts","Friends","Encounters","General","Change
     end
 end
 
+-- Resize in one session: the trim is recomputed from fullWidth, never compounded.
+do
+    local p,_,S,e=boot({484,800})
+    local function widths() local w={} for i,key in ipairs(ORDER) do w[i]=S.settingsTabs[key]:GetWidth() end return w end
+    local function trims() local t={} for i,key in ipairs(ORDER) do t[i]=S.settingsTabs[key].fullWidth-S.settingsTabs[key]:GetWidth() end return t end
+    local function fits()
+        local last=0
+        for _,key in ipairs(ORDER) do local _,x=S.settingsTabs[key]:GetPoint(); last=x+S.settingsTabs[key]:GetWidth() end
+        return last<=S.settings:GetWidth()-24
+    end
+    local first=trims()
+    check(first[1]>0 and fits(),"compact: the tabs are trimmed and fit")
+    for i=2,#ORDER do check(first[i]==first[1],"compact: every tab gives up the same amount") end
+    local firstWidths=widths()
+    e.UIParent:SetSize(1284,800)
+    S.Layout()
+    for _,key in ipairs(ORDER) do
+        check(S.settingsTabs[key]:GetWidth()==S.settingsTabs[key].fullWidth,"widened: "..key.." is back to its full width")
+    end
+    e.UIParent:SetSize(484,800)
+    S.Layout()
+    local again=trims()
+    for i=1,#ORDER do check(again[i]==first[i],"narrowed again: tab "..ORDER[i].." gives up the same amount, "..again[i].." vs "..first[i]) end
+    check(fits(),"narrowed again: the strip fits")
+    local w=widths()
+    for i=1,#ORDER do check(w[i]==firstWidths[i],"narrowed again: tab "..ORDER[i].." has its first compact width") end
+end
+
 -- The Encounters tab holds Group browser and Groups; Alerts and General no longer do.
 do
     local p,_,S=boot({1284,800})
@@ -65,7 +93,7 @@ do
         for _,t in ipairs(want[key] and want[key].present or {}) do check(text[t],key..": shows "..t) end
         for _,t in ipairs(want[key] and want[key].absent or {}) do check(not text[t],key..": does not show "..t) end
     end
-    check(S.settingsTabs.encounters.selected==false or not S.settingsTabs.encounters.selected,"the last click left Encounters")
+    check(not S.settingsTabs.encounters.selected and S.settingsTabs.changelog.selected,"the last click left Encounters")
     -- Guard and action: the row and the choice are live from this tab.
     S.settingsTabs.encounters:Click()
     check(S.lfgHighlight:IsVisible() and S.groupDwell:IsVisible(),"both controls are visible on Encounters")
