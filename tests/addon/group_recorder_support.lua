@@ -117,6 +117,7 @@ function R.boot(opts)
     function r.store() return p.GroupStore.active end
     function r.row(guid) return r.store().player(3,guid) end
     function r.groups() return r.store().groups(3) end
+    function r.pvp() return r.store().pvp.groups(3) end
     -- Counts every call to the member read.
     function r.countReads()
         local n={reads=0}

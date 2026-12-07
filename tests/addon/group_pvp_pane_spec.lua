@@ -358,6 +358,34 @@ do
         and known.faction.source=="Player menu" and known.faction.at==ended,"a Blacklist entry carries the class and the faction, dated by the match end")
 end
 
+-- A PvE Add is dated at the player row's last sighting, not at the group's end.
+do
+    local c=world()
+    c.group{kind="party",place="Westfall",ago=20*60,members={m("Kell Dawnfield",90,"ROGUE")}}
+    c.group{kind="party",place="Duskwood",ago=19*60,members={m("Ysa Fernbrook",91,"MAGE")}}
+    assert(c.store.noteMember(3,{guid=W.guid(90),name="Kell Dawnfield",class="ROGUE",faction="Horde"},c.now-300,"2026-12-05")~=nil)
+    assert(c.store.noteMember(3,{guid=W.guid(91),name="Ysa Fernbrook",class="MAGE",faction="Horde"},c.now-300,"2026-12-05")~=nil)
+    open(c,"group",1280)
+    local S=c.p.Shell
+    local row=c.store.player(3,W.guid(90))
+    local ended=c.store.groups(3)[2].endAt
+    check(row.lastAt==c.now-300 and ended==c.now-20*60 and row.lastAt~=ended,"fixture: the row's last sighting is later than the group's end")
+    c.press(c.slot("Kell Dawnfield").addFriend)
+    S.editor.controls.formSave:Click()
+    local friend=assert(c.p.manual.store.find(3,"Kell Dawnfield"),"the Friend is saved")
+    check(friend.lastKnown.class.value=="ROGUE" and friend.lastKnown.class.source=="Player menu" and friend.lastKnown.class.at==row.lastAt,
+        "the Friend class is dated at the row's last sighting")
+    S.SetSection("encounters")
+    view(c,"group")
+    c.press(c.slot("Ysa Fernbrook").addList)
+    S.editor.controls.reasonOptions.other:Click()
+    S.editor.controls.formSave:Click()
+    local listed=assert(c.p.manual.store.find(3,"Ysa Fernbrook"),"the Blacklist entry is saved")
+    local at=c.store.player(3,W.guid(91)).lastAt
+    check(listed.lastKnown.class.at==at and listed.lastKnown.faction.value=="Horde" and listed.lastKnown.faction.at==at and at~=c.store.groups(3)[1].endAt,
+        "the Blacklist class and faction are dated at the row's last sighting")
+end
+
 -- The switch: three buttons EN and FR, each picks its pane; the footer says what each view records.
 for _,french in ipairs({false,true}) do
     local c=world(french)

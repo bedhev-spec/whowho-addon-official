@@ -1,5 +1,5 @@
--- Group recorder battleground rule: nothing is read or written in a battleground or arena, nor for a group
--- the instance queue assembled. Simulated; no client proof.
+-- Group recorder, battlegrounds and arenas next to the home group: a match is its own group in the PvP list; the home group
+-- (PvE list) stays open through it and continues after; an instance-queue group outside a match is still not read. Simulated; no client proof.
 local root=arg[1] or "."
 local R=dofile(root.."/tests/addon/group_recorder_support.lua")(root)
 local count=0
@@ -18,41 +18,39 @@ local function bgRaid(r)
     r.raid({R.member(1),R.member(2),R.member(3),R.member(4),R.member(5)})
 end
 
--- Solo queue: a raid that exists only in the instance category, type pvp. Nothing happens, before or after.
+-- Solo queue: a raid that exists only in the instance category, type pvp. The team is recorded as a match group, never as a PvE one.
 do
     local r=R.boot()
-    local n=r.countReads()
     local sig=r.countSignal()
     bgRaid(r)
     r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=false,true,"pvp","Warsong Gulch",489
-    local before=R.copy(r.e.WhowhoGroupDB)
     r.s:event("PLAYER_ENTERING_WORLD",false,false)
-    for _=1,5 do r.fire() end
-    r.run()
-    r.s:event("GROUP_LEFT",2)
-    r.run()
-    check(n.reads==0 and sig.emits==0,"a solo-queue battleground reads nothing and emits nothing")
-    check(same(r.e.WhowhoGroupDB,before) and #r.groups()==0,"and writes nothing")
+    r.settle()
+    local g=r.pvp()
+    check(#g==1 and g[1].kind=="battleground" and g[1].place=="Warsong Gulch" and #g[1].members==5 and g[1].open==true,"a solo-queue battleground records its team as one match group")
+    check(#r.groups()==0 and r.row(G1)==nil and sig.emits>=1,"the PvE list and the player rows stay empty, and the screens are told")
     r.w.itype,r.w.iname,r.w.iid="none","Eastern Kingdoms",0
     r.w.home,r.w.instGroup,r.w.raid,r.w.members,r.w.units=false,false,false,0,{}
-    r.settle()
-    check(n.reads==0 and same(r.e.WhowhoGroupDB,before),"after leaving, with no group, nothing is written")
+    r.s:event("PLAYER_ENTERING_WORLD",false,false)
+    check(r.pvp()[1].open==nil and #r.groups()==0,"leaving it closes the match group and writes no PvE group")
 end
 
--- An arena is a battleground too.
+-- An arena in a home party: a match group of kind arena; once outside, the party is recorded as a PvE group as usual.
 do
     local r=R.boot()
-    local n=r.countReads()
     r.party({R.member(1),R.member(2)})
     r.w.itype,r.w.iname,r.w.iid="arena","Nagrand Arena",559
     r.settle()
-    check(n.reads==0 and #r.groups()==0 and r.row(G1)==nil,"an arena reads and writes nothing even in a home party")
+    local g=r.pvp()
+    check(#g==1 and g[1].kind=="arena" and g[1].place=="Nagrand Arena" and #g[1].members==2 and #r.groups()==0 and r.row(G1)==nil,
+        "an arena in a home party is recorded as a match group only")
     r.w.itype,r.w.iname,r.w.iid="none","Eastern Kingdoms",0
+    r.s:event("PLAYER_ENTERING_WORLD",false,false)
     r.settle()
-    check(#r.groups()==1 and r.row(G1)~=nil,"once outside, the party is recorded")
+    check(r.pvp()[1].open==nil and #r.groups()==1 and r.row(G1)~=nil,"once outside, the match group is closed and the party is recorded as a PvE group")
 end
 
--- A group the instance queue assembled (no home group) is skipped outside a battleground too, type unknown included.
+-- A group the instance queue assembled (no home group) is skipped outside a match, type unknown included.
 do
     local r=R.boot()
     local n=r.countReads()
@@ -75,7 +73,18 @@ do
     check(n.reads==4 and #r.groups()==1 and r.row(G1).playedIn[1].id==36,"the same group as a home group is recorded: read when it appears, again at 120 s")
 end
 
--- A premade party: recorded outside, nothing inside the battleground, recorded again after, in the same group.
+-- An unreadable instance type reads nothing, even with a team-sized roster.
+do
+    local r=R.boot()
+    local n=r.countReads()
+    bgRaid(r)
+    r.w.home,r.w.instGroup=false,true
+    r.e.GetInstanceInfo=function() return nil end
+    r.settle()
+    check(n.reads==0 and #r.pvp()==0 and #r.groups()==0,"an unreadable type is neither a match nor a home group")
+end
+
+-- A premade party: recorded outside; the match is a group of its own; the party's group stays open and carries on afterwards.
 do
     local r=R.boot()
     local sig=r.countSignal()
@@ -83,30 +92,30 @@ do
     r.settle()
     local id=r.groups()[1].id
     check(#r.groups()==1 and r.row(G1)~=nil and sig.emits==1,"fixture: the party was recorded outside")
+    local before=R.copy(r.groups()[1])
     r.config.time=r.config.time+100
-    local n=r.countReads()
     bgRaid(r)
     r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=true,true,"pvp","Warsong Gulch",489
     r.s:event("PLAYER_ENTERING_WORLD",false,false)
-    r.fire(); r.fire()
-    r.run()
-    check(n.reads==0,"inside the battleground nothing is read")
-    local inside=R.copy(r.e.WhowhoGroupDB)
+    r.settle()
+    check(#r.pvp()==1 and #r.pvp()[1].members==5 and r.pvp()[1].open==true,"inside, the whole team is a match group")
+    check(same(r.groups()[1],before) and r.groups()[1].open==true,"the party's own group is untouched and still open")
     r.s:event("GROUP_LEFT",1)
     r.run()
-    check(same(r.e.WhowhoGroupDB,inside) and r.groups()[1].open==true,"a leave event inside a battleground ends nothing")
+    check(r.pvp()[1].open==true and r.groups()[1].open==true,"a leave event inside a match ends neither group")
     r.config.time=r.config.time+600
     r.w.itype,r.w.iname,r.w.iid="none","Eastern Kingdoms",0
     r.w.instGroup=false
     r.party({R.member(1),R.member(2)})
+    r.s:event("PLAYER_ENTERING_WORLD",false,false)
     r.s:event("GROUP_LEFT",2)
     r.run()
-    check(n.reads==2 and sig.emits==1,"after the battleground the party is read again")
-    check(#r.groups()==1 and r.groups()[1].id==id and r.groups()[1].open==true and #r.groups()[1].members==2,"it is still the same open group")
+    check(r.pvp()[1].open==nil,"after the match its group is closed")
+    check(#r.groups()==1 and r.groups()[1].id==id and r.groups()[1].open==true and #r.groups()[1].members==2,"the party's group is the same open group")
     check(r.row(G1).days==1 and r.groups()[1].endAt==r.config.time,"no second point; the group's end time moved on")
 end
 
--- Leaving the world inside a battleground or arena writes nothing; outside, the open group is stamped again.
+-- Leaving the world inside a match stamps the match group only; outside, the open home group is stamped.
 for _,kind in ipairs({"pvp","arena"}) do
     local r=R.boot()
     r.party({R.member(1),R.member(2)})
@@ -115,15 +124,18 @@ for _,kind in ipairs({"pvp","arena"}) do
     r.config.time=start+600
     bgRaid(r)
     r.w.itype,r.w.iname,r.w.iid=kind,"Warsong Gulch",489
-    local before=R.copy(r.e.WhowhoGroupDB)
+    r.settle()
+    local written=r.pvp()[1].endAt
+    r.config.time=r.config.time+90
     r.s:event("PLAYER_LEAVING_WORLD")
-    check(same(r.e.WhowhoGroupDB,before) and r.groups()[1].endAt==start,"leaving the world in a "..kind.." writes nothing")
+    check(r.groups()[1].endAt==start and r.pvp()[1].endAt==r.config.time and r.pvp()[1].endAt>written,"leaving the world in a "..kind.." stamps the match group only")
     r.w.itype,r.w.iname,r.w.iid="none","Eastern Kingdoms",0
+    r.party({R.member(1),R.member(2)})
     r.s:event("PLAYER_LEAVING_WORLD")
-    check(r.groups()[1].endAt==start+600 and r.groups()[1].open==true,"leaving outside stamps the open group")
+    check(r.groups()[1].endAt==r.config.time and r.groups()[1].open==true,"leaving outside stamps the open home group")
 end
 
--- A premade that left its home party inside the battleground: the empty roster after it ends the group.
+-- A premade that left its home party inside the match: when the match is over and no group is left, the old group ends.
 do
     local r=R.boot()
     r.party({R.member(1)})
@@ -131,11 +143,11 @@ do
     bgRaid(r)
     r.w.itype="pvp"
     r.settle()
-    check(r.groups()[1].open==true,"still open inside the battleground")
+    check(r.groups()[1].open==true and r.pvp()[1].open==true,"both groups are open inside the match")
     r.w.itype="none"
     r.w.home,r.w.instGroup,r.w.raid,r.w.members,r.w.units=false,false,false,0,{}
     r.settle()
-    check(r.groups()[1].open==nil,"no group left afterwards: the old one ends")
+    check(r.groups()[1].open==nil and r.pvp()[1].open==nil,"no group left afterwards: both end")
 end
 
 -- An open home group, then a group the instance queue assembled: nothing is read or written until the home group is back.
