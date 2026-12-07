@@ -68,4 +68,5 @@ function batch.run()
     local ok, text, info = pcall(refresh)
     result, resultInfo = ok and text or "Refresh interrupted. Try again.", ok and info
     active = false
+    if not ok then P.Signals.report(text) end
 end

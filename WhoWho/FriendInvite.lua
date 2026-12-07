@@ -135,6 +135,9 @@ function invite.request(record)
     busy = true
     local ok, sent, message = pcall(request, record)
     busy = false
-    if not ok then return nil, "The client could not request the invitation." end
+    if not ok then
+        P.Signals.report(sent)
+        return nil, "The client could not request the invitation."
+    end
     return sent, message
 end
