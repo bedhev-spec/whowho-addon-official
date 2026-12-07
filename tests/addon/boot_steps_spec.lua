@@ -26,10 +26,12 @@ local steps={
     {"NewLookNotice.start",function(q) return q.NewLookNotice end,"start"},
     {"AchievementBanner.install",function(q) return q.AchievementBanner end,"install"},
     {"SaveReminder.install",function(q) return q.SaveReminder end,"install"},
+    {"LfgHighlight.install",function(q) return q.LfgHighlight end,"install"},
 }
 
-local function registered(s,event)
-    for _,node in ipairs(s.nodes) do if node.events[event] then return true end end
+-- skip: a frame that is not the loader (the group browser waiter listens to ADDON_LOADED until Blizzard's browser loads).
+local function registered(s,event,skip)
+    for _,node in ipairs(s.nodes) do if node.events[event] and node~=skip then return true end end
     return false
 end
 
@@ -46,6 +48,7 @@ local holders={
     ["NewLookNotice.start"]={function(q) return q end,"NewLookNotice"},
     ["AchievementBanner.install"]={function(q) return q end,"AchievementBanner"},
     ["SaveReminder.install"]={function(q) return q end,"SaveReminder"},
+    ["LfgHighlight.install"]={function(q) return q end,"LfgHighlight"},
 }
 
 -- One login. throws: names of the steps that raise "boom <name>" instead of running.
@@ -97,7 +100,7 @@ local function facts(rig)
         {"automatic target",q.manual.automaticTargetEnabled(),"setAutomaticTarget"},
         {"automatic mouseover",q.manual.automaticMouseoverEnabled(),"setAutomaticMouseover"},
         {"automatic nameplates",q.manual.automaticNameplatesEnabled(),"setAutomaticNameplates"},
-        {"loader done",not registered(s,"ADDON_LOADED")},
+        {"loader done",not registered(s,"ADDON_LOADED",q.LfgHighlight and q.LfgHighlight.frame)},
         {"initialized",q.initialized==true},
         {"saved variable is P.db",q.db==e.WhowhoPreviewDB},
     }

@@ -25,7 +25,8 @@ function SavedSettings.restore(old,scale,version)
         muteBlacklistCityTrade=old.muteBlacklistCityTrade==true,
         muteBlacklistGuild=old.muteBlacklistGuild==true,
         tooltipMembership=old.tooltipMembership~=false,
-        saveReminder=old.saveReminder~=false}
+        saveReminder=old.saveReminder~=false,
+        lfgHighlight=old.lfgHighlight~=false}
     -- On by default: only an explicit false is kept. Nameplates keeps either boolean.
     for _,key in ipairs({"automaticTarget","automaticMouseover","relogRefresh"}) do
         if old[key]==false then db[key]=false end

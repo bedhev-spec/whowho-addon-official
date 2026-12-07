@@ -333,7 +333,7 @@ do
                         end
                     end
                 end
-                for _,key in ipairs({"tooltipMembership","testBannerButton","bannerOpacitySlider","testSoundButton","automaticTarget",
+                for _,key in ipairs({"tooltipMembership","lfgHighlight","testBannerButton","bannerOpacitySlider","testSoundButton","automaticTarget",
                     "scaleSlider","muteBlacklistGuild","skipDeleteConfirmation"}) do
                     local w=S[key]
                     if w:IsVisible() then
