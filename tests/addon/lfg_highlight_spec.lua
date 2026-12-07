@@ -320,6 +320,34 @@ do
     w.rows={}
 end
 
+-- A walk that throws is reported and does not escape; the rows it painted stay, and the next repaint paints the rest.
+do
+    L.listing(s,1,"Mira Stone",{})
+    L.listing(s,2,"Mira Stone",{})
+    local first,second=w.row(1),w.row(2)
+    e.LFGBrowseSearchEntry_Update(first); e.LFGBrowseSearchEntry_Update(second)
+    L.listing(s,1,"Veyra Ashfall",{})
+    L.listing(s,2,"Veyra Ashfall",{})
+    local reported={}
+    s.errorHandler=function(err) reported[#reported+1]=err end
+    local box=e.LFGBrowseFrame.ScrollBox
+    local each=box.ForEachFrame
+    box.ForEachFrame=function(_,fn) fn(first); error("walk",0) end
+    check(pcall(p.LfgHighlight.repaint),"a throwing walk does not raise out of the repaint")
+    check(#reported==1 and tostring(reported[1]):find("walk",1,true),"the throwing walk reaches the error handler")
+    check(shade(p,first)=="red" and shade(p,second)=="none","the row painted before the throw stays, the other is untouched")
+    -- Without a client error handler Signals.report raises: the repaint must not.
+    local handler=e.geterrorhandler
+    e.geterrorhandler=nil
+    check(pcall(p.LfgHighlight.repaint),"a throwing walk without an error handler does not raise either")
+    e.geterrorhandler=handler
+    box.ForEachFrame=each
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    p.LfgHighlight.repaint()
+    check(shade(p,first)=="red" and shade(p,second)=="red","the next repaint with a working walk paints every row")
+    w.rows={}
+end
+
 -- Hidden browser: no listing reads and no change; shown again, the next signal repaints.
 do
     L.listing(s,1,"Mira Stone",{})

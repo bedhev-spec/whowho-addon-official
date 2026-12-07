@@ -183,5 +183,7 @@ function H.repaint()
     local each = member(box, "ForEachFrame")
     if type(each) ~= "function" then return end
     local lookups = H.lookups(A.region)
-    each(box, function(row) if A.nativeRead.safeTable(row) then guardOf(row)(row, lookups) end end)
+    -- A throwing walk is reported here; the rows it already painted stay.
+    local ok, err = pcall(each, box, function(row) if A.nativeRead.safeTable(row) then guardOf(row)(row, lookups) end end)
+    if not ok then pcall(P.Signals.report, err) end
 end
