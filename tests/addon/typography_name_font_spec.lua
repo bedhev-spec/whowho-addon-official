@@ -86,7 +86,35 @@ l6:SetText("x"); check(font(l6)==GEL,"unreadable text keeps the current font")
 
 local l8=brand("Thoribas")
 l8.GetText=function() return {} end
-l8:SetText("x"); check(font(l8)==GEL,"a text the scan cannot read keeps Gelasio")
+l8:SetText("x"); check(font(l8)==GEL,"a text the scan cannot read keeps the current font")
+
+-- Cleared text keeps the current font; the next readable text still swaps.
+local l9=brand("Торибас")
+local setFonts=0
+local rawSetFont=l9.SetFont
+l9.SetFont=function(...) setFonts=setFonts+1; return rawSetFont(...) end
+l9:SetText(""); check(font(l9)==NOTO and setFonts==0,"empty text keeps Noto without a SetFont call")
+l9:SetText("Thoribas"); check(font(l9)==GEL and setFonts==1,"a Latin text after the empty one swaps to Gelasio")
+
+-- Text the scan cannot read keeps the current font.
+local l10=brand("Торибас")
+local setFonts10=0
+local rawSetFont10=l10.SetFont
+l10.SetFont=function(...) setFonts10=setFonts10+1; return rawSetFont10(...) end
+l10.GetText=function() return {} end
+l10:SetText("x"); check(font(l10)==NOTO and setFonts10==0,"an unreadable text keeps Noto without a SetFont call")
+
+-- A SetText error during the redraw frees the label, keeps its text and later swaps still work.
+local l11=brand("Thoribas")
+local failRedraw=true
+local innerSet=l11.SetText
+l11.SetText=function(self,t,...)
+    if failRedraw and self.wwBusy and t~="" then failRedraw=false; error("boom") end
+    return innerSet(self,t,...)
+end
+l11:SetText("Торибас")
+check(l11.wwBusy==nil and l11:GetText()=="Торибас" and font(l11)==NOTO,"a failed redraw clears wwBusy and restores the text")
+l11:SetText("Thoribas"); check(font(l11)==GEL,"a later text change still swaps fonts after a failed redraw")
 
 -- Non-Latin client locale untouched.
 p.clientLocale="koKR"
