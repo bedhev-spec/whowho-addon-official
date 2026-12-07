@@ -1,4 +1,4 @@
--- Group store: open and validate, members, instances, groups, trim, clear, and the boot open.
+-- Group store: open and validate, members, instances, groups, PvP groups, trim, clear, and the boot open.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
@@ -449,6 +449,191 @@ do
     check(plain.regions[3].players.a==nil,"without a predicate nothing is a Friend")
     local _,ns=Store.open({version=1,regions={[3]={players={a={name="A Test",lastAt=1}},groups={}}}},{now=function() error("no clock") end})
     check(ns~=nil,"a throwing clock does not stop the open")
+end
+
+-- PvP groups: a separate list per region bucket, next to the PvE one. Old saves have no such list and stay as they are.
+do
+    local now=100*DAY
+    local BG={kind="battleground",place="Warsong Gulch"}
+    local AR={kind="arena",place="Nagrand Arena"}
+    local PARTY={kind="party",place="Westfall"}
+    local function guest(i) return {guid="G-"..i,name="Alice Test"} end
+    local function group(id,endAt,members) return {id=id,startAt=endAt-10,endAt=endAt,kind="party",place="Westfall",played={},members=members or {}} end
+    local function pvpGroup(id,endAt,members) local g=group(id,endAt,members); g.kind="battleground"; g.place="Warsong Gulch"; return g end
+    local function crowd(n) local out={}; for i=1,n do out[i]={guid="O-"..i,name="Alice Test"} end; return out end
+
+    -- An old save: no list is added by a load, a PvE write or a PvP read; the first PvP begin creates it.
+    local old={version=1,regions={[3]={players={Old={name="Olly Test",lastAt=now-5,days=2}},groups={group(1,now-5)},nextGroupId=2}}}
+    local before=deepCopy(old)
+    local saved,store=Store.open(old,{now=function() return now end})
+    check(saved==old and same(old,before) and old.regions[3].pvpGroups==nil,"an old save loads and is not changed")
+    store.noteMember(3,member("P-1"),now,"2026-12-01")
+    local id=store.beginGroup(3,PARTY,now)
+    store.groupMember(3,id,guest(1),now)
+    store.endGroup(3,id,now)
+    check(old.regions[3].pvpGroups==nil and store.pvp.usable(3) and store.pvp.usable(4),"PvE writes add no PvP list")
+    check(#store.pvp.groups(3)==0 and store.pvp.open(3)==nil and store.pvp.clear(3)==true and store.pvp.touch(3,1,now)==false
+        and store.pvp["end"](3,1,now)==false and store.pvp.member(3,1,guest(1),now)==false and old.regions[3].pvpGroups==nil,"PvP reads and a clear on an old save add no list")
+    local pid=store.pvp.begin(3,BG,now)
+    check(pid==id+1 and type(old.regions[3].pvpGroups)=="table" and #old.regions[3].pvpGroups==1,"the first PvP begin creates the list")
+    check(store.pvp.begin(5,AR,now)~=nil and type(saved.regions[5].players)=="table" and type(saved.regions[5].groups)=="table"
+        and #saved.regions[5].pvpGroups==1 and #saved.regions[5].groups==0,"a PvP begin in a new region creates the whole bucket")
+    check(store.pvp.begin(0,BG,now)==nil and store.pvp.begin(3,PARTY,now)==nil and store.pvp.begin(3,{kind="raid",place="X"},now)==nil
+        and store.pvp.begin(3,{kind="battleground",place=""},now)==nil and store.pvp.begin(3,BG,"1")==nil and store.pvp.begin(3,nil,now)==nil,
+        "a bad PvP group is not started")
+    check(store.beginGroup(3,BG,now)==nil and store.beginGroup(3,AR,now)==nil,"a PvE group takes no PvP kind")
+    local g=store.pvp.groups(3)[1]
+    check(g.kind=="battleground" and g.place=="Warsong Gulch" and g.open==true and #g.members==0 and next(g.played)==nil,"the PvP group has its kind and place")
+
+    -- A bad-typed pvpGroups turns PvP off and nothing else; the reverse holds too.
+    for _,bad in ipairs({"junk",7,true}) do
+        local s2,st=Store.open({version=1,regions={[3]={players={},groups={},pvpGroups=bad}}},{now=function() return now end})
+        check(st.usable(3) and not st.pvp.usable(3) and st.pvp.usable(4),"a "..type(bad).." pvpGroups disables PvP only")
+        check(st.pvp.begin(3,BG,now)==nil and #st.pvp.groups(3)==0 and st.pvp.open(3)==nil and st.pvp.clear(3)==false
+            and st.pvp.member(3,1,guest(1),now)==false and s2.regions[3].pvpGroups==bad,"PvP does nothing and keeps the bad value")
+        local gid=st.beginGroup(3,PARTY,now)
+        check(gid==1 and st.groupMember(3,gid,guest(1),now)==true and st.noteMember(3,member("P-1"),now,"2026-12-01")==true
+            and st.endGroup(3,gid,now)==true and #st.groups(3)==1 and st.clear(3)==true and s2.regions[3].pvpGroups==bad,"PvE keeps working and keeps the bad value")
+    end
+    for _,fields in ipairs({{groups=7},{players="x"}}) do
+        fields.pvpGroups={}
+        local _,st=Store.open({version=1,regions={[3]=fields}})
+        local pid2=st.pvp.begin(3,BG,now)
+        check(not st.usable(3) and st.pvp.usable(3) and pid2==1 and st.pvp.member(3,pid2,guest(1),now)==true and st.beginGroup(3,PARTY,now)==nil,
+            "a bad PvE list disables PvE only")
+    end
+    local _,st=Store.open({version=1,regions={[3]="junk",[4]={}}})
+    check(not st.pvp.usable(3) and st.pvp.begin(3,BG,now)==nil and st.pvp.usable(4) and st.pvp.begin(4,BG,now)==1 and not st.pvp.usable("3"),
+        "a bucket that is not a table is unusable for PvP")
+
+    -- Caps: 30 groups and 40 members; the open group stays.
+    _,store=fresh()
+    local ids={}
+    for i=1,31 do ids[i]=store.pvp.begin(3,BG,now+i); store.pvp["end"](3,ids[i],now+i) end
+    local list=store.pvp.groups(3)
+    check(#list==30 and list[1].id==ids[31] and list[30].id==ids[2],"the 31st PvP group pushes the oldest out")
+    local last=store.pvp.begin(3,AR,now+40)
+    check(#store.pvp.groups(3)==30 and store.pvp.open(3)==last and store.pvp.groups(3)[1].id==last,"the group just begun is never trimmed")
+    for i=1,40 do check(store.pvp.member(3,last,{guid="M-"..i,name="Alice Test"},now+50+i)==true,"PvP member "..i.." joins") end
+    check(#store.pvp.groups(3)[1].members==40,"40 members fit")
+    check(store.pvp.member(3,last,{guid="M-5",name="Alice Test"},now+200)==true and #store.pvp.groups(3)[1].members==40,"a re-seen member counts once")
+    check(store.pvp.member(3,last,{guid="M-41",name="Alice Test"},now+210)==true,"the 41st member is recorded")
+    local members=store.pvp.groups(3)[1].members
+    check(#members==40 and members[1].guid=="M-2" and members[40].guid=="M-41" and store.pvp.groups(3)[1].endAt==now+210,"the earliest added member goes")
+    check(store.pvp.member(3,last,{guid="M-42",name="Alice"},now+220)==false and store.pvp.member(3,last,{name="Alice Test"},now+220)==false
+        and store.pvp.member(3,last,{guid="M-42",name="Alice Test"},"1")==false,"a one-part name, no GUID or a bad clock is refused")
+    check(store.pvp.touch(3,last,now+300)==true and store.pvp.groups(3)[1].endAt==now+300 and store.pvp.touch(3,last,now+5)==true
+        and store.pvp.groups(3)[1].endAt==now+300,"touch moves the end time forward only")
+    check(store.pvp["end"](3,last,now+250)==true and store.pvp.groups(3)[1].endAt==now+300 and store.pvp.groups(3)[1].open==nil
+        and store.pvp.open(3)==nil and store.pvp.member(3,last,guest(1),now+400)==false,"a back-dated end closes without shrinking, and a closed group takes no write")
+
+    -- PvP never evicts PvE and the reverse; the PvE caps stay 60 and 80.
+    local saved3
+    saved3,store=fresh()
+    for i=1,60 do local g2=store.beginGroup(3,PARTY,now+i); store.endGroup(3,g2,now+i) end
+    for i=1,31 do local g2=store.pvp.begin(3,BG,now+100+i); store.pvp["end"](3,g2,now+100+i) end
+    check(#store.groups(3)==60 and #store.pvp.groups(3)==30,"31 PvP groups leave 60 PvE groups")
+    local oldest=store.groups(3)[60].id
+    local g3=store.beginGroup(3,PARTY,now+200)
+    check(#store.groups(3)==60 and store.groups(3)[1].id==g3 and store.groups(3)[60].id~=oldest and #store.pvp.groups(3)==30,"a 61st PvE group leaves the 30 PvP groups")
+    for i=1,80 do store.groupMember(3,g3,{guid="E-"..i,name="Alice Test"},now+300+i) end
+    store.groupMember(3,g3,{guid="E-81",name="Alice Test"},now+400)
+    check(#store.groups(3)[1].members==80 and #saved3.regions[3].pvpGroups==30,"the PvE member cap is still 80")
+
+    -- Open slots are independent; each id is valid for its own list only.
+    _,store=fresh()
+    local a=store.beginGroup(3,PARTY,now)
+    local b=store.pvp.begin(3,BG,now+1)
+    check(store.openGroupId(3)==a and store.pvp.open(3)==b and a~=b,"a PvP group does not close the PvE one")
+    local c=store.beginGroup(3,{kind="raid",place="Duskwood"},now+2)
+    check(store.openGroupId(3)==c and store.pvp.open(3)==b and store.groups(3)[2].open==nil and store.pvp.groups(3)[1].open==true,"a PvE begin closes PvE groups only")
+    local d=store.pvp.begin(3,AR,now+3)
+    check(store.pvp.open(3)==d and store.openGroupId(3)==c and store.pvp.groups(3)[2].open==nil,"a PvP begin closes PvP groups only")
+    check(store.groupMember(3,d,guest(1),now+4)==false and store.pvp.member(3,c,guest(1),now+4)==false and store.touchGroup(3,d,now+5)==false
+        and store.pvp.touch(3,c,now+5)==false and store.endGroup(3,d,now+6)==false and store.pvp["end"](3,c,now+6)==false
+        and store.openGroupId(3)==c and store.pvp.open(3)==d,"an id works on its own list only")
+    check(store.groupPlayed(3,d,{id=36,name="Deadmines"},now+7)==false and store.markRaid(3,d)==false and store.groupPlayed(3,c,{id=36,name="Deadmines"},now+7)==true,
+        "played and markRaid are PvE calls")
+    check(store.pvp["end"](3,d,now+8)==true and store.openGroupId(3)==c and store.endGroup(3,c,now+9)==true and store.pvp.open(3)==nil,"ending one leaves the other")
+
+    -- Ids come from one counter: unique across the lists, never reused.
+    local s4
+    s4,store=fresh()
+    local seq={store.beginGroup(3,PARTY,now),store.pvp.begin(3,BG,now),store.beginGroup(3,PARTY,now),store.pvp.begin(3,AR,now),store.pvp.begin(3,BG,now)}
+    check(table.concat(seq,",")=="1,2,3,4,5" and s4.regions[3].nextGroupId==6,"ids are unique across lists")
+    store.clear(3); store.pvp.clear(3)
+    check(store.beginGroup(3,PARTY,now)==6 and store.pvp.begin(3,BG,now)==7,"ids are not reused after a clear")
+    local s5
+    s5,store=Store.open({version=1,regions={[3]={players={},groups={group(2,now-1)},pvpGroups={pvpGroup(9,now-1)},nextGroupId=3}}})
+    check(store.beginGroup(3,PARTY,now)==10,"a PvE id skips a higher PvP id in an old counter")
+    s5,store=Store.open({version=1,regions={[3]={players={},groups={group(9,now-1)},pvpGroups={pvpGroup(2,now-1),"junk"},nextGroupId=3}}})
+    check(store.pvp.begin(3,BG,now)==10,"and the reverse")
+
+    -- Clear: each view clears its own list.
+    local isFriend=function(_,guid) return guid=="Fri" end
+    local s6
+    s6,store=Store.open(nil,{isFriend=isFriend})
+    store.noteMember(3,member("Fri"),now,"2026-12-01")
+    store.noteMember(3,member("Str"),now,"2026-12-01")
+    store.beginGroup(3,PARTY,now)
+    store.pvp.begin(3,BG,now)
+    check(store.pvp.clear(3)==true and #store.pvp.groups(3)==0 and #store.groups(3)==1 and store.player(3,"Fri")~=nil and store.player(3,"Str")~=nil
+        and store.openGroupId(3)~=nil,"a PvP clear drops PvP groups only")
+    store.pvp.begin(3,AR,now)
+    check(store.clear(3)==true and #store.groups(3)==0 and #store.pvp.groups(3)==1 and store.player(3,"Fri")~=nil and store.player(3,"Str")==nil
+        and store.pvp.open(3)~=nil,"a PvE clear keeps PvP groups")
+    check(store.pvp.clear(9)==false and store.pvp.clear(0)==false and store.pvp.clear(nil)==false,"a PvP clear on an unknown region does nothing")
+
+    -- Trim by age on both lists, on open, on a write and on trim.
+    local dated={version=1,regions={[3]={players={},groups={group(1,now-DAY),group(2,now-30*DAY-1)},pvpGroups={pvpGroup(3,now-DAY),pvpGroup(4,now-30*DAY),pvpGroup(5,now-30*DAY-1),"junk"}}}}
+    local s7=Store.open(dated,{now=function() return now end})
+    local function idsOf(list) local out={}; for _,g2 in ipairs(list) do out[#out+1]=type(g2)=="table" and g2.id or g2 end; return table.concat(out,",") end
+    check(idsOf(s7.regions[3].groups)=="1" and idsOf(s7.regions[3].pvpGroups)=="3,4,junk","open drops groups older than 30 days from both lists")
+    local s8
+    s8,store=Store.open({version=1,regions={[3]={players={},groups={group(1,1)},pvpGroups={pvpGroup(2,1)},nextGroupId=3}}})
+    check(#s8.regions[3].groups==1 and #s8.regions[3].pvpGroups==1,"without a clock open trims nothing")
+    store.beginGroup(3,PARTY,40*DAY)
+    check(idsOf(s8.regions[3].groups)=="3" and #s8.regions[3].pvpGroups==0,"a PvE write trims the PvP list too")
+    s8.regions[3].pvpGroups[1]=pvpGroup(7,1)
+    store.pvp.begin(3,BG,41*DAY)
+    check(idsOf(s8.regions[3].pvpGroups)=="8","a PvP write trims old PvP groups")
+    s8.regions[3].pvpGroups[#s8.regions[3].pvpGroups+1]=pvpGroup(9,1)
+    store.trim(41*DAY)
+    check(idsOf(s8.regions[3].pvpGroups)=="8","trim runs on the PvP list")
+    local s9
+    s9,store=Store.open({version=1,regions={[3]={players={Gone={name="Gina Test",lastAt=1}},groups={},pvpGroups="junk"}}},{now=function() return now end})
+    check(s9.regions[3].players.Gone==nil and s9.regions[3].pvpGroups=="junk","a bad PvP list does not stop the PvE trim")
+    s9,store=Store.open({version=1,regions={[3]={players={Gone={name="Gina Test",lastAt=1}},groups="junk",pvpGroups={pvpGroup(1,1)}}}},{now=function() return now end})
+    check(#s9.regions[3].pvpGroups==0 and s9.regions[3].groups=="junk" and s9.regions[3].players.Gone~=nil,"a bad PvE list does not stop the PvP trim, and PvE rows are left")
+
+    -- Open with a clock cuts oversized lists: 30 PvP groups of 40 members, 60 PvE groups of 80.
+    local pl,pe={},{}
+    for i=1,35 do pl[i]=pvpGroup(i,now-i,crowd(50)) end
+    for i=1,65 do pe[i]=group(100+i,now-i,crowd(100)) end
+    local s10=Store.open({version=1,regions={[3]={players={},groups=pe,pvpGroups=pl}}},{now=function() return now end})
+    local cut=s10.regions[3]
+    check(#cut.pvpGroups==30 and cut.pvpGroups[1].id==1 and cut.pvpGroups[30].id==30 and #cut.pvpGroups[1].members==40 and cut.pvpGroups[1].members[1].guid=="O-11"
+        and #cut.pvpGroups[30].members==40,"open caps a PvP list at 30 groups of 40 members")
+    check(#cut.groups==60 and #cut.groups[1].members==80 and cut.groups[1].members[1].guid=="O-21","and a PvE list at 60 groups of 80")
+    local s11
+    s11,store=Store.open({version=1,regions={[3]={players={},groups={},pvpGroups={pvpGroup(1,now-1,crowd(50)),pvpGroup(2,now-2,crowd(50))}}}})
+    check(#s11.regions[3].pvpGroups[1].members==50 and #store.pvp.groups(3)[2].members==50,"without a clock open leaves them as they are")
+    store.pvp.begin(3,BG,now)
+    check(#s11.regions[3].pvpGroups[2].members==40,"the first write cuts them")
+
+    -- A PvP write never touches player rows; Friend rows stay as they are.
+    local rows={Fri={name="Fran Test",lastAt=1,days=9,runs=3},Old={name="Olly Test",lastAt=now-5,days=2}}
+    local s12
+    s12,store=Store.open({version=1,regions={[3]={players=rows,groups={}}}},{isFriend=isFriend})
+    local rowsBefore=deepCopy(rows)
+    local mid=store.pvp.begin(3,BG,now)
+    check(store.pvp.noteMember(3,member("P-1"),now,"2026-12-01")==false and store.pvp.noteMember(3,{guid="Fri",name="Fran Test",class="MAGE"},now,"2026-12-02")==false
+        and store.pvp.noteMember()==false and same(rows,{Fri=rowsBefore.Fri,Old=rowsBefore.Old}),"the PvP noteMember stub records nothing")
+    check(store.pvp.member(3,mid,{guid="Fri",name="Fran Test",class="MAGE"},now+1)==true and store.pvp.member(3,mid,{guid="P-1",name="Alice Test"},now+1)==true
+        and store.pvp["end"](3,mid,now+2)==true and store.pvp.clear(3)==true,"PvP writes and a clear go through")
+    check(same(rows,rowsBefore) and store.player(3,"P-1")==nil and store.player(3,"Fri").days==9,"player rows are untouched, the Friend's included")
+    store.trim(now+40*DAY)
+    check(rows.Fri~=nil and rows.Old==nil and rows.Fri.days==9,"a trim still drops the stranger and keeps the Friend")
 end
 
 -- Boot: P.Init opens the store beside the achievement store.
