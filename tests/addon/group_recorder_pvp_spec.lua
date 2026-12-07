@@ -144,7 +144,16 @@ do
     r.s:event("PLAYER_ENTERING_WORLD",true,false)
     r.s:event("PLAYER_ENTERING_WORLD")
     r.s:event("PLAYER_ENTERING_WORLD",r.s.secret,false)
-    check(r.pvp()[1].open==true,"a reload, a login and unreadable arguments end nothing")
+    r.s:event("PLAYER_ENTERING_WORLD",false,nil)
+    r.s:event("PLAYER_ENTERING_WORLD",nil,false)
+    r.s:event("PLAYER_ENTERING_WORLD",false,r.s.secret)
+    check(r.pvp()[1].open==true,"a reload, a login and missing or secret arguments end nothing")
+    -- A Lua comparison of a secret with false cannot raise, so the guard is pinned by treating false itself as secret: nothing ends.
+    local realSecret=r.e.issecretvalue
+    r.e.issecretvalue=function(value) return value==false or realSecret(value) end
+    r.s:event("PLAYER_ENTERING_WORLD",false,false)
+    r.e.issecretvalue=realSecret
+    check(r.pvp()[1].open==true,"arguments the client calls secret are never compared")
     local emitted=sig.emits
     r.s:event("PLAYER_ENTERING_WORLD",false,false)
     check(r.pvp()[1].open==nil and r.pvp()[1].endAt==written and sig.emits==emitted+1,"a loading screen ends it at its last write and tells the screens")
@@ -155,6 +164,42 @@ do
         "a second battleground is a second group")
     r.s:event("PLAYER_ENTERING_WORLD",false,false)
     check(#r.pvp()==2 and r.pvp()[1].open==nil,"and the same again with another match")
+end
+
+-- The same map twice: the loading screen resets everyone's stay, so nobody is written before it in the second match.
+do
+    local r=R.boot()
+    enter(r,"pvp","Warsong Gulch",489,team())
+    r.settle()
+    local first=r.pvp()[1].id
+    r.s:event("PLAYER_ENTERING_WORLD",false,false)
+    local t0=r.config.time
+    r.fire(); r.run()
+    check(#r.pvp()==1 and r.pvp()[1].id==first and r.pvp()[1].open==nil,"fixture: the first match ended and the same team is back")
+    r.advance(t0+119)
+    check(#r.pvp()==1,"nobody is written before the stay of the second match")
+    r.advance(t0+120)
+    check(#r.pvp()==2 and r.pvp()[1].open==true and #r.pvp()[1].members==5,"after the stay it is a second group")
+end
+
+-- Two matches with no loading screen event between them (a missed or odd event): a new map is a new group, and the stay restarts.
+do
+    local r=R.boot()
+    enter(r,"pvp","Warsong Gulch",489,team())
+    r.settle()
+    local written=r.pvp()[1].endAt
+    r.config.time=written+300
+    local t0=r.config.time
+    r.w.iname,r.w.iid="Arathi Basin",461
+    local sig=r.countSignal()
+    r.fire(); r.run()
+    check(#r.pvp()==1 and r.pvp()[1].open==nil and r.pvp()[1].endAt==written and sig.emits==1,"a map change closes the live group at its last write and tells the screens")
+    r.advance(t0+119)
+    check(#r.pvp()==1,"nobody keeps the first-seen time of the old match")
+    r.advance(t0+120)
+    local g=r.pvp()
+    check(#g==2 and g[1].place=="Arathi Basin" and g[1].open==true and #g[1].members==5 and g[2].place=="Warsong Gulch" and g[2].open==nil,
+        "the new map is a second group")
 end
 
 -- Without a loading screen event, the first read whose type is no longer a match ends the group at its last write.
@@ -236,6 +281,11 @@ do
     r.config.time=r.config.time+30
     r.s:event("PLAYER_LEAVING_WORLD")
     check(r.pvp()[1].endAt==r.config.time,"and leaving the world still stamps it")
+    local stamped=r.pvp()[1].endAt
+    r.config.time=r.config.time+400
+    leave(r)
+    r.fire(); r.run()
+    check(r.pvp()[1].open==nil and r.pvp()[1].endAt==stamped and r.e.WhowhoGroupDB.regions[3].groups=="junk","a corrupt PvE list does not keep a finished match open")
     local worse=R.boot({group={version=1,regions={[3]={players={},groups={},pvpGroups="junk"}}}})
     worse.party({R.member(1),R.member(2)})
     worse.settle()
@@ -260,6 +310,40 @@ do
     leave(again)
     again.fire(); again.run()
     check(again.pvp()[1].open==nil and again.pvp()[1].endAt==written,"a saved open match group ends at its last write once the player is outside")
+end
+
+-- A home group left right after a match, with no read between: the leave uses the home group's own state.
+do
+    local r=R.boot()
+    r.party({R.member(1),R.member(2)})
+    r.settle()
+    local home=r.groups()[1].id
+    r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=true,true,"pvp","Warsong Gulch",489
+    r.raid(team())
+    r.settle()
+    r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=true,false,"none","Eastern Kingdoms",0
+    r.party({R.member(1),R.member(2)})
+    r.s:event("GROUP_LEFT",r.e.LE_PARTY_CATEGORY_HOME)
+    check(r.groups()[1].id==home and r.groups()[1].open==nil,"the home group ends on its own leave event")
+    check(r.pvp()[1].open==true,"and the match group is left to its own end")
+end
+
+-- A pending newcomer of the home group does not outlive a match with nothing left to read: its first-seen time is forgotten.
+do
+    local r=R.boot()
+    r.party({R.member(1),R.member(2)})
+    r.fire(); r.run()
+    r.config.time=r.config.time+60
+    enter(r,"pvp","Warsong Gulch",489,team(3,5))
+    r.settle()
+    leave(r)
+    r.s:event("PLAYER_ENTERING_WORLD",false,false)
+    check(r.pvp()[1].open==nil and #r.groups()==0,"fixture: the match ended and nothing is open")
+    r.config.time=r.config.time+3000
+    r.w.home,r.w.instGroup=true,false
+    r.party({R.member(1),R.member(2)})
+    r.fire(); r.run()
+    check(#r.groups()==0 and r.row(G1)==nil,"the same players much later wait for a whole new stay")
 end
 
 -- A PvP Clear while the match runs: the next read starts a new group with the team that is still there.

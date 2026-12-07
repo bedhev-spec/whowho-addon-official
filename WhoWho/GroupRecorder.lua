@@ -162,14 +162,14 @@ local function write(s, region, kind, members, unknown, retry, people, place, in
     -- A group the store no longer holds open (cleared, or closed elsewhere) is not written to.
     if session and s.openGroupId(region) ~= session.id then session = nil end
     local group, known
-    if session then known = session.members
-    else
-        group, known = savedOpen(s, region, now)
-        -- A match group of an earlier login is this match only on the same map and kind: otherwise it ends where it was last written.
-        if match and group and (group.place ~= place or group.kind ~= match) then
-            if s.endGroup(region, group.id, group.endAt) then changed = true end
-            group, known = nil, {}
-        end
+    if session then known = session.members else group, known = savedOpen(s, region, now) end
+    -- A match group, live or from an earlier login, is this match only on the same map and kind: otherwise it ends where it was
+    -- last written and the players start their stay again (a missed loading-screen event must not merge two matches).
+    local old = session or group
+    if match and old and (old.place ~= place or old.kind ~= match) then
+        local saved = session and openSaved(s, region) or group
+        if saved and s.endGroup(region, saved.id, saved.endAt) then changed = true end
+        session, seen, group, known = nil, {}, nil, {}
     end
     local ready, first, due, here = dwell(members, known, now, people)
     if #ready == 0 then
@@ -177,7 +177,7 @@ local function write(s, region, kind, members, unknown, retry, people, place, in
         if session then session.raidSince = nil end
         return changed, due
     end
-    if not session and group then session = {id=group.id, kind=group.kind, members=known, played={}, credited={}} end
+    if not session and group then session = {id=group.id, kind=group.kind, place=group.place, members=known, played={}, credited={}} end
     -- A raid read never swaps; after RAID_DWELL s as a raid the group stays a raid even when shrunk to a party.
     -- Only a party that stayed a raid for RAID_DWELL s becomes one (kept and saved); a quicker switch back changes nothing.
     -- The wait rides the dwell timer: its due time joins the next one, and that read marks it.
@@ -222,7 +222,7 @@ local function write(s, region, kind, members, unknown, retry, people, place, in
         -- A new lineup: the group starts when its first newcomer arrived. Beginning it ends the old one at its last write.
         local id = s.beginGroup(region, {kind=match or kind, place=place}, first)
         if not id then return false, due end
-        session, changed = {id=id, kind=match or kind, members={}, played={}, credited={}}, true
+        session, changed = {id=id, kind=match or kind, place=place, members={}, played={}, credited={}}, true
     end
     local credited = false
     for _, one in ipairs(ready) do
@@ -260,14 +260,14 @@ local function batch(s, region)
     if kind == nil then return end -- an unreadable type cannot be ruled out
     local match = kind == "pvp" and "battleground" or kind == "arena" and "arena" or nil
     useLane(match and "pvp" or "pve")
+    -- The first read outside a match closes its group, at its last write: it needs the PvP list only, and no roster.
+    if not match and s.pvp.usable(region) and endMatch(s, region) then P.Signals.emit("groupsChanged") end
     -- Each lane needs its own list: a bad PvE list never stops a match, nor a bad PvP list the home group.
     if not (match and s.pvp.usable(region) or not match and s.usable(region)) then return end
     local prefix, count = reader.groupRoster()
     if not prefix or read(InCombatLockdown) ~= false then return end
     local now, day = clock()
     if not now then return end
-    -- The first read outside a match closes its group, at its last write.
-    if not match and endMatch(s, region) then P.Signals.emit("groupsChanged") end
     if count == 0 or (prefix == "raid" and count == 1) then
         -- A roster of 0 or 1 does not end a match: members may be loading in.
         if match then return false end
@@ -353,11 +353,7 @@ local function wanted()
     local _, kind = reader.instance()
     if (kind == "pvp" or kind == "arena") and count > 0 then return true end
     if count > 0 and reader.homeGroup() == true then return true end
-    if session ~= nil or s.openGroupId(region) ~= nil or s.pvp.open(region) ~= nil then return true end
-    for _, saved in pairs(parked) do
-        if saved.session ~= nil then return true end
-    end
-    return false
+    return session ~= nil or s.openGroupId(region) ~= nil or s.pvp.open(region) ~= nil
 end
 
 -- Saves the stay setting (a choice of SavedSettings) and re-reads: a due time armed under the old value is retired.

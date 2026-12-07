@@ -10,7 +10,7 @@ local ROLES = {TANK=true, HEALER=true, DAMAGER=true}
 local KINDS = {party=true, raid=true}
 -- One list of groups in a region bucket. PvP lives in its own list so matches never push PvE groups out; alone: it is judged apart from players and groups.
 local PVE = {field="groups", kinds=KINDS, groups=60, members=80}
-local PVP = {field="pvpGroups", kinds={battleground=true, arena=true}, groups=30, members=40, alone=true}
+local PVP = {field="pvpGroups", kinds={battleground=true, arena=true}, groups=30, members=80, alone=true}
 
 local function whole(value, low)
     return type(value) == "number" and value >= low and value < math.huge and value % 1 == 0
