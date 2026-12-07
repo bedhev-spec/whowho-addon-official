@@ -292,8 +292,10 @@ local function batch(s, region)
     local named = type(iname) == "string" and iname ~= ""
     local inside = (kind == "party" or kind == "raid") and named
     local instance = inside and type(id) == "number" and {id=id, name=iname} or nil
-    -- Read now, when members are first written (after the stay), not where the party formed. A match is named after its map.
-    local place = (inside or (match and named)) and iname or reader.zone()
+    -- A match is named after its map: with no readable name nothing is compared or written (the zone text may differ). Read again.
+    if match and not named then return false, true end
+    -- Read now, when members are first written (after the stay), not where the party formed.
+    local place = (inside or match) and iname or reader.zone()
     if not place then return false, true end
     -- Each write would trim: the trim runs once, after the batch.
     s.batching = true

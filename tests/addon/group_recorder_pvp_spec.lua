@@ -202,6 +202,28 @@ do
         "the new map is a second group")
 end
 
+-- A read where the map name is unreadable changes nothing: same group, and a waiting newcomer keeps its first-seen time.
+do
+    local r=R.boot()
+    enter(r,"pvp","Warsong Gulch",489,team())
+    r.settle()
+    local id=r.pvp()[1].id
+    local t0=r.config.time
+    r.raid(team(1,6))
+    r.fire(); r.run()
+    r.config.time=t0+60
+    r.w.iname=nil
+    local n=r.countReads()
+    r.fire(); r.run()
+    check(#r.pvp()==1 and r.pvp()[1].id==id and r.pvp()[1].open==true and #r.pvp()[1].members==5,"a read with no map name leaves the group as it is")
+    check(n.reads>=1 and #r.groups()==0,"and writes no home group under the zone name")
+    r.w.iname="Warsong Gulch"
+    r.config.time=t0+125
+    r.fire(); r.run()
+    check(#r.pvp()==1 and r.pvp()[1].id==id and #r.pvp()[1].members==6 and r.pvp()[1].members[6].guid==R.guid(6),
+        "the newcomer is written at its own stay in the same group")
+end
+
 -- Without a loading screen event, the first read whose type is no longer a match ends the group at its last write.
 do
     local r=R.boot()
@@ -231,6 +253,9 @@ do
         again.settle()
         check(#again.pvp()==1 and again.pvp()[1].id==id and again.pvp()[1].open==true and #again.pvp()[1].members==5
             and again.pvp()[1].endAt>=r.config.time+60,"a "..(args[2] and "reload" or "login").." resumes the same group and refreshes its end")
+        again.raid(team(1,6))
+        again.fire(); again.run()
+        check(#again.pvp()==1 and again.pvp()[1].id==id and again.pvp()[1].open==true,"a later roster event keeps the resumed group: same id, still open")
     end
 end
 
