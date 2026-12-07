@@ -212,10 +212,11 @@ local function render(tooltip, data, revision)
     showRim(tooltip, owner, label[3], revision)
 end
 
+local report = P.Signals.reporter()
 local function annotate(tooltip, data)
     if not registered or not safeTable(tooltip) or not rawequal(tooltip, GameTooltip) or rendering then return end
     rendering = true
-    local ok = pcall(function()
+    local ok, err = pcall(function()
         local owner = rimOwner
         if owner and safeTable(data) and safeTable(owner.data) and not rawequal(owner.data, data)
             and ownsRim(tooltip, owner, rimRevision) and rimOwner == owner then return end
@@ -223,7 +224,7 @@ local function annotate(tooltip, data)
         render(tooltip, data, rimRevision)
     end)
     rendering = false
-    if not ok then clearRim() end
+    if not ok then clearRim(); report(err) end
 end
 
 function playerTooltip.install()
