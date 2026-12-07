@@ -105,11 +105,23 @@ end
 do
     local p,A,_,w,_,fire,pending,_,s=boot()
     for i=1,3 do friend(A,NAMES[i]) end
-    local reads=0
+    local reads,reporterReads,inReporter=0,0,0
     local identity=A.unitReader.playerIdentity
     A.unitReader.playerIdentity=function(token,...)
-        if token:match("^party") then reads=reads+1 end
+        if token:match("^party") then
+            reads=reads+1
+            if inReporter>0 then reporterReads=reporterReads+1 end
+        end
         return identity(token,...)
+    end
+    -- A save also looks for the typed player nearby (PlayerEvidence), which reads party units on its own:
+    -- the reporter's own reads are the ones counted once the achievement is earned.
+    local recheck=A.friendGroup.recheck
+    A.friendGroup.recheck=function(...)
+        inReporter=inReporter+1
+        local ok,err=pcall(recheck,...)
+        inReporter=inReporter-1
+        if not ok then error(err,0) end
     end
     friend(A,NAMES[4])
     check(reads==0 and not earned(p),"not grouped: a save reads no member")
@@ -118,9 +130,9 @@ do
     check(reads==0 and not earned(p),"in combat: a save reads no member")
     w.combat=false; s:event("PLAYER_REGEN_ENABLED")
     check(earned(p),"combat end credits it once")
-    reads=0
+    reads,reporterReads=0,0
     A.save(nil,"friend","Other North","n",nil)
-    check(reads==0,"already earned: a save reads no member")
+    check(reporterReads==0,"already earned: the reporter reads no member on a save")
 end
 -- A save while a name is unloaded retires the older retry, so the unlock happens once.
 do
