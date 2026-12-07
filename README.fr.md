@@ -22,7 +22,7 @@ Quand votre personnage quitte une guilde, WhoWho efface la liste noire de guilde
 
 WhoWho enregistre au plus 64 listes de guilde. Quand une nouvelle guilde a besoin de place, il efface une liste qu’aucun de vos personnages repérés ne conserve, y compris l’historique des suppressions, en commençant par celle qui a le moins d’entrées. Si toutes les listes sont conservées, WhoWho ne peut pas enregistrer de liste pour la nouvelle guilde. Au-delà de 32 listes enregistrées, les anciennes versions de WhoWho ne peuvent plus charger la liste noire de guilde.
 
-Dans la recherche de groupe, un groupe avec un joueur de votre liste noire personnelle ou de guilde, chef ou membre, reçoit une barre rouge sur son bord gauche. Un groupe avec un de vos amis reçoit des coins verts, et un groupe avec les deux reçoit les deux marques. Survolez un groupe : le tooltip de Blizzard nomme en rouge les joueurs de la liste noire avec leur premier motif, et en vert vos amis.
+Dans la recherche de groupe, un groupe avec un joueur de votre liste noire personnelle ou de guilde, chef ou membre, reçoit une barre rouge de chaque côté. Un groupe avec un de vos amis reçoit des coins verts, et un groupe avec les deux reçoit les deux marques. Survolez un groupe : le tooltip de Blizzard nomme en rouge les joueurs de la liste noire avec leur premier motif, et en vert vos amis.
 
 ### Ajout rapide
 

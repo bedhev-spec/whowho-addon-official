@@ -304,7 +304,7 @@ do
     e2.LFGBrowseSearchEntry_Update(row)
     local painted=0
     for _,child in ipairs(row.children) do if child.kind=="Texture" and child.shown then painted=painted+1 end end
-    check(painted==1,"the row highlight still paints")
+    check(painted==2,"the row highlight still paints")
 end
 
 -- Setting: off hides shown lines at once and keeps them hidden; on shows them at the next hover.

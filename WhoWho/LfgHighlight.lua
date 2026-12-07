@@ -1,4 +1,4 @@
--- Group browser highlight: a red bar on the left of listings that hold a Blacklist player and green corner brackets on those that
+-- Group browser highlight: a red bar on each side of listings that hold a Blacklist player and green corner brackets on those that
 -- hold a Friend (leader or member), and the lines naming them in Blizzard's hover tooltip. Post-hooks Blizzard's row update and tooltip; our textures sit on the row and no Lua field is set on a Blizzard frame.
 local P = WhowhoPreview
 local A = P.manual
@@ -42,8 +42,8 @@ local function matches(id, lookups)
     return P.LfgMatch.find(listing.names, lookups or H.lookups(A.region))
 end
 
--- The Blacklist bar: BAR wide on the left edge of the row's visible bar, BAR_INSET short of its top and bottom. The inset clears
--- the top-left and bottom-left bracket arms (their inset EDGE plus ARM), so a row with both marks shows both.
+-- The Blacklist bars: BAR wide on the left and right edges of the row's visible bar, BAR_INSET short of its top and bottom. The inset
+-- clears the bracket arms on that side (their inset EDGE plus ARM), so a row with both marks shows both.
 local BAR, BAR_INSET = 4, 12
 -- Corner brackets: the corner point and its inset from the bar's corner.
 local CORNERS = {{"TOPLEFT", EDGE, -EDGE}, {"TOPRIGHT", -EDGE, -EDGE}, {"BOTTOMLEFT", EDGE, EDGE}, {"BOTTOMRIGHT", -EDGE, EDGE}}
@@ -64,10 +64,12 @@ end
 
 local function buildBar(row)
     local anchor = anchorOf(row)
-    local bar = texture(row, C.lfgBlacklist)
-    bar:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, -BAR_INSET)
-    bar:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMLEFT", BAR, BAR_INSET)
-    return {bar}
+    local left, right = texture(row, C.lfgBlacklist), texture(row, C.lfgBlacklist)
+    left:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, -BAR_INSET)
+    left:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMLEFT", BAR, BAR_INSET)
+    right:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", 0, -BAR_INSET)
+    right:SetPoint("BOTTOMLEFT", anchor, "BOTTOMRIGHT", -BAR, BAR_INSET)
+    return {left, right}
 end
 
 -- Eight arms, two per corner: ARM long and EDGE thick.
