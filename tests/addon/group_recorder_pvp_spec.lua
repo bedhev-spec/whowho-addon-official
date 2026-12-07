@@ -224,6 +224,25 @@ do
         "the newcomer is written at its own stay in the same group")
 end
 
+-- An unreadable map name is read again by the timer alone: once it is readable the waiting newcomer is written, with no new event.
+do
+    local r=R.boot()
+    enter(r,"pvp","Warsong Gulch",489,team())
+    r.settle()
+    local id=r.pvp()[1].id
+    local t0=r.config.time
+    r.raid(team(1,6))
+    r.fire(); r.run()
+    r.config.time=t0+130
+    r.w.iname=nil
+    r.fire(); r.run()
+    check(#r.pvp()[1].members==5 and r.pending()>0,"fixture: the name is hidden, nothing is written and a retry waits")
+    r.w.iname="Warsong Gulch"
+    r.run()
+    check(#r.pvp()==1 and r.pvp()[1].id==id and #r.pvp()[1].members==6 and r.pvp()[1].members[6].guid==R.guid(6),
+        "the retry alone writes the newcomer into the same group")
+end
+
 -- Without a loading screen event, the first read whose type is no longer a match ends the group at its last write.
 do
     local r=R.boot()
