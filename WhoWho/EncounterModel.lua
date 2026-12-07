@@ -23,17 +23,25 @@ local function zoneName(row)
     return ((row.zone or L("Unknown")):gsub("|","||"))
 end
 
+local hour,day=3600,86400
 -- "5 min ago" against the server clock; the full date when the clock is missing.
 local function relativeTime(at,now)
     if type(at)~="number" then return L("Time unavailable") end
     if type(now)~="number" then return dateText(at) end
     local age=now-at
     if age<60 then return L("Just now") end
-    if age<3600 then return L("%d min ago",math.floor(age/60)) end
-    if age<86400 then return L("%d h ago",math.floor(age/3600)) end
-    return L("%d d ago",math.floor(age/86400))
+    if age<hour then return L("%d min ago",math.floor(age/60)) end
+    if age<day then return L("%d h ago",math.floor(age/hour)) end
+    return L("%d d ago",math.floor(age/day))
 end
 M.relativeTime=relativeTime
+
+-- The tab (1 Last hour, 2 Recent, 3 Earlier) of something that ended at `at`; without a clock, the Ended tab.
+function M.tabAt(now,at)
+    if not now then return 3 end
+    local age=now-at
+    return age<hour and 1 or age<day and 2 or 3
+end
 
 local classNames={WARRIOR="Warrior",PALADIN="Paladin",HUNTER="Hunter",ROGUE="Rogue",PRIEST="Priest",
     SHAMAN="Shaman",MAGE="Mage",WARLOCK="Warlock",DRUID="Druid"}

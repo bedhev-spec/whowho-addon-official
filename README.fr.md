@@ -56,6 +56,8 @@ Les captures montrent l’interface en anglais, avec des noms fictifs.
 
 ![Historique des rencontres avec les heures, les zones, les compteurs et les factions, et les trois dernières rencontres d’un joueur](.github/readme/encounters.png)
 
+Passez sur **Groupe JcE** pour voir les joueurs avec qui vous groupez. Par défaut, WhoWho enregistre un joueur après 5 minutes dans votre groupe, ce qui évite de garder une trace d’un changement de couche ou d’un groupe formé pour un seul monstre. Dans **Paramètres → Général → Groupes**, **Enregistrer un joueur après** permet de choisir 2, 5 ou 10 minutes. Passez sur **Groupe JcJ** pour voir votre équipe en champ de bataille et en arène : un groupe par partie, enregistré après la même durée et conservé 30 jours dans sa propre liste.
+
 ### Succès
 
 ![Page Succès avec les succès obtenus et à obtenir, par groupe](.github/readme/achievements.png)

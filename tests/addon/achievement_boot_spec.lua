@@ -183,10 +183,10 @@ do
     check(ids(earned(ev))=="whowho.new-chapter,whowho.thanks","Thanks without a roster, for a veteran")
 end
 
--- The achievement table is a SavedVariable, after the four existing ones.
+-- The achievement table is a SavedVariable, after the four existing ones; the group table follows.
 do
     local line=os.getenv("WHOWHO_PREVIEW_TOC"):match("## SavedVariables:[^%c]*")
-    check(line=="## SavedVariables: WhowhoPreviewDB, WhowhoAddressBookDB, WhowhoEncounterDB, WhowhoGuildBlacklistDB, WhowhoAchievementDB","TOC lists WhowhoAchievementDB last, got "..tostring(line))
+    check(line=="## SavedVariables: WhowhoPreviewDB, WhowhoAddressBookDB, WhowhoEncounterDB, WhowhoGuildBlacklistDB, WhowhoAchievementDB, WhowhoGroupDB","TOC lists WhowhoGroupDB last, got "..tostring(line))
 end
 
 -- Facts carry the session region and the clock: the engine reads both through the injected readers.

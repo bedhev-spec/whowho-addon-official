@@ -56,6 +56,8 @@ The screenshots show the English interface, with made-up names.
 
 ![Encounter history with last-seen times, zones, counts, and factions, and a player's last three encounters](.github/readme/encounters.png)
 
+Switch to **PvE group** to see the players you group with. WhoWho records a player after 5 minutes in your group by default, so a layer change or a group formed for a single monster leaves no trace. Under **Settings → General → Groups**, **Record a player after** lets you choose 2, 5 or 10 minutes. Switch to **PvP group** to see your team in battlegrounds and arenas: one group per match, recorded after the same stay and kept in its own list for 30 days.
+
 ### Achievements
 
 ![Achievements page with earned and locked achievements by group](.github/readme/achievements.png)
