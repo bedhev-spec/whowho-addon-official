@@ -32,6 +32,12 @@ function P.CreateViewSwitch(parent,pick,items,pad)
         end,"action")
         button:SetWidth(math.ceil(button.label:GetUnboundedStringWidth())+(pad or 28))
         button:SetPoint("TOPLEFT",x,-2)
+        if x>2 then
+            -- A divider in the 1 px gap before this button.
+            local divider=switch:CreateTexture(nil,"BORDER")
+            divider:SetSize(1,LM.switchHeight-4); divider:SetPoint("TOPLEFT",x-1,-2)
+            P.SetPaletteFill(divider,C.controlBorder)
+        end
         P.BindPalette(button,P.UpdateButton)
         x=x+button:GetWidth()+1
         buttons[view]=button

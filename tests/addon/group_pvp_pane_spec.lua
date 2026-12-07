@@ -443,6 +443,20 @@ do
     local wide=c.p.CreateViewSwitch(parent,function() end,items)
     local tight=c.p.CreateViewSwitch(parent,function() end,items,20)
     check(wide:GetWidth()-tight:GetWidth()==16,"the default pad is 28: two buttons are 16 px wider than at 20")
+    -- A divider sits in the 1 px gap between adjacent buttons: 3 items, 2 dividers.
+    local three=c.p.CreateViewSwitch(parent,function() end,{{"a","Alpha"},{"b","Beta"},{"c","Gamma"}})
+    local btn,dividers={},{}
+    for _,child in ipairs(three.children) do
+        if child.kind=="Button" then btn[#btn+1]=child
+        elseif child.kind=="Texture" and child:GetWidth()==1 then dividers[#dividers+1]=child end
+    end
+    check(#btn==3 and #dividers==2,"a 3-item switch has 2 dividers, got "..#dividers)
+    for i,d in ipairs(dividers) do
+        local _,dx,dy=d:GetPoint()
+        local _,bx=btn[i+1]:GetPoint()
+        local _,px=btn[i]:GetPoint()
+        check(dx==bx-1 and dx==px+btn[i]:GetWidth() and dy==-2 and d:GetHeight()==btn[i]:GetHeight(),"divider "..i.." fills the gap between buttons "..i.." and "..(i+1))
+    end
 end
 
 -- The 472 px minimum window in French: the three-item switch fits the list and the title is hidden, not truncated.
