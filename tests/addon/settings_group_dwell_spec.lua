@@ -56,7 +56,7 @@ do
     local p,_,S=boot()
     local all=texts(S.settings)
     check(all["Groups"] and all["Record a player after"],"the Groups band and the label are shown")
-    check(all["They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster."],"the help line is shown")
+    check(all["They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster. The same stay applies to your team in battlegrounds and arenas."],"the help line is shown")
     local switch=S.groupDwell
     local b=buttons(switch)
     check(b["2 min"] and b["5 min"] and b["10 min"] and chosen(p,switch)=="5 min","three choices, 5 min painted on a fresh save")
@@ -89,8 +89,8 @@ for _,case in ipairs({{"English",nil,"Record a player after"},{"French","frFR","
     local row,switch=S.groupDwell:GetParent(),S.groupDwell
     local all=texts(S.settings)
     local heading=all[case[3]]
-    local help=all[case[2] and "Il doit rester ce temps dans le groupe. Évite d’enregistrer un changement de couche ou un groupe formé pour un seul monstre."
-        or "They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster."]
+    local help=all[case[2] and "Il doit rester ce temps dans le groupe. Évite d’enregistrer un changement de couche ou un groupe formé pour un seul monstre. Même durée pour votre équipe en champ de bataille et en arène."
+        or "They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster. The same stay applies to your team in battlegrounds and arenas."]
     check(heading and help and row:IsVisible(),case[1]..": the row is shown at 496")
     check(row:GetWidth()<400,case[1]..": fixture, a compact Settings pane")
     check(heading:GetWidth()>=180 and help:GetWidth()>=180,case[1]..": the text column is at least 180 wide, got "..heading:GetWidth())
@@ -155,7 +155,7 @@ do
     local p,_,S=boot({language="frFR"},"frFR")
     local all=texts(S.settings)
     check(all["Groupes"] and all["Enregistrer un joueur après"],"French band and label")
-    check(all["Il doit rester ce temps dans le groupe. Évite d’enregistrer un changement de couche ou un groupe formé pour un seul monstre."],"French help line")
+    check(all["Il doit rester ce temps dans le groupe. Évite d’enregistrer un changement de couche ou un groupe formé pour un seul monstre. Même durée pour votre équipe en champ de bataille et en arène."],"French help line")
     local b=buttons(S.groupDwell)
     check(b["2 min"] and b["5 min"] and b["10 min"] and chosen(p,S.groupDwell)=="5 min","French choices, 5 min painted")
     check(not all["Groups"] and not all["Record a player after"],"no English text left on the row")
