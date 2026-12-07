@@ -311,5 +311,41 @@ do
     check(names()=="Bravo Stone,Charlie Stone,Delta Stone,Echo Stone","a later delete works after the table throw")
 end
 
+-- Deleting another row keeps the selection and its detail; deleting the selected row clears it.
+local function confirmDelete(row) row.deleteButton:Click(); S.deleteConfirm:Click() end
+do
+    fill()
+    p.db.skipDeleteConfirmation=false
+    local keep=S.rows[3].record
+    S.Select(keep); S.compactDetail=true
+    confirmDelete(S.rows[1])
+    check(names()=="Bravo Stone,Charlie Stone,Delta Stone,Echo Stone","fixture: Alpha deleted")
+    check(S.selectedId==keep.id and S.selected and S.selected.fullName=="Charlie Stone","deleting another row keeps the selection")
+    check(S.compactDetail==true,"deleting another row keeps the compact detail")
+    for _,row in ipairs(S.rows) do
+        if row.record and row.record.id==keep.id then confirmDelete(row); break end
+    end
+    check(names()=="Bravo Stone,Delta Stone,Echo Stone" and S.selected==nil and S.selectedId==nil,"deleting the selected row clears it")
+    check(S.compactDetail==false,"deleting the selected row leaves the compact detail")
+end
+
+-- With a revealed record outside the results: another delete keeps the reveal; deleting the revealed one clears the notice.
+do
+    fill()
+    p.db.skipDeleteConfirmation=false
+    S.searchBox:SetText("Alpha")
+    local rec=assert(p.manual.save(nil,"friend","Zulu Stone",""))
+    S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(rec)
+    check(S.savedOutside and S.savedNotice:IsShown() and S.returnResults:IsShown(),"fixture: reveal active")
+    confirmDelete(S.rows[1])
+    check(not names():find("Alpha") and S.selectedId==rec.id and S.savedOutside and S.savedNotice:IsShown() and S.returnResults:IsShown(),"deleting another row keeps the reveal and its detail")
+    -- No row lists a revealed record, so the dialog target is set directly.
+    S.deleteDialog:Show(); p.SetEnabled(S.deleteConfirm,true)
+    S.deleteTarget={id=rec.id,region=rec.region,fullName=rec.fullName,guid=rec.guid,membership=rec.membership}
+    S.deleteConfirm:Click()
+    check(not names():find("Zulu") and S.selected==nil and not S.savedOutside and not S.revealSaved and not S.savedNotice:IsShown() and not S.returnResults:IsShown(),"deleting the revealed row clears the notice and the pane")
+    S.searchBox:SetText("")
+end
+
 check(s.forbiddenCalls==0,"no forbidden native call")
 print(("RESULT roster-delete %d passed; simulated, no client capability established"):format(count))

@@ -69,6 +69,15 @@ function Signals.report(err)
     pcall(handler,err)
 end
 
+-- Report function for a site that must swallow its error: same back-off as a guard, so a persistent fault is not reported per call.
+function Signals.reporter()
+    local raise=Signals.guard(function(err) error(err,0) end)
+    return function(err)
+        local ok,e=pcall(raise,err)
+        if not ok then Signals.report(e) end
+    end
+end
+
 -- A handler added during an emit waits for the next one; a nested emit runs fully before the outer continues.
 -- A failing handler is reported and does not stop the emitter or the other handlers.
 function Signals.emit(name,...)
