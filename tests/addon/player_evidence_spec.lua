@@ -303,4 +303,20 @@ do
     classFile = secret
     assert(A.unitReader.classForID(8) == nil, "hidden class token is ignored")
 end
+do -- a throw inside the chat read reaches the error handler; the busy flag is released and the next message still works
+    local reports, real = {}, A.publishPlayerEvidence
+    local defaultHandler = sim.errorHandler
+    sim.errorHandler = function(err) reports[#reports+1] = err end
+    A.publishPlayerEvidence = function() error("publish down", 0) end
+    environment.time = environment.time + 1
+    chat("CHAT_MSG_GUILD", other, otherGuid)
+    assert(#reports == 1 and reports[1] == "publish down", "the swallowed chat error is reported")
+    for _ = 1, 50 do chat("CHAT_MSG_GUILD", other, otherGuid) end
+    assert(#reports < 10, "a persistent chat throw backs off")
+    A.publishPlayerEvidence = real
+    sim.errorHandler = defaultHandler
+    local count = #published
+    chat("CHAT_MSG_GUILD", name, guid)
+    assert(#published == count + 1, "the follow-up message still publishes")
+end
 print("RESULT shared player evidence and passive chat passed in simulation")

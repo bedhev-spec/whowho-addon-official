@@ -213,7 +213,13 @@ G.bannerLookup = bannerLookup
 name, guid = "Alden Vale", "g2"
 local addLine = tooltip.AddLine
 tooltip.AddLine = function() error("unavailable") end
+local reported, defaultHandler = {}, s.errorHandler
+s.errorHandler = function(err) reported[#reported+1] = err end
 assert(not show({guid=guid}))
+assert(#reported == 1 and tostring(reported[1]):find("unavailable"), "a throwing annotation reaches the error handler")
+for _ = 1, 50 do show({guid=guid}) end
+assert(#reported >= 2 and #reported < 10, "a persistent throw backs off")
+s.errorHandler = defaultHandler
 tooltip.AddLine = addLine
 expect("Blacklisted · Ninja looting", p.colors.deleteGlyph, "Griefing · +1")
 do -- unit frame hover: tooltip built for "target" while "mouseover" is absent or stale

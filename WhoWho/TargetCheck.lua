@@ -501,6 +501,7 @@ function check.check(record)
     if check.busy then return "Target check already in progress." end
     check.busy = true
     local ok, message, fallback, direct = pcall(sample, record)
+    local crash = not ok and message or nil
     local remoteEligible = false
     local warning = not fallback and not direct
     if ok and fallback then
@@ -517,7 +518,7 @@ function check.check(record)
             local result
             if source == guild then ok, result = pcall(source, record, false, stronger)
             else ok, result = pcall(source, record, stronger) end
-            if not ok then break end
+            if not ok then crash = result; break end
             if source == group and not (result and result.kind == "absent") then groupUnclear = true end
             if source == group and result and result.kind == "absent" and A.relogRefresh then pcall(A.relogRefresh.groupLeft, record.id) end
             if result and source ~= group and (result.kind == "absent" or result.kind == "guild-absent") then absent = true end
@@ -563,11 +564,14 @@ function check.check(record)
             A.refresh()
         end
     end
+    if not ok and crash then WhowhoPreview.Signals.report(crash) end
     return message, remoteEligible
 end
 
 -- Each event owns one synchronous attempt; nested events invalidate its read.
 local generation, hoverGeneration, attempts, repeats, lastClock = 0, 0, {}, {}, nil
+-- Target and hover work must keep running after a throw, so the error is reported (backed off), not raised.
+local report = WhowhoPreview.Signals.reporter()
 function check.forget(id)
     check.observations[id], check.cached[id], check.roster[id] = nil, nil, nil
     check.latest[id], check.attempts[id], repeats[id] = nil, nil, nil
@@ -672,6 +676,7 @@ function check.onTargetChanged()
         return automatic("target", valid)
     end)
     check.busy = false
+    if not ok then report(published) end
     return ok and published == true
 end
 function check.cancelMouseover()
@@ -711,6 +716,7 @@ function check.onMouseoverChanged(onPublished)
             return automatic("mouseover", valid)
         end)
         check.busy = false
+        if not success then report(published) end
         if success and published and type(onPublished) == "function" then pcall(onPublished) end
     end
     local created, timer = pcall(member(C_Timer, "NewTimer"), 0.25, callback)
