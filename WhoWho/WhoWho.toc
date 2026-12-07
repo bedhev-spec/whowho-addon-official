@@ -3,7 +3,7 @@
 ## Version: 0.0.0-dev
 ## Notes: Local address book, Blacklist alerts and world tooltip labels.
 ## IconTexture: Interface\AddOns\WhoWho\Media\MascotMain
-## SavedVariables: WhowhoPreviewDB, WhowhoAddressBookDB, WhowhoEncounterDB, WhowhoGuildBlacklistDB, WhowhoAchievementDB
+## SavedVariables: WhowhoPreviewDB, WhowhoAddressBookDB, WhowhoEncounterDB, WhowhoGuildBlacklistDB, WhowhoAchievementDB, WhowhoGroupDB
 Theme.lua
 Typography.lua
 Buttons.lua
@@ -25,6 +25,7 @@ CharacterName.lua
 AchievementCatalog.lua
 AchievementRules.lua
 AchievementStore.lua
+GroupStore.lua
 Achievements.lua
 AchievementBannerFx.lua
 AchievementBanner.lua

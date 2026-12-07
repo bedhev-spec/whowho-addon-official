@@ -288,6 +288,13 @@ function AddressBook.open(input)
         if guid and effectiveGuid and guid ~= effectiveGuid then return nil, "conflict" end
         return clone(match)
     end
+    -- Record whose guid (own or lastKnown) matches in the region; same index and copy as find.
+    function store.findByGuid(scope, guid)
+        if not region(scope) or not text(guid) then return nil, "invalid_identity" end
+        local match = byGuid[scope] and byGuid[scope][guid]
+        if not match then return nil, "not_found" end
+        return clone(match)
+    end
     function store.add(inputRecord, at)
         local record, valid = clone(inputRecord)
         if not timestamp(at) or not valid or type(record) ~= "table" or not member(record.membership)
