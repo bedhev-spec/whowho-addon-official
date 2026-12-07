@@ -614,6 +614,7 @@ function S.Create()
 end
 function S.Open()
     S.Create()
+    P.SetScale(P.db.scale) -- re-clamp and relayout when the viewport changed while closed
     local reopening=not S.window:IsShown()
     S.window:Show(); S.window:Raise()
     refreshAgedRecords()
