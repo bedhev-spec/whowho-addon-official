@@ -25,7 +25,7 @@ function G.membersOf(group)
     return list
 end
 
--- The three tab lists of lines: a band per group, then its members unless folded. A match unfolds its group; a name match marks the member (found).
+-- The three tab lists of lines: a band per group, then its members unless folded (raids and battlegrounds start folded). A match unfolds its group; a name match marks the member (found).
 -- shortcut: a group wider than one page continues on the next page without its band; no sticky band yet.
 function G.build(groups,now,query,folded)
     local lists={{},{},{}}
@@ -47,7 +47,7 @@ function G.build(groups,now,query,folded)
         if hit and #members>0 then
             local list=lists[M.tabAt(now,G.endOf(group,now))]
             local shut=folded[group.id]
-            if shut==nil then shut=group.kind=="raid" end
+            if shut==nil then shut=group.kind=="raid" or group.kind=="battleground" end
             local open=query~="" or not shut
             list[#list+1]={key="g"..group.id,group=group,count=#members,open=open}
             if open then

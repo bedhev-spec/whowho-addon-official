@@ -1,4 +1,4 @@
--- Group pane: the Group view of the Encounters page. It reads GroupStore and the address book; Clear list is its one write.
+-- Group pane: the PvE and PvP group views of the Encounters page (one pane each). They read GroupStore and the address book; Clear list is their one write.
 local P=WhowhoPreview
 local L=P.L
 local A=P.manual
@@ -16,21 +16,21 @@ local searchTop,tabTop=80,118
 local slotHeight,indent,edgePad,actionSize,actionGap,chipWidth=44,30,12,28,8,84
 local pagerHeight,footerGap=P.PagerHeight,8
 
--- The Blacklist / Group switch in the Encounters title band; pick(view) is the shell's. Paint(view) marks the current one.
--- Settings reuses it with its own items ({key,caption} pairs; the first is painted until Paint is called).
-function P.CreateViewSwitch(parent,pick,items)
+-- The Blacklist / PvE group / PvP group switch in the Encounters title band; pick(view) is the shell's. Paint(view) marks the current one.
+-- Settings reuses it with its own items ({key,caption} pairs; the first is painted until Paint is called). pad: room around a caption.
+function P.CreateViewSwitch(parent,pick,items,pad)
     local switch=CreateFrame("Frame",nil,parent)
     -- The flat skin's rounded 1 px ring; buttons sit 2 px inside so they never cover it.
     P.SetPaletteTint(P.Material(switch,"FlatFill",{5,5,5,5}),C.noteInset)
     P.SetPaletteTint(P.Material(switch,"FlatEdge",{5,5,5,5},"BORDER"),C.controlBorder)
     local buttons,x={},2
-    items=items or {{"blacklist","Blacklist"},{"group","Group"}}
+    items=items or {{"blacklist","Blacklist"},{"group","PvE group"},{"pvp","PvP group"}}
     for _,item in ipairs(items) do
         local view=item[1]
         local button=P.Button(switch,L(item[2]),1,LM.switchHeight-4,function(self)
             if self:IsVisible() then pick(view) end
         end,"action")
-        button:SetWidth(math.ceil(button.label:GetUnboundedStringWidth())+28)
+        button:SetWidth(math.ceil(button.label:GetUnboundedStringWidth())+(pad or 28))
         button:SetPoint("TOPLEFT",x,-2)
         P.BindPalette(button,P.UpdateButton)
         x=x+button:GetWidth()+1
@@ -61,7 +61,8 @@ local function playedNames(group)
     return names
 end
 
-local function kindName(group) return L(group.kind=="raid" and "Raid" or "Party") end
+local KIND_NAMES={raid="Raid",battleground="Battleground",arena="Arena"}
+local function kindName(group) return L(KIND_NAMES[group.kind] or "Party") end
 local function playersText(n) return L(P.Plural(n,"%d player","%d players"),n) end
 
 -- "friend" or "blacklist" when the player is saved (by name and GUID), else nil. A second true: the book holds
@@ -74,8 +75,9 @@ local function savedAs(member)
     return (membership=="friend" or membership=="blacklist") and membership or nil,issue=="conflict"
 end
 
--- Builds the Group view: tabs, search, paged bands and members, detail and Clear list.
-function P.CreateGroupPane(parent,blocked)
+-- Builds a group view: tabs, search, paged bands and members, detail and Clear list. mode "pvp" reads the store's PvP list.
+function P.CreateGroupPane(parent,blocked,mode)
+    local pvp=mode=="pvp"
     local pane=CreateFrame("Frame",nil,parent)
     P.Paint(pane,C.panel)
     pane.header=P.PageHeader(pane,66)
@@ -169,7 +171,7 @@ function P.CreateGroupPane(parent,blocked)
 
     clear=P.Button(pane,L("Clear list"),120,30,function(self)
         if not self:IsVisible() or blocked() or not self:IsEnabled() then return end
-        P.GroupClear.Open(parent)
+        P.GroupClear.Open(parent,mode)
     end)
     P.RoundButton(clear); P.FitButton(clear,0)
 
@@ -244,7 +246,7 @@ function P.CreateGroupPane(parent,blocked)
 
     local function bindBand(slot,entry)
         local group=entry.group
-        local names=playedNames(group)
+        local names=pvp and {} or playedNames(group)
         local place=text(group.place) or L("Unknown")
         local caption=kindName(group).." · "..(#names>0 and table.concat(names,", ") or place)
         if #names>0 then caption=caption.." · "..L("Grouped in %s",place) end
@@ -258,7 +260,7 @@ function P.CreateGroupPane(parent,blocked)
         local class=type(member.class)=="string" and member.class or nil
         slot.name:SetText(P.DisplayText(member.name))
         slot.name:SetTextColor(P.NameColor(nil,true,class))
-        local joined=text(member.joinedIn)
+        local joined=not pvp and text(member.joinedIn) or nil
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
         slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
@@ -310,9 +312,9 @@ function P.CreateGroupPane(parent,blocked)
         local faction=text(row.faction)
         if faction then parts[#parts+1]=L(faction) end
         local lines={
-            L("Grouped in: %s · %s",text(member.joinedIn) or text(group.place) or L("Unknown"),relativeTime(endOf(group,lastNow),lastNow)),
+            L("Grouped in: %s · %s",not pvp and text(member.joinedIn) or text(group.place) or L("Unknown"),relativeTime(endOf(group,lastNow),lastNow)),
         }
-        local names=playedNames(group)
+        local names=pvp and {} or playedNames(group)
         for i=#names,1,-1 do lines[#lines+1]=L("Played in: %s",names[i]) end
         local saved,conflict=savedAs(member)
         return {key=line.key,name=P.DisplayText(member.name),color={P.NameColor(nil,true,class)},
@@ -336,7 +338,8 @@ function P.CreateGroupPane(parent,blocked)
             P.UpdateButton(button)
         end
         pager:SetPage(tab.page,pages)
-        local emptyText=query~="" and "No matching players." or "Players you group with appear here."
+        local emptyText=query~="" and "No matching players." or pvp and "Your team in battlegrounds and arenas appears here."
+            or "Players you group with appear here."
         empty:SetText(L(emptyText))
         empty:SetShown(#tab.entries==0)
         detail:SetPrompt(#tab.entries==0 and emptyText or "Select a player to see details")
@@ -348,7 +351,8 @@ function P.CreateGroupPane(parent,blocked)
     function pane:Refresh(revealKey)
         local s,region=P.GroupStore.active,A.region
         local now=A.encounterLedger.now()
-        local groups=s and region and s.usable(region) and s.groups(region) or {}
+        local api=s and (pvp and s.pvp or s)
+        local groups=api and region and api.usable(region) and api.groups(region) or {}
         local fresh=lastRegion~=region
         if fresh then
             lastRegion,folded,selectedKey=region,{},nil
