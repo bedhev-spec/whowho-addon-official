@@ -184,8 +184,9 @@ local function finish(work, message, accept, validNoMatch)
     if work.filter then pcall(work.remove, "CHAT_MSG_SYSTEM", work.filter) end
     if work.cancel then pcall(work.cancel, work.timer) end
     if work.blacklist then
-        if ownsSubject(work) then finishBlacklist(work, message, accept) end
+        local ok, err = pcall(function() if ownsSubject(work) then finishBlacklist(work, message, accept) end end)
         if blacklistWork == work then blacklistWork = nil end
+        if not ok then error(err, 0) end
         return
     end
     if not ownsSubject(work) then settled(work.id); return end
@@ -306,7 +307,7 @@ local function exactQuery(name)
     return name
 end
 
-local function request(work)
+local function sendRequest(work)
     local subject = work.subject
     if work.blacklist then
         local issue = blacklistIssue(work)
@@ -427,6 +428,15 @@ local function request(work)
     return work.attempt.message, work.attempt.warning
 end
 
+-- A throw inside must not leave the request pending: its chat filter, timer and wait would block every later Who.
+-- A Who already sent stays pending and settles on its own. The error is raised again for the caller to report.
+local function request(work)
+    local ok, first, second = pcall(sendRequest, work)
+    if ok then return first, second end
+    if pending == work and not work.confirmed then pcall(finish, work, "Who check unavailable.") end
+    error(first, 0)
+end
+
 function lookup.request(subject)
     if subject.membership ~= "friend" then return end
     local attempt = A.targetCheck.attempts[subject.id]
@@ -446,18 +456,21 @@ function lookup.requestBlacklist(subject, notify, localOnly)
     local function owns()
         return blacklistWork == work and blacklistEligible(work)
     end
-    local message = blacklistIssue(work)
-    if not message then
+    local ok, message = pcall(function()
+        local issue = blacklistIssue(work)
+        if issue then return issue end
         local current = A.tryBlacklistMetadata(subject, owns)
         if current and work.subject and work.revision == contextRevision then
             work.subject = current
-            if current.blacklistSavedClass then message = "Class found locally."
-            elseif localOnly then message = "Who check unavailable."
-            else message = request(work) end
-        else message = blacklistIssue(work) or identityMessage
+            if current.blacklistSavedClass then return "Class found locally." end
+            if localOnly then return "Who check unavailable." end
+            return request(work)
         end
-    end
+        return blacklistIssue(work) or identityMessage
+    end)
+    -- Released on every exit, a throw included; a Who that was sent stays pending.
     if blacklistWork == work and pending ~= work then blacklistWork = nil end
+    if not ok then error(message, 0) end
     return message
 end
 
