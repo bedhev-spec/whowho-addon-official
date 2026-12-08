@@ -58,11 +58,8 @@ end
 local function text(value) return type(value)=="string" and value~="" and P.DisplayText(value) or nil end
 local function word(value) return type(value)=="string" and value~="" and value or nil end
 
--- The current facts of a member, one reading for the row, the detail and Add: the PvE player row of the same GUID and region when
--- it has one, else the group entry. A match is shown from its entry alone, whatever PvE row the GUID has; row is that PvE row
--- anyway, for what Add takes from it (faction, role, sighting time). who is the identity Add saves and the saved check uses:
--- the row's name when it is complete and, in a match, seen after the match ended (an older row may hold an older name).
--- rows memoizes the row per GUID for one refresh (a read copies the row); nil reads every time.
+-- Current facts of a member: the PvE player row, else the entry (a match shows its entry only; row still feeds Add).
+-- who is the identity Add saves and savedAs checks: the row's full name, in a match only when seen after it. rows memoizes reads.
 local function factsOf(member,pvp,rows,group)
     local s,region=P.GroupStore.active,A.region
     local row=rows and rows[member.guid]
