@@ -427,7 +427,7 @@ function P.EditorDialog.Create(parent, options)
             end
             local saved, issue, statusCheck=options.save(original,section,name,note,role,reasons,moving,saveEvidence,ownsSave)
             -- A saved entry is looked up while it is still current, even if the form was closed or changed meanwhile.
-            if saved and not ownsSave() then options.startLookup(saved,statusCheck); return end
+            if saved and not ownsSave() then options.startLookup(saved,statusCheck,not controls.form:IsShown()); return end
             if not saved then
                 if not ownsSave() then return end
                 controls.formError:SetText(L(issue)); return
