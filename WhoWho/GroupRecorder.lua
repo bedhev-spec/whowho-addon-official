@@ -259,6 +259,7 @@ local function batch(s, region)
     if kind == nil then return end -- an unreadable type cannot be ruled out
     local match = kind == "pvp" and "battleground" or kind == "arena" and "arena" or nil
     useLane(match and "pvp" or "pve")
+    if match then raidSince = nil end -- the home raid stretch does not survive a match
     -- The first read outside a match closes its group, at its last write: it needs the PvP list only, and no roster.
     if not match and s.pvp.usable(region) and endMatch(s, region) then P.Signals.emit("groupsChanged") end
     -- Each lane needs its own list: a bad PvE list never stops a match, nor a bad PvP list the home group.

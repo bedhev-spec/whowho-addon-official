@@ -148,4 +148,62 @@ do
     check(#r.pvp()==1 and r.groups()[1].kind=="party","the match's raid reads do not turn the home party into a raid")
 end
 
+-- A home raid stretch does not survive a battleground: a raid that re-forms after the match counts from its first read.
+do
+    local r=formed()
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,15)
+    r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=false,true,"pvp","Warsong Gulch",489
+    r.raid({R.member(3),R.member(4),R.member(5),R.member(6)}); r.fire(); r.run(); wait(r,125); r.fire(); r.run(); wait(r,5)
+    r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=true,false,"none","Eastern Kingdoms",0
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
+    check(r.groups()[1].kind=="party","the raid that re-forms after the match is not yet a raid")
+    wait(r,100)
+    check(r.groups()[1].kind=="party","not at 100 s")
+    wait(r,25)
+    check(r.groups()[1].kind=="raid","a raid 120 s after its first read in the home group")
+end
+
+-- /reload mid-stretch: the stretch starts again at the first read after it; a saved raid stays a raid.
+do
+    local first=formed()
+    first.raid({R.member(1),R.member(2)}); first.fire(); wait(first,2); wait(first,60)
+    first.s:event("PLAYER_LEAVING_WORLD")
+    local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
+    r.config.time=first.config.time+20
+    r.raid({R.member(1),R.member(2)})
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
+    wait(r,100)
+    check(r.groups()[1].kind=="party","the old 60 s do not count after a reload")
+    wait(r,25)
+    check(r.groups()[1].kind=="raid","120 s after the first read after the reload")
+end
+
+-- A raid read under 120 s still holds a newcomer back for a name that is loading, as a party does.
+do
+    local r=formed()
+    r.party({R.member(1)}); r.fire(); wait(r,2); wait(r,60)
+    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2)
+    local arrived=r.config.time
+    local id=r.groups()[1].id
+    wait(r,98)
+    r.raid({R.member(1),R.member(3),R.member(4,{name="Unknown"})}); r.fire()
+    r.advance(arrived+121)
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and #g[1].members==2 and r.row(G3)==nil,"the newcomer is held while the raid read is under 120 s")
+end
+
+-- A pre-conversion party member who matures in the first 120 s after the conversion, with a recorded member gone, is a party swap.
+do
+    local r=formed()
+    local id=r.groups()[1].id
+    r.party({R.member(1),R.member(3)}); r.fire(); r.run()
+    wait(r,60)
+    r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,2)
+    wait(r,60)
+    local g=r.groups()
+    check(#g==2 and g[1].id~=id and g[1].kind=="party" and g[2].id==id and g[2].open==nil,"the swap is a party swap")
+    wait(r,65)
+    check(r.groups()[1].kind=="raid","the new group is a raid 120 s after the conversion")
+end
+
 print(string.format("RESULT group-recorder-raid %d passed 0 failed",count))
