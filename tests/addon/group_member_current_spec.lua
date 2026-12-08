@@ -278,6 +278,27 @@ do
     check(reads<=3,"also with a selection and its detail: "..reads)
     c.store.player=real
 end
+do
+    local c=W.world()
+    for g=1,3 do
+        local pid=assert(c.store.pvp.begin(3,{kind="battleground",place="Gulch"..g},c.now-g*60))
+        for n,name in ipairs({"Ari North","Bea North","Cia North"}) do assert(c.store.pvp.member(3,pid,{guid=W.guid(n),name=name,class="MAGE"},c.now-g*60)) end
+        assert(c.store.pvp["end"](3,pid,c.now-g*60))
+    end
+    open(c,"pvp")
+    local box=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    local reads=0
+    local real=c.store.player
+    c.store.player=function(...) reads=reads+1; return real(...) end
+    box:SetText("zzz")
+    check(#c.slots()==0 and reads==0,"a PvP search that matches nothing reads no player row: "..reads)
+    box:SetText("north")
+    check(reads<=3 and c.slot("Ari North").entry.found,"a PvP search refresh reads each GUID's row once: "..reads.." reads for 3 GUIDs")
+    reads=0
+    c.pane:Refresh()
+    check(reads<=3,"and a plain PvP refresh too: "..reads)
+    c.store.player=real
+end
 
 -- PvP Add saves the current identity: the PvE row's name when it was seen after the match; the match name when it was not.
 do
@@ -315,6 +336,27 @@ do
     c.press(c.slot("Sable Old").addFriend)
     check(c.p.Shell.editor.IsShown() and c.p.Shell.editor.controls.formName:GetText()=="Sable Old",
         "a row seen no later than the match end does not override the match name")
+end
+
+-- A PvE row name that is not a full name never reaches a PvP row, Add or the saved check: the match entry's name stays.
+do
+    local c=W.world()
+    local pid=assert(c.store.pvp.begin(3,{kind="battleground",place="Warsong Gulch"},c.now-900))
+    assert(c.store.pvp.member(3,pid,{guid=W.guid(63),name="Rook Embergale",class="WARRIOR"},c.now-900))
+    assert(c.store.pvp["end"](3,pid,c.now-900))
+    assert(c.store.noteMember(3,{guid=W.guid(63),name="Rook Newname",class="WARRIOR",kind="party",place="Westfall"},c.now-60,DAY)~=nil)
+    c.e.WhowhoGroupDB.regions[3].players[W.guid(63)].name="Rook"
+    open(c,"pvp")
+    c.press(c.band(1))
+    local slot=c.slot("Rook Embergale")
+    check(slot and not c.slot("Rook"),"the row keeps the match name")
+    c.press(slot.addFriend)
+    check(c.p.Shell.editor.IsShown() and c.p.Shell.editor.controls.formName:GetText()=="Rook Embergale","Add opens with the match name, not the one-part name")
+    save(c)
+    check(c.p.manual.store.find(3,"Rook Embergale") and not c.p.manual.store.find(3,"Rook"),"and saves it under the match name")
+    c.p.Shell.SetSection("encounters")
+    c.p.Shell.SetEncountersView("pvp")
+    check(c.slot("Rook Embergale").chip:IsShown() and c.slot("Rook Embergale").chip.caption:GetText()=="Friend","the row then shows the chip")
 end
 
 print(string.format("RESULT group-member-current %d passed",T.count()))
