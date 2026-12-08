@@ -7,6 +7,7 @@ local config = {region=3, time=100}
 local p, s, e = H.fresh(root, nil, nil, config)
 local cases = 0
 local sends, timers, deferred, blocked = {}, {}, {}, 0
+local refuseSend, refused = false, 0
 local firstFrame = {}
 local filter, rows, target = nil, {}, nil
 local playerFaction = "Alliance"
@@ -38,6 +39,7 @@ e.C_FriendList = {
     SendWho=function(name, origin)
         -- Like the client: a click whose frame was hidden has lost its hardware event; the call is dropped.
         if s.click and s.click.lost then blocked = blocked + 1; return "blocked" end
+        if refuseSend then refused = refused + 1; error("simulated native rejection") end
         sends[#sends+1] = {name=name, origin=origin}
     end,
     GetNumWhoResults=function() return #rows, #rows end,
@@ -586,6 +588,41 @@ do
     assert(filter and A.whoLookup.running(record("Quill Sent").id), "the sent Who is still pending")
     answer("Quill Sent")
     assert(item("Quill Sent").class == "SHAMAN", "and its result is taken")
+    s.errorHandler = function(err) print("FAIL unexpected reported error: " .. tostring(err)) end
+end
+
+-- A throw while the Who panel is muted (the search was refused, then its handling fails) puts the panel back
+-- and leaves nothing busy.
+do
+    cases = cases + 1
+    tick(); target = nil
+    local errs = captureErrors()
+    local panel = {events={WHO_LIST_UPDATE=true}}
+    function panel:IsForbidden() return false end
+    function panel:IsVisible() return false end
+    function panel:IsEventRegistered(event) return self.events[event] == true end
+    function panel:UnregisterEvent(event) self.events[event] = nil end
+    function panel:RegisterEvent(event) self.events[event] = true end
+    e.LFGWhoListFrame = panel
+    local refresh = A.refresh
+    A.refresh = function(...)
+        if refused > 0 then A.refresh = refresh; error("simulated handling failure") end
+        return refresh(...)
+    end
+    refuseSend = true
+    local sent = typed("blacklist", "Rhea Muted")
+    refuseSend = false
+    A.refresh = refresh
+    assert(refused == 1 and sent == 0 and #errs == 1 and errs[1]:find("simulated handling failure", 1, true),
+        "the refused search fails while handled, and the failure is reported once")
+    assert(panel.events.WHO_LIST_UPDATE == true, "the Who panel is listening again")
+    assert(not filter and record("Rhea Muted"), "no chat filter is left behind")
+    tick()
+    sent = typed("blacklist", "Rhea Next")
+    assert(sent == 1 and filter and panel.events.WHO_LIST_UPDATE == nil, "the next Save asks Who (muting the panel again)")
+    settleEmpty()
+    assert(panel.events.WHO_LIST_UPDATE == true, "and gives the panel back")
+    e.LFGWhoListFrame = nil
     s.errorHandler = function(err) print("FAIL unexpected reported error: " .. tostring(err)) end
 end
 
