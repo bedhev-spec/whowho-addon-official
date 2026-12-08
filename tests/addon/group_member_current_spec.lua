@@ -400,4 +400,78 @@ do
         "the detail shows the Friend chip and no Add button: "..table.concat(facts," | "))
 end
 
+-- A player saved under the old name and seen under a new one is that saved player: the GUID decides, so the chip shows and Add is hidden.
+for _,kind in ipairs({"friend","blacklist"}) do
+    local caption=kind=="friend" and "Friend" or "Blacklist"
+    local function noAdd(c,slot,where)
+        check(slot and slot.chip:IsShown() and slot.chip.caption:GetText()==caption and not slot.addFriend:IsShown() and not slot.addList:IsShown(),
+            where.." row: the "..caption.." chip, no Add button")
+        c.press(slot)
+        local facts=c.facts()
+        check(c.has(facts,caption) and not c.has(facts,"Add friend") and not c.has(facts,"Add to Blacklist"),
+            where.." detail: the "..caption.." chip, no Add button: "..table.concat(facts," | "))
+    end
+    local c=W.world()
+    local id=assert(c.store.beginGroup(3,{kind="party",place="Westfall"},c.now-900))
+    put(c,id,c.now-300,{guid=W.guid(1),name="Ari Renamed",class="MAGE"})
+    assert(c.store.endGroup(3,id,c.now-300))
+    c.s:add("Ari North",W.guid(1),nil,kind)
+    open(c,"group")
+    noAdd(c,c.slot("Ari Renamed"),"PvE "..kind)
+    local d=W.world()
+    local pid=assert(d.store.pvp.begin(3,{kind="battleground",place="Warsong Gulch"},d.now-900))
+    assert(d.store.pvp.member(3,pid,{guid=W.guid(1),name="Ari Renamed",class="MAGE"},d.now-900))
+    assert(d.store.pvp["end"](3,pid,d.now-900))
+    d.s:add("Ari North",W.guid(1),nil,kind)
+    open(d,"pvp")
+    d.press(d.band(1))
+    noAdd(d,d.slot("Ari Renamed"),"PvP "..kind)
+    -- A stale Add press on a row drawn before the save opens nothing (the check and the action agree).
+    local e=W.world()
+    local eid=assert(e.store.beginGroup(3,{kind="party",place="Westfall"},e.now-900))
+    put(e,eid,e.now-300,{guid=W.guid(1),name="Ari Renamed",class="MAGE"})
+    assert(e.store.endGroup(3,eid,e.now-300))
+    open(e,"group")
+    local slot=e.slot("Ari Renamed")
+    e.p.Shell.RefreshGroups=function() end
+    e.s:fire(slot.addFriend,"OnMouseDown","LeftButton")
+    e.s:add("Ari North",W.guid(1),nil,kind)
+    slot.addFriend:Click()
+    check(not e.p.Shell.editor.IsShown(),"a stale Add on "..caption.." opens no editor")
+end
+
+-- A name-only record under the current name makes the detail show the chip too (the detail checks the current name, not the entry's).
+do
+    local c=renamedWorld()
+    c.s:add("Ari Renamed",nil,nil,"friend")
+    c.pane:Refresh()
+    c.tab("Recent"):Click()
+    c.press(c.slot("Ari Renamed"))
+    local facts=c.facts()
+    check(c.has(facts,"Friend") and not c.has(facts,"Add friend"),"the detail shows the Friend chip for a name-only record: "..table.concat(facts," | "))
+end
+
+-- The conflict rule still holds without a GUID match: another player's record under this name blocks both the chip and Add; a name-only record is the saved player.
+do
+    local c=W.world()
+    local id=assert(c.store.beginGroup(3,{kind="party",place="Westfall"},c.now-900))
+    put(c,id,c.now-300,{guid=W.guid(1),name="Ari Renamed",class="MAGE"})
+    assert(c.store.endGroup(3,id,c.now-300))
+    c.s:add("Ari Renamed",W.guid(9),nil,"friend")
+    open(c,"group")
+    local slot=c.slot("Ari Renamed")
+    check(slot and not slot.chip:IsShown() and not slot.addFriend:IsShown() and not slot.addList:IsShown(),
+        "a Friend under this name with another GUID: no chip, no Add")
+    c.press(slot)
+    check(not c.has(c.facts(),"Friend") and not c.has(c.facts(),"Add friend"),"and nothing in the detail")
+    local d=W.world()
+    local did=assert(d.store.beginGroup(3,{kind="party",place="Westfall"},d.now-900))
+    put(d,did,d.now-300,{guid=W.guid(1),name="Ari Renamed",class="MAGE"})
+    assert(d.store.endGroup(3,did,d.now-300))
+    d.s:add("Ari Renamed",nil,nil,"friend")
+    open(d,"group")
+    local named=d.slot("Ari Renamed")
+    check(named and named.chip:IsShown() and named.chip.caption:GetText()=="Friend" and not named.addFriend:IsShown(),"a name-only Friend is the saved player")
+end
+
 print(string.format("RESULT group-member-current %d passed",T.count()))
