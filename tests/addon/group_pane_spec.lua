@@ -401,6 +401,23 @@ do
         "the detail pane carries the empty state too")
 end
 
+-- Confirming Clear tells the panes (groupsChanged) and keeps the PvP groups; Cancel tells nothing.
+do
+    local c=seeded(1280)
+    assert(c.store.pvp.begin(3,{kind="battleground",place="Warsong Gulch"},c.now))
+    local emits=0
+    c.p.Signals.on("groupsChanged",function() emits=emits+1 end)
+    local dialog
+    c.button("Clear list"):Click()
+    dialog=c.e.WhowhoGroupClearDialog
+    W.find(dialog,function(f) return f.kind=="Button" and f.label:GetText()=="Cancel" end):Click()
+    check(emits==0 and #c.store.groups(3)==4,"Cancel emits nothing")
+    c.button("Clear list"):Click()
+    W.find(dialog,function(f) return f.kind=="Button" and f.label:GetText()=="Clear list" end):Click()
+    check(emits>=1 and #c.store.groups(3)==0 and #c.store.pvp.groups(3)==1 and c.store.player(3,W.guid(4)),
+        "Clear emits groupsChanged, keeps the PvP group and the Friend's row")
+end
+
 -- A confirmation that waited through a change of store is dropped, not applied to the new one.
 do
     local c=seeded(1280)
