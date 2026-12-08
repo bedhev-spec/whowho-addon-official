@@ -201,10 +201,6 @@ function S.DetailWidth()
     return S.layoutMode=="wide" and D.wideDetailWidth or S.layoutMode=="intermediate" and D.intermediateDetailWidth or 0
 end
 
--- Right-hand pane width of the current layout: the roster detail and the Settings pane. None in compact.
-function S.DetailWidth()
-    return S.layoutMode=="wide" and D.wideDetailWidth or S.layoutMode=="intermediate" and D.intermediateDetailWidth or 0
-end
 
 function S.Layout()
     if not S.window then return end
