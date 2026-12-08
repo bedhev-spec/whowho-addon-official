@@ -131,4 +131,20 @@ do
     S.scaleSlider:SetValue(0.6)
     check(p.db.scale==1.4 and S.scaleSlider:GetValue()==high and S.window:GetScale()==high,"a value change after a hidden cancel shows the effective scale and keeps the choice")
 end
+
+-- A click on the thumb without moving it is not a user change: the fitted value must not replace the choice.
+do
+    local p,s,_,S=open({scale=1.4},900,700)
+    local _,high=p.ScaleLimits()
+    local slider=S.scaleSlider
+    s.leftDown=true
+    slider.scripts.OnMouseDown(slider,"LeftButton")
+    slider.scripts.OnMouseUp(slider,"LeftButton"); s.leftDown=false
+    slider.scripts.OnUpdate(slider,0)
+    check(p.db.scale==1.4 and S.window:GetScale()==high and slider:GetValue()==high,"a press and release without movement keeps the choice and the fitted scale")
+    press(S,s,0.7)
+    slider.scripts.OnMouseUp(slider,"LeftButton"); s.leftDown=false
+    slider.scripts.OnUpdate(slider,0)
+    check(p.db.scale==0.7 and S.window:GetScale()==0.7,"a real move after that still stores the new choice")
+end
 print(("RESULT scale_choice %d passed"):format(count))
