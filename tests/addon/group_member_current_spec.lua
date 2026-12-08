@@ -426,18 +426,21 @@ for _,kind in ipairs({"friend","blacklist"}) do
     open(d,"pvp")
     d.press(d.band(1))
     noAdd(d,d.slot("Ari Renamed"),"PvP "..kind)
-    -- A stale Add press on a row drawn before the save opens nothing (the check and the action agree).
-    local e=W.world()
-    local eid=assert(e.store.beginGroup(3,{kind="party",place="Westfall"},e.now-900))
-    put(e,eid,e.now-300,{guid=W.guid(1),name="Ari Renamed",class="MAGE"})
-    assert(e.store.endGroup(3,eid,e.now-300))
-    open(e,"group")
-    local slot=e.slot("Ari Renamed")
-    e.p.Shell.RefreshGroups=function() end
-    e.s:fire(slot.addFriend,"OnMouseDown","LeftButton")
-    e.s:add("Ari North",W.guid(1),nil,kind)
-    slot.addFriend:Click()
-    check(not e.p.Shell.editor.IsShown(),"a stale Add on "..caption.." opens no editor")
+    -- A stale Add press (either button) on a row drawn before the save opens nothing: the check and the action agree.
+    for _,button in ipairs({"addFriend","addList"}) do
+        local e=W.world()
+        local eid=assert(e.store.beginGroup(3,{kind="party",place="Westfall"},e.now-900))
+        put(e,eid,e.now-300,{guid=W.guid(1),name="Ari Renamed",class="MAGE"})
+        assert(e.store.endGroup(3,eid,e.now-300))
+        open(e,"group")
+        local slot=e.slot("Ari Renamed")
+        e.p.Shell.RefreshGroups=function() end
+        e.s:fire(slot[button],"OnMouseDown","LeftButton")
+        e.s:add("Ari North",W.guid(1),nil,kind)
+        slot[button]:Click()
+        check(not e.p.Shell.editor.IsShown(),"a stale "..button.." press on a saved "..caption.." opens no editor")
+        check(not e.p.manual.store.find(3,"Ari Renamed") or e.p.manual.store.find(3,"Ari Renamed").membership==kind,"and adds nothing")
+    end
 end
 
 -- A name-only record under the current name makes the detail show the chip too (the detail checks the current name, not the entry's).
@@ -472,6 +475,40 @@ do
     open(d,"group")
     local named=d.slot("Ari Renamed")
     check(named and named.chip:IsShown() and named.chip.caption:GetText()=="Friend" and not named.addFriend:IsShown(),"a name-only Friend is the saved player")
+    -- The same conflict in the PvP view.
+    local e=W.world()
+    local pid=assert(e.store.pvp.begin(3,{kind="battleground",place="Warsong Gulch"},e.now-900))
+    assert(e.store.pvp.member(3,pid,{guid=W.guid(1),name="Ari Renamed",class="MAGE"},e.now-900))
+    assert(e.store.pvp["end"](3,pid,e.now-900))
+    e.s:add("Ari Renamed",W.guid(9),nil,"friend")
+    open(e,"pvp")
+    e.press(e.band(1))
+    local row=e.slot("Ari Renamed")
+    check(row and not row.chip:IsShown() and not row.addFriend:IsShown() and not row.addList:IsShown(),"PvP: a Friend under this name with another GUID: no chip, no Add")
+    e.press(row)
+    check(not e.has(e.facts(),"Friend") and not e.has(e.facts(),"Add friend") and not e.has(e.facts(),"Add to Blacklist"),"and nothing in the PvP detail")
+end
+
+-- A record that holds the GUID only through lastKnown (no own GUID) is found by GUID too; an own GUID takes precedence in the index (`guid or lastKnown.guid`).
+do
+    local c=W.world()
+    local record=c.s:add("Ari North",nil,nil,"friend")
+    check(c.p.manual.store.findByGuid(3,W.guid(1))==nil,"fixture: a name-only record holds no GUID")
+    check(c.p.manual.store.observe(record.id,3,"Ari North",W.guid(1),"Player menu",200,"MAGE"),"an observation gives it a lastKnown GUID")
+    local held=c.p.manual.store.findByGuid(3,W.guid(1))
+    check(held and held.id==record.id and held.guid==nil and held.lastKnown.guid==W.guid(1),"findByGuid finds it through lastKnown")
+    local id=assert(c.store.beginGroup(3,{kind="party",place="Westfall"},c.now-900))
+    put(c,id,c.now-300,{guid=W.guid(1),name="Ari Renamed",class="MAGE"})
+    put(c,id,c.now-300,{guid=W.guid(2),name="Bea North",class="ROGUE"})
+    assert(c.store.endGroup(3,id,c.now-300))
+    open(c,"group")
+    local slot=c.slot("Ari Renamed")
+    check(slot and slot.chip:IsShown() and slot.chip.caption:GetText()=="Friend" and not slot.addFriend:IsShown() and not slot.addList:IsShown(),
+        "the renamed sighting shows the Friend chip through the lastKnown GUID")
+    local other=c.slot("Bea North")
+    check(other and other.addFriend:IsShown() and not other.chip:IsShown(),"another GUID is not matched")
+    local own=c.s:add("Cia North",W.guid(3),nil,"friend")
+    check(c.p.manual.store.findByGuid(3,W.guid(3)).id==own.id,"a record with its own GUID is found by it")
 end
 
 print(string.format("RESULT group-member-current %d passed",T.count()))

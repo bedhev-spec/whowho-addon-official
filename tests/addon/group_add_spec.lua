@@ -163,7 +163,7 @@ do
     c.s:fire(stale.addFriend,"OnMouseDown","LeftButton")
     c.s:add("Brakk Renamed",W.guid(2),nil,"blacklist")
     stale.addFriend:Click()
-    check(not S.editor.IsShown() and S.section=="encounters","a stale press on a conflicting player opens no editor")
+    check(not S.editor.IsShown() and S.section=="encounters","a stale press on a player saved under another name opens no editor")
     check(store.find(3,"Brakk Ironjaw")==nil,"and saves nothing")
 end
 
