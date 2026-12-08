@@ -359,4 +359,45 @@ do
     check(c.slot("Rook Embergale").chip:IsShown() and c.slot("Rook Embergale").chip.caption:GetText()=="Friend","the row then shows the chip")
 end
 
+-- PvE: the player row's class (newer than the entry's) colours the row and names the class in the detail.
+do
+    local c=W.world()
+    local id=assert(c.store.beginGroup(3,{kind="party",place="Westfall"},c.now-900))
+    put(c,id,c.now-900,{guid=W.guid(1),name="Ari North",class="MAGE",level=33,faction="Horde"})
+    assert(c.store.endGroup(3,id,c.now-900))
+    assert(c.store.noteMember(3,{guid=W.guid(1),name="Ari North",class="PRIEST",level=34,faction="Horde",kind="party",place="Westfall"},c.now-60,DAY)~=nil)
+    check(entry(c.store.groups(3)[1],W.guid(1)).class=="MAGE","fixture: the entry class is older")
+    open(c,"group")
+    local slot=c.slot("Ari North")
+    check(same(color(slot),{c.p.NameColor(nil,true,"PRIEST")}) and not same(color(slot),{c.p.NameColor(nil,true,"MAGE")}),"the row colour follows the row's class")
+    c.press(slot)
+    check(c.facts()[2]=="Priest  ·  Level 34  ·  Horde","the detail follows the row's class and level: "..table.concat(c.facts()," | "))
+    -- A row level that is not a whole number from 1 to 999 is not shown.
+    local row=c.e.WhowhoGroupDB.regions[3].players[W.guid(1)]
+    for _,bad in ipairs({0,1000,12.5,-3}) do
+        row.level=bad
+        c.pane:Refresh()
+        check(c.facts()[2]=="Priest  ·  Horde","a row level of "..bad.." is not shown: "..table.concat(c.facts()," | "))
+    end
+    for _,good in ipairs({1,999}) do
+        row.level=good
+        c.pane:Refresh()
+        check(c.facts()[2]=="Priest  ·  Level "..good.."  ·  Horde","a row level of "..good.." is shown")
+    end
+end
+
+-- After a rename the detail chip follows the current name: a Friend saved under it shows in the detail, not a conflict.
+do
+    local c=renamedWorld()
+    c.s:add("Ari Renamed",W.guid(1),nil,"friend")
+    c.pane:Refresh()
+    c.tab("Recent"):Click()
+    local slot=c.slot("Ari Renamed")
+    check(slot and slot.chip:IsShown() and slot.chip.caption:GetText()=="Friend","the row shows the Friend chip")
+    c.press(slot)
+    local facts=c.facts()
+    check(c.has(facts,"Friend") and not c.has(facts,"Add friend") and not c.has(facts,"Add to Blacklist"),
+        "the detail shows the Friend chip and no Add button: "..table.concat(facts," | "))
+end
+
 print(string.format("RESULT group-member-current %d passed",T.count()))
