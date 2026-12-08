@@ -279,4 +279,42 @@ do
     c.store.player=real
 end
 
+-- PvP Add saves the current identity: the PvE row's name when it was seen after the match; the match name when it was not.
+do
+    local c=W.world()
+    local function pvpGroup(guid,name,ago,rowName,rowAt)
+        local pid=assert(c.store.pvp.begin(3,{kind="battleground",place="Warsong Gulch"},c.now-ago))
+        assert(c.store.pvp.member(3,pid,{guid=guid,name=name,class="WARRIOR"},c.now-ago))
+        assert(c.store.pvp["end"](3,pid,c.now-ago))
+        assert(c.store.noteMember(3,{guid=guid,name=rowName,class="WARRIOR",kind="party",place="Westfall"},rowAt,DAY)~=nil)
+    end
+    -- Newer row: renamed after the match.
+    pvpGroup(W.guid(63),"Rook Old",900,"Rook New",c.now-60)
+    open(c,"pvp")
+    c.press(c.band(1))
+    local slot=c.slot("Rook Old")
+    check(slot and not c.slot("Rook New"),"the PvP row still shows the match name")
+    c.press(slot.addFriend)
+    check(c.p.Shell.editor.IsShown() and c.p.Shell.editor.controls.formName:GetText()=="Rook New","Add opens the editor with the current name")
+    save(c)
+    local friend=assert(c.p.manual.store.find(3,"Rook New"),"the Friend is saved under the current name")
+    check(friend.lastKnown.guid==W.guid(63) and not c.p.manual.store.find(3,"Rook Old"),"with the GUID, and not under the match name")
+    c.p.Shell.SetSection("encounters")
+    c.p.Shell.SetEncountersView("pvp")
+    check(c.slot("Rook Old").chip:IsShown() and c.slot("Rook Old").chip.caption:GetText()=="Friend" and not c.slot("Rook Old").addFriend:IsShown(),
+        "the PvP row then shows the Friend chip, no conflict")
+end
+do
+    local c=W.world()
+    local pid=assert(c.store.pvp.begin(3,{kind="battleground",place="Warsong Gulch"},c.now-900))
+    assert(c.store.pvp.member(3,pid,{guid=W.guid(64),name="Sable Old",class="HUNTER"},c.now-900))
+    assert(c.store.pvp["end"](3,pid,c.now-900))
+    assert(c.store.noteMember(3,{guid=W.guid(64),name="Sable New",class="HUNTER",kind="party",place="Westfall"},c.now-900,DAY)~=nil)
+    open(c,"pvp")
+    c.press(c.band(1))
+    c.press(c.slot("Sable Old").addFriend)
+    check(c.p.Shell.editor.IsShown() and c.p.Shell.editor.controls.formName:GetText()=="Sable Old",
+        "a row seen no later than the match end does not override the match name")
+end
+
 print(string.format("RESULT group-member-current %d passed",T.count()))
