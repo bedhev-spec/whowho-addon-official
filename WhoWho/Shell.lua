@@ -404,18 +404,20 @@ local function copyRosterRow(row) P.RosterActions.Copy(row,rosterPointerBlocked)
 local function favoriteRosterRow(row,_,_,press) P.RosterActions.Favorite(row,press,rosterPointerBlocked,showFooter) end
 local function inviteOrMuteRosterRow(row,button,key,press) P.RosterActions.InviteOrMute(row,button,key,press,rosterPointerBlocked,showFooter) end
 local function deleteRosterRow(row,_,_,press) P.RosterDelete.Row(row,press,rosterPointerBlocked,requestGuildSync) end
--- After a save, finds the class of a Friend or Blacklist entry that has none: local reads first, then Who. It decides
--- from the entry itself and runs inside the Save click, because Who needs that click. It only acts on the entry that
--- was saved (same id and name, current region), whether or not the form is still open.
--- Returns the Blacklist lookup (its footer notices wait in lookup.early until the row is selected), nil when there is
--- nothing to do, or false when a Blacklist entry cannot be looked up (one that already has a class included).
--- localOnly: the click is gone because the form closed, so Who is skipped.
+-- The saved entry's current roster row: same id and name, current region. Nil once it was deleted, renamed or replaced.
 local function currentRow(saved)
     local A=P.manual
     for _,row in ipairs(A.records) do
         if saved and row.id==saved.id and row.fullName==saved.fullName and A.region==saved.region then return row end
     end
 end
+-- After a save, finds the class of a Friend or Blacklist entry that has none: local reads first, then Who. It decides
+-- from the entry itself and runs inside the Save click, because Who needs that click. It only acts on the entry that
+-- was saved (see currentRow), whether or not the form is still open.
+-- Returns the Blacklist lookup (its footer notices wait in lookup.early until the row is selected); nil when there is
+-- nothing to do (a Friend, whatever happened, or no current entry); false for a Blacklist entry that cannot be looked
+-- up: it already has a class, or its name is incomplete or unsupported.
+-- localOnly: the click is gone because the form closed, so Who is skipped.
 local function lookupStep(saved,statusCheck,localOnly)
     local A=P.manual
     local record=currentRow(saved)
