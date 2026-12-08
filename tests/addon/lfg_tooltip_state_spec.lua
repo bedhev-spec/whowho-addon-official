@@ -120,6 +120,15 @@ check(#reported==1 and tostring(reported[1]):find("boom",1,true),"the failure is
 check(lines()==nil and panel.height==HEIGHT,"and the lines are hidden with Blizzard's size left")
 hover(1)
 check(lines()~=nil,"the next hover shows the lines again")
+-- The error undo forgets the listing it failed on: a throw on another listing, then a data change, draws nothing.
+hover(1)
+p.Signals.setClock(function() return 3000 end)
+failing(function() pcall(e[TIP],panel,3) end)
+p.Signals.emit("bookChanged")
+check(lines()==nil and panel.height==HEIGHT,"a failing hover on another listing: a data change then draws no lines and keeps Blizzard's size")
+p.Signals.setClock(function() return 3100 end)
+hover(1)
+p.Signals.setClock(function() return p.manual.nativeRead.read(e.GetTime) end)
 
 -- A failing refresh: reported, lines and their room are gone, the next data change shows them again.
 reported=failing(function() check(pcall(p.Signals.emit,"bookChanged"),"a failing refresh does not raise out of the signal") end)
