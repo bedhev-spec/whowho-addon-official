@@ -109,4 +109,26 @@ do
     S.scaleSlider.scripts.OnUpdate(S.scaleSlider,0)
     check(p.db.scale==0.7 and S.window:GetScale()==0.7,"writing through the slider stores the choice")
 end
+
+-- Small viewport, large choice: the first window and the cancel paths show the effective scale, never the raw choice.
+do
+    local p,_,_,S=open({scale=1.4},900,700)
+    local _,high=p.ScaleLimits()
+    check(high<1.4 and p.db.scale==1.4 and S.window:GetScale()==high,"the first window is created at the clamped scale")
+end
+do
+    local p,s,_,S=open({scale=1.4},900,700)
+    local _,high=p.ScaleLimits()
+    press(S,s,0.7)
+    S.settings:CancelScale(); s.leftDown=false
+    check(p.db.scale==1.4 and S.scaleSlider:GetValue()==high and S.scaleLabel:GetText()==string.format("%d%%",math.floor(high*100+.5)),"a cancelled drag shows the effective scale and keeps the choice")
+end
+do
+    local p,s,_,S=open({scale=1.4},900,700)
+    local _,high=p.ScaleLimits()
+    press(S,s,0.7)
+    S.settings:Hide(); s.leftDown=false
+    S.scaleSlider:SetValue(0.6)
+    check(p.db.scale==1.4 and S.scaleSlider:GetValue()==high and S.window:GetScale()==high,"a value change after a hidden cancel shows the effective scale and keeps the choice")
+end
 print(("RESULT scale_choice %d passed"):format(count))
