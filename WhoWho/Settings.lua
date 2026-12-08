@@ -185,7 +185,7 @@ function P.CreateSettings(window,S)
             display(value)
         end
         function pane:CancelScale()
-            if dragging then cancelled=true; self:SyncScale(P.db.scale) end
+            if dragging then cancelled=true; self:SyncScale(P.EffectiveScale()) end
         end
         local function finishGesture()
             if dragging then
@@ -202,7 +202,7 @@ function P.CreateSettings(window,S)
             cancelled=false
             if not dragging then dragging=true; control:SetScript("OnUpdate",afterPointerEvents) end
         end
-        pane:SyncScale(P.db.scale)
+        pane:SyncScale(P.EffectiveScale())
         control:SetScript("OnMouseDown",function(_,button)
             if button=="LeftButton" then
                 if released then finishGesture() end
@@ -214,7 +214,7 @@ function P.CreateSettings(window,S)
         end)
         control:SetScript("OnValueChanged",function(self,value)
             if syncing then return end
-            if cancelled and not self:IsVisible() then pane:SyncScale(P.db.scale); return end
+            if cancelled and not self:IsVisible() then pane:SyncScale(P.EffectiveScale()); return end
             -- A native track click may change the value before OnMouseDown.
             if IsMouseButtonDown("LeftButton") and (self:IsMouseOver() or self:IsDraggingThumb()) then beginGesture() end
             if dragging then display(value) else P.SetScale(value) end

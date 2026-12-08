@@ -203,8 +203,8 @@ end
 -- Scale is clamped by the client limits before it is saved; a position that fails is dropped through boot too.
 local low,high=q.ScaleLimits()
 check(low==0.5,"the test viewport allows scale down to 0.5")
-check(boot({scale=5}).db.scale==high and boot({scale=0.1}).db.scale==0.5 and boot({scale="x"}).db.scale==1,
-    "scale is clamped to the limits and defaults to 1")
+check(boot({scale=5}).db.scale==1.5 and boot({scale=0.1}).db.scale==0.5 and boot({scale="x"}).db.scale==1,
+    "scale is clamped to the slider's range and defaults to 1")
 check(boot({position={point="TOP",relativePoint="TOP",x=1,y=nan}}).db.position==nil,"a position that fails is not restored")
 
 -- Nameplates keep either boolean. With the client API present, only a saved false keeps the check off.

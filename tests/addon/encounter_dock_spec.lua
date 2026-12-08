@@ -89,6 +89,7 @@ end
 -- A compact shell still wide enough to split docks the intermediate width.
 do
     local c,F=open(940)
+    c.p.SetScale(0.97) -- the width this case needs; the boot no longer lowers the scale to the viewport
     assert(c.pane:Refresh(1))
     local card=panel(c)
     check(F.layoutMode=="compact" and c.pane:GetWidth()>=830,"a 940 px viewport is compact with a split Encounters pane")

@@ -209,7 +209,7 @@ end
 function S.Layout()
     if not S.window then return end
     S.layoutViewportWidth,S.layoutViewportHeight=UIParent:GetWidth(),UIParent:GetHeight()
-    local width=math.max(D.minimumWidth,math.min(D.windowWidth,(UIParent:GetWidth()-D.viewportMargin)/(P.db.scale or 1)))
+    local width=math.max(D.minimumWidth,math.min(D.windowWidth,(UIParent:GetWidth()-D.viewportMargin)/P.EffectiveScale()))
     local navWidth=width<1132 and D.compactNavWidth or D.wideNavWidth
     local inset=D.frameInset
     local available=width-navWidth-2*inset
@@ -285,20 +285,29 @@ function P.ScaleLimits()
     end
     return math.min(0.5,maximum),maximum
 end
-local function clampScale(value)
-    local low,high=P.ScaleLimits()
+-- absolute: the slider's fixed range, for the saved choice; otherwise the current viewport's range.
+local function clampScale(value,absolute)
+    local low,high=0.5,1.5
+    if not absolute then low,high=P.ScaleLimits() end
     return math.max(low,math.min(high,finite(value) and value or 1))
 end
--- P.Init clamps the saved scale in a boot step, once P.db exists.
+-- P.Init sanitizes the saved scale in a boot step, once P.db exists.
 P.ClampScale=clampScale
-function P.SetScale(value)
-    value=clampScale(value)
-    local changed=P.db.scale~=value
-    if changed then P.db.scale=value end
+-- P.db.scale is the user's choice; this is what the window shows on the current viewport.
+function P.EffectiveScale() return clampScale(P.db.scale) end
+-- Applies the effective scale to the window without touching the saved choice.
+function P.ApplyScale()
+    local value=P.EffectiveScale()
     local shell=P.Shell
     if shell.window then
-        if changed then shell.window:SetScale(value) end
+        local changed=shell.appliedScale~=value
+        if changed then shell.appliedScale=value; shell.window:SetScale(value) end
         if changed or shell.layoutViewportWidth~=UIParent:GetWidth() or shell.layoutViewportHeight~=UIParent:GetHeight() then shell.Layout() end
         shell.settings:SyncScale(value)
     end
+end
+-- Stores the user's choice (slider only) and applies it.
+function P.SetScale(value)
+    P.db.scale=clampScale(value,true)
+    P.ApplyScale()
 end
