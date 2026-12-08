@@ -406,16 +406,17 @@ local function inviteOrMuteRosterRow(row,button,key,press) P.RosterActions.Invit
 local function deleteRosterRow(row,_,_,press) P.RosterDelete.Row(row,press,rosterPointerBlocked,requestGuildSync) end
 -- Looks up the class of a saved Friend or Blacklist entry that has none (local reads first, then Who), from the entry's
 -- state alone. Runs inside the click: the Who needs its hardware event. Returns nil when the entry has a class or is no
--- personal entry, false when it needs one but no lookup could start, else the Blacklist lookup. Until the saved row is
--- selected, its notices are held in lookup.early; showSavedBlacklistLookup then shows them.
--- It only acts while the saved entry is still the current one (same region, id and name), whatever the form is doing.
+-- personal entry, false for a Blacklist entry no lookup could start for (one that has a class included), else the
+-- Blacklist lookup. Until the saved row is selected, its notices are held in lookup.early; showSavedBlacklistLookup then
+-- shows them. localOnly: the click is known lost (its form closed), so only local reads run and Who is never asked.
+-- It only acts while the saved entry is still the current one (same id and name, current region), whatever the form is doing.
 local function currentRow(saved)
     local A=P.manual
     for _,row in ipairs(A.records) do
-        if saved and row.id==saved.id and row.region==saved.region and row.fullName==saved.fullName and A.region==saved.region then return row end
+        if saved and row.id==saved.id and row.fullName==saved.fullName and A.region==saved.region then return row end
     end
 end
-local function lookupStep(saved,statusCheck)
+local function lookupStep(saved,statusCheck,localOnly)
     local A=P.manual
     local record=currentRow(saved)
     if not record or record.identityState~="resolved" then return end
@@ -425,12 +426,12 @@ local function lookupStep(saved,statusCheck)
         if A.whoLookup.canCheckFriend(record) or statusCheck=="friend" then run=A.checkFriend
         elseif statusCheck=="menu" then run=A.targetCheck.check end
         if run then
-            local ok,err=pcall(run,record,true,true)
+            local ok,err=pcall(run,record,true,true,localOnly)
             if not ok then P.Signals.report(err) end
         end
         return
     end
-    if record.membership~="blacklist" or record.blacklistSavedClass or record.blacklistWhoClass then return end
+    if record.membership~="blacklist" then return end
     if not A.whoLookup.canCheckBlacklist(record) then return false end
     local lookup,previousText={}
     local progress={["Class found locally."]=true,["Class found through Who."]=true,["Checking Who…"]=true,
@@ -443,14 +444,14 @@ local function lookupStep(saved,statusCheck)
         end
     end
     lookup.record=record
-    local ok,message=pcall(A.whoLookup.requestBlacklist,record,lookup.notify)
+    local ok,message=pcall(A.whoLookup.requestBlacklist,record,lookup.notify,localOnly)
     if ok then lookup.message=message
     else P.Signals.report(message); lookup.message="Who check unavailable." end
     return lookup
 end
 -- Returns the lookup (see above) and the refreshed row, which the caller shows instead of the pre-check object.
-local function startSavedLookup(saved,statusCheck)
-    local lookup=lookupStep(saved,statusCheck)
+local function startSavedLookup(saved,statusCheck,localOnly)
+    local lookup=lookupStep(saved,statusCheck,localOnly)
     return lookup,currentRow(saved) or saved
 end
 local function showSavedBlacklistLookup(lookup)
@@ -462,7 +463,7 @@ S.StartSavedLookup=startSavedLookup
 local function saveGuildBlacklist(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave)
     local function ownsView() return guildPage() and S.editor.IsShown() and S.list:IsVisible() end
     local ok,issue,personal=P.GuildBlacklistActions.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsView)
-    if personal then startSavedLookup(personal) end
+    if personal then startSavedLookup(personal,nil,not S.editor.IsShown()) end
     if ok then S.RefreshGuildBlacklist(); return true end
     return nil,issue
 end

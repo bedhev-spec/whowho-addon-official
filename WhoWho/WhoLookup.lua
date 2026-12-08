@@ -434,7 +434,8 @@ function lookup.request(subject)
     return request({subject=subject, id=subject.id, attempt=attempt})
 end
 
-function lookup.requestBlacklist(subject, notify)
+-- localOnly: read what is local and never ask Who (the click that would carry it is gone).
+function lookup.requestBlacklist(subject, notify, localOnly)
     if not lookup.canCheckBlacklist(subject) then return identityMessage end
     if blacklistWork then
         if blacklistWork.subject and blacklistWork.subject.id == subject.id then return "Who check already running." end
@@ -451,6 +452,7 @@ function lookup.requestBlacklist(subject, notify)
         if current and work.subject and work.revision == contextRevision then
             work.subject = current
             if current.blacklistSavedClass then message = "Class found locally."
+            elseif localOnly then message = "Who check unavailable."
             else message = request(work) end
         else message = blacklistIssue(work) or identityMessage
         end

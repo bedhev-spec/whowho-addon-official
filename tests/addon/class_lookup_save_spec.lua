@@ -395,6 +395,70 @@ do
     target = nil
 end
 
+-- The step acts only on the entry that was saved: another region or another name gets no check and no Who.
+do
+    cases = cases + 1
+    tick(); target = nil
+    assert(A.save(nil, "friend", "Pax Probe", "", nil)); A.refresh()
+    local row = item("Pax Probe")
+    local function copy(key, value)
+        local c = {}
+        for k, v in pairs(row) do c[k] = v end
+        c[key] = value
+        return c
+    end
+    local function idle(label, saved)
+        local sent = counted(function() S.StartSavedLookup(saved) end)
+        assert(sent == 0 and not filter and A.targetCheck.attempts[row.id] == nil, label)
+    end
+    idle("another region", copy("region", 4))
+    idle("another name", copy("fullName", "Pax Other"))
+    local region = A.region
+    A.region = 4
+    idle("the current region changed", row)
+    A.region = region
+    local sent = counted(function() S.StartSavedLookup(row) end)
+    assert(sent == 1 and A.targetCheck.attempts[row.id], "the saved entry itself is checked")
+    settleEmpty()
+end
+
+-- The form closing during the commit ends the click's hardware event: only local reads run, Who is not even attempted
+-- (a refused attempt would still start the 20 s wait), so the next real Save can ask at once.
+do
+    cases = cases + 1
+    tick(); target = nil
+    local armed = true
+    p.Signals.on("userDataChanged", function() if armed then armed = false; form.form:Hide() end end)
+    S.SetSection("friend"); S.addButton:Click(); form.formName:SetText("Ivy Lostclick")
+    local sent, lost = counted(function() form.formSave:Click() end)
+    assert(not armed and not form.form:IsShown() and record("Ivy Lostclick"), "fixture: the form closed during the commit")
+    assert(A.targetCheck.attempts[record("Ivy Lostclick").id], "the local check ran")
+    assert(sent == 0 and lost == 0 and not filter, "and no Who was attempted")
+    sent = typed("friend", "Ivy Nextfriend")
+    assert(sent == 1 and filter, "a later real Save click asks Who without waiting")
+    settleEmpty()
+
+    tick(); armed = true
+    S.SetSection("blacklist"); S.addButton:Click(); form.formName:SetText("Ivo Lostclick"); form.reasonOptions.other:Click()
+    sent, lost = counted(function() form.formSave:Click() end)
+    assert(not armed and record("Ivo Lostclick") and sent == 0 and lost == 0 and not filter,
+        "a Blacklist entry whose click is gone is not sent to Who either")
+    sent = typed("blacklist", "Ivo Nextentry")
+    assert(sent == 1 and filter, "and the next Blacklist Save asks at once")
+    settleEmpty()
+end
+
+-- A Blacklist entry that already has its class is not looked up, and its save still resets the footer.
+do
+    cases = cases + 1
+    tick(); nearby("Kit Classed", "MAGE")
+    typed("blacklist", "Kit Classed"); target = nil
+    S.Select(item("Kit Classed"))
+    S.footer:SetText("STALE FOOTER")
+    local sent = counted(function() S.editButton:Click(); form.formNote:SetText("Edited"); form.formSave:Click() end)
+    assert(sent == 0 and not filter and S.footer:GetText() ~= "STALE FOOTER", "the classed edit asks nothing and resets the footer")
+end
+
 -- A save made by code never sends Who or runs a check: sync, imports and moves have no click to carry it.
 do
     cases = cases + 1

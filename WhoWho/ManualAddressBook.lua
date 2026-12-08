@@ -270,8 +270,8 @@ function A.guildAbsent(record, guid, club, at, validate, commitSession)
         return candidate.guildAbsent(record.id, record.region, record.fullName, guid, club, at)
     end, commitSession)
 end
--- onSave: a typed save that finds the player nearby needs no Who.
-function A.checkFriend(record, supplement, onSave)
+-- onSave: a typed save that finds the player nearby needs no Who. localOnly: never ask Who (its click is gone).
+function A.checkFriend(record, supplement, onSave, localOnly)
     if A.whoLookup.running(record.id) then return "Who check already running." end
     local previous = A.targetCheck.attempts[record.id]
     local message, remoteEligible = A.targetCheck.check(record)
@@ -301,7 +301,7 @@ function A.checkFriend(record, supplement, onSave)
         if A.targetCheck.attempts[record.id] ~= attempt then return message end
         if found and onSave then return foundLocally() end
     end
-    if not remoteEligible then return message end
+    if localOnly or not remoteEligible then return message end
     local whoMessage, warning = A.whoLookup.request(record)
     if whoMessage and attempt and A.targetCheck.attempts[record.id] == attempt
         and (attempt.message ~= whoMessage or attempt.warning ~= (warning == true)) then
