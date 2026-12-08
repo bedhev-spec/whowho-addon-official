@@ -173,6 +173,7 @@ function P.CreateSettings(window,S)
         S.scaleSlider:SetMinMaxValues(P.ScaleLimits()); S.scaleSlider:SetValueStep(.05); S.scaleSlider:SetObeyStepOnDrag(true)
         local control=S.scaleSlider
         local dragging,released,syncing,cancelled=false,false,false,false
+        local synced -- the slider's own value after the last sync: a release there is not a user change
         local function display(value)
             S.scaleLabel:SetText(string.format("%d%%",math.floor(value*100+.5)))
         end
@@ -181,6 +182,7 @@ function P.CreateSettings(window,S)
             syncing=true
             control:SetMinMaxValues(P.ScaleLimits())
             if control:GetValue()~=value then control:SetValue(value) end
+            synced=control:GetValue()
             syncing=false
             display(value)
         end
@@ -190,7 +192,8 @@ function P.CreateSettings(window,S)
         local function finishGesture()
             if dragging then
                 dragging=false; released=false; control:SetScript("OnUpdate",nil)
-                P.SetScale(control:GetValue())
+                local value=control:GetValue()
+                if value~=synced then P.SetScale(value) end
             end
         end
         local function afterPointerEvents()
