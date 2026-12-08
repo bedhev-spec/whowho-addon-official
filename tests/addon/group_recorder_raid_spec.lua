@@ -206,4 +206,18 @@ do
     check(r.groups()[1].kind=="raid","the new group is a raid 120 s after the conversion")
 end
 
+-- A 60 s gap after the last match read (a loading screen): the home raid counts from its own first read, not from the match read.
+do
+    local r=formed()
+    r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=false,true,"pvp","Warsong Gulch",489
+    r.raid({R.member(3),R.member(4),R.member(5),R.member(6)}); r.fire(); r.run()
+    r.config.time=r.config.time+60
+    r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=true,false,"none","Eastern Kingdoms",0
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
+    wait(r,100)
+    check(r.groups()[1].kind=="party","100 s after the first home raid read: still a party")
+    wait(r,25)
+    check(r.groups()[1].kind=="raid","125 s after it: a raid")
+end
+
 print(string.format("RESULT group-recorder-raid %d passed 0 failed",count))
