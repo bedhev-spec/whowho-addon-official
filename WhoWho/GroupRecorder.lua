@@ -188,7 +188,7 @@ local function write(s, region, kind, members, unknown, retry, people, place, in
         if s.markRaid(region, session.id) then changed = true end
     end
     -- A raid group never swaps.
-    local raid = match ~= nil or dwelt or (session ~= nil and session.kind == "raid")
+    local raid = match ~= nil or (session ~= nil and session.kind == "raid")
     -- Left: a recorded member missing from the read, with no unreadable slot left that could be them.
     local missing = 0
     for guid in pairs(known) do
