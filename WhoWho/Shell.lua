@@ -408,10 +408,16 @@ local function deleteRosterRow(row,_,_,press) P.RosterDelete.Row(row,press,roste
 -- state alone. Runs inside the click: the Who needs its hardware event. Returns nil when the entry has a class or is no
 -- personal entry, false when it needs one but no lookup could start, else the Blacklist lookup. Until the saved row is
 -- selected, its notices are held in lookup.early; showSavedBlacklistLookup then shows them.
-local function startSavedLookup(saved,statusCheck)
+-- It only acts while the saved entry is still the current one (same region, id and name), whatever the form is doing.
+local function currentRow(saved)
     local A=P.manual
-    local record
-    for _,row in ipairs(A.records) do if saved and row.id==saved.id then record=row; break end end
+    for _,row in ipairs(A.records) do
+        if saved and row.id==saved.id and row.region==saved.region and row.fullName==saved.fullName and A.region==saved.region then return row end
+    end
+end
+local function lookupStep(saved,statusCheck)
+    local A=P.manual
+    local record=currentRow(saved)
     if not record or record.identityState~="resolved" then return end
     if record.membership=="friend" then
         -- No class: local reads, then Who. A class already kept: the add's old local-only status check, never Who.
@@ -437,8 +443,15 @@ local function startSavedLookup(saved,statusCheck)
         end
     end
     lookup.record=record
-    lookup.message=P.manual.whoLookup.requestBlacklist(record,lookup.notify)
+    local ok,message=pcall(A.whoLookup.requestBlacklist,record,lookup.notify)
+    if ok then lookup.message=message
+    else P.Signals.report(message); lookup.message="Who check unavailable." end
     return lookup
+end
+-- Returns the lookup (see above) and the refreshed row, which the caller shows instead of the pre-check object.
+local function startSavedLookup(saved,statusCheck)
+    local lookup=lookupStep(saved,statusCheck)
+    return lookup,currentRow(saved) or saved
 end
 local function showSavedBlacklistLookup(lookup)
     lookup.live=true
@@ -684,7 +697,9 @@ function S.Create()
                 S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(record)
             end
             -- A move keeps its "Moved to ..." footer; its lookup still runs and saves what it finds.
-            if lookup~=nil and not moving then S.ResetFooter(); if lookup then showSavedBlacklistLookup(lookup) end end
+            if not moving and (lookup~=nil or record.membership=="blacklist") then
+                S.ResetFooter(); if lookup then showSavedBlacklistLookup(lookup) end
+            end
             if result and result~="shared" and result~="unchanged" then
                 guildShareNotice=showFooter(P.GuildBlacklistActions.personalSaveMessage(result),true)
             end

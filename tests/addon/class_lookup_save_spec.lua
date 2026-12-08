@@ -157,7 +157,7 @@ end
 
 do
     cases = cases + 1
-    -- Already classed: left alone. Existing but classless: looked up like a new one.
+    -- Existing but classless: looked up like a new one.
     tick()
     assert(A.save(nil, "blacklist", "Quin Existing", "", nil, {"other"}))
     S.nav.guildBlacklist:Click(); S.addButton:Click()
@@ -310,6 +310,88 @@ do
     local before = A.targetCheck.attempts[record("Cora Classed").id]
     sent = counted(function() S.editButton:Click(); form.formNote:SetText("Edited"); form.formSave:Click() end)
     assert(sent == 0 and A.targetCheck.attempts[record("Cora Classed").id] == before, "editing a classed Friend runs no check")
+    target = nil
+end
+
+-- Existing and already classed: the Guild add leaves the personal entry alone and asks nothing.
+do
+    cases = cases + 1
+    tick(); nearby("Ines Classed", "MAGE")
+    typed("blacklist", "Ines Classed"); target = nil
+    local before = record("Ines Classed")
+    assert(before.lastKnown.class.value == "MAGE")
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    form.formName:SetText("Ines Classed"); form.reasonOptions.other:Click(); form.guildShare:Click()
+    local adds = #guild.adds
+    local sent = counted(function() form.formSave:Click() end)
+    assert(sent == 0 and not filter and #guild.adds == adds + 1 and record("Ines Classed").updatedAt == before.updatedAt
+        and record("Ines Classed").lastKnown.class.value == "MAGE", "a classed personal entry is left alone")
+end
+
+-- A Friend saved while a search hides it is shown with the result of its check, not the pre-check object.
+do
+    cases = cases + 1
+    tick(); nearby("Edda Hidden", "MAGE")
+    S.SetSection("friend"); S.searchBox:SetText("zzzz")
+    S.addButton:Click(); form.formName:SetText("Edda Hidden"); form.formSave:Click()
+    assert(S.selected.fullName == "Edda Hidden" and S.selected.class == "MAGE", "the selected row carries the class")
+    assert(S.detail.attempt:GetText() == "You targeted them." and S.detail.current:GetText() == "Seen online",
+        "and the detail shows the check result")
+    S.searchBox:SetText(""); target = nil
+end
+
+-- A Friend with a class at save time (Group pane evidence) keeps its status check and sends no Who.
+do
+    cases = cases + 1
+    tick(); target = nil
+    S.OpenPlayerAdd("friend", "Fay Evidence", {region=3, name="Fay Evidence", guid="Player-1-00009903",
+        source="Player menu", at=config.time, class="MAGE", faction="Alliance"})
+    local sent = counted(function() form.formSave:Click() end)
+    local attempt = A.targetCheck.attempts[record("Fay Evidence").id]
+    assert(sent == 0 and not filter and item("Fay Evidence").class == "MAGE", "the class is kept and Who is not asked")
+    assert(attempt and attempt.message == "Class found locally.", "and the add's status check ran")
+end
+
+-- The form closing during the commit does not cancel the check of the saved entry.
+do
+    cases = cases + 1
+    tick(); target = nil
+    local armed = true
+    p.Signals.on("userDataChanged", function() if armed then armed = false; form.form:Hide() end end)
+    S.SetSection("friend"); S.addButton:Click(); form.formName:SetText("Gale Hidden")
+    form.formSave:Click()
+    assert(not armed and not form.form:IsShown() and record("Gale Hidden"), "fixture: the form closed during the commit")
+    assert(A.targetCheck.attempts[record("Gale Hidden").id], "the saved Friend was still checked")
+    assert(not filter, "no Who: the closed form ended the click's hardware event")
+end
+
+-- A throwing Blacklist lookup on the Guild also-personal path is reported; the save and the page still finish.
+do
+    cases = cases + 1
+    tick(); target = nil
+    local errs = captureErrors()
+    local request, refreshes = A.whoLookup.requestBlacklist, 0
+    A.whoLookup.requestBlacklist = function() error("simulated lookup failure") end
+    local refresh = S.RefreshGuildBlacklist
+    S.RefreshGuildBlacklist = function(...) refreshes = refreshes + 1; return refresh(...) end
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    form.formName:SetText("Hope Throwing"); form.reasonOptions.other:Click(); form.guildShare:Click()
+    local adds = #guild.adds
+    form.formSave:Click()
+    A.whoLookup.requestBlacklist, S.RefreshGuildBlacklist = request, refresh
+    assert(#errs == 1 and errs[1]:find("simulated lookup failure", 1, true), "the failure is reported once")
+    assert(not form.form:IsShown() and record("Hope Throwing") and #guild.adds == adds + 1 and refreshes >= 1,
+        "both entries are saved and the guild page refreshed")
+    s.errorHandler = function(err) print("FAIL unexpected reported error: " .. tostring(err)) end
+end
+
+-- A Blacklist add whose class is found while saving still resets a stale footer.
+do
+    cases = cases + 1
+    tick(); nearby("Joss Local", "PRIEST")
+    S.SetSection("blacklist"); S.footer:SetText("STALE FOOTER")
+    typed("blacklist", "Joss Local")
+    assert(item("Joss Local").blacklistSavedClass == "PRIEST" and S.footer:GetText() ~= "STALE FOOTER", "the footer is reset")
     target = nil
 end
 
