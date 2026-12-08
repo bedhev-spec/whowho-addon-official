@@ -413,6 +413,7 @@ do
     end
     idle("another region", copy("region", 4))
     idle("another name", copy("fullName", "Pax Other"))
+    idle("the same name under another id (deleted and added again)", copy("id", row.id + 9999))
     local region = A.region
     A.region = 4
     idle("the current region changed", row)
@@ -473,6 +474,34 @@ do
     assert(sent == 0 and lost == 0 and not filter, "no Who was attempted for the personal entry")
     sent = typed("blacklist", "Lia Nextentry")
     assert(sent == 1 and filter, "a later real Save click asks Who without waiting")
+    settleEmpty()
+end
+
+-- A classed menu Friend gets the local-only check, not the Who-capable one: with the unit gone by the click, the
+-- local check reports the guild data line, where the typed check would have reported the class as found.
+do
+    cases = cases + 1
+    tick(); nearby("Mona Menu", "MAGE")
+    S.SetSection("friend"); fromMenu("friend"); target = nil
+    local sent = counted(function() form.formSave:Click() end)
+    local attempt = A.targetCheck.attempts[record("Mona Menu").id]
+    assert(sent == 0 and not filter and item("Mona Menu").class == "MAGE", "the class is kept and no Who goes out")
+    assert(attempt and attempt.message == "Guild data unavailable for this Friend." and attempt.warning == true,
+        "the menu add's own local check ran")
+end
+
+-- What the step returns: nothing for a Friend, a lookup for a classless Blacklist entry, false when it cannot be looked up.
+do
+    cases = cases + 1
+    tick(); target = nil
+    assert(S.StartSavedLookup(item("Kit Classed")) == false, "a Blacklist entry that has its class is not looked up")
+    assert(S.StartSavedLookup(item("Cora Classed")) == nil, "a Friend gets no Blacklist lookup")
+    local canCheck = A.whoLookup.canCheckBlacklist
+    A.whoLookup.canCheckBlacklist = function() return false end
+    assert(S.StartSavedLookup(item("Vera Plain")) == false, "nor one whose name cannot be sent to Who")
+    A.whoLookup.canCheckBlacklist = canCheck
+    local lookup = S.StartSavedLookup(item("Vera Plain"))
+    assert(type(lookup) == "table" and lookup.record.fullName == "Vera Plain", "a classless entry gets its lookup")
     settleEmpty()
 end
 
