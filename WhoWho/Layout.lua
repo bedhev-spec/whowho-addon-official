@@ -201,7 +201,6 @@ function S.DetailWidth()
     return S.layoutMode=="wide" and D.wideDetailWidth or S.layoutMode=="intermediate" and D.intermediateDetailWidth or 0
 end
 
-
 function S.Layout()
     if not S.window then return end
     S.layoutViewportWidth,S.layoutViewportHeight=UIParent:GetWidth(),UIParent:GetHeight()
