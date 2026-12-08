@@ -33,6 +33,12 @@ local function lines()
         end
     end
 end
+local function label()
+    for _,node in ipairs(panel.children) do
+        for _,child in ipairs(node.children or {}) do if child.kind=="FontString" then return child end end
+    end
+end
+local function exact(text) return lines()==text and panel.height==HEIGHT+label():GetStringHeight()+6 end
 local function red(text) return "|cffe03c31"..text.."|r" end
 local function green(text) return "|cff2fcb4f"..text.."|r" end
 local function failing(fn)
@@ -85,6 +91,7 @@ check(shows==0,"a hidden tooltip gets no panel work on a data change")
 L.listing(s,1,"Veyra Ashfall",{"Veyra Ashfall"})
 hover(1)
 check(lines()~=nil,"and the next Blizzard show works")
+check(exact(red("Veyra Ashfall - Scam / trade fraud")),"the next Blizzard show: exact line and height")
 
 -- Setting off hides the lines at once and a data change shows none; turning it on shows them again.
 p.db.lfgHighlight=false
@@ -97,12 +104,14 @@ check(lines()==nil,"a hover with the setting off shows no line")
 p.db.lfgHighlight=true
 p.LfgHighlight.refresh()
 check(lines()~=nil,"setting back on: the open tooltip's lines return on the next refresh")
+check(exact(red("Veyra Ashfall - Scam / trade fraud")),"setting back on: exact line and height")
 hover(2)
 p.db.lfgHighlight=false
 p.LfgHighlight.refresh()
 p.db.lfgHighlight=true
 hover(1)
 check(lines()~=nil,"a hover after on again shows the lines")
+check(exact(red("Veyra Ashfall - Scam / trade fraud")),"a hover after on again: exact line and height")
 
 -- A failing hover: reported, our lines hidden, the next hover works.
 hover(1)
@@ -117,5 +126,35 @@ reported=failing(function() check(pcall(p.Signals.emit,"bookChanged"),"a failing
 check(#reported>=1 and lines()==nil and panel.height==HEIGHT,"a failing refresh is reported and hides the lines and their room")
 p.Signals.emit("bookChanged")
 check(lines()~=nil,"the next data change shows them again")
+
+-- showPanel forgets the old listing for an id that is not a readable number: a data change then redraws nothing.
+for _,case in ipairs({{"a hidden id",s.secret},{"a non-number id","7"},{"no id",nil}}) do
+    hover(1)
+    check(exact(red("Veyra Ashfall - Scam / trade fraud")),"setup: lines for listing 1 before "..case[1])
+    hover(case[2])
+    L.listing(s,1,"Veyra Ashfall",{"Veyra Ashfall"})
+    p.Signals.emit("bookChanged")
+    check(lines()==nil and panel.height==HEIGHT,case[1]..": a data change does not redraw the old listing")
+end
+
+-- Back-off: two throws put the guard to sleep; a hover on a clean listing then is skipped, and a data change must not redraw listing 1.
+do
+    hover(1)
+    p.Signals.setClock(function() return 2000 end)
+    s.errorHandler=function() end
+    local read=p.LfgRead.listing
+    p.LfgRead.listing=function() error("boom",0) end
+    e[TIP](panel,1); e[TIP](panel,1)
+    p.LfgRead.listing=read
+    hover(2)
+    check(lines()==nil and panel.height==HEIGHT,"a clean listing hovered during back-off shows nothing")
+    p.Signals.emit("bookChanged")
+    check(lines()==nil and panel.height==HEIGHT,"and a data change then does not redraw the old listing's lines")
+    p.Signals.setClock(function() return 2100 end)
+    s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+    hover(1)
+    check(exact(red("Veyra Ashfall - Scam / trade fraud")),"after the wait the hover shows its lines again")
+    p.Signals.setClock(function() return p.manual.nativeRead.read(e.GetTime) end)
+end
 
 print("RESULT lfg-tooltip-state simulated "..T.count().." passed")
