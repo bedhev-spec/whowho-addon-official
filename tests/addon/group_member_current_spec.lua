@@ -1,0 +1,191 @@
+-- Simulated widgets only: a group member's name and class follow the GUID. The store refreshes a known entry; the pane shows the PvE player row's
+-- current facts (name, class, level, faction), and a match only its own entry's.
+local root=arg[1] or "."
+local W=dofile(root.."/tests/addon/group_pane_support.lua")(root)
+local T=W.T
+local check=T.check
+local m=W.member
+local DAY="2026-12-05"
+
+local function entry(group,guid)
+    for _,e in ipairs(group.members) do if e.guid==guid then return e end end
+end
+-- One read of a member: the player row and the group entry, as the recorder writes them.
+local function put(c,id,at,info)
+    assert(c.store.noteMember(3,{guid=info.guid,name=info.name,class=info.class,level=info.level,faction=info.faction,kind="party",
+        place="Westfall"},at,DAY)~=nil)
+    assert(c.store.groupMember(3,id,{guid=info.guid,name=info.name,class=info.class,joinedIn="Westfall"},at))
+end
+local function open(c,name)
+    c.e.UIParent:SetSize(1280,800)
+    c.p.Toggle()
+    c.p.Shell.Layout()
+    c.p.Shell.SetSection("encounters")
+    c.p.Shell.SetEncountersView(name)
+    c.pane=name=="pvp" and c.p.Shell.pvpGroups or c.p.Shell.groups
+end
+local function color(slot) return slot.name.textColor end
+local function same(a,b) return a[1]==b[1] and a[2]==b[2] and a[3]==b[3] end
+local function save(c)
+    c.p.Shell.editor.controls.formSave:Click()
+end
+
+-- Store: a known member's class is filled when it was unreadable, and never replaced by a missing or unreadable one.
+do
+    local c=W.world()
+    local s=c.store
+    local id=assert(s.beginGroup(3,{kind="party",place="Westfall"},100))
+    check(s.groupMember(3,id,{guid=W.guid(1),name="Ari North"},110) and entry(s.groups(3)[1],W.guid(1)).class==nil,"first write: no class")
+    check(s.groupMember(3,id,{guid=W.guid(1),name="Ari North",class="MAGE"},120) and entry(s.groups(3)[1],W.guid(1)).class=="MAGE",
+        "a later readable class fills the entry")
+    for _,bad in ipairs({false,"",{},12,string.rep("x",33)}) do
+        check(s.groupMember(3,id,{guid=W.guid(1),name="Ari North",class=bad},130)==true and entry(s.groups(3)[1],W.guid(1)).class=="MAGE",
+            "an unreadable class ("..type(bad)..") keeps the known one")
+    end
+    check(s.groupMember(3,id,{guid=W.guid(1),name="Ari North"},140) and entry(s.groups(3)[1],W.guid(1)).class=="MAGE","a missing class keeps it")
+    check(#s.groups(3)[1].members==1 and s.groups(3)[1].endAt==140,"still one entry, and the group end follows")
+end
+
+-- Store: a rename between writes reaches the entry, in place; a refused write renames nothing.
+do
+    local c=W.world()
+    local s=c.store
+    local id=assert(s.beginGroup(3,{kind="party",place="Westfall"},100))
+    assert(s.groupMember(3,id,{guid=W.guid(1),name="Ari North",class="MAGE"},110))
+    assert(s.groupMember(3,id,{guid=W.guid(2),name="Bea North",class="ROGUE",joinedIn="Deadmines"},112))
+    check(s.groupMember(3,id,{guid=W.guid(1),name="Ari Renamed",class="MAGE"},120)==true,"the same GUID under a new name")
+    local g=s.groups(3)[1]
+    check(#g.members==2 and g.members[1].guid==W.guid(1) and g.members[1].name=="Ari Renamed" and g.members[2].name=="Bea North"
+        and g.members[2].joinedIn=="Deadmines","the entry takes the new name in place; the others and joinedIn stay")
+    check(s.groupMember(3,id,{guid=W.guid(1),name="Ari"},130)==false and s.groups(3)[1].members[1].name=="Ari Renamed",
+        "a one-part name is refused and renames nothing")
+    check(s.groupMember(3,id+1,{guid=W.guid(1),name="Ari Other"},130)==false and s.groups(3)[1].members[1].name=="Ari Renamed",
+        "a write to another group renames nothing")
+    -- The same on the PvP list.
+    local pvp=s.pvp
+    local pid=assert(pvp.begin(3,{kind="battleground",place="Warsong Gulch"},200))
+    assert(pvp.member(3,pid,{guid=W.guid(1),name="Ari North"},210))
+    assert(pvp.member(3,pid,{guid=W.guid(1),name="Ari Renamed",class="MAGE"},220))
+    local e=pvp.groups(3)[1].members[1]
+    check(#pvp.groups(3)[1].members==1 and e.name=="Ari Renamed" and e.class=="MAGE","a PvP entry takes the new name and a later class")
+end
+
+-- PvE: a class unreadable at first and readable later shows in the row, the detail and Add.
+do
+    local c=W.world()
+    local id=assert(c.store.beginGroup(3,{kind="party",place="Westfall"},c.now-900))
+    put(c,id,c.now-900,{guid=W.guid(1),name="Ari North"})
+    put(c,id,c.now-300,{guid=W.guid(1),name="Ari North",class="MAGE",level=33,faction="Horde"})
+    assert(c.store.endGroup(3,id,c.now-300))
+    open(c,"group")
+    local slot=c.slot("Ari North")
+    check(same(color(slot),{c.p.NameColor(nil,true,"MAGE")}),"the row takes the class colour")
+    c.press(slot)
+    check(c.facts()[2]=="Mage  ·  Level 33  ·  Horde","the detail names the class: "..table.concat(c.facts()," | "))
+    c.press(slot.addList)
+    c.p.Shell.editor.controls.reasonOptions.other:Click()
+    save(c)
+    local listed=assert(c.p.manual.store.find(3,"Ari North"),"saved")
+    check((listed.lastKnown.class or {}).value=="MAGE","Add carries the class")
+end
+
+-- PvE: a rename between writes shows the new name in the row, the detail and Add; the save sticks to the GUID and the chip follows.
+do
+    local c=W.world()
+    local id=assert(c.store.beginGroup(3,{kind="party",place="Westfall"},c.now-900))
+    put(c,id,c.now-900,{guid=W.guid(1),name="Ari North",class="MAGE"})
+    put(c,id,c.now-300,{guid=W.guid(1),name="Ari Renamed",class="MAGE"})
+    assert(c.store.endGroup(3,id,c.now-300))
+    open(c,"group")
+    check(#c.slots()==2 and c.words()[2]=="Ari Renamed" and not c.slot("Ari North"),"the row shows the new name, once")
+    c.press(c.slot("Ari Renamed"))
+    check(c.facts()[1]=="Ari Renamed","the detail shows the new name")
+    c.press(c.slot("Ari Renamed").addFriend)
+    check(c.p.Shell.editor.IsShown() and c.p.Shell.editor.controls.formName:GetText()=="Ari Renamed","Add opens with the new name")
+    save(c)
+    local friend=assert(c.p.manual.store.find(3,"Ari Renamed"),"the Friend is saved under the new name")
+    check(friend.lastKnown.guid==W.guid(1) and (friend.lastKnown.class or {}).value=="MAGE" and not c.p.manual.store.find(3,"Ari North"),
+        "with the GUID and class, and not under the old one")
+    c.p.Shell.SetSection("encounters")
+    c.p.Shell.SetEncountersView("group")
+    local saved=c.slot("Ari Renamed")
+    check(saved.chip:IsShown() and saved.chip.caption:GetText()=="Friend" and not saved.addFriend:IsShown() and not saved.addList:IsShown(),
+        "the row then shows the Friend chip, no conflict")
+end
+
+-- PvE: an older group whose entry holds the old name shows the current name from the player row; a row name that is not a full name is ignored.
+do
+    local c=W.world()
+    local old=assert(c.store.beginGroup(3,{kind="party",place="Westfall"},c.now-7200))
+    put(c,old,c.now-7200,{guid=W.guid(1),name="Ari North",class="MAGE",level=30,faction="Horde"})
+    assert(c.store.endGroup(3,old,c.now-7200))
+    local new=assert(c.store.beginGroup(3,{kind="party",place="Duskwood"},c.now-600))
+    put(c,new,c.now-600,{guid=W.guid(1),name="Ari Renamed",class="MAGE",level=31,faction="Horde"})
+    assert(c.store.endGroup(3,new,c.now-600))
+    check(entry(c.store.groups(3)[2],W.guid(1)).name=="Ari North","fixture: the older entry keeps the old name")
+    open(c,"group")
+    check(c.words()[2]=="Ari Renamed","the newest group shows the current name")
+    c.pane:Refresh()
+    c.press(c.tab("Recent"))
+    local row=c.words()
+    check(row[1]:find("Westfall",1,true) and row[2]=="Ari Renamed","the older group's member shows the current name too: "..table.concat(row," | "))
+    c.press(c.slot("Ari Renamed"))
+    check(c.facts()[1]=="Ari Renamed" and c.facts()[2]=="Mage  ·  Level 31  ·  Horde","and the current level: "..table.concat(c.facts()," | "))
+    c.e.WhowhoGroupDB.regions[3].players[W.guid(1)].name="Ari"
+    c.pane:Refresh()
+    check(c.words()[2]=="Ari North","a row name that is not complete falls back to the entry's")
+end
+
+-- PvE Add: the date is the row's last sighting, not the group end, and the faction and role come from the row; no level.
+do
+    local c=W.world()
+    local id=assert(c.store.beginGroup(3,{kind="party",place="Westfall"},c.now-900))
+    put(c,id,c.now-900,{guid=W.guid(1),name="Ari North",class="MAGE",level=33,faction="Horde"})
+    assert(c.store.endGroup(3,id,c.now-800))
+    assert(c.store.noteMember(3,{guid=W.guid(1),name="Ari North",class="MAGE",level=34,faction="Horde",role="HEALER"},c.now-60,DAY)~=nil)
+    local row=c.store.player(3,W.guid(1))
+    check(row.lastAt==c.now-60 and c.store.groups(3)[1].endAt==c.now-800,"fixture: the row's sighting differs from the group end")
+    open(c,"group")
+    c.press(c.slot("Ari North").addList)
+    c.p.Shell.editor.controls.reasonOptions.other:Click()
+    save(c)
+    local known=assert(c.p.manual.store.find(3,"Ari North"),"saved").lastKnown
+    check((known.class or {}).at==c.now-60 and known.faction and known.faction.value=="Horde" and known.faction.at==c.now-60 and known.level==nil,
+        "the Blacklist entry carries class and faction at the row's sighting, and no level")
+    local c2=W.world()
+    local id2=assert(c2.store.beginGroup(3,{kind="party",place="Westfall"},c2.now-900))
+    put(c2,id2,c2.now-900,{guid=W.guid(2),name="Bea North",class="ROGUE"})
+    assert(c2.store.noteMember(3,{guid=W.guid(2),name="Bea North",class="ROGUE",role="TANK"},c2.now-60,DAY)~=nil)
+    open(c2,"group")
+    c2.press(c2.slot("Bea North").addFriend)
+    local editor=c2.p.Shell.editor
+    local role
+    for name,button in pairs(editor.controls.roleOptions) do if button.selected then role=name end end
+    check(role=="TANK","a Friend Add preselects the row's role")
+end
+
+-- PvP: the detail shows the match entry's facts only, though the GUID has a PvE row with a level and a faction; Add keeps the class from the match.
+do
+    local c=W.world()
+    local id=assert(c.store.beginGroup(3,{kind="party",place="Westfall"},c.now-3000))
+    put(c,id,c.now-3000,{guid=W.guid(63),name="Rook Pveold",class="ROGUE",level=40,faction="Horde"})
+    assert(c.store.endGroup(3,id,c.now-3000))
+    local pid=assert(c.store.pvp.begin(3,{kind="battleground",place="Warsong Gulch"},c.now-600))
+    assert(c.store.pvp.member(3,pid,{guid=W.guid(63),name="Rook Embergale",class="WARRIOR"},c.now-600))
+    assert(c.store.pvp["end"](3,pid,c.now-600))
+    open(c,"pvp")
+    c.press(c.band(1))
+    local slot=c.slot("Rook Embergale")
+    check(slot and not c.slot("Rook Pveold") and same(color(slot),{c.p.NameColor(nil,true,"WARRIOR")}),"the row shows the match name and class")
+    c.press(slot)
+    local facts=c.facts()
+    check(facts[1]=="Rook Embergale" and facts[2]=="Warrior" and facts[3]=="Grouped in: Warsong Gulch · 10 min ago",
+        "the PvP detail has no PvE level or faction: "..table.concat(facts," | "))
+    c.press(slot.addFriend)
+    save(c)
+    local friend=assert(c.p.manual.store.find(3,"Rook Embergale"),"saved under the match name")
+    check((friend.lastKnown.class or {}).value=="WARRIOR" and (friend.lastKnown.class or {}).at==c.now-600 and friend.lastKnown.guid==W.guid(63),
+        "Add carries the match class, dated by the match end")
+end
+
+print(string.format("RESULT group-member-current %d passed",T.count()))

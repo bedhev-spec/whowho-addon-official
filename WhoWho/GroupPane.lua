@@ -56,6 +56,20 @@ function P.CreateViewSwitch(parent,pick,items,pad)
 end
 
 local function text(value) return type(value)=="string" and value~="" and P.DisplayText(value) or nil end
+local function word(value) return type(value)=="string" and value~="" and value or nil end
+
+-- The current facts of a member, one reading for the row, the detail and Add: the PvE player row of the same GUID and region when
+-- it has one, else the group entry. A match is shown from its entry alone, whatever PvE row the GUID has; row is that PvE row
+-- anyway, for what Add takes from it (faction, role, sighting time).
+local function factsOf(member,pvp)
+    local s,region=P.GroupStore.active,A.region
+    local row=s and region and s.player(region,member.guid) or nil
+    local own=not pvp and row or nil
+    local level=own and own.level
+    if not (type(level)=="number" and level>=1 and level<=999 and level%1==0) then level=nil end
+    return {guid=member.guid,name=own and P.CharacterName.IsComplete(own.name) and own.name or member.name,
+        class=own and word(own.class) or word(member.class),level=level,faction=own and word(own.faction),row=row}
+end
 
 -- Instance names in the order they were entered.
 local function playedNames(group)
@@ -106,16 +120,14 @@ function P.CreateGroupPane(parent,blocked,mode)
     -- Add friend / Add to Blacklist go through the shell's add flow; a saved player is never added twice.
     -- The recorded class and faction travel as menu-style evidence; no level, it goes stale. A match member is dated by the match end, whatever PvE row the GUID has.
     local function add(line,section)
-        local member,store,region=line.member,A.store,A.region
-        local saved,conflict=savedAs(member)
+        local store,region=A.store,A.region
+        local facts=factsOf(line.member,pvp)
+        local saved,conflict=savedAs(facts)
         if not store or not region or saved or conflict then pane:Refresh(); return end
-        local s=P.GroupStore.active
-        local row=s and s.player(region,member.guid)
-        local evidence={region=region,name=member.name,guid=member.guid,source="Player menu",
-            at=not pvp and row and row.lastAt or line.group.endAt,class=type(member.class)=="string" and member.class or nil,
-            faction=row and row.faction}
-        P.Shell.OpenPlayerAdd(section,member.name,evidence,function() return A.store==store and A.region==region end,
-            row and row.role)
+        local row=facts.row
+        local evidence={region=region,name=facts.name,guid=facts.guid,source="Player menu",
+            at=not pvp and row and row.lastAt or line.group.endAt,class=facts.class,faction=row and row.faction}
+        P.Shell.OpenPlayerAdd(section,facts.name,evidence,function() return A.store==store and A.region==region end,row and row.role)
     end
 
     -- A press is armed by a left press on the control and dropped by leaving it, hiding it or rebinding its slot.
@@ -263,14 +275,14 @@ function P.CreateGroupPane(parent,blocked,mode)
 
     local function bindMember(slot,entry)
         local member=entry.member
-        local class=type(member.class)=="string" and member.class or nil
-        slot.name:SetText(P.DisplayText(member.name))
-        slot.name:SetTextColor(P.NameColor(nil,true,class))
+        local facts=factsOf(member,pvp)
+        slot.name:SetText(P.DisplayText(facts.name))
+        slot.name:SetTextColor(P.NameColor(nil,true,facts.class))
         local joined=not pvp and text(member.joinedIn) or nil
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
         slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
-        local saved,conflict=savedAs(member)
+        local saved,conflict=savedAs(facts)
         slot.chip:SetShown(saved~=nil)
         slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or "")
         for _,button in ipairs({slot.addFriend,slot.addList}) do
@@ -307,23 +319,21 @@ function P.CreateGroupPane(parent,blocked,mode)
     -- The facts of one member for the detail pane.
     local function detailOf(line)
         local group,member=line.group,line.member
-        local s,region=P.GroupStore.active,A.region
-        local row=s and region and s.player(region,member.guid) or {}
-        local class=type(member.class)=="string" and member.class or nil
+        local facts=factsOf(member,pvp)
+        local class=facts.class
         local parts={}
         local className=M.className(class)
         if className then parts[#parts+1]=className end
-        local level=row.level
-        if type(level)=="number" and level>=1 and level<=999 and level%1==0 then parts[#parts+1]=L("Level %d",level) end
-        local faction=text(row.faction)
+        if facts.level then parts[#parts+1]=L("Level %d",facts.level) end
+        local faction=text(facts.faction)
         if faction then parts[#parts+1]=L(faction) end
         local lines={
             L("Grouped in: %s · %s",not pvp and text(member.joinedIn) or text(group.place) or L("Unknown"),relativeTime(endOf(group,lastNow),lastNow)),
         }
         local names=pvp and {} or playedNames(group)
         for i=#names,1,-1 do lines[#lines+1]=L("Played in: %s",names[i]) end
-        local saved,conflict=savedAs(member)
-        return {key=line.key,name=P.DisplayText(member.name),color={P.NameColor(nil,true,class)},
+        local saved,conflict=savedAs(facts)
+        return {key=line.key,name=P.DisplayText(facts.name),color={P.NameColor(nil,true,class)},
             meta=table.concat(parts,"  ·  "),lines=lines,saved=saved,blocked=conflict,canAdd=A.store~=nil}
     end
 

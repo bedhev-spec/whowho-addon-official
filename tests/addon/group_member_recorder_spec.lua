@@ -53,4 +53,22 @@ do
     check(r.row(G1)==nil and #r.groups()==0,"and no player row, no PvE group")
 end
 
+-- A class unreadable at the first read and readable at the next fills the entry and the row; a rename shows in both.
+do
+    local r=R.boot()
+    r.party({R.member(1,{class=false}),R.member(2)})
+    r.settle()
+    check(entry(r.groups()[1],G1).class==nil,"fixture: the first read has no class")
+    r.w.units.party1.class="MAGE"
+    r.config.time=r.config.time+60
+    r.settle()
+    check(entry(r.groups()[1],G1).class=="MAGE" and r.row(G1).class=="MAGE","a later readable class fills the entry and the row")
+    r.w.units.party2.name="Bea Renamed"
+    r.config.time=r.config.time+60
+    r.settle()
+    local g=r.groups()[1]
+    check(#g.members==2 and entry(g,G2).name=="Bea Renamed" and r.row(G2).name=="Bea Renamed" and #r.groups()==1,
+        "a rename between reads shows in the entry and the row, in the same group")
+end
+
 print(string.format("RESULT group-member-recorder %d passed",count))
