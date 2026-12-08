@@ -459,6 +459,23 @@ do
     assert(sent == 0 and not filter and S.footer:GetText() ~= "STALE FOOTER", "the classed edit asks nothing and resets the footer")
 end
 
+-- The Guild page: the form closing during the also-personal save ends the click, so the personal entry gets local reads
+-- only and no Who is attempted (a refused attempt would start the wait); the next real Save asks at once.
+do
+    cases = cases + 1
+    tick(); target = nil
+    local armed = true
+    p.Signals.on("userDataChanged", function() if armed then armed = false; form.form:Hide() end end)
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    form.formName:SetText("Lia Guildlost"); form.reasonOptions.other:Click(); form.guildShare:Click()
+    local sent, lost = counted(function() form.formSave:Click() end)
+    assert(not armed and not form.form:IsShown() and record("Lia Guildlost"), "fixture: the form closed during the personal save")
+    assert(sent == 0 and lost == 0 and not filter, "no Who was attempted for the personal entry")
+    sent = typed("blacklist", "Lia Nextentry")
+    assert(sent == 1 and filter, "a later real Save click asks Who without waiting")
+    settleEmpty()
+end
+
 -- A save made by code never sends Who or runs a check: sync, imports and moves have no click to carry it.
 do
     cases = cases + 1
