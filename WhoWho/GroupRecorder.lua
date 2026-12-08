@@ -4,7 +4,7 @@
 -- A player is written only after the Groups setting's stay (2, 5 or 10 min) in the home party, so short swap parties and passers-by leave no trace.
 -- One group is one lineup: a newcomer joins the open group, unless a member recorded in it has left; then a new group starts.
 -- A raid is one group per raid: its roster moves all night, so the swap rule applies to parties only.
--- A party that has been a raid for 120 s becomes a raid group: the kind is saved, so a /reload keeps it.
+-- A home group is a raid only after 120 s of raid reads, for a new group and an existing one alike: the kind is saved, so a /reload keeps it.
 local P = WhowhoPreview
 local A = P.manual
 local read, member = A.nativeRead.read, A.nativeRead.member
@@ -17,7 +17,7 @@ local HOLD = RETRIES * DELAY
 -- Seconds a player must stay in the party before being recorded: layer-swap parties and one-mob groups are short.
 -- Read live from the setting at each check, never cached.
 local function minDwell() return P.SavedSettings.groupDwell(P.db and P.db.groupDwell) end
--- Seconds a party must stay a raid before its group is a raid: a mistaken party-raid-party switch marks nothing.
+-- Seconds the roster must read as a raid before a home group is a raid: a mistaken party-raid-party switch marks nothing.
 local RAID_DWELL = 120
 -- An open group from an earlier login is picked up again only within this many seconds of its last write.
 local RESUME_WINDOW = 3600
@@ -25,9 +25,12 @@ local FIELDS = {class=true, level=true, faction=true}
 local revision = 0
 -- True while a read found members whose names are not loaded: UNIT_NAME_UPDATE then re-reads.
 local waiting = false
--- The open group: id, kind, the member guids and instance ids already written, the (guid, instance) pairs credited,
--- and raidSince (when a party group was first read as a raid, in this stretch). A reload rebuilds it from the store.
+-- The open group: id, kind, the member guids and instance ids already written and the (guid, instance) pairs credited.
+-- A reload rebuilds it from the store.
 local session
+-- Server time of the first raid read of the current home stretch; a party read ends it. Not per group: a group begun
+-- during the stretch counts it too. Home lane only.
+local raidSince
 -- guid -> server time first seen in the home party, for players not yet recorded. Memory only, never saved.
 -- Kept through reads where the player's slot is unreadable; dropped when the player is gone from the roster.
 local seen = {}
@@ -51,7 +54,7 @@ local function useLane(side)
     parked[side] = nil
 end
 local function forgetAll()
-    seen = {}
+    seen, raidSince = {}, nil
     for _, saved in pairs(parked) do saved.seen = {} end
 end
 
@@ -87,7 +90,7 @@ end
 -- Ends the open group. One left by an earlier login ended when it was last written, not now.
 local function finish(s, region, now)
     local id, at = session and session.id, now
-    session, seen, holdSince = nil, {}, nil
+    session, seen, holdSince, raidSince = nil, {}, nil, nil
     if not id then
         local group = openSaved(s, region)
         if group then
@@ -171,31 +174,21 @@ local function write(s, region, kind, members, unknown, retry, people, place, in
         if saved and s.endGroup(region, saved.id, saved.endAt) then changed = true end
         session, seen, group, known = nil, {}, nil, {}
     end
+    if not match then raidSince = kind == "raid" and math.min(raidSince or now, now) or nil end
+    local dwelt = raidSince ~= nil and now - raidSince >= RAID_DWELL
     local ready, first, due, here = dwell(members, known, now, people)
     if #ready == 0 then
         holdSince = nil
-        if session then session.raidSince = nil end
         return changed, due
     end
     if not session and group then session = {id=group.id, kind=group.kind, place=group.place, members=known, played={}, credited={}} end
-    -- A raid read never swaps; after RAID_DWELL s as a raid the group stays a raid even when shrunk to a party.
-    -- Only a party that stayed a raid for RAID_DWELL s becomes one (kept and saved); a quicker switch back changes nothing.
-    -- The wait rides the dwell timer: its due time joins the next one, and that read marks it.
-    if session and not match and session.kind ~= "raid" then
-        if kind ~= "raid" then
-            session.raidSince = nil
-        else
-            local since = math.min(session.raidSince or now, now)
-            session.raidSince = since
-            if now - since >= RAID_DWELL then
-                session.kind, session.raidSince = "raid", nil
-                if s.markRaid(region, session.id) then changed = true end
-            elseif not due or since + RAID_DWELL < due then
-                due = since + RAID_DWELL
-            end
-        end
+    -- A group read as a raid for RAID_DWELL s becomes a raid (kept and saved) and stays one when shrunk to a party.
+    if session and not match and session.kind ~= "raid" and dwelt then
+        session.kind = "raid"
+        if s.markRaid(region, session.id) then changed = true end
     end
-    local raid = match ~= nil or kind == "raid" or (session ~= nil and session.kind == "raid")
+    -- A raid group never swaps.
+    local raid = match ~= nil or dwelt or (session ~= nil and session.kind == "raid")
     -- Left: a recorded member missing from the read, with no unreadable slot left that could be them.
     local missing = 0
     for guid in pairs(known) do
@@ -218,11 +211,13 @@ local function write(s, region, kind, members, unknown, retry, people, place, in
         ready = kept
         if #ready == 0 then return false, due, true end
     end
+    -- A group begun before RAID_DWELL s of raid reads is a party, whatever this read shows.
+    local gkind = match or (dwelt and "raid" or "party")
     if first and (not session or (not raid and missing > unknown)) then
         -- A new lineup: the group starts when its first newcomer arrived. Beginning it ends the old one at its last write.
-        local id = s.beginGroup(region, {kind=match or kind, place=place}, first)
+        local id = s.beginGroup(region, {kind=gkind, place=place}, first)
         if not id then return false, due end
-        session, changed = {id=id, kind=match or kind, place=place, members={}, played={}, credited={}}, true
+        session, changed = {id=id, kind=gkind, place=place, members={}, played={}, credited={}}, true
     end
     local credited = false
     for _, one in ipairs(ready) do
@@ -249,6 +244,10 @@ local function write(s, region, kind, members, unknown, retry, people, place, in
     end
     if credited and not session.played[instance.id] and s.groupPlayed(region, session.id, instance, now) then
         session.played[instance.id], changed = true, true
+    end
+    -- The wait rides the dwell timer: the 120 s point gets a timer even when no roster event comes.
+    if raidSince and not dwelt and session and session.kind ~= "raid" and (not due or raidSince + RAID_DWELL < due) then
+        due = raidSince + RAID_DWELL
     end
     return changed, due, hold
 end

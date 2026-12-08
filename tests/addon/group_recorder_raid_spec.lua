@@ -75,4 +75,45 @@ for _,case in ipairs({{"pvp","battleground","Warsong Gulch",489,true},{"arena","
     check(#g==1 and g[1].kind==case[2] and #r.groups()==0,case[2].." keeps its match kind")
 end
 
+-- A new group whose stay completes during a 15 s raid blip is a party, and stays one after the blip.
+local function blip(r)
+    r.party({R.member(1),R.member(2)}); r.fire(); r.run()
+    wait(r,105)
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
+    wait(r,13)
+end
+do
+    local r=R.boot()
+    blip(r)
+    local g=r.groups()
+    check(#g==1 and #g[1].members==2 and g[1].kind=="party","the group begun in the blip is a party")
+    r.party({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,600)
+    check(#r.groups()==1 and r.groups()[1].kind=="party","it stays a party after the blip")
+end
+
+-- The 120 s point of a group begun in the raid stretch gets a timer: no roster event is needed.
+do
+    local r=R.boot()
+    local sig=r.countSignal()
+    blip(r)
+    local before=sig.emits
+    check(r.groups()[1].kind=="party" and r.pending()>0,"the raid point is armed")
+    wait(r,100)
+    check(r.groups()[1].kind=="party","not yet at 100 s of raid")
+    wait(r,30)
+    check(r.groups()[1].kind=="raid" and sig.emits==before+1,"the timer marks it and the pane is told")
+end
+
+-- A raid of strangers that shrinks to a party and then swaps keeps its raid group: it began as a raid.
+do
+    local r=R.boot()
+    r.raid({R.member(1),R.member(2)}); r.fire(); r.run(); wait(r,125)
+    local id=r.groups()[1].id
+    check(r.groups()[1].kind=="raid","fixture: the group began as a raid")
+    r.party({R.member(1)}); r.fire(); wait(r,2); wait(r,60)
+    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,122)
+    local g=r.groups()
+    check(#g==1 and g[1].id==id and g[1].kind=="raid" and r.row(G3)~=nil,"the swap after the shrink joins the raid group")
+end
+
 print(string.format("RESULT group-recorder-raid %d passed 0 failed",count))
