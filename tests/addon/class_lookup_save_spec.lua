@@ -505,6 +505,90 @@ do
     settleEmpty()
 end
 
+-- A throw inside the Blacklist lookup is reported and never leaves the lookup busy: the next Save asks Who at once.
+-- (1) before anything is sent, (2) after the Who was registered but before it was sent, (3) when its result is handled.
+do
+    cases = cases + 1
+    tick(); target = nil
+    local errs = captureErrors()
+    local try, armed = A.tryBlacklistMetadata, true
+    A.tryBlacklistMetadata = function(...)
+        if armed then armed = false; error("simulated metadata failure") end
+        return try(...)
+    end
+    S.SetSection("blacklist"); S.addButton:Click(); form.formName:SetText("Nell Throwing"); form.reasonOptions.other:Click()
+    local sent = counted(function() form.formSave:Click() end)
+    A.tryBlacklistMetadata = try
+    assert(not armed and #errs == 1 and errs[1]:find("simulated metadata failure", 1, true), "the failure is reported once")
+    assert(sent == 0 and record("Nell Throwing") and not form.form:IsShown(), "and the save finished")
+    tick()
+    sent = typed("blacklist", "Nell Next")
+    assert(sent == 1 and filter, "the next Save asks Who: nothing is left busy")
+    settleEmpty()
+    s.errorHandler = function(err) print("FAIL unexpected reported error: " .. tostring(err)) end
+end
+
+do
+    cases = cases + 1
+    tick(); target = nil
+    local errs = captureErrors()
+    assert(A.save(nil, "blacklist", "Orla Faction", "", nil, {"other"}))
+    local id = record("Orla Faction").id
+    assert(A.store.observeBlacklist(id, {region=3, name="Orla Faction", guid="G-Orla", source="Target", at=config.time, faction="Alliance"}))
+    A.refresh()
+    local playerFaction = A.playerFaction
+    -- Only once the Who is registered (its chat filter is up), so the throw lands inside the request.
+    A.playerFaction = function(...)
+        if filter then error("simulated faction failure") end
+        return playerFaction(...)
+    end
+    local sent0 = #sends
+    S.StartSavedLookup(item("Orla Faction"))
+    A.playerFaction = playerFaction
+    assert(#errs == 1 and errs[1]:find("simulated faction failure", 1, true), "the failure is reported once")
+    assert(not filter and #sends == sent0, "the half-started Who sent nothing and left no chat filter behind")
+    tick()
+    local sent = typed("blacklist", "Orla Next")
+    assert(sent == 1 and filter, "the next Save asks Who: neither the lookup nor the Who is left busy")
+    settleEmpty()
+    s.errorHandler = function(err) print("FAIL unexpected reported error: " .. tostring(err)) end
+end
+
+do
+    cases = cases + 1
+    tick(); target = nil
+    typed("blacklist", "Pia Resulting")
+    local refresh = A.refresh
+    A.refresh = function() A.refresh = refresh; error("simulated refresh failure") end
+    local ok, err = pcall(answer, "Pia Resulting")
+    A.refresh = refresh
+    assert(not ok and tostring(err):find("simulated refresh failure", 1, true), "the failure while handling the result is raised")
+    assert(not filter, "and the finished Who is closed")
+    tick()
+    local sent = typed("blacklist", "Pia Next")
+    assert(sent == 1 and filter, "the next Save asks Who: the failed result left nothing busy")
+    settleEmpty()
+end
+
+-- A throw after the Who was sent does not cancel it: the search stays pending and its result is still taken.
+do
+    cases = cases + 1
+    tick(); target = nil
+    local errs = captureErrors()
+    local refresh, sent0 = A.refresh, #sends
+    A.refresh = function(...)
+        if #sends > sent0 then A.refresh = refresh; error("simulated repaint failure") end
+        return refresh(...)
+    end
+    local sent = typed("friend", "Quill Sent")
+    A.refresh = refresh
+    assert(sent == 1 and #errs == 1 and errs[1]:find("simulated repaint failure", 1, true), "the failure is reported once")
+    assert(filter and A.whoLookup.running(record("Quill Sent").id), "the sent Who is still pending")
+    answer("Quill Sent")
+    assert(item("Quill Sent").class == "SHAMAN", "and its result is taken")
+    s.errorHandler = function(err) print("FAIL unexpected reported error: " .. tostring(err)) end
+end
+
 -- A save made by code never sends Who or runs a check: sync, imports and moves have no click to carry it.
 do
     cases = cases + 1
