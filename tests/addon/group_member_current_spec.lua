@@ -234,4 +234,25 @@ do
     check(c.p.Shell.editor.IsShown() and c.p.Shell.editor.controls.formName:GetText()=="Ari Renamed","Add opens the editor with the current name")
 end
 
+-- Store: a known member's write says whether the entry changed.
+do
+    local c=W.world()
+    local s=c.store
+    local id=assert(s.beginGroup(3,{kind="party",place="Westfall"},100))
+    local ok,changed=s.groupMember(3,id,{guid=W.guid(1),name="Ari North"},110)
+    check(ok==true and not changed,"a new member reports no update (the caller knows it is new)")
+    ok,changed=s.groupMember(3,id,{guid=W.guid(1),name="Ari North"},120)
+    check(ok==true and changed==false,"an identical write changes nothing")
+    ok,changed=s.groupMember(3,id,{guid=W.guid(1),name="Ari Renamed"},130)
+    check(ok==true and changed==true,"a rename changes the entry")
+    ok,changed=s.groupMember(3,id,{guid=W.guid(1),name="Ari Renamed",class="MAGE"},140)
+    check(ok==true and changed==true,"a class fill changes it")
+    ok,changed=s.groupMember(3,id,{guid=W.guid(1),name="Ari Renamed",class="MAGE"},150)
+    check(ok==true and changed==false,"the same class again changes nothing")
+    ok,changed=s.groupMember(3,id,{guid=W.guid(1),name="Ari Renamed"},160)
+    check(ok==true and changed==false,"a missing class changes nothing")
+    ok,changed=s.groupMember(3,id,{guid=W.guid(1),name="Ari"},170)
+    check(ok==false and not changed,"a refused write changes nothing")
+end
+
 print(string.format("RESULT group-member-current %d passed",T.count()))

@@ -234,9 +234,9 @@ local function write(s, region, kind, members, unknown, retry, people, place, in
         local point = s.noteMember(region, info, now, day)
         if point ~= nil then
             if point then changed = true end
-            if s.groupMember(region, session.id, {guid=one.guid, name=one.name, class=info.class, joinedIn=place}, now) and fresh then
-                session.members[one.guid], changed = true, true
-            end
+            local added, updated = s.groupMember(region, session.id, {guid=one.guid, name=one.name, class=info.class, joinedIn=place}, now)
+            if added and fresh then session.members[one.guid], changed = true, true end
+            if updated then changed = true end
             if instance and reader.visible(one.token) then
                 local run, dayPoint = s.noteInstance(region, one.guid, instance, now, day)
                 if run ~= nil then

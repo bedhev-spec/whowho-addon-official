@@ -71,4 +71,45 @@ do
         "a rename between reads shows in the entry and the row, in the same group")
 end
 
+-- A write that only renames a member or fills a class signals the screens once; an identical read signals nothing.
+do
+    local r=R.boot()
+    r.e.UIParent:SetSize(1280,800)
+    r.p.Toggle()
+    r.p.Shell.Layout()
+    r.p.Shell.SetSection("encounters")
+    r.p.Shell.SetEncountersView("group")
+    local pane=r.p.Shell.groups
+    local function names()
+        local list={}
+        local function walk(frame)
+            for _,child in ipairs(frame.children or {}) do
+                if child.entry and child.entry.member and child:IsVisible() then list[#list+1]=child.name:GetText() end
+                walk(child)
+            end
+        end
+        walk(pane)
+        return list
+    end
+    r.party({R.member(1,{class=false}),R.member(2)})
+    r.settle()
+    local n=r.countSignal()
+    r.config.time=r.config.time+60
+    r.settle()
+    check(n.emits==0 and names()[1]=="Ari North","fixture: an identical read signals nothing")
+    r.w.units.party1.name="Ari Renamed"
+    r.config.time=r.config.time+60
+    r.settle()
+    local seen=names()
+    check(n.emits==1 and seen[1]=="Ari Renamed" and seen[2]=="Bea North","a rename signals once and the open pane shows it without a tick")
+    r.w.units.party1.class="MAGE"
+    r.w.units.party2.name="Bea Renamed"
+    r.config.time=r.config.time+60
+    r.settle()
+    check(n.emits==2 and entry(r.groups()[1],G1).class=="MAGE" and names()[2]=="Bea Renamed","a class fill and a rename in one batch signal once")
+    r.config.time=r.config.time+60
+    r.settle()
+    check(n.emits==2,"the next identical read signals nothing")
+end
+
 print(string.format("RESULT group-member-recorder %d passed",count))
