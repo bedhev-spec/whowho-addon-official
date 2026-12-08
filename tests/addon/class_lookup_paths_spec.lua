@@ -263,7 +263,7 @@ do
         "Open existing selects the entry and sends no Who")
 end
 
--- The owner changes during the click: before the commit nothing is saved; after it the entry stays and no Who starts.
+-- The owner changes during the click: before the commit nothing is saved; after it the entry stays and is still looked up (it is the current entry).
 do
     cases = cases + 1
     tick(); target = nil
@@ -283,7 +283,10 @@ do
         if armed then armed = false; form.formNote:SetText("Changed after the commit") end
     end)
     sent = counted(function() form.formSave:Click() end)
-    assert(sent == 0 and not filter and form.form:IsShown() and record("Lena Owner"), "the entry is saved, the form stays, no Who")
+    assert(sent == 1 and filter and form.form:IsShown() and record("Lena Owner"),
+        "the entry is saved, the form stays, and the saved entry is looked up once")
+    rows = {}
+    assert(chat("0 players total")); flush()
     form.formCancel:Click()
 end
 

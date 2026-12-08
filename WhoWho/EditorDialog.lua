@@ -426,11 +426,15 @@ function P.EditorDialog.Create(parent, options)
                 if noteShareable(note) then approval.note=note end
             end
             local saved, issue, statusCheck=options.save(original,section,name,note,role,reasons,moving,saveEvidence,ownsSave)
-            if ownsSave and not ownsSave() then return end
-            if not saved then controls.formError:SetText(L(issue)); return end
+            -- A saved entry is looked up while it is still current, even if the form was closed or changed meanwhile.
+            if saved and not ownsSave() then options.startLookup(saved,statusCheck); return end
+            if not saved then
+                if not ownsSave() then return end
+                controls.formError:SetText(L(issue)); return
+            end
             -- Who needs this click's hardware event: hiding the form (the Save button's parent) ends it, so start first.
-            local lookup=options.startLookup(saved,statusCheck)
-            controls.form:Hide(); options.onSaved(saved,guildScope,approval,moving,lookup); return
+            local lookup,current=options.startLookup(saved,statusCheck)
+            controls.form:Hide(); options.onSaved(current or saved,guildScope,approval,moving,lookup); return
         end
     end
     controls.formSave=P.Button(controls.form,L("Save"),94,34,function()
