@@ -410,6 +410,7 @@ function R.Create(w,ctx)
             if S.selected.membership=="friend" then S.editor.Open(S.selected,"blacklist",fieldText(S.searchBox),false,true); return end
             local moved, issue=P.manual.move(S.selected)
             if not moved then showFooter(issue,true); return end
+            S.StartSavedLookup(moved)
             S.SelectAfterMove(moved)
         end)
         P.SetEnabled(S.addButton,P.manual.store~=nil)

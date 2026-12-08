@@ -49,6 +49,12 @@ function lookup.canCheckBlacklist(item)
         and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
 end
 
+-- Record state only: a resolved Friend with no class from any source.
+function lookup.canCheckFriend(item)
+    return item and item.membership == "friend" and item.identityState == "resolved" and not item.class
+        and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
+end
+
 local function currentView(subject)
     for _, item in ipairs(A.records) do
         if same(item, subject) then return item end
