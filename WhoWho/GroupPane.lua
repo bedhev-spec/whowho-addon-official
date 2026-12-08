@@ -375,7 +375,7 @@ function P.CreateGroupPane(parent,blocked,mode)
             for _,tab in ipairs(tabs) do tab.page=1 end
         end
         local anchor=M.firstOnPage(tabs[current].entries,tabs[current].page,pageSize)
-        local lists=G.build(groups,now,query,folded)
+        local lists=G.build(groups,now,query,folded,function(member) return factsOf(member,pvp).name end)
         for index,tab in ipairs(tabs) do tab.entries=lists[index] end
         if fresh then current=M.firstFilled(lists) end
         local jumping=jump; jump=false -- consumed here: a throw below must not leave it set

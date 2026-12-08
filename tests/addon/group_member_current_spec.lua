@@ -188,4 +188,50 @@ do
         "Add carries the match class, dated by the match end")
 end
 
+-- Two groups of one GUID, renamed between them: the older entry keeps the old name, the row shows the current one.
+local function renamedWorld()
+    local c=W.world()
+    local old=assert(c.store.beginGroup(3,{kind="party",place="Westfall"},c.now-7200))
+    put(c,old,c.now-7200,{guid=W.guid(1),name="Ari North",class="MAGE"})
+    assert(c.store.endGroup(3,old,c.now-7200))
+    local new=assert(c.store.beginGroup(3,{kind="party",place="Duskwood"},c.now-600))
+    put(c,new,c.now-600,{guid=W.guid(1),name="Ari Renamed",class="MAGE"})
+    assert(c.store.endGroup(3,new,c.now-600))
+    check(entry(c.store.groups(3)[2],W.guid(1)).name=="Ari North","fixture: the older entry keeps the old name")
+    open(c,"group")
+    return c
+end
+
+-- Search agrees with the screen: the current name marks the older group's row; the old name marks nothing.
+do
+    local c=renamedWorld()
+    local box=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    box:SetText("renamed")
+    local marked=0
+    for _,caption in ipairs({"Last hour","Recent"}) do
+        c.tab(caption):Click()
+        local slot=c.slot("Ari Renamed")
+        check(slot and slot.entry.found,"the current name marks the row in "..caption)
+        marked=marked+1
+    end
+    check(marked==2,"both groups' rows are marked")
+    box:SetText("north")
+    check(#c.slots()==0,"the old name matches no row: "..table.concat(c.words()," | "))
+    box:SetText("")
+    check(c.p.GroupModel.build({{id=1,kind="party",place="Westfall",endAt=10,played={},members={{guid=W.guid(1),name="Ari North"}}}},20,"renamed",{},
+        function() return "Ari Renamed" end)[1][2].found==true,"the model takes the name source")
+end
+
+-- Add checks the saved state by the name on screen: a name-only Friend under the old name does not stop Add for the renamed row.
+do
+    local c=renamedWorld()
+    c.s:add("Ari North",nil,nil,"friend")
+    c.pane:Refresh()
+    c.tab("Recent"):Click()
+    local slot=c.slot("Ari Renamed")
+    check(slot and slot.addFriend:IsShown() and not slot.chip:IsShown(),"the row offers Add for the current name")
+    c.press(slot.addFriend)
+    check(c.p.Shell.editor.IsShown() and c.p.Shell.editor.controls.formName:GetText()=="Ari Renamed","Add opens the editor with the current name")
+end
+
 print(string.format("RESULT group-member-current %d passed",T.count()))
