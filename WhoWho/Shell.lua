@@ -404,12 +404,12 @@ local function copyRosterRow(row) P.RosterActions.Copy(row,rosterPointerBlocked)
 local function favoriteRosterRow(row,_,_,press) P.RosterActions.Favorite(row,press,rosterPointerBlocked,showFooter) end
 local function inviteOrMuteRosterRow(row,button,key,press) P.RosterActions.InviteOrMute(row,button,key,press,rosterPointerBlocked,showFooter) end
 local function deleteRosterRow(row,_,_,press) P.RosterDelete.Row(row,press,rosterPointerBlocked,requestGuildSync) end
--- Looks up the class of a saved Friend or Blacklist entry that has none (local reads first, then Who), from the entry's
--- state alone. Runs inside the click: the Who needs its hardware event. Returns nil when the entry has a class or is no
--- personal entry, false for a Blacklist entry no lookup could start for (one that has a class included), else the
--- Blacklist lookup. Until the saved row is selected, its notices are held in lookup.early; showSavedBlacklistLookup then
--- shows them. localOnly: the click is known lost (its form closed), so only local reads run and Who is never asked.
--- It only acts while the saved entry is still the current one (same id and name, current region), whatever the form is doing.
+-- After a save, finds the class of a Friend or Blacklist entry that has none: local reads first, then Who. It decides
+-- from the entry itself and runs inside the Save click, because Who needs that click. It only acts on the entry that
+-- was saved (same id and name, current region), whether or not the form is still open.
+-- Returns the Blacklist lookup (its footer notices wait in lookup.early until the row is selected), nil when there is
+-- nothing to do, or false when a Blacklist entry cannot be looked up (one that already has a class included).
+-- localOnly: the click is gone because the form closed, so Who is skipped.
 local function currentRow(saved)
     local A=P.manual
     for _,row in ipairs(A.records) do
