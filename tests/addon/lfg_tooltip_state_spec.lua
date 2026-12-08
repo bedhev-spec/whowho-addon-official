@@ -133,8 +133,24 @@ for _,case in ipairs({{"a hidden id",s.secret},{"a non-number id","7"},{"no id",
     check(exact(red("Veyra Ashfall - Scam / trade fraud")),"setup: lines for listing 1 before "..case[1])
     hover(case[2])
     L.listing(s,1,"Veyra Ashfall",{"Veyra Ashfall"})
+    -- matches() and readable() already give no lines for such an id, so the only trace of a kept id is refresh work on the tooltip.
+    local shows,show=0,p.LfgPanel.show
+    p.LfgPanel.show=function(tooltip,...) if tooltip==panel then shows=shows+1 end return show(tooltip,...) end
     p.Signals.emit("bookChanged")
+    p.LfgPanel.show=show
     check(lines()==nil and panel.height==HEIGHT,case[1]..": a data change does not redraw the old listing")
+    check(shows==0,case[1]..": and the tooltip follows no listing, so a data change does no panel work on it")
+end
+
+-- A number the client flags secret is not kept either: once readable again, a data change must not draw it.
+do
+    hover(2)
+    local flagged=e.issecretvalue
+    e.issecretvalue=function(v) return v==1 or flagged(v) end
+    hover(1)
+    e.issecretvalue=flagged
+    p.Signals.emit("bookChanged")
+    check(lines()==nil and panel.height==HEIGHT,"a secret numeric id is not kept: a later data change draws nothing")
 end
 
 -- Back-off: two throws put the guard to sleep; a hover on a clean listing then is skipped, and a data change must not redraw listing 1.
