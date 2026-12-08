@@ -116,4 +116,36 @@ do
     check(#g==1 and g[1].id==id and g[1].kind=="raid" and r.row(G3)~=nil,"the swap after the shrink joins the raid group")
 end
 
+-- A raid read under 120 s is no raid: a recorded member gone and a newcomer who completes the stay make a new lineup.
+do
+    local r=R.boot()
+    r.party({R.member(1),R.member(2)}); r.fire(); r.run(); wait(r,125)
+    local id=r.groups()[1].id
+    r.party({R.member(1),R.member(3)}); r.fire(); r.run()
+    wait(r,105)
+    r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,15)
+    local g=r.groups()
+    check(#g==2 and g[1].id~=id and g[1].kind=="party" and g[2].id==id and g[2].open==nil,"a 17 s raid still swaps: the old group ends, a new party starts")
+end
+
+-- A raid group that shrank and reads as a raid again arms no 120 s timer: it is a raid already.
+do
+    local r=formed()
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,125)
+    check(r.groups()[1].kind=="raid","fixture: marked")
+    r.party({R.member(1),R.member(2)}); r.fire(); wait(r,2)
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
+    check(r.pending()==0,"no timer is armed for a group that is a raid")
+end
+
+-- A battleground between home reads does not count toward the home raid stretch.
+do
+    local r=formed()
+    r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=false,true,"pvp","Warsong Gulch",489
+    r.raid({R.member(3),R.member(4),R.member(5),R.member(6)}); r.fire(); r.run(); wait(r,125); r.fire(); r.run(); wait(r,5)
+    r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=true,false,"none","Eastern Kingdoms",0
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
+    check(#r.pvp()==1 and r.groups()[1].kind=="party","the match's raid reads do not turn the home party into a raid")
+end
+
 print(string.format("RESULT group-recorder-raid %d passed 0 failed",count))
