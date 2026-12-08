@@ -621,12 +621,13 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     end
     local saved,commitIssue=commit(candidate,record,transition,beforePublish)
     if not saved then return nil,commitIssue end
+    -- Which status check a Friend add gets after its Save click ("friend": local then Who; "menu": local only). Nothing runs here.
+    local statusCheck
     if not partial and (not old or draft) and section == "friend" and not moving and A.targetCheck
         and (not quickAdd or picked and evidence.source == "Player menu") then
-        pcall(quickAdd and A.targetCheck.check or A.checkFriend, saved, true, true)
-        for _, item in ipairs(A.records) do if item.id == saved.id then return item end end
+        statusCheck = quickAdd and "menu" or "friend"
     end
-    return saved
+    return saved, nil, statusCheck
 end
 -- With a limit, labels past it collapse into a language-neutral "+N".
 function A.reasonText(ids, separator, limit)

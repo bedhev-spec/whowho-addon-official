@@ -626,7 +626,11 @@ assert(S.section=="friend" and not (S.selected and S.selected.fullName=="New Fri
 S.nav.blacklist:Click()
 for _, record in ipairs(S.filtered) do if record.fullName=="New Friend" then S.Select(record) end end
 assert(S.section=="blacklist" and S.selected.fullName=="New Friend" and not S.checkStatus:IsShown())
-assert(#sends==beforeMove and not filter, "moving a Friend does not request Who during Save")
+assert(#sends==beforeMove+1 and sends[#sends].name==q("New Friend") and filter and blocked==0,
+    "moving a Friend that has no class looks it up inside the Save click")
+rows={}
+assert(chat(firstFrame,"0 players total")); flush()
+beforeMove=#sends -- that Who found nothing: the entry is still classless
 
 config.time=1910
 saveBlacklistEdit()
@@ -953,6 +957,7 @@ do
     assert(A.whoLookup.requestBlacklist(entry("Fo|o Bar")) and #sends == sent, "a refused name sends no Who request")
     -- A Friend saved before the editor refused such names never reaches a Who query either.
     local legacy = assert(A.save(nil, "friend", "Fo|o Bar", "", nil))
+    A.targetCheck.check(legacy) -- a save from code runs no check; this gives the Friend its attempt
     local attempt = A.targetCheck.attempts[legacy.id]
     assert(attempt, "the legacy Friend has a current check attempt")
     sent = #sends

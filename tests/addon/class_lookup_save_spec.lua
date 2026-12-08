@@ -1,0 +1,346 @@
+-- Every Save click that leaves a resolved Friend or Blacklist entry without a class looks it up (local reads, then Who)
+-- inside the click, from the entry's state alone; a save made by code sends no Who. Simulated widgets and Who; these
+-- cases do not establish in-game behavior.
+local root = arg[1] or "."
+local H = dofile(root .. "/tests/addon/harness.lua")
+local config = {region=3, time=100}
+local p, s, e = H.fresh(root, nil, nil, config)
+local cases = 0
+local sends, timers, deferred, blocked = {}, {}, {}, 0
+local firstFrame = {}
+local filter, rows, target = nil, {}, nil
+local playerFaction = "Alliance"
+e.InCombatLockdown = function() return false end
+e.UnitExists = function(unit) return unit == "player" or unit == "target" and target ~= nil end
+e.UnitIsPlayer = e.UnitExists
+e.GetUnitName = function() return target and target.name end
+e.UnitGUID = function() return target and target.guid end
+e.UnitClass = function() return target and target.className, target and target.class end
+e.UnitClassBase = function() return target and target.class end
+e.UnitLevel = function() return 42 end
+e.UnitIsConnected = function() return true end
+e.UnitFactionGroup = function(unit)
+    if unit == "player" then return playerFaction end
+    return target and target.faction
+end
+e.Enum = { SocialWhoOrigin={Chat=2}, GameRule={IngameWhoListDisabled=5} }
+e.C_GameRules = { IsGameRuleActive=function() return false end }
+e.GetTime = function() return config.time end
+e.date = function() return "2026-11-19 12:30" end
+e.WHO_NUM_RESULTS = "%d players total"
+e.WHO_TAG_EXACT = "x-"
+e.C_NameUtil = { ReplaceSurnameSeparatorWithLinkSeparator=function(name) return (name:gsub(" ", "-")) end }
+e.RAID_CLASS_COLORS = { SHAMAN={}, MAGE={}, PRIEST={}, WARRIOR={} }
+e.C_ClassColor = { GetClassColor=function() return {r=.5, g=.7, b=1} end }
+e.IsInRaid = function() return false end
+e.GetNumSubgroupMembers = function() return 0 end
+e.C_FriendList = {
+    SendWho=function(name, origin)
+        -- Like the client: a click whose frame was hidden has lost its hardware event; the call is dropped.
+        if s.click and s.click.lost then blocked = blocked + 1; return "blocked" end
+        sends[#sends+1] = {name=name, origin=origin}
+    end,
+    GetNumWhoResults=function() return #rows, #rows end,
+    GetWhoInfo=function(i) return rows[i] end,
+}
+e.hooksecurefunc = function(api, key, callback)
+    local original = api[key]
+    api[key] = function(...)
+        if original(...) == "blocked" then return end
+        callback(...)
+    end
+end
+e.ChatFrameUtil = {
+    AddMessageEventFilter=function(_, callback) filter = callback end,
+    RemoveMessageEventFilter=function(_, callback) if filter == callback then filter = nil end end,
+}
+e.C_Timer = {
+    NewTimer=function(_, callback)
+        local handle = { callback=callback, Cancel=function(self) self.cancelled=true end }
+        timers[#timers+1] = handle
+        return handle
+    end,
+    After=function(_, callback) deferred[#deferred+1] = callback end,
+}
+local menu
+e.Menu = { ModifyMenu=function(tag, handler) if tag == "MENU_UNIT_PLAYER" then menu = handler end end }
+
+s:event("ADDON_LOADED", "WhoWho"); p.Toggle()
+s:event("PLAYER_ENTERING_WORLD", true, false)
+local A, S = p.manual, p.Shell
+local form = S.editor.controls
+
+-- A guild backend fixture: ready, one scope, entries kept in a list.
+local guild = {entries={}, adds={}}
+p.GuildBlacklist = {
+    canShareNote=assert(p.GuildBlacklist.canShareNote),
+    context=function() return "guild-a", "ready", "read:guild-a" end,
+    list=function() return guild.entries end,
+    peerCount=function() end,
+    requestSync=function() end,
+    add=function(name, reasons, note)
+        guild.adds[#guild.adds+1] = {name=name, reasons=reasons, note=note, personal=A.store and A.store.find(A.region, name)}
+        guild.entries[#guild.entries+1] = {name=name, reasonIds=reasons, note=note}
+        return "shared"
+    end,
+    share=function() return "shared" end,
+}
+
+local function flush()
+    local callbacks = deferred
+    deferred = {}
+    for _, callback in ipairs(callbacks) do callback() end
+end
+local function chat(text) return filter and filter(firstFrame, "CHAT_MSG_SYSTEM", text) or false end
+-- A Who answer with one row for name.
+local function answer(name, file)
+    rows = {{fullName=name, level=41, raceStr="Tauren", classStr="Shaman", area="Stranglethorn Vale",
+        fullGuildName="", filename=file or "SHAMAN"}}
+    assert(chat(("[41:%s]: Level 41 Tauren Shaman - Stranglethorn Vale"):format(name)) and chat("1 players total"))
+    flush()
+end
+local function q(name) return "x-" .. name:gsub(" ", "-") end
+local function tick() config.time = config.time + 60 end
+local function record(name) return A.store.find(3, name) end
+local function item(name)
+    for _, row in ipairs(A.records) do if row.fullName == name then return row end end
+end
+local function nearby(name, class)
+    target = {name=name, guid="G-" .. name, class=class, className=class:sub(1, 1) .. class:sub(2):lower(), faction="Alliance"}
+end
+-- Runs act and returns how many Who calls it sent and how many the client dropped for a lost click.
+local function counted(act)
+    local sent, was = #sends, blocked
+    act()
+    return #sends - sent, blocked - was
+end
+local function typed(section, name)
+    S.SetSection(section); S.addButton:Click(); form.formName:SetText(name)
+    if section == "blacklist" then form.reasonOptions.other:Click() end
+    return counted(function() form.formSave:Click() end)
+end
+local function fromMenu(section)
+    local buttons = {}
+    menu(nil, {CreateButton=function(_, caption, action) buttons[caption] = action end}, {unit="target"})
+    buttons[p.L(section == "blacklist" and "WhoWho: Add to Blacklist" or "WhoWho: Add to Friends")]()
+end
+
+-- Ends the pending Who with no row: the entry stays classless.
+local function settleEmpty()
+    rows = {}
+    assert(chat("0 players total")); flush()
+    assert(not filter)
+end
+-- One Who inside the click for name, none lost to the hardware-event rule.
+local function asksOnce(name, label, act)
+    local sent, lost = counted(act)
+    assert(sent == 1 and lost == 0 and sends[#sends].name == q(name) and filter, label)
+end
+local function captureErrors()
+    local errs = {}
+    s.errorHandler = function(err) errs[#errs+1] = tostring(err) end
+    return errs
+end
+
+-- Guild page "also personal": the new classless personal entry looks its class up inside the click.
+do
+    cases = cases + 1
+    tick(); target = nil
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    form.formName:SetText("Pia Guildboth"); form.reasonOptions.other:Click(); form.guildShare:Click()
+    asksOnce("Pia Guildboth", "the personal entry of a Guild add asks Who in the click", function() form.formSave:Click() end)
+    assert(not form.form:IsShown() and record("Pia Guildboth").membership == "blacklist" and guild.adds[#guild.adds].name == "Pia Guildboth")
+    answer("Pia Guildboth")
+    assert(item("Pia Guildboth").blacklistWhoClass == "SHAMAN", "the Who class lands on the personal entry")
+
+end
+
+do
+    cases = cases + 1
+    -- Already classed: left alone. Existing but classless: looked up like a new one.
+    tick()
+    assert(A.save(nil, "blacklist", "Quin Existing", "", nil, {"other"}))
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    form.formName:SetText("Quin Existing"); form.reasonOptions.other:Click(); form.guildShare:Click()
+    asksOnce("Quin Existing", "an existing classless personal entry is looked up too", function() form.formSave:Click() end)
+    settleEmpty()
+
+end
+
+do
+    cases = cases + 1
+    -- The guild side fails after the personal entry was saved: the form stays and the lookup still ran.
+    tick()
+    local add = p.GuildBlacklist.add
+    p.GuildBlacklist.add = function() return "limit" end
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    form.formName:SetText("Rina Failing"); form.reasonOptions.other:Click(); form.guildShare:Click()
+    asksOnce("Rina Failing", "a failed guild add keeps the personal lookup", function() form.formSave:Click() end)
+    assert(form.form:IsShown() and record("Rina Failing"))
+    p.GuildBlacklist.add = add
+    form.formCancel:Click()
+    settleEmpty()
+end
+
+-- A player-menu add whose name was retyped has no evidence for the new name: it looks up like any typed add.
+do
+    cases = cases + 1
+    tick(); nearby("Sven Menu", "MAGE")
+    S.SetSection("blacklist")
+    fromMenu("blacklist"); assert(form.form:IsShown())
+    form.formName:SetText("Rune Retyped"); form.reasonOptions.other:Click()
+    asksOnce("Rune Retyped", "a retyped Blacklist menu add asks Who", function() form.formSave:Click() end)
+    assert(record("Rune Retyped").lastKnown == nil, "the menu's class is not given to another name")
+    answer("Rune Retyped")
+    assert(item("Rune Retyped").blacklistWhoClass == "SHAMAN")
+
+end
+
+do
+    cases = cases + 1
+    tick(); S.SetSection("friend")
+    fromMenu("friend"); assert(form.form:IsShown())
+    form.formName:SetText("Rune Friend")
+    asksOnce("Rune Friend", "a retyped Friend menu add asks Who", function() form.formSave:Click() end)
+    answer("Rune Friend")
+    assert(item("Rune Friend").class == "SHAMAN" and record("Rune Friend").lastKnown == nil)
+    target = nil
+end
+
+-- A menu add whose class could not be read (the local read fails) falls through to Who, Friend and Blacklist.
+-- The unit is gone again by the click, as when the target changes while the form is open; a unit still in view
+-- would be a fresh sighting, which skips Who.
+do
+    cases = cases + 1
+    tick()
+    target = {name="Tess Unreadable", guid="G-Tess", faction="Alliance"} -- no class token
+    S.SetSection("friend")
+    fromMenu("friend"); target = nil
+    asksOnce("Tess Unreadable", "a menu Friend without a readable class asks Who", function() form.formSave:Click() end)
+    answer("Tess Unreadable")
+    assert(item("Tess Unreadable").class == "SHAMAN")
+
+end
+
+do
+    cases = cases + 1
+    tick(); target = {name="Ugo Unreadable", guid="G-Ugo", faction="Alliance"}
+    S.SetSection("blacklist")
+    fromMenu("blacklist"); target = nil; form.reasonOptions.other:Click()
+    asksOnce("Ugo Unreadable", "a menu Blacklist entry without a readable class asks Who",
+        function() form.formSave:Click() end)
+    answer("Ugo Unreadable")
+    assert(item("Ugo Unreadable").blacklistWhoClass == "SHAMAN")
+    target = nil
+end
+
+-- No evidence at all (the shell add flow with just a name), and a Group pane add with no recorded class: Blacklist asks Who.
+do
+    cases = cases + 1
+    tick(); target = nil
+    S.OpenPlayerAdd("blacklist", "Vera Plain"); form.reasonOptions.other:Click()
+    asksOnce("Vera Plain", "an add with a name only asks Who", function() form.formSave:Click() end)
+    settleEmpty()
+
+end
+
+do
+    cases = cases + 1
+    tick()
+    S.OpenPlayerAdd("blacklist", "Wade Grouped", {region=3, name="Wade Grouped", guid="Player-1-00009902",
+        source="Player menu", at=config.time, faction="Alliance"})
+    form.reasonOptions.other:Click()
+    asksOnce("Wade Grouped", "a Group pane Add to Blacklist without a class asks Who", function() form.formSave:Click() end)
+    answer("Wade Grouped")
+    assert(item("Wade Grouped").blacklistWhoClass == "SHAMAN")
+end
+
+-- Edit and move of a classless entry: any Save click that leaves it classless looks it up.
+do
+    cases = cases + 1
+    tick(); target = nil
+    typed("friend", "Xena Plain"); settleEmpty()
+    assert(item("Xena Plain").class == nil)
+    S.SetSection("friend"); S.Select(item("Xena Plain"))
+    tick()
+    asksOnce("Xena Plain", "editing a classless Friend asks Who", function()
+        S.editButton:Click(); form.formNote:SetText("Edited"); form.formSave:Click()
+    end)
+    settleEmpty()
+
+    tick()
+    S.Select(item("Xena Plain"))
+    asksOnce("Xena Plain", "moving a classless Friend to the Blacklist asks Who", function()
+        S.moveButton:Click(); form.reasonOptions.other:Click(); form.formSave:Click()
+    end)
+    assert(record("Xena Plain").membership == "blacklist" and not form.form:IsShown())
+    settleEmpty()
+
+    -- The move back is its own click on the toolbar button (it hides nothing): a classless Friend is looked up.
+    tick()
+    S.SetSection("blacklist"); S.Select(item("Xena Plain"))
+    asksOnce("Xena Plain", "moving a classless entry back to Friends asks Who", function() S.moveButton:Click() end)
+    assert(record("Xena Plain").membership == "friend")
+    settleEmpty()
+end
+
+-- A Friend that already has its class keeps the local-only status check its add always ran (same attempt, same
+-- detail text, no Who): typed add with the player in view, and a player-menu quick add.
+do
+    cases = cases + 1
+    tick(); nearby("Cora Classed", "MAGE")
+    local sent = typed("friend", "Cora Classed")
+    local attempt = A.targetCheck.attempts[record("Cora Classed").id]
+    assert(sent == 0 and attempt and attempt.message == "Target observed." and attempt.warning == false and attempt.observed == true,
+        "a classed typed Friend gets the same check attempt as before")
+    assert(S.detail.attempt:GetText() == "You targeted them." and S.detail.current:GetText() == "Seen online"
+        and item("Cora Classed").class == "MAGE", "and shows it in the detail")
+
+    tick(); nearby("Dino Classed", "PRIEST")
+    S.SetSection("friend")
+    sent = counted(function() fromMenu("friend"); form.formSave:Click() end)
+    attempt = A.targetCheck.attempts[record("Dino Classed").id]
+    assert(sent == 0 and attempt and attempt.message == "Target observed." and attempt.observed == true,
+        "a classed menu Friend gets the local check as before")
+    assert(S.detail.attempt:GetText() == "You targeted them." and item("Dino Classed").class == "PRIEST")
+
+    -- An edit or a move ran no check then and runs none now.
+    tick()
+    S.Select(item("Cora Classed"))
+    local before = A.targetCheck.attempts[record("Cora Classed").id]
+    sent = counted(function() S.editButton:Click(); form.formNote:SetText("Edited"); form.formSave:Click() end)
+    assert(sent == 0 and A.targetCheck.attempts[record("Cora Classed").id] == before, "editing a classed Friend runs no check")
+    target = nil
+end
+
+-- A save made by code never sends Who or runs a check: sync, imports and moves have no click to carry it.
+do
+    cases = cases + 1
+    tick(); target = nil
+    local sent = counted(function()
+        assert(A.save(nil, "friend", "Yara Coded", "", nil))
+        assert(A.save(nil, "blacklist", "Zed Coded", "", nil, {"other"}))
+        local friend = assert(A.save(nil, "friend", "Abel Coded", "", nil))
+        assert(A.save(friend, "blacklist", "Abel Coded", "", nil, {"other"}, true))
+        assert(A.move(item("Abel Coded")))
+    end)
+    assert(sent == 0 and not filter, "a save or move from code sends no Who")
+    assert(A.targetCheck.attempts[record("Yara Coded").id] == nil, "and runs no check")
+end
+
+-- The check after a save never fails silently: a throw reaches the error handler and the save still completes.
+do
+    cases = cases + 1
+    tick(); target = nil
+    local errs = captureErrors()
+    local check = A.checkFriend
+    A.checkFriend = function() error("simulated check failure") end
+    S.SetSection("friend"); S.addButton:Click(); form.formName:SetText("Bea Failing"); form.formSave:Click()
+    A.checkFriend = check
+    assert(#errs == 1 and errs[1]:find("simulated check failure", 1, true), "the failure is reported once")
+    assert(not form.form:IsShown() and record("Bea Failing") and S.selected.fullName == "Bea Failing", "and the save completes")
+    s.errorHandler = function(err) print("FAIL unexpected reported error: " .. tostring(err)) end
+end
+
+assert(s.forbiddenCalls == 0)
+print(string.format("RESULT class-lookup-save %d passed 0 failed", cases))

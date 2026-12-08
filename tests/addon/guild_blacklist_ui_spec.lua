@@ -1026,6 +1026,7 @@ do
             assert(note==original,"unchanged oversized legacy note must never be truncated by the editor")
             return {fullName=name,note=note,reasonIds=reasons}
         end,
+        startLookup=function() end,
         onSaved=function(record,scope,approval)
             assert(record.note==original and scope=="read:guild-a" and approval.note==nil and approval.reasonIds[1]=="other")
         end,
