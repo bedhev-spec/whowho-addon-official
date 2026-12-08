@@ -61,9 +61,15 @@ local function word(value) return type(value)=="string" and value~="" and value 
 -- The current facts of a member, one reading for the row, the detail and Add: the PvE player row of the same GUID and region when
 -- it has one, else the group entry. A match is shown from its entry alone, whatever PvE row the GUID has; row is that PvE row
 -- anyway, for what Add takes from it (faction, role, sighting time).
-local function factsOf(member,pvp)
+-- rows memoizes the row per GUID for one refresh (a read copies the row); nil reads every time.
+local function factsOf(member,pvp,rows)
     local s,region=P.GroupStore.active,A.region
-    local row=s and region and s.player(region,member.guid) or nil
+    local row=rows and rows[member.guid]
+    if row==nil then
+        row=s and region and s.player(region,member.guid) or false
+        if rows then rows[member.guid]=row end
+    end
+    row=row or nil
     local own=not pvp and row or nil
     local level=own and own.level
     if not (type(level)=="number" and level>=1 and level<=999 and level%1==0) then level=nil end
@@ -273,9 +279,9 @@ function P.CreateGroupPane(parent,blocked,mode)
         P.SetGlyph(slot.glyph,entry.open and "chevronDown" or "chevronRight")
     end
 
-    local function bindMember(slot,entry)
+    local function bindMember(slot,entry,rows)
         local member=entry.member
-        local facts=factsOf(member,pvp)
+        local facts=factsOf(member,pvp,rows)
         slot.name:SetText(P.DisplayText(facts.name))
         slot.name:SetTextColor(P.NameColor(nil,true,facts.class))
         local joined=not pvp and text(member.joinedIn) or nil
@@ -291,7 +297,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         end
     end
 
-    local function bind(slot,entry,index)
+    local function bind(slot,entry,index,rows)
         if (slot.entry and slot.entry.key)~=(entry and entry.key) then
             clearInput(slot); clearInput(slot.addFriend); clearInput(slot.addList)
         end
@@ -305,7 +311,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         for _,field in ipairs({slot.name,slot.late,slot.addFriend,slot.addList,slot.chip}) do field:SetShown(not band) end
         slot.selected=not band and (selectedKey and entry.key==selectedKey or not selectedKey and entry.found==true)
         slot.leadingEdge:SetShown(slot.selected)
-        if band then bindBand(slot,entry) else bindMember(slot,entry) end
+        if band then bindBand(slot,entry) else bindMember(slot,entry,rows) end
         P.UpdateButton(slot)
     end
 
@@ -317,9 +323,9 @@ function P.CreateGroupPane(parent,blocked,mode)
     end
 
     -- The facts of one member for the detail pane.
-    local function detailOf(line)
+    local function detailOf(line,rows)
         local group,member=line.group,line.member
-        local facts=factsOf(member,pvp)
+        local facts=factsOf(member,pvp,rows)
         local class=facts.class
         local parts={}
         local className=M.className(class)
@@ -338,7 +344,7 @@ function P.CreateGroupPane(parent,blocked,mode)
     end
 
     -- Binds the current page's lines to slots and refreshes tabs, pager, empty text and detail.
-    function pane:PaintPage()
+    function pane:PaintPage(rows)
         if not width then return end
         local tab=tabs[current]
         local pages=pageCount(tab)
@@ -348,7 +354,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         for index=#slots+1,visible do arrangeSlot(createSlot(index),index) end
         local line=self:Selected()
         if not line then selectedKey=nil end -- before bind: a stale key would suppress the search marks
-        for index,slot in ipairs(slots) do bind(slot,index<=visible and tab.entries[first+index] or nil,index) end
+        for index,slot in ipairs(slots) do bind(slot,index<=visible and tab.entries[first+index] or nil,index,rows) end
         for _,button in ipairs(tabs) do
             button.selected=button==tab
             P.UpdateButton(button)
@@ -359,7 +365,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         empty:SetText(L(emptyText))
         empty:SetShown(#tab.entries==0)
         detail:SetPrompt(#tab.entries==0 and emptyText or "Select a player to see details")
-        detail:Display(line and detailOf(line) or nil)
+        detail:Display(line and detailOf(line,rows) or nil)
         P.SetEnabled(clear,hasGroups and P.GroupStore.active~=nil)
     end
 
@@ -375,7 +381,8 @@ function P.CreateGroupPane(parent,blocked,mode)
             for _,tab in ipairs(tabs) do tab.page=1 end
         end
         local anchor=M.firstOnPage(tabs[current].entries,tabs[current].page,pageSize)
-        local lists=G.build(groups,now,query,folded,function(member) return factsOf(member,pvp).name end)
+        local rows={} -- dropped with this refresh
+        local lists=G.build(groups,now,query,folded,function(member) return pvp and member.name or factsOf(member,pvp,rows).name end)
         for index,tab in ipairs(tabs) do tab.entries=lists[index] end
         if fresh then current=M.firstFilled(lists) end
         local jumping=jump; jump=false -- consumed here: a throw below must not leave it set
@@ -395,7 +402,7 @@ function P.CreateGroupPane(parent,blocked,mode)
             tabs[3].label:SetText(L(lastEnded and "Ended" or M.tabLabels[3]))
         end
         reveal(tabs[current],revealKey or selectedKey or (anchor and anchor.key))
-        self:PaintPage()
+        self:PaintPage(rows)
     end
 
     search:SetScript("OnTextChanged",function(self)

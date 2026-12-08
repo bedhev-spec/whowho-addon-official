@@ -255,4 +255,28 @@ do
     check(ok==false and not changed,"a refused write changes nothing")
 end
 
+-- One refresh reads each GUID's player row once, in a PvE search (name hits, rows, detail) and in the PvP view.
+do
+    local c=W.world()
+    for g=1,3 do
+        local members={m("Ari North",1,"MAGE"),m("Bea North",2,"MAGE"),m("Cia North",3,"MAGE")}
+        c.group{kind="party",place="Place"..g,ago=g*60,members=members}
+    end
+    open(c,"group")
+    local box=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
+    local reads=0
+    local real=c.store.player
+    c.store.player=function(...) reads=reads+1; return real(...) end
+    box:SetText("north")
+    check(reads<=3 and reads>0 and c.slot("Ari North").entry.found,"a search refresh reads each GUID's row once: "..reads.." reads for 3 GUIDs")
+    reads=0
+    c.pane:Refresh()
+    check(reads<=3,"and a plain refresh too: "..reads)
+    c.press(c.slot("Bea North"))
+    reads=0
+    c.pane:Refresh()
+    check(reads<=3,"also with a selection and its detail: "..reads)
+    c.store.player=real
+end
+
 print(string.format("RESULT group-member-current %d passed",T.count()))
