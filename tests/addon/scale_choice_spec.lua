@@ -147,4 +147,21 @@ do
     slider.scripts.OnUpdate(slider,0)
     check(p.db.scale==0.7 and S.window:GetScale()==0.7,"a real move after that still stores the new choice")
 end
+
+-- The client slider snaps to its step, so its synced value can differ from the effective scale.
+do
+    local p,s,_,S=open({scale=1.4},900,700)
+    local slider=S.scaleSlider
+    local real=slider.SetValue
+    slider.SetValue=function(self,value) return real(self,math.floor(value/0.05)*0.05) end
+    S.settings:SyncScale(0.7) -- move off the effective value so the next sync goes through SetValue
+    S.settings:SyncScale(p.EffectiveScale())
+    local snapped=slider:GetValue()
+    check(snapped~=p.EffectiveScale() and snapped~=p.db.scale,"fixture: the stub slider holds a snapped value")
+    s.leftDown=true
+    slider.scripts.OnMouseDown(slider,"LeftButton")
+    slider.scripts.OnMouseUp(slider,"LeftButton"); s.leftDown=false
+    slider.scripts.OnUpdate(slider,0)
+    check(p.db.scale==1.4 and S.window:GetScale()==p.EffectiveScale(),"a release without movement on a snapped slider keeps the choice")
+end
 print(("RESULT scale_choice %d passed"):format(count))
