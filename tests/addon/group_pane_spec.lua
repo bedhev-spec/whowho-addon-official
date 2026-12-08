@@ -418,6 +418,25 @@ do
         "Clear emits groupsChanged, keeps the PvP group and the Friend's row")
 end
 
+-- A confirmed Clear is a user edit: it marks the save reminder (PvE and PvP lists); Cancel does not.
+do
+    for _,mode in ipairs({"pve","pvp"}) do
+        local c=seeded(1280)
+        assert(c.store.pvp.begin(3,{kind="battleground",place="Warsong Gulch"},c.now))
+        local marks=0
+        local real=c.p.SaveReminder.mark
+        c.p.SaveReminder.mark=function(...) marks=marks+1; return real(...) end
+        local function open() c.p.GroupClear.Open(c.p.Shell.window,mode) end
+        open()
+        local dialog=c.e.WhowhoGroupClearDialog
+        W.find(dialog,function(f) return f.kind=="Button" and f.label:GetText()=="Cancel" end):Click()
+        check(marks==0,mode.." Cancel does not mark the reminder")
+        open()
+        W.find(dialog,function(f) return f.kind=="Button" and f.label:GetText()=="Clear list" end):Click()
+        check(marks==1 and #c.store.groups(3)==(mode=="pve" and 0 or 4),mode.." a confirmed Clear marks the reminder once and clears")
+    end
+end
+
 -- A confirmation that waited through a change of store is dropped, not applied to the new one.
 do
     local c=seeded(1280)
