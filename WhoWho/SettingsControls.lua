@@ -374,6 +374,16 @@ local function testSoundButton(parent,channel,available)
     return button
 end
 
+-- PvE groups, players and PvP groups kept for this region; a nil slot (shown as a dash) when that list is unreadable.
+local function groupCounts()
+    local store,region=P.GroupStore and P.GroupStore.active,P.manual.region
+    local counts={}
+    if not store or not region then return counts end
+    if store.usable(region) then counts[1],counts[2]=#store.groups(region),store.playerCount(region) end
+    if store.pvp.usable(region) then counts[3]=#store.pvp.groups(region) end
+    return counts
+end
+
 -- Right-hand pane in the roster detail frame: raised fill, left edge. A section is a title, an optional
 -- meta line and label/value rows (small muted label, semibold value, solid rule), laid out by Arrange.
 local rowPad=6
@@ -421,4 +431,4 @@ end
 P.SettingsControls={scrollBar=scrollBar,sizeThumb=sizeThumb,syncBar=syncBar,position=position,contentTop=contentTop,scrollPage=scrollPage,arrangeScroll=arrangeScroll,
     swatchHitSize=swatchHitSize,swatchGap=swatchGap,interfaceSwatch=interfaceSwatch,label=label,slider=slider,
     toggleRow=toggleRow,choiceRow=choiceRow,arrangeSlider=arrangeSlider,arrangeToggle=arrangeToggle,soundSlider=soundSlider,
-    testSoundButton=testSoundButton,report=report,sidePane=sidePane}
+    testSoundButton=testSoundButton,report=report,sidePane=sidePane,groupCounts=groupCounts}

@@ -68,6 +68,20 @@ do
     check(saved.regions[3]=="junk" and saved.regions[4].players=="x" and saved.regions[5].groups==7,"unreadable buckets stay as they are")
 end
 
+-- playerCount: unknown or invalid regions count 0; junk rows are skipped.
+do
+    local saved,store=fresh()
+    check(store.playerCount(9)==0,"an unknown region counts 0 players")
+    for _,bad in ipairs({0,-1,1.5,"3",true}) do check(store.playerCount(bad)==0,"an invalid region counts 0: "..tostring(bad)) end
+    check(store.playerCount(nil)==0,"no region counts 0")
+    store.noteMember(3,member("Player-A"),100,"2026-12-01")
+    store.noteMember(3,member("Player-B"),100,"2026-12-01")
+    check(store.playerCount(3)==2,"normal rows are counted")
+    saved.regions[3].players["Player-Junk"]="junk"
+    saved.regions[3].players["Player-Bad"]={days="x"}
+    check(store.playerCount(3)==2,"a non-table or unreadable row is skipped")
+end
+
 -- Members: a complete two-part name and a GUID, nothing else.
 do
     local saved,store=fresh()
