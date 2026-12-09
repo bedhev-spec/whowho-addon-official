@@ -53,6 +53,10 @@ local guildBase=1e9
 -- Class seen for a guild-listed player: "region:folded name" -> {class,guid,at}. Local only, never sent to guildmates.
 local classCap=1024
 local classCount=0
+-- Bumped when the class a guild player shows changes; a scan compares it before and after (see BlacklistSightings).
+local classRevision=0
+-- Cache key per active row, so the name is folded once per encounter, not on every observe.
+local classKeys=setmetatable({},{__mode="k"})
 
 local function validClass(value) return type(value)=="string" and classes[value]==true end
 local function validFaction(value) return type(value)=="string" and factions[value]==true end
@@ -60,15 +64,24 @@ local function validFaction(value) return type(value)=="string" and factions[val
 local function classOf(row) return validClass(row.class) and row.class or nil end
 local function factionOf(row) return validFaction(row.faction) and row.faction or nil end
 
+-- Only a key a read can build: canonical region, then a name that is already folded and two-part.
+local function readableKey(key)
+    if type(key)~="string" then return false end
+    local region,folded=key:match("^(%d+):(.+)$")
+    return folded~=nil and ("%.0f"):format(tonumber(region))==region and P.CharacterName.IsComplete(folded)
+        and P.GuildBlacklistName.Key(folded)==folded
+end
+
 -- A saved token this build does not know stays for newer builds; readers ignore it (validClass).
+-- A valid entry is kept as saved, so fields a newer build adds survive this build's save.
 local function sanitizeClasses(saved)
     local clean,count={},0
     if type(saved.guildClasses)=="table" then
         for key,entry in pairs(saved.guildClasses) do
-            if type(key)=="string" and key:find("^%d+:.") and type(entry)=="table"
+            if readableKey(key) and type(entry)=="table"
                 and type(entry.class)=="string" and entry.class:find("^%u+$")
                 and type(entry.guid)=="string" and entry.guid~="" and stamp(entry.at) then
-                clean[key]={class=entry.class,guid=entry.guid,at=entry.at}
+                clean[key]=entry
                 count=count+1
             end
         end
@@ -214,31 +227,54 @@ local function classKey(region,name)
     if folded then return ("%.0f:%s"):format(region,folded) end
 end
 
--- The class a live read gave a guild-range row. True when what the Guild page shows for any player changed.
+-- The class a live read gave a guild-range row; true when what the Guild page shows changed.
 -- The newest GUID-checked read wins: another GUID under the same name replaces the entry.
+-- at is the encounter's start: it orders eviction and needs no clock read per observe.
 local function cacheClass(row,class)
     local map=db.guildClasses
-    local key=validClass(class) and type(map)=="table" and classKey(row.region,row.name)
-    local now=key and E.now()
-    if not now then return end
+    if not validClass(class) or type(map)~="table" then return end
+    local key=classKeys[row]
+    if not key then
+        key=classKey(row.region,row.name)
+        if not key then return end
+        classKeys[row]=key
+    end
     local entry=map[key]
     if entry then
         local changed=entry.class~=class
-        entry.class,entry.guid=class,row.guid
-        if now>entry.at then entry.at=now end
+        if changed or entry.guid~=row.guid then entry.class,entry.guid=class,row.guid end
+        if row.startedAt>entry.at then entry.at=row.startedAt end
         return changed
     end
-    map[key]={class=class,guid=row.guid,at=now}
+    map[key]={class=class,guid=row.guid,at=row.startedAt}
     classCount=classCount+1
     if classCount>classCap then evictOldest(map,key) end
     return true
 end
+
+function E.classRevision() return classRevision end
+
 
 -- Cached class and the GUID that proved it for a two-part name, else nil.
 function E.guildClass(region,name)
     local key=db and type(db.guildClasses)=="table" and classKey(region,name)
     local entry=key and db.guildClasses[key]
     if entry and validClass(entry.class) then return entry.class,entry.guid end
+end
+
+-- One class for a guild player, for the Guild row and the alert banner alike: the personal entry's lastKnown, else
+-- the cached class (every live read lands there first), else the one the guild shared (shared), else the personal
+-- Who note. A personal entry with another GUID than the cached one is another player and gives nothing.
+function E.guildRowClass(region,name,shared)
+    shared=validClass(shared) and shared or nil
+    if not classKey(region,name) then return shared end
+    local cached,guid=E.guildClass(region,name)
+    local store=A.store
+    local found=store and store.find(region,name,guid)
+    local known=found and found.lastKnown and found.lastKnown.class
+    local who=found and found.whoSeen
+    return known and validClass(known.value) and known.value or cached or shared
+        or who and validClass(who.class) and who.class or nil
 end
 
 function E.start(sighting,region,now)
@@ -270,7 +306,7 @@ function E.observe(id,target,mouseover,elapsed,zone,group,nameplate,roster,class
     local row=active[id]
     if not row then return end
     remember(row,class,faction)
-    if row.playerId>=guildBase and cacheClass(row,class) then P.Signals.emit("guildClassChanged") end
+    if row.playerId>=guildBase and cacheClass(row,class) then classRevision=classRevision+1 end
     local at=row.startedAt+math.max(0,math.floor(elapsed))
     if at<row.lastObservedAt then return end
     if at~=row.lastObservedAt or (target and not row.target) or (mouseover and not row.mouseover)

@@ -14,6 +14,14 @@ end
 local NAME="Élodie Brisevent"
 local FOLDED
 local function size(map) local n=0 for _ in pairs(map) do n=n+1 end return n end
+-- Letters-only names: a folded key must be a readable name.
+local function tag(i)
+    local s=""
+    repeat s=string.char(97+i%26)..s; i=math.floor(i/26) until i==0
+    return s
+end
+local function nm(i) return "Pa"..tag(i).." Nb" end
+local function fk(i) return "3:pa"..tag(i).." nb" end
 local function listen(p)
     local seen={n=0}
     p.Signals.on("guildClassChanged",function() seen.n=seen.n+1 end)
@@ -104,34 +112,47 @@ do
     local ledger=A.encounterLedger
     local now=1000
     e.GetServerTime=function() return now end
-    local seen=listen(p)
+    local revision=ledger.classRevision()
     encounter(ledger,"Solo",  "g1","MAGE",now)
-    check(next(entries(e))==nil and ledger.guildClass(3,"Solo")==nil and seen.n==0,"a one-part name never writes")
+    check(next(entries(e))==nil and ledger.guildClass(3,"Solo")==nil and ledger.classRevision()==revision,"a one-part name never writes")
     ledger.init({version=1,nextId=1,regions={},guildClasses={["3:solo"]={class="MAGE",guid="g",at=5}}})
-    check(ledger.guildClass(3,"Solo")==nil,"a one-part name never resolves, even with a stored key")
+    check(ledger.guildClass(3,"Solo")==nil and next(entries(e))==nil,"a one-part key is never kept or resolved")
     ledger.init(nil)
     encounter(ledger,"Valid Name","g2","BOGUS",now)
     encounter(ledger,"Valid Name","g2",nil,now)
     check(next(entries(e))==nil,"an unknown or missing class writes nothing")
-    now=nil
-    encounter(ledger,"Valid Name","g2","MAGE",1000)
-    check(next(entries(e))==nil,"an unreadable server time writes nothing")
-    now=1000
+    -- An unchanged observe reads no clock and folds no name; at is the encounter's start.
+    local reads,folds=0,0
+    e.GetServerTime=function() reads=reads+1; return now end
+    local key=p.GuildBlacklistName.Key
+    p.GuildBlacklistName.Key=function(...) folds=folds+1; return key(...) end
+    local id=assert(ledger.start({id=1,guild=true,name="Valid Name",guid="g2"},3,900))
+    folds=0
+    for _=1,5 do ledger.observe(id,true,false,0,"Durotar",nil,false,false,"MAGE",nil) end
+    ledger.stop(id,0)
+    check(reads==0 and folds==1,"observes read no clock and fold the name once: "..reads.." "..folds)
+    check(entries(e)["3:valid name"].at==900,"the entry is stamped with the encounter start")
+    local later=assert(ledger.start({id=1,guild=true,name="Valid Name",guid="g2"},3,950))
+    ledger.observe(later,true,false,0,"Durotar",nil,false,false,"MAGE",nil)
+    ledger.stop(later,0)
+    check(entries(e)["3:valid name"].at==950 and ledger.classRevision()==revision+1,"a later sighting refreshes at without a change")
+    p.GuildBlacklistName.Key=key
+    e.GetServerTime=function() return now end
 
     -- Cap: 1024 players, the oldest dropped first, and the new one is kept.
     local full={}
-    for i=1,1024 do full["3:player"..i.." name"]={class="MAGE",guid="g"..i,at=i} end
+    for i=1,1024 do full[fk(i)]={class="MAGE",guid="g"..i,at=i} end
     ledger.init({version=1,nextId=1,regions={},guildClasses=full})
     check(size(entries(e))==1024,"setup: a full cache loads whole")
     now=5000
-    local before=seen.n
+    local before=ledger.classRevision()
     encounter(ledger,"New Player","gn","DRUID",now)
-    check(size(entries(e))==1024 and entries(e)["3:player1 name"]==nil and entries(e)["3:player2 name"]
+    check(size(entries(e))==1024 and entries(e)[fk(1)]==nil and entries(e)[fk(2)]
         and entries(e)["3:"..p.GuildBlacklistName.Key("New Player")].class=="DRUID","the cap drops the oldest entry")
-    check(seen.n==before+1,"one signal covers the write and the eviction")
+    check(ledger.classRevision()==before+1,"one change covers the write and the eviction")
     -- A tie on the oldest time never drops the entry just written.
     local tie={}
-    for i=1,1024 do tie["3:zz"..i.." name"]={class="MAGE",guid="g"..i,at=5000} end
+    for i=1,1024 do tie["3:zz"..tag(i).." nb"]={class="MAGE",guid="g"..i,at=5000} end
     ledger.init({version=1,nextId=1,regions={},guildClasses=tie})
     now=5000
     encounter(ledger,"Aaa Newest","gt","DRUID",now)
@@ -141,16 +162,27 @@ do
     encounter(ledger,"New Player","gn","DRUID",now)
     -- An entry refreshed by a new sighting is no longer the oldest.
     now=6000
-    encounter(ledger,"Player2 Name","g2x","MAGE",now)
+    encounter(ledger,nm(2),"g2x","MAGE",now)
     now=7000
     encounter(ledger,"Another Newcomer","gz","MAGE",now)
-    check(entries(e)["3:player2 name"] and entries(e)["3:player3 name"]==nil and size(entries(e))==1024,
+    check(entries(e)[fk(2)] and entries(e)[fk(3)]==nil and size(entries(e))==1024,
         "a refreshed entry outlives older ones")
     -- On load an oversized cache is cut to the newest 1024.
     local big={}
-    for i=1,1030 do big["3:big"..i.." name"]={class="MAGE",guid="g"..i,at=i} end
+    for i=1,1030 do big[fk(i)]={class="MAGE",guid="g"..i,at=i} end
     ledger.init({version=1,nextId=1,regions={},guildClasses=big})
-    check(size(entries(e))==1024 and entries(e)["3:big6 name"]==nil and entries(e)["3:big7 name"],"an oversized save loads trimmed to the newest")
+    check(size(entries(e))==1024 and entries(e)[fk(6)]==nil and entries(e)[fk(7)],"an oversized save loads trimmed to the newest")
+    -- Equal times: the smaller keys go first, so the result does not depend on table order.
+    local equal={}
+    for i=1,1030 do equal[fk(i)]={class="MAGE",guid="g"..i,at=77} end
+    ledger.init({version=1,nextId=1,regions={},guildClasses=equal})
+    local ordered={}
+    for i=1,1030 do ordered[#ordered+1]=fk(i) end
+    table.sort(ordered)
+    local gone=true
+    for i=1,6 do gone=gone and entries(e)[ordered[i]]==nil end
+    check(size(entries(e))==1024 and gone and entries(e)[ordered[7]] and entries(e)[ordered[1030]],
+        "an oversized save with equal times drops the smallest keys")
 end
 
 -- Load: old saves, malformed entries, older builds.
@@ -163,8 +195,8 @@ do
     check(old.guildClasses and next(old.guildClasses)==nil and e.WhowhoEncounterDB==old and #e.WhowhoEncounterDB.regions[3]==1,
         "a save from 1.0 to 1.2 (no key) loads with an empty cache and its rows")
     local mixed={
-        ["3:good name"]={class="MAGE",guid="g",at=10},
-        ["3:lowercase"]={class="mage",guid="g",at=10},
+        ["3:good name"]={class="MAGE",guid="g",at=10,future="kept"},
+        ["3:lowercase cls"]={class="mage",guid="g",at=10},
         ["3:no guid"]={class="MAGE",at=10},
         ["3:empty guid"]={class="MAGE",guid="",at=10},
         ["3:bad time"]={class="MAGE",guid="g",at=-1},
@@ -173,6 +205,10 @@ do
         ["x"]={class="MAGE",guid="g",at=10},
         [5]={class="MAGE",guid="g",at=10},
         ["3:newer class"]={class="DEMONHUNTERS",guid="g",at=10},
+        ["3:Unfolded Name"]={class="MAGE",guid="g",at=10},
+        ["03:zero padded"]={class="MAGE",guid="g",at=10},
+        ["3:one"]={class="MAGE",guid="g",at=10},
+        ["3:three part name"]={class="MAGE",guid="g",at=10},
     }
     local saved={version=1,nextId=2,regions={[3]=rows},guildClasses=mixed}
     ledger.init(saved)
@@ -180,6 +216,8 @@ do
     for key in pairs(saved.guildClasses) do kept[#kept+1]=key end
     table.sort(kept)
     check(table.concat(kept,"|")=="3:good name|3:newer class","only malformed entries are dropped, one by one: "..table.concat(kept,"|"))
+    check(saved.guildClasses["3:good name"]==mixed["3:good name"] and saved.guildClasses["3:good name"].future=="kept",
+        "a kept entry keeps the fields a newer build added")
     check(#e.WhowhoEncounterDB.regions[3]==1 and ledger.guildClass(3,"Good Name")=="MAGE","the rows and the good entry still load")
     check(ledger.guildClass(3,"Newer Class")==nil,"a class this build does not know is kept but never read")
     ledger.init({version=1,nextId=2,regions={[3]=rows},guildClasses="oops"})
@@ -256,6 +294,7 @@ do
     e.WhowhoEncounterDB.guildClasses=entries(e) or {}
 
     check(class({name=NAME,class="WARLOCK"})=="WARLOCK" and class({name=NAME})==nil,"setup: the shared class alone, and none")
+    check(ledger.guildRowClass(3,NAME,"BOGUS")==nil,"a shared class this build does not know is never shown")
     cache(NAME,"MAGE")
     check(class({name=NAME,class="WARLOCK"})=="MAGE","the local cache wins over the shared class")
     check(class({name=NAME})=="MAGE","the local cache colours a row the guild shared no class for")
@@ -288,19 +327,14 @@ do
     cache("Only Who","DRUID","wg")
     check(class({name="Only Who",class="WARLOCK"})=="DRUID","the cache wins over a Who class")
 
-    -- Rows: colour, detail, filter, repaint on the signal.
+    -- Rows: colour, detail, filter. A cached class recolours the row once the page repaints.
     state.entries={{name="Fresh Face",reasonIds={"spam"}},{name="Plain Face",reasonIds={"spam"}}}
     S.RefreshGuildBlacklist()
-    local plain=rowFor(S,"Fresh Face")
-    check(plain.name.textColor[1]==p.colors.text[1],"a classless guild row is plain")
-    local repaints=0
-    local refresh=S.RefreshGuildBlacklist
-    S.RefreshGuildBlacklist=function(...) repaints=repaints+1; return refresh(...) end
+    check(rowFor(S,"Fresh Face").name.textColor[1]==p.colors.text[1],"a classless guild row is plain")
     encounter(ledger,"Fresh Face","fg","WARLOCK",5000)
-    check(repaints==1 and rowFor(S,"Fresh Face").name.textColor[1]==.8 and rowFor(S,"Plain Face").name.textColor[1]==p.colors.text[1],
-        "the signal repaints the Guild page and colours the sighted player only")
-    encounter(ledger,"Fresh Face","fg","WARLOCK",5001)
-    check(repaints==1,"the same class again does not repaint")
+    S.RefreshGuildBlacklist()
+    check(rowFor(S,"Fresh Face").name.textColor[1]==.8 and rowFor(S,"Plain Face").name.textColor[1]==p.colors.text[1],
+        "the sighted player's row is coloured and its neighbour stays plain")
     check(not rowFor(S,"Fresh Face").classMarker:IsShown(),"no (?) marker on a Guild row")
     rowFor(S,"Fresh Face"):Click()
     local function detail(parent,text)
@@ -321,6 +355,95 @@ do
     check(names("WARLOCK")=="Fresh Face" and names("UNASSIGNED")=="Plain Face","the class filter follows the cached class")
 end
 
+-- A scan with the Guild page open: one repaint however many players got a class; banner and row agree.
+do
+    local p,s,e,A,world=T.guildWorld()
+    e.C_ClassColor={GetClassColor=function(token)
+        if token=="MAGE" then return {r=.4,g=.8,b=1} end
+        if token=="WARLOCK" then return {r=.8,g=.6,b=1} end
+        if token=="ROGUE" then return {r=1,g=.9,b=.1} end
+    end}
+    local shared={}
+    local lookup=p.GuildBlacklist.bannerLookup
+    p.GuildBlacklist.bannerLookup=function(region)
+        local find,owns=lookup(region)
+        if not find then return end
+        return function(name)
+            local id,reasons,ids=find(name)
+            if id then return id,reasons,ids,shared[p.GuildBlacklistName.Key(name)] end
+        end,owns
+    end
+    world.listed["Warm Person"]=true
+    world.meet("Warm Person","gw")
+    local state={entries={}}
+    for name in pairs(world.listed) do state.entries[#state.entries+1]={name=name,reasonIds={"spam"}} end
+    world.listed["Second Person"]=true
+    world.listed["Third Person"]=true
+    for _,name in ipairs({"Second Person","Third Person"}) do state.entries[#state.entries+1]={name=name,reasonIds={"spam"}} end
+    p.GuildBlacklist.context=function() return "tok","ready","read:g" end
+    p.GuildBlacklist.list=function() return state.entries end
+    p.GuildBlacklist.peerCount=function() return 2 end
+    p.GuildBlacklist.requestSync=function() end
+    p.Toggle()
+    p.Shell.nav.guildBlacklist:Click()
+    local S=p.Shell
+    local repaints=0
+    local refresh=S.RefreshGuildBlacklist
+    S.RefreshGuildBlacklist=function(...) repaints=repaints+1; return refresh(...) end
+    -- Two players get a class inside one scan (a second change is injected mid-scan): one repaint.
+    s:tick(40)
+    local ledger=A.encounterLedger
+    local observe,injected=ledger.observe,false
+    ledger.observe=function(...)
+        if not injected then
+            injected=true
+            local id=assert(ledger.start({id=1,guild=true,name="Second Person",guid="g2"},3,e.GetServerTime()))
+            observe(id,true,false,0,"Durotar",nil,false,false,"ROGUE",nil)
+        end
+        return observe(...)
+    end
+    s:set("target","Third Person","g3",true)
+    ledger.observe=observe
+    check(entries(e)["3:"..p.GuildBlacklistName.Key("Second Person")] and entries(e)["3:"..p.GuildBlacklistName.Key("Third Person")],
+        "setup: one scan cached both players")
+    check(repaints==1,"two players cached in one scan repaint the Guild page once: "..repaints)
+    check(rowFor(S,"Third Person").name.textColor[1]==.4 and rowFor(S,"Second Person").name.textColor[1]==1,"both rows are coloured")
+    s:set("target",nil,nil,true)
+    s:tick(60)
+    s:set("target","Third Person","g3",true)
+    check(repaints==1,"the same class again repaints nothing")
+    s:set("target",nil,nil,true)
+    s:tick(6)
+
+    -- The shared class is stale: the banner shows the class the row shows (your own read).
+    s:tick(60)
+    shared[p.GuildBlacklistName.Key("Guild Person")]="WARLOCK"
+    s:set("target","Guild Person","gp",true)
+    s:tick(1)
+    local banner=e.WhowhoBlacklistLiveBanner
+    check(banner and banner:IsShown() and banner.character:GetText()=="Guild Person","setup: the banner shows the listed player")
+    check(rowFor(S,"Guild Person").name.textColor[1]==.4 and banner.character.textColor[1]==.4,
+        "a stale shared class colours neither the row nor the banner: your read wins")
+    s:set("target",nil,nil,true)
+    s:tick(6)
+
+    -- In combat there is no live read: the cached class still colours the banner, as it does the row.
+    world.listed["Combat Person"]=true
+    state.entries[#state.entries+1]={name="Combat Person",reasonIds={"spam"}}
+    shared[p.GuildBlacklistName.Key("Combat Person")]="WARLOCK"
+    entries(e)["3:"..p.GuildBlacklistName.Key("Combat Person")]={class="ROGUE",guid="gcp",at=1}
+    s:tick(60)
+    s.combat(true)
+    s:set("target","Combat Person","gcp",true)
+    s:tick(1)
+    check(banner:IsShown() and banner.character:GetText()=="Combat Person"
+        and banner.character.textColor[1]==1 and banner.character.textColor[2]==.9,
+        "in combat the banner shows the cached class, not the shared one")
+    s.combat(false)
+    S.RefreshGuildBlacklist()
+    check(rowFor(S,"Combat Person").name.textColor[1]==1,"and the row shows the same class")
+end
+
 -- Nothing reaches guildmates; leaving the guild keeps the cache.
 do
     local b=W.bus()
@@ -332,11 +455,11 @@ do
     local before=W.rows(c)["Listed Subject"]
     local packets=#b.packets
     local ledger=c.a.encounterLedger
-    local seen=listen(c.p)
+    local revision=ledger.classRevision()
     encounter(ledger,"Listed Subject","private-guid","ROGUE",c.e.GetServerTime())
     b:advance(60)
     local after=W.rows(c)["Listed Subject"]
-    W.check(seen.n==1 and #b.packets==packets and after.class==nil and after.rev==before.rev,
+    W.check(ledger.classRevision()==revision+1 and #b.packets==packets and after.class==nil and after.rev==before.rev,
         "a cached class sends no packet and leaves the shared row and its rev alone")
     local token,_,scope=c.g.context()
     W.check(c.p.GuildBlacklistActions.records()[1].class=="ROGUE","the row shows the cached class")

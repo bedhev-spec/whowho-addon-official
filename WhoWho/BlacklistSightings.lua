@@ -735,7 +735,7 @@ function B.installSightings()
         retry.watching=not not (world and store and (hasBlacklist() or guildLookup or guildUnavailable))
         clockAvailable=(next(episodes) or (store and (hasBlacklist() or guildLookup))) and advance()
         if rosterChanged and owner==revision then rosterRetryUntil=clock+rosterSettleTime end
-        local ledgerRevision=ledger.revision()
+        local ledgerRevision,classRevision=ledger.revision(),ledger.classRevision()
         local metadata={observations={},samples={},plateSamples={},rosterSamples={},requested=requested,retried=retried,
             guildLookup=guildLookup,ownsGuild=ownsGuild,guildUnavailable=guildUnavailable,previous=previous}
         requested={}
@@ -775,6 +775,8 @@ function B.installSightings()
         refreshUpdates()
         if settled and settled~=store then P.Signals.emit("blacklistMetadataChanged") end
         if ledger.revision()~=ledgerRevision then P.Signals.emit("blacklistLastSeenChanged") end
+        -- One repaint per scan, however many players got a class.
+        if ledger.classRevision()~=classRevision then P.Signals.emit("guildClassChanged") end
     end
     local function sample(resume, rosterChanged, groupToPaint, paintElapsed)
         revision=revision+1
