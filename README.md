@@ -76,6 +76,8 @@ For each banner, WhoWho checks your **Personal Blacklist** first. If there is no
 
 For a saved Friend, **Check status** can also look for them in your current party or raid.
 
+The **Guild Blacklist** shows a player's class once you have seen them yourself, by target, mouseover, group or nameplate. That class stays on your computer; WhoWho does not share it with your guild. For a Personal or Guild Blacklist entry with no class, **Check class** looks for the player nearby first, then tries **Who**.
+
 A Friend shows **Seen online** when WhoWho has proof they were online: you saw them as a connected target, mouseover or nameplate, opened their Player menu while they were connected, or they sent you a chat message; or a group, guild, Recent Allies, **Refresh rosters** or **Who** result listed them online. WhoWho keeps the last time it saw them online and shows that date again after a reload. An Offline result is not kept after a reload. A Who result is kept only for Friends WhoWho has already identified, for example by seeing them in the world, group, guild or Recent Allies, or in chat.
 
 ### Can WhoWho find players from the other faction?
