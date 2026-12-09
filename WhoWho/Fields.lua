@@ -109,6 +109,7 @@ function P.ShowRoleIcon(icon, role)
     local suffix = roleSuffix[role]
     if not suffix or not icon.SetAtlas or not icon.GetAtlas then return end
     for _, prefix in ipairs(roleAtlasPrefixes) do
+        -- Silent on purpose: a refused atlas is the expected miss, the next candidate or no icon follows.
         local ok, bound = pcall(bindRoleAtlas, icon, prefix .. suffix)
         if ok and bound then icon:Show(); return end
     end

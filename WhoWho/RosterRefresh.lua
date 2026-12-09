@@ -5,6 +5,7 @@ local guildRead = A.guildRosterRead
 local refresh = { reports = {}, absent = {} }
 A.relogRefresh = refresh
 local generations = { Guild=0, ["Recent Allies"]=0 }
+local report = WhowhoPreview.Signals.reporter()
 
 function refresh.forget(id)
     refresh.reports[id] = nil
@@ -183,10 +184,11 @@ local function attempt(source, isCurrent, started, manual, staged)
     noteOnline(pending)
     return true, changed
 end
+-- A failure is reported once, never raised: done stays what the attempt had consumed (a read snapshot is never retried; before that, pending).
 function refresh.attempt(source, isCurrent)
     local started = {value=false}
     local ok, done, changed = pcall(attempt, source, isCurrent, started)
-    if not ok then return started.value, false end
+    if not ok then report(done); return started.value, false end
     return done, changed
 end
 local function selectManualReports(store, region, guildClub, staged)

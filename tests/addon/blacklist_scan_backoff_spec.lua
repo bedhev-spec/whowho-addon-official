@@ -7,14 +7,15 @@ local DT,HOUR,CAP=.05,3600,30
 
 -- One world whose scan throws while armed; every raised error is counted with the simulated time it came at.
 local function world()
-    local _,s,e,A=fresh()
+    local p,s,e,A=fresh()
     local sounds=0
     e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
     local w={s=s,e=e,A=A,errors=0,times={},now=0,armed=false}
     w.alpha,w.beta,w.gamma=s:add("Alpha One","a1"),s:add("Beta Two","b2"),s:add("Gamma Three","g3")
     w.sounds=function() return sounds end
-    local real=A.encounterLedger.revision
-    A.encounterLedger.revision=function(...)
+    -- The fault lands at the start of the scan, like a throw in its reads (the last-seen check reads the ledger at its end now).
+    local real=p.GuildBlacklist.bannerLookup
+    p.GuildBlacklist.bannerLookup=function(...)
         if w.armed then error("scan throw",0) end
         return real(...)
     end

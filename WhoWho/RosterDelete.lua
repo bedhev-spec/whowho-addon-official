@@ -5,6 +5,7 @@ P.RosterDelete = R
 local L,C=P.L,P.colors
 local roster,displayText=P.RosterModel,P.DisplayText
 local function guildPage() return P.Shell.GuildPage() end
+local report=P.Signals.reporter()
 -- A peer can delete and re-add the entry, so its open confirmation closes once it is unlisted.
 local function closeStaleGuildDelete()
     local S=P.Shell
@@ -93,6 +94,8 @@ local function deleteRecord(target)
         local token,_,scope=P.GuildBlacklistActions.context()
         local called,result
         if token and scope==target.scope then called,result=pcall(P.GuildBlacklist.remove,target.name,token) end
+        -- The dialog says "unavailable"; the fault itself goes to the error handler.
+        if called==false then report(result) end
         ok=called and (result=="removed" or result=="missing")
         issue="Deleting is unavailable."
     else

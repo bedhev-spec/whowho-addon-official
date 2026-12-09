@@ -104,7 +104,10 @@ e.issecrettable = function(value) return value == protected end
 assert(next(build(protected)) == nil)
 e.issecrettable = function() return false end
 tags.MENU_UNIT_PLAYER(nil, {}, {unit="target"})
+local menuReports = {}
+s.errorHandler = function(err) menuReports[#menuReports+1] = err end
 tags.MENU_UNIT_PLAYER(nil, {CreateButton=function() error("unavailable") end}, {unit="target"})
+assert(#menuReports >= 1 and #menuReports <= 2 and tostring(menuReports[1]):find("unavailable", 1, true), "failing buttons are reported with a back-off")
 tags.MENU_UNIT_PLAYER(nil, {CreateButton=function() return {} end}, {unit="target"})
 local priorRegion = p.manual.region; p.manual.region = 4; buttons.Friends(); assert(#opened == 2); p.manual.region = priorRegion
 do -- no loaded store or region: the unit menu builds without WhoWho entries and without error

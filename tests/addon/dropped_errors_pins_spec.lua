@@ -13,6 +13,8 @@ end
 local function relog()
     local p,s,e=H.fresh(root,{relogRefresh=false},nil,{region=3,time=100})
     s:event("ADDON_LOADED","WhoWho")
+    -- Reports are asserted in dropped_errors_spec.lua; here they are only let through.
+    s.errorHandler=function() end
     local t={p=p,e=e,log={},on={},attempts={},order={},inGuild=true,club=5}
     e.IsInGuild=function() return t.inGuild end
     e.C_Club={GetGuildClubId=function() return t.club end}
@@ -181,6 +183,7 @@ do
     e.GetUnitName=function() return "Élodie Pâlemont" end
     e.UnitGUID=function() return "g1" end
     e.C_Secrets={ShouldUnitIdentityBeSecret=function() return false end}
+    s.errorHandler=function() end
     local tags={}
     e.Menu={ModifyMenu=function(tag,callback) tags[tag]=callback end}
     s:event("ADDON_LOADED","WhoWho")
@@ -192,6 +195,13 @@ do
         return {}
     end},{unit="target"})
     check(ok and titles[2]=="WhoWho: Add to Blacklist","a failing Friends button is not raised and the Blacklist button is still built")
+    local built={}
+    ok=pcall(tags.MENU_UNIT_PLAYER,nil,{CreateButton=function(_,title)
+        built[#built+1]=title
+        if title=="WhoWho: Add to Blacklist" then error("button down",0) end
+        return {}
+    end},{unit="target"})
+    check(ok and #built==2 and built[1]=="WhoWho: Add to Friends","a failing Blacklist button is not raised and the Friends button stays built")
 end
 
 -- Role icons: an atlas the client refuses falls through to the next one; none works leaves the icon hidden.

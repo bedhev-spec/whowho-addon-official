@@ -6,6 +6,7 @@ local register, unregister, whoEnteringWorld
 -- The current run, or nil. A callback or nested event can stop and replace it, so each step re-checks it.
 local relogCycle
 local relogSources={"Guild","Recent Allies"}
+local report=P.Signals.reporter()
 local relogEvents={
     INITIAL_CLUBS_LOADED="Guild", CLUB_MEMBERS_UPDATED="Guild",
     RECENT_ALLIES_DATA_READY="Recent Allies", RECENT_ALLIES_CACHE_UPDATE="Recent Allies",
@@ -38,7 +39,9 @@ local function scanRelog(run)
                     return relogCycle==run and run.revision[source]==revision
                 end)
                 if ok and applied then changed=true end
-                if relogCycle==run and (not ok or done) then finishRelog(run,source) end
+                -- A throwing attempt is reported and the source stays pending for the next event (its report back-off bounds the noise).
+                if not ok then report(done) end
+                if relogCycle==run and ok and done then finishRelog(run,source) end
             end
         end
         if not run.wake or relogCycle~=run then break end
@@ -99,6 +102,7 @@ function RelogCycle.onEvent(event,initialLogin,reloadingUI)
         -- A guildless character never becomes ready. Trust that only after clubs load, with no club ID.
         local native=P.manual.nativeRead
         if event=="INITIAL_CLUBS_LOADED" and native.read(IsInGuild)==false then
+            -- Unreadable club: Guild stays pending, as for any source that is not ready; the API's own failure is not ours to report.
             local ok,club=pcall(native.member(C_Club,"GetGuildClubId"))
             if relogCycle~=run then return end
             if ok and native.readable(club) and club==nil then finishRelog(run,"Guild") end
