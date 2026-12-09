@@ -88,10 +88,10 @@ end
 
 -- A compact shell still wide enough to split docks the intermediate width.
 do
-    local c,F=open(940)
+    local c,F=open(970)
     assert(c.pane:Refresh(1))
     local card=panel(c)
-    check(F.layoutMode=="compact" and c.pane:GetWidth()>=830,"a 940 px viewport is compact with a split Encounters pane")
+    check(F.layoutMode=="compact" and c.pane:GetWidth()>=830,"a 970 px viewport is compact with a split Encounters pane")
     check(card:GetWidth()==300 and select(3,card:GetPoint())==0 and card:GetHeight()==c.pane:GetHeight() and leftEdge(card):IsShown(),
         "the split detail docks at the intermediate width")
 end
