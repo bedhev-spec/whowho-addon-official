@@ -225,6 +225,8 @@ function P.CreateGroupPane(parent,blocked,mode)
             for _,field in ipairs(self.entry.member and {self.name,self.late} or {self.band.caption}) do
                 if field:IsShown() and clipped(field,true) then parts[#parts+1]=field:GetText() end
             end
+            -- The short Guild caption is spelled out by the row's hover: the chip itself takes no mouse input.
+            if self.guildTip then parts[#parts+1]=self.guildTip end
             if #parts>0 then P.ShowTooltip(self,table.concat(parts,"\n")) end
         end)
         slot.label:Hide()
@@ -256,16 +258,6 @@ function P.CreateGroupPane(parent,blocked,mode)
             slot[item[1]]=button
         end
         slot.chip=D.chip(slot,chipWidth)
-        -- A Guild chip may carry the short caption: the hover names the Guild Blacklist in full. Tooltip only: it never takes
-        -- a click, its motion is on only while it has a tooltip, and the row still hears the pointer.
-        local chip=slot.chip
-        if type(chip.SetMouseMotionEnabled)=="function" and pcall(chip.SetMouseClickEnabled,chip,false)
-            and pcall(chip.SetMouseMotionEnabled,chip,false) then
-            pcall(chip.SetPropagateMouseMotion,chip,true)
-            slot.chipHover=true
-            P.Tooltip(chip,function() return not blocked() and slot.guildTip or nil end)
-            chip:HookScript("OnHide",function(self) P.HideTooltip(self) end)
-        end
         slots[index]=slot
         return slot
     end
@@ -311,22 +303,22 @@ function P.CreateGroupPane(parent,blocked,mode)
         slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
         local saved,conflict,guildListed=savedAs(facts.who)
         slot.chip:SetShown(saved~=nil or guildListed)
-        if slot.guildTip and not guildListed then P.HideTooltip(slot.chip) end
-        slot.guildTip=guildListed and L("Guild Blacklist") or nil
-        if slot.chipHover then pcall(slot.chip.SetMouseMotionEnabled,slot.chip,guildListed) end
         slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or guildListed and L("Guild Blacklist") or "")
         -- A Guild chip leaves the buttons beside it: as wide as its text, or as the short "Guild" when the full caption would
         -- leave the name under minName. A personal chip replaces the buttons.
-        local chipW,nameWidth=chipWidth,slot.nameWidth
+        local chipW,nameWidth,tip=chipWidth,slot.nameWidth,nil
         if guildListed then
             local room=width-indent-edgePad-2*actionSize-4*actionGap
             chipW=math.max(chipWidth,math.ceil(slot.chip.caption:GetUnboundedStringWidth())+16)
             if room-chipW<minName then
                 slot.chip.caption:SetText(L("Guild"))
                 chipW=math.ceil(slot.chip.caption:GetUnboundedStringWidth())+12
+                tip=L("Guild Blacklist")
             end
             nameWidth=room-chipW
         end
+        if slot.guildTip and not tip then P.HideTooltip(slot) end
+        slot.guildTip=tip
         slot.chip:SetWidth(chipW)
         placeButtons(slot,guildListed and chipW+actionGap or 0)
         slot.name:SetSize(math.max(0,nameWidth),22)

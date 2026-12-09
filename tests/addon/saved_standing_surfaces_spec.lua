@@ -288,6 +288,9 @@ do
     check(nameRight<=friendLeft and friendLeft+slot.addFriend:GetWidth()<=listLeft and listLeft+slot.addList:GetWidth()<=chipLeft
         and slot.chip.caption:GetUnboundedStringWidth()<=slot.chip:GetWidth()-8,"the name, the buttons and the chip do not overlap")
     check(slot.name:GetWidth()>=198,"the name keeps the width of a row without a chip, not "..slot.name:GetWidth())
+    c.s:fire(slot,"OnEnter")
+    check(not c.e.GameTooltip:IsShown(),"a wide row already shows the full caption: no extra tooltip")
+    c.s:fire(slot,"OnLeave")
     -- The row's own buttons and a personal row keep their layout.
     check(c.slot("Maelis Thornvale").chip.caption:GetText()=="Friend" and not c.slot("Maelis Thornvale").addFriend:IsShown(),
         "a personal record still replaces the buttons")
@@ -304,8 +307,8 @@ do
         c.s:routePointer({row,row.chip},"OnEnter")
         check(entered,"and the row still hears the pointer over that chip")
         c.s:routePointer({},"OnEnter")
-        check(row.chip.SetMouseMotionEnabledArgs[1]==(name=="Stan Stranger") and row.chip.SetMouseClickEnabledArgs[1]==false,
-            "the chip takes motion only while it has a tooltip, and never a click")
+        check(row.chip.SetMouseClickEnabledArgs==nil and row.chip.SetMouseMotionEnabledArgs==nil and row.chip.SetPropagateMouseMotionArgs==nil
+            and row.chip.EnableMouseArgs==nil,"the chip is a plain region: no mouse setting at all")
     end
     G.bannerLookup=function() return nil,nil,true end
     c.p.Signals.emit("guildChanged")
@@ -344,11 +347,11 @@ do
     local m=W.member
     c.group{kind="party",place="Westfall",ago=12*60,members={m("Hob Guilded",10,"MAGE")}}
     c.p.GuildBlacklist.bannerLookup=function() return function(name) if name=="Hob Guilded" then return "k:h","Spam",{"spam"} end end end
-    c.show(1280)
+    c.show()
     local slot=c.slot("Hob Guilded")
-    check(slot.chip:IsShown() and slot.chip.caption:GetText()==c.p.L("Guild Blacklist") and slot.addFriend:IsShown(),"setup: the Guild chip shows")
-    c.s:fire(slot.chip,"OnEnter")
-    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText()==c.p.L("Guild Blacklist"),"setup: the pointer rests on the Guild chip")
+    check(slot.chip:IsShown() and slot.chip.caption:GetText()==c.p.L("Guild") and slot.addFriend:IsShown(),"setup: the narrow Guild chip shows")
+    c.s:fire(slot,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText()==c.p.L("Guild Blacklist"),"setup: the pointer rests on the row")
     c.s:add("Hob Guilded",W.guid(10),nil,"friend")
     check(not c.e.GameTooltip:IsShown(),"the Guild tooltip goes away when the row rebinds to a personal chip under a resting pointer")
     check(slot.chip.caption:GetText()=="Friend" and not slot.addFriend:IsShown() and not slot.addList:IsShown(),
@@ -392,6 +395,16 @@ for _,case in ipairs({{false,false},{true,false},{true,true}}) do
         tag..": the detail then shows the personal chip and no buttons")
 end
 
+-- Rows created in combat make no restricted call.
+do
+    local c=W.world()
+    W.seed(c)
+    c.e.InCombatLockdown=function() return true end
+    c.p.GuildBlacklist.bannerLookup=function() return function(name) if name=="Maelis Thornvale" then return "k:m","Spam",{"spam"} end end end
+    c.show()
+    check(#c.slots()>0 and (c.s.blockedCalls or 0)==0,"rows and chips created under combat lockdown make no restricted call")
+end
+
 -- The Guild chip, the buttons and the name stay apart in the narrow window, in French too.
 for _,french in ipairs({false,true}) do
     local c=W.world()
@@ -412,10 +425,17 @@ for _,french in ipairs({false,true}) do
     check(nameRight<=friendLeft and friendLeft+slot.addFriend:GetWidth()<=listLeft and listLeft+slot.addList:GetWidth()<=chipLeft
         and slot.chip.caption:GetUnboundedStringWidth()<=slot.chip:GetWidth()-8,tag.." nothing overlaps")
     check(slot.chip.caption:GetText()==c.p.L("Guild"),tag.." the narrow chip uses the short caption, not "..tostring(slot.chip.caption:GetText()))
-    c.s:fire(slot.chip,"OnEnter")
-    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText()==c.p.L("Guild Blacklist"),tag.." hovering the chip names the Guild Blacklist in full")
-    c.s:fire(slot.chip,"OnLeave")
+    c.s:fire(slot,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText()==c.p.L("Guild Blacklist"),tag.." hovering the row names the Guild Blacklist in full")
+    c.s:fire(slot,"OnLeave")
     check(not c.e.GameTooltip:IsShown(),tag.." and leaving hides it")
+    c.s:fire(slot,"OnEnter")
+    c.s:fire(slot,"OnHide")
+    check(not c.e.GameTooltip:IsShown(),tag.." and so does hiding the row")
+    local other=c.slot("Brakk Ironjaw")
+    c.s:fire(other,"OnEnter")
+    check(not c.e.GameTooltip:IsShown(),tag.." a row that is not Guild-listed shows no Guild tooltip")
+    c.s:fire(other,"OnLeave")
     check(slot.name:GetWidth()>=145,tag.." the name keeps at least 145 px (a stranger row gets 198), not "..slot.name:GetWidth())
 end
 
