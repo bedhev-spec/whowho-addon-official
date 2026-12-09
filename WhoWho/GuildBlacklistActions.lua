@@ -7,6 +7,24 @@ function G.context()
     if backend then return backend.context() end
 end
 local guildContext=G.context
+local classes=P.GuildBlacklist.classes
+-- Class of the personal entry with this name. A GUID that differs from the cached one is another player: no class.
+local function personalClass(region,name,guid)
+    local store=P.manual.store
+    local found=store and store.find(region,name,guid)
+    local known=found and found.lastKnown and found.lastKnown.class
+    local who=found and found.whoSeen
+    local first=known and classes[known.value] and known.value or nil
+    return first,who and classes[who.class] and who.class or nil
+end
+-- Order: personal lastKnown, local cache, shared row, personal Who note.
+local function rowClass(region,entry)
+    if not P.CharacterName.IsComplete(entry.name) then return entry.class end
+    local ledger=P.manual.encounterLedger
+    local cached,guid=ledger.guildClass(region,entry.name)
+    local seen,who=personalClass(region,entry.name,guid)
+    return seen or cached or entry.class or who
+end
 function G.records()
     local token,status,scope=guildContext()
     if not scope then return {},nil,status end
@@ -14,11 +32,11 @@ function G.records()
     local backend=P.GuildBlacklist
     local entries=backend.list()
     local peers=token and backend.peerCount and backend.peerCount(token)
-    local records={}
+    local records,region={},P.manual.region
     for i,entry in ipairs(entries) do
         local key=P.GuildBlacklistName.Key(entry.name)
         records[i]={id=scope.."\0"..key,scope=scope,searchKey=key,fullName=entry.name,membership="guildBlacklist",
-            class=entry.class,reasonIds=entry.reasonIds,note=entry.note and backend.canShareNote(entry.note) and entry.note or nil}
+            class=rowClass(region,entry),reasonIds=entry.reasonIds,note=entry.note and backend.canShareNote(entry.note) and entry.note or nil}
     end
     local checked,checkedStatus,checkedScope=guildContext()
     if checkedScope~=scope then return {},nil,checkedStatus end

@@ -50,12 +50,41 @@ local classes=P.GuildBlacklist.classes
 local factions={Alliance=true,Horde=true}
 -- Guild players get local ids from this base up, clear of the Personal ids.
 local guildBase=1e9
+-- Class seen for a guild-listed player: "region:folded name" -> {class,guid,at}. Local only, never sent to guildmates.
+local classCap=1024
+local classCount=0
 
 local function validClass(value) return type(value)=="string" and classes[value]==true end
 local function validFaction(value) return type(value)=="string" and factions[value]==true end
 -- A stored token this build does not know is kept for newer builds but ignored on read.
 local function classOf(row) return validClass(row.class) and row.class or nil end
 local function factionOf(row) return validFaction(row.faction) and row.faction or nil end
+
+-- A saved token this build does not know stays for newer builds; readers ignore it (validClass).
+local function sanitizeClasses(saved)
+    local clean,count={},0
+    if type(saved.guildClasses)=="table" then
+        for key,entry in pairs(saved.guildClasses) do
+            if type(key)=="string" and key:find("^%d+:.") and type(entry)=="table"
+                and type(entry.class)=="string" and entry.class:find("^%u+$")
+                and type(entry.guid)=="string" and entry.guid~="" and stamp(entry.at) then
+                clean[key]={class=entry.class,guid=entry.guid,at=entry.at}
+                count=count+1
+            end
+        end
+    end
+    saved.guildClasses=clean
+    return count
+end
+
+-- Drops the oldest entry, never the one just written.
+local function evictOldest(map,keep)
+    local oldKey,old
+    for key,entry in pairs(map) do
+        if key~=keep and (not old or entry.at<old.at or (entry.at==old.at and key<oldKey)) then oldKey,old=key,entry end
+    end
+    if oldKey then map[oldKey]=nil; classCount=classCount-1 end
+end
 
 local function valid(row,region)
     return type(row)=="table" and stamp(row.id) and row.id>0 and stamp(row.playerId) and row.playerId>0
@@ -114,6 +143,8 @@ function E.init(saved)
     end
     saved.nextGuildId=nextGuild
     saved.regions=regions
+    classCount=sanitizeClasses(saved)
+    while classCount>classCap do evictOldest(saved.guildClasses) end
     db=saved
     WhowhoEncounterDB=saved
 end
@@ -177,6 +208,39 @@ local function guildPlayerId(region,name,guid)
     return id
 end
 
+local function classKey(region,name)
+    if not stamp(region) or not P.CharacterName.IsComplete(name) then return end
+    local folded=P.GuildBlacklistName.Key(name)
+    if folded then return ("%.0f:%s"):format(region,folded) end
+end
+
+-- The class a live read gave a guild-range row. True when what the Guild page shows for any player changed.
+-- The newest GUID-checked read wins: another GUID under the same name replaces the entry.
+local function cacheClass(row,class)
+    local map=db.guildClasses
+    local key=validClass(class) and type(map)=="table" and classKey(row.region,row.name)
+    local now=key and E.now()
+    if not now then return end
+    local entry=map[key]
+    if entry then
+        local changed=entry.class~=class
+        entry.class,entry.guid=class,row.guid
+        if now>entry.at then entry.at=now end
+        return changed
+    end
+    map[key]={class=class,guid=row.guid,at=now}
+    classCount=classCount+1
+    if classCount>classCap then evictOldest(map,key) end
+    return true
+end
+
+-- Cached class and the GUID that proved it for a two-part name, else nil.
+function E.guildClass(region,name)
+    local key=db and type(db.guildClasses)=="table" and classKey(region,name)
+    local entry=key and db.guildClasses[key]
+    if entry and validClass(entry.class) then return entry.class,entry.guid end
+end
+
 function E.start(sighting,region,now)
     if not db or region~=A.region or not stamp(now) then return end
     local id=db.nextId
@@ -206,6 +270,7 @@ function E.observe(id,target,mouseover,elapsed,zone,group,nameplate,roster,class
     local row=active[id]
     if not row then return end
     remember(row,class,faction)
+    if row.playerId>=guildBase and cacheClass(row,class) then P.Signals.emit("guildClassChanged") end
     local at=row.startedAt+math.max(0,math.floor(elapsed))
     if at<row.lastObservedAt then return end
     if at~=row.lastObservedAt or (target and not row.target) or (mouseover and not row.mouseover)
