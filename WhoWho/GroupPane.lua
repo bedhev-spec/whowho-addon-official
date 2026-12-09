@@ -56,6 +56,26 @@ function P.CreateViewSwitch(parent,pick,items,pad)
 end
 
 local function text(value) return type(value)=="string" and value~="" and P.DisplayText(value) or nil end
+local function word(value) return type(value)=="string" and value~="" and value or nil end
+
+-- Current facts of a member: the PvE player row, else the entry (a match shows its entry only; row still feeds Add).
+-- who is the identity Add saves and savedAs checks: the row's full name, in a match only when seen after it. rows memoizes reads.
+local function factsOf(member,pvp,rows,group)
+    local s,region=P.GroupStore.active,A.region
+    local row=rows and rows[member.guid]
+    if row==nil then
+        row=s and region and s.player(region,member.guid) or false
+        if rows then rows[member.guid]=row end
+    end
+    row=row or nil
+    local own=not pvp and row or nil
+    local level=own and own.level
+    if not (type(level)=="number" and level>=1 and level<=999 and level%1==0) then level=nil end
+    local current=row and P.CharacterName.IsComplete(row.name) and row.name or nil
+    if pvp and not (current and type(row.lastAt)=="number" and row.lastAt>group.endAt) then current=nil end
+    return {guid=member.guid,name=own and current or member.name,who={guid=member.guid,name=current or member.name},
+        class=own and word(own.class) or word(member.class),level=level,faction=own and word(own.faction),row=row}
+end
 
 -- Instance names in the order they were entered.
 local function playedNames(group)
@@ -71,12 +91,16 @@ local KIND_NAMES={raid="Raid",battleground="Battleground",arena="Arena"}
 local function kindName(group) return L(KIND_NAMES[group.kind] or "Party") end
 local function playersText(n) return L(P.Plural(n,"%d player","%d players"),n) end
 
--- "friend" or "blacklist" when the player is saved (by name and GUID), else nil. A second true: the book holds
--- the name or the GUID under another entry (a renamed save), so the player is neither shown as saved nor addable.
-local function savedAs(member)
+-- "friend" or "blacklist" when the player is saved, else nil. The GUID decides first: a record holding it is the player,
+-- under whatever name it was saved. Without one, the name lookup; a second true: the name belongs to another player's record,
+-- so the player is neither shown as saved nor addable.
+local function savedAs(who)
     local store,region=A.store,A.region
     if not (store and region) then return nil end
-    local record,issue=store.find(region,member.name,member.guid)
+    local held=store.findByGuid(region,who.guid)
+    local kind=held and held.membership
+    if kind=="friend" or kind=="blacklist" then return kind,false end
+    local record,issue=store.find(region,who.name,who.guid)
     local membership=record and record.membership
     return (membership=="friend" or membership=="blacklist") and membership or nil,issue=="conflict"
 end
@@ -106,16 +130,14 @@ function P.CreateGroupPane(parent,blocked,mode)
     -- Add friend / Add to Blacklist go through the shell's add flow; a saved player is never added twice.
     -- The recorded class and faction travel as menu-style evidence; no level, it goes stale. A match member is dated by the match end, whatever PvE row the GUID has.
     local function add(line,section)
-        local member,store,region=line.member,A.store,A.region
-        local saved,conflict=savedAs(member)
+        local store,region=A.store,A.region
+        local facts=factsOf(line.member,pvp,nil,line.group)
+        local saved,conflict=savedAs(facts.who)
         if not store or not region or saved or conflict then pane:Refresh(); return end
-        local s=P.GroupStore.active
-        local row=s and s.player(region,member.guid)
-        local evidence={region=region,name=member.name,guid=member.guid,source="Player menu",
-            at=not pvp and row and row.lastAt or line.group.endAt,class=type(member.class)=="string" and member.class or nil,
-            faction=row and row.faction}
-        P.Shell.OpenPlayerAdd(section,member.name,evidence,function() return A.store==store and A.region==region end,
-            row and row.role)
+        local row=facts.row
+        local evidence={region=region,name=facts.who.name,guid=facts.guid,source="Player menu",
+            at=not pvp and row and row.lastAt or line.group.endAt,class=facts.class,faction=row and row.faction}
+        P.Shell.OpenPlayerAdd(section,facts.who.name,evidence,function() return A.store==store and A.region==region end,row and row.role)
     end
 
     -- A press is armed by a left press on the control and dropped by leaving it, hiding it or rebinding its slot.
@@ -261,16 +283,16 @@ function P.CreateGroupPane(parent,blocked,mode)
         P.SetGlyph(slot.glyph,entry.open and "chevronDown" or "chevronRight")
     end
 
-    local function bindMember(slot,entry)
+    local function bindMember(slot,entry,rows)
         local member=entry.member
-        local class=type(member.class)=="string" and member.class or nil
-        slot.name:SetText(P.DisplayText(member.name))
-        slot.name:SetTextColor(P.NameColor(nil,true,class))
+        local facts=factsOf(member,pvp,rows,entry.group)
+        slot.name:SetText(P.DisplayText(facts.name))
+        slot.name:SetTextColor(P.NameColor(nil,true,facts.class))
         local joined=not pvp and text(member.joinedIn) or nil
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
         slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
-        local saved,conflict=savedAs(member)
+        local saved,conflict=savedAs(facts.who)
         slot.chip:SetShown(saved~=nil)
         slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or "")
         for _,button in ipairs({slot.addFriend,slot.addList}) do
@@ -279,7 +301,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         end
     end
 
-    local function bind(slot,entry,index)
+    local function bind(slot,entry,index,rows)
         if (slot.entry and slot.entry.key)~=(entry and entry.key) then
             clearInput(slot); clearInput(slot.addFriend); clearInput(slot.addList)
         end
@@ -293,7 +315,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         for _,field in ipairs({slot.name,slot.late,slot.addFriend,slot.addList,slot.chip}) do field:SetShown(not band) end
         slot.selected=not band and (selectedKey and entry.key==selectedKey or not selectedKey and entry.found==true)
         slot.leadingEdge:SetShown(slot.selected)
-        if band then bindBand(slot,entry) else bindMember(slot,entry) end
+        if band then bindBand(slot,entry) else bindMember(slot,entry,rows) end
         P.UpdateButton(slot)
     end
 
@@ -305,30 +327,28 @@ function P.CreateGroupPane(parent,blocked,mode)
     end
 
     -- The facts of one member for the detail pane.
-    local function detailOf(line)
+    local function detailOf(line,rows)
         local group,member=line.group,line.member
-        local s,region=P.GroupStore.active,A.region
-        local row=s and region and s.player(region,member.guid) or {}
-        local class=type(member.class)=="string" and member.class or nil
+        local facts=factsOf(member,pvp,rows,group)
+        local class=facts.class
         local parts={}
         local className=M.className(class)
         if className then parts[#parts+1]=className end
-        local level=row.level
-        if type(level)=="number" and level>=1 and level<=999 and level%1==0 then parts[#parts+1]=L("Level %d",level) end
-        local faction=text(row.faction)
+        if facts.level then parts[#parts+1]=L("Level %d",facts.level) end
+        local faction=text(facts.faction)
         if faction then parts[#parts+1]=L(faction) end
         local lines={
             L("Grouped in: %s · %s",not pvp and text(member.joinedIn) or text(group.place) or L("Unknown"),relativeTime(endOf(group,lastNow),lastNow)),
         }
         local names=pvp and {} or playedNames(group)
         for i=#names,1,-1 do lines[#lines+1]=L("Played in: %s",names[i]) end
-        local saved,conflict=savedAs(member)
-        return {key=line.key,name=P.DisplayText(member.name),color={P.NameColor(nil,true,class)},
+        local saved,conflict=savedAs(facts.who)
+        return {key=line.key,name=P.DisplayText(facts.name),color={P.NameColor(nil,true,class)},
             meta=table.concat(parts,"  ·  "),lines=lines,saved=saved,blocked=conflict,canAdd=A.store~=nil}
     end
 
     -- Binds the current page's lines to slots and refreshes tabs, pager, empty text and detail.
-    function pane:PaintPage()
+    function pane:PaintPage(rows)
         if not width then return end
         local tab=tabs[current]
         local pages=pageCount(tab)
@@ -338,7 +358,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         for index=#slots+1,visible do arrangeSlot(createSlot(index),index) end
         local line=self:Selected()
         if not line then selectedKey=nil end -- before bind: a stale key would suppress the search marks
-        for index,slot in ipairs(slots) do bind(slot,index<=visible and tab.entries[first+index] or nil,index) end
+        for index,slot in ipairs(slots) do bind(slot,index<=visible and tab.entries[first+index] or nil,index,rows) end
         for _,button in ipairs(tabs) do
             button.selected=button==tab
             P.UpdateButton(button)
@@ -349,7 +369,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         empty:SetText(L(emptyText))
         empty:SetShown(#tab.entries==0)
         detail:SetPrompt(#tab.entries==0 and emptyText or "Select a player to see details")
-        detail:Display(line and detailOf(line) or nil)
+        detail:Display(line and detailOf(line,rows) or nil)
         P.SetEnabled(clear,hasGroups and P.GroupStore.active~=nil)
     end
 
@@ -365,7 +385,8 @@ function P.CreateGroupPane(parent,blocked,mode)
             for _,tab in ipairs(tabs) do tab.page=1 end
         end
         local anchor=M.firstOnPage(tabs[current].entries,tabs[current].page,pageSize)
-        local lists=G.build(groups,now,query,folded)
+        local rows={} -- dropped with this refresh
+        local lists=G.build(groups,now,query,folded,function(member) return pvp and member.name or factsOf(member,pvp,rows).name end)
         for index,tab in ipairs(tabs) do tab.entries=lists[index] end
         if fresh then current=M.firstFilled(lists) end
         local jumping=jump; jump=false -- consumed here: a throw below must not leave it set
@@ -385,7 +406,7 @@ function P.CreateGroupPane(parent,blocked,mode)
             tabs[3].label:SetText(L(lastEnded and "Ended" or M.tabLabels[3]))
         end
         reveal(tabs[current],revealKey or selectedKey or (anchor and anchor.key))
-        self:PaintPage()
+        self:PaintPage(rows)
     end
 
     search:SetScript("OnTextChanged",function(self)

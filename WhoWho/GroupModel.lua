@@ -26,8 +26,9 @@ function G.membersOf(group)
 end
 
 -- The three tab lists of lines: a band per group, then its members unless folded (raids and battlegrounds start folded). A match unfolds its group; a name match marks the member (found).
+-- nameOf(member) gives the name the row shows (default: the entry's), so a search agrees with the screen.
 -- shortcut: a group wider than one page continues on the next page without its band; no sticky band yet.
-function G.build(groups,now,query,folded)
+function G.build(groups,now,query,folded,nameOf)
     local lists={{},{},{}}
     for _,group in ipairs(groups) do
         local members=type(group.id)=="number" and G.membersOf(group) or {}
@@ -40,7 +41,7 @@ function G.build(groups,now,query,folded)
                 if type(line)=="table" and has(line.name) then hit=true end
             end
             for _,m in ipairs(members) do
-                if has(m.name) then found[m.guid]=true; hit=true end
+                if has(nameOf and nameOf(m) or m.name) then found[m.guid]=true; hit=true end
                 if has(m.joinedIn) then hit=true end
             end
         end
