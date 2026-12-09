@@ -287,6 +287,7 @@ do
     local chipLeft=slot:GetWidth()+select(2,slot.chip:GetPoint())-slot.chip:GetWidth()
     check(nameRight<=friendLeft and friendLeft+slot.addFriend:GetWidth()<=listLeft and listLeft+slot.addList:GetWidth()<=chipLeft
         and slot.chip.caption:GetUnboundedStringWidth()<=slot.chip:GetWidth()-8,"the name, the buttons and the chip do not overlap")
+    check(slot.name:GetWidth()>=198,"the name keeps the width of a row without a chip, not "..slot.name:GetWidth())
     -- The row's own buttons and a personal row keep their layout.
     check(c.slot("Maelis Thornvale").chip.caption:GetText()=="Friend" and not c.slot("Maelis Thornvale").addFriend:IsShown(),
         "a personal record still replaces the buttons")
@@ -321,6 +322,51 @@ do
     check(guildChip("Gil Guilded")=="Friend" and not c.slot("Gil Guilded").addList:IsShown(),"the Friend chip then replaces the buttons")
 end
 
+-- A saved player appearing while the pane is shown repaints the chip through bookChanged alone (no navigation).
+do
+    local c=W.world()
+    local m=W.member
+    c.group{kind="party",place="Westfall",ago=12*60,members={m("Hob Guilded",10,"MAGE")}}
+    c.p.GuildBlacklist.bannerLookup=function() return function(name) if name=="Hob Guilded" then return "k:h","Spam",{"spam"} end end end
+    c.show(1280)
+    local slot=c.slot("Hob Guilded")
+    check(slot.chip:IsShown() and slot.chip.caption:GetText()==c.p.L("Guild Blacklist") and slot.addFriend:IsShown(),"setup: the Guild chip shows")
+    c.s:add("Hob Guilded",W.guid(10),nil,"friend")
+    check(slot.chip.caption:GetText()=="Friend" and not slot.addFriend:IsShown() and not slot.addList:IsShown(),
+        "a personal record repaints the open pane at once: the Friend chip replaces the Guild chip and the buttons")
+end
+
+-- Group detail pane: a Guild-only member shows the same Guild chip above both Add buttons; Add works and the personal chip follows.
+for _,compact in ipairs({false,true}) do
+    local c=W.world()
+    W.seed(c)
+    local G=c.p.GuildBlacklist
+    G.bannerLookup=function() return function(name) if name=="Maelis Thornvale" then return "k:m","Spam",{"spam"} end end end
+    c.show(not compact and 1280 or nil)
+    local tag=compact and "compact detail" or "wide detail"
+    local S=c.p.Shell
+    c.press(c.slot("Maelis Thornvale"))
+    local detail=c.detail()
+    local function button(text)
+        return W.find(detail,function(f) return f.kind=="Button" and f:IsVisible() and f.label and f.label:GetText()==text end)
+    end
+    local chip=W.find(detail,function(f) return f.caption and f:IsVisible() end)
+    check(chip and chip.caption:GetText()==c.p.L("Guild Blacklist") and c.has(c.facts(),c.p.L("Guild Blacklist")),tag..": the detail shows the Guild chip")
+    local friend,list=button("Add friend"),button("Add to Blacklist")
+    check(friend and list,tag..": and keeps both Add buttons")
+    local function bottomOf(frame) return select(3,frame:GetPoint()) end
+    check(bottomOf(chip)>=bottomOf(list)+list:GetHeight() and bottomOf(chip)>=bottomOf(friend)+friend:GetHeight()
+        and chip.caption:GetUnboundedStringWidth()<=chip:GetWidth()-8,tag..": the chip sits above the buttons and fits")
+    list:Click()
+    check(S.editor.IsShown() and S.section=="blacklist" and S.editor.controls.formName:GetText()=="Maelis Thornvale",tag..": Add to Blacklist opens the editor")
+    S.editor.controls.reasonOptions.other:Click()
+    S.editor.controls.formSave:Click()
+    check(c.p.manual.store.find(3,"Maelis Thornvale").membership=="blacklist",tag..": and saves the personal entry")
+    S.SetSection("encounters"); S.SetEncountersView("group")
+    check(c.has(c.facts(),"Blacklist") and not c.has(c.facts(),c.p.L("Guild Blacklist")) and not button("Add friend") and not button("Add to Blacklist"),
+        tag..": the detail then shows the personal chip and no buttons")
+end
+
 -- The Guild chip, the buttons and the name stay apart in the narrow window, in French too.
 for _,french in ipairs({false,true}) do
     local c=W.world()
@@ -339,7 +385,8 @@ for _,french in ipairs({false,true}) do
     local listLeft=slot:GetWidth()+select(2,slot.addList:GetPoint())-slot.addList:GetWidth()
     local chipLeft=slot:GetWidth()+select(2,slot.chip:GetPoint())-slot.chip:GetWidth()
     check(nameRight<=friendLeft and friendLeft+slot.addFriend:GetWidth()<=listLeft and listLeft+slot.addList:GetWidth()<=chipLeft
-        and slot.chip.caption:GetUnboundedStringWidth()<=slot.chip:GetWidth()-8 and slot.name:GetWidth()>0,tag.." nothing overlaps and the name keeps room")
+        and slot.chip.caption:GetUnboundedStringWidth()<=slot.chip:GetWidth()-8,tag.." nothing overlaps")
+    check(slot.name:GetWidth()>=145,tag.." the name keeps at least 145 px (a stranger row gets 198), not "..slot.name:GetWidth())
 end
 
 print("RESULT saved-standing-surfaces simulated "..count.." passed")

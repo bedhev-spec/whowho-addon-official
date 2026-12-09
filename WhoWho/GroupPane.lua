@@ -14,6 +14,7 @@ local inset,tabHeight,listGap=24,28,6
 -- The same rhythm as the encounter pane.
 local searchTop,tabTop=80,118
 local slotHeight,indent,edgePad,actionSize,actionGap,chipWidth=44,30,12,28,8,84
+local minName=140 -- the name keeps this much beside a Guild chip and both buttons
 local pagerHeight,footerGap=P.PagerHeight,8
 
 -- The Blacklist / PvE group / PvP group switch in the Encounters title band; pick(view) is the shell's. Paint(view) marks the current one.
@@ -299,15 +300,22 @@ function P.CreateGroupPane(parent,blocked,mode)
         slot.late:SetShown(joined~=nil)
         slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
         local saved,conflict,guildListed=savedAs(facts.who)
-        local caption=saved and L(saved=="friend" and "Friend" or "Blacklist") or guildListed and L("Guild Blacklist") or ""
         slot.chip:SetShown(saved~=nil or guildListed)
-        slot.chip.caption:SetText(caption)
-        -- A Guild chip is as wide as its text and leaves the buttons beside it; a personal chip replaces them.
-        local chipW=guildListed and math.max(chipWidth,math.ceil(slot.chip.caption:GetUnboundedStringWidth())+16) or chipWidth
+        slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or guildListed and L("Guild Blacklist") or "")
+        -- A Guild chip leaves the buttons beside it: as wide as its text, or as the short "Guild" when the full caption would
+        -- leave the name under minName. A personal chip replaces the buttons.
+        local chipW,nameWidth=chipWidth,slot.nameWidth
+        if guildListed then
+            local room=width-indent-edgePad-2*actionSize-4*actionGap
+            chipW=math.max(chipWidth,math.ceil(slot.chip.caption:GetUnboundedStringWidth())+16)
+            if room-chipW<minName then
+                slot.chip.caption:SetText(L("Guild"))
+                chipW=math.ceil(slot.chip.caption:GetUnboundedStringWidth())+12
+            end
+            nameWidth=room-chipW
+        end
         slot.chip:SetWidth(chipW)
-        local shift=guildListed and chipW+actionGap or 0
-        placeButtons(slot,shift)
-        local nameWidth=slot.nameWidth-(guildListed and chipW+2*actionSize+3*actionGap-chipWidth or 0)
+        placeButtons(slot,guildListed and chipW+actionGap or 0)
         slot.name:SetSize(math.max(0,nameWidth),22)
         slot.late:SetSize(math.max(0,nameWidth),14)
         for _,button in ipairs({slot.addFriend,slot.addList}) do
@@ -357,9 +365,9 @@ function P.CreateGroupPane(parent,blocked,mode)
         }
         local names=pvp and {} or playedNames(group)
         for i=#names,1,-1 do lines[#lines+1]=L("Played in: %s",names[i]) end
-        local saved,conflict=savedAs(facts.who)
+        local saved,conflict,guildListed=savedAs(facts.who)
         return {key=line.key,name=P.DisplayText(facts.name),color={P.NameColor(nil,true,class)},
-            meta=table.concat(parts,"  ·  "),lines=lines,saved=saved,blocked=conflict,canAdd=A.store~=nil}
+            meta=table.concat(parts,"  ·  "),lines=lines,saved=saved,guild=guildListed,blocked=conflict,canAdd=A.store~=nil}
     end
 
     -- Binds the current page's lines to slots and refreshes tabs, pager, empty text and detail.
