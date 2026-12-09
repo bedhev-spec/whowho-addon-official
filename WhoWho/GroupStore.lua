@@ -159,6 +159,15 @@ function S.open(saved, options)
         return type(row) == "table" and copy(row) or nil
     end
 
+    -- How many readable player rows the region holds.
+    function store.playerCount(region)
+        local b, n = bucket(region), 0
+        for _, row in pairs(b and b.players or {}) do
+            if readable(row) then n = n + 1 end
+        end
+        return n
+    end
+
     -- info: guid, name, and optional class, level, faction, role, kind, place (where the player was grouped).
     -- Returns true when the day point was earned, false when not, nil when the member was not recorded.
     function store.noteMember(region, info, now, day)
@@ -252,11 +261,19 @@ function S.open(saved, options)
             return group and group.id or nil
         end
         -- member: guid, name, class and joinedIn (kept only when it differs from the group's place).
+        -- A known member takes the current name and a readable class; a missing or unreadable class never erases one.
+        -- Returns whether the write was taken, and for a known member whether the entry changed (a screen then needs a repaint).
         function api.member(region, id, member, now)
             local group = whole(now, 0) and type(member) == "table" and identity(member.guid, member.name) and openIn(region, id)
             if not group then return false end
             for _, entry in ipairs(group.members) do
-                if type(entry) == "table" and entry.guid == member.guid then touch(group, now); return true end
+                if type(entry) == "table" and entry.guid == member.guid then
+                    local changed = entry.name ~= member.name
+                    entry.name = member.name
+                    if text(member.class, 32) and entry.class ~= member.class then entry.class, changed = member.class, true end
+                    touch(group, now)
+                    return true, changed
+                end
             end
             local entry = {guid=member.guid, name=member.name}
             if text(member.class, 32) then entry.class = member.class end

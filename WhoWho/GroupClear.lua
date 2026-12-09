@@ -32,6 +32,7 @@ local function confirmation(parent)
         local api=s and (pvp and s.pvp or not pvp and s)
         if api and target and s==target.store and region==target.region and api.clear(region) then
             P.Signals.emit("groupsChanged")
+            P.Signals.emit("userDataChanged") -- a Clear is a user edit: it starts the save reminder
         end
     end,"Destructive")
     confirm:SetPoint("BOTTOM",56,24)

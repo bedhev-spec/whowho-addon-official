@@ -1,4 +1,4 @@
--- Settings > General > Groups: the stay choice (2 / 5 / 10 min) saves, shows the saved value and reaches the recorder. Simulated, not client-verified.
+-- Settings > Encounters > Groups: the stay choice (2 / 5 / 10 min) saves, shows the saved value and reaches the recorder. Simulated, not client-verified.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
@@ -16,7 +16,7 @@ local function boot(saved,locale,viewport,size)
     local S=p.Shell
     S.window:Show()
     S.nav.settings:Click()
-    S.settingsTabs.general:Click()
+    S.settingsTabs.encounters:Click()
     if size or not viewport then S.settings:SetSize(size or 900,900); S.settings:Arrange(size or 900) end
     return p,s,S,e
 end
@@ -69,18 +69,21 @@ do
     check(p.db.groupDwell==300 and chosen(p,switch)=="5 min","5 min saves 300 and paints")
 end
 
--- The row sits between Address book and Mute chat.
+-- The row sits under the Groups band, which follows Group browser; General no longer has them.
 do
     local p,_,S=boot()
     local all=texts(S.settings)
-    -- A caption sits inside its band frame, so the bands themselves are compared.
-    local book,groups,mute=all["Address book"],all["Groups"],all["Mute chat"]
-    check(book and groups and mute,"the three bands are shown")
-    book,groups,mute=book:GetParent(),groups:GetParent(),mute:GetParent()
+    local browser,groups=all["Group browser"],all["Groups"]
+    check(browser and groups,"the two bands are shown")
+    browser,groups=browser:GetParent(),groups:GetParent()
     local row=S.groupDwell:GetParent()
-    check(top(book)<top(groups) and top(groups)<top(row) and top(row)<top(mute),"Groups comes after Address book and before Mute chat, its row under it")
+    check(top(browser)<top(groups) and top(groups)<top(row),"Groups comes after Group browser, its row under it")
     check(row:IsVisible() and row:GetWidth()==groups:GetWidth(),"the row is as wide as the band")
     check(all["Record a player after"]:GetWidth()+14<=row:GetWidth()-14-S.groupDwell:GetWidth(),"the label stops before the switch")
+    for _,tab in ipairs({"alerts","friends","general","changelog"}) do
+        S.settingsTabs[tab]:Click()
+        check(not row:IsVisible() and not texts(S.settings)["Groups"],"no Groups band or stay row on the "..tab.." tab")
+    end
 end
 
 -- The narrowest window: the switch goes under the text, which keeps a readable column and a sane row height.
@@ -106,6 +109,7 @@ for _,case in ipairs({{"English",nil,"Record a player after"},{"French","frFR","
     check(switchTop>=helpTop+help:GetHeight(),case[1]..": the switch starts under the help text")
     check(switchX>=0 and switchX+switch:GetWidth()<=row:GetWidth() and switchTop+switch:GetHeight()<=row:GetHeight(),case[1]..": the switch stays inside the row")
     check(heading:GetWidth()+14<=row:GetWidth()-14,case[1]..": the heading fits the row")
+    check(top(row)+row:GetHeight()<=S.settings:GetHeight(),case[1]..": the row ends inside the page")
     buttons(switch)["10 min"]:Click()
     check(p.db.groupDwell==600 and chosen(p,switch)=="10 min",case[1]..": the stacked switch still saves and paints")
 end
@@ -147,7 +151,7 @@ do
     S.settingsTabs.alerts:Click()
     local b=buttons(S.groupDwell)
     b["10 min"]:Click()
-    check(p.db.groupDwell==300,"a click while the General tab is hidden changes nothing")
+    check(p.db.groupDwell==300,"a click while the Encounters tab is hidden changes nothing")
 end
 
 -- French.
