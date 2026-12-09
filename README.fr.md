@@ -76,7 +76,7 @@ Pour chaque bannière, WhoWho consulte d’abord votre **liste noire personnelle
 
 Pour un ami déjà ajouté, **Vérifier l’état** peut aussi le retrouver dans votre groupe ou raid actuel.
 
-La **liste noire de guilde** affiche la classe d’un joueur dès que vous l’avez vu vous-même, en le ciblant, en le survolant, en groupe ou par sa barre de nom. Cette classe reste sur votre ordinateur : WhoWho ne la partage pas avec votre guilde. Pour une entrée de liste noire personnelle ou de guilde sans classe, **Vérifier la classe** cherche d’abord le joueur à proximité, puis essaie **Who**.
+La **liste noire de guilde** affiche la classe d’un joueur dès que vous l’avez vu vous-même, en le ciblant, en le survolant, en groupe ou par sa barre de nom. WhoWho n’envoie pas à votre guilde une classe vue de cette façon ; seul le partage d’une entrée de votre liste noire personnelle envoie sa classe, comme avant. Pour une entrée de liste noire personnelle ou de guilde sans classe, **Vérifier la classe** cherche d’abord le joueur à proximité, puis essaie **Who**.
 
 Un ami s’affiche **Aperçu en ligne** quand WhoWho a la preuve qu’il était en ligne : vous l’avez vu comme cible, survol ou barre de nom connectés, vous avez ouvert son menu de joueur alors qu’il était connecté, ou il vous a envoyé un message de discussion ; ou un résultat de groupe, de guilde, d’Alliés récents, d’**Actualiser** ou de **Who** l’indiquait en ligne. WhoWho garde la dernière fois où il l’a vu en ligne et réaffiche cette date après un rechargement. Un résultat Hors ligne n’est pas conservé après un rechargement. Un résultat Who n’est conservé que pour les amis que WhoWho a déjà identifiés, par exemple en les voyant dans le monde, le groupe, la guilde, Alliés récents ou la discussion.
 
