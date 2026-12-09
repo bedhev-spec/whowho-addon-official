@@ -415,6 +415,7 @@ local function openTest()
     local name=sampleFor()
     if not test then test=frameForTest(true) end
     if dragAllowed() and not test.dragReady then
+        -- Silent on purpose: no dragging is cosmetic, and the flag retries on the next open.
         test.dragReady=pcall(function()
             test:SetMovable(true)
             test:SetClampedToScreen(true)

@@ -4,6 +4,8 @@ local member, read = A.nativeRead.member, A.nativeRead.read
 local playerMenu = {}
 A.playerMenu = playerMenu
 
+local report = P.Signals.reporter()
+
 local function openAdd(section, name, evidence, owns)
     local open = member(P.Shell, "OpenPlayerAdd")
     if type(open) == "function" then pcall(open, section, name, evidence, owns) end
@@ -13,8 +15,13 @@ end
 local function addButtons(root, blacklist, friends)
     local create = member(root, "CreateButton")
     if type(create) ~= "function" then return end
-    pcall(create, root, P.L("WhoWho: Add to Friends"), friends)
-    pcall(create, root, P.L("WhoWho: Add to Blacklist"), blacklist)
+    -- Each button is built alone, so one failure leaves the other; reported with a back-off since every menu open builds them.
+    local function build(title, callback)
+        local ok, err = pcall(create, root, title, callback)
+        if not ok then report(err) end
+    end
+    build(P.L("WhoWho: Add to Friends"), friends)
+    build(P.L("WhoWho: Add to Blacklist"), blacklist)
 end
 
 local function quickAdd(section, name, guid, source, direct, store, region, owns)

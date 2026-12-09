@@ -1099,6 +1099,8 @@ do
     assert(S.selected and S.selected.fullName=="Alpha|r Stone","deleting another guild row keeps the selection")
     S.Select(nil)
 
+    local removeReports={}
+    s.errorHandler=function(err) removeReports[#removeReports+1]=err end
     for _,failure in ipairs({"unavailable","invalid_name","throw"}) do
         reset(); delete:Click()
         if failure=="throw" then state.onRemove=function() error("backend fault") end
@@ -1106,6 +1108,8 @@ do
         S.deleteConfirm:Click()
         assert(S.deleteDialog:IsShown() and S.deleteError:GetText()=="Deleting is unavailable."
             and not S.deleteConfirm:IsEnabled() and #state.entries==3,failure)
+        assert(#removeReports==(failure=="throw" and 1 or 0) and (failure~="throw" or tostring(removeReports[1]):find("backend fault",1,true)),
+            "only a throwing backend is reported, once: "..failure)
         S.deleteCancel:Click()
     end
     reset(); delete:Click()
