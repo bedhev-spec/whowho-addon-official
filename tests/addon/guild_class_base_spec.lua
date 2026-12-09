@@ -147,18 +147,35 @@ do
         "a guild-range encounter stores the GUID-checked class")
     check(ledger.knownFor(rows[1]).class.value=="MAGE","knownFor returns the stored guild class")
 
-    -- Another player, class read in combat: nothing is read or stored.
-    world.listed["Combat Person"]=true
+    -- A control out of combat reads the class; the same flow in combat records the player but reads none.
+    local function stored(guid)
+        for _,row in ipairs(e.WhowhoEncounterDB.regions[3] or {}) do if row.guid==guid then return row end end
+    end
+    world.listed["Control Person"]=true
     local before=world.classReads
+    world.meet("Control Person","gk")
+    check(world.classReads>before and stored("gk") and stored("gk").class=="MAGE","out of combat the class is read and stored")
+    world.listed["Combat Person"]=true
+    before=world.classReads
     s.combat(true)
-    s:set("target","Combat Person","gc",true)
-    s:tick(1)
-    s:set("target",nil,nil,true)
-    s:tick(6)
+    world.meet("Combat Person","gc")
     s.combat(false)
-    local combatRow
-    for _,row in ipairs(e.WhowhoEncounterDB.regions[3] or {}) do if row.guid=="gc" then combatRow=row end end
-    check(world.classReads==before and (not combatRow or combatRow.class==nil),"a read in combat stores no class")
+    check(world.classReads==before and stored("gc") and stored("gc").playerId>=1e9 and stored("gc").class==nil,
+        "a guild encounter seen in combat is recorded without a class and none is read")
+    s:tick(700)
+    world.meet("Combat Person","gc")
+    check(world.classReads>before and stored("gc").class=="MAGE","meeting the player again out of combat stores the class")
+
+    -- Combat starting during the class read discards that read.
+    world.listed["Flip Person"]=true
+    local readClass=e.UnitClass
+    e.UnitClass=function(token) local a,b=readClass(token); s.combat(true); return a,b end
+    before=world.classReads
+    world.meet("Flip Person","gf")
+    e.UnitClass=readClass
+    s.combat(false)
+    check(world.classReads>before and stored("gf") and stored("gf").class==nil,
+        "combat starting mid-read stores no class")
 
     -- Target and mouseover disagree on the class: none is stored.
     world.listed["Split Person"]=true
