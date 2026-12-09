@@ -317,7 +317,6 @@ function P.CreateGroupPane(parent,blocked,mode)
             end
             nameWidth=room-chipW
         end
-        if slot.guildTip and not tip then P.HideTooltip(slot) end
         slot.guildTip=tip
         slot.chip:SetWidth(chipW)
         placeButtons(slot,guildListed and chipW+actionGap or 0)
@@ -333,9 +332,12 @@ function P.CreateGroupPane(parent,blocked,mode)
         if (slot.entry and slot.entry.key)~=(entry and entry.key) then
             clearInput(slot); clearInput(slot.addFriend); clearInput(slot.addList)
         end
+        -- Every rebind starts clean: only bindMember sets the Guild caption of a row, and a vanished one drops its tooltip.
+        local hadTip=slot.guildTip
+        slot.guildTip=nil
         slot.entry=entry
         slot:SetShown(entry~=nil)
-        if not entry then return end
+        if not entry then return end -- hiding the slot already drops its tooltip (OnHide)
         local band=entry.member==nil
         slot.band.topEdge:SetShown(index>1) -- the list header already draws the first line
         slot.band:SetShown(band); slot.rule:SetShown(not band)
@@ -344,6 +346,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         slot.selected=not band and (selectedKey and entry.key==selectedKey or not selectedKey and entry.found==true)
         slot.leadingEdge:SetShown(slot.selected)
         if band then bindBand(slot,entry) else bindMember(slot,entry,rows) end
+        if hadTip and not slot.guildTip then P.HideTooltip(slot) end
         P.UpdateButton(slot)
     end
 

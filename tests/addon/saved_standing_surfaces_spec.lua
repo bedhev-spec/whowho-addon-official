@@ -352,6 +352,11 @@ do
     check(slot.chip:IsShown() and slot.chip.caption:GetText()==c.p.L("Guild") and slot.addFriend:IsShown(),"setup: the narrow Guild chip shows")
     c.s:fire(slot,"OnEnter")
     check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText()==c.p.L("Guild Blacklist"),"setup: the pointer rests on the row")
+    c.press(c.band(1))
+    check(slot.entry==nil and not c.e.GameTooltip:IsShown(),"the Guild tooltip goes away when the slot empties (the group folds)")
+    c.press(c.band(1))
+    c.s:fire(slot,"OnEnter")
+    check(c.e.GameTooltip:IsShown(),"setup: the pointer rests on the row again")
     c.s:add("Hob Guilded",W.guid(10),nil,"friend")
     check(not c.e.GameTooltip:IsShown(),"the Guild tooltip goes away when the row rebinds to a personal chip under a resting pointer")
     check(slot.chip.caption:GetText()=="Friend" and not slot.addFriend:IsShown() and not slot.addList:IsShown(),
@@ -413,10 +418,12 @@ for _,french in ipairs({false,true}) do
         c.e.GetLocale=function() return "frFR" end
         c.p.InitLanguage()
     end
-    c.p.GuildBlacklist.bannerLookup=function() return function(name) if name=="Maelis Thornvale" then return "k:m","Spam",{"spam"} end end end
+    c.p.GuildBlacklist.bannerLookup=function() return function(name) if name=="Zed Zephyr" then return "k:m","Spam",{"spam"} end end end
+    -- A newer group of one in the same tab: its member is slot 2, and folding its band turns that slot into a band.
+    c.group{kind="party",place="Duskwood",ago=5*60,members={W.member("Zed Zephyr",30,"MAGE")}}
     c.show()
     local tag=french and "FR narrow" or "EN narrow"
-    local slot=c.slot("Maelis Thornvale")
+    local slot=c.slot("Zed Zephyr")
     check(slot.chip:IsShown() and slot.addFriend:IsShown() and slot.addList:IsShown(),tag.." the Guild chip and both buttons show")
     local nameRight=select(2,slot.name:GetPoint())+slot.name:GetWidth()
     local friendLeft=slot:GetWidth()+select(2,slot.addFriend:GetPoint())-slot.addFriend:GetWidth()
@@ -432,7 +439,22 @@ for _,french in ipairs({false,true}) do
     c.s:fire(slot,"OnEnter")
     c.s:fire(slot,"OnHide")
     check(not c.e.GameTooltip:IsShown(),tag.." and so does hiding the row")
-    local other=c.slot("Brakk Ironjaw")
+    -- A recycled slot carries no Guild caption into another entry: folding the group above rebinds this slot to a band, and back.
+    c.press(c.band(1))
+    check(slot.entry and slot.entry.member==nil,tag.." setup: the slot is now a group band")
+    c.s:fire(slot,"OnEnter")
+    check(not c.e.GameTooltip:IsShown() or not c.e.GameTooltip:GetText():find(c.p.L("Guild Blacklist"),1,true),tag.." a band shows no Guild caption")
+    c.s:fire(slot,"OnLeave")
+    c.press(c.band(1))
+    check(slot.entry and slot.entry.member and slot.name:GetText()=="Zed Zephyr",tag.." setup: the slot is the Guild member again")
+    c.s:fire(slot,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText()==c.p.L("Guild Blacklist"),tag.." and shows the Guild caption again")
+    c.s:fire(slot,"OnLeave")
+    local other
+    for _,candidate in ipairs(c.slots()) do
+        if candidate.entry.member and candidate~=slot then other=candidate; break end
+    end
+    check(other,tag.." setup: another member row is visible")
     c.s:fire(other,"OnEnter")
     check(not c.e.GameTooltip:IsShown(),tag.." a row that is not Guild-listed shows no Guild tooltip")
     c.s:fire(other,"OnLeave")
