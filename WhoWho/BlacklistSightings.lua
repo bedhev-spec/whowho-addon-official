@@ -725,6 +725,13 @@ function B.installSightings()
         return showQueued(run)
     end
     -- One scan: sets and clears the scanner flag itself; sample clears it only if this throws.
+    -- One repaint per scan, however many players got a class. The last revision emitted outlives a scan that
+    -- throws, so a change cached before the throw is still announced (by the failure branch or the next scan).
+    local classEmitted=ledger.classRevision()
+    local function flushClassChanges()
+        local current=ledger.classRevision()
+        if current~=classEmitted then classEmitted=current; P.Signals.emit("guildClassChanged") end
+    end
     local function sampleHeld(resume, rosterChanged, groupToPaint, paintElapsed)
         local retried=metadataRetry
         scanning,pending,metadataRetry=true,false,false
@@ -735,7 +742,7 @@ function B.installSightings()
         retry.watching=not not (world and store and (hasBlacklist() or guildLookup or guildUnavailable))
         clockAvailable=(next(episodes) or (store and (hasBlacklist() or guildLookup))) and advance()
         if rosterChanged and owner==revision then rosterRetryUntil=clock+rosterSettleTime end
-        local ledgerRevision,classRevision=ledger.revision(),ledger.classRevision()
+        local ledgerRevision=ledger.revision()
         local metadata={observations={},samples={},plateSamples={},rosterSamples={},requested=requested,retried=retried,
             guildLookup=guildLookup,ownsGuild=ownsGuild,guildUnavailable=guildUnavailable,previous=previous}
         requested={}
@@ -775,8 +782,7 @@ function B.installSightings()
         refreshUpdates()
         if settled and settled~=store then P.Signals.emit("blacklistMetadataChanged") end
         if ledger.revision()~=ledgerRevision then P.Signals.emit("blacklistLastSeenChanged") end
-        -- One repaint per scan, however many players got a class.
-        if ledger.classRevision()~=classRevision then P.Signals.emit("guildClassChanged") end
+        flushClassChanges()
     end
     local function sample(resume, rosterChanged, groupToPaint, paintElapsed)
         revision=revision+1
@@ -801,6 +807,7 @@ function B.installSightings()
             failures=failures+1
             scanning,failedUntil=false,clock+math.min(limits.pollInterval*2^(failures-1),limits.failWaitMax)
             if not retry.failRetried then retry.failRetried,pending=true,true; refreshUpdates() end
+            pcall(flushClassChanges)
             error(err,0)
         end
         retry.failRetried,failures=false,0

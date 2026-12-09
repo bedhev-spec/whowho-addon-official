@@ -297,6 +297,10 @@ do
     check(ledger.guildRowClass(3,NAME,"BOGUS")==nil,"a shared class this build does not know is never shown")
     cache(NAME,"MAGE")
     check(class({name=NAME,class="WARLOCK"})=="MAGE","the local cache wins over the shared class")
+    check(ledger.guildRowClass(3,NAME,"WARLOCK","cg")=="MAGE" and ledger.guildRowClass(3,NAME,"WARLOCK")=="MAGE",
+        "a read GUID equal to the cached one, or none, keeps the cache")
+    check(ledger.guildRowClass(3,NAME,"WARLOCK","other")=="WARLOCK" and ledger.guildRowClass(3,NAME,nil,"other")==nil,
+        "a read GUID that differs from the cached one skips the cache")
     check(class({name=NAME})=="MAGE","the local cache colours a row the guild shared no class for")
     check(class({name="ÉLODIE BRISEVENT",class="WARLOCK"})=="MAGE","the cache matches a folded name")
     check(class({name="Brisevent"})==nil and class({name="Brisevent",class="WARLOCK"})=="WARLOCK",
@@ -316,6 +320,8 @@ do
     check(class({name=NAME,class="WARLOCK"})=="DRUID","a personal lastKnown class wins over the cache and the shared class")
     entries(e)["3:"..key(NAME)]=nil
     check(class({name=NAME,class="WARLOCK"})=="DRUID","a personal lastKnown class wins over the shared class")
+    check(ledger.guildRowClass(3,NAME,"WARLOCK","pg")=="DRUID" and ledger.guildRowClass(3,NAME,"WARLOCK","zz")=="WARLOCK",
+        "a personal entry of another GUID than the one read now is another player")
 
     local who=personal("Only Who","wg",nil,"MAGE")
     check(class({name="Only Who"})=="MAGE" and class({name="Only Who",class="WARLOCK"})=="WARLOCK",
@@ -390,24 +396,14 @@ do
     local repaints=0
     local refresh=S.RefreshGuildBlacklist
     S.RefreshGuildBlacklist=function(...) repaints=repaints+1; return refresh(...) end
-    -- Two players get a class inside one scan (a second change is injected mid-scan): one repaint.
+    -- Two players get a class in one scan (target and mouseover): one repaint.
     s:tick(40)
-    local ledger=A.encounterLedger
-    local observe,injected=ledger.observe,false
-    ledger.observe=function(...)
-        if not injected then
-            injected=true
-            local id=assert(ledger.start({id=1,guild=true,name="Second Person",guid="g2"},3,e.GetServerTime()))
-            observe(id,true,false,0,"Durotar",nil,false,false,"ROGUE",nil)
-        end
-        return observe(...)
-    end
+    s:set("mouseover","Second Person","g2")
     s:set("target","Third Person","g3",true)
-    ledger.observe=observe
     check(entries(e)["3:"..p.GuildBlacklistName.Key("Second Person")] and entries(e)["3:"..p.GuildBlacklistName.Key("Third Person")],
         "setup: one scan cached both players")
     check(repaints==1,"two players cached in one scan repaint the Guild page once: "..repaints)
-    check(rowFor(S,"Third Person").name.textColor[1]==.4 and rowFor(S,"Second Person").name.textColor[1]==1,"both rows are coloured")
+    check(rowFor(S,"Third Person").name.textColor[1]==.4 and rowFor(S,"Second Person").name.textColor[1]==.4,"both rows are coloured")
     s:set("target",nil,nil,true)
     s:tick(60)
     s:set("target","Third Person","g3",true)
@@ -442,6 +438,35 @@ do
     s.combat(false)
     S.RefreshGuildBlacklist()
     check(rowFor(S,"Combat Person").name.textColor[1]==1,"and the row shows the same class")
+
+    -- Another GUID under the cached name: the cache is not this player; the shared class shows.
+    s:set("target",nil,nil,true)
+    s:tick(60)
+    world.listed["Swap Person"]=true
+    state.entries[#state.entries+1]={name="Swap Person",reasonIds={"spam"}}
+    shared[p.GuildBlacklistName.Key("Swap Person")]="WARLOCK"
+    entries(e)["3:"..p.GuildBlacklistName.Key("Swap Person")]={class="ROGUE",guid="old",at=1}
+    s.combat(true)
+    s:set("target","Swap Person","new",true)
+    s:tick(1)
+    check(banner:IsShown() and banner.character:GetText()=="Swap Person" and banner.character.textColor[1]==.8,
+        "a cache entry of another GUID is skipped: the banner shows the shared class")
+    s.combat(false)
+    s:set("target",nil,nil,true)
+    s:tick(60)
+
+    -- A scan that throws after a cache write still announces it.
+    world.listed["Fourth Person"]=true
+    state.entries[#state.entries+1]={name="Fourth Person",reasonIds={"spam"}}
+    local showLive=p.BlacklistBanner.showLive
+    p.BlacklistBanner.showLive=function() error("showLive failed",0) end
+    local before=repaints
+    local ok=pcall(s.set,s,"target","Fourth Person","g4",true)
+    p.BlacklistBanner.showLive=showLive
+    check(not ok and entries(e)["3:"..p.GuildBlacklistName.Key("Fourth Person")],"setup: the scan threw after the cache write")
+    check(repaints==before+1 and rowFor(S,"Fourth Person").name.textColor[1]==.4,"the repaint is not lost to the throw")
+    s:tick(60)
+    check(repaints==before+1,"and it is not repeated by the next scan")
 end
 
 -- Nothing reaches guildmates; leaving the guild keeps the cache.

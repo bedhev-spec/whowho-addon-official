@@ -264,13 +264,15 @@ end
 
 -- One class for a guild player, for the Guild row and the alert banner alike: the personal entry's lastKnown, else
 -- the cached class (every live read lands there first), else the one the guild shared (shared), else the personal
--- Who note. A personal entry with another GUID than the cached one is another player and gives nothing.
-function E.guildRowClass(region,name,shared)
+-- Who note. guid is the GUID read now, when there is one: a cache entry or a personal entry with another GUID
+-- is another player under that name and gives nothing.
+function E.guildRowClass(region,name,shared,guid)
     shared=validClass(shared) and shared or nil
     if not classKey(region,name) then return shared end
-    local cached,guid=E.guildClass(region,name)
+    local cached,cachedGuid=E.guildClass(region,name)
+    if guid and cachedGuid and guid~=cachedGuid then cached=nil end
     local store=A.store
-    local found=store and store.find(region,name,guid)
+    local found=store and store.find(region,name,guid or cachedGuid)
     local known=found and found.lastKnown and found.lastKnown.class
     local who=found and found.whoSeen
     return known and validClass(known.value) and known.value or cached or shared
