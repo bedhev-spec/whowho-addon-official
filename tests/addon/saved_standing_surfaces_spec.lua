@@ -1,0 +1,255 @@
+-- Characterization: how each surface answers "is this player saved, and how?" today (name lookups, GUID rules, Guild fallback).
+-- Simulated client; no in-game proof. Cells that are defects today (LFG for a Personal entry without reasons, Group pane for a
+-- Guild-listed stranger) are left out on purpose: the fix pins them.
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local W=dofile(root.."/tests/addon/group_pane_support.lua")(root)
+local count=0
+local function check(value,message)
+    assert(value,message)
+    count=count+1
+end
+
+-- Records: name, membership, guid, resolved?, bare = a legacy Blacklist entry whose reasons are gone.
+local RECORDS={
+    {"Fiona Friend","friend","F1"},
+    {"Bruno Black","blacklist","B1"},
+    {"Nora Noreason","blacklist","N1",bare=true},
+    {"Fred Guilded","friend","FG"},
+    {"Bert Guilded","blacklist","BG"},
+    {"Nia Guilded","blacklist","NG",bare=true},
+    {"Cora Conflict","friend","C1"},
+    {"Olga Oldname","friend","R1"},
+    {"Rolf Oldblack","blacklist","R2"},
+    {"Olive Oldlisted","friend","R3"},
+    {"Dora","friend",nil,draft=true},
+    {"Dina","blacklist",nil,draft=true},
+}
+-- Names the Guild Blacklist lists, with their reason ids.
+local GUILD={["gwen guildonly"]={"spam"},["fred guilded"]={"harassment"},["bert guilded"]={"harassment"},
+    ["nia guilded"]={"harassment"},["cora conflict"]={"harassment"},["nell newlisted"]={"harassment"}}
+
+local function database()
+    local p,s=H.fresh(root,nil,nil,{region=3,time=100})
+    s:event("ADDON_LOADED","WhoWho")
+    for _,spec in ipairs(RECORDS) do
+        assert(p.manual.store.add({fullName=spec[1],membership=spec[2],identityState=spec.draft and "unresolved" or "resolved",
+            region=not spec.draft and 3 or nil,guid=spec[3],reasonIds=spec[2]=="blacklist" and {"fraud"} or nil},100))
+    end
+    local db=p.manual.store.export()
+    for _,record in pairs(db.regions[3]) do
+        for _,spec in ipairs(RECORDS) do
+            if spec.bare and spec[1]==record.fullName then record.reasonIds=nil end
+        end
+    end
+    return db
+end
+
+local p,s,e=H.fresh(root,nil,nil,{region=3,time=100,db=database()})
+local cur={name="Nobody Atall",guid="Z0",connected=true}
+local menus,tooltipCallback,primary,lines={},nil,nil,{}
+e.Enum={TooltipDataType={Unit=2}}
+e.TooltipDataProcessor={AddTooltipPostCall=function(_,handler) tooltipCallback=handler end}
+e.Menu={ModifyMenu=function(tag,callback) menus[tag]=callback end}
+e.UnitExists=function() return true end
+e.UnitIsPlayer=function() return true end
+e.InCombatLockdown=function() return false end
+e.UnitIsConnected=function() return cur.connected end
+e.GetUnitName=function() return cur.name end
+e.UnitGUID=function() return cur.guid end
+e.UnitClass=function() return "Mage","MAGE" end
+e.UnitLevel=function() return 22 end
+e.UnitFactionGroup=function(unit) return unit=="player" and "Alliance" or "Alliance" end
+e.UnitInRaid=function() return nil end
+e.IsInRaid=function() return false end
+e.GetNumSubgroupMembers=function() return 0 end
+e.C_PartyInfo={CanInvite=function() return true end,InviteUnit=function() end}
+e.date=function() return "2026-11-19 12:30" end
+local tooltip=e.GameTooltip
+tooltip.IsForbidden=function() return false end
+tooltip.GetPrimaryTooltipData=function() return primary end
+tooltip.GetPrimaryTooltipInfo=function() end
+tooltip.IsAnchoringRestricted=function() return false end
+tooltip.IsAnchoringSecret=function() return false end
+tooltip.HookScript=function() end
+tooltip.AddLine=function(self,text,r,g,b)
+    lines[#lines+1]={text,r,g,b}
+    tooltipCallback(self,primary)
+end
+e.hooksecurefunc=function() end
+s:event("ADDON_LOADED","WhoWho")
+local A,store=p.manual,p.manual.store
+A.playerTooltip.install()
+A.playerMenu.install()
+A.invite.invalidate()
+local G=p.GuildBlacklist
+local R=p.BlacklistSightingRead
+local ledger=A.encounterLedger
+
+-- Guild state like the real lookup: "ready" gives the closure, "unknown" gives nil,nil,true, "none" gives nil.
+local guildState="ready"
+G.bannerLookup=function()
+    if guildState=="unknown" then return nil,nil,true end
+    if guildState=="none" then return end
+    return function(name)
+        local ids=GUILD[name:lower()]
+        if ids then return "k:"..name:lower(),"Reasons",ids end
+    end
+end
+
+-- LFG: by name only, through the production wiring.
+local function lfg(name)
+    local match=p.LfgMatch.find({{name=name}},p.LfgHighlight.lookups(3))[1]
+    return match and (match.kind=="friend" and "friend" or match.kind.."-"..match.source) or "none"
+end
+-- Banner read: nil guild lookup while unsettled, as in production.
+local function banner(name,guid)
+    local sighting=R.savedSighting(store,3,name,guid,(G.bannerLookup(3)))
+    if not sighting then return "none" end
+    if sighting.guild then return "guild" end
+    return sighting.reasons=="" and "personal-noreasons" or "personal"
+end
+local function found(name,guid,any)
+    local record=ledger.findBlacklist(store,3,name,guid,any)
+    return record and record.membership or "none"
+end
+-- First tooltip line for a unit, or "none".
+local function tip(name,guid)
+    cur.name,cur.guid=name,guid
+    lines,primary={},{guid=guid}
+    tooltipCallback(tooltip,primary)
+    return lines[1] and lines[1][1] or "none"
+end
+
+local FRAUD="Blacklisted · Scam / trade fraud"
+local SPAM="Blacklisted · Spam / advertising"
+local function row(name,guid,want)
+    check(lfg(name)==want.lfg,name.." LFG: "..tostring(lfg(name)))
+    check(banner(name,guid)==want.banner,name.." banner: "..tostring(banner(name,guid)))
+    check(found(name,guid)==want.black and found(name,guid,true)==want.any,name.." ledger: "..found(name,guid).."/"..found(name,guid,true))
+    check(tip(name,guid)==want.tip,name.." tooltip: "..tip(name,guid))
+end
+
+-- Friend, Personal Blacklist with and without reasons, Guild-only.
+row("Fiona Friend","F1",{lfg="friend",banner="none",black="none",any="friend",tip="Friend"})
+row("Bruno Black","B1",{lfg="blacklist-personal",banner="personal",black="blacklist",any="blacklist",tip=FRAUD})
+-- No valid reason: the banner never alerts for it (empty reasons) and the tooltip keeps one plain line.
+check(banner("Nora Noreason","N1")=="personal-noreasons" and found("Nora Noreason","N1")=="blacklist","a legacy entry without reasons is still the saved player")
+check(tip("Nora Noreason","N1")=="Blacklisted","its tooltip is the bare label")
+row("Gwen Guildonly","GG",{lfg="blacklist-guild",banner="guild",black="none",any="none",tip=SPAM})
+
+-- A Friend on the Guild Blacklist: LFG and tooltip show the Friend, the banner reads it as a Guild match.
+row("Fred Guilded","FG",{lfg="friend",banner="guild",black="none",any="friend",tip="Friend"})
+-- A Personal Blacklist entry wins over the Guild row, with its own reasons; without reasons it stays bare.
+row("Bert Guilded","BG",{lfg="blacklist-personal",banner="personal",black="blacklist",any="blacklist",tip=FRAUD})
+check(banner("Nia Guilded","NG")=="personal-noreasons" and tip("Nia Guilded","NG")=="Blacklisted","a Personal entry without reasons does not fall back to the Guild row")
+
+-- Conflict: the name belongs to another player's record. Never a match, never a Guild fallback; LFG has no GUID.
+check(banner("Fiona Friend","other")=="none" and found("Fiona Friend","other",true)=="none" and tip("Fiona Friend","other")=="none",
+    "a name saved under another GUID is a conflict, not a match")
+check(banner("Cora Conflict","C-other")=="none" and tip("Cora Conflict","C-other")=="none","and a Guild row cannot rescue it")
+check(lfg("Cora Conflict")=="friend","LFG, which has no GUID, reads the Friend")
+check(found("Bruno Black","other",true)=="none" and tip("Bruno Black","other")=="none","a Blacklist name with another GUID is a conflict too")
+
+-- A renamed saved player seen under a new name with the saved GUID: no surface here matches it today.
+for _,case in ipairs({{"Nina Newname","R1"},{"Rex Newblack","R2"}}) do
+    check(lfg(case[1])=="none" and banner(case[1],case[2])=="none" and found(case[1],case[2],true)=="none" and tip(case[1],case[2])=="none",
+        case[1].." (saved under another name, same GUID) matches nowhere")
+end
+-- Listed by the Guild under the new name: the name has no record, the GUID does: conflict blocks the Guild fallback with a GUID; LFG has none.
+check(banner("Nell Newlisted","R3")=="none" and tip("Nell Newlisted","R3")=="none","a renamed Friend named in the Guild list gets no Guild match with its GUID")
+check(lfg("Nell Newlisted")=="blacklist-guild","LFG, by name only, reads the Guild row")
+
+-- One-part names never resolve, drafts included.
+for _,name in ipairs({"Dora","Dina","Fiona"}) do
+    check(lfg(name)=="none" and banner(name,"X")=="none" and found(name,"X",true)=="none" and tip(name,"X")=="none",name.." (one part) resolves nowhere")
+end
+
+-- Guild state not ready: no Guild answer anywhere, Personal answers stay.
+for _,state in ipairs({"unknown","none"}) do
+    guildState=state
+    check(lfg("Gwen Guildonly")=="none" and banner("Gwen Guildonly","GG")=="none" and tip("Gwen Guildonly","GG")=="none",state..": no Guild match")
+    check(lfg("Fiona Friend")=="friend" and tip("Fiona Friend","F1")=="Friend" and banner("Bruno Black","B1")=="personal" and tip("Bruno Black","B1")==FRAUD,
+        state..": Personal answers are unchanged")
+    check(lfg("Fred Guilded")=="friend" and banner("Fred Guilded","FG")=="none",state..": a Guild-listed Friend raises no Guild alert")
+end
+guildState="ready"
+
+-- Friend invite: by saved name; a unit under another name never authorizes it, one under the same name needs the same GUID.
+do
+    local function issue(name,fullName,unitName,unitGuid)
+        cur.name,cur.guid=unitName or "Nobody Atall",unitGuid or "Z0"
+        local record=assert(store.find(3,fullName),name)
+        return A.invite.issue(record,A.invite.context())
+    end
+    check(issue("no unit","Fiona Friend","Zed Stranger","Z1")==nil,"no unit under the saved name: no identity check")
+    check(issue("same","Fiona Friend","Fiona Friend","F1")==nil,"a unit with the saved name and GUID passes")
+    check(issue("other guid","Fiona Friend","Fiona Friend","other")=="Player identity changed. Check the saved Friend.","same name, another GUID: identity changed")
+    check(issue("renamed","Olga Oldname","Nina Newname","R1")==nil,"a unit under a new name is not matched to the record by GUID")
+    local draft
+    for _,record in pairs(store.activeRecords(3)) do if record.fullName=="Dora" then draft=record end end
+    check(A.invite.issue(draft,A.invite.context())=="A saved Friend with a complete name is required.","a one-part draft cannot be invited")
+    local black=assert(store.find(3,"Bruno Black"))
+    check(A.invite.issue(black,A.invite.context())=="A saved Friend with a complete name is required.","a Blacklist entry cannot be invited")
+end
+
+-- Target check: renamed or other-GUID targets never count as the selected Friend.
+do
+    local function check_(fullName,name,guid)
+        cur.name,cur.guid=name,guid
+        return (A.targetCheck.check(assert(store.find(3,fullName))))
+    end
+    check(check_("Olga Oldname","Nina Newname","R1")=="Target identity conflicts with a saved Friend.","a renamed Friend as target is a conflict, not the Friend")
+    check(check_("Fiona Friend","Fiona Friend","other")=="Target identity conflicts with the saved Friend.","same name, other GUID: conflict")
+    local msg=check_("Fiona Friend","Zed Stranger","Z1")
+    check(msg~="Target observed." and not msg:find("conflict",1,true),"a stranger is neither observed as the Friend nor a conflict")
+end
+
+-- Player menu: a connected Friend's menu notes them online; a renamed Friend is not found by GUID.
+do
+    local function onlineAt(fullName)
+        A.refresh()
+        for _,record in ipairs(A.records) do if record.fullName==fullName then return record.onlineAt end end
+    end
+    local function open(name,guid)
+        cur.name,cur.guid,cur.connected=name,guid,true
+        menus.MENU_UNIT_PLAYER(nil,{CreateButton=function() return {CreateButton=function() end} end},{unit="target"})
+    end
+    e.GetServerTime=function() return 500 end
+    open("Nina Newname","R1")
+    check(onlineAt("Olga Oldname")==nil,"a renamed Friend's menu notes nobody online")
+    open("Fiona Friend","F1")
+    check(onlineAt("Fiona Friend")==500,"the saved name and GUID note the Friend online")
+    e.GetServerTime=function() return 600 end
+    open("Fiona Friend","other")
+    check(onlineAt("Fiona Friend")==500,"another GUID under the name notes nothing")
+end
+
+-- Group pane: the GUID decides, personal records only; the Blacklist chip does not look at reasons.
+do
+    local c=W.world()
+    W.seed(c)
+    c.s:add("Maelis Renamed",W.guid(1),nil,"friend")
+    c.s:add("Brakk Renamed",W.guid(2),nil,"blacklist")
+    local manual=c.p.manual.store
+    local find,byGuid=manual.find,manual.findByGuid
+    local function bare(record) if record then record.reasonIds=nil end return record end
+    manual.find=function(...) local record,issue=find(...); return bare(record),issue end
+    manual.findByGuid=function(...) local record,issue=byGuid(...); return bare(record),issue end
+    c.show(1280)
+    local function chip(name)
+        local slot=c.slot(name)
+        return slot.chip:IsShown() and slot.chip.caption:GetText() or "none",slot.addFriend:IsShown() or slot.addList:IsShown()
+    end
+    local label,buttons=chip("Sylra Duskwhisper")
+    check(label=="Blacklist" and not buttons,"a Blacklisted player without reasons shows the Blacklist chip and no Add")
+    label,buttons=chip("Maelis Thornvale")
+    check(label=="Friend" and not buttons,"a Friend saved under an old name shows the Friend chip and no Add")
+    label,buttons=chip("Brakk Ironjaw")
+    check(label=="Blacklist" and not buttons,"a Blacklist entry saved under an old name shows the Blacklist chip and no Add")
+    c.tab("Recent"):Click()
+    label,buttons=chip("Fenwick Aldertree")
+    check(label=="none" and buttons,"a stranger shows no chip and both Add buttons")
+end
+
+print("RESULT saved-standing-surfaces simulated "..count.." passed")
