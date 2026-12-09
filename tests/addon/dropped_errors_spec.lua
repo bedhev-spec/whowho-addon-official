@@ -134,6 +134,19 @@ do
     t.p.RelogCycle.start(true); t.login()
     check(reads()==3,"a later run does not read the stopped source")
 end
+-- No error handler: each failure's report raises, yet three failures in a row still stop the source.
+do
+    local t=relog(true)
+    local reads=allies(t)
+    t.p.manual.store.find=function() error("find down",0) end
+    t.e.geterrorhandler=nil
+    local attempt=t.p.manual.relogRefresh.attempt
+    local raised=0
+    for _=1,3 do if not pcall(attempt,"Recent Allies",function() return true end) then raised=raised+1 end end
+    check(raised>=1 and reads()==3,"fixture: without a handler a report raises, and three failures read three times")
+    local ok,done=pcall(attempt,"Recent Allies",function() return true end)
+    check(ok and done==true and reads()==3,"the fourth attempt is stopped without a read")
+end
 -- A transient failure followed by a success resets the count.
 do
     local t=relog(true)
@@ -164,7 +177,10 @@ do
         return false,true
     end
     t.p.manual.refresh=function() error("refresh down",0) end
+    local emits=0
+    t.p.Signals.on("friendsChanged",function() emits=emits+1 end)
     t.login()
+    check(emits==1,"a throwing repaint still tells the Friends list (friendsChanged)")
     local seen={}
     for _,err in ipairs(t.reports) do seen[tostring(err)]=true end
     check(#t.reports==2 and seen["guild down"] and seen["refresh down"],"the failed attempt and the failed repaint are both reported")

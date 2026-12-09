@@ -190,8 +190,8 @@ function refresh.attempt(source, isCurrent)
     if (failures[source] or 0) >= failureLimit then return true, false end
     local ok, done, changed = pcall(attempt, source, isCurrent, {})
     if ok then failures[source] = 0; return done, changed end
-    report(done)
     failures[source] = (failures[source] or 0) + 1
+    report(done)
     if failures[source] < failureLimit then return false, false end
     -- Once per source and session, and not through the back-off that may be holding the last failures.
     pcall(WhowhoPreview.Signals.report, "WhoWho: relog refresh of " .. tostring(source) .. " stopped after " .. failureLimit .. " failures in a row.")
