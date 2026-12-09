@@ -112,7 +112,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         local frameTexts=textOf(pane)
         if sideWidth>0 then
             local section=side.sections.alerts
-            check(section:IsShown() and not side.sections.friends:IsShown() and not side.sections.general:IsShown(),tag.."only the Alerts section shows")
+            check(section:IsShown() and not side.sections.friends:IsShown() and not side.sections.encounters:IsShown() and not side.sections.general:IsShown(),tag.."only the Alerts section shows")
             check(sample:GetParent()==section and sample:IsVisible(),tag.."the banner sample lives in the pane")
             local want=math.min(341,sideWidth-50)
             check(sample:GetWidth()==want,tag.."the preview is min(real banner width, pane content): "..sample:GetWidth())
@@ -312,7 +312,7 @@ do
         for _,mode in ipairs(MODES) do
             local name,viewport,paneWidth,sideWidth=unpack(mode)
             local p,s,S=boot(viewport,locale)
-            for _,tab in ipairs({"alerts","friends","general"}) do
+            for _,tab in ipairs({"alerts","friends","encounters","general"}) do
                 S.settingsTabs[tab]:Click()
                 local column=S.settings:GetWidth()-sideWidth
                 local bands={}
@@ -333,9 +333,10 @@ do
                         end
                     end
                 end
-                for _,key in ipairs({"tooltipMembership","lfgHighlight","testBannerButton","bannerOpacitySlider","testSoundButton","automaticTarget",
+                for _,key in ipairs({"tooltipMembership","lfgHighlight","groupDwell","testBannerButton","bannerOpacitySlider","testSoundButton","automaticTarget",
                     "scaleSlider","muteBlacklistGuild","skipDeleteConfirmation"}) do
                     local w=S[key]
+                    if key=="groupDwell" then w=w:GetParent() end -- the switch is anchored inside its row; the row spans the column
                     if w:IsVisible() then
                         local x,_,ww=rect(w)
                         check(x+ww<=column,name.." "..tab.." "..key.." stays in the left column")

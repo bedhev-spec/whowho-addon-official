@@ -457,7 +457,7 @@ function S.Create()
     local rim=CreateFrame("Frame",nil,w); rim:SetAllPoints(w); rim:SetFrameLevel(w:GetFrameLevel()+3)
     P.Material(rim,"Rim",{20,20,20,20})
     if P.db.position then local p=P.db.position; w:ClearAllPoints(); w:SetPoint(p.point, UIParent, p.relativePoint, p.x, p.y) end
-    w:SetScale(P.db.scale or 1); w:Hide()
+    S.appliedScale=P.EffectiveScale(); w:SetScale(S.appliedScale); w:Hide()
     table.insert(UISpecialFrames, "WhowhoPreviewWindow")
     local badge = w:CreateTexture(nil, "ARTWORK"); badge:SetSize(58,58); badge:SetPoint("TOPLEFT",24,-7); badge:SetTexture(P.media.."MascotBadge.tga")
     local brand=P.Label(w,"WhoWho","brand",C.text); brand:SetPoint("LEFT",badge,"RIGHT",12,0)
@@ -677,7 +677,7 @@ function S.Create()
 end
 function S.Open()
     S.Create()
-    P.SetScale(P.db.scale) -- re-clamp and relayout when the viewport changed while closed
+    P.ApplyScale() -- re-clamp and relayout when the viewport changed while closed
     local reopening=not S.window:IsShown()
     S.window:Show(); S.window:Raise()
     refreshAgedRecords()
