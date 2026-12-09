@@ -269,24 +269,28 @@ do
 end
 
 do
-    -- The group browser row sits in Alerts, on by default, and its click stores the key.
+    -- The group browser row sits in Encounters, on by default, and its click stores the key and refreshes the highlight.
     local p,_,S=setup()
-    S.settingsTabs.alerts:Click()
     local row=S.lfgHighlight
-    check(row:IsVisible() and row:GetChecked() and p.db.lfgHighlight==true,"the group browser row shows in Alerts, on by default")
-    S.settingsTabs.general:Click()
-    check(not row:IsVisible(),"the group browser row is not on the General tab")
-    S.settingsTabs.alerts:Click()
+    check(not row:IsVisible(),"the group browser row is hidden while Alerts is open")
+    S.settingsTabs.encounters:Click()
+    check(row:IsVisible() and row:GetChecked() and p.db.lfgHighlight==true,"the group browser row shows in Encounters, on by default")
+    local refreshed=0
+    p.LfgHighlight.refresh=function() refreshed=refreshed+1 end
     row:Click()
-    check(p.db.lfgHighlight==false and not row:GetChecked(),"clicking the row turns the setting off")
+    check(p.db.lfgHighlight==false and not row:GetChecked() and refreshed==1,"clicking the row turns the setting off and refreshes the highlight")
     row:Click()
-    check(p.db.lfgHighlight==true and row:GetChecked(),"clicking it again turns it on")
+    check(p.db.lfgHighlight==true and row:GetChecked() and refreshed==2,"clicking it again turns it on and refreshes")
+    for _,tab in ipairs({"alerts","friends","general","changelog"}) do
+        S.settingsTabs[tab]:Click()
+        check(not row:IsVisible(),"the group browser row is not on the "..tab.." tab")
+    end
 end
 
 do
     -- A missing key reads as on; a throwing refresh is reported once and the key is still stored.
     local p,s,S=setup()
-    S.settingsTabs.alerts:Click()
+    S.settingsTabs.encounters:Click()
     local row=S.lfgHighlight
     p.db.lfgHighlight=nil
     row:Click()
