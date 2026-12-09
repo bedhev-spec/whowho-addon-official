@@ -7,7 +7,7 @@ end
 
 local layers={}
 for layer,names in ipairs({
-    "Signals SavedSettings Locale LocaleFr CharacterName GuildBlacklistName LfgMatch AddressBook GuildBlacklistDetails AchievementCatalog AchievementRules AchievementStore GroupStore EncounterModel GroupModel RosterModel WhoResult Changelog LayoutMetrics",
+    "Signals SavedSettings Locale LocaleFr CharacterName GuildBlacklistName LfgMatch SavedStanding AddressBook GuildBlacklistDetails AchievementCatalog AchievementRules AchievementStore GroupStore EncounterModel GroupModel RosterModel WhoResult Changelog LayoutMetrics",
     "NativeRead UnitReader LfgRead GuildRosterRead",
     "ManualAddressBook TargetCheck NameplateCheck PlayerEvidence RosterRefresh RelogCycle BatchRefresh WhoLookup EncounterLedger GuildBlacklist GuildBlacklistActions BlacklistSightingRead BlacklistParty BlacklistPlates BlacklistSightings BlacklistChatMute AutomaticChecks Achievements FriendGroup GroupRecorder FriendZones FriendInvite AlertSound",
     "Theme Typography Buttons Fields ListWidgets RosterRows RosterFilters BlacklistBanner SettingsControls Settings AchievementBannerFx AchievementBanner SaveReminder EditorDialog RosterDelete RosterActions BatchRefreshControls Shell RecordDetail Layout Launcher NewLookNotice EncounterDetail EncounterPane GroupDetail GroupClear GroupPane AchievementPane PlayerMenu PlayerTooltip LfgPanel LfgHighlight",

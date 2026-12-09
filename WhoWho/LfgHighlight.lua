@@ -17,16 +17,17 @@ local guards = setmetatable({}, {__mode = "k"})
 local state
 local report = P.Signals.reporter()
 
--- The two LfgMatch lookups for a region; the Personal one reads the store once per name. No Guild lookup while the guild state is unsettled: callers ask again on every paint.
+-- The two LfgMatch lookups for a region (no GUID in the browser: names only). The Personal one answers SavedStanding.highlight;
+-- a Personal Blacklist entry without valid reasons answers "blacklist" with no ids: no match, and LfgMatch never asks the Guild
+-- one behind it. No Guild lookup while the guild state is unsettled: callers ask again on every paint.
 function H.lookups(region)
     local store = A.store
+    local S = P.SavedStanding
     local guild = P.GuildBlacklist.bannerLookup(region)
     return {
         personal = store and function(name)
-            local record = store.find(region, name)
-            if not record then return end
-            if record.membership == "friend" then return "friend" end
-            if record.membership == "blacklist" then return "blacklist", record.reasonIds or {} end
+            local kind, source, ids = S.highlight(S.of(store, region, name))
+            if source == "personal" then return kind, ids end
         end,
         guild = guild and function(name)
             local id, _, ids = guild(name)

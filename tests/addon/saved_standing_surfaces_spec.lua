@@ -18,6 +18,7 @@ local RECORDS={
     {"Fred Guilded","friend","FG"},
     {"Bert Guilded","blacklist","BG"},
     {"Nia Guilded","blacklist","NG",bare=true},
+    {"Ivo Invalid","blacklist","I1",bare={"retired"}},
     {"Cora Conflict","friend","C1"},
     {"Olga Oldname","friend","R1"},
     {"Rolf Oldblack","blacklist","R2"},
@@ -27,7 +28,7 @@ local RECORDS={
 }
 -- Names the Guild Blacklist lists, with their reason ids.
 local GUILD={["gwen guildonly"]={"spam"},["fred guilded"]={"harassment"},["bert guilded"]={"harassment"},
-    ["nia guilded"]={"harassment"},["cora conflict"]={"harassment"},["nell newlisted"]={"harassment"}}
+    ["nia guilded"]={"harassment"},["ivo invalid"]={"harassment"},["cora conflict"]={"harassment"},["nell newlisted"]={"harassment"}}
 
 local function database()
     local p,s=H.fresh(root,nil,nil,{region=3,time=100})
@@ -39,7 +40,7 @@ local function database()
     local db=p.manual.store.export()
     for _,record in pairs(db.regions[3]) do
         for _,spec in ipairs(RECORDS) do
-            if spec.bare and spec[1]==record.fullName then record.reasonIds=nil end
+            if spec.bare and spec[1]==record.fullName then record.reasonIds=type(spec.bare)=="table" and spec.bare or nil end
         end
     end
     return db
@@ -136,6 +137,10 @@ row("Bruno Black","B1",{lfg="blacklist-personal",banner="personal",black="blackl
 -- No valid reason: the banner never alerts for it (empty reasons) and the tooltip keeps one plain line.
 check(banner("Nora Noreason","N1")=="personal-noreasons" and found("Nora Noreason","N1")=="blacklist","a legacy entry without reasons is still the saved player")
 check(tip("Nora Noreason","N1")=="Blacklisted","its tooltip is the bare label")
+-- Rule change: a Personal Blacklist entry without valid reasons marks nobody in LFG, and hides the Guild row too.
+check(lfg("Nora Noreason")=="none" and lfg("Nia Guilded")=="none","LFG shows no red bar for a Personal entry without reasons")
+check(lfg("Ivo Invalid")=="none","nor for one whose reasons are all unknown, even when the Guild lists it")
+check(banner("Ivo Invalid","I1")=="personal-noreasons" and tip("Ivo Invalid","I1")=="Blacklisted","the banner and tooltip keep their bare reading of it")
 row("Gwen Guildonly","GG",{lfg="blacklist-guild",banner="guild",black="none",any="none",tip=SPAM})
 
 -- A Friend on the Guild Blacklist: LFG and tooltip show the Friend, the banner reads it as a Guild match.
@@ -151,18 +156,21 @@ check(banner("Cora Conflict","C-other")=="none" and tip("Cora Conflict","C-other
 check(lfg("Cora Conflict")=="friend","LFG, which has no GUID, reads the Friend")
 check(found("Bruno Black","other",true)=="none" and tip("Bruno Black","other")=="none","a Blacklist name with another GUID is a conflict too")
 
--- A renamed saved player seen under a new name with the saved GUID: no surface here matches it today.
-for _,case in ipairs({{"Nina Newname","R1"},{"Rex Newblack","R2"}}) do
-    local name,guid=case[1],case[2]
-    check(lfg(name)=="none",name.." (renamed, same GUID): LFG matches nothing")
-    check(banner(name,guid)=="none",name.." (renamed, same GUID): banner matches nothing")
-    check(found(name,guid)=="none" and found(name,guid,true)=="none",name.." (renamed, same GUID): ledger finds nothing")
-    check(tip(name,guid)=="none",name.." (renamed, same GUID): tooltip shows nothing")
-end
--- Listed by the Guild under the new name: the name has no record, the GUID does: conflict blocks the Guild fallback with a GUID; LFG has none.
-check(banner("Nell Newlisted","R3")=="none","a renamed Friend named in the Guild list gets no Guild banner match with its GUID")
-check(tip("Nell Newlisted","R3")=="none","and no Guild tooltip label")
+-- A renamed saved player seen under a new name with the saved GUID. Rule change: the GUID decides first (Group pane rule), so the
+-- tooltip, the banner and the ledger recognise it; LFG has no GUID and cannot.
+check(lfg("Nina Newname")=="none" and lfg("Rex Newblack")=="none","LFG, by name only, cannot see a renamed player")
+check(tip("Nina Newname","R1")=="Friend","a renamed Friend: the tooltip labels the Friend")
+check(tip("Rex Newblack","R2")==FRAUD,"a renamed Blacklist entry: the tooltip labels it with its reasons")
+check(found("Nina Newname","R1")=="none" and found("Nina Newname","R1",true)=="friend","a renamed Friend: the ledger finds the Friend only for anyList")
+check(found("Rex Newblack","R2")=="blacklist","a renamed Blacklist entry: the ledger finds it")
+check(banner("Nina Newname","R1")=="none","a renamed Friend with no Guild row raises no banner")
+check(banner("Rex Newblack","R2")=="personal","a renamed Blacklist entry still alerts")
+-- Listed by the Guild under the new name: the Guild row alerts for a Friend too (banner policy); the tooltip shows the Friend.
+check(banner("Nell Newlisted","R3")=="guild","a renamed Friend named in the Guild list alerts as a Guild match")
+check(tip("Nell Newlisted","R3")=="Friend","and the tooltip shows the Friend, who wins over the Guild row")
 check(lfg("Nell Newlisted")=="blacklist-guild","LFG, by name only, reads the Guild row")
+-- A name saved under another record, with the GUID held by the renamed player: the GUID wins, no conflict.
+check(tip("Fiona Friend","R2")==FRAUD,"another record's name with this GUID: the GUID's record decides, not a conflict")
 
 -- One-part names never resolve, drafts included.
 for _,name in ipairs({"Dora","Dina","Fiona"}) do
@@ -237,6 +245,7 @@ do
     old.s:add("Lena Legacy",W.guid(5),nil,"blacklist")
     old.s:add("Maelis Renamed",W.guid(1),nil,"friend")
     old.s:add("Brakk Renamed",W.guid(2),nil,"blacklist")
+    old.s:add("Cora Conflict",W.guid(9),nil,"friend")
     local book=old.p.manual.store.export()
     for _,record in pairs(book.regions[3]) do
         if record.fullName=="Lena Legacy" then record.reasonIds=nil end
@@ -244,7 +253,7 @@ do
     local c=W.world(book)
     local m=W.member
     c.group{kind="party",place="Westfall",ago=12*60,members={m("Maelis Thornvale",1,"PRIEST"),m("Brakk Ironjaw",2,"WARRIOR"),
-        m("Lena Legacy",5,"MAGE"),m("Stan Stranger",6,"ROGUE")}}
+        m("Lena Legacy",5,"MAGE"),m("Stan Stranger",6,"ROGUE"),m("Cora Conflict",7,"DRUID")}}
     c.show(1280)
     local function chip(name)
         local slot=c.slot(name)
@@ -258,6 +267,18 @@ do
     check(label=="Blacklist" and not buttons,"a Blacklist entry saved under an old name shows the Blacklist chip and no Add")
     label,buttons=chip("Stan Stranger")
     check(label=="none" and buttons,"a stranger shows no chip and both Add buttons")
+    label,buttons=chip("Cora Conflict")
+    check(label=="none" and not buttons,"a name saved under another GUID shows no chip and no Add (conflict)")
+    -- Rule change: a Guild-listed stranger shows the Blacklist chip; unsettled guild state shows nothing.
+    local G=c.p.GuildBlacklist
+    G.bannerLookup=function() return function(name) if name=="Stan Stranger" then return "k:stan","Spam",{"spam"} end end end
+    c.p.Signals.emit("bookChanged")
+    label,buttons=chip("Stan Stranger")
+    check(label=="Blacklist" and not buttons,"a Guild-listed stranger shows the Blacklist chip and no Add")
+    G.bannerLookup=function() return nil,nil,true end
+    c.p.Signals.emit("bookChanged")
+    label,buttons=chip("Stan Stranger")
+    check(label=="none" and buttons,"an unsettled guild state gives no chip")
 end
 
 print("RESULT saved-standing-surfaces simulated "..count.." passed")

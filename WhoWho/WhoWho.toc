@@ -32,6 +32,7 @@ AchievementBanner.lua
 SaveReminder.lua
 GuildBlacklistName.lua
 LfgMatch.lua
+SavedStanding.lua
 EditorDialog.lua
 RosterDelete.lua
 RosterActions.lua

@@ -91,18 +91,16 @@ local KIND_NAMES={raid="Raid",battleground="Battleground",arena="Arena"}
 local function kindName(group) return L(KIND_NAMES[group.kind] or "Party") end
 local function playersText(n) return L(P.Plural(n,"%d player","%d players"),n) end
 
--- "friend" or "blacklist" when the player is saved, else nil. The GUID decides first: a record holding it is the player,
--- under whatever name it was saved. Without one, the name lookup; a second true: the name belongs to another player's record,
--- so the player is neither shown as saved nor addable.
+-- "friend" or "blacklist" when the player is saved or on the Guild Blacklist, else nil (display policy of SavedStanding: the
+-- GUID decides first, then the name). A second true: the name belongs to another player's record, so the player is neither
+-- shown as saved nor addable.
 local function savedAs(who)
     local store,region=A.store,A.region
     if not (store and region) then return nil end
-    local held=store.findByGuid(region,who.guid)
-    local kind=held and held.membership
-    if kind=="friend" or kind=="blacklist" then return kind,false end
-    local record,issue=store.find(region,who.name,who.guid)
-    local membership=record and record.membership
-    return (membership=="friend" or membership=="blacklist") and membership or nil,issue=="conflict"
+    local G=P.GuildBlacklist
+    local lookup=type(G)=="table" and type(G.bannerLookup)=="function" and G.bannerLookup(region) or nil
+    local standing=P.SavedStanding.of(store,region,who.name,who.guid,lookup)
+    return (P.SavedStanding.display(standing)),standing.conflict==true
 end
 
 -- Builds a group view: tabs, search, paged bands and members, detail and Clear list. mode "pvp" reads the store's PvP list.

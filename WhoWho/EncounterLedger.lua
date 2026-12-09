@@ -397,10 +397,10 @@ function E.matchesGroup(region,now,id,key)
     return group and group.episodeKeys[id]==key
 end
 
--- anyList=true accepts Friends too; otherwise Blacklist only.
-local function resolvedSaved(store,region,name,guid,anyList)
+-- Name lookup for identity checks of writes (a GUID match under another name is never this record's name).
+local function resolvedSaved(store,region,name,guid)
     local saved=store.find(region,name,guid)
-    if saved and (anyList or saved.membership=="blacklist") and saved.identityState=="resolved" then return saved end
+    if saved and saved.membership=="blacklist" and saved.identityState=="resolved" then return saved end
 end
 
 local function observedPlayer(row,record)
@@ -455,12 +455,16 @@ function E.matchesChatGuid(store,record,guid,now)
         and not observedOtherPlayer(db and db.regions[record.region],store,record,guid,now)
 end
 
-function E.findBlacklist(store,region,name,guid,anyList)
-    local saved=resolvedSaved(store,region,name,guid,anyList)
-    if not saved then return end
+-- The saved player by SavedStanding: the GUID's record under any saved name, else the name's; a Blacklist entry (a Friend too
+-- with anyList) whose GUID fits this player. Second result: the standing, with the guild answer when a lookup is given.
+function E.findBlacklist(store,region,name,guid,anyList,guildLookup)
+    local standing=P.SavedStanding.of(store,region,name,guid,guildLookup)
+    local saved=standing.record
+    if not saved or not (anyList or saved.membership=="blacklist") then return nil,standing end
     local rows=db and db.regions[region]
     local now=not savedGuid(saved) and rows and #rows>0 and E.now() or nil
-    if E.matchesBlacklistGuid(saved,guid,now) then return saved end
+    if E.matchesBlacklistGuid(saved,guid,now) then return saved,standing end
+    return nil,standing
 end
 
 function E.latestBlacklistObservation(record)
