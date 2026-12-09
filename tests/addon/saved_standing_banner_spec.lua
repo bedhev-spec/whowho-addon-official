@@ -55,6 +55,69 @@ do
     check(same(c.A.store.export(),before),"and still nothing written")
 end
 
+-- Last seen and the history follow the saved record: a renamed sighting counts for it, under one history entry, and the book
+-- is still not written under the new name.
+do
+    local c=world()
+    local rec=c.s:add("Old Blackname","rg",{"fraud"})
+    local ledger=c.A.encounterLedger
+    c.s:set("target","Old Blackname","rg",true)
+    for _=1,8 do c.s:tick(1) end
+    leave(c)
+    for _=1,40 do c.s:tick(20) end -- past the 10 minute merge window: a second counted sighting
+    local first=ledger.latestBlacklistObservation(c.A.store.get(rec.id))
+    check(first,"setup: the saved name is seen")
+    local before,captured=c.A.store.export(),c.captures
+    c.s:set("target","New Blackname","rg",true)
+    for _=1,8 do c.s:tick(1) end
+    leave(c)
+    for _=1,120 do c.s:tick(1) end
+    local last=ledger.latestBlacklistObservation(c.A.store.get(rec.id))
+    check(last and last>first,"Last seen follows the renamed sighting")
+    local groups=ledger.groups(3,c.e.GetServerTime())
+    check(#groups==1 and groups[1].count==2 and groups[1].row.name=="New Blackname" and groups[1].row.playerId==rec.id,
+        "the history shows one player, under the name seen last")
+    check(same(c.A.store.export(),before) and c.captures==captured,"the book is not written under the new name")
+end
+
+-- Inside the merge window a renamed repeat is the same counted sighting: one entry, one count.
+do
+    local c=world()
+    local rec=c.s:add("Old Blackname","rg",{"fraud"})
+    c.s:set("target","Old Blackname","rg",true)
+    for _=1,8 do c.s:tick(1) end
+    leave(c)
+    for _=1,120 do c.s:tick(1) end
+    c.s:set("target","New Blackname","rg",true)
+    for _=1,8 do c.s:tick(1) end
+    local groups=c.A.encounterLedger.groups(3,c.e.GetServerTime())
+    check(#groups==1 and groups[1].count==1 and groups[1].row.playerId==rec.id,"a renamed repeat inside ten minutes counts once, in one entry")
+end
+
+-- Name saved as A (record 1), GUID saved as B (record 2): the GUID decides, so B alerts, under the name seen.
+do
+    local c=world()
+    local a=c.s:add("Alpha Saved","ga",{"spam"})
+    local b=c.s:add("Beta Saved","gb",{"fraud"})
+    local before=c.A.store.export()
+    c.s:set("target","Alpha Saved","gb",true)
+    for _=1,6 do c.s:tick(1) end
+    local live=c.e.WhowhoBlacklistLiveBanner
+    check(c.sounds==1 and shown(live) and live.character:GetText()=="Alpha Saved","one alert, under the name seen")
+    check(live.reasons:GetText():find("Scam / trade fraud",1,true) and not live.reasons:GetText():find("Spam",1,true),"with record B's reasons")
+    local groups=c.A.encounterLedger.groups(3,c.e.GetServerTime())
+    check(#groups==1 and groups[1].row.playerId==b.id and groups[1].row.playerId~=a.id,"recorded under record B, not A")
+    check(c.captures==0 and same(c.A.store.export(),before),"and nothing is written")
+    leave(c)
+    for _=1,200 do c.s:tick(1) end
+    c.s:set("target","Alpha Saved","ga",true)
+    for _=1,6 do c.s:tick(1) end
+    check(c.sounds==2 and live.reasons:GetText():find("Spam",1,true),"the same name with its own GUID alerts as record A")
+    c.s:set("target","Alpha Saved","gz",true)
+    for _=1,6 do c.s:tick(1) end
+    check(c.sounds==2,"the same name with an unsaved GUID is a conflict and alerts nobody")
+end
+
 -- A renamed Friend alerts nobody; a name that is another player's GUID conflict alerts nobody.
 do
     local c=world()

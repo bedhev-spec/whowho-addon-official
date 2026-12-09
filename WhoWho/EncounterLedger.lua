@@ -29,12 +29,20 @@ local function seenLater(a,b)
     return a.lastObservedAt>b.lastObservedAt or (a.lastObservedAt==b.lastObservedAt and a.id>b.id)
 end
 
+-- Guild players get local ids from this base up, clear of the Personal ids.
+local guildBase=1e9
+
+-- A saved player is its id and GUID, whatever name a sighting was seen under (a rename keeps the history together); a Guild
+-- player has no record, so its displayed name still tells its rows apart.
+local function nameOf(row) return row.playerId>=guildBase and row.name or "" end
+
 local function samePlayer(a,b)
-    return a.playerId==b.playerId and a.guid==b.guid and a.name==b.name
+    return a.playerId==b.playerId and a.guid==b.guid and nameOf(a)==nameOf(b)
 end
 
 local function groupKey(row)
-    return ("%.0f:%.0f:%d:%s%d:%s"):format(row.region,row.playerId,#row.guid,row.guid,#row.name,row.name)
+    local name=nameOf(row)
+    return ("%.0f:%.0f:%d:%s%d:%s"):format(row.region,row.playerId,#row.guid,row.guid,#name,name)
 end
 
 local function episodeKey(row)
@@ -48,9 +56,6 @@ end
 
 local classes=P.GuildBlacklist.classes
 local factions={Alliance=true,Horde=true}
--- Guild players get local ids from this base up, clear of the Personal ids.
-local guildBase=1e9
-
 local function validClass(value) return type(value)=="string" and classes[value]==true end
 local function validFaction(value) return type(value)=="string" and factions[value]==true end
 -- A stored token this build does not know is kept for newer builds but ignored on read.
@@ -403,13 +408,14 @@ local function resolvedSaved(store,region,name,guid)
     if saved and saved.membership=="blacklist" and saved.identityState=="resolved" then return saved end
 end
 
-local function observedPlayer(row,record)
-    return row.region==record.region and row.playerId==record.id and A.sameName(row.name,record.fullName)
-        and hasObservation(row)
-end
-
 local function savedGuid(record)
     return record.guid or (record.lastKnown and record.lastKnown.guid)
+end
+
+-- A row of this saved player: its id, and its name or (when it has a saved GUID) that GUID, so a renamed sighting counts.
+local function observedPlayer(row,record)
+    return row.region==record.region and row.playerId==record.id and hasObservation(row)
+        and (A.sameName(row.name,record.fullName) or savedGuid(record)==row.guid)
 end
 
 local function observedGuid(rows,record,guid,now)
