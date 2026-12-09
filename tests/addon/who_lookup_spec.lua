@@ -415,7 +415,8 @@ assert(#sends==before+1 and sends[#sends].name==q("Pasted Character") and S.sele
 assert(blocked==0, "the typed Blacklist add sends its Who inside the Save click, before the form hides")
 -- Progress is not an issue, so it stays muted.
 assert(S.footer:GetText()=="Checking Who…" and S.footer.textColor[1]==p.colors.muted[1])
-assert(S.checkStatus.label:GetText()=="Check status" and S.checkStatus:IsShown() and S.checkStatus:IsEnabled(),
+-- Rule change: the slot is named for what it does on this row.
+assert(S.checkStatus.label:GetText()=="Check class" and S.checkStatus:IsShown() and S.checkStatus:IsEnabled(),
     "a classless Blacklist entry offers Check class in the same slot")
 assert(S.detail.name.textColor[1]==1)
 S.editButton:Click()

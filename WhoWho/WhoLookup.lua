@@ -49,9 +49,17 @@ function lookup.canCheckBlacklist(item)
         and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
 end
 
--- A Guild Blacklist row that shows no class (see EncounterLedger.guildRowClass for what counts).
+-- The guild list is usable for a check only while the guild is settled and is the one the row came from.
+local function guildReady(scope)
+    local backend = P.GuildBlacklist
+    local _, status, current = backend.context()
+    return status == "ready" and current == scope
+end
+
+-- A Guild Blacklist row that shows no class (see EncounterLedger.guildRowClass for what counts), in a ready guild:
+-- the button asks this, so it is never shown for a click that the request would refuse.
 function lookup.canCheckGuild(item)
-    return item and item.membership == "guildBlacklist" and not item.class
+    return item and item.membership == "guildBlacklist" and not item.class and guildReady(item.scope)
         and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
 end
 
@@ -69,10 +77,8 @@ end
 
 -- The guild list entry behind a request: still listed, in the same ready guild scope.
 local function guildEntry(subject)
-    local backend = P.GuildBlacklist
-    local _, status, scope = backend.context()
-    if status ~= "ready" or scope ~= subject.scope then return end
-    for _, entry in ipairs(backend.list()) do
+    if not guildReady(subject.scope) then return end
+    for _, entry in ipairs(P.GuildBlacklist.list()) do
         if entry.name == subject.fullName then return entry end
     end
 end

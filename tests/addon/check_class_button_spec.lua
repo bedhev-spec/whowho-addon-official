@@ -99,6 +99,62 @@ do
     check(tips[#tips] ~= "Check class", "and its own tooltip")
 end
 
+-- The button follows what the request would accept: a guild that is not ready offers none, and offers it again when ready.
+do
+    tick(); W.target = nil
+    listed("Uma Paused")
+    pickGuild("Uma Paused")
+    check(button(), "setup: offered while the guild is ready")
+    status = "paused"
+    p.Signals.emit("guildChanged")
+    check(S.selected and S.selected.fullName == "Uma Paused" and not S.checkStatus:IsShown(), "a paused guild hides it on the guild status signal")
+    status = "ready"
+    p.Signals.emit("guildChanged")
+    check(button(), "and ready again shows it")
+    local sent = press()
+    check(sent == 1 and W.filter and footer() == L("Checking Who…"), "a click then asks Who: " .. tostring(footer()))
+    settleEmpty()
+end
+
+-- The slot is named for what it does on the selected row.
+do
+    tick(); tick()
+    listed("Vik Label")
+    pickGuild("Vik Label")
+    check(S.checkStatus.label:GetText() == "Check class", "a classless Guild row names it Check class")
+    S.SetSection("friend")
+    S.Refresh(); S.Select(item("Fred Friend"))
+    check(S.checkStatus.label:GetText() == "Check status", "a Friend keeps Check status")
+    personal("Wen Label")
+    pickPersonal("Wen Label")
+    check(S.checkStatus.label:GetText() == "Check class", "a classless Personal entry names it Check class")
+end
+
+-- One Who at a time across both kinds of row: the other waits, nothing is sent, and it asks once the first is done.
+do
+    local function crossed(first, second, label)
+        tick(); tick()
+        first.show()
+        check(press() == 1 and W.filter, label .. ": setup, the first asks Who")
+        second.show()
+        local sent = press()
+        check(sent == 0 and footer() == L(A.whoLookup.cooldownMessage), label .. ": the second waits: " .. tostring(footer()))
+        settleEmpty()
+        sent = press()
+        check(sent == 0 and footer() == L(A.whoLookup.cooldownMessage) and not W.filter, label .. ": still inside the window")
+        config.time = config.time + 15
+        sent = press()
+        check(sent == 1 and W.filter, label .. ": it asks once the window is over")
+        settleEmpty()
+    end
+    personal("Xan Cross")
+    listed("Yel Cross")
+    crossed({show=function() pickPersonal("Xan Cross") end}, {show=function() pickGuild("Yel Cross") end}, "Personal then Guild")
+    personal("Zed Cross")
+    listed("Abe Cross")
+    crossed({show=function() pickGuild("Abe Cross") end}, {show=function() pickPersonal("Zed Cross") end}, "Guild then Personal")
+end
+
 -- Guild row, Who: sent inside the click, the class reaches the row and the button goes.
 do
     tick(); W.target = nil

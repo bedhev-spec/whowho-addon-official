@@ -80,6 +80,8 @@ local function renderRecord(record, resetScroll)
     local lookup=P.manual.whoLookup
     local classCheck=blacklist and record~=nil and (guild and lookup.canCheckGuild(record) or not guild and lookup.canCheckBlacklist(record)) or false
     S.checkStatus:SetShown(record~=nil and (not blacklist or classCheck))
+    -- The slot's name follows what it does for this row (it is an icon; the label is its accessible name).
+    S.checkStatus.label:SetText(L(classCheck and "Check class" or "Check status"))
     do
         P.SetEnabled(S.checkStatus,classCheck or P.manual.store~=nil and record~=nil and record.membership=="friend" and not draft)
         P.SetGlyph(S.checkStatus.icon,"refreshAll",S.checkStatus:IsEnabled() and C.body or C.disabled)
