@@ -5,6 +5,7 @@ local guildRead = A.guildRosterRead
 local refresh = { reports = {}, absent = {} }
 A.relogRefresh = refresh
 local generations = { Guild=0, ["Recent Allies"]=0 }
+local report = WhowhoPreview.Signals.reporter()
 
 function refresh.forget(id)
     refresh.reports[id] = nil
@@ -109,7 +110,6 @@ local function attempt(source, isCurrent, started, manual, staged)
         or type(isCurrent) ~= "function" or not isCurrent() then return false, false end
     local club = source == "Guild" and read(member(C_Club, "GetGuildClubId")) or nil
     if not ready(source, club) or not isCurrent() then return manual and isCurrent() or false, false end
-    started.value = true
     generations[source] = generations[source] + 1
     local generation = generations[source]
     local rows
@@ -183,11 +183,19 @@ local function attempt(source, isCurrent, started, manual, staged)
     noteOnline(pending)
     return true, changed
 end
+-- A failure is reported (with a back-off), never raised, and leaves the source pending: a retry rereads the roster and rewrites the
+-- same reports, so it is safe. The third failure in a row ends the source for the session, so a persistent fault rereads at most three times.
+local failureLimit, failures = 3, {}
 function refresh.attempt(source, isCurrent)
-    local started = {value=false}
-    local ok, done, changed = pcall(attempt, source, isCurrent, started)
-    if not ok then return started.value, false end
-    return done, changed
+    if (failures[source] or 0) >= failureLimit then return true, false end
+    local ok, done, changed = pcall(attempt, source, isCurrent, {})
+    if ok then failures[source] = 0; return done, changed end
+    failures[source] = (failures[source] or 0) + 1
+    report(done)
+    if failures[source] < failureLimit then return false, false end
+    -- Once per source and session, and not through the back-off that may be holding the last failures.
+    pcall(WhowhoPreview.Signals.report, "WhoWho: relog refresh of " .. tostring(source) .. " stopped after " .. failureLimit .. " failures in a row.")
+    return true, false
 end
 local function selectManualReports(store, region, guildClub, staged)
     local byId, byGuid, conflicts = {}, {}, {}
@@ -260,7 +268,7 @@ local function manualSnapshot(isCurrent)
     local reads = {}
     for _, source in ipairs({"Guild", "Recent Allies"}) do
         if not valid() then return nil end
-        reads[source] = {value=false}
+        reads[source] = {}
         local ok = attempt(source, isCurrent, reads[source], true, staged)
         if not ok then return nil end
     end

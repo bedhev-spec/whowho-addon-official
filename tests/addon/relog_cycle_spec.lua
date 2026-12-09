@@ -37,7 +37,7 @@ local function scenario(who)
     local p,s,e=H.fresh(root,{relogRefresh=false},nil,{region=3,time=100})
     e.C_Timer=bannerTimers(e.C_Timer)
     s:event("ADDON_LOADED","WhoWho")
-    local t={A=p.manual,p=p,e=e,log={},on={},attempts={},order={},who=who,regs=0,inGuild=true,club=5}
+    local t={A=p.manual,p=p,e=e,s=s,log={},on={},attempts={},order={},who=who,regs=0,inGuild=true,club=5}
     e.IsInGuild=function() return t.inGuild end
     e.C_Club={GetGuildClubId=function() return t.club end}
     p.RelogCycle.install({
@@ -347,22 +347,27 @@ do
     t.login()
     check(table.concat(t.order,",")=="refresh,friends" and keys(t.on)==with("PLAYER_REGEN_ENABLED"),"an applied source that is not done refreshes and keeps listening")
 end
--- A failing attempt finishes its source without refreshing.
+-- Rule change (R6): a failing attempt is reported and its source stays pending (it used to finish silently); it applies nothing.
 do
     local t=scenario(true)
+    local reports={}
+    t.s.errorHandler=function(err) reports[#reports+1]=err end
     t.start(true)
-    t.script=function(_,source) if source=="Guild" then error("boom") end return false,false end
+    t.script=function(_,source) if source=="Guild" then error("boom",0) end return false,false end
     t.login()
     check(#t.order==0 and #t.attempts==2,"a failed attempt applies nothing")
-    check(keys(t.on)==with("PLAYER_REGEN_ENABLED"):gsub("CLUB_MEMBERS_UPDATED,",""):gsub("INITIAL_CLUBS_LOADED,",""),"a failed Guild attempt releases only the Guild events")
+    check(#reports==1 and reports[1]=="boom","a failed attempt is reported once")
+    check(keys(t.on)==with("PLAYER_REGEN_ENABLED"),"a failed Guild attempt keeps its events: the source stays pending")
 end
--- An attempt failing with an empty error still finishes its source (pcall returns no message then).
+-- An attempt failing with an empty error stays pending too (pcall returns no message then) and is still reported.
 do
     local t=scenario(true)
+    local reports=0
+    t.s.errorHandler=function() reports=reports+1 end
     t.start(true)
     t.script=function(_,source) if source=="Guild" then error(nil) end return false,false end
     t.login()
-    check(#t.order==0 and keys(t.on)==(with("PLAYER_REGEN_ENABLED"):gsub("CLUB_MEMBERS_UPDATED,",""):gsub("INITIAL_CLUBS_LOADED,","")),"an empty error still finishes the source")
+    check(#t.order==0 and reports==1 and keys(t.on)==with("PLAYER_REGEN_ENABLED"),"an empty error is reported and the source stays pending")
 end
 
 print(("RESULT relog cycle %d checks passed"):format(count))

@@ -1614,11 +1614,13 @@ do
     check(n.title()==nil and noPage==0,"no Achievements page: the window just opens, no section set, banner ends")
     local t=login{prefs=seen()}
     t.enter()
-    local S3,opens=t.p.Shell,0
+    local S3,opens,sectionReports=t.p.Shell,0,{}
+    t.s.errorHandler=function(err) sectionReports[#sectionReports+1]=err end
     S3.Open=function() opens=opens+1 end; S3.RefreshAchievements=function() end; S3.SetSection=function() error("section broke") end
     t.frame().pointerOver=true
     t.frame().scripts.OnMouseUp(t.frame(),"LeftButton")
     check(t.title()==nil and opens==1,"a throwing SetSection still ends the banner, window open")
+    check(#sectionReports==1 and tostring(sectionReports[1]):find("section broke",1,true),"a throwing SetSection is reported once")
     -- The banner is over before the window opens: an interrupt raised by Open finds nothing to pull back.
     local e=login{prefs=seen()}
     e.enter()
@@ -1649,11 +1651,14 @@ do
     end
     local m=login{prefs=seen()}
     m.enter()
+    local openReports={}
+    m.s.errorHandler=function(err) openReports[#openReports+1]=err end
     m.p.Shell.Open=function() error("open failed") end
     m.p.Shell.RefreshAchievements=function() end; m.p.Shell.SetSection=function() error("no") end
     m.frame().pointerOver=true
     m.frame().scripts.OnMouseUp(m.frame(),"LeftButton")
     check(m.title()==nil,"a failing open still ends the banner")
+    check(#openReports==1 and tostring(openReports[1]):find("open failed",1,true),"a failing open is reported once")
     local k=login{prefs=seen()}
     k.enter()
     k.p.Shell=nil
