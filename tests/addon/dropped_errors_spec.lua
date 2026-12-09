@@ -81,9 +81,10 @@ do
     t.login()
     check(#t.reports==2 and t.reports[1]=="current down" and t.reports[2]=="current down","fixture: each source's failed attempt is reported")
     check(t.count("Guild")==1 and t.on.CLUB_MEMBERS_UPDATED and t.on.RECENT_ALLIES_DATA_READY,"both sources stay pending after a failure before any read")
-    -- Persistent: the retries keep failing, the reports stay bounded by the module's back-off.
+    -- Persistent: each source is tried three times, then stopped for the session; the reports stay bounded.
     for _=1,50 do t.p.RelogCycle.onEvent("PLAYER_REGEN_ENABLED") end
-    check(t.count("Guild")==51 and #t.reports<=4,"persistent real failures are bounded ("..#t.reports..")")
+    check(t.count("Guild")==3 and t.count("Recent Allies")==3 and not next(t.on),"persistent failures stop each source after three tries")
+    check(#t.reports<=8,"persistent real failures are bounded ("..#t.reports..")")
 end
 
 -- Real RosterRefresh, failure after the snapshot was read: reported, the source stays pending and a later event reads it again.
@@ -104,16 +105,72 @@ do
     t.p.RelogCycle.onEvent("PLAYER_REGEN_ENABLED")
     check(t.count("Recent Allies")==2 and not t.on.RECENT_ALLIES_DATA_READY,"the next event reads it again and the source then finishes")
 end
--- Real RosterRefresh, failure after the read that keeps failing: bounded reports.
-do
-    local t=relog(true)
+-- Real RosterRefresh, an apply that keeps failing: three reads, then the source stops for the session (reported once more).
+local function allies(t)
+    local reads=0
     t.e.C_RecentAllies={IsSystemSupported=function() return true end,IsSystemEnabled=function() return true end,
         IsRecentAllyDataReady=function() return true end,
-        GetRecentAllies=function() return {{characterData={fullName="Recent North",guid="r1",classID=8,level=42},stateData={isOnline=true}}} end}
+        GetRecentAllies=function()
+            reads=reads+1
+            return {{characterData={fullName="Recent North",guid="r1",classID=8,level=42},stateData={isOnline=true}}}
+        end}
+    return function() return reads end
+end
+local function stopped(reports)
+    local n=0
+    for _,err in ipairs(reports) do if tostring(err):find("stopped",1,true) then n=n+1 end end
+    return n
+end
+do
+    local t=relog(true)
+    local reads=allies(t)
     t.p.manual.store.find=function() error("find down",0) end
     t.login()
     for _=1,50 do t.p.RelogCycle.onEvent("PLAYER_REGEN_ENABLED") end
-    check(t.count("Recent Allies")==51 and #t.reports<=4,"a persistent apply failure is bounded ("..#t.reports..")")
+    check(t.count("Recent Allies")==3 and reads()==3,"a persistent apply failure reads the roster three times, then no more ("..reads()..")")
+    check(not t.on.RECENT_ALLIES_DATA_READY,"the stopped source is finished: its events are released")
+    check(stopped(t.reports)==1 and #t.reports-1<=2,"the stop is reported once on top of the back-off-bounded failures ("..#t.reports..")")
+    -- The stop holds for the session: a new run does not read it either.
+    t.p.RelogCycle.start(true); t.login()
+    check(reads()==3,"a later run does not read the stopped source")
+end
+-- A transient failure followed by a success resets the count.
+do
+    local t=relog(true)
+    local reads=allies(t)
+    local store=t.p.manual.store
+    local find=store.find
+    local attempt=t.p.manual.relogRefresh.attempt
+    local function go(fail)
+        store.find=fail and function() error("find down",0) end or find
+        attempt("Recent Allies",function() return true end)
+    end
+    go(true); go(true); go(false)
+    check(reads()==3,"fixture: two failures and a success read three times")
+    go(true); go(true)
+    check(reads()==5 and stopped(t.reports)==0,"the success reset the count: two more failures do not stop the source")
+    go(true)
+    check(stopped(t.reports)==1,"the third failure in a row stops it")
+    go(false)
+    check(reads()==6,"fixture: the stopping attempt itself read")
+    go(false)
+    check(reads()==6,"nothing is read after the stop")
+end
+-- A repaint that throws does not drop the collected failures, and the scan flag is released.
+do
+    local t=relog()
+    t.script=function(_,source)
+        if source=="Guild" then error("guild down",0) end
+        return false,true
+    end
+    t.p.manual.refresh=function() error("refresh down",0) end
+    t.login()
+    local seen={}
+    for _,err in ipairs(t.reports) do seen[tostring(err)]=true end
+    check(#t.reports==2 and seen["guild down"] and seen["refresh down"],"the failed attempt and the failed repaint are both reported")
+    t.script=function() return true,false end
+    t.p.RelogCycle.onEvent("PLAYER_REGEN_ENABLED")
+    check(t.count("Guild")==2,"the scan flag was released")
 end
 -- No error handler at all: the report raises, but the scan flag is released and the other source's result is shown.
 do
@@ -220,6 +277,22 @@ do
     r.p.Shell.Open=function() error("open down",0) end
     r.click()
     check(#r.errors==1 and r.seen()==current,"a failed click leaves a read version read")
+end
+
+-- A different version shown after a first one restores its own before value, not the first one's.
+do
+    local quiet=copy(SETTLED)
+    quiet.regions[3].earned["whowho.thanks"]={at=1,announced=true}
+    local r=login(copy(OLD),quiet)
+    r.enter()
+    local first=r.version()
+    check(r.title()=="Version "..first and r.seen()==first,"fixture: the first update shows")
+    r.advance(HOLD); r.advance(30)
+    r.p.AchievementBanner.enqueueUpdate("9.9.9")
+    check(r.title()=="Version 9.9.9" and r.seen()=="9.9.9","fixture: the second version shows")
+    r.p.Shell.Open=function() error("open down",0) end
+    r.click()
+    check(r.seen()==first,"a failed click restores the value from before the second version, not the first one's")
 end
 
 -- A click that shows the change log keeps the update read.

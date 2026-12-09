@@ -50,8 +50,12 @@ local function scanRelog(run)
     run.scanning=false
     if relogCycle==run and not next(run.pending) then stopRelog() end
     if changed then
-        P.manual.refresh()
-        P.Signals.emit("friendsChanged")
+        -- A throwing repaint must not drop the failures collected above: it joins them.
+        local ok,err=pcall(function()
+            P.manual.refresh()
+            P.Signals.emit("friendsChanged")
+        end)
+        if not ok then failed[#failed+1]={err} end
     end
     -- Last: with no client error handler the report raises, and nothing above is left half done.
     for _,failure in ipairs(failed) do report(failure[1]) end
