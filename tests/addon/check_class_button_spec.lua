@@ -1,0 +1,351 @@
+-- Simulated widgets and Who; these cases do not establish in-game behavior.
+-- The "Check class" button (the Check status slot) on a classless Guild row and a classless Personal Blacklist row:
+-- local reads then Who inside the click, results into the row, and every refusal or stale result.
+local root = arg[1] or "."
+local W = dofile(root .. "/tests/addon/who_click_support.lua")(root)
+local config, p, s, e, sends = W.config, W.p, W.s, W.e, W.sends
+local A, S, guild = W.A, W.S, W.guild
+local flush, chat, answer, q, tick, item, nearby = W.flush, W.chat, W.answer, W.q, W.tick, W.item, W.nearby
+local ledger = A.encounterLedger
+local L = p.L
+local cases = 0
+local function check(cond, msg) assert(cond, msg); cases = cases + 1 end
+
+local key = p.GuildBlacklistName.Key
+local function cached(name)
+    local entry = e.WhowhoEncounterDB.guildClasses["3:" .. key(name)]
+    return entry
+end
+-- The guild fixture's scope can be changed to play a guild change.
+local scope, status = "guild-a", "ready"
+p.GuildBlacklist.context = function() return scope, status, "read:" .. scope end
+local function listed(...)
+    guild.entries = {}
+    for _, name in ipairs({...}) do guild.entries[#guild.entries + 1] = {name=name, reasonIds={"spam"}} end
+    S.nav.guildBlacklist:Click()
+    S.RefreshGuildBlacklist()
+end
+local function guildRow(name)
+    for _, row in ipairs(S.rows) do
+        if row.record and row.record.fullName == name and row:IsVisible() then return row end
+    end
+end
+local function pickGuild(name)
+    S.nav.guildBlacklist:Click()
+    S.RefreshGuildBlacklist()
+    local row = assert(guildRow(name), name)
+    row:Click()
+    assert(S.selected and S.selected.fullName == name)
+end
+local function button() return S.checkStatus:IsShown() and S.checkStatus:IsEnabled() end
+-- Clicks the button; returns Who sent and Who dropped for a lost click.
+local function press()
+    local sent, was = #sends, W.blocked
+    S.checkStatus:Click()
+    return #sends - sent, W.blocked - was
+end
+local function footer() return S.footer:GetText() end
+local function settleEmpty()
+    W.rows = {}
+    assert(chat("0 players total")); flush()
+    assert(not W.filter)
+end
+local function personal(name, faction)
+    local saved = assert(A.save(nil, "blacklist", name, "", nil, {"other"}))
+    if faction then
+        assert(A.store.observeBlacklist(saved.id, {region=3, name=name, guid="G-" .. name, source="Target", at=100, faction=faction}))
+    end
+    A.refresh()
+    return item(name)
+end
+local function pickPersonal(name)
+    S.SetSection("blacklist")
+    S.Refresh()
+    S.Select(assert(item(name)))
+end
+local tips = {}
+local showTip = p.ShowTooltip
+p.ShowTooltip = function(owner, text) tips[#tips + 1] = text end
+
+-- Visible only where a class is missing; Friends keep their own use of the slot.
+do
+    W.target = nil
+    listed("Gil Classed", "Gil Classless")
+    guild.entries[1].class = "MAGE"
+    S.RefreshGuildBlacklist()
+    pickGuild("Gil Classless")
+    check(button(), "a classless Guild row offers Check class")
+    S.checkStatus.scripts.OnEnter(S.checkStatus)
+    check(tips[#tips] == "Check class", "its tooltip names the action: " .. tostring(tips[#tips]))
+    pickGuild("Gil Classed")
+    check(not S.checkStatus:IsShown(), "a Guild row with a class hides it")
+
+    local classless = personal("Aria Classless")
+    pickPersonal("Aria Classless")
+    check(button() and A.whoLookup.canCheckBlacklist(item("Aria Classless")), "a classless Personal entry offers Check class")
+    assert(A.store.observeBlacklist(classless.id, {region=3, name="Aria Classless", guid="G-A", source="Target", at=100, class="MAGE"}))
+    A.refresh(); pickPersonal("Aria Classless")
+    check(not S.checkStatus:IsShown(), "a Personal entry with a class hides it")
+    local who = personal("Wanda Whoclass")
+    assert(A.store.observeWho(who.id, 3, "Wanda Whoclass", 100, "SHAMAN"))
+    A.refresh(); pickPersonal("Wanda Whoclass")
+    check(not S.checkStatus:IsShown(), "a Personal entry with a Who class hides it")
+
+    S.SetSection("friend")
+    assert(A.save(nil, "friend", "Fred Friend", ""))
+    A.refresh(); S.Refresh(); S.Select(item("Fred Friend"))
+    check(S.checkStatus:IsShown() and S.checkStatus:IsEnabled(), "a Friend keeps Check status")
+    S.checkStatus.scripts.OnEnter(S.checkStatus)
+    check(tips[#tips] ~= "Check class", "and its own tooltip")
+end
+
+-- Guild row, Who: sent inside the click, the class reaches the row and the button goes.
+do
+    tick(); W.target = nil
+    listed("Dana Guildy", "Eli Other")
+    pickGuild("Dana Guildy")
+    local sent, lost = press()
+    check(sent == 1 and lost == 0 and sends[#sends].name == q("Dana Guildy") and W.filter, "one Who in the click, none lost")
+    check(footer() == L("Checking Who…"), "the footer shows the search: " .. tostring(footer()))
+    check(button(), "the button stays until a class arrives")
+    answer("Dana Guildy")
+    local entry = cached("Dana Guildy")
+    check(entry and entry.class == "SHAMAN" and entry.who == true and entry.guid == nil, "the Who class is cached with no GUID")
+    check(footer() == L("Class found through Who."), "the footer says so: " .. tostring(footer()))
+    check(guildRow("Dana Guildy").name.textColor[1] ~= p.colors.text[1], "the row name takes the class colour")
+    check(S.selected.class == "SHAMAN" and not S.checkStatus:IsShown(), "the row shows the class and the button is gone")
+    check(not guildRow("Eli Other").record.class, "another row is untouched")
+end
+
+-- A second click on the row whose Who is running waits.
+do
+    tick(); tick()
+    listed("Dora Twice")
+    pickGuild("Dora Twice")
+    check(press() == 1 and W.filter, "setup: the first click asks Who")
+    local sent = press()
+    check(sent == 0 and footer() == L("Who check already running."), "a second click waits: " .. tostring(footer()))
+    settleEmpty()
+end
+
+-- Guild row, local evidence first: a read of that player wins and no Who goes out.
+do
+    tick(); tick()
+    listed("Fay Nearby")
+    pickGuild("Fay Nearby")
+    W.target = {name="Fay Nearby", guid="Player-3-0000A1B2", class="MAGE", className="Mage", faction="Alliance"}
+    local sent = press()
+    local entry = cached("Fay Nearby")
+    check(sent == 0 and not W.filter and entry and entry.class == "MAGE" and entry.guid == "Player-3-0000A1B2" and not entry.who,
+        "a targeted player is read locally: GUID-checked, no Who")
+    check(footer() == L("Class found locally.") and S.selected.class == "MAGE" and not S.checkStatus:IsShown(), "and the row shows it")
+    W.target = nil
+end
+
+-- Refusals send nothing and leave nothing busy; once the condition clears the same click asks Who.
+do
+    local function refusedThenAsks(name, expect, setup, clear)
+        tick()
+        listed(name)
+        pickGuild(name)
+        setup()
+        local sent = press()
+        check(sent == 0 and not W.filter and footer() == L(expect), name .. ": " .. tostring(footer()))
+        check(not cached(name) and button(), name .. ": the row is unchanged and still offers the check")
+        clear()
+        sent = press()
+        check(sent == 1 and W.filter and footer() == L("Checking Who…"), name .. ": the follow-up asks Who: " .. tostring(footer()))
+        settleEmpty()
+    end
+    refusedThenAsks("Gus Combat", "Who is unavailable during combat.",
+        function() e.InCombatLockdown = function() return true end end,
+        function() e.InCombatLockdown = function() return false end end)
+    refusedThenAsks("Hana Tab", "Close the Who tab before checking class.",
+        function() e.LFGWhoListFrame = {IsForbidden=function() return false end, IsVisible=function() return true end,
+            IsEventRegistered=function() return false end} end,
+        function() e.LFGWhoListFrame = nil end)
+
+    -- Cooldown with no Who running; busy state of another row.
+    tick()
+    listed("Ivo First", "Jade Second")
+    pickGuild("Ivo First")
+    check(press() == 1, "setup: a Who goes out")
+    pickGuild("Jade Second")
+    local sent = press()
+    check(sent == 0 and footer() == L(A.whoLookup.cooldownMessage), "a second row waits while one runs: " .. tostring(footer()))
+    settleEmpty()
+    sent = press()
+    check(sent == 0 and footer() == L(A.whoLookup.cooldownMessage) and not W.filter, "and inside the window after it")
+    config.time = config.time + 15
+    sent = press()
+    check(sent == 1 and W.filter, "past the window the click asks Who")
+    settleEmpty()
+
+    -- A one-part name is refused before anything is read.
+    listed("Solo")
+    pickGuild("Solo")
+    check(not S.checkStatus:IsShown(), "a one-part name never offers the check")
+    local before = #sends
+    check(A.whoLookup.requestGuild({membership="guildBlacklist", fullName="Solo", id="x", scope="guild-a"}, function() end)
+        == "The Blacklist entry or local match changed. Try again." and #sends == before, "and a direct request is refused")
+end
+
+-- Results after the row is gone, the guild changed or the region changed are dropped, even when the row was already read.
+do
+    local rowOf = function(name) return {{fullName=name, level=41, raceStr="Tauren", classStr="Shaman", area="X", fullGuildName="", filename="SHAMAN"}} end
+    -- The answer is taken (filter) and the context changes before the request settles.
+    local function dropped(name, change, restore, label, between)
+        tick(); tick()
+        listed(name)
+        pickGuild(name)
+        local notices = 0
+        local record = S.selected
+        local got = A.whoLookup.requestGuild(record, function() notices = notices + 1 end)
+        check(got == "Checking Who…", label .. ": setup " .. tostring(got))
+        check(W.filter, label .. ": a Who is pending")
+        W.rows = rowOf(name)
+        chat(("[41:%s]: Level 41 Tauren Shaman - X"):format(name)); chat("1 players total")
+        if between then between() end
+        change()
+        flush()
+        restore()
+        for _, handle in ipairs(W.timers) do if not handle.cancelled and handle.callback then pcall(handle.callback) end end
+        check(not cached(name), label .. ": nothing is cached")
+        check(not W.filter, label .. ": nothing is left pending")
+        return notices
+    end
+    local other = {{name="Someone Else", reasonIds={"spam"}}}
+    check(dropped("Kai Removed", function() guild.entries = other end, function() end, "removed row") == 0, "a removed row gets no notice")
+    check(dropped("Lia Guildchange", function() scope = "guild-b" end, function() scope = "guild-a" end, "guild change") == 0, "a changed guild gets no notice")
+    dropped("Pat Paused", function() status = "paused" end, function() status = "ready" end, "guild not ready")
+    dropped("Max Region", function() config.region = 4 end, function() config.region = 3 end, "region change")
+    dropped("Ned Interrupted", function() end, function() end, "another search",
+        function() e.C_FriendList.SendWho("Someone Else", 2) end)
+    -- A sighting that gives the row a class first also wins over the late Who row.
+    tick(); tick()
+    listed("Nia Sighted")
+    pickGuild("Nia Sighted")
+    check(press() == 1 and W.filter, "setup")
+    assert(ledger.cacheGuildClass(3, "Nia Sighted", "MAGE", "G-seen", ledger.now()))
+    answer("Nia Sighted")
+    local entry = cached("Nia Sighted")
+    check(entry.class == "MAGE" and entry.guid == "G-seen" and not entry.who, "a sighting during the Who is not replaced by its row")
+    check(footer() == L("Who result became unavailable."), "and the row is not announced as found: " .. tostring(footer()))
+end
+
+-- Local evidence needs a GUID: a read without one goes to Who.
+do
+    tick(); tick()
+    listed("Rae Noguid")
+    pickGuild("Rae Noguid")
+    local resolve = A.playerEvidence.resolve
+    A.playerEvidence.resolve = function() return {class="MAGE", validate=function() return true end} end
+    local sent = press()
+    A.playerEvidence.resolve = resolve
+    check(sent == 1 and W.filter and not cached("Rae Noguid"), "a class read without a GUID is not cached: Who is asked")
+    settleEmpty()
+end
+
+-- Cache rules: sighting over Who, Who never over a GUID entry, ranking below the shared class.
+do
+    local now = ledger.now()
+    check(ledger.cacheGuildClass(3, "Pia Rules", "SHAMAN", nil, now) == true, "a Who row is cached")
+    check(select(3, ledger.guildClass(3, "Pia Rules")) == true, "and read back as a Who class")
+    check(ledger.guildRowClass(3, "Pia Rules", nil) == "SHAMAN", "alone it shows")
+    check(ledger.guildRowClass(3, "Pia Rules", "WARLOCK") == "WARLOCK", "below the shared class")
+    check(ledger.cacheGuildClass(3, "Pia Rules", "PRIEST", nil, now + 1) == true and ledger.guildClass(3, "Pia Rules") == "PRIEST",
+        "a later Who row replaces it")
+    check(ledger.cacheGuildClass(3, "Same Class", "MAGE", nil, now) == true and ledger.cacheGuildClass(3, "Same Class", "MAGE", "G-2", now + 1) == true,
+        "a unit read replaces a Who class even when the class is the same")
+    check(ledger.cacheGuildClass(3, "Pia Rules", "MAGE", "G-1", now + 2) == true, "a unit read replaces a Who class")
+    local entry = cached("Pia Rules")
+    check(entry.guid == "G-1" and entry.who == nil and entry.class == "MAGE", "and clears the mark")
+    check(ledger.guildRowClass(3, "Pia Rules", "WARLOCK") == "MAGE", "above the shared class then")
+    check(ledger.cacheGuildClass(3, "Pia Rules", "SHAMAN", nil, now + 3) == false and cached("Pia Rules").class == "MAGE",
+        "a Who row never replaces an entry with a GUID")
+    check(ledger.cacheGuildClass(3, "Solo", "SHAMAN", nil, now) == nil and ledger.cacheGuildClass(3, "Pia Rules", "BOGUS", nil, now) == nil
+        and ledger.cacheGuildClass(3, "Pia Rules", "MAGE", "", now) == nil and ledger.cacheGuildClass(3, "Pia Rules", "MAGE", "G-1", nil) == nil,
+        "one-part names, unknown classes, empty GUIDs and a missing time are refused")
+    -- The same through a sighting: the ledger's own write replaces a Who entry.
+    check(ledger.cacheGuildClass(3, "Quin Sighted", "SHAMAN", nil, now))
+    local id = assert(ledger.start({id=1, guild=true, name="Quin Sighted", guid="G-q"}, 3, now))
+    ledger.observe(id, true, false, 0, "Durotar", nil, false, false, "ROGUE", nil)
+    ledger.stop(id, 0)
+    entry = cached("Quin Sighted")
+    check(entry.class == "ROGUE" and entry.guid == "G-q" and entry.who == nil, "a sighting replaces a Who entry")
+end
+
+-- Load rules: a GUID-less entry is kept only when it is a Who entry; an older build keeps the key.
+do
+    local now = 5000
+    local saved = {version=1, nextId=1, regions={}, guildClasses={
+        ["3:who ok"]={class="MAGE", who=true, at=now},
+        ["3:no guid"]={class="MAGE", at=now},
+        ["3:who false"]={class="MAGE", who=false, at=now},
+        ["3:who guid"]={class="MAGE", who=true, guid="G", at=now},
+    }}
+    ledger.init(saved)
+    local kept = {}
+    for k in pairs(saved.guildClasses) do kept[#kept + 1] = k end
+    table.sort(kept)
+    check(table.concat(kept, "|") == "3:who guid|3:who ok", "only Who entries may lack a GUID: " .. table.concat(kept, "|"))
+    check(ledger.guildClass(3, "Who Ok") == "MAGE" and select(3, ledger.guildClass(3, "Who Ok")), "a loaded Who entry reads back")
+    local T = dofile(root .. "/tests/addon/banner_support.lua")(root)
+    local legacy = T.legacyLoad(p, T.deepCopy(saved))
+    check(legacy and legacy.guildClasses["3:who ok"].who == true, "an older build keeps the Who entry")
+end
+
+-- Personal row: the same button runs the existing Personal lookup.
+do
+    tick(); tick(); W.target = nil
+    local entry = personal("Rex Personal")
+    pickPersonal("Rex Personal")
+    local sent, lost = press()
+    check(sent == 1 and lost == 0 and sends[#sends].name == q("Rex Personal") and W.filter, "one Who in the click, none lost")
+    check(footer() == L("Checking Who…"), "the footer shows the search")
+    answer("Rex Personal")
+    check(item("Rex Personal").blacklistWhoClass == "SHAMAN" and footer() == L("Class found through Who."),
+        "the class reaches the Personal row")
+    check(not S.checkStatus:IsShown(), "and the button is gone")
+
+    tick(); tick()
+    personal("Sia Nearby")
+    pickPersonal("Sia Nearby")
+    nearby("Sia Nearby", "MAGE")
+    sent = press()
+    check(sent == 0 and item("Sia Nearby").blacklistSavedClass == "MAGE" and footer() == L("Class found locally."),
+        "a targeted player is read locally: no Who")
+    W.target = nil
+
+    tick(); tick()
+    personal("Tom Combat")
+    pickPersonal("Tom Combat")
+    e.InCombatLockdown = function() return true end
+    sent = press()
+    check(sent == 0 and not W.filter and footer() == L("Who is unavailable during combat."), "combat: no Who")
+    e.InCombatLockdown = function() return false end
+    sent = press()
+    check(sent == 1 and W.filter, "and the follow-up asks Who")
+    settleEmpty()
+end
+
+-- Nothing reaches guildmates: a Who class in the cache changes no packet and no shared row.
+do
+    local T = dofile(root .. "/tests/addon/guild_sync_support.lua")(root)
+    local b = T.bus()
+    local c = b:client("Who Sender")
+    b:advance(5)
+    local row = T.add(c, "Listed Subject", nil)
+    T.check(T.share(c, row, (c.g.context())) == "shared", "setup: a classless row is shared")
+    b:advance(5)
+    local before, packets = T.rows(c)["Listed Subject"], #b.packets
+    T.check(c.a.encounterLedger.cacheGuildClass(3, "Listed Subject", "SHAMAN", nil, c.e.GetServerTime()) == true, "setup: cached")
+    b:advance(60)
+    local after = T.rows(c)["Listed Subject"]
+    T.check(#b.packets == packets and after.class == nil and after.rev == before.rev, "a Who class sends no packet and keeps the shared row")
+    cases = cases + T.count()
+end
+
+p.ShowTooltip = showTip
+assert(s.forbiddenCalls == 0)
+print(("RESULT check_class_button %d passed in simulation"):format(cases))

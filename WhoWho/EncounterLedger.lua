@@ -80,7 +80,8 @@ local function sanitizeClasses(saved)
         for key,entry in pairs(saved.guildClasses) do
             if readableKey(key) and type(entry)=="table"
                 and type(entry.class)=="string" and entry.class:find("^%u+$")
-                and type(entry.guid)=="string" and entry.guid~="" and stamp(entry.at) then
+                and (type(entry.guid)=="string" and entry.guid~="" or entry.who==true and entry.guid==nil)
+                and stamp(entry.at) then
                 clean[key]=entry
                 count=count+1
             end
@@ -227,6 +228,23 @@ local function classKey(region,name)
     if folded then return ("%.0f:%s"):format(region,folded) end
 end
 
+-- Writes one entry; true when what the Guild page shows may change. guid nil is a Who row (name only, who=true): it
+-- never replaces an entry a unit read proved, and any unit read replaces it.
+local function putClass(map,key,class,guid,at)
+    local entry=map[key]
+    if entry then
+        if not guid and entry.guid then return false end
+        local changed=entry.class~=class or (entry.who==true and guid~=nil)
+        if changed or entry.guid~=guid then entry.class,entry.guid,entry.who=class,guid,guid==nil and true or nil end
+        if at>entry.at then entry.at=at end
+        return changed
+    end
+    map[key]={class=class,guid=guid,who=guid==nil and true or nil,at=at}
+    classCount=classCount+1
+    if classCount>classCap then evictOldest(map,key) end
+    return true
+end
+
 -- The class a live read gave a guild-range row; true when what the Guild page shows changed.
 -- The newest GUID-checked read wins: another GUID under the same name replaces the entry.
 -- at is the encounter's start: it orders eviction and needs no clock read per observe.
@@ -239,43 +257,43 @@ local function cacheClass(row,class)
         if not key then return end
         classKeys[row]=key
     end
-    local entry=map[key]
-    if entry then
-        local changed=entry.class~=class
-        if changed or entry.guid~=row.guid then entry.class,entry.guid=class,row.guid end
-        if row.startedAt>entry.at then entry.at=row.startedAt end
-        return changed
-    end
-    map[key]={class=class,guid=row.guid,at=row.startedAt}
-    classCount=classCount+1
-    if classCount>classCap then evictOldest(map,key) end
-    return true
+    return putClass(map,key,class,row.guid,row.startedAt)
+end
+
+-- A class read by the Guild page's Check class: a unit read (guid) or a Who row (no guid), same rules as a sighting.
+function E.cacheGuildClass(region,name,class,guid,at)
+    local map=db and db.guildClasses
+    local key=validClass(class) and type(map)=="table" and stamp(at)
+        and (guid==nil or type(guid)=="string" and guid~="") and classKey(region,name)
+    if key then return putClass(map,key,class,guid,at) end
 end
 
 function E.classRevision() return classRevision end
 
 
--- Cached class and the GUID that proved it for a two-part name, else nil.
+-- Cached class, the GUID that proved it (nil for a Who row) and whether it came from Who, for a two-part name.
 function E.guildClass(region,name)
     local key=db and type(db.guildClasses)=="table" and classKey(region,name)
     local entry=key and db.guildClasses[key]
-    if entry and validClass(entry.class) then return entry.class,entry.guid end
+    if entry and validClass(entry.class) then return entry.class,entry.guid,entry.who==true end
 end
 
 -- One class for a guild player, for the Guild row and the alert banner alike: the personal entry's lastKnown, else
--- the cached class (every live read lands there first), else the one the guild shared (shared), else the personal
--- Who note. guid is the GUID read now, when there is one: a cache entry or a personal entry with another GUID
+-- the class a unit read cached (every live read lands there first), else the one the guild shared (shared), else a
+-- Who class (the cache's, then the personal note): name only, so it ranks below the shared class. guid is the GUID read now, when there is one: a cache entry or a personal entry with another GUID
 -- is another player under that name and gives nothing.
 function E.guildRowClass(region,name,shared,guid)
     shared=validClass(shared) and shared or nil
     if not classKey(region,name) then return shared end
-    local cached,cachedGuid=E.guildClass(region,name)
+    local cached,cachedGuid,viaWho=E.guildClass(region,name)
     if guid and cachedGuid and guid~=cachedGuid then cached=nil end
+    local whoCached
+    if viaWho then cached,whoCached=nil,cached end
     local store=A.store
     local found=store and store.find(region,name,guid or cachedGuid)
     local known=found and found.lastKnown and found.lastKnown.class
     local who=found and found.whoSeen
-    return known and validClass(known.value) and known.value or cached or shared
+    return known and validClass(known.value) and known.value or cached or shared or whoCached
         or who and validClass(who.class) and who.class or nil
 end
 

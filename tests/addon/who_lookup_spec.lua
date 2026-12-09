@@ -415,7 +415,8 @@ assert(#sends==before+1 and sends[#sends].name==q("Pasted Character") and S.sele
 assert(blocked==0, "the typed Blacklist add sends its Who inside the Save click, before the form hides")
 -- Progress is not an issue, so it stays muted.
 assert(S.footer:GetText()=="Checking Who…" and S.footer.textColor[1]==p.colors.muted[1])
-assert(S.checkStatus.label:GetText()=="Check status" and not S.checkStatus:IsShown() and not S.checkStatus:IsEnabled())
+assert(S.checkStatus.label:GetText()=="Check status" and S.checkStatus:IsShown() and S.checkStatus:IsEnabled(),
+    "a classless Blacklist entry offers Check class in the same slot")
 assert(S.detail.name.textColor[1]==1)
 S.editButton:Click()
 form.formCancel:Click()
@@ -625,7 +626,7 @@ form.formSave:Click()
 assert(S.section=="friend" and not (S.selected and S.selected.fullName=="New Friend"), "a move keeps the Friends list")
 S.nav.blacklist:Click()
 for _, record in ipairs(S.filtered) do if record.fullName=="New Friend" then S.Select(record) end end
-assert(S.section=="blacklist" and S.selected.fullName=="New Friend" and not S.checkStatus:IsShown())
+assert(S.section=="blacklist" and S.selected.fullName=="New Friend" and S.checkStatus:IsShown(), "the moved classless entry offers Check class")
 assert(#sends==beforeMove+1 and sends[#sends].name==q("New Friend") and filter and blocked==0,
     "moving a Friend that has no class looks it up inside the Save click")
 rows={}

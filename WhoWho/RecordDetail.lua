@@ -76,9 +76,12 @@ local function renderRecord(record, resetScroll)
     S.editButton:SetShown(not guild and record~=nil)
     S.editButton.icon:SetVertexColor(unpack(S.editButton:IsEnabled() and C.body or C.disabled))
     local draft=record and record.identityState=="unresolved"
-    S.checkStatus:SetShown(not blacklist and record~=nil)
+    -- The same button asks a Blacklist row's class, and only while the row shows none.
+    local lookup=P.manual.whoLookup
+    local classCheck=blacklist and record~=nil and (guild and lookup.canCheckGuild(record) or not guild and lookup.canCheckBlacklist(record)) or false
+    S.checkStatus:SetShown(record~=nil and (not blacklist or classCheck))
     do
-        P.SetEnabled(S.checkStatus,P.manual.store~=nil and record~=nil and record.membership=="friend" and not draft)
+        P.SetEnabled(S.checkStatus,classCheck or P.manual.store~=nil and record~=nil and record.membership=="friend" and not draft)
         P.SetGlyph(S.checkStatus.icon,"refreshAll",S.checkStatus:IsEnabled() and C.body or C.disabled)
     end
     if S.moveButton then
@@ -429,7 +432,8 @@ function R.Create(w,ctx)
     do
         S.checkStatus=P.BorderedIconButton(details,L("Check status"),24,"refreshAll",16,function()
             local record=S.selected
-            if not record or record.membership~="friend" or rosterPointerBlocked() then return end
+            if not record or rosterPointerBlocked() then return end
+            if record.membership~="friend" then S.CheckClass(record); return end
             local message=P.manual.checkFriend(record)
             S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText()
             local shown=S.selected
@@ -438,7 +442,9 @@ function R.Create(w,ctx)
             whoFooter=P.manual.whoLookup.running(record.id) and {id=record.id,text=footer} or nil
         end)
         S.checkStatus:HookScript("OnEnter",function(self)
-            if S.selected and S.selected.localChecksOnly then
+            if S.selected and S.selected.membership~="friend" then
+                P.ShowTooltip(self,L("Check class"))
+            elseif S.selected and S.selected.localChecksOnly then
                 P.ShowTooltip(self,L("Who can't look up this player from your faction. Target them to check what's visible."))
             else
                 P.ShowTooltip(self,L("Checks local sources, then tries Who for this saved Friend."))

@@ -161,6 +161,7 @@ WhowhoPreview.localeFr = {
     ["Add to Favorites"] = "Ajouter aux favoris",
     ["Copy name"] = "Copier le nom",
     ["Delete entry"] = "Supprimer l’entrée",
+    ["Check class"] = "Vérifier la classe",
     ["Check status"] = "Vérifier l’état",
     ["Moved to Friends."] = "Déplacé dans les amis.",
     ["Moved to Blacklist."] = "Déplacé dans la liste noire.",

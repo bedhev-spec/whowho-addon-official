@@ -8,18 +8,6 @@ local A, S, form, guild = W.A, W.S, W.form, W.guild
 local flush, chat, answer, q, tick, record, item, nearby = W.flush, W.chat, W.answer, W.q, W.tick, W.record, W.item, W.nearby
 local cases = 0
 
-local function visibleButtons(parent, out)
-    out = out or {}
-    for _, child in ipairs(parent.children or {}) do
-        if child.kind == "Button" and child:IsVisible() and child.label then out[#out + 1] = child.label:GetText() end
-        visibleButtons(child, out)
-    end
-    return out
-end
-local function hasButton(parent, caption)
-    for _, text in ipairs(visibleButtons(parent)) do if text == caption then return true end end
-    return false
-end
 local function select_(row) S.Select(row); return S.selected end
 local probe = e.CreateFrame("Button", "CheckClassProbe", e.UIParent); probe:Enable()
 -- Runs act inside a click of the probe, like a real button handler; returns the Who calls sent and the ones the client dropped.
@@ -56,7 +44,8 @@ do
     S.SetSection("blacklist")
     select_(classless)
     assert(S.editButton:IsShown() and S.moveButton:IsShown(), "personal pane: edit and move")
-    assert(not S.checkStatus:IsShown() and not hasButton(S.details, "Check class"), "personal pane: no class check")
+    -- Rule change (Check class): a classless Personal entry now offers the check in the Check status slot.
+    assert(S.checkStatus:IsShown() and S.checkStatus:IsEnabled(), "personal pane: class check offered")
     local noClass = S.detail.meta:GetText()
     assert(noClass == "Class unknown  ·  Unknown", "a classless entry reads unknown: " .. noClass)
     assert(A.whoLookup.canCheckBlacklist(classless), "the entry is eligible for the existing lookup")
@@ -77,7 +66,8 @@ do
         row:Click()
         assert(S.selected and S.selected.fullName == name)
         assert(not S.editButton:IsShown() and not S.moveButton:IsShown(), "guild pane: no edit or move")
-        assert(not S.checkStatus:IsShown() and not hasButton(S.details, "Check class"), "guild pane: no class check")
+        -- Rule change (Check class): only a classless Guild row offers the check.
+        assert(S.checkStatus:IsShown() == (name == "Gil Classless"), "guild pane: class check only on a classless row")
         local meta = S.detail.meta:GetText()
         assert(meta == (name == "Gil Classed" and "Mage" or "Class unknown"), name .. " meta: " .. meta)
     end
