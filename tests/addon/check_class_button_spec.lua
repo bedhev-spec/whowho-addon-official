@@ -105,9 +105,9 @@ do
     listed("Uma Paused")
     pickGuild("Uma Paused")
     check(button(), "setup: offered while the guild is ready")
-    status = "paused"
+    status = "unavailable"
     p.Signals.emit("guildChanged")
-    check(S.selected and S.selected.fullName == "Uma Paused" and not S.checkStatus:IsShown(), "a paused guild hides it on the guild status signal")
+    check(S.selected and S.selected.fullName == "Uma Paused" and not S.checkStatus:IsShown(), "an unavailable guild hides it on the guild status signal")
     status = "ready"
     p.Signals.emit("guildChanged")
     check(button(), "and ready again shows it")
@@ -273,7 +273,7 @@ do
     local other = {{name="Someone Else", reasonIds={"spam"}}}
     check(dropped("Kai Removed", function() guild.entries = other end, function() end, "removed row") == 0, "a removed row gets no notice")
     check(dropped("Lia Guildchange", function() scope = "guild-b" end, function() scope = "guild-a" end, "guild change") == 0, "a changed guild gets no notice")
-    dropped("Pat Paused", function() status = "paused" end, function() status = "ready" end, "guild not ready")
+    dropped("Pat Paused", function() status = "unavailable" end, function() status = "ready" end, "guild not ready")
     dropped("Max Region", function() config.region = 4 end, function() config.region = 3 end, "region change")
     dropped("Ned Interrupted", function() end, function() end, "another search",
         function() e.C_FriendList.SendWho("Someone Else", 2) end)
