@@ -267,6 +267,8 @@ function E.stop(id,elapsed)
     if counted then
         counted.lastObservedAt=row.lastObservedAt
         counted.zone,counted.groupContext=row.zone,row.groupContext
+        -- The entry shows the name seen last (a rename; a Guild row only merges with the same name).
+        counted.name=row.name
         counted.endedAt=math.max(counted.endedAt,row.endedAt)
         counted.target=counted.target or row.target
         counted.mouseover=counted.mouseover or row.mouseover
@@ -356,7 +358,7 @@ function E.groups(region,now)
                 local key=groupKey(row)
                 local group=groups[key]
                 if not group then
-                    group={key=key,row=row,section=section,count=0,recent={},episodeKeys={}}
+                    group={key=key,row=row,section=section,count=0,recent={},episodeKeys={},names={}}
                     groups[key]=group
                     entries[#entries+1]=group
                 elseif seenLater(row,group.row) then
@@ -370,6 +372,7 @@ function E.groups(region,now)
                     end
                 end
                 group.count=group.count+1
+                group.names[row.name]=true
                 byId[row.id]=group
                 group.episodeKeys[row.id]=episodeKey(row)
                 if counted then

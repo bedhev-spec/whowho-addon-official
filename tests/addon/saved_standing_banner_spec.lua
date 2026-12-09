@@ -78,6 +78,10 @@ do
     check(#groups==1 and groups[1].count==2 and groups[1].row.name=="New Blackname" and groups[1].row.playerId==rec.id,
         "the history shows one player, under the name seen last")
     check(same(c.A.store.export(),before) and c.captures==captured,"the book is not written under the new name")
+    -- The history search finds the entry under every name its rows carry.
+    local M,fold=c.p.EncounterModel,c.p.GuildBlacklistName.Key
+    check(M.matches(groups[1],fold("Old Blackname")) and M.matches(groups[1],fold("New Blackname")) and not M.matches(groups[1],fold("Other Name")),
+        "both the old and the new name find the one entry")
 end
 
 -- Inside the merge window a renamed repeat is the same counted sighting: one entry, one count.
@@ -92,6 +96,11 @@ do
     for _=1,8 do c.s:tick(1) end
     local groups=c.A.encounterLedger.groups(3,c.e.GetServerTime())
     check(#groups==1 and groups[1].count==1 and groups[1].row.playerId==rec.id,"a renamed repeat inside ten minutes counts once, in one entry")
+    check(groups[1].row.name=="New Blackname","while active the entry shows the name seen last")
+    leave(c)
+    for _=1,60 do c.s:tick(1) end
+    groups=c.A.encounterLedger.groups(3,c.e.GetServerTime())
+    check(#groups==1 and groups[1].count==1 and groups[1].row.name=="New Blackname","and so does the ended entry")
 end
 
 -- Name saved as A (record 1), GUID saved as B (record 2): the GUID decides, so B alerts, under the name seen.

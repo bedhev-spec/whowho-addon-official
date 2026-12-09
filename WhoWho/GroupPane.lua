@@ -256,6 +256,10 @@ function P.CreateGroupPane(parent,blocked,mode)
             slot[item[1]]=button
         end
         slot.chip=D.chip(slot,chipWidth)
+        -- A Guild chip may carry the short caption: the hover names the Guild Blacklist in full.
+        slot.chip:EnableMouse(true)
+        P.Tooltip(slot.chip,function() return not blocked() and slot.guildTip or nil end)
+        slot.chip:HookScript("OnHide",function(self) P.HideTooltip(self) end)
         slots[index]=slot
         return slot
     end
@@ -301,6 +305,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
         local saved,conflict,guildListed=savedAs(facts.who)
         slot.chip:SetShown(saved~=nil or guildListed)
+        slot.guildTip=guildListed and L("Guild Blacklist") or nil
         slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or guildListed and L("Guild Blacklist") or "")
         -- A Guild chip leaves the buttons beside it: as wide as its text, or as the short "Guild" when the full caption would
         -- leave the name under minName. A personal chip replaces the buttons.

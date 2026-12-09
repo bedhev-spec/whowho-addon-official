@@ -337,13 +337,18 @@ do
 end
 
 -- Group detail pane: a Guild-only member shows the same Guild chip above both Add buttons; Add works and the personal chip follows.
-for _,compact in ipairs({false,true}) do
+for _,case in ipairs({{false,false},{true,false},{true,true}}) do
+    local compact,french=case[1],case[2]
     local c=W.world()
     W.seed(c)
+    if french then
+        c.e.GetLocale=function() return "frFR" end
+        c.p.InitLanguage()
+    end
     local G=c.p.GuildBlacklist
     G.bannerLookup=function() return function(name) if name=="Maelis Thornvale" then return "k:m","Spam",{"spam"} end end end
     c.show(not compact and 1280 or nil)
-    local tag=compact and "compact detail" or "wide detail"
+    local tag=(french and "FR " or "EN ")..(compact and "compact detail" or "wide detail")
     local S=c.p.Shell
     c.press(c.slot("Maelis Thornvale"))
     local detail=c.detail()
@@ -352,7 +357,8 @@ for _,compact in ipairs({false,true}) do
     end
     local chip=W.find(detail,function(f) return f.caption and f:IsVisible() end)
     check(chip and chip.caption:GetText()==c.p.L("Guild Blacklist") and c.has(c.facts(),c.p.L("Guild Blacklist")),tag..": the detail shows the Guild chip")
-    local friend,list=button("Add friend"),button("Add to Blacklist")
+    check(chip:GetWidth()<=detail:GetWidth()-36 and chip.caption:GetUnboundedStringWidth()<=chip:GetWidth()-8,tag..": the Guild chip fits the card")
+    local friend,list=button(c.p.L("Add friend")),button(c.p.L("Add to Blacklist"))
     check(friend and list,tag..": and keeps both Add buttons")
     local function bottomOf(frame) return select(3,frame:GetPoint()) end
     check(bottomOf(chip)>=bottomOf(list)+list:GetHeight() and bottomOf(chip)>=bottomOf(friend)+friend:GetHeight()
@@ -363,7 +369,7 @@ for _,compact in ipairs({false,true}) do
     S.editor.controls.formSave:Click()
     check(c.p.manual.store.find(3,"Maelis Thornvale").membership=="blacklist",tag..": and saves the personal entry")
     S.SetSection("encounters"); S.SetEncountersView("group")
-    check(c.has(c.facts(),"Blacklist") and not c.has(c.facts(),c.p.L("Guild Blacklist")) and not button("Add friend") and not button("Add to Blacklist"),
+    check(c.has(c.facts(),c.p.L("Blacklist")) and not c.has(c.facts(),c.p.L("Guild Blacklist")) and not button(c.p.L("Add friend")) and not button(c.p.L("Add to Blacklist")),
         tag..": the detail then shows the personal chip and no buttons")
 end
 
@@ -386,6 +392,11 @@ for _,french in ipairs({false,true}) do
     local chipLeft=slot:GetWidth()+select(2,slot.chip:GetPoint())-slot.chip:GetWidth()
     check(nameRight<=friendLeft and friendLeft+slot.addFriend:GetWidth()<=listLeft and listLeft+slot.addList:GetWidth()<=chipLeft
         and slot.chip.caption:GetUnboundedStringWidth()<=slot.chip:GetWidth()-8,tag.." nothing overlaps")
+    check(slot.chip.caption:GetText()==c.p.L("Guild"),tag.." the narrow chip uses the short caption, not "..tostring(slot.chip.caption:GetText()))
+    c.s:fire(slot.chip,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText()==c.p.L("Guild Blacklist"),tag.." hovering the chip names the Guild Blacklist in full")
+    c.s:fire(slot.chip,"OnLeave")
+    check(not c.e.GameTooltip:IsShown(),tag.." and leaving hides it")
     check(slot.name:GetWidth()>=145,tag.." the name keeps at least 145 px (a stranger row gets 198), not "..slot.name:GetWidth())
 end
 
