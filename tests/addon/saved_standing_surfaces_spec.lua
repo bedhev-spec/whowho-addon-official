@@ -253,7 +253,7 @@ do
     local c=W.world(book)
     local m=W.member
     c.group{kind="party",place="Westfall",ago=12*60,members={m("Maelis Thornvale",1,"PRIEST"),m("Brakk Ironjaw",2,"WARRIOR"),
-        m("Lena Legacy",5,"MAGE"),m("Stan Stranger",6,"ROGUE"),m("Cora Conflict",7,"DRUID")}}
+        m("Lena Legacy",5,"MAGE"),m("Stan Stranger",6,"ROGUE"),m("Cora Conflict",7,"DRUID"),m("Gil Guilded",8,"HUNTER")}}
     c.show(1280)
     local function chip(name)
         local slot=c.slot(name)
@@ -269,16 +269,77 @@ do
     check(label=="none" and buttons,"a stranger shows no chip and both Add buttons")
     label,buttons=chip("Cora Conflict")
     check(label=="none" and not buttons,"a name saved under another GUID shows no chip and no Add (conflict)")
-    -- Rule change: a Guild-listed stranger shows the Blacklist chip; unsettled guild state shows nothing.
+    -- Rule change: a Guild-listed player with no personal record shows the Guild Blacklist chip next to both Add buttons; the
+    -- chip only replaces the buttons for a personal record. A guild state change repaints the open pane.
     local G=c.p.GuildBlacklist
+    local function guildChip(name)
+        local slot=c.slot(name)
+        local shownChip=slot.chip:IsShown() and slot.chip.caption:GetText() or "none"
+        return shownChip,slot.addFriend:IsShown() and slot.addList:IsShown(),slot
+    end
     G.bannerLookup=function() return function(name) if name=="Stan Stranger" then return "k:stan","Spam",{"spam"} end end end
-    c.p.Signals.emit("bookChanged")
-    label,buttons=chip("Stan Stranger")
-    check(label=="Blacklist" and not buttons,"a Guild-listed stranger shows the Blacklist chip and no Add")
+    c.p.Signals.emit("guildChanged")
+    local shownChip,buttons,slot=guildChip("Stan Stranger")
+    check(shownChip==c.p.L("Guild Blacklist") and buttons,"a Guild-listed player shows the Guild Blacklist chip and both Add buttons")
+    local nameRight=select(2,slot.name:GetPoint())+slot.name:GetWidth()
+    local listLeft=slot:GetWidth()+select(2,slot.addList:GetPoint())-slot.addList:GetWidth()
+    local friendLeft=slot:GetWidth()+select(2,slot.addFriend:GetPoint())-slot.addFriend:GetWidth()
+    local chipLeft=slot:GetWidth()+select(2,slot.chip:GetPoint())-slot.chip:GetWidth()
+    check(nameRight<=friendLeft and friendLeft+slot.addFriend:GetWidth()<=listLeft and listLeft+slot.addList:GetWidth()<=chipLeft
+        and slot.chip.caption:GetUnboundedStringWidth()<=slot.chip:GetWidth()-8,"the name, the buttons and the chip do not overlap")
+    -- The row's own buttons and a personal row keep their layout.
+    check(c.slot("Maelis Thornvale").chip.caption:GetText()=="Friend" and not c.slot("Maelis Thornvale").addFriend:IsShown(),
+        "a personal record still replaces the buttons")
     G.bannerLookup=function() return nil,nil,true end
-    c.p.Signals.emit("bookChanged")
-    label,buttons=chip("Stan Stranger")
-    check(label=="none" and buttons,"an unsettled guild state gives no chip")
+    c.p.Signals.emit("guildChanged")
+    shownChip,buttons=guildChip("Stan Stranger")
+    check(shownChip=="none" and buttons,"an unsettled guild state repaints to no chip")
+    G.bannerLookup=function() return function(name) if name=="Stan Stranger" then return "k:stan","Spam",{"spam"} end end end
+    c.p.Signals.emit("guildChanged")
+    check(guildChip("Stan Stranger")==c.p.L("Guild Blacklist"),"and a settled one brings the chip back")
+    -- Add to Blacklist saves a personal entry; the personal chip then replaces the Guild chip and the buttons.
+    c.press(c.slot("Stan Stranger").addList)
+    local S=c.p.Shell
+    check(S.editor.IsShown() and S.section=="blacklist" and S.editor.controls.formName:GetText()=="Stan Stranger","the button still opens the Blacklist editor")
+    S.editor.controls.reasonOptions.other:Click()
+    S.editor.controls.formSave:Click()
+    local saved=assert(c.p.manual.store.find(3,"Stan Stranger"),"the personal entry is saved")
+    check(saved.membership=="blacklist","as a personal Blacklist entry")
+    S.SetSection("encounters"); S.SetEncountersView("group")
+    shownChip,buttons=guildChip("Stan Stranger")
+    check(shownChip=="Blacklist" and not c.slot("Stan Stranger").addFriend:IsShown() and not c.slot("Stan Stranger").addList:IsShown(),
+        "the row now shows the personal chip and no buttons")
+    -- Friends too: a Guild-listed player can be added as a Friend.
+    G.bannerLookup=function() return function(name) if name=="Gil Guilded" then return "k:gil","Spam",{"spam"} end end end
+    c.p.Signals.emit("guildChanged")
+    check(guildChip("Gil Guilded")==c.p.L("Guild Blacklist"),"another Guild-listed player shows the chip")
+    c.press(c.slot("Gil Guilded").addFriend)
+    check(S.editor.IsShown() and S.section=="friend","Add friend opens the Friends editor")
+    S.editor.controls.formSave:Click()
+    check(c.p.manual.store.find(3,"Gil Guilded").membership=="friend","and saves the Friend")
+    S.SetSection("encounters"); S.SetEncountersView("group")
+    check(guildChip("Gil Guilded")=="Friend" and not c.slot("Gil Guilded").addList:IsShown(),"the Friend chip then replaces the buttons")
+end
+
+-- The Guild chip, the buttons and the name stay apart in the narrow window, in French too.
+for _,french in ipairs({false,true}) do
+    local c=W.world()
+    W.seed(c)
+    if french then
+        c.e.GetLocale=function() return "frFR" end
+        c.p.InitLanguage()
+    end
+    c.p.GuildBlacklist.bannerLookup=function() return function(name) if name=="Maelis Thornvale" then return "k:m","Spam",{"spam"} end end end
+    c.show()
+    local tag=french and "FR narrow" or "EN narrow"
+    local slot=c.slot("Maelis Thornvale")
+    check(slot.chip:IsShown() and slot.addFriend:IsShown() and slot.addList:IsShown(),tag.." the Guild chip and both buttons show")
+    local nameRight=select(2,slot.name:GetPoint())+slot.name:GetWidth()
+    local friendLeft=slot:GetWidth()+select(2,slot.addFriend:GetPoint())-slot.addFriend:GetWidth()
+    local listLeft=slot:GetWidth()+select(2,slot.addList:GetPoint())-slot.addList:GetWidth()
+    local chipLeft=slot:GetWidth()+select(2,slot.chip:GetPoint())-slot.chip:GetWidth()
+    check(nameRight<=friendLeft and friendLeft+slot.addFriend:GetWidth()<=listLeft and listLeft+slot.addList:GetWidth()<=chipLeft
+        and slot.chip.caption:GetUnboundedStringWidth()<=slot.chip:GetWidth()-8 and slot.name:GetWidth()>0,tag.." nothing overlaps and the name keeps room")
 end
 
 print("RESULT saved-standing-surfaces simulated "..count.." passed")

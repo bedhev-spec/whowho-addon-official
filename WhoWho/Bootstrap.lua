@@ -85,10 +85,11 @@ end,false)
 P.Signals.on("friendsChanged",function() P.Shell.RefreshFriends() end)
 -- Group points change what a Friend row shows.
 P.Signals.on("groupsChanged",function() P.Shell.RefreshFriends() end)
--- The Group pane repaints while shown: a new group, or a saved player whose chip changes.
+-- The Group pane repaints while shown: a new group, or a saved or Guild-listed player whose chip changes.
 local function groupsSkipped() P.Shell.RefreshGroupsSkipped() end
 P.Signals.on("groupsChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
 P.Signals.on("bookChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
+P.Signals.on("guildChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
 P.Signals.on("blacklistMetadataChanged",function() P.Shell.RefreshBlacklistMetadata() end)
 P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshBlacklistLastSeen() end)
 -- WhoSettled exists only once the detail pane is built; a failing one is reported by the signal.

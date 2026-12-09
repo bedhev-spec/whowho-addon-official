@@ -91,16 +91,17 @@ local KIND_NAMES={raid="Raid",battleground="Battleground",arena="Arena"}
 local function kindName(group) return L(KIND_NAMES[group.kind] or "Party") end
 local function playersText(n) return L(P.Plural(n,"%d player","%d players"),n) end
 
--- "friend" or "blacklist" when the player is saved or on the Guild Blacklist, else nil (display policy of SavedStanding: the
--- GUID decides first, then the name). A second true: the name belongs to another player's record, so the player is neither
--- shown as saved nor addable.
+-- "friend" or "blacklist" when a personal record holds the player (SavedStanding display policy: the GUID decides first, then
+-- the name). A second true: the name belongs to another player's record, so the player is neither shown as saved nor addable.
+-- A third true: no personal record, but the Guild Blacklist lists the player; they stay addable.
 local function savedAs(who)
     local store,region=A.store,A.region
     if not (store and region) then return nil end
     local G=P.GuildBlacklist
     local lookup=type(G)=="table" and type(G.bannerLookup)=="function" and G.bannerLookup(region) or nil
     local standing=P.SavedStanding.of(store,region,who.name,who.guid,lookup)
-    return (P.SavedStanding.display(standing)),standing.conflict==true
+    local kind,source=P.SavedStanding.display(standing)
+    return source=="personal" and kind or nil,standing.conflict==true,source=="guild"
 end
 
 -- Builds a group view: tabs, search, paged bands and members, detail and Clear list. mode "pvp" reads the store's PvP list.
@@ -258,6 +259,12 @@ function P.CreateGroupPane(parent,blocked,mode)
         return slot
     end
 
+    -- The two buttons end `shift` px left of the right edge: a Guild chip sits to their right.
+    local function placeButtons(slot,shift)
+        slot.addList:ClearAllPoints(); slot.addList:SetPoint("RIGHT",-edgePad-shift,0)
+        slot.addFriend:ClearAllPoints(); slot.addFriend:SetPoint("RIGHT",-edgePad-shift-actionSize-actionGap,0)
+    end
+
     local function arrangeSlot(slot,index)
         slot:ClearAllPoints()
         slot:SetPoint("TOPLEFT",inset,-rowTop-(index-1)*slotHeight)
@@ -265,9 +272,10 @@ function P.CreateGroupPane(parent,blocked,mode)
         local nameWidth=math.max(0,width-indent-edgePad-chipWidth-actionGap)
         slot.name:SetSize(nameWidth,22)
         slot.late:ClearAllPoints(); slot.late:SetPoint("TOPLEFT",indent,-27); slot.late:SetSize(nameWidth,14)
-        slot.addList:ClearAllPoints(); slot.addList:SetPoint("RIGHT",-edgePad,0)
-        slot.addFriend:ClearAllPoints(); slot.addFriend:SetPoint("RIGHT",-edgePad-actionSize-actionGap,0)
         slot.chip:ClearAllPoints(); slot.chip:SetPoint("RIGHT",-edgePad,0)
+        slot.nameWidth=nameWidth
+        slot.chip:SetWidth(chipWidth)
+        placeButtons(slot,0)
     end
 
     local function bindBand(slot,entry)
@@ -290,9 +298,18 @@ function P.CreateGroupPane(parent,blocked,mode)
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
         slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
-        local saved,conflict=savedAs(facts.who)
-        slot.chip:SetShown(saved~=nil)
-        slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or "")
+        local saved,conflict,guildListed=savedAs(facts.who)
+        local caption=saved and L(saved=="friend" and "Friend" or "Blacklist") or guildListed and L("Guild Blacklist") or ""
+        slot.chip:SetShown(saved~=nil or guildListed)
+        slot.chip.caption:SetText(caption)
+        -- A Guild chip is as wide as its text and leaves the buttons beside it; a personal chip replaces them.
+        local chipW=guildListed and math.max(chipWidth,math.ceil(slot.chip.caption:GetUnboundedStringWidth())+16) or chipWidth
+        slot.chip:SetWidth(chipW)
+        local shift=guildListed and chipW+actionGap or 0
+        placeButtons(slot,shift)
+        local nameWidth=slot.nameWidth-(guildListed and chipW+2*actionSize+3*actionGap-chipWidth or 0)
+        slot.name:SetSize(math.max(0,nameWidth),22)
+        slot.late:SetSize(math.max(0,nameWidth),14)
         for _,button in ipairs({slot.addFriend,slot.addList}) do
             button:SetShown(saved==nil and not conflict)
             P.SetEnabled(button,A.store~=nil)
