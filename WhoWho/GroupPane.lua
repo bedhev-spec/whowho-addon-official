@@ -256,10 +256,16 @@ function P.CreateGroupPane(parent,blocked,mode)
             slot[item[1]]=button
         end
         slot.chip=D.chip(slot,chipWidth)
-        -- A Guild chip may carry the short caption: the hover names the Guild Blacklist in full.
-        slot.chip:EnableMouse(true)
-        P.Tooltip(slot.chip,function() return not blocked() and slot.guildTip or nil end)
-        slot.chip:HookScript("OnHide",function(self) P.HideTooltip(self) end)
+        -- A Guild chip may carry the short caption: the hover names the Guild Blacklist in full. Tooltip only: it never takes
+        -- a click, its motion is on only while it has a tooltip, and the row still hears the pointer.
+        local chip=slot.chip
+        if type(chip.SetMouseMotionEnabled)=="function" and pcall(chip.SetMouseClickEnabled,chip,false)
+            and pcall(chip.SetMouseMotionEnabled,chip,false) then
+            pcall(chip.SetPropagateMouseMotion,chip,true)
+            slot.chipHover=true
+            P.Tooltip(chip,function() return not blocked() and slot.guildTip or nil end)
+            chip:HookScript("OnHide",function(self) P.HideTooltip(self) end)
+        end
         slots[index]=slot
         return slot
     end
@@ -305,7 +311,9 @@ function P.CreateGroupPane(parent,blocked,mode)
         slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
         local saved,conflict,guildListed=savedAs(facts.who)
         slot.chip:SetShown(saved~=nil or guildListed)
+        if slot.guildTip and not guildListed then P.HideTooltip(slot.chip) end
         slot.guildTip=guildListed and L("Guild Blacklist") or nil
+        if slot.chipHover then pcall(slot.chip.SetMouseMotionEnabled,slot.chip,guildListed) end
         slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or guildListed and L("Guild Blacklist") or "")
         -- A Guild chip leaves the buttons beside it: as wide as its text, or as the short "Guild" when the full caption would
         -- leave the name under minName. A personal chip replaces the buttons.

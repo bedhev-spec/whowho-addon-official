@@ -291,6 +291,22 @@ do
     -- The row's own buttons and a personal row keep their layout.
     check(c.slot("Maelis Thornvale").chip.caption:GetText()=="Friend" and not c.slot("Maelis Thornvale").addFriend:IsShown(),
         "a personal record still replaces the buttons")
+    -- A click over any chip still selects its row, and the row still hears the pointer (the chip is tooltip-only).
+    for _,name in ipairs({"Lena Legacy","Maelis Thornvale","Stan Stranger"}) do
+        local row=c.slot(name)
+        c.press(c.slot("Brakk Ironjaw"))
+        check(not c.has(c.facts(),name),"setup: another row is selected before the click on "..name)
+        local entered=false
+        row:HookScript("OnEnter",function() entered=true end)
+        c.s:routePointer({row,row.chip},"OnMouseDown","LeftButton")
+        c.s:routePointer({row,row.chip},"OnClick","LeftButton")
+        check(c.has(c.facts(),name),"a click over the "..row.chip.caption:GetText().." chip selects the row")
+        c.s:routePointer({row,row.chip},"OnEnter")
+        check(entered,"and the row still hears the pointer over that chip")
+        c.s:routePointer({},"OnEnter")
+        check(row.chip.SetMouseMotionEnabledArgs[1]==(name=="Stan Stranger") and row.chip.SetMouseClickEnabledArgs[1]==false,
+            "the chip takes motion only while it has a tooltip, and never a click")
+    end
     G.bannerLookup=function() return nil,nil,true end
     c.p.Signals.emit("guildChanged")
     shownChip,buttons=guildChip("Stan Stranger")
@@ -331,7 +347,10 @@ do
     c.show(1280)
     local slot=c.slot("Hob Guilded")
     check(slot.chip:IsShown() and slot.chip.caption:GetText()==c.p.L("Guild Blacklist") and slot.addFriend:IsShown(),"setup: the Guild chip shows")
+    c.s:fire(slot.chip,"OnEnter")
+    check(c.e.GameTooltip:IsShown() and c.e.GameTooltip:GetText()==c.p.L("Guild Blacklist"),"setup: the pointer rests on the Guild chip")
     c.s:add("Hob Guilded",W.guid(10),nil,"friend")
+    check(not c.e.GameTooltip:IsShown(),"the Guild tooltip goes away when the row rebinds to a personal chip under a resting pointer")
     check(slot.chip.caption:GetText()=="Friend" and not slot.addFriend:IsShown() and not slot.addList:IsShown(),
         "a personal record repaints the open pane at once: the Friend chip replaces the Guild chip and the buttons")
 end
