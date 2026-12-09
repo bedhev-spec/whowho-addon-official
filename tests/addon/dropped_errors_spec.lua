@@ -86,25 +86,57 @@ do
     check(t.count("Guild")==51 and #t.reports<=4,"persistent real failures are bounded ("..#t.reports..")")
 end
 
--- Real RosterRefresh, failure after the snapshot was read: reported once, and a read snapshot is still never retried.
+-- Real RosterRefresh, failure after the snapshot was read: reported, the source stays pending and a later event reads it again.
 do
     local t=relog(true)
     local store=t.p.manual.store
     t.e.C_RecentAllies={IsSystemSupported=function() return true end,IsSystemEnabled=function() return true end,
         IsRecentAllyDataReady=function() return true end,
         GetRecentAllies=function() return {{characterData={fullName="Recent North",guid="r1",classID=8,level=42},stateData={isOnline=true}}} end}
+    local find=store.find
     store.find=function() error("find down",0) end
     t.login()
     local failed=0
     for _,err in ipairs(t.reports) do if err=="find down" then failed=failed+1 end end
     check(#t.reports==1 and failed==1,"a failure after the read is reported once, by RosterRefresh only ("..#t.reports..")")
-    check(not t.on.RECENT_ALLIES_DATA_READY,"the consumed Recent Allies snapshot is not retried")
+    check(t.on.RECENT_ALLIES_DATA_READY,"a failed apply keeps Recent Allies pending")
+    store.find=find
+    t.p.RelogCycle.onEvent("PLAYER_REGEN_ENABLED")
+    check(t.count("Recent Allies")==2 and not t.on.RECENT_ALLIES_DATA_READY,"the next event reads it again and the source then finishes")
+end
+-- Real RosterRefresh, failure after the read that keeps failing: bounded reports.
+do
+    local t=relog(true)
+    t.e.C_RecentAllies={IsSystemSupported=function() return true end,IsSystemEnabled=function() return true end,
+        IsRecentAllyDataReady=function() return true end,
+        GetRecentAllies=function() return {{characterData={fullName="Recent North",guid="r1",classID=8,level=42},stateData={isOnline=true}}} end}
+    t.p.manual.store.find=function() error("find down",0) end
+    t.login()
+    for _=1,50 do t.p.RelogCycle.onEvent("PLAYER_REGEN_ENABLED") end
+    check(t.count("Recent Allies")==51 and #t.reports<=4,"a persistent apply failure is bounded ("..#t.reports..")")
+end
+-- No error handler at all: the report raises, but the scan flag is released and the other source's result is shown.
+do
+    local t=relog()
+    local order={}
+    t.p.manual.refresh=function() order[#order+1]="refresh" end
+    t.script=function(_,source)
+        if source=="Guild" then error("guild down",0) end
+        return false,true
+    end
+    t.e.geterrorhandler=nil
+    local ok=pcall(t.login)
+    check(not ok,"fixture: without a handler the report is raised, not dropped")
+    check(table.concat(order,",")=="refresh","the other source's result is still shown")
+    t.script=function() return true,false end
+    pcall(t.p.RelogCycle.onEvent,"PLAYER_REGEN_ENABLED")
+    check(t.count("Guild")==2,"the scan flag was released: a later event scans again")
 end
 
 -- Update banner on a virtual clock.
 local HOLD,GRACE=8,15
 local SETTLED={version=1,veteran=true,regions={[3]={earned={["whowho.new-chapter"]={at=1,announced=true}},keys={}}}}
-local function login(prefs)
+local function login(prefs,ach)
     local p,s,e=H.fresh(root,prefs,{484,800},{region=3,time=1000})
     local rig={now=0,timers={},errors={},p=p,s=s,e=e}
     e.geterrorhandler=function() return function(err) rig.errors[#rig.errors+1]=err end end
@@ -116,7 +148,7 @@ local function login(prefs)
         return t
     end}
     e.C_Sound={PlaySoundWithOptions=function() end}
-    e.WhowhoAchievementDB=copy(SETTLED)
+    e.WhowhoAchievementDB=copy(ach or SETTLED)
     s:event("ADDON_LOADED","WhoWho")
     function rig.advance(dt)
         local target=rig.now+dt
@@ -174,6 +206,20 @@ do
     S.SetSection=function() error("switch down",0) end
     r.click()
     check(#r.errors==1 and tostring(r.errors[1]):find("switch down",1,true) and r.seen()==nil,"a throwing switch is reported once and leaves the update unread")
+end
+
+-- An update shown for a version already marked read: a failed click must not mark it unread.
+do
+    local current=login().version()
+    local quiet=copy(SETTLED)
+    quiet.regions[3].earned["whowho.thanks"]={at=1,announced=true}
+    local r=login({newLookNoticeSeen=true,changelogSeen=current},quiet)
+    r.enter()
+    r.p.AchievementBanner.enqueueUpdate(current)
+    check(r.title()=="Version "..current,"fixture: the update shows for the version already read: "..tostring(r.title()))
+    r.p.Shell.Open=function() error("open down",0) end
+    r.click()
+    check(#r.errors==1 and r.seen()==current,"a failed click leaves a read version read")
 end
 
 -- A click that shows the change log keeps the update read.

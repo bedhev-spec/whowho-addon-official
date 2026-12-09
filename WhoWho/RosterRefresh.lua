@@ -184,11 +184,11 @@ local function attempt(source, isCurrent, started, manual, staged)
     noteOnline(pending)
     return true, changed
 end
--- A failure is reported once, never raised: done stays what the attempt had consumed (a read snapshot is never retried; before that, pending).
+-- A failure is reported once, never raised, and leaves the source pending: a retry rereads the roster and rewrites the same reports, so it is safe.
 function refresh.attempt(source, isCurrent)
     local started = {value=false}
     local ok, done, changed = pcall(attempt, source, isCurrent, started)
-    if not ok then report(done); return started.value, false end
+    if not ok then report(done); return false, false end
     return done, changed
 end
 local function selectManualReports(store, region, guildClub, staged)

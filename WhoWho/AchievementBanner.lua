@@ -28,7 +28,7 @@ local busy,waiting,away,generation,timer=false,false,true,0,nil
 local grace,graceStarted,early,booting=false,false,{},false
 -- The update banner: pendingUpdate is the version waiting (held by the grace like catch-up); updating is the one on screen.
 local pendingUpdate,updating
--- changelogSeen as it was before the update banner marked it; put back when its click could not show the change log.
+-- changelogSeen as it was before the update banner of that version marked it; put back when its click could not show the change log.
 local seenBefore
 local report=P.Signals.reporter()
 -- fallbackSeconds: wait for LOADING_SCREEN_DISABLED after an entry before assuming the screen is gone; armed: that wait runs; lsd: the event registered.
@@ -220,17 +220,15 @@ function AB.click()
         if not ok then report(err) end
         return ok
     end
-    if not (S and S.Open and try(S.Open)) then
-        if update then P.db.changelogSeen=before end
-        return
-    end
+    local function unread() if update and before then P.db.changelogSeen=before.value end end
+    if not (S and S.Open and try(S.Open)) then unread(); return end
     if update then
-        local shown=false
+        local opened=false
         if S.SetSection and S.settings and try(S.SetSection,"settings") then
             -- A refused switch (editor or copy dialog open) must not move the hidden tab.
-            shown=S.section=="settings" and try(S.settings.SelectTab,S.settings,"changelog")
+            opened=S.section=="settings" and try(S.settings.SelectTab,S.settings,"changelog")
         end
-        if not shown then P.db.changelogSeen=before end
+        if not opened then unread() end
     elseif S.RefreshAchievements and S.SetSection then
         try(S.SetSection,"achievements")
     end
@@ -251,7 +249,7 @@ local function displayUpdate()
     local version=pendingUpdate
     pendingUpdate,updating=nil,version
     -- A banner pulled back and shown again keeps the first value.
-    if P.db.changelogSeen~=version then seenBefore=P.db.changelogSeen end
+    if not seenBefore or seenBefore.version~=version then seenBefore={version=version,value=P.db.changelogSeen} end
     busy=true
     shown={}
     paintUpdate(version)

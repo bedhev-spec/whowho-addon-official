@@ -28,6 +28,7 @@ local function scanRelog(run)
     if run.scanning then run.wake=true; return end
     run.scanning=true
     local changed=false
+    local failed={}
     -- A nested signal can wake the other provider once. A consumed snapshot is never retried.
     for _=1,2 do
         run.wake=false
@@ -39,8 +40,8 @@ local function scanRelog(run)
                     return relogCycle==run and run.revision[source]==revision
                 end)
                 if ok and applied then changed=true end
-                -- A throwing attempt is reported and the source stays pending for the next event (its report back-off bounds the noise).
-                if not ok then report(done) end
+                -- A throwing attempt keeps the source pending for the next event; its report waits until the scan is released.
+                if not ok then failed[#failed+1]={done} end
                 if relogCycle==run and ok and done then finishRelog(run,source) end
             end
         end
@@ -52,6 +53,8 @@ local function scanRelog(run)
         P.manual.refresh()
         P.Signals.emit("friendsChanged")
     end
+    -- Last: with no client error handler the report raises, and nothing above is left half done.
+    for _,failure in ipairs(failed) do report(failure[1]) end
 end
 
 -- ports: register(event) -> bool, unregister(event), whoEnteringWorld() -> truthy when Who holds PLAYER_ENTERING_WORLD.
