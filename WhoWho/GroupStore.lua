@@ -159,6 +159,15 @@ function S.open(saved, options)
         return type(row) == "table" and copy(row) or nil
     end
 
+    -- How many readable player rows the region holds.
+    function store.playerCount(region)
+        local b, n = bucket(region), 0
+        for _, row in pairs(b and b.players or {}) do
+            if readable(row) then n = n + 1 end
+        end
+        return n
+    end
+
     -- info: guid, name, and optional class, level, faction, role, kind, place (where the player was grouped).
     -- Returns true when the day point was earned, false when not, nil when the member was not recorded.
     function store.noteMember(region, info, now, day)

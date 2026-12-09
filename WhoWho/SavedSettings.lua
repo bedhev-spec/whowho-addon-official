@@ -19,7 +19,7 @@ function SavedSettings.groupDwell(value)
 end
 
 -- Builds P.db from the old saved table. scale and version come from the caller: they need the client.
--- A scale that is not a finite number becomes 1: Settings reads it unclamped.
+-- A scale that is not a finite number becomes 1; boot then bounds it to the slider range, never to the viewport.
 -- Keys other modules restore (colour, banner, sounds, refresh cooldown) are not set here.
 function SavedSettings.restore(old,scale,version)
     local angle=finite(old.minimapAngle) and old.minimapAngle % 360 or 225

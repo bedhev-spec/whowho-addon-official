@@ -32,7 +32,7 @@ You can also target a player and click **Add entry** in **Personal Blacklist** t
 
 ## Make it yours
 
-Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber under **Settings → General**. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too, and Ctrl-click still opens its encounter. Turn off **Show Friend and Blacklist on tooltips** under **Alerts** to keep player tooltips unchanged, or **Highlight Friends and blacklisted players in the group browser** to keep the group browser unchanged. **Settings → Change log** lists what each version changed.
+Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber under **Settings → General**. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too, and Ctrl-click still opens its encounter. Turn off **Show Friend and Blacklist on tooltips** under **Alerts** to keep player tooltips unchanged, or **Highlight Friends and blacklisted players in the group browser** under **Encounters** to keep the group browser unchanged. **Settings → Change log** lists what each version changed.
 
 ## Achievements
 
@@ -56,7 +56,7 @@ The screenshots show the English interface, with made-up names.
 
 ![Encounter history with last-seen times, zones, counts, and factions, and a player's last three encounters](.github/readme/encounters.png)
 
-Switch to **PvE group** to see the players you group with. WhoWho records a player after 5 minutes in your group by default, so a layer change or a group formed for a single monster leaves no trace. Under **Settings → General → Groups**, **Record a player after** lets you choose 2, 5 or 10 minutes. Switch to **PvP group** to see your team in battlegrounds and arenas: one group per match, recorded after the same stay and kept in its own list for 30 days.
+Switch to **PvE group** to see the players you group with. WhoWho records a player after 5 minutes in your group by default, so a layer change or a group formed for a single monster leaves no trace. Under **Settings → Encounters → Groups**, **Record a player after** lets you choose 2, 5 or 10 minutes. Switch to **PvP group** to see your team in battlegrounds and arenas: one group per match, recorded after the same stay and kept in its own list for 30 days.
 
 ### Achievements
 

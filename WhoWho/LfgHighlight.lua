@@ -144,6 +144,12 @@ end
 -- The listing id of each tooltip's last Blizzard show, so the lines can follow a data change. Weak: no frame is kept alive.
 local shown = setmetatable({}, {__mode = "k"})
 
+-- The undo of the tooltip hook: our lines and the listing they follow go together, so a data change cannot redraw an old listing.
+local function hideLines(tooltip)
+    shown[tooltip] = nil
+    P.LfgPanel.hide(tooltip)
+end
+
 local function lines(tooltip, id, refresh)
     P.LfgPanel.show(tooltip, A.nativeRead.readable(id) and matches(id) or {}, refresh)
 end
@@ -173,7 +179,7 @@ end
 local function hook()
     if type(hooksecurefunc) ~= "function" or type(LFGBrowseSearchEntry_Update) ~= "function" then state = "off"; return end
     state = pcall(hooksecurefunc, UPDATE, function(row) if A.nativeRead.safeTable(row) then guardOf(row)(row) end end) and "on" or "off"
-    pcall(hooksecurefunc, TOOLTIP, shielded(showPanel, P.LfgPanel.hide))
+    pcall(hooksecurefunc, TOOLTIP, shielded(showPanel, hideLines))
 end
 
 -- Hooks at once when Blizzard's browser is loaded, else when its addon loads. Safe to call again.

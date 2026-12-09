@@ -194,8 +194,8 @@ end
 do
     -- Every group heading is a section band: lighter fill, 1px edges, muted caption, palette colours.
     local p,s,S=setup()
-    local expected={alerts=5,friends=1,general=5}
-    local rowOf={alerts="tooltipMembership",friends="automaticTarget",general="skipDeleteConfirmation"}
+    local expected={alerts=4,friends=1,encounters=2,general=4}
+    local rowOf={alerts="tooltipMembership",friends="automaticTarget",encounters="lfgHighlight",general="skipDeleteConfirmation"}
     local function bands()
         local found={}
         for _,node in ipairs(s.nodes) do
