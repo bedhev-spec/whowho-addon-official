@@ -64,4 +64,17 @@ do
         "a Friend under a Guild-listed new name alerts as the Guild row")
 end
 
+-- A name-saved entry whose GUID the ledger refuses is not tracked: no plate record, so no silent retry either.
+do
+    local s,n=T.plates()
+    local rec=s:add(hostile,nil)
+    local ledger=s.A.encounterLedger
+    local id=assert(ledger.start({id=rec.id,name=hostile,guid=hostileGuid},3,100))
+    ledger.observe(id,false,false,0,"The Barrens",nil,true)
+    ledger.stop(id,0)
+    local store=s.A.store
+    check(n.record(store,3,{region=3,name=hostile,guid=hostileGuid})==rec.id,"setup: the GUID the entry was seen with is tracked")
+    check(n.record(store,3,{region=3,name=hostile,guid="Player-701-000000B9"})==nil,"another GUID under the saved name is not tracked")
+end
+
 print("RESULT saved-standing-plates simulated "..T.count().." passed")

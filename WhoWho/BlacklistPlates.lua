@@ -15,10 +15,11 @@ local function new(ctx)
     local self={count=0,enabled=false,revision=0}
     local function plateRecord(store,region,plate,guildLookup)
         if not store or region~=plate.region then return end
-        -- The banner's alert policy: a saved Blacklist entry (a GUID match under another name too), else a Guild row.
-        local standing=S.of(store,region,plate.name,plate.guid,guildLookup)
-        local alert=S.alert(standing)
-        return alert=="personal" and standing.record.id or alert=="guild" and standing.guild.id or nil
+        -- The banner's alert policy: a saved Blacklist entry the ledger accepts for this GUID (a GUID match under another
+        -- name too), else a Guild row. An entry it refuses is not tracked: the read would never alert for it.
+        local record,standing=A.encounterLedger.findBlacklist(store,region,plate.name,plate.guid,nil,guildLookup)
+        if record then return record.id end
+        if S.alert(standing)=="guild" then return standing.guild.id end
     end
     local function forgetPlate(token)
         retry.plates[token],retry.skipped[token]=nil,nil
