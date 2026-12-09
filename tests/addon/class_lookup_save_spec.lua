@@ -2,120 +2,12 @@
 -- inside the click, from the entry's state alone; a save made by code sends no Who. Simulated widgets and Who; these
 -- cases do not establish in-game behavior.
 local root = arg[1] or "."
-local H = dofile(root .. "/tests/addon/harness.lua")
-local config = {region=3, time=100}
-local p, s, e = H.fresh(root, nil, nil, config)
+local W = dofile(root .. "/tests/addon/who_click_support.lua")(root)
+local config, p, s, e, sends, timers = W.config, W.p, W.s, W.e, W.sends, W.timers
+local A, S, form, guild = W.A, W.S, W.form, W.guild
+local flush, chat, answer, q, tick, record, item, nearby, counted = W.flush, W.chat, W.answer, W.q, W.tick, W.record, W.item, W.nearby, W.counted
 local cases = 0
-local sends, timers, deferred, blocked = {}, {}, {}, 0
-local refuseSend, refused = false, 0
-local firstFrame = {}
-local filter, rows, target = nil, {}, nil
-local playerFaction = "Alliance"
-e.InCombatLockdown = function() return false end
-e.UnitExists = function(unit) return unit == "player" or unit == "target" and target ~= nil end
-e.UnitIsPlayer = e.UnitExists
-e.GetUnitName = function() return target and target.name end
-e.UnitGUID = function() return target and target.guid end
-e.UnitClass = function() return target and target.className, target and target.class end
-e.UnitClassBase = function() return target and target.class end
-e.UnitLevel = function() return 42 end
-e.UnitIsConnected = function() return true end
-e.UnitFactionGroup = function(unit)
-    if unit == "player" then return playerFaction end
-    return target and target.faction
-end
-e.Enum = { SocialWhoOrigin={Chat=2}, GameRule={IngameWhoListDisabled=5} }
-e.C_GameRules = { IsGameRuleActive=function() return false end }
-e.GetTime = function() return config.time end
-e.date = function() return "2026-11-19 12:30" end
-e.WHO_NUM_RESULTS = "%d players total"
-e.WHO_TAG_EXACT = "x-"
-e.C_NameUtil = { ReplaceSurnameSeparatorWithLinkSeparator=function(name) return (name:gsub(" ", "-")) end }
-e.RAID_CLASS_COLORS = { SHAMAN={}, MAGE={}, PRIEST={}, WARRIOR={} }
-e.C_ClassColor = { GetClassColor=function() return {r=.5, g=.7, b=1} end }
-e.IsInRaid = function() return false end
-e.GetNumSubgroupMembers = function() return 0 end
-e.C_FriendList = {
-    SendWho=function(name, origin)
-        -- Like the client: a click whose frame was hidden has lost its hardware event; the call is dropped.
-        if s.click and s.click.lost then blocked = blocked + 1; return "blocked" end
-        if refuseSend then refused = refused + 1; error("simulated native rejection") end
-        sends[#sends+1] = {name=name, origin=origin}
-    end,
-    GetNumWhoResults=function() return #rows, #rows end,
-    GetWhoInfo=function(i) return rows[i] end,
-}
-e.hooksecurefunc = function(api, key, callback)
-    local original = api[key]
-    api[key] = function(...)
-        if original(...) == "blocked" then return end
-        callback(...)
-    end
-end
-e.ChatFrameUtil = {
-    AddMessageEventFilter=function(_, callback) filter = callback end,
-    RemoveMessageEventFilter=function(_, callback) if filter == callback then filter = nil end end,
-}
-e.C_Timer = {
-    NewTimer=function(_, callback)
-        local handle = { callback=callback, Cancel=function(self) self.cancelled=true end }
-        timers[#timers+1] = handle
-        return handle
-    end,
-    After=function(_, callback) deferred[#deferred+1] = callback end,
-}
-local menu
-e.Menu = { ModifyMenu=function(tag, handler) if tag == "MENU_UNIT_PLAYER" then menu = handler end end }
 
-s:event("ADDON_LOADED", "WhoWho"); p.Toggle()
-s:event("PLAYER_ENTERING_WORLD", true, false)
-local A, S = p.manual, p.Shell
-local form = S.editor.controls
-
--- A guild backend fixture: ready, one scope, entries kept in a list.
-local guild = {entries={}, adds={}}
-p.GuildBlacklist = {
-    canShareNote=assert(p.GuildBlacklist.canShareNote),
-    context=function() return "guild-a", "ready", "read:guild-a" end,
-    list=function() return guild.entries end,
-    peerCount=function() end,
-    requestSync=function() end,
-    add=function(name, reasons, note)
-        guild.adds[#guild.adds+1] = {name=name, reasons=reasons, note=note, personal=A.store and A.store.find(A.region, name)}
-        guild.entries[#guild.entries+1] = {name=name, reasonIds=reasons, note=note}
-        return "shared"
-    end,
-    share=function() return "shared" end,
-}
-
-local function flush()
-    local callbacks = deferred
-    deferred = {}
-    for _, callback in ipairs(callbacks) do callback() end
-end
-local function chat(text) return filter and filter(firstFrame, "CHAT_MSG_SYSTEM", text) or false end
--- A Who answer with one row for name.
-local function answer(name, file)
-    rows = {{fullName=name, level=41, raceStr="Tauren", classStr="Shaman", area="Stranglethorn Vale",
-        fullGuildName="", filename=file or "SHAMAN"}}
-    assert(chat(("[41:%s]: Level 41 Tauren Shaman - Stranglethorn Vale"):format(name)) and chat("1 players total"))
-    flush()
-end
-local function q(name) return "x-" .. name:gsub(" ", "-") end
-local function tick() config.time = config.time + 60 end
-local function record(name) return A.store.find(3, name) end
-local function item(name)
-    for _, row in ipairs(A.records) do if row.fullName == name then return row end end
-end
-local function nearby(name, class)
-    target = {name=name, guid="G-" .. name, class=class, className=class:sub(1, 1) .. class:sub(2):lower(), faction="Alliance"}
-end
--- Runs act and returns how many Who calls it sent and how many the client dropped for a lost click.
-local function counted(act)
-    local sent, was = #sends, blocked
-    act()
-    return #sends - sent, blocked - was
-end
 local function typed(section, name)
     S.SetSection(section); S.addButton:Click(); form.formName:SetText(name)
     if section == "blacklist" then form.reasonOptions.other:Click() end
@@ -123,20 +15,20 @@ local function typed(section, name)
 end
 local function fromMenu(section)
     local buttons = {}
-    menu(nil, {CreateButton=function(_, caption, action) buttons[caption] = action end}, {unit="target"})
+    W.menu(nil, {CreateButton=function(_, caption, action) buttons[caption] = action end}, {unit="target"})
     buttons[p.L(section == "blacklist" and "WhoWho: Add to Blacklist" or "WhoWho: Add to Friends")]()
 end
 
 -- Ends the pending Who with no row: the entry stays classless.
 local function settleEmpty()
-    rows = {}
+    W.rows = {}
     assert(chat("0 players total")); flush()
-    assert(not filter)
+    assert(not W.filter)
 end
 -- One Who inside the click for name, none lost to the hardware-event rule.
 local function asksOnce(name, label, act)
     local sent, lost = counted(act)
-    assert(sent == 1 and lost == 0 and sends[#sends].name == q(name) and filter, label)
+    assert(sent == 1 and lost == 0 and sends[#sends].name == q(name) and W.filter, label)
 end
 local function captureErrors()
     local errs = {}
@@ -147,7 +39,7 @@ end
 -- Guild page "also personal": the new classless personal entry looks its class up inside the click.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     S.nav.guildBlacklist:Click(); S.addButton:Click()
     form.formName:SetText("Pia Guildboth"); form.reasonOptions.other:Click(); form.guildShare:Click()
     asksOnce("Pia Guildboth", "the personal entry of a Guild add asks Who in the click", function() form.formSave:Click() end)
@@ -206,7 +98,7 @@ do
     asksOnce("Rune Friend", "a retyped Friend menu add asks Who", function() form.formSave:Click() end)
     answer("Rune Friend")
     assert(item("Rune Friend").class == "SHAMAN" and record("Rune Friend").lastKnown == nil)
-    target = nil
+    W.target = nil
 end
 
 -- A menu add whose class could not be read (the local read fails) falls through to Who, Friend and Blacklist.
@@ -215,9 +107,9 @@ end
 do
     cases = cases + 1
     tick()
-    target = {name="Tess Unreadable", guid="G-Tess", faction="Alliance"} -- no class token
+    W.target = {name="Tess Unreadable", guid="G-Tess", faction="Alliance"} -- no class token
     S.SetSection("friend")
-    fromMenu("friend"); target = nil
+    fromMenu("friend"); W.target = nil
     asksOnce("Tess Unreadable", "a menu Friend without a readable class asks Who", function() form.formSave:Click() end)
     answer("Tess Unreadable")
     assert(item("Tess Unreadable").class == "SHAMAN")
@@ -226,20 +118,20 @@ end
 
 do
     cases = cases + 1
-    tick(); target = {name="Ugo Unreadable", guid="G-Ugo", faction="Alliance"}
+    tick(); W.target = {name="Ugo Unreadable", guid="G-Ugo", faction="Alliance"}
     S.SetSection("blacklist")
-    fromMenu("blacklist"); target = nil; form.reasonOptions.other:Click()
+    fromMenu("blacklist"); W.target = nil; form.reasonOptions.other:Click()
     asksOnce("Ugo Unreadable", "a menu Blacklist entry without a readable class asks Who",
         function() form.formSave:Click() end)
     answer("Ugo Unreadable")
     assert(item("Ugo Unreadable").blacklistWhoClass == "SHAMAN")
-    target = nil
+    W.target = nil
 end
 
 -- No evidence at all (the shell add flow with just a name), and a Group pane add with no recorded class: Blacklist asks Who.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     S.OpenPlayerAdd("blacklist", "Vera Plain"); form.reasonOptions.other:Click()
     asksOnce("Vera Plain", "an add with a name only asks Who", function() form.formSave:Click() end)
     settleEmpty()
@@ -260,7 +152,7 @@ end
 -- Edit and move of a classless entry: any Save click that leaves it classless looks it up.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     typed("friend", "Xena Plain"); settleEmpty()
     assert(item("Xena Plain").class == nil)
     S.SetSection("friend"); S.Select(item("Xena Plain"))
@@ -312,21 +204,21 @@ do
     local before = A.targetCheck.attempts[record("Cora Classed").id]
     sent = counted(function() S.editButton:Click(); form.formNote:SetText("Edited"); form.formSave:Click() end)
     assert(sent == 0 and A.targetCheck.attempts[record("Cora Classed").id] == before, "editing a classed Friend runs no check")
-    target = nil
+    W.target = nil
 end
 
 -- Existing and already classed: the Guild add leaves the personal entry alone and asks nothing.
 do
     cases = cases + 1
     tick(); nearby("Ines Classed", "MAGE")
-    typed("blacklist", "Ines Classed"); target = nil
+    typed("blacklist", "Ines Classed"); W.target = nil
     local before = record("Ines Classed")
     assert(before.lastKnown.class.value == "MAGE")
     S.nav.guildBlacklist:Click(); S.addButton:Click()
     form.formName:SetText("Ines Classed"); form.reasonOptions.other:Click(); form.guildShare:Click()
     local adds = #guild.adds
     local sent = counted(function() form.formSave:Click() end)
-    assert(sent == 0 and not filter and #guild.adds == adds + 1 and record("Ines Classed").updatedAt == before.updatedAt
+    assert(sent == 0 and not W.filter and #guild.adds == adds + 1 and record("Ines Classed").updatedAt == before.updatedAt
         and record("Ines Classed").lastKnown.class.value == "MAGE", "a classed personal entry is left alone")
 end
 
@@ -339,38 +231,38 @@ do
     assert(S.selected.fullName == "Edda Hidden" and S.selected.class == "MAGE", "the selected row carries the class")
     assert(S.detail.attempt:GetText() == "You targeted them." and S.detail.current:GetText() == "Seen online",
         "and the detail shows the check result")
-    S.searchBox:SetText(""); target = nil
+    S.searchBox:SetText(""); W.target = nil
 end
 
 -- A Friend with a class at save time (Group pane evidence) keeps its status check and sends no Who.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     S.OpenPlayerAdd("friend", "Fay Evidence", {region=3, name="Fay Evidence", guid="Player-1-00009903",
         source="Player menu", at=config.time, class="MAGE", faction="Alliance"})
     local sent = counted(function() form.formSave:Click() end)
     local attempt = A.targetCheck.attempts[record("Fay Evidence").id]
-    assert(sent == 0 and not filter and item("Fay Evidence").class == "MAGE", "the class is kept and Who is not asked")
+    assert(sent == 0 and not W.filter and item("Fay Evidence").class == "MAGE", "the class is kept and Who is not asked")
     assert(attempt and attempt.message == "Class found locally.", "and the add's status check ran")
 end
 
 -- The form closing during the commit does not cancel the check of the saved entry.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     local armed = true
     p.Signals.on("userDataChanged", function() if armed then armed = false; form.form:Hide() end end)
     S.SetSection("friend"); S.addButton:Click(); form.formName:SetText("Gale Hidden")
     form.formSave:Click()
     assert(not armed and not form.form:IsShown() and record("Gale Hidden"), "fixture: the form closed during the commit")
     assert(A.targetCheck.attempts[record("Gale Hidden").id], "the saved Friend was still checked")
-    assert(not filter, "no Who: the closed form ended the click's hardware event")
+    assert(not W.filter, "no Who: the closed form ended the click's hardware event")
 end
 
 -- A throwing Blacklist lookup on the Guild also-personal path is reported; the save and the page still finish.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     local errs = captureErrors()
     local request, refreshes = A.whoLookup.requestBlacklist, 0
     A.whoLookup.requestBlacklist = function() error("simulated lookup failure") end
@@ -394,13 +286,13 @@ do
     S.SetSection("blacklist"); S.footer:SetText("STALE FOOTER")
     typed("blacklist", "Joss Local")
     assert(item("Joss Local").blacklistSavedClass == "PRIEST" and S.footer:GetText() ~= "STALE FOOTER", "the footer is reset")
-    target = nil
+    W.target = nil
 end
 
 -- The step acts only on the entry that was saved: another region or another name gets no check and no Who.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     assert(A.save(nil, "friend", "Pax Probe", "", nil)); A.refresh()
     local row = item("Pax Probe")
     local function copy(key, value)
@@ -411,7 +303,7 @@ do
     end
     local function idle(label, saved)
         local sent = counted(function() S.StartSavedLookup(saved) end)
-        assert(sent == 0 and not filter and A.targetCheck.attempts[row.id] == nil, label)
+        assert(sent == 0 and not W.filter and A.targetCheck.attempts[row.id] == nil, label)
     end
     idle("another region", copy("region", 4))
     idle("another name", copy("fullName", "Pax Other"))
@@ -429,25 +321,25 @@ end
 -- (a refused attempt would still start the 20 s wait), so the next real Save can ask at once.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     local armed = true
     p.Signals.on("userDataChanged", function() if armed then armed = false; form.form:Hide() end end)
     S.SetSection("friend"); S.addButton:Click(); form.formName:SetText("Ivy Lostclick")
     local sent, lost = counted(function() form.formSave:Click() end)
     assert(not armed and not form.form:IsShown() and record("Ivy Lostclick"), "fixture: the form closed during the commit")
     assert(A.targetCheck.attempts[record("Ivy Lostclick").id], "the local check ran")
-    assert(sent == 0 and lost == 0 and not filter, "and no Who was attempted")
+    assert(sent == 0 and lost == 0 and not W.filter, "and no Who was attempted")
     sent = typed("friend", "Ivy Nextfriend")
-    assert(sent == 1 and filter, "a later real Save click asks Who without waiting")
+    assert(sent == 1 and W.filter, "a later real Save click asks Who without waiting")
     settleEmpty()
 
     tick(); armed = true
     S.SetSection("blacklist"); S.addButton:Click(); form.formName:SetText("Ivo Lostclick"); form.reasonOptions.other:Click()
     sent, lost = counted(function() form.formSave:Click() end)
-    assert(not armed and record("Ivo Lostclick") and sent == 0 and lost == 0 and not filter,
+    assert(not armed and record("Ivo Lostclick") and sent == 0 and lost == 0 and not W.filter,
         "a Blacklist entry whose click is gone is not sent to Who either")
     sent = typed("blacklist", "Ivo Nextentry")
-    assert(sent == 1 and filter, "and the next Blacklist Save asks at once")
+    assert(sent == 1 and W.filter, "and the next Blacklist Save asks at once")
     settleEmpty()
 end
 
@@ -455,27 +347,27 @@ end
 do
     cases = cases + 1
     tick(); nearby("Kit Classed", "MAGE")
-    typed("blacklist", "Kit Classed"); target = nil
+    typed("blacklist", "Kit Classed"); W.target = nil
     S.Select(item("Kit Classed"))
     S.footer:SetText("STALE FOOTER")
     local sent = counted(function() S.editButton:Click(); form.formNote:SetText("Edited"); form.formSave:Click() end)
-    assert(sent == 0 and not filter and S.footer:GetText() ~= "STALE FOOTER", "the classed edit asks nothing and resets the footer")
+    assert(sent == 0 and not W.filter and S.footer:GetText() ~= "STALE FOOTER", "the classed edit asks nothing and resets the footer")
 end
 
 -- The Guild page: the form closing during the also-personal save ends the click, so the personal entry gets local reads
 -- only and no Who is attempted (a refused attempt would start the wait); the next real Save asks at once.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     local armed = true
     p.Signals.on("userDataChanged", function() if armed then armed = false; form.form:Hide() end end)
     S.nav.guildBlacklist:Click(); S.addButton:Click()
     form.formName:SetText("Lia Guildlost"); form.reasonOptions.other:Click(); form.guildShare:Click()
     local sent, lost = counted(function() form.formSave:Click() end)
     assert(not armed and not form.form:IsShown() and record("Lia Guildlost"), "fixture: the form closed during the personal save")
-    assert(sent == 0 and lost == 0 and not filter, "no Who was attempted for the personal entry")
+    assert(sent == 0 and lost == 0 and not W.filter, "no Who was attempted for the personal entry")
     sent = typed("blacklist", "Lia Nextentry")
-    assert(sent == 1 and filter, "a later real Save click asks Who without waiting")
+    assert(sent == 1 and W.filter, "a later real Save click asks Who without waiting")
     settleEmpty()
 end
 
@@ -484,10 +376,10 @@ end
 do
     cases = cases + 1
     tick(); nearby("Mona Menu", "MAGE")
-    S.SetSection("friend"); fromMenu("friend"); target = nil
+    S.SetSection("friend"); fromMenu("friend"); W.target = nil
     local sent = counted(function() form.formSave:Click() end)
     local attempt = A.targetCheck.attempts[record("Mona Menu").id]
-    assert(sent == 0 and not filter and item("Mona Menu").class == "MAGE", "the class is kept and no Who goes out")
+    assert(sent == 0 and not W.filter and item("Mona Menu").class == "MAGE", "the class is kept and no Who goes out")
     assert(attempt and attempt.message == "Guild data unavailable for this Friend." and attempt.warning == true,
         "the menu add's own local check ran")
 end
@@ -495,7 +387,7 @@ end
 -- What the step returns: nothing for a Friend, a lookup for a classless Blacklist entry, false when it cannot be looked up.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     assert(S.StartSavedLookup(item("Kit Classed")) == false, "a Blacklist entry that has its class is not looked up")
     assert(S.StartSavedLookup(item("Cora Classed")) == nil, "a Friend gets no Blacklist lookup")
     local canCheck = A.whoLookup.canCheckBlacklist
@@ -511,7 +403,7 @@ end
 -- (1) before anything is sent, (2) after the Who was registered but before it was sent, (3) when its result is handled.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     local errs = captureErrors()
     local try, armed = A.tryBlacklistMetadata, true
     A.tryBlacklistMetadata = function(...)
@@ -525,57 +417,57 @@ do
     assert(sent == 0 and record("Nell Throwing") and not form.form:IsShown(), "and the save finished")
     tick()
     sent = typed("blacklist", "Nell Next")
-    assert(sent == 1 and filter, "the next Save asks Who: nothing is left busy")
+    assert(sent == 1 and W.filter, "the next Save asks Who: nothing is left busy")
     settleEmpty()
     s.errorHandler = function(err) print("FAIL unexpected reported error: " .. tostring(err)) end
 end
 
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     local errs = captureErrors()
     assert(A.save(nil, "blacklist", "Orla Faction", "", nil, {"other"}))
     local id = record("Orla Faction").id
     assert(A.store.observeBlacklist(id, {region=3, name="Orla Faction", guid="G-Orla", source="Target", at=config.time, faction="Alliance"}))
     A.refresh()
-    local playerFaction = A.playerFaction
+    local nativeFaction = A.playerFaction
     -- Only once the Who is registered (its chat filter is up), so the throw lands inside the request.
     A.playerFaction = function(...)
-        if filter then error("simulated faction failure") end
-        return playerFaction(...)
+        if W.filter then error("simulated faction failure") end
+        return nativeFaction(...)
     end
     local sent0 = #sends
     S.StartSavedLookup(item("Orla Faction"))
-    A.playerFaction = playerFaction
+    A.playerFaction = nativeFaction
     assert(#errs == 1 and errs[1]:find("simulated faction failure", 1, true), "the failure is reported once")
-    assert(not filter and #sends == sent0, "the half-started Who sent nothing and left no chat filter behind")
+    assert(not W.filter and #sends == sent0, "the half-started Who sent nothing and left no chat filter behind")
     tick()
     local sent = typed("blacklist", "Orla Next")
-    assert(sent == 1 and filter, "the next Save asks Who: neither the lookup nor the Who is left busy")
+    assert(sent == 1 and W.filter, "the next Save asks Who: neither the lookup nor the Who is left busy")
     settleEmpty()
     s.errorHandler = function(err) print("FAIL unexpected reported error: " .. tostring(err)) end
 end
 
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     typed("blacklist", "Pia Resulting")
     local refresh = A.refresh
     A.refresh = function() A.refresh = refresh; error("simulated refresh failure") end
     local ok, err = pcall(answer, "Pia Resulting")
     A.refresh = refresh
     assert(not ok and tostring(err):find("simulated refresh failure", 1, true), "the failure while handling the result is raised")
-    assert(not filter, "and the finished Who is closed")
+    assert(not W.filter, "and the finished Who is closed")
     tick()
     local sent = typed("blacklist", "Pia Next")
-    assert(sent == 1 and filter, "the next Save asks Who: the failed result left nothing busy")
+    assert(sent == 1 and W.filter, "the next Save asks Who: the failed result left nothing busy")
     settleEmpty()
 end
 
 -- A throw after the Who was sent does not cancel it: the search stays pending and its result is still taken.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     local errs = captureErrors()
     local refresh, sent0 = A.refresh, #sends
     A.refresh = function(...)
@@ -585,7 +477,7 @@ do
     local sent = typed("friend", "Quill Sent")
     A.refresh = refresh
     assert(sent == 1 and #errs == 1 and errs[1]:find("simulated repaint failure", 1, true), "the failure is reported once")
-    assert(filter and A.whoLookup.running(record("Quill Sent").id), "the sent Who is still pending")
+    assert(W.filter and A.whoLookup.running(record("Quill Sent").id), "the sent Who is still pending")
     answer("Quill Sent")
     assert(item("Quill Sent").class == "SHAMAN", "and its result is taken")
     s.errorHandler = function(err) print("FAIL unexpected reported error: " .. tostring(err)) end
@@ -595,7 +487,7 @@ end
 -- and leaves nothing busy.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     local errs = captureErrors()
     local panel = {events={WHO_LIST_UPDATE=true}}
     function panel:IsForbidden() return false end
@@ -606,20 +498,20 @@ do
     e.LFGWhoListFrame = panel
     local refresh = A.refresh
     A.refresh = function(...)
-        if refused > 0 then A.refresh = refresh; error("simulated handling failure") end
+        if W.refused > 0 then A.refresh = refresh; error("simulated handling failure") end
         return refresh(...)
     end
-    refuseSend = true
+    W.refuseSend = true
     local sent = typed("blacklist", "Rhea Muted")
-    refuseSend = false
+    W.refuseSend = false
     A.refresh = refresh
-    assert(refused == 1 and sent == 0 and #errs == 1 and errs[1]:find("simulated handling failure", 1, true),
+    assert(W.refused == 1 and sent == 0 and #errs == 1 and errs[1]:find("simulated handling failure", 1, true),
         "the refused search fails while handled, and the failure is reported once")
     assert(panel.events.WHO_LIST_UPDATE == true, "the Who panel is listening again")
-    assert(not filter and record("Rhea Muted"), "no chat filter is left behind")
+    assert(not W.filter and record("Rhea Muted"), "no chat filter is left behind")
     tick()
     sent = typed("blacklist", "Rhea Next")
-    assert(sent == 1 and filter and panel.events.WHO_LIST_UPDATE == nil, "the next Save asks Who (muting the panel again)")
+    assert(sent == 1 and W.filter and panel.events.WHO_LIST_UPDATE == nil, "the next Save asks Who (muting the panel again)")
     settleEmpty()
     assert(panel.events.WHO_LIST_UPDATE == true, "and gives the panel back")
     e.LFGWhoListFrame = nil
@@ -629,7 +521,7 @@ end
 -- A save made by code never sends Who or runs a check: sync, imports and moves have no click to carry it.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     local sent = counted(function()
         assert(A.save(nil, "friend", "Yara Coded", "", nil))
         assert(A.save(nil, "blacklist", "Zed Coded", "", nil, {"other"}))
@@ -637,14 +529,14 @@ do
         assert(A.save(friend, "blacklist", "Abel Coded", "", nil, {"other"}, true))
         assert(A.move(item("Abel Coded")))
     end)
-    assert(sent == 0 and not filter, "a save or move from code sends no Who")
+    assert(sent == 0 and not W.filter, "a save or move from code sends no Who")
     assert(A.targetCheck.attempts[record("Yara Coded").id] == nil, "and runs no check")
 end
 
 -- The check after a save never fails silently: a throw reaches the error handler and the save still completes.
 do
     cases = cases + 1
-    tick(); target = nil
+    tick(); W.target = nil
     local errs = captureErrors()
     local check = A.checkFriend
     A.checkFriend = function() error("simulated check failure") end
