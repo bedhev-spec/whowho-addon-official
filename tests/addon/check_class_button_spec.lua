@@ -302,6 +302,33 @@ do
     settleEmpty()
 end
 
+-- A renamed Friend met under the new name gives that Guild row its class (the newest encounter's GUID, as the banner would
+-- read it): the button goes and the stale request is refused. The classless row beside it still asks Who.
+do
+    tick(); tick(); W.target = nil
+    assert(A.save(nil, "friend", "Olga Oldname", ""))
+    assert(A.observe(item("Olga Oldname"), "G-Olga", "Target", 100, "MAGE", nil, function() return true end))
+    listed("Nina Newname", "Zane Zeroclass")
+    pickGuild("Nina Newname")
+    check(button() and not guildRow("Nina Newname").record.class, "rename: setup, nothing links the new name to the Friend yet")
+    local seenId = assert(ledger.start({id=1, guild=true, name="Nina Newname", guid="G-Olga"}, 3, 5000))
+    ledger.observe(seenId, true, false, 0, "Durotar", nil, false, false, nil, nil)
+    ledger.stop(seenId, 0)
+    pickGuild("Nina Newname")
+    check(S.selected.class == "MAGE" and not S.checkStatus:IsShown(), "rename: the row has the Friend's class and no button")
+    local stale = {membership="guildBlacklist", id=S.selected.id, scope=S.selected.scope, fullName="Nina Newname"}
+    local told
+    local sent = W.counted(function()
+        local returned = A.whoLookup.requestGuild(stale, function(_, message) told = message end)
+        told = told or returned
+    end)
+    check(sent == 0 and not W.filter and told == "The Blacklist entry or local match changed. Try again.",
+        "rename: a stale request is refused with a message, nothing is sent: " .. tostring(told))
+    pickGuild("Zane Zeroclass")
+    check(button() and press() == 1 and W.filter, "rename: the follow-up asks Who for the classless row")
+    settleEmpty()
+end
+
 -- A Personal or Friend record that gains or loses a class repaints the open Guild page: the row colour and the button
 -- follow. Each case goes through the real emitter, never a hand-sent signal.
 do

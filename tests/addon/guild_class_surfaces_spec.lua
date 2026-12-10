@@ -113,6 +113,30 @@ do
     check(c.ledger.knownFor(row).class.value=="PRIEST","the cache of its own GUID outranks the shared class")
 end
 
+-- A Personal-linked row seen under a name the saved player no longer has: the name-only classes of whoever holds that name now
+-- are not the player's; the saved name's are.
+do
+    local E=dofile(root.."/tests/addon/encounter_support.lua")(root)
+    local c=E.world({"Pat Linked"},{})
+    local key=c.p.GuildBlacklistName.Key
+    local shared={}
+    c.p.GuildBlacklist.bannerLookup=function()
+        return function(name)
+            if shared[key(name)] then return "guild:1:"..key(name),"Griefing",{},shared[key(name)] end
+        end
+    end
+    local person=c.people[1]
+    local id=assert(c.ledger.start({id=person.id,name="Old Alias",guid=person.guid},3,c.now-100))
+    c.ledger.observe(id,true,false,0,"Durotar",nil,false,false,nil,nil)
+    c.ledger.stop(id,0)
+    local row=assert(c.ledger.groups(3,c.now)[1]).row
+    check(row.name=="Old Alias" and row.playerId<1e9 and c.ledger.knownFor(row)==nil,"setup: a linked row under an old name, no class")
+    shared[key("Old Alias")]="WARLOCK"
+    check(c.ledger.knownFor(row)==nil,"the shared class of whoever holds the old name is not the player's")
+    shared[key("Pat Linked")]="MAGE"
+    check(c.ledger.knownFor(row).class.value=="MAGE","the shared class of the saved name is")
+end
+
 -- Group pane: a member with no recorded class.
 do
     local c=W.world()

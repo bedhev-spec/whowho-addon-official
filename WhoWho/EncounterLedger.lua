@@ -279,28 +279,54 @@ end
 function E.classRevision() return classRevision end
 
 
--- Cached class, the GUID that proved it (nil for a Who row) and whether it came from Who, for a two-part name.
+-- Cached class, the GUID that proved it (nil for a Who row), whether it came from Who and when it was read, for a two-part name.
 function E.guildClass(region,name)
     local key=db and type(db.guildClasses)=="table" and classKey(region,name)
     local entry=key and db.guildClasses[key]
-    if entry and validClass(entry.class) then return entry.class,entry.guid,entry.who==true end
+    if entry and validClass(entry.class) then return entry.class,entry.guid,entry.who==true,entry.at end
 end
 
--- One class for a guild player, for the Guild row and the alert banner alike: the personal entry's lastKnown, else
--- the class a unit read cached (every live read lands there first), else the one the guild shared (shared), else a
--- Who class (the cache's, then the personal note): name only, so it ranks below the shared class. guid is the GUID
--- read now, when there is one. The personal entry is the saved player found by GUID first (a renamed Friend or
--- Blacklist entry counts), else by name; a cache entry, or a personal entry under that name, with another GUID is
--- another player and gives nothing.
+-- Newest GUID seen under each folded name, from stored and active rows. Rebuilt only after the ledger changed, so a
+-- Guild page paint scans the rows once, not once per row.
+local holders
+local function holderIndex()
+    if holders and holders.db==db and holders.revision==revision then return holders.map end
+    local map={}
+    local function note(row)
+        local key=classKey(row.region,row.name)
+        local old=key and map[key]
+        if key and (not old or row.startedAt>old.at) then map[key]={guid=row.guid,at=row.startedAt} end
+    end
+    for _,rows in pairs(db.regions) do
+        for _,row in ipairs(rows) do note(row) end
+    end
+    for _,row in pairs(active) do note(row) end
+    holders={db=db,revision=revision,map=map}
+    return map
+end
+
+-- One class for a guild player: the personal entry's lastKnown, else the class a unit read cached, else the one the
+-- guild shared (shared), else a Who class (the cache's, then the personal note); shared and Who are name-only and
+-- stay whatever the GUID. The personal entry is the saved player found by GUID first (a renamed Friend or Blacklist
+-- entry counts), else by name; a cache entry, or a personal entry under that name, of another GUID is another player.
+-- guid is the one read now (banner) or saved (Personal, Encounters). Without one the name's best known GUID stands in:
+-- the newer of the cache's and the newest encounter's, so a Guild row decides as the banner would for that player;
+-- with none known, by name.
 function E.guildRowClass(region,name,shared,guid)
     shared=validClass(shared) and shared or nil
-    if not classKey(region,name) then return shared end
-    local cached,cachedGuid,viaWho=E.guildClass(region,name)
+    local key=classKey(region,name)
+    if not key then return shared end
+    local cached,cachedGuid,viaWho,cachedAt=E.guildClass(region,name)
+    if not guid then
+        local seen=db and holderIndex()[key]
+        guid=cachedGuid
+        if seen and (not cachedGuid or seen.at>cachedAt) then guid=seen.guid end
+    end
     if guid and cachedGuid and guid~=cachedGuid then cached=nil end
     local whoCached
     if viaWho then cached,whoCached=nil,cached end
     local store=A.store
-    local found=P.SavedStanding.of(store,region,name,guid or cachedGuid).record
+    local found=P.SavedStanding.of(store,region,name,guid).record
     local known=found and found.lastKnown and found.lastKnown.class
     local who=found and found.whoSeen
     return known and validClass(known.value) and known.value or cached or shared or whoCached
@@ -674,7 +700,9 @@ function E.knownFor(row,shared)
     local class=known and known.class or classOf(row) and {value=row.class} or who and {value=who}
     local linked=saved or type(row.playerId)=="number" and row.playerId>=guildBase
     if linked and not (known and known.class) and not classOf(row) then
-        local found=E.guildRowClass(row.region,row.name,(shared or E.sharedClassFinder(row.region))(row.name),row.guid)
+        -- A saved player's row asks by the saved name: the name it was seen under may be held by someone else now.
+        local name=saved and saved.fullName or row.name
+        local found=E.guildRowClass(row.region,name,(shared or E.sharedClassFinder(row.region))(name),row.guid)
         if found then class={value=found} end
     end
     local faction=known and known.faction or factionOf(row) and {value=row.faction}
