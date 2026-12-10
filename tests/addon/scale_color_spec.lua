@@ -46,7 +46,7 @@ do
     local p=boot({},1360,832)
     local _,high=p.ScaleLimits()
     local function setTo(value) p.SetScale(value); return p.db.scale end
-    check(setTo(3)==high,"a scale above the limit is clamped to it")
+    check(setTo(3)==1.5 and near(p.EffectiveScale(),high),"a scale above the slider range is stored at its maximum; the window shows the viewport limit")
     check(setTo(0.2)==0.5,"a scale below the limit is clamped to it")
     check(setTo(-1)==0.5,"a negative scale is clamped to the low limit")
     check(setTo(0.75)==0.75,"a scale in range is stored as is")
@@ -60,10 +60,13 @@ do
     for _,case in ipairs({{nil,1},{nan,1},{inf,1},{-inf,1},{"2",1},{true,1},{{},1},{3,high},{0.1,0.5},{0.8,0.8}}) do
         check(p.ClampScale(case[1])==case[2],"ClampScale("..tostring(case[1])..") is "..tostring(case[2]))
     end
-    check(boot({scale=3},1360,832).db.scale==high,"a saved scale above the limit boots clamped")
+    check(boot({scale=3},1360,832).db.scale==1.5,"a saved scale above the slider range boots at its maximum")
     check(boot({scale=0.8},1360,832).db.scale==0.8,"a saved scale in range boots unchanged")
     check(boot({scale="big"},1360,832).db.scale==1,"a saved non-number scale boots as 1")
-    check(near(boot({scale=2},484,800).db.scale,(484-24)/472),"a saved scale is clamped to the current viewport")
+    do
+        local q=boot({scale=2},484,800)
+        check(q.db.scale==1.5 and near(q.EffectiveScale(),(484-24)/472),"a saved scale keeps its choice; the viewport clamps only what is shown")
+    end
 end
 
 -- Apply: without a window only the saved value changes; with one the window follows and re-lays out when needed.
@@ -110,7 +113,7 @@ do
     layouts=0; syncs={}
     p.SetScale(10)
     local _,high=p.ScaleLimits()
-    check(p.db.scale==high and syncs[1]==high and window.scale==high,"the clamped value is what the window and slider receive")
+    check(p.db.scale==1.5 and syncs[1]==high and window.scale==high,"the choice is stored; the viewport-clamped value is what the window and slider receive")
     layouts=0
     p.SetScale(10)
     check(layouts==0,"a repeated out-of-range request settles on the clamped value")

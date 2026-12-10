@@ -32,7 +32,7 @@ Vous pouvez aussi cibler un joueur et cliquer sur **Ajouter** dans la liste noir
 
 ## Personnalisation
 
-Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée, et le Ctrl-clic ouvre toujours sa rencontre. Désactivez **Afficher ami et liste noire dans les tooltips** dans **Alertes** pour laisser les tooltips des joueurs inchangés, ou **Surligner les amis et les joueurs de la liste noire dans la recherche de groupe** pour laisser la recherche de groupe inchangée. **Paramètres → Nouveautés** liste les changements de chaque version.
+Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée, et le Ctrl-clic ouvre toujours sa rencontre. Désactivez **Afficher ami et liste noire dans les tooltips** dans **Alertes** pour laisser les tooltips des joueurs inchangés, ou **Surligner les amis et les joueurs de la liste noire dans la recherche de groupe** dans **Rencontres** pour laisser la recherche de groupe inchangée. **Paramètres → Nouveautés** liste les changements de chaque version.
 
 ## Succès
 
@@ -56,7 +56,7 @@ Les captures montrent l’interface en anglais, avec des noms fictifs.
 
 ![Historique des rencontres avec les heures, les zones, les compteurs et les factions, et les trois dernières rencontres d’un joueur](.github/readme/encounters.png)
 
-Passez sur **Groupe JcE** pour voir les joueurs avec qui vous groupez. Par défaut, WhoWho enregistre un joueur après 5 minutes dans votre groupe, ce qui évite de garder une trace d’un changement de couche ou d’un groupe formé pour un seul monstre. Dans **Paramètres → Général → Groupes**, **Enregistrer un joueur après** permet de choisir 2, 5 ou 10 minutes. Passez sur **Groupe JcJ** pour voir votre équipe en champ de bataille et en arène : un groupe par partie, enregistré après la même durée et conservé 30 jours dans sa propre liste.
+Passez sur **Groupe JcE** pour voir les joueurs avec qui vous groupez. Par défaut, WhoWho enregistre un joueur après 5 minutes dans votre groupe, ce qui évite de garder une trace d’un changement de couche ou d’un groupe formé pour un seul monstre. Dans **Paramètres → Rencontres → Groupes**, **Enregistrer un joueur après** permet de choisir 2, 5 ou 10 minutes. Passez sur **Groupe JcJ** pour voir votre équipe en champ de bataille et en arène : un groupe par partie, enregistré après la même durée et conservé 30 jours dans sa propre liste.
 
 ### Succès
 

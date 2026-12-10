@@ -280,7 +280,8 @@ for _,child in ipairs(S.encounters.children) do
 end
 assert(count==3)
 S.nav.settings:Click()
-assert(S.settingsTabs.alerts.label:GetText()=="Alertes" and S.settingsTabs.general.label:GetText()=="Général")
+assert(S.settingsTabs.alerts.label:GetText()=="Alertes" and S.settingsTabs.general.label:GetText()=="Général"
+    and S.settingsTabs.encounters.label:GetText()=="Rencontres")
 assert(S.testSoundButton.label:GetText()=="Tester" and S.liveSoundToggle.box and not S.liveSoundToggle.state)
 local function verifySoundControls()
     local _,sliderX,sliderY=S.volumeSlider:GetPoint()

@@ -19,7 +19,7 @@ function P.CreateSettings(window,S)
     local pane=CreateFrame("Frame",nil,window)
     P.Paint(pane,C.panel)
     local selected="alerts"
-    local tabs={{"alerts","Alerts"},{"friends","Friends"},{"general","General"},{"changelog","Change log"}}
+    local tabs={{"alerts","Alerts"},{"friends","Friends"},{"encounters","Encounters"},{"general","General"},{"changelog","Change log"}}
     local pages={}
     S.settingsTabs={}
     local function label(text,role,color,parent) return K.label(text,role,color,parent or pane) end
@@ -58,7 +58,9 @@ function P.CreateSettings(window,S)
         local page=CreateFrame("Frame",nil,pane)
         page:SetAllPoints(pane)
         pages[key]=page
-        S.settingsTabs[key]=P.TextTab(pane,L(caption),40,function() pane:SelectTab(key) end)
+        local button=P.TextTab(pane,L(caption),40,function() pane:SelectTab(key) end)
+        button.fullWidth=button:GetWidth()
+        S.settingsTabs[key]=button
     end
     -- Also the public way to open a tab (the update banner opens "changelog").
     function pane:SelectTab(key)
@@ -111,16 +113,6 @@ function P.CreateSettings(window,S)
         ui.tooltipRow=toggleRow(content,"Show Friend and Blacklist on tooltips","A player's tooltip shows Friend or Blacklisted, with the Blacklist reasons.",
             "Membership labels are unavailable.",tooltip.enabled,tooltip.setEnabled,tooltip.available())
         S.tooltipMembership=ui.tooltipRow.control
-        ui.lfgTitle=band("Group browser",content)
-        ui.lfgRow=toggleRow(content,"Highlight Friends and blacklisted players in the group browser",nil,nil,
-            function() return P.db.lfgHighlight~=false end,
-            function(value)
-            P.db.lfgHighlight=value
-            local refresh=P.LfgHighlight and P.LfgHighlight.refresh
-            if refresh then local ok,err=pcall(refresh); if not ok then P.Signals.report(err) end end
-            return true
-        end,true)
-        S.lfgHighlight=ui.lfgRow.control
         local sound=A.alertSound
         local soundAvailable=sound.available()
         ui.audioRow=toggleRow(content,soundAvailable and "Play sound with alerts" or "Alert sound is unavailable.",
@@ -173,6 +165,7 @@ function P.CreateSettings(window,S)
         S.scaleSlider:SetMinMaxValues(P.ScaleLimits()); S.scaleSlider:SetValueStep(.05); S.scaleSlider:SetObeyStepOnDrag(true)
         local control=S.scaleSlider
         local dragging,released,syncing,cancelled=false,false,false,false
+        local synced -- the slider's own value after the last sync: a release there is not a user change
         local function display(value)
             S.scaleLabel:SetText(string.format("%d%%",math.floor(value*100+.5)))
         end
@@ -181,16 +174,18 @@ function P.CreateSettings(window,S)
             syncing=true
             control:SetMinMaxValues(P.ScaleLimits())
             if control:GetValue()~=value then control:SetValue(value) end
+            synced=control:GetValue()
             syncing=false
             display(value)
         end
         function pane:CancelScale()
-            if dragging then cancelled=true; self:SyncScale(P.db.scale) end
+            if dragging then cancelled=true; self:SyncScale(P.EffectiveScale()) end
         end
         local function finishGesture()
             if dragging then
                 dragging=false; released=false; control:SetScript("OnUpdate",nil)
-                P.SetScale(control:GetValue())
+                local value=control:GetValue()
+                if value~=synced then P.SetScale(value) end
             end
         end
         local function afterPointerEvents()
@@ -202,7 +197,7 @@ function P.CreateSettings(window,S)
             cancelled=false
             if not dragging then dragging=true; control:SetScript("OnUpdate",afterPointerEvents) end
         end
-        pane:SyncScale(P.db.scale)
+        pane:SyncScale(P.EffectiveScale())
         control:SetScript("OnMouseDown",function(_,button)
             if button=="LeftButton" then
                 if released then finishGesture() end
@@ -214,7 +209,7 @@ function P.CreateSettings(window,S)
         end)
         control:SetScript("OnValueChanged",function(self,value)
             if syncing then return end
-            if cancelled and not self:IsVisible() then pane:SyncScale(P.db.scale); return end
+            if cancelled and not self:IsVisible() then pane:SyncScale(P.EffectiveScale()); return end
             -- A native track click may change the value before OnMouseDown.
             if IsMouseButtonDown("LeftButton") and (self:IsMouseOver() or self:IsDraggingThumb()) then beginGesture() end
             if dragging then display(value) else P.SetScale(value) end
@@ -261,14 +256,6 @@ function P.CreateSettings(window,S)
             guildBlacklistRow.control:SetShown(not noGuild)
             if self:GetWidth()>0 then self:Arrange(self:GetWidth()) end
         end
-        ui.groupsTitle=band("Groups",general)
-        local choices={{120,"2 min"},{300,"5 min"},{600,"10 min"}}
-        ui.dwellRow=K.choiceRow(general,"Record a player after",
-            "They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster. The same stay applies to your team in battlegrounds and arenas.",
-            -- A recorder that failed to load must not stop the window: the click then saves nothing.
-            choices,function() return P.SavedSettings.groupDwell(P.db.groupDwell) end,
-            function(value) return A.groupRecorder~=nil and A.groupRecorder.setDwell(value) end)
-        S.groupDwell=ui.dwellRow.switch
         ui.muteTitle=band("Mute chat",general)
         local mute=A.chatMute
         local muteDescription=mute.baselineComplete()
@@ -306,6 +293,31 @@ function P.CreateSettings(window,S)
         return ui
     end
 
+    local function buildEncounters()
+        local A=P.manual
+        local page=pages.encounters
+        local ui={}
+        ui.lfgTitle=band("Group browser",page)
+        ui.lfgRow=toggleRow(page,"Highlight Friends and blacklisted players in the group browser",nil,nil,
+            function() return P.db.lfgHighlight~=false end,
+            function(value)
+            P.db.lfgHighlight=value
+            local refresh=P.LfgHighlight and P.LfgHighlight.refresh
+            if refresh then local ok,err=pcall(refresh); if not ok then P.Signals.report(err) end end
+            return true
+        end,true)
+        S.lfgHighlight=ui.lfgRow.control
+        ui.groupsTitle=band("Groups",page)
+        local choices={{120,"2 min"},{300,"5 min"},{600,"10 min"}}
+        ui.dwellRow=K.choiceRow(page,"Record a player after",
+            "They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster. The same stay applies to your team in battlegrounds and arenas.",
+            -- A recorder that failed to load must not stop the window: the click then saves nothing.
+            choices,function() return P.SavedSettings.groupDwell(P.db.groupDwell) end,
+            function(value) return A.groupRecorder~=nil and A.groupRecorder.setDwell(value) end)
+        S.groupDwell=ui.dwellRow.switch
+        return ui
+    end
+
     -- Read-only note box: every release, newest first.
     local function buildChangelog()
         local page=pages.changelog
@@ -337,7 +349,7 @@ function P.CreateSettings(window,S)
         return ui
     end
 
-    local alertsUi,friendsUi,generalUi,changelogUi=buildAlerts(),buildFriends(),buildGeneral(),buildChangelog()
+    local alertsUi,friendsUi,encountersUi,generalUi,changelogUi=buildAlerts(),buildFriends(),buildEncounters(),buildGeneral(),buildChangelog()
 
     -- Right-hand pane, as wide as the roster detail pane; none in compact.
     local side=sidePane(pane)
@@ -348,6 +360,7 @@ function P.CreateSettings(window,S)
         B.createPreview(sideAlerts,"Rexxar","Harassment / toxicity",2,"HUNTER")}
     local sideGeneral=side:Section("general","WhoWho",L("Version %s",P.version),{"Friends","Blacklist","Guild Blacklist"})
     local pageCounts={"friend","blacklist","guildBlacklist"}
+    local sideEncounters=side:Section("encounters","Encounters",L("Kept for 30 days"),{"PvE groups","Players","PvP groups"})
     pane.side=side
 
     -- Recounts the shown tab; the Friends and Blacklist totals are the page headers' own.
@@ -362,6 +375,9 @@ function P.CreateSettings(window,S)
                 end
             end
             for i,caption in ipairs(P.RosterModel.presenceChoices) do sideFriends.rows[i].value:SetText(tostring(totals[caption] or 0)) end
+        elseif selected=="encounters" then
+            local counts=K.groupCounts()
+            for i,row in ipairs(sideEncounters.rows) do row.value:SetText(tostring(counts[i] or "—")) end
         elseif selected=="general" then
             for i,section in ipairs(pageCounts) do sideGeneral.rows[i].value:SetText(tostring(S.PageCount(section) or "—")) end
         end
@@ -390,9 +406,7 @@ function P.CreateSettings(window,S)
     local function arrangeAlerts(ui,x,content,right,width,groupY,rowY,viewHeight,inPane)
         local alertStart=groupY-contentTop
         placeBand(ui.tooltipTitle,x,alertStart,content)
-        local lfgY=arrangeToggle(x,content,ui.tooltipRow,rowY-contentTop)+24
-        placeBand(ui.lfgTitle,x,lfgY,content)
-        local bannerY=arrangeToggle(x,content,ui.lfgRow,lfgY+30)+24
+        local bannerY=arrangeToggle(x,content,ui.tooltipRow,rowY-contentTop)+24
         placeBand(ui.bannerTitle,x,bannerY,content)
         local bannerButtonX=right-S.testBannerButton:GetWidth()
         local helpY=bannerY+P.SectionBandHeight+10
@@ -443,6 +457,13 @@ function P.CreateSettings(window,S)
         for _,row in ipairs(ui.rows) do y=arrangeToggle(x,content,row,y)+4 end
     end
 
+    local function arrangeEncounters(ui,x,content,groupY,rowY)
+        placeBand(ui.lfgTitle,x,groupY,content)
+        local groupsY=arrangeToggle(x,content,ui.lfgRow,rowY)+24
+        placeBand(ui.groupsTitle,x,groupsY,content)
+        arrangeToggle(x,content,ui.dwellRow,groupsY+30,content<450 and compactGeneralRow or generalRow)
+    end
+
     local function arrangeGeneral(ui,x,content,right,width,groupY,viewHeight,inPane)
         local windowY=groupY-contentTop
         local layout=generalRow
@@ -475,9 +496,7 @@ function P.CreateSettings(window,S)
             guildBottom=arrangeToggle(x,content,ui.guildBlacklistRow,guildY,compactGeneralRow)
         end
         guildBottom=arrangeToggle(x,content,ui.saveRow,guildBottom+layout.rowGap,layout)
-        local groupsY=guildBottom+layout.sectionGap
-        placeBand(ui.groupsTitle,x,groupsY,content)
-        local muteY=arrangeToggle(x,content,ui.dwellRow,groupsY+layout.titleGap,layout)+layout.sectionGap
+        local muteY=guildBottom+layout.sectionGap
         placeBand(ui.muteTitle,x,muteY,content)
         local y=muteY+layout.titleGap
         for _,row in ipairs(ui.muteRows) do y=arrangeToggle(x,content,row,y,layout)+layout.rowGap end
@@ -534,11 +553,16 @@ function P.CreateSettings(window,S)
         local right=x+content
         syncSide()
         position(title,x,15)
+        -- Five tabs can be wider than the compact column: every tab gives up the same padding, down to the strip's fit.
+        local tabGap,strip=6,-6
+        for _,tab in ipairs(tabs) do strip=strip+S.settingsTabs[tab[1]].fullWidth+tabGap end
+        local trim=math.max(0,math.ceil((strip-(column-2*x))/#tabs))
         local tabX=x
         for _,tab in ipairs(tabs) do
             local button=S.settingsTabs[tab[1]]
+            button:SetWidth(button.fullWidth-trim)
             position(button,tabX,71)
-            tabX=tabX+button:GetWidth()+6
+            tabX=tabX+button:GetWidth()+tabGap
         end
         position(tabRule,x,110)
 
@@ -547,6 +571,7 @@ function P.CreateSettings(window,S)
         local inPane=paneWidth>0
         arrangeAlerts(alertsUi,x,content,right,column,groupY,rowY,viewHeight,inPane)
         arrangeFriends(friendsUi,x,content,groupY,rowY)
+        arrangeEncounters(encountersUi,x,content,groupY,rowY)
         arrangeGeneral(generalUi,x,content,right,column,groupY,viewHeight,inPane)
         arrangeChangelog(changelogUi,x,math.max(1,width-2*x),groupY,math.max(1,self:GetHeight()-groupY-x))
         if not inPane then return end

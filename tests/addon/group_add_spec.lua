@@ -138,7 +138,7 @@ do
     check(c.slot("Rosalind Pike").chip:IsShown() and c.slot("Rosalind Pike").chip.caption:GetText()=="Friend","and the row shows the chip")
 end
 
--- A Friend saved under another name holds this GUID: the book reports a conflict, so no Add is offered anywhere.
+-- A Friend saved under another name holds this GUID: the player is that Friend (the GUID decides), so the chip shows and no Add is offered anywhere.
 do
     local c=W.world()
     W.seed(c)
@@ -149,20 +149,21 @@ do
     c.show(1280)
     local S=c.p.Shell
     local slot=c.slot(M)
-    check(not slot.addFriend:IsShown() and not slot.addList:IsShown() and not slot.chip:IsShown(),
-        "the row offers no Add button and shows no chip")
+    check(not slot.addFriend:IsShown() and not slot.addList:IsShown() and slot.chip:IsShown() and slot.chip.caption:GetText()=="Friend",
+        "the row offers no Add button and shows the Friend chip")
     c.press(slot)
     local detail=c.detail()
     check(not W.find(detail,function(f) return f.kind=="Button" and f:IsVisible() and f.label
         and (f.label:GetText()=="Add friend" or f.label:GetText()=="Add to Blacklist") end),
         "the detail offers no Add button either")
+    check(c.has(c.facts(),"Friend"),"and shows the Friend chip")
     -- A stale press on a button drawn before the conflict opens nothing.
     local stale=c.slot("Brakk Ironjaw")
     S.RefreshGroups=function() end
     c.s:fire(stale.addFriend,"OnMouseDown","LeftButton")
     c.s:add("Brakk Renamed",W.guid(2),nil,"blacklist")
     stale.addFriend:Click()
-    check(not S.editor.IsShown() and S.section=="encounters","a stale press on a conflicting player opens no editor")
+    check(not S.editor.IsShown() and S.section=="encounters","a stale press on a player saved under another name opens no editor")
     check(store.find(3,"Brakk Ironjaw")==nil,"and saves nothing")
 end
 

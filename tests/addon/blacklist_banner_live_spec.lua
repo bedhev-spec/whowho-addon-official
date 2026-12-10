@@ -911,7 +911,8 @@ do
     -- A persistent throw must not repeat every frame: updates wait one poll, then double it per failure in a row; the first event still scans at once.
     -- Over 10 s the waits .25, .5, 1, 2 and 4 give 5 errors and 6 scans (a fixed poll gave 26-37); blacklist_scan_backoff covers an hour.
     local sites={
-        {"ledger.revision",function(_,A) return A.encounterLedger,"revision" end},
+        -- A fault at the start of the scan (the last-seen check reads the ledger revision at its end now).
+        {"bannerLookup",function(p) return p.GuildBlacklist,"bannerLookup" end},
         {"saveBlacklistObservations",function(_,A) return A,"saveBlacklistObservations" end},
         -- The failed scan left a rescan request behind, which an update would otherwise act on every frame.
         {"saveBlacklistObservations with a rescan pending",function(_,A) return A,"saveBlacklistObservations" end,true},
@@ -955,11 +956,11 @@ do
             site[1].." failure leaves a later scan alerting once the throw stops")
     end
     -- The first wait covers update scans only: an event right after one failure scans at once.
-    local _,s,e,A=fresh()
+    local p,s,e=fresh()
     e.C_Sound={PlaySoundWithOptions=function() end}
     local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
-    local real,armed=A.encounterLedger.revision,true
-    A.encounterLedger.revision=function(...)
+    local real,armed=p.GuildBlacklist.bannerLookup,true
+    p.GuildBlacklist.bannerLookup=function(...)
         if armed then error("scan throw",0) end
         return real(...)
     end
@@ -972,7 +973,7 @@ end
 
 -- The banner expiry is a one-shot trigger: one inside the wait after a failed scan must still show the queued player.
 do
-    local _,s,e,A=fresh()
+    local p,s,e=fresh()
     local sounds=0
     e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
     local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
@@ -980,8 +981,8 @@ do
     local live=e.WhowhoBlacklistLiveBanner
     s:set("mouseover",beta.fullName,beta.guid,true)
     s:set("mouseover",nil,nil,true)
-    local real,armed=A.encounterLedger.revision,false
-    A.encounterLedger.revision=function(...)
+    local real,armed=p.GuildBlacklist.bannerLookup,false
+    p.GuildBlacklist.bannerLookup=function(...)
         if armed then error("scan throw",0) end
         return real(...)
     end

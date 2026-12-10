@@ -28,6 +28,9 @@ local busy,waiting,away,generation,timer=false,false,true,0,nil
 local grace,graceStarted,early,booting=false,false,{},false
 -- The update banner: pendingUpdate is the version waiting (held by the grace like catch-up); updating is the one on screen.
 local pendingUpdate,updating
+-- changelogSeen as it was before the update banner of that version marked it; put back when its click could not show the change log.
+local seenBefore
+local report=P.Signals.reporter()
 -- fallbackSeconds: wait for LOADING_SCREEN_DISABLED after an entry before assuming the screen is gone; armed: that wait runs; lsd: the event registered.
 local fallbackSeconds,armed,lsd=10,false,false
 local pump,resume
@@ -207,19 +210,27 @@ end
 -- Left release over the banner: end it first (a banner shown while the window opens is never hidden unseen), then open the window (allowed in combat, like the minimap button) on the Achievements page when it exists, or Settings > Change log for the update banner.
 function AB.click()
     if not shown or P.manual.nativeRead.read(frame.IsMouseOver,frame)~=true then return end
-    local update=updating
+    local update,before=updating,seenBefore
     cancel()
     finish()
     local S=P.Shell
-    if not (S and S.Open and pcall(S.Open)) then return end
+    -- Each failure is reported once; a failed or refused update click leaves the version unread, so the banner returns next login.
+    local function try(fn,...)
+        local ok,err=pcall(fn,...)
+        if not ok then report(err) end
+        return ok
+    end
+    local function unread() if update and before then P.db.changelogSeen=before.value end end
+    if not (S and S.Open and try(S.Open)) then unread(); return end
     if update then
-        if S.SetSection and S.settings then
-            pcall(S.SetSection,"settings")
+        local opened=false
+        if S.SetSection and S.settings and try(S.SetSection,"settings") then
             -- A refused switch (editor or copy dialog open) must not move the hidden tab.
-            if S.section=="settings" then pcall(S.settings.SelectTab,S.settings,"changelog") end
+            opened=S.section=="settings" and try(S.settings.SelectTab,S.settings,"changelog")
         end
+        if not opened then unread() end
     elseif S.RefreshAchievements and S.SetSection then
-        pcall(S.SetSection,"achievements")
+        try(S.SetSection,"achievements")
     end
 end
 
@@ -237,6 +248,8 @@ local function displayUpdate()
     if not ensureFrame() or not schedule(holdSeconds,finish) then return false end
     local version=pendingUpdate
     pendingUpdate,updating=nil,version
+    -- A banner pulled back and shown again keeps the first value.
+    if not seenBefore or seenBefore.version~=version then seenBefore={version=version,value=P.db.changelogSeen} end
     busy=true
     shown={}
     paintUpdate(version)

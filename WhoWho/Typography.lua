@@ -17,6 +17,7 @@ local typeRoles={
 -- Gelasio covers U+0020..U+017F and the punctuation block U+2000..U+203F (dashes, quotes, ellipsis);
 -- any other scalar (Cyrillic, Greek...) or invalid UTF-8 needs Noto. Returns nil when the text cannot be scanned.
 local function gelasioCovers(text)
+    -- Silent on purpose: unscannable text just takes the other font (nil).
     local ok,rest=pcall(function()
         return text:gsub("[%z\1-\127]",""):gsub("[\194-\197][\128-\191]",""):gsub("\226\128[\128-\191]","")
     end)
@@ -27,6 +28,7 @@ local function brandFile(covers)
 end
 -- Sets the font and redraws; true when the client accepted it.
 local function applyFont(label,file,size)
+    -- Silent on purpose (also the redraw below): runs on every SetText, and the caller falls back to the next font.
     local ok,result=pcall(label.SetFont,label,file,size,"")
     if not ok or result==false then return false end
     -- The client skips SetText when the text is unchanged: clear first so a font change redraws.
