@@ -38,7 +38,7 @@ local function savedSighting(store,region,name,guid,guildLookup)
         local reasons=A.reasonText(record.reasonIds," · ")
         local seen=type(record.lastKnown)=="table" and type(record.lastKnown.class)=="table" and record.lastKnown.class.value
         local class,hint=seen,nil
-        -- A name-only class (cache, shared, Who; roster item blacklistWhoClass) is only a hint: the banner shows it after the live read.
+        -- A stored class (cache, shared, Who; roster item blacklistWhoClass) is only a hint, shown after the live read, which is newer.
         if not class then
             for _,item in ipairs(A.records) do
                 if item.id==record.id then class,hint=item.blacklistSavedClass,item.blacklistWhoClass break end

@@ -263,8 +263,8 @@ do
     check(A.store.get(rec.id).fullName=="veyra ashfall","the saved spelling is untouched")
 end
 
--- A Personal entry with no saved class: the live read comes before a name-only class (the guild's shared one); unread, that one shows.
-for _,case in ipairs({{"read","MAGE"},{"unreadable","WARRIOR"}}) do
+-- A Personal entry with no saved class: the live read comes before a stored class (guild shared or cached); unread, that one shows.
+for _,case in ipairs({{"read","MAGE","shared"},{"unreadable","WARRIOR","shared"},{"read","MAGE","cached"},{"unreadable","WARRIOR","cached"}}) do
     local p,s,e,A=fresh()
     e.UnitClass=function() if case[1]=="read" then return "Mage","MAGE" end end
     e.UnitFactionGroup=function() return "Horde" end
@@ -272,7 +272,7 @@ for _,case in ipairs({{"read","MAGE"},{"unreadable","WARRIOR"}}) do
     local key=p.GuildBlacklistName.Key
     p.GuildBlacklist.bannerLookup=function()
         return function(name)
-            if key(name)==key("Dual Person") then return "guild:1:dual","Griefing",{"other"},"WARRIOR" end
+            if key(name)==key("Dual Person") then return "guild:1:dual","Griefing",{"other"},case[3]=="shared" and "WARRIOR" or nil end
         end
     end
     local classes,show={},p.BlacklistBanner.showLive
@@ -281,13 +281,14 @@ for _,case in ipairs({{"read","MAGE"},{"unreadable","WARRIOR"}}) do
         return show(name,reasons,encounter,class)
     end
     local rec=s:add("Dual Person","gd")
+    if case[3]=="cached" then assert(A.encounterLedger.cacheGuildClass(3,"Dual Person","WARRIOR","gd",A.encounterLedger.now())) end
     A.refresh()
     s:set("target","Dual Person","gd",true)
     s:tick(1)
-    check(#classes==1 and classes[1]==case[2],"the first Personal banner shows "..case[2].." when the live class is "..case[1])
+    check(#classes==1 and classes[1]==case[2],"the first Personal banner shows "..case[2].." when the live class is "..case[1].." (hint "..case[3]..")")
     local known=A.store.get(rec.id).lastKnown
     check((known and known.class and known.class.value)==(case[1]=="read" and "MAGE" or nil),
-        "only a live read is saved as the entry's class, never the shared one")
+        "only a live read is saved as the entry's class, never the hint")
 end
 
 print("RESULT blacklist-sighting reads simulated "..T.count().." passed")
