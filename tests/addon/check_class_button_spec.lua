@@ -425,6 +425,23 @@ do
     check(counting(function() S.RefreshGuildClasses() end) == 1 and fired, "a re-entered paint is the only one")
     p.GuildBlacklistActions.records = rows
     check(coloured("Lou Late") and counting(function() A.refresh() end) == 0, "and its rows stay the last paint")
+
+    -- records() hides the window: the outer call paints nothing, and opening it later shows the class.
+    tick(); tick()
+    local shy = personal("Sue Shy")
+    listed("Sue Shy")
+    pickGuild("Sue Shy")
+    assert(A.store.observeBlacklist(shy.id, {region=3, name="Sue Shy", guid="G-Sue", source="Target", at=100, class="MAGE"}))
+    local read = p.GuildBlacklistActions.records
+    p.GuildBlacklistActions.records = function(...)
+        local out = table.pack(read(...))
+        S.window:Hide()
+        return table.unpack(out, 1, out.n)
+    end
+    check(counting(function() S.RefreshGuildClasses() end) == 0, "a window hidden while the rows are read is not repainted")
+    p.GuildBlacklistActions.records = read
+    S.Open()
+    check(coloured("Sue Shy"), "and opening it shows the class")
     S.Refresh = refresh
 end
 
@@ -438,6 +455,7 @@ do
             end
         end
     end
+    local originalLookup = p.GuildBlacklist.bannerLookup
     p.GuildBlacklist.bannerLookup = sharedFor
     local function coloured(frame) return frame.name.textColor[1] ~= p.colors.text[1] end
     local R = p.BlacklistSightingRead
@@ -482,7 +500,51 @@ do
     W.target = nil
     check(item("Gus Linked").blacklistWhoClass == "MAGE" and not A.whoLookup.canCheckBlacklist(item("Gus Linked")),
         "the Personal entry of that player takes it")
-    p.GuildBlacklist.bannerLookup = nil
+
+    -- A cached class of another GUID is another player: a Personal entry with a known GUID takes the cache of its own only.
+    tick(); tick()
+    assert(A.store.add({fullName="Hank Guided", region=3, guid="G2", identityState="resolved", membership="blacklist",
+        reasonIds={"other"}, note=""}, 100))
+    A.refresh()
+    assert(ledger.cacheGuildClass(3, "Hank Guided", "PRIEST", "G1", ledger.now()))
+    p.Signals.emit("guildClassChanged")
+    check(item("Hank Guided").blacklistWhoClass == nil and A.whoLookup.canCheckBlacklist(item("Hank Guided")),
+        "the cache of another GUID gives a Personal entry nothing")
+    assert(ledger.cacheGuildClass(3, "Hank Guided", "PRIEST", "G2", ledger.now() + 1))
+    p.Signals.emit("guildClassChanged")
+    check(item("Hank Guided").blacklistWhoClass == "PRIEST", "and the cache of its own GUID is taken")
+
+    -- A shown Personal page recolours on both signals without a new pick.
+    local function personalRow(name)
+        for _, row in ipairs(S.rows) do
+            if row.record and row.record.fullName == name and row:IsVisible() then return row end
+        end
+    end
+    tick(); tick()
+    personal("Pat Shared"); personal("Pat Cached")
+    S.SetSection("blacklist"); S.searchBox:SetText("Pat"); S.Refresh()
+    local plain = {shared=personalRow("Pat Shared").name.textColor[1], cached=personalRow("Pat Cached").name.textColor[1]}
+    check(plain.shared ~= .5 and plain.cached ~= .5, "setup: both rows have the no-class colour")
+    guild.entries = {{name="Pat Shared", reasonIds={"spam"}, class="MAGE"}}
+    p.Signals.emit("guildChanged")
+    check(personalRow("Pat Shared").name.textColor[1] == .5, "a shared class recolours the shown Personal row on guildChanged")
+    assert(ledger.cacheGuildClass(3, "Pat Cached", "MAGE", "G-Pat", ledger.now()))
+    p.Signals.emit("guildClassChanged")
+    check(personalRow("Pat Cached").name.textColor[1] == .5, "a cached class recolours it on guildClassChanged")
+    -- Cost: a signal that changes no Personal class repaints nothing, and with no classless Blacklist entry it rebuilds nothing.
+    local paints, paint = 0, S.Refresh
+    S.Refresh = function(...) paints = paints + 1; return paint(...) end
+    p.Signals.emit("guildChanged"); p.Signals.emit("guildClassChanged")
+    S.Refresh = paint
+    check(paints == 0, "an unchanged Personal page is not repainted by the guild signals")
+    local records, rebuilds, rebuild = A.records, 0, A.refresh
+    A.records = {}
+    A.refresh = function(...) rebuilds = rebuilds + 1; return rebuild(...) end
+    p.Signals.emit("guildChanged"); p.Signals.emit("guildClassChanged")
+    A.records, A.refresh = records, rebuild
+    check(rebuilds == 0, "with no classless Blacklist entry the roster is not rebuilt")
+    S.searchBox:SetText("")
+    p.GuildBlacklist.bannerLookup = originalLookup
 end
 
 -- Cache rules: sighting over Who, Who never over a GUID entry, ranking below the shared class.

@@ -51,6 +51,46 @@ do
     check(builds==1,"one shared-class lookup per colour pass, not per row: "..builds)
 end
 
+-- A class the row read itself (GUID-proven) is never replaced by a name-only shared class, even when the cache holds another GUID.
+do
+    local p,s,e,A,world=T.guildWorld()
+    local ledger=A.encounterLedger
+    local key=p.GuildBlacklistName.Key
+    p.GuildBlacklist.bannerLookup=function()
+        return function(name)
+            if key(name)==key("Kept Person") then return "guild:1:"..key(name),"Griefing",{},"MAGE" end
+        end
+    end
+    local id=assert(ledger.start({id=1,guild=true,name="Kept Person",guid="gq"},3,90))
+    ledger.observe(id,true,false,0,"Durotar",nil,false,false,"WARRIOR",nil)
+    ledger.stop(id,0)
+    local row=assert(ledger.groups(3,e.GetServerTime())[1]).row
+    assert(ledger.cacheGuildClass(3,"Kept Person","MAGE","other",ledger.now()+1))
+    check(ledger.knownFor(row).class.value=="WARRIOR","the row's own class beats a shared class and another GUID's cache")
+end
+
+-- A Personal-linked row with no class of its own takes the same fallback (cache of its GUID, then the shared class).
+do
+    local E=dofile(root.."/tests/addon/encounter_support.lua")(root)
+    local c=E.world({"Pat Linked"},{})
+    local key=c.p.GuildBlacklistName.Key
+    local shared
+    c.p.GuildBlacklist.bannerLookup=function()
+        return function(name)
+            if key(name)==key("Pat Linked") then return "guild:1:"..key(name),"Griefing",{},shared end
+        end
+    end
+    c.record(c.people[1],100,"Durotar")
+    local row=assert(c.ledger.groups(3,c.now)[1]).row
+    check(row.playerId<1e9 and c.ledger.knownFor(row)==nil,"setup: a Personal-linked row with no class")
+    shared="MAGE"
+    check(c.ledger.knownFor(row).class.value=="MAGE","the shared class")
+    assert(c.ledger.cacheGuildClass(3,"Pat Linked","PRIEST","other",c.ledger.now()))
+    check(c.ledger.knownFor(row).class.value=="MAGE","a cache entry of another GUID gives nothing")
+    assert(c.ledger.cacheGuildClass(3,"Pat Linked","PRIEST",c.people[1].guid,c.ledger.now()+1))
+    check(c.ledger.knownFor(row).class.value=="PRIEST","the cache of its own GUID outranks the shared class")
+end
+
 -- Group pane: a member with no recorded class.
 do
     local c=W.world()
@@ -76,6 +116,18 @@ do
     assert(c.A.encounterLedger.cacheGuildClass(3,"Gwen Classless","MAGE",m.guid,c.A.encounterLedger.now()))
     c.p.Signals.emit("guildClassChanged")
     check(c.slot("Gwen Classless").name.textColor[1]~=neutral,"a cached class colours it and repaints on guildClassChanged")
+    c.press(c.slot("Gwen Classless"))
+    check(c.facts()[2]=="Mage  ·  Level 60  ·  Alliance","the detail pane names the class too: "..tostring(c.facts()[2]))
+    -- A cache entry of another GUID is another player.
+    local other=W.member("Hugo Otherguid",2,nil)
+    c.group{kind="party",place="Westfall",ago=300,members={other}}
+    c.p.GuildBlacklist.bannerLookup=function() return function() end end
+    assert(c.A.encounterLedger.cacheGuildClass(3,"Hugo Otherguid","MAGE","Player-1-99999999",c.A.encounterLedger.now()))
+    c.p.Signals.emit("guildClassChanged")
+    check(c.slot("Hugo Otherguid").name.textColor[1]==neutral,"another GUID's cache never colours a member")
+    assert(c.A.encounterLedger.cacheGuildClass(3,"Hugo Otherguid","MAGE",other.guid,c.A.encounterLedger.now()+1))
+    c.p.Signals.emit("guildClassChanged")
+    check(c.slot("Hugo Otherguid").name.textColor[1]~=neutral,"and its own GUID's does")
     -- Display only: the Add evidence still carries the recorded class, which is none.
     local evidence
     local open=c.p.Shell.OpenPlayerAdd

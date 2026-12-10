@@ -661,8 +661,9 @@ function E.sharedClassFinder(region)
     end
 end
 
--- Class and faction of a row: the saved player's lastKnown first, else the row's own copy. A guild-range row has no saved
--- link, so it takes guildRowClass's order (cache, shared class, Who) before its own copy. shared: a finder from
+-- Class and faction of a row: the saved player's lastKnown first, else the row's own copy. A saved-linked or guild-range row
+-- with neither takes guildRowClass's order (cache of its GUID, shared class, Who), so it agrees with the Personal
+-- and Guild pages; a class the row read itself is never replaced by a name-only one. shared: a finder from
 -- sharedClassFinder, built here when omitted.
 function E.knownFor(row,shared)
     local saved,ok=savedForRow(row,true)
@@ -671,7 +672,8 @@ function E.knownFor(row,shared)
     -- Read time only: the name-only Who class is never copied into a persisted row (see fill).
     local who=saved and saved.whoSeen and saved.whoSeen.class
     local class=known and known.class or classOf(row) and {value=row.class} or who and {value=who}
-    if type(row.playerId)=="number" and row.playerId>=guildBase and not (known and known.class) then
+    local linked=saved or type(row.playerId)=="number" and row.playerId>=guildBase
+    if linked and not (known and known.class) and not classOf(row) then
         local found=E.guildRowClass(row.region,row.name,(shared or E.sharedClassFinder(row.region))(row.name),row.guid)
         if found then class={value=found} end
     end

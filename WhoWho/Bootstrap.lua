@@ -83,16 +83,26 @@ P.Signals.on("nameplateSettingChanged",function(enabled)
     if hook then hook(enabled) end
 end,false)
 P.Signals.on("friendsChanged",function() P.Shell.RefreshFriends() end)
--- A Personal entry and an Encounters row take a cached or shared class (guildRowClass): rebuild the roster first (no
--- bookChanged), then repaint what shows it. The Group panes already repaint on guildChanged.
-local function repaintSharedClasses()
-    if P.manual.store then P.manual.refresh(nil,true) end
-    P.Shell.RefreshBlacklistMetadata()
-    P.Shell.RefreshEncounterClasses()
+-- A Personal entry with no saved class takes a cached or shared class (guildRowClass) when the roster is built. Rebuild it
+-- (no bookChanged) only while such an entry exists, and repaint the Personal page only when a resolved class changed.
+local function classlessBlacklist()
+    local seen={}
+    for _,item in ipairs(P.manual.records) do
+        if item.membership=="blacklist" and not item.blacklistSavedClass then seen[#seen+1]=item.id..":"..(item.blacklistWhoClass or "") end
+    end
+    return #seen>0 and table.concat(seen,"|") or nil
 end
-P.Signals.on("guildChanged",repaintSharedClasses)
-P.Signals.on("guildClassChanged",repaintSharedClasses)
-P.Signals.on("guildClassChanged",function() P.Shell.RefreshGroups() end)
+local function rebuildSharedClasses()
+    local before=P.manual.store and classlessBlacklist()
+    if not before then return end
+    P.manual.refresh(nil,true)
+    if classlessBlacklist()~=before then P.Shell.RefreshBlacklistMetadata() end
+end
+local function repaintEncounterClasses() P.Shell.RefreshEncounterClasses() end
+P.Signals.on("guildChanged",rebuildSharedClasses)
+P.Signals.on("guildClassChanged",rebuildSharedClasses)
+P.Signals.on("guildChanged",repaintEncounterClasses)
+P.Signals.on("guildClassChanged",repaintEncounterClasses)
 -- A Friend or Personal record can give a Guild row its class (EncounterLedger.guildRowClass).
 local function repaintGuildClasses() P.Shell.RefreshGuildClasses() end
 P.Signals.on("friendsChanged",repaintGuildClasses)
@@ -105,6 +115,7 @@ local function groupsSkipped() P.Shell.RefreshGroupsSkipped() end
 P.Signals.on("groupsChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
 P.Signals.on("bookChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
 P.Signals.on("guildChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
+P.Signals.on("guildClassChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
 P.Signals.on("blacklistMetadataChanged",function() P.Shell.RefreshBlacklistMetadata() end)
 P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshBlacklistLastSeen() end)
 -- WhoSettled exists only once the detail pane is built; a failing one is reported by the signal.

@@ -75,16 +75,20 @@ local function factsOf(member,pvp,rows,group)
     local current=row and P.CharacterName.IsComplete(row.name) and row.name or nil
     if pvp and not (current and type(row.lastAt)=="number" and row.lastAt>group.endAt) then current=nil end
     local name=own and current or member.name
-    local class=own and word(own.class) or word(member.class)
-    local shown=class
-    if not shown and region then
-        -- Shown only (never an Add's evidence): the Guild row's order, saved, cache, shared, Who. rows memoizes the finder.
-        local finder=rows and rows.sharedFinder or A.encounterLedger.sharedClassFinder(region)
-        if rows then rows.sharedFinder=finder end
-        shown=A.encounterLedger.guildRowClass(region,name,finder(name),member.guid)
-    end
     return {guid=member.guid,name=name,who={guid=member.guid,name=current or member.name},
-        class=class,shown=shown,level=level,faction=own and word(own.faction),row=row}
+        class=own and word(own.class) or word(member.class),level=level,faction=own and word(own.faction),row=row}
+end
+
+-- The class a member row and detail show: the recorded one, else the Guild row's order (saved, cache of this GUID, shared,
+-- Who). Display only: Add's evidence keeps facts.class. A pass's rows table keys one shared-class finder.
+local finders=setmetatable({},{__mode="k"})
+local function shownClass(facts,rows)
+    if facts.class then return facts.class end
+    local region,ledger=A.region,A.encounterLedger
+    if not region then return end
+    local finder=rows and finders[rows] or ledger.sharedClassFinder(region)
+    if rows then finders[rows]=finder end
+    return ledger.guildRowClass(region,facts.name,finder(facts.name),facts.guid)
 end
 
 -- Instance names in the order they were entered.
@@ -305,7 +309,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         local member=entry.member
         local facts=factsOf(member,pvp,rows,entry.group)
         slot.name:SetText(P.DisplayText(facts.name))
-        slot.name:SetTextColor(P.NameColor(nil,true,facts.shown))
+        slot.name:SetTextColor(P.NameColor(nil,true,shownClass(facts,rows)))
         local joined=not pvp and text(member.joinedIn) or nil
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
@@ -370,7 +374,7 @@ function P.CreateGroupPane(parent,blocked,mode)
     local function detailOf(line,rows)
         local group,member=line.group,line.member
         local facts=factsOf(member,pvp,rows,group)
-        local class=facts.shown
+        local class=shownClass(facts,rows)
         local parts={}
         local className=M.className(class)
         if className then parts[#parts+1]=className end
