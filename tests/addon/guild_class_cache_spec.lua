@@ -619,10 +619,15 @@ do
     local showLive=p.BlacklistBanner.showLive
     p.BlacklistBanner.showLive=function() error("showLive failed",0) end
     local before=repaints
+    local thrown=0
+    local plain=S.Refresh
+    S.Refresh=function(...) thrown=thrown+1; return plain(...) end
     local ok=pcall(s.set,s,"target","Fourth Person","g4",true)
+    S.Refresh=plain
     p.BlacklistBanner.showLive=showLive
     check(not ok and entries(e)["3:"..p.GuildBlacklistName.Key("Fourth Person")],"setup: the scan threw after the cache write")
     check(repaints==before+1 and rowFor(S,"Fourth Person").name.textColor[1]==.4,"the repaint is not lost to the throw")
+    check(thrown==1,"and it is one paint, not two: "..thrown)
     s:tick(60)
     check(repaints==before+1,"and it is not repeated by the next scan")
 
