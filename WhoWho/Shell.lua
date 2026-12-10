@@ -323,7 +323,8 @@ function S.Refresh(resetSelectionScroll)
     paintNav()
     if S.editor then S.editor.RefreshNameColor() end
     if S.section=="settings" then S.settings:RefreshSummary() end
-    if guild then paintedGuild=guildSignature(records) end
+    -- A nested paint (a stale paint finishing after a newer one) leaves the newer one's mark.
+    if guild and revision==paintRevision then paintedGuild=guildSignature(records) end
 end
 local defaultFooter -- the footer line when no notice replaces it
 -- The Encounters page shows one of its three panes under one switch; a hidden pane keeps its state.

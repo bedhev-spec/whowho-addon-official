@@ -81,5 +81,61 @@ S.RefreshGuildClasses(true)
 check(reads==2,"and once it finished the same count is skipped")
 actions.records,ledger.holderChanges=records,holders
 
+-- A holder check whose repaint throws is retried: the count is stored only after the repaint finished.
+do
+    local seen=0
+    actions.records=function(...) seen=seen+1; return records(...) end
+    ledger.holderChanges=function() return 8 end
+    state.entries[#state.entries+1]={name="Cc Dd",reasonIds={"spam"}}
+    S.RenderRecord=function() error("boom",0) end
+    pcall(S.RefreshGuildClasses,true)
+    local first=seen
+    pcall(S.RefreshGuildClasses,true)
+    check(first>=1 and seen>first,"a holder check whose repaint threw is read again for the same count")
+    S.RenderRecord=render
+    S.RefreshGuildClasses(true)
+    local finished=seen
+    check(finished>first,"the call that repaints reads the rows")
+    S.RefreshGuildClasses(true)
+    check(seen==finished,"and once its repaint finished the same count is skipped")
+    actions.records,ledger.holderChanges=records,holders
+end
+
+-- A paint whose last steps throw is not marked: the next signal repaints it.
+do
+    state.entries[#state.entries+1]={name="Ee Ff",reasonIds={"spam"}}
+    local name=S.editor.RefreshNameColor
+    S.editor.RefreshNameColor=function() error("boom",0) end
+    -- Called directly: a handler that throws twice backs off and would skip the next signal.
+    pcall(S.RefreshGuildClasses)
+    S.editor.RefreshNameColor=name
+    local paints,refresh=0,S.Refresh
+    S.Refresh=function(...) paints=paints+1; return refresh(...) end
+    p.Signals.emit("guildClassChanged")
+    S.Refresh=refresh
+    check(paints==1,"a paint that threw in its last steps is repainted by the next signal")
+end
+
+-- A paint that finishes after a newer one started leaves the newer paint's mark (the rows changed in between).
+do
+    local name=S.editor.RefreshNameColor
+    local nested=false
+    S.editor.RefreshNameColor=function(...)
+        if not nested then
+            nested=true
+            state.entries[#state.entries+1]={name="Gg Hh",reasonIds={"spam"}}
+            S.Refresh()
+        end
+        return name(...)
+    end
+    S.Refresh()
+    S.editor.RefreshNameColor=name
+    local paints,refresh=0,S.Refresh
+    S.Refresh=function(...) paints=paints+1; return refresh(...) end
+    p.Signals.emit("guildClassChanged")
+    S.Refresh=refresh
+    check(nested and paints==0,"a finished older paint does not overwrite the newer paint's mark")
+end
+
 check(s.forbiddenCalls==0,"no forbidden call")
 print("RESULT guild_paint_marks "..count.." passed")
