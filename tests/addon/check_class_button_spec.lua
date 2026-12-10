@@ -209,6 +209,29 @@ do
     check(footer() == L("No exact Who result."), "the Personal answer reaches the footer: " .. tostring(footer()))
 end
 
+-- Another notice took the footer between the two clicks: the second click still answers, and the answer still ends visibly.
+do
+    tick(); tick()
+    listed("Dora Foreign")
+    pickGuild("Dora Foreign")
+    check(press() == 1 and W.filter, "setup: the first click asks Who")
+    S.footer:SetText("Foreign notice")
+    check(press() == 0 and footer() == L("Who check already running."), "the second click is answered: " .. tostring(footer()))
+    answer("Dora Foreign")
+    check(footer() == L("Class found through Who."), "the first check still ends visibly: " .. tostring(footer()))
+end
+
+-- A check started by the save flow is never live: a click on its entry meanwhile is answered, not swallowed.
+do
+    tick(); tick()
+    personal("Sam Saved")
+    pickPersonal("Sam Saved")
+    local lookup = S.StartSavedLookup(item("Sam Saved"))
+    check(lookup and not lookup.live and W.filter, "setup: the save flow's check waits on Who and is not live")
+    check(press() == 0 and footer() == L("Who check already running."), "the click is answered: " .. tostring(footer()))
+    settleEmpty()
+end
+
 -- Guild row, local evidence first: a read of that player wins and no Who goes out.
 do
     tick(); tick()

@@ -455,7 +455,8 @@ local function runClassLookup(record,request,localOnly)
     function lookup.notify(subject,message)
         if not lookup.live then lookup.early=message; return end
         local first=waiting[record.id]
-        if message=="Who check already running." and first and first~=lookup and first.live then return first.notify(subject,message) end
+        local running=message=="Who check already running." and first and first~=lookup and first
+        if running and first.ownsFooter() then return first.notify(subject,message) end
         if waiting[record.id]==lookup and message~="Checking Who…" then waiting[record.id]=nil end
         local shown=S.selected
         local same=shown and (guild and shown.id==subject.id
@@ -469,7 +470,12 @@ local function runClassLookup(record,request,localOnly)
             -- Not shown here (hidden, another page or row): never keep this check's "Checking Who…".
             S.ResetFooter(); previousText=nil
         end
+        -- The footer is now this notice, not the running check's: that check takes it over to end visibly.
+        if running and previousText then running.adopt(previousText) end
     end
+    -- True while the footer still shows this check's own text.
+    function lookup.ownsFooter() return previousText~=nil and S.footer:GetText()==previousText end
+    function lookup.adopt(text) previousText=text end
     lookup.record=record
     local ok,message=pcall(request,record,lookup.notify,localOnly)
     if ok then

@@ -718,6 +718,21 @@ do
     s:tick(60)
 end
 
+-- The holder count also moves when a name's only row goes away, and when the ledger loads another save.
+do
+    local p,s,e,A=T.guildWorld()
+    local ledger=A.encounterLedger
+    local id=assert(ledger.start({id=1,guild=true,name="Gone Soon",guid="gs"},3,5000))
+    local before=ledger.holderChanges()
+    ledger.stop(id,0)
+    check(not e.WhowhoEncounterDB.regions[3] or #e.WhowhoEncounterDB.regions[3]==0,"setup: the row had no sighting flag and was not kept")
+    check(ledger.holderChanges()==before+1,"the only row of a name removed moves the count")
+    ledger.init({version=1,nextId=1,regions={}})
+    local first=ledger.holderChanges()
+    ledger.init({version=1,nextId=1,regions={}})
+    check(ledger.holderChanges()==first+1,"loading another save moves it, whatever it holds")
+end
+
 -- Nothing reaches guildmates; leaving the guild keeps the cache.
 do
     local b=W.bus()
