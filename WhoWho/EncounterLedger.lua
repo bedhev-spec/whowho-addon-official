@@ -61,7 +61,8 @@ local classCap=1024
 local classCount=0
 -- Bumped when the class a guild player shows changes; a scan compares it before and after (see BlacklistSightings).
 local classRevision=0
--- Cache key per active row, so the name is folded once per encounter, not on every observe.
+-- Cache key per row (false: the name gives none), so a name is folded once, not on every observe or index rebuild.
+-- Whoever renames a row must clear its entry (see E.stop).
 local classKeys=setmetatable({},{__mode="k"})
 
 local function validClass(value) return type(value)=="string" and classes[value]==true end
@@ -340,7 +341,11 @@ local function holderIndex()
     if holders and holders.db==db and holders.revision==revision then return holders.map end
     local map={}
     local function note(row)
-        local key=classKey(row.region,row.name)
+        local key=classKeys[row]
+        if key==nil then
+            key=classKey(row.region,row.name) or false
+            classKeys[row]=key
+        end
         local old=key and map[key]
         local at=row.lastObservedAt
         if key and (not old or at>old.at) then map[key]={guid=row.guid,at=at,region=row.region,name=row.name} end
@@ -487,6 +492,7 @@ function E.stop(id,elapsed)
         counted.zone,counted.groupContext=row.zone,row.groupContext
         -- The entry shows the name seen last (a rename; a Guild row only merges with the same name).
         counted.name=row.name
+        classKeys[counted]=nil
         counted.endedAt=math.max(counted.endedAt,row.endedAt)
         counted.target=counted.target or row.target
         counted.mouseover=counted.mouseover or row.mouseover
