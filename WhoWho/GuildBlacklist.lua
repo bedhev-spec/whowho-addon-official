@@ -614,10 +614,11 @@ function G.bannerLookup(region)
     local key=scopeKey(nativeRegion,read(member(C_Club,"GetGuildClubId")))
     if not key or key~=current.key or not owns() then return nil,nil,true end
     if nativeRegion~=region or current.data.count==0 then return end
-    return function(name)
+    return function(name,classOnly)
         if not owns() then return end
         local identity=N.Key(name)
         local entry=current.data.rows[identity]
+        if entry and classOnly then return nil,nil,nil,entry.class end
         if entry then
             local ids={}
             for index,reason in ipairs(entry.reasonIds or {}) do ids[index]=reason end

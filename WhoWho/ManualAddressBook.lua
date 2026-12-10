@@ -106,7 +106,7 @@ local function refresh(at, metadataOnly)
             local noted = record.whoSeen and record.whoSeen.class
             local report = item.blacklistWhoClass ~= noted and item.blacklistWhoClass or ""
             item.blacklistWhoClass = A.encounterLedger.guildRowClass(item.region, item.fullName, sharedClass(item.fullName),
-                record.guid or lastGuid, item.id, report) or item.blacklistWhoClass
+                record.guid or lastGuid, record, report) or item.blacklistWhoClass
         end
         -- A roster API can dispatch an event and rebuild the view before returning.
         if revision ~= refreshRevision then return false end
