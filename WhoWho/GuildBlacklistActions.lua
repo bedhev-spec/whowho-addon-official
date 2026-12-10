@@ -51,7 +51,9 @@ function G.personalSaveMessage(result)
 end
 local personalSaveMessage=G.personalSaveMessage
 -- ownsView() is the window's own check (page, editor and list still shown); the caller refreshes the list after a true return.
-function G.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsView)
+-- beforeAdd(personal) runs once the Personal entry is settled and before the guild add, so a class its local lookup reads
+-- in this click is on the entry when the add shares it.
+function G.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsView,beforeAdd)
     local backend=P.GuildBlacklist
     local A=P.manual
     local region=A.region
@@ -85,11 +87,14 @@ function G.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsVie
             personal=saved
         end
         personalSaved=true
+        if beforeAdd then
+            local called,err=pcall(beforeAdd,personal)
+            if not called then P.Signals.report(err) end
+        end
     end
     local ok,result
     -- A paused transport resumes with a new write token; scope still identifies the same guild.
-    if ownsGuild() then ok,result=pcall(backend.add,name,reasons,sharedNote,(backend.context()),ownsGuild) end
-    -- The third value hands the personal entry to the caller's class lookup, which needs this click.
+    if ownsGuild() then ok,result=pcall(backend.add,name,reasons,sharedNote,(backend.context()),ownsGuild,personal and personal.id) end
     if ok and (result=="shared" or result=="unchanged") then return true,nil,personal end
     if personalSaved and ownsPersonal() then
         return nil,personalSaveMessage(result),personal

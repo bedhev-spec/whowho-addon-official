@@ -77,8 +77,8 @@ p.GuildBlacklist = {
     list=function() return guild.entries end,
     peerCount=function() end,
     requestSync=function() end,
-    add=function(name, reasons, note)
-        guild.adds[#guild.adds+1] = {name=name, reasons=reasons, note=note, personal=A.store and A.store.find(A.region, name)}
+    add=function(name, reasons, note, _, _, personalId)
+        guild.adds[#guild.adds+1] = {name=name, reasons=reasons, note=note, personalId=personalId, personal=A.store and A.store.find(A.region, name)}
         guild.entries[#guild.entries+1] = {name=name, reasonIds=reasons, note=note}
         return "shared"
     end,

@@ -513,8 +513,9 @@ function S.CheckClass(record)
 end
 local function saveGuildBlacklist(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave)
     local function ownsView() return guildPage() and S.editor.IsShown() and S.list:IsVisible() end
-    local ok,issue,personal=P.GuildBlacklistActions.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsView)
-    if personal then startSavedLookup(personal,nil,not S.editor.IsShown()) end
+    -- The lookup runs before the add so a class it reads locally in this click reaches the guild; its Who half answers later.
+    local function lookupFirst(personal) startSavedLookup(personal,nil,not S.editor.IsShown()) end
+    local ok,issue=P.GuildBlacklistActions.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsView,lookupFirst)
     if ok then S.RefreshGuildBlacklist(); return true end
     return nil,issue
 end

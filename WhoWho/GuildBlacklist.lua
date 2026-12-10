@@ -764,7 +764,8 @@ function G.share(record, expectedScope, consent)
     return publishShare(current,saved.fullName,verifiedClass(saved),reasons,note,first,last)
 end
 
-function G.add(name, reasonIds, note, expectedScope, ownsSave)
+-- personalId: the Personal entry saved with this add; only its GUID-checked class is shared.
+function G.add(name, reasonIds, note, expectedScope, ownsSave, personalId)
     if not readable(name) or not validName(name) then return "invalid_name" end
     if not validReasons(reasonIds) then return "invalid_reasons" end
     local reasons=D.mergeReasons(nil,reasonIds)
@@ -778,7 +779,9 @@ function G.add(name, reasonIds, note, expectedScope, ownsSave)
     -- All native policy/scope reads must finish before the first durable row or queue change.
     if ownsSave and not ownsSave() or not ownsReady(current,expectedScope) then return "unavailable" end
     -- shortcut: an Add before the removal arrives writes no record, so that older removal drops its row; record every direct Add.
-    return publishShare(current,name,nil,reasons,note ~= "" and note or nil,first,last)
+    local saved=readable(personalId) and A.store and A.store.get(personalId)
+    local class=saved and N.Key(saved.fullName) == N.Key(name) and verifiedClass(saved) or nil
+    return publishShare(current,name,class,reasons,note ~= "" and note or nil,first,last)
 end
 
 function G.remove(name, expectedScope)
