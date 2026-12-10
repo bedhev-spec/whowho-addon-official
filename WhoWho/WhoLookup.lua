@@ -148,7 +148,8 @@ local function blacklistEligible(work)
     if work.revision ~= contextRevision or not blacklistInWorld or not work.subject then return false end
     if work.guild then return guildClassless(work.subject) end
     local record = blacklistRecord(work.subject)
-    return record and not (record.lastKnown and record.lastKnown.class) and not reports[record.id]
+    -- work.saving: a session Who report is a name-only class, and the local read of a save runs past it.
+    return record and not (record.lastKnown and record.lastKnown.class) and (work.saving or not reports[record.id])
 end
 
 local function blacklistIssue(work)
@@ -513,7 +514,7 @@ end
 -- Shared by the Personal and Guild class checks: one at a time, released on every exit (a throw included); a Who that
 -- was sent stays pending. step(work, owns) reads what is local, then asks Who.
 -- Accepted limit: while another Blacklist/Guild check runs (its Who wait included), this one returns the cooldown message
--- before any local read, so a second entry's free nearby read waits.
+-- before any local read, so a second entry's free nearby read waits (a save then shares no class with the guild add).
 local function runBlacklist(work, step)
     local busy = blacklistWork
     if busy then
@@ -536,15 +537,17 @@ end
 
 -- localOnly: read what is local and never ask Who (the click that would carry it is gone).
 -- saving (a save, not the Check class click): the read runs although a name-only class shows, and that class is enough,
--- so Who is sent only when nothing shows after the local read.
+-- so Who is sent only when nothing shows after the local read. Returns false (no message) when only a name-only class
+-- shows: nothing verified was read.
 function lookup.requestBlacklist(subject, notify, localOnly, saving)
     if not (saving and lookup.canReadBlacklist(subject) or not saving and lookup.canCheckBlacklist(subject)) then return identityMessage end
-    local work = {subject=subject, blacklist=true, notify=notify, revision=contextRevision}
+    local work = {subject=subject, blacklist=true, notify=notify, revision=contextRevision, saving=saving or nil}
     return runBlacklist(work, function(_, owns)
         local current = A.tryBlacklistMetadata(subject, owns)
         if current and work.subject and work.revision == contextRevision then
             work.subject = current
-            if current.blacklistSavedClass or current.blacklistWhoClass then return "Class found locally." end
+            if current.blacklistSavedClass then return "Class found locally." end
+            if current.blacklistWhoClass then return false end
             if localOnly then return "Who check unavailable." end
             return request(work)
         end
