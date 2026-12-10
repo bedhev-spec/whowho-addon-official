@@ -98,12 +98,12 @@ local function refresh(at, metadataOnly)
             local due = A.whoLookup.apply(item, at)
             if due and (not expiry or due < expiry) then expiry = due end
         end
-        -- A Blacklist entry with no saved class shows the one class the Guild row would (guildRowClass order); never saved.
+        -- A Blacklist entry with no saved class shows one class (guildRowClass order, own Who answers above the shared class); never saved.
         if item.membership == "blacklist" and not item.blacklistSavedClass and A.encounterLedger then
             sharedClass = sharedClass or A.encounterLedger.sharedClassFinder(A.region)
             local lastGuid = record.lastKnown and record.lastKnown.guid
             item.blacklistWhoClass = A.encounterLedger.guildRowClass(item.region, item.fullName, sharedClass(item.fullName),
-                record.guid or lastGuid, item.id) or item.blacklistWhoClass
+                record.guid or lastGuid, item.id, item.blacklistWhoClass or "") or item.blacklistWhoClass
         end
         -- A roster API can dispatch an event and rebuild the view before returning.
         if revision ~= refreshRevision then return false end

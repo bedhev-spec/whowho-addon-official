@@ -374,7 +374,9 @@ end
 -- the newer (by last sighting) of the cache's and the newest encounter's, so a Guild row decides as the banner would
 -- for that player. Encounters older than 30 days are pruned and then stop counting; with no GUID known, by name.
 -- ownId: a Personal entry's own record id; a record found under another id is another player's and is ignored.
-function E.guildRowClass(region,name,shared,guid,ownId)
+-- ownWho: given by a Personal Blacklist row (a class string, or "" for none): the player's own Who answers (this one, the
+-- Who cache, the saved note) then rank above the guild's shared class. Guild rows leave it nil: shared above Who.
+function E.guildRowClass(region,name,shared,guid,ownId,ownWho)
     shared=validClass(shared) and shared or nil
     local key=classKey(region,name)
     if not key then return shared end
@@ -388,8 +390,10 @@ function E.guildRowClass(region,name,shared,guid,ownId)
     if ownId and found and found.id~=ownId then found=nil end
     local known=found and found.lastKnown and found.lastKnown.class
     local who=found and found.whoSeen
-    return known and validClass(known.value) and known.value or cached or shared or whoCached
-        or who and validClass(who.class) and who.class or nil
+    local savedWho=who and validClass(who.class) and who.class or nil
+    local first=known and validClass(known.value) and known.value or cached
+    if ownWho~=nil then return first or validClass(ownWho) and ownWho or whoCached or savedWho or shared end
+    return first or shared or whoCached or savedWho
 end
 
 function E.start(sighting,region,now)
@@ -747,8 +751,8 @@ function E.sharedClassFinder(region)
 end
 
 -- Class and faction of a row: the saved player's lastKnown first, else the row's own copy. A saved-linked or guild-range row
--- with neither takes guildRowClass's order (cache of its GUID, shared class, Who), so it agrees with the Personal
--- and Guild pages; a class the row read itself is never replaced by a name-only one. shared: a finder from
+-- with neither takes guildRowClass's order (cache of its GUID, shared class, Who; a saved Personal Blacklist player's own
+-- Who answers above the shared class, as on the Personal page); a class the row read itself is never replaced by a name-only one. shared: a finder from
 -- sharedClassFinder, built here when omitted.
 function E.knownFor(row,shared)
     local saved,ok=savedForRow(row,true)
@@ -761,7 +765,8 @@ function E.knownFor(row,shared)
     if linked and not (known and known.class) and not classOf(row) then
         -- A saved player's row asks by the saved name: the name it was seen under may be held by someone else now.
         local name=saved and saved.fullName or row.name
-        local found=E.guildRowClass(row.region,name,(shared or E.sharedClassFinder(row.region))(name),row.guid)
+        local found=E.guildRowClass(row.region,name,(shared or E.sharedClassFinder(row.region))(name),row.guid,nil,
+            saved and saved.membership=="blacklist" and "" or nil)
         if found then class={value=found} end
     end
     local faction=known and known.faction or factionOf(row) and {value=row.faction}

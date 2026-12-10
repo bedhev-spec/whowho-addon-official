@@ -732,12 +732,13 @@ do
     listed(name)
     guild.entries[1].class = "MAGE"
     p.Signals.emit("guildChanged")
-    check(item(name).blacklistWhoClass == "MAGE", "the shared class outranks the saved Who class on the Personal item")
+    check(item(name).blacklistWhoClass == "WARRIOR", "the player's own saved Who class outranks the shared class on the Personal item")
+    check(ledger.guildRowClass(3, name, "MAGE") == "MAGE", "while the Guild row keeps the shared class above Who")
     assert(ledger.cacheGuildClass(3, name, "PRIEST", guid, ledger.now()))
     p.Signals.emit("guildClassChanged")
     local personalItem = item(name)
     check(personalItem.blacklistWhoClass == "PRIEST" and p.RosterModel.DisplayClass(personalItem, true) == "PRIEST",
-        "and the cached unit read outranks both")
+        "and the cached unit read outranks both (shared stays below it)")
     check(personalItem.blacklistSavedClass == nil and A.store.get(pers.id).lastKnown == nil, "nothing is written to the saved entry")
     check(not A.whoLookup.canCheckBlacklist(personalItem), "no Check class offer once a source has a class")
     check(R.savedSighting(A.store, 3, name, guid, p.GuildBlacklist.bannerLookup(3)).hint == "PRIEST", "the Personal banner falls back to it")
