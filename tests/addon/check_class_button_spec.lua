@@ -366,11 +366,65 @@ do
     W.form.formName:SetText("Una Already"); W.form.reasonOptions.other:Click(); W.form.guildShare:Click()
     nearby("Una Already", "MAGE")
     local adds = #guild.adds
-    check(counting(function() W.form.formSave:Click() end) <= 2, "also Personal: no repaint storm")
+    check(counting(function() W.form.formSave:Click() end) == 1, "also Personal: one repaint")
     check(not W.form.form:IsShown() and #guild.adds == adds + 1 and A.store.find(3, "Una Already").membership == "blacklist",
         "also Personal: the form closed, the Guild list and the Personal entry both saved")
     check(item("Una Already").blacklistSavedClass == "MAGE" and coloured("Una Already"), "also Personal: the row shows the class read in the click")
     W.target = nil
+
+    -- A hidden window repaints nothing and builds no rows. Opening it shows the class; so does a repaint made while
+    -- hidden, which must also count as the last paint.
+    local function evidence(name, guid)
+        assert(A.publishPlayerEvidence({source="chat", name=name, guid=guid, region=3, class="MAGE", at=100}))
+    end
+    local function hiddenChange(name, guid)
+        tick(); tick()
+        personal(name)
+        listed(name)
+        pickGuild(name)
+        S.window:Hide()
+        local rebuilt, rows = 0, p.GuildBlacklistActions.records
+        p.GuildBlacklistActions.records = function(...) rebuilt = rebuilt + 1; return rows(...) end
+        local n = counting(function() evidence(name, guid) end)
+        p.GuildBlacklistActions.records = rows
+        check(n == 0 and rebuilt == 0, name .. ": hidden, nothing is rebuilt or painted")
+    end
+    hiddenChange("Hal Hidden", "G-Hal")
+    S.Open()
+    check(coloured("Hal Hidden") and not S.checkStatus:IsShown(), "a window opened after the change shows the class")
+    hiddenChange("Ida Hidden", "G-Ida")
+    S.Refresh()
+    S.window:Show()
+    check(counting(function() A.refresh() end) == 0 and coloured("Ida Hidden"), "a paint made while hidden is the last paint")
+    S.Open()
+    -- Opening an already shown window repaints too: the reopen sync is the other repaint and does not run then.
+    tick(); tick()
+    local quiet = personal("Mel Quiet")
+    listed("Mel Quiet")
+    pickGuild("Mel Quiet")
+    assert(A.store.observeBlacklist(quiet.id, {region=3, name="Mel Quiet", guid="G-Mel", source="Target", at=100, class="MAGE"}))
+    check(not coloured("Mel Quiet"), "setup: a change with no signal leaves the page stale")
+    S.Open()
+    check(coloured("Mel Quiet"), "opening a shown window repaints the Guild page")
+
+    -- records() re-enters a newer paint: the outer call drops its older rows and paints nothing more.
+    tick(); tick()
+    local late = personal("Lou Late")
+    listed("Lou Late")
+    pickGuild("Lou Late")
+    local fired, rows = false, p.GuildBlacklistActions.records
+    p.GuildBlacklistActions.records = function(...)
+        local old = table.pack(rows(...))
+        if not fired then
+            fired = true
+            assert(A.store.observeBlacklist(late.id, {region=3, name="Lou Late", guid="G-Lou", source="Target", at=100, class="MAGE"}))
+            S.Refresh()
+        end
+        return table.unpack(old, 1, old.n)
+    end
+    check(counting(function() S.RefreshGuildClasses() end) == 1 and fired, "a re-entered paint is the only one")
+    p.GuildBlacklistActions.records = rows
+    check(coloured("Lou Late") and counting(function() A.refresh() end) == 0, "and its rows stay the last paint")
     S.Refresh = refresh
 end
 
