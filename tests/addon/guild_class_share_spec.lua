@@ -14,7 +14,7 @@ local function sent(b, c, from, pattern)
     return found
 end
 
--- A Personal entry with a GUID-checked class: the add sends it, a new row and a peer (current or older) get it.
+-- A Personal Blacklist entry of the name with a GUID-checked class: the add sends it, a new row and a peer (current or older) get it.
 do
     local b=bus()
     local a=b:client("Add Author")
@@ -25,16 +25,16 @@ do
     local name="Mage Both"
     local own=add(a,name,"MAGE")
     local from=#b.packets
-    check(a.g.add(name,{"spam"},nil,scope,nil,own.id)=="shared","the add succeeds")
+    check(a.g.add(name,{"spam"},nil,scope)=="shared","the add succeeds")
     b:advance(5)
     check(rows(a)[name].class=="MAGE" and rows(peer)[name].class=="MAGE" and rows(old)[name].class=="MAGE",
         "a GUID-checked Personal class reaches the guild row, current and older peers alike")
     local packets=sent(b,a,from,"^E|")
     check(#packets==1 and packets[1]:match("^E|3:101|MAGE,%d+,"..name.."$"),"the wire row is the plain class,rev,name item")
-    check(a.g.add(name,{"spam"},nil,scope,nil,own.id)=="unchanged","the same class again is unchanged")
+    check(a.g.add(name,{"spam"},nil,scope)=="unchanged","the same class again is unchanged")
 end
 
--- No Personal id, an entry for another name, or no class: no class is sent.
+-- No Personal entry for the name, a Friend, or no GUID-checked class: no class is sent.
 do
     local b=bus()
     local a=b:client("Quiet Author")
@@ -43,18 +43,21 @@ do
     local scope=a.g.context()
     local own=add(a,"Mage Other","MAGE")
     check(a.g.add("Guild Only",{"spam"},nil,scope)=="shared" and not rows(a)["Guild Only"].class,"a Guild-only add sends no class")
-    check(a.g.add("Wrong Entry",{"spam"},nil,scope,nil,own.id)=="shared" and not rows(a)["Wrong Entry"].class,
+    check(a.g.add("Wrong Entry",{"spam"},nil,scope)=="shared" and not rows(a)["Wrong Entry"].class,
         "another name's Personal entry gives no class")
+    local friend=assert(a.a.save(nil,"friend","Friend Mage","",nil,nil,false,{store=a.a.store,region=3,name="Friend Mage",
+        guid="friend-guid",class="MAGE",faction="Alliance",source="Target",at=math.floor(a.e.GetServerTime())}))
+    check(a.a.store.get(friend.id).lastKnown and a.a.store.get(friend.id).lastKnown.class,"fixture: a Friend with a class")
+    check(a.g.add("Friend Mage",{"spam"},nil,scope)=="shared" and not rows(a)["Friend Mage"].class,
+        "a Friend entry is not a Personal Blacklist entry")
     local classless=add(a,"Classless Both")
-    check(a.g.add("Classless Both",{"spam"},nil,scope,nil,classless.id)=="shared" and not rows(a)["Classless Both"].class,
+    check(a.g.add("Classless Both",{"spam"},nil,scope)=="shared" and not rows(a)["Classless Both"].class,
         "an entry with no class sends none")
     local who=add(a,"Whoseen Both")
     check(a.a.store.observeWho(who.id,3,"Whoseen Both",a.e.GetServerTime(),"SHAMAN",41),"fixture: a Who class on the entry")
     check(a.a.store.get(who.id).whoSeen.class=="SHAMAN" and not a.a.store.get(who.id).lastKnown,"fixture: Who class only")
-    check(a.g.add("Whoseen Both",{"spam"},nil,scope,nil,who.id)=="shared" and not rows(a)["Whoseen Both"].class,
+    check(a.g.add("Whoseen Both",{"spam"},nil,scope)=="shared" and not rows(a)["Whoseen Both"].class,
         "a Who class is never sent")
-    check(a.g.add("Bogus Id",{"spam"},nil,scope,nil,"nope")=="shared" and not rows(a)["Bogus Id"].class,
-        "an unreadable id gives no class")
     b:advance(5)
     check(not rows(peer)["Whoseen Both"].class and not rows(peer)["Guild Only"].class,"peers got classless rows")
 end
@@ -68,17 +71,60 @@ do
     local scope=a.g.context()
     check(a.g.add("Row Mage",{"spam"},nil,scope)=="shared" and not rows(a)["Row Mage"].class,"fixture: a classless guild row")
     local mage=add(a,"Row Mage","MAGE")
-    check(a.g.add("Row Mage",{"spam"},nil,scope,nil,mage.id)=="shared" and rows(a)["Row Mage"].class=="MAGE",
+    check(a.g.add("Row Mage",{"spam"},nil,scope)=="shared" and rows(a)["Row Mage"].class=="MAGE",
         "an add with a class fills a classless row")
     b:advance(1)
     check(a.a.store.observeBlacklist(mage.id,{region=3,name="Row Mage",guid="private-guid",source="Target",
         class="DRUID",at=a.e.GetServerTime()}),"fixture: the Personal entry reads another class later")
-    check(a.g.add("Row Mage",{"spam"},nil,scope,nil,mage.id)=="shared" and rows(a)["Row Mage"].class=="DRUID",
+    check(a.g.add("Row Mage",{"spam"},nil,scope)=="shared" and rows(a)["Row Mage"].class=="DRUID",
         "a changed Personal class is newer evidence, as on a Personal-page share")
-    check(a.g.add("Row Mage",{"fraud"},nil,scope)=="shared" and rows(a)["Row Mage"].class=="DRUID",
-        "an add with no Personal entry leaves a row's class untouched")
+    event(a,"E|3:101|PRIEST,12800,Row Peer")
+    add(a,"Row Peer")
+    check(rows(a)["Row Peer"].class=="PRIEST" and a.g.add("Row Peer",{"spam"},nil,scope)=="shared"
+        and rows(a)["Row Peer"].class=="PRIEST","a classless Personal entry leaves a peer's class on the row")
     b:advance(5)
     check(rows(peer)["Row Mage"].class=="DRUID","the peer holds the newer class")
+end
+
+-- The real window, G.save, G.add and verifiedClass together: the pushed row carries the Personal entry's class.
+do
+    local b=bus()
+    local a=b:client("Click Author")
+    local peer=b:client("Click Receiver")
+    b:advance(5)
+    add(a,"Click Reused","MAGE")
+    local evidence={store=a.a.store,region=3,name="Click Unticked",guid="unticked-guid",class="MAGE",faction="Alliance",
+        source="Target",at=math.floor(a.e.GetServerTime())}
+    local kept=assert(a.a.save(nil,"blacklist","Click Unticked","private note",nil,{"fraud"},false,evidence))
+    add(a,"Click Classless")
+    local e=a.e
+    e.C_FriendList={SendWho=function() end,GetNumWhoResults=function() return 0,0 end,GetWhoInfo=function() end}
+    a.p.Toggle()
+    local S=a.p.Shell
+    local form=S.editor.controls
+    local function click(name, personal)
+        S.nav.guildBlacklist:Click(); S.addButton:Click()
+        form.formName:SetText(name); form.reasonOptions.other:Click()
+        if personal then form.guildShare:Click() end
+        form.formSave:Click()
+        check(not form.form:IsShown() and rows(a)[name],"fixture: the guild add ran for "..name)
+        b:advance(5)
+    end
+    click("Click Reused",true)
+    check(rows(a)["Click Reused"].class=="MAGE" and rows(peer)["Click Reused"].class=="MAGE",
+        "ticked, reused entry: the click shares its class")
+    local before=a.a.store.get(kept.id)
+    click("Click Unticked",false)
+    local after=a.a.store.get(kept.id)
+    local row=rows(a)["Click Unticked"]
+    check(row.class=="MAGE" and rows(peer)["Click Unticked"].class=="MAGE","unticked: the existing entry's class is shared")
+    check(after.updatedAt==before.updatedAt and after.note==before.note and after.lastKnown.class.at==before.lastKnown.class.at,
+        "unticked: the Personal entry is not touched")
+    check(not row.note and table.concat(row.reasonIds,",")=="other","unticked: its note and reasons are not shared")
+    click("Click Nobody",false)
+    check(not rows(a)["Click Nobody"].class and not a.a.store.find(3,"Click Nobody"),"unticked, no entry: no class, none created")
+    click("Click Classless",false)
+    check(not rows(a)["Click Classless"].class,"unticked, classless entry: no class")
 end
 
 check(T.H.forbiddenCalls==0,"the fake bus never invokes real native actions")

@@ -94,10 +94,10 @@ function G.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsVie
     end
     local ok,result
     -- A paused transport resumes with a new write token; scope still identifies the same guild.
-    if ownsGuild() then ok,result=pcall(backend.add,name,reasons,sharedNote,(backend.context()),ownsGuild,personal and personal.id) end
-    if ok and (result=="shared" or result=="unchanged") then return true,nil,personal end
+    if ownsGuild() then ok,result=pcall(backend.add,name,reasons,sharedNote,(backend.context()),ownsGuild) end
+    if ok and (result=="shared" or result=="unchanged") then return true end
     if personalSaved and ownsPersonal() then
-        return nil,personalSaveMessage(result),personal
+        return nil,personalSaveMessage(result)
     end
     return nil,guildAddErrors[result] or unavailable
 end

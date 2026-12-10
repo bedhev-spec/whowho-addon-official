@@ -668,6 +668,11 @@ local function verifiedClass(saved)
     if classes[class] then return class end
 end
 
+-- A Personal Blacklist entry that may speak for the guild row: the same record test a share applies.
+local function shareable(saved, current)
+    return saved and saved.membership == "blacklist" and saved.identityState == "resolved" and saved.region == current.region
+end
+
 function G.canShareNote(note)
     return readable(note) and D.validNote(note)
 end
@@ -752,7 +757,7 @@ function G.share(record, expectedScope, consent)
     local first, last=revisionWindow()
     if not first or observe() ~= current or current.token ~= expectedScope or A.store ~= store then return "unavailable" end
     local saved=store.get(id)
-    if not saved or saved.membership ~= "blacklist" or saved.identityState ~= "resolved" or saved.region ~= current.region
+    if not shareable(saved,current)
         or saved.membership ~= member(record,"membership") or saved.identityState ~= member(record,"identityState")
         or saved.region ~= member(record,"region") or saved.fullName ~= member(record,"fullName")
         or not readable(record.guid) or saved.guid ~= record.guid or not validName(saved.fullName) then return "invalid_record" end
@@ -764,8 +769,8 @@ function G.share(record, expectedScope, consent)
     return publishShare(current,saved.fullName,verifiedClass(saved),reasons,note,first,last)
 end
 
--- personalId: the Personal entry saved with this add; only its GUID-checked class is shared.
-function G.add(name, reasonIds, note, expectedScope, ownsSave, personalId)
+-- Shares the name's Personal Blacklist entry's GUID-checked class, if it has one, never its note or reasons.
+function G.add(name, reasonIds, note, expectedScope, ownsSave)
     if not readable(name) or not validName(name) then return "invalid_name" end
     if not validReasons(reasonIds) then return "invalid_reasons" end
     local reasons=D.mergeReasons(nil,reasonIds)
@@ -779,8 +784,8 @@ function G.add(name, reasonIds, note, expectedScope, ownsSave, personalId)
     -- All native policy/scope reads must finish before the first durable row or queue change.
     if ownsSave and not ownsSave() or not ownsReady(current,expectedScope) then return "unavailable" end
     -- shortcut: an Add before the removal arrives writes no record, so that older removal drops its row; record every direct Add.
-    local saved=readable(personalId) and A.store and A.store.get(personalId)
-    local class=saved and N.Key(saved.fullName) == N.Key(name) and verifiedClass(saved) or nil
+    local saved=A.store and A.store.find(current.region,name)
+    local class=shareable(saved,current) and verifiedClass(saved) or nil
     return publishShare(current,name,class,reasons,note ~= "" and note or nil,first,last)
 end
 

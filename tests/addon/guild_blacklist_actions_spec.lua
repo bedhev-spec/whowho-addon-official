@@ -188,6 +188,40 @@ do
     ok,issue=reused.save(true)
     check(ok==nil and issue==messages.deleted,"an existing personal entry also gets the personal message")
 end
+-- The beforeAdd hook (the window's class lookup): once the personal entry is settled, before the add, never otherwise.
+do
+    local function save(t,alsoPersonal,hook)
+        return G.save(NAME,{"fraud"},"shared note","read:g",alsoPersonal,"note",t.ownsSave,t.ownsView,hook)
+    end
+    local t=world(); t.addResult="shared"
+    local calls=0
+    check(save(t,false,function() calls=calls+1 end)==true and calls==0 and #t.adds==1,"no personal entry: the hook is not called")
+    local failed=world(); failed.saveFails=true
+    check(save(failed,true,function() calls=calls+1 end)==nil and calls==0 and #failed.adds==0,"a failed personal save: the hook is not called")
+    local friend=world(); entry(friend,"friend")
+    check(save(friend,true,function() calls=calls+1 end)==nil and calls==0,"a Friends entry stops the save: the hook is not called")
+    local seen={}
+    local created=world(); created.addResult="shared"
+    check(save(created,true,function(personal) seen[#seen+1]={personal=personal,adds=#created.adds,saves=created.saveCalls} end)==true
+        and #seen==1 and seen[1].personal==created.entries.p1 and seen[1].adds==0 and seen[1].saves==1 and #created.adds==1,
+        "a new personal entry: the hook gets it once, after the save and before the add")
+    seen={}
+    local reused=world(); entry(reused); reused.addResult="shared"
+    check(save(reused,true,function(personal) seen[#seen+1]={personal=personal,adds=#reused.adds} end)==true
+        and #seen==1 and seen[1].personal==reused.entries.p1 and seen[1].adds==0 and #reused.adds==1,
+        "an existing personal entry: the hook gets it once, before the add")
+    -- The window stops owning the click inside the hook: the add is skipped and the personal save is reported.
+    local flips=world(); flips.addResult="shared"
+    local ok,issue=save(flips,true,function() flips.viewFalseAt=flips.views+1 end)
+    check(ok==nil and issue=="Saved to your Blacklist. Guild sharing unavailable." and #flips.adds==0,
+        "the check turning false inside the hook skips the add: "..tostring(issue))
+    -- A throwing hook is reported and the add still runs.
+    local thrown=world(); thrown.addResult="shared"
+    local errors={}
+    s.errorHandler=function(err) errors[#errors+1]=tostring(err) end
+    ok=save(thrown,true,function() error("hook boom",0) end)
+    check(ok==true and #thrown.adds==1 and #errors==1 and errors[1]:find("hook boom",1,true),"a throwing hook is reported and the add runs")
+end
 -- Without a personal save the add's result maps to the guild error.
 do
     local errors={limit="Guild Blacklist is full.",invalid_name="Enter two name parts separated by a space.",

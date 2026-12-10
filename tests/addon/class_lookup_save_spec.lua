@@ -222,8 +222,8 @@ do
         and record("Ines Classed").lastKnown.class.value == "MAGE", "a classed personal entry is left alone")
 end
 
--- D1 B: a Guild add with a Personal entry hands that entry to the add after its local lookup, so a GUID-checked class
--- reaches the guild; a Who class, or none, does not. The backend's own gate is pinned in guild_class_share_spec.
+-- D1 B: a Guild add runs the Personal entry's local lookup first, so a class read in the click is on the entry when the
+-- add runs. What the backend then sends is pinned in guild_class_share_spec.
 local function guildAdd(name)
     S.nav.guildBlacklist:Click(); S.addButton:Click()
     form.formName:SetText(name); form.reasonOptions.other:Click(); form.guildShare:Click()
@@ -239,8 +239,8 @@ do
     tick(); nearby("Maya Existing", "MAGE")
     typed("blacklist", "Maya Existing"); W.target = nil
     local add = guildAdd("Maya Existing")
-    assert(add.personalId == record("Maya Existing").id and classOf(add.personal) == "MAGE",
-        "an existing classed Personal entry goes with the add")
+    assert(classOf(add.personal) == "MAGE",
+        "an existing classed Personal entry is classed when the add runs")
 end
 
 do
@@ -248,7 +248,7 @@ do
     tick(); nearby("Nico Nearby", "MAGE")
     local add, sent = guildAdd("Nico Nearby")
     assert(sent == 0 and not W.filter, "no Who: the class was read locally")
-    assert(add.personalId == record("Nico Nearby").id and classOf(add.personal) == "MAGE",
+    assert(classOf(add.personal) == "MAGE",
         "a class read nearby in the click is on the entry when the add runs")
     W.target = nil
 end
@@ -259,7 +259,7 @@ do
     typed("blacklist", "Wren Whoseen"); answer("Wren Whoseen")
     assert(record("Wren Whoseen").whoSeen.class == "SHAMAN" and not record("Wren Whoseen").lastKnown, "fixture: a Who class only")
     local add = guildAdd("Wren Whoseen")
-    assert(add.personalId and classOf(add.personal) == nil, "a Who class is no GUID-checked class")
+    assert(add.personal and classOf(add.personal) == nil, "a Who class is no GUID-checked class")
 end
 
 do
@@ -269,7 +269,7 @@ do
     form.formName:SetText("Gil Guildonly"); form.reasonOptions.other:Click()
     form.formSave:Click()
     local add = guild.adds[#guild.adds]
-    assert(add.name == "Gil Guildonly" and add.personalId == nil and not record("Gil Guildonly"), "a Guild-only add has no Personal entry")
+    assert(add.name == "Gil Guildonly" and not add.personal, "a Guild-only add has no Personal entry")
 end
 
 -- The Who half stays after the add: it asks in the click, and its answer never reaches the guild.
@@ -278,7 +278,7 @@ do
     tick(); W.target = nil
     local add, sent = guildAdd("Vera Wholater")
     assert(sent == 1 and W.filter, "no local class: Who is asked in the click")
-    assert(add.personalId == record("Vera Wholater").id and classOf(add.personal) == nil, "the add went out classless")
+    assert(add.personal and classOf(add.personal) == nil, "the add went out classless")
     local adds = #guild.adds
     answer("Vera Wholater")
     assert(item("Vera Wholater").blacklistWhoClass == "SHAMAN" and #guild.adds == adds and classOf(add.personal) == nil,
