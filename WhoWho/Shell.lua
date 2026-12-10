@@ -449,7 +449,7 @@ local progress={["Class found locally."]=true,["Class found through Who."]=true,
     ["Who check already running."]=true,["Who result has no class."]=true,["No exact Who result."]=true}
 -- The lookup waiting on Who, by record id: a second click's "already running" goes through it, so it keeps the footer.
 local waiting={}
-local function runClassLookup(record,request,localOnly)
+local function runClassLookup(record,request,localOnly,saving)
     local lookup,previousText={}
     local guild=record.membership=="guildBlacklist"
     function lookup.notify(subject,message)
@@ -477,7 +477,7 @@ local function runClassLookup(record,request,localOnly)
     function lookup.ownsFooter() return previousText~=nil and S.footer:GetText()==previousText end
     function lookup.adopt(text) previousText=text end
     lookup.record=record
-    local ok,message=pcall(request,record,lookup.notify,localOnly)
+    local ok,message=pcall(request,record,lookup.notify,localOnly,saving)
     if ok then
         lookup.message=message
         if message=="Checking Who…" then waiting[record.id]=lookup end
@@ -489,9 +489,9 @@ end
 -- was saved (see currentRow), whether or not the form is still open.
 -- Returns the Blacklist lookup (its footer notices wait in lookup.early until the row is selected); nil when there is
 -- nothing to do (a Friend, whatever happened, or no current entry); false for a Blacklist entry that cannot be looked
--- up: it already has a class, or its name is incomplete or unsupported.
--- localOnly: the click is gone because the form closed, so Who is skipped.
-local function lookupStep(saved,statusCheck,localOnly)
+-- up: it already has a confirmed class, or its name is incomplete or unsupported.
+-- localOnly: the click is gone because the form closed, so Who is skipped. button: the Check class click, not a save.
+local function lookupStep(saved,statusCheck,localOnly,button)
     local A=P.manual
     local record=currentRow(saved)
     if not record or record.identityState~="resolved" then return end
@@ -507,12 +507,12 @@ local function lookupStep(saved,statusCheck,localOnly)
         return
     end
     if record.membership~="blacklist" then return end
-    if not A.whoLookup.canCheckBlacklist(record) then return false end
-    return runClassLookup(record,A.whoLookup.requestBlacklist,localOnly)
+    if not A.whoLookup.canReadBlacklist(record) then return false end
+    return runClassLookup(record,A.whoLookup.requestBlacklist,localOnly,not button)
 end
 -- Returns the lookup (see above) and the refreshed row, which the caller shows instead of the pre-check object.
-local function startSavedLookup(saved,statusCheck,localOnly)
-    local lookup=lookupStep(saved,statusCheck,localOnly)
+local function startSavedLookup(saved,statusCheck,localOnly,button)
+    local lookup=lookupStep(saved,statusCheck,localOnly,button)
     return lookup,currentRow(saved) or saved
 end
 local function showSavedBlacklistLookup(lookup)
@@ -528,7 +528,7 @@ function S.CheckClass(record)
         lookup=runClassLookup(record,P.manual.whoLookup.requestGuild)
         -- A local read wrote the cache with no signal: Personal entries of that player take the class on the next rebuild.
         if P.manual.store then P.manual.refresh(nil,true) end
-    else lookup=startSavedLookup(record) end
+    else lookup=startSavedLookup(record,nil,nil,true) end
     if lookup then showSavedBlacklistLookup(lookup); return end
     -- The pane went stale (the entry has a class by now, or changed): say so and show the current state.
     S.Refresh(); showFooter("The Blacklist entry or local match changed. Try again.",true)

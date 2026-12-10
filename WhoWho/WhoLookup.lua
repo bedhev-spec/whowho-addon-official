@@ -43,11 +43,16 @@ local function blacklistRecord(subject)
     if sameBlacklist(record, subject) then return record end
 end
 
--- Accepted limit: a renamed player's entry still offers Check class by its saved name, which may not find them.
-function lookup.canCheckBlacklist(item)
-    return item and item.membership == "blacklist" and item.identityState == "resolved"
-        and not item.blacklistSavedClass and not item.blacklistWhoClass
+-- The local read (target, plates, roster; GUID-proven, fills lastKnown) runs while the entry has no confirmed class,
+-- even when a name-only class shows. Accepted limit: a renamed player's entry still reads by its saved name, which may not find them.
+function lookup.canReadBlacklist(item)
+    return item and item.membership == "blacklist" and item.identityState == "resolved" and not item.blacklistSavedClass
         and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
+end
+
+-- The Check class button (and Who) wants a row that shows no class at all.
+function lookup.canCheckBlacklist(item)
+    return lookup.canReadBlacklist(item) and not item.blacklistWhoClass
 end
 
 -- The guild list is usable for a check only while the guild is settled and is the one the row came from.
@@ -530,14 +535,16 @@ local function runBlacklist(work, step)
 end
 
 -- localOnly: read what is local and never ask Who (the click that would carry it is gone).
-function lookup.requestBlacklist(subject, notify, localOnly)
-    if not lookup.canCheckBlacklist(subject) then return identityMessage end
+-- saving (a save, not the Check class click): the read runs although a name-only class shows, and that class is enough,
+-- so Who is sent only when nothing shows after the local read.
+function lookup.requestBlacklist(subject, notify, localOnly, saving)
+    if not (saving and lookup.canReadBlacklist(subject) or not saving and lookup.canCheckBlacklist(subject)) then return identityMessage end
     local work = {subject=subject, blacklist=true, notify=notify, revision=contextRevision}
     return runBlacklist(work, function(_, owns)
         local current = A.tryBlacklistMetadata(subject, owns)
         if current and work.subject and work.revision == contextRevision then
             work.subject = current
-            if current.blacklistSavedClass then return "Class found locally." end
+            if current.blacklistSavedClass or current.blacklistWhoClass then return "Class found locally." end
             if localOnly then return "Who check unavailable." end
             return request(work)
         end

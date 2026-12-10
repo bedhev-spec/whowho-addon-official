@@ -1127,10 +1127,10 @@ do
     -- An entry Who cannot query is saved without a lookup or a notice (stub the seam: the form refuses such names).
     config.time = config.time + 30
     sent = #sends
-    local canCheck = A.whoLookup.canCheckBlacklist
-    A.whoLookup.canCheckBlacklist = function() return false end
+    local canCheck = A.whoLookup.canReadBlacklist
+    A.whoLookup.canReadBlacklist = function() return false end
     addBlacklist("Unchecked Name")
-    A.whoLookup.canCheckBlacklist = canCheck
+    A.whoLookup.canReadBlacklist = canCheck
     text = S.footer:GetText()
     S.ResetFooter()
     assert(#sends == sent and S.selected.fullName == "Unchecked Name" and S.footer:GetText() == text,

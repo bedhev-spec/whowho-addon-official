@@ -453,10 +453,10 @@ do
     tick(); W.target = nil
     assert(S.StartSavedLookup(item("Kit Classed")) == false, "a Blacklist entry that has its class is not looked up")
     assert(S.StartSavedLookup(item("Cora Classed")) == nil, "a Friend gets no Blacklist lookup")
-    local canCheck = A.whoLookup.canCheckBlacklist
-    A.whoLookup.canCheckBlacklist = function() return false end
+    local canCheck = A.whoLookup.canReadBlacklist
+    A.whoLookup.canReadBlacklist = function() return false end
     assert(S.StartSavedLookup(item("Vera Plain")) == false, "nor one whose name cannot be sent to Who")
-    A.whoLookup.canCheckBlacklist = canCheck
+    A.whoLookup.canReadBlacklist = canCheck
     local lookup = S.StartSavedLookup(item("Vera Plain"))
     assert(type(lookup) == "table" and lookup.record.fullName == "Vera Plain", "a classless entry gets its lookup")
     settleEmpty()
