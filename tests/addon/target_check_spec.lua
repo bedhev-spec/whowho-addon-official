@@ -153,4 +153,63 @@ do
     assert(saved.fullName=="Bad West" and saved.lastKnown and saved.lastKnown.class and saved.lastKnown.class.value=="MAGE",
         "a lowercase Blacklist add is saved capitalized and reads the target")
 end
+-- A Friend saved under an older name and seen under a new one with the same GUID is still that Friend; the saved name stays.
+do
+    local function item(record) for _,i in ipairs(A.records) do if i.id==record.id then return i end end end
+    local function names() local n={} for _,r in pairs(A.store.export().regions[3]) do n[#n+1]=r.fullName end table.sort(n); return table.concat(n,",") end
+    config.time=2000
+    local renamed=assert(A.store.add({fullName="Rena Oldname",region=3,identityState="resolved",membership="friend",guid="rg",note=""},100))
+    local other=assert(A.store.add({fullName="Hal Other",region=3,identityState="resolved",membership="friend",guid="hg",note=""},100))
+    S.nav.friend:Click(); A.refresh(); S.Select(item(renamed)); local saved=names()
+    -- Action: the manual check observes the target and notes the Friend online under the saved name.
+    target={name="Rena Newname",guid="rg",class="PRIEST",level=50}; S.checkStatus:Click()
+    local seenNow=item(renamed); local obs=A.targetCheck.observations[renamed.id]
+    assert(A.targetCheck.attempts[renamed.id].message=="Target observed." and A.targetCheck.attempts[renamed.id].observed)
+    assert(obs and obs.name=="Rena Newname" and obs.saved=="Rena Oldname")
+    assert(seenNow.presence=="Seen" and seenNow.level==50 and seenNow.class=="PRIEST" and seenNow.evidenceName=="Rena Oldname")
+    assert(seenNow.onlineAt==2000 and seenNow.fullName=="Rena Oldname","the Friend is online under its saved name")
+    assert(p.NameColor(seenNow)==p.colors.priest[1],"a renamed sighting's class colour is trusted")
+    assert(names()==saved and not A.store.find(3,"Rena Newname"),"the saved name is never rewritten")
+    assert(A.store.get(renamed.id).lastKnown.guid=="rg" and A.store.get(renamed.id).lastKnown.level.value==50)
+    -- Guard: another GUID under the new name is not the Friend, and nothing is observed or written.
+    A.targetCheck.forget(renamed.id); config.time=3000; local db=e.WhowhoAddressBookDB
+    target={name="Rena Newname",guid="other-guid",class="MAGE",level=10}
+    assert(A.targetCheck.check(A.store.get(renamed.id))~="Target observed." and not A.targetCheck.observations[renamed.id])
+    assert(e.WhowhoAddressBookDB==db)
+    -- Guard: the saved name under another GUID stays a conflict.
+    target={name="Rena Oldname",guid="other-guid",class="MAGE",level=10}
+    assert(A.targetCheck.check(A.store.get(renamed.id))=="Target identity conflicts with the saved Friend.")
+    assert(not A.targetCheck.observations[renamed.id] and e.WhowhoAddressBookDB==db)
+    -- Guard: another saved Friend is not matched by this Friend's GUID under a new name.
+    target={name="Rena Newname",guid="rg",class="MAGE",level=10}
+    assert(A.targetCheck.check(A.store.get(other.id))~="Target observed." and not A.targetCheck.observations[other.id])
+    assert(e.WhowhoAddressBookDB==db and names()==saved)
+    -- Guard: a new name another saved Friend holds is no rename of this one; neither Friend is observed.
+    target={name="Hal Other",guid="rg",class="MAGE",level=10}
+    assert(A.targetCheck.check(A.store.get(renamed.id))=="Target identity conflicts with a saved Friend.")
+    assert(A.targetCheck.check(A.store.get(other.id))=="Target identity conflicts with the saved Friend.")
+    assert(not A.targetCheck.observations[renamed.id] and not A.targetCheck.observations[other.id] and e.WhowhoAddressBookDB==db)
+    -- A sighting under a new name stops counting once the record is renamed away from its saved name.
+    target={name="Rena Newname",guid="rg",class="PRIEST",level=50}
+    assert(A.targetCheck.check(A.store.get(renamed.id))=="Target observed.")
+    local row=A.store.get(renamed.id); row.fullName="Rena Edited"
+    assert(not A.targetCheck.apply(row,3000) and row.presence==nil,"a record renamed since no longer shows the sighting")
+    -- A nameplate sighting follows the same rule.
+    A.targetCheck.forget(renamed.id); config.time=4000
+    local plate=assert(A.store.add({fullName="Plate Oldname",region=3,identityState="resolved",membership="friend",guid="Player-1-0000000F",note=""},100))
+    A.refresh(); local plateSaved=names()
+    local units={nameplate1={name="Plate Newname",guid="Player-1-0000000F"}}
+    local frame={GetUnit=function() return "nameplate1" end,IsForbidden=function() return false end,IsVisible=function() return true end}
+    e.C_NamePlate={GetNamePlateForUnit=function() return frame end,GetNamePlates=function() return {frame} end}
+    e.UnitExists=function(u) return units[u]~=nil end
+    e.GetUnitName=function(u) return units[u].name end; e.UnitGUID=function(u) return units[u].guid end
+    e.UnitClass=function() return "Mage","MAGE" end; e.UnitLevel=function() return 51 end
+    assert(A.targetCheck.observeNameplate("nameplate1",frame,function() return true end)==true,"a renamed Friend's nameplate is observed")
+    A.refresh(); local plated=item(plate)
+    assert(plated.presence=="Seen" and plated.level==51 and plated.onlineAt==4000 and plated.fullName=="Plate Oldname")
+    assert(names()==plateSaved and not A.store.find(3,"Plate Newname"))
+    A.targetCheck.forget(plate.id); units.nameplate1.guid="Player-1-000000AA"
+    assert(A.targetCheck.observeNameplate("nameplate1",frame,function() return true end)==false,"another GUID under the new name is no Friend")
+    A.refresh(); assert(item(plate).presence==nil and item(plate).level==nil)
+end
 print("RESULT target-check simulated passed; no client capability established")

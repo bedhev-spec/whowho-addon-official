@@ -208,18 +208,19 @@ do
     check(A.invite.issue(black,A.invite.context())=="A saved Friend with a complete name is required.","a Blacklist entry cannot be invited")
 end
 
--- Target check: renamed or other-GUID targets never count as the selected Friend.
+-- Target check: a renamed Friend is checked by its GUID; other-GUID targets never count as the selected Friend.
 do
     local function check_(fullName,name,guid)
         cur.name,cur.guid=name,guid
         return (A.targetCheck.check(assert(store.find(3,fullName))))
     end
-    check(check_("Olga Oldname","Nina Newname","R1")=="Target identity conflicts with a saved Friend.","a renamed Friend as target is a conflict, not the Friend")
+    check(check_("Olga Oldname","Nina Newname","R1")=="Target observed.","a renamed Friend as target is the Friend by GUID")
+    check(store.find(3,"Olga Oldname").fullName=="Olga Oldname" and not store.find(3,"Nina Newname"),"the check never rewrites the saved name")
     check(check_("Fiona Friend","Fiona Friend","other")=="Target identity conflicts with the saved Friend.","same name, other GUID: conflict")
     check(check_("Fiona Friend","Zed Stranger","Z1")=="Guild data unavailable for this Friend.","a stranger is not the Friend: no match, no conflict (falls through to the remote sources)")
 end
 
--- Player menu: a connected Friend's menu notes them online; a renamed Friend is not found by GUID.
+-- Player menu: a connected Friend's menu notes them online, a renamed Friend too (found by GUID).
 do
     local function onlineAt(fullName)
         A.refresh()
@@ -231,7 +232,7 @@ do
     end
     e.GetServerTime=function() return 500 end
     open("Nina Newname","R1")
-    check(onlineAt("Olga Oldname")==nil,"a renamed Friend's menu notes nobody online")
+    check(onlineAt("Olga Oldname")==500,"a renamed Friend's menu notes the Friend online under the saved name")
     open("Fiona Friend","F1")
     check(onlineAt("Fiona Friend")==500,"the saved name and GUID note the Friend online")
     e.GetServerTime=function() return 600 end

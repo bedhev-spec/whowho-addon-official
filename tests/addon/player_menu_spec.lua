@@ -1158,6 +1158,28 @@ do
     assert(onlineAt(bad) == nil and onlineAt(friend) == 500, "a Blacklist entry records no time")
     u.name, u.guid = "Menu Stranger", "g7"; open()
     assert(onlineAt(friend) == 500, "a stranger records no time")
+    -- A Friend saved under an older name and seen under a new one with the same GUID is found by GUID: the time is kept
+    -- under the saved name, the menu still offers both adds, and nothing is renamed.
+    local old = assert(A2.store.add({fullName="Menu Oldfriend", region=3, identityState="resolved", membership="friend", guid="g10", note=""}, 100)).id
+    local oldBad = assert(A2.store.add({fullName="Menu Oldvillain", region=3, identityState="resolved", membership="blacklist", guid="g11", note="", reasonIds={"other"}}, 100)).id
+    local buttons = {}
+    local function openBuilt()
+        buttons = {}
+        menus.MENU_UNIT_PLAYER(nil, {CreateButton=function(_, title) buttons[#buttons+1] = title; return {CreateButton=function() end} end}, {unit="target"})
+    end
+    e2.GetServerTime = function() return 700 end
+    u.connected = true; u.name, u.guid = "Menu Newfriend", "other"; openBuilt()
+    assert(onlineAt(old) == nil, "another GUID under the new name notes nobody")
+    u.name, u.guid = "Menu Oldfriend", "other"; openBuilt()
+    assert(onlineAt(old) == nil, "another GUID under the saved name notes nobody")
+    u.name, u.guid = "Menu Newfriend", "g10"; u.connected = false; openBuilt()
+    assert(onlineAt(old) == nil, "a disconnected renamed Friend records no time")
+    u.connected = true; openBuilt()
+    assert(#buttons == 2 and onlineAt(old) == 700, "a renamed Friend's menu notes the Friend online and offers both adds")
+    assert(A2.store.get(old).fullName == "Menu Oldfriend" and not A2.store.find(3, "Menu Newfriend"), "the saved name is not rewritten")
+    assert(A2.flushOnline() and A2.store.get(old).lastKnown.onlineAt == 700, "the time under the saved name is kept at logout")
+    u.name, u.guid = "Menu Newvillain", "g11"; e2.GetServerTime = function() return 800 end; openBuilt()
+    assert(onlineAt(oldBad) == nil and onlineAt(old) == 700, "a renamed Blacklist entry records no time")
 end
 do -- identity flips after the menu is built: a click adds nothing, a fresh menu for the new player prefills
     local pc, sc, ec = H.fresh(root, nil, nil, {region=3, time=100})
