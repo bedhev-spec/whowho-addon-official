@@ -18,9 +18,19 @@ function check.reportTokens()
     return tokens
 end
 local readable, read, safeTable, member = A.nativeRead.readable, A.nativeRead.read, A.nativeRead.safeTable, A.nativeRead.member
+-- The saved player this name and guid are: the GUID's record first (a renamed Friend is found under its old name too).
+-- A new name another saved player holds is no rename: it stays a conflict, as the name lookup reports it.
+local function lookup(store, region, name, guid)
+    local standing = WhowhoPreview.SavedStanding.of(store, region, name, guid)
+    local held = standing.byGuid and store.find(region, name)
+    if held and held.id ~= standing.record.id then return end
+    return standing.record
+end
+-- The snapshot is this Friend: same id and saved name. A sighting under a new name keeps the saved one in .saved.
 local function same(record, snapshot)
     return snapshot and record.membership == "friend" and record.id == snapshot.id
-        and record.region == snapshot.region and A.sameName(record.fullName, snapshot.name)
+        and record.region == snapshot.region
+        and (A.sameName(record.fullName, snapshot.name) or A.sameName(record.fullName, snapshot.saved))
         and (not record.guid or record.guid == snapshot.guid)
 end
 function check.identities()
@@ -61,7 +71,8 @@ function check.apply(record, at)
     if seen then
         record.class = record.class or (direct and direct.class) or (plate and plate.class)
         record.level = record.level or (direct and direct.level) or (plate and plate.level)
-        record.evidenceName = seen.name
+        -- Evidence read under a new name still belongs to this Friend (same() reads .saved).
+        record.evidenceName = A.sameName(seen.name, record.fullName) and seen.name or record.fullName
         record.faction = seen.faction or (direct and direct.faction) or (plate and plate.faction)
         record.ruleset = seen.otherRuleset and "Different ruleset" or nil
         if directFresh or plateFresh then
@@ -108,7 +119,7 @@ function check.apply(record, at)
     if plateFresh then return plate.at+seenWindow end
 end
 local function conflict(record, region, name, guid)
-    local match = A.store.find(region, name, guid)
+    local match = lookup(A.store, region, name, guid)
     if not match or match.id ~= record.id or match.membership ~= "friend" then return true end
     for _, collection in ipairs(collections) do
         for id, seen in pairs(collection) do
@@ -440,7 +451,10 @@ local function sample(record, automaticValid, snapshot, unit)
         if not snapshot then return message, fallback end
     end
     local region, name, guid = snapshot.region, snapshot.name, snapshot.guid
-    if not A.sameName(name, record.fullName) then
+    -- Another name is only this Friend renamed when the GUID's saved record is this one; the saved name is never rewritten.
+    local renamed = lookup(A.store, region, name, guid)
+    renamed = renamed and renamed.id == record.id
+    if not A.sameName(name, record.fullName) and not renamed then
         local _, issue = A.store.find(region, name, guid)
         if issue == "conflict" then return "Target identity conflicts with a saved Friend." end
         for _, collection in ipairs(collections) do
@@ -467,7 +481,7 @@ local function sample(record, automaticValid, snapshot, unit)
         return "Target changed during the check; try again."
     end
     local class, level, faction, otherRuleset = metadata.class, metadata.level, metadata.faction, metadata.otherRuleset
-    current = A.store.find(region, name, guid)
+    current = lookup(A.store, region, name, guid)
     if not current or current.id ~= record.id or current.membership ~= "friend" then return mismatch end
     local function validate()
         return reader.samePlayer(unit, name, guid, owns) and not conflict(record, region, name, guid)
@@ -475,11 +489,11 @@ local function sample(record, automaticValid, snapshot, unit)
     -- A disconnected player can stay in view, so only a connected unit proves the Friend online.
     local connected = read(UnitIsConnected, unit) == true
     local function commitSession()
-        if connected then A.noteOnline(record.id, region, name, guid, stamp) end
+        if connected then A.noteOnline(record.id, region, record.fullName, guid, stamp) end
         check.observations[record.id] = { id=record.id, region=region, name=name, guid=guid,
             class=class or (previous and previous.class), level=level or (previous and previous.level),
             faction=faction or (same(record, previous) and previous.guid == guid and previous.faction or nil),
-            otherRuleset=otherRuleset, observed=observed, source=source, at=stamp, connected=connected }
+            otherRuleset=otherRuleset, observed=observed, source=source, at=stamp, connected=connected, saved=record.fullName }
         check.latest[record.id] = "target"
         pcall(function() A.friendZones.seen(region, guid, observed, unit) end)
     end
@@ -597,8 +611,8 @@ function check.observeNameplate(unit, expectedFrame, owns)
     local snapshot = targetIdentity(region, unit, owns)
     if not snapshot or not owns() or not validName(snapshot.name) or not reader.playerGuid(snapshot.guid) then return false end
     local name, guid = snapshot.name, snapshot.guid
-    local record = store.find(region, name, guid)
-    if not record or not A.sameName(record.fullName, name) or record.membership ~= "friend" then return false end
+    local record = lookup(store, region, name, guid)
+    if not record or record.membership ~= "friend" then return false end
     local stamp = read(GetServerTime)
     if not owns() or type(stamp) ~= "number" or stamp ~= stamp or stamp < 0 or stamp >= math.huge then return false end
     local direct = check.observations[record.id]
@@ -621,9 +635,9 @@ function check.observeNameplate(unit, expectedFrame, owns)
     local connected = read(UnitIsConnected, unit) == true
     plates[record.id] = {id=record.id, region=region, name=name, guid=guid,
         class=class, level=level, faction=metadata.faction, otherRuleset=metadata.otherRuleset,
-        source=reader.worldSource(unit), observed=observed, at=stamp, connected=connected,
+        source=reader.worldSource(unit), observed=observed, at=stamp, connected=connected, saved=record.fullName,
         priorReport=check.reportToken(record.id)}
-    if connected then A.noteOnline(record.id, region, name, guid, stamp) end
+    if connected then A.noteOnline(record.id, region, record.fullName, guid, stamp) end
     pcall(function() A.friendZones.seen(region, guid, observed, unit) end)
     A.refresh()
     return true
@@ -653,7 +667,7 @@ local function automatic(unit, valid)
     local snapshot = targetIdentity(A.region, unit, valid)
     if not snapshot then return false end
     local name, guid = snapshot.name, snapshot.guid
-    local record = A.store and A.store.find(A.region, name, guid)
+    local record = lookup(A.store, A.region, name, guid)
     if not record or record.membership ~= "friend" then return false end
     if repeats[record.id] and now - repeats[record.id] < 5 then return false end
     if not valid() or conflict(record, A.region, name, guid) then return false end
