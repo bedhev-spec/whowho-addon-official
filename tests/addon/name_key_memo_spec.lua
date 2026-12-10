@@ -72,6 +72,27 @@ do
     assert(ok,err)
 end
 
+-- The size restarts at the reset, and a full memo of exactly 4096 names keeps all of them.
+do
+    local function name(i) return "Tam"..string.rep("A",i%7).." Éa"..string.rep("b",math.floor(i/7)) end
+    local calls,real=0,string.gsub
+    string.gsub=function(...) calls=calls+1; return real(...) end
+    local ok,err=pcall(function()
+        local k=load()
+        for i=1,4096 do k(name(i)) end
+        local before=calls
+        k(name(1)); k(name(4096))
+        check(calls==before,"4096 stored names are all still memoized")
+        k(name(4097))
+        k(name(6000)); k(name(6001))
+        before=calls
+        k(name(6000)); k(name(6001))
+        check(calls==before,"after the reset the size restarts: two new names both stay memoized")
+    end)
+    string.gsub=real
+    assert(ok,err)
+end
+
 -- Exactly one return value.
 check(select("#",key("Alice"))==1 and select("#",key("Alice"))==1,"one return value, folded and memoized")
 check(select("#",key(nil))==1,"one return value for a non-string")
