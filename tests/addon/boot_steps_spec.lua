@@ -9,6 +9,7 @@ end
 
 -- Every step P.Init runs after P.initialized=true, in order: {name, owner, key}.
 local steps={
+    {"manual.refresh",function(q) return q.manual end,"refresh"},
     {"installSightings",function(q) return q.BlacklistBanner end,"installSightings"},
     {"playerEvidence.install",function(q) return q.manual.playerEvidence end,"install"},
     {"playerMenu.install",function(q) return q.manual.playerMenu end,"install"},

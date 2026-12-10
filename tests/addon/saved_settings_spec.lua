@@ -335,6 +335,20 @@ for _,site in ipairs({"SetInterfaceColor","ledger","manual"}) do
     check(e.WhowhoAchievementDB and e.WhowhoAchievementDB.veteran==false,site..": a fresh install is not recorded as a veteran after a retry")
 end
 
+-- The roster rebuild after the ledger loads is a boot step: a throw there is reported, the boot completes, and a fresh
+-- install stays a fresh install (a failed boot after the ledger save is non-empty would make the retry count it a veteran).
+do
+    local q,s,e=H.fresh(root,nil,nil,{region=3,time=100})
+    local reports={}
+    s.errorHandler=function(err) reports[#reports+1]=err end
+    local refresh,thrown=q.manual.refresh,false
+    q.manual.refresh=function(...) if not thrown then thrown=true; error("boom") end return refresh(...) end
+    check(pcall(s.event,s,"ADDON_LOADED","WhoWho") and thrown and q.initialized,"a throwing roster rebuild does not fail the boot")
+    check(#reports==1 and tostring(reports[1]):find("boom",1,true),"a throwing roster rebuild is reported once")
+    check(q.db.newLookNoticeSeen==true and e.WhowhoAchievementDB and e.WhowhoAchievementDB.veteran==false,"a fresh install stays one after a throwing rebuild")
+    check(q.Launcher.button~=nil,"the steps after the rebuild still ran")
+end
+
 -- A boot that re-enters P.Init midway still ends with the saved variable as the table the setters wrote (P.db).
 do
     local q,s,e=H.fresh(root,copy(kept),nil,{region=3,time=100})

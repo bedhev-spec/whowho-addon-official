@@ -191,9 +191,6 @@ function P.Init()
         P.manual.batchRefresh.restore(old.refreshReadyAt)
         P.manual.init()
         P.manual.encounterLedger.init(WhowhoEncounterDB)
-        -- The first roster build ran before the ledger's class cache loaded: rebuild once (no signal).
-        -- The ledger stays second: loading it first would let a throw in init mark a fresh install a veteran on retry.
-        if P.manual.store then P.manual.refresh(nil,true) end
     end
     WhowhoPreviewDB=P.db
     P.initialized=true
@@ -201,6 +198,9 @@ function P.Init()
     -- Only the slider's absolute range: the viewport clamp is applied on display, never saved.
     -- A failed clamp keeps a finite saved scale as it was.
     step(function() P.db.scale=P.ClampScale(P.db.scale,true) end)
+    -- The first roster build ran before the ledger's class cache loaded: rebuild once (no signal). A step, so a throw
+    -- cannot fail the boot after the ledger save is non-empty (a retry would count a fresh install as a veteran).
+    step(function() if P.manual.store then P.manual.refresh(nil,true) end end)
     step(function() P.BlacklistBanner.installSightings() end)
     step(function() P.manual.playerEvidence.install() end)
     step(function() P.manual.playerMenu.install() end)
