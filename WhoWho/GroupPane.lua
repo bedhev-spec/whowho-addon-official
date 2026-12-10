@@ -98,8 +98,8 @@ local function playersText(n) return L(P.Plural(n,"%d player","%d players"),n) e
 local function savedAs(who)
     local store,region=A.store,A.region
     if not (store and region) then return nil end
-    local G=P.GuildBlacklist
-    local lookup=type(G)=="table" and type(G.bannerLookup)=="function" and G.bannerLookup(region) or nil
+    local guildList=P.GuildBlacklist
+    local lookup=type(guildList)=="table" and type(guildList.bannerLookup)=="function" and guildList.bannerLookup(region) or nil
     local standing=P.SavedStanding.of(store,region,who.name,who.guid,lookup)
     local kind,source=P.SavedStanding.display(standing)
     return source=="personal" and kind or nil,standing.conflict==true,source=="guild"
