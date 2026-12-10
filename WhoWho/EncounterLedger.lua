@@ -296,7 +296,7 @@ function E.guildRowClass(region,name,shared,guid)
     local whoCached
     if viaWho then cached,whoCached=nil,cached end
     local store=A.store
-    local found=store and store.find(region,name,guid or cachedGuid)
+    local found=P.SavedStanding.of(store,region,name,guid or cachedGuid).record
     local known=found and found.lastKnown and found.lastKnown.class
     local who=found and found.whoSeen
     return known and validClass(known.value) and known.value or cached or shared or whoCached

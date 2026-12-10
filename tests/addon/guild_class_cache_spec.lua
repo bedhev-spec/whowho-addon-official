@@ -323,6 +323,18 @@ do
     check(ledger.guildRowClass(3,NAME,"WARLOCK","pg")=="DRUID" and ledger.guildRowClass(3,NAME,"WARLOCK","zz")=="WARLOCK",
         "a personal entry of another GUID than the one read now is another player")
 
+    -- A Friend saved under an old name is the same player by GUID: its class colours the Guild row of the new name.
+    local friend=assert(A.store.add({fullName="Old Name",region=3,identityState="resolved",membership="friend",note=""},100))
+    assert(A.store.observe(friend.id,3,"Old Name","fgx","Target",100,"PALADIN"))
+    A.refresh()
+    cache("New Name","MAGE","fgx")
+    check(ledger.guildRowClass(3,"New Name","WARLOCK","fgx")=="PALADIN" and ledger.guildRowClass(3,"New Name","WARLOCK")=="PALADIN",
+        "a renamed Friend's known class wins on the Guild row (GUID read now or cached)")
+    check(ledger.guildRowClass(3,"New Name","WARLOCK","zz")=="WARLOCK" and ledger.guildRowClass(3,"Old Name","WARLOCK","zz")=="WARLOCK",
+        "another GUID, under the new or the old name, is not the Friend")
+    check(ledger.guildRowClass(3,"Nobody Here","WARLOCK","nx")=="WARLOCK","no saved record: the shared class as before")
+    entries(e)["3:"..key("New Name")]=nil
+
     local who=personal("Only Who","wg",nil,"MAGE")
     check(class({name="Only Who"})=="MAGE" and class({name="Only Who",class="WARLOCK"})=="WARLOCK",
         "a personal Who class fills only when nothing else has a class")
