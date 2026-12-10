@@ -189,8 +189,9 @@ function P.Init()
         P.manual.achievementSound.setVolume(old.achievementSoundVolume==nil and alertSound.volume() or old.achievementSoundVolume)
         P.manual.achievementSound.setEnabled(old.achievementSoundEnabled==nil and alertSound.enabled() or old.achievementSoundEnabled==true)
         P.manual.batchRefresh.restore(old.refreshReadyAt)
-        P.manual.init()
+        -- The ledger first: the first roster build reads its class cache.
         P.manual.encounterLedger.init(WhowhoEncounterDB)
+        P.manual.init()
     end
     WhowhoPreviewDB=P.db
     P.initialized=true
