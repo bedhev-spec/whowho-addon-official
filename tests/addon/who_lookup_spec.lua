@@ -1084,7 +1084,8 @@ do
     for _, item in ipairs(A.records) do if item.id == other.id then S.Select(item) end end
     local text = S.footer:GetText()
     late("Late One")
-    assert(classOf("Late One") == "SHAMAN" and S.footer:GetText() == text, "another selected row keeps its footer")
+    assert(classOf("Late One") == "SHAMAN" and text == "Checking Who…" and S.footer:GetText() == defaultText,
+        "another selected row: the answer is not shown on it and the search text is not kept")
 
     S.SetSection("blacklist")
     typed("Late Two")

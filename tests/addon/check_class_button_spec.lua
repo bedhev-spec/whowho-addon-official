@@ -346,7 +346,8 @@ do
     local kept = footer()
     guild.entries = {{name="Vin Chosen", reasonIds={"spam"}}}
     answer("Ula Away")
-    check(footer() == kept and footer() ~= gone, "a notice for another row is not shown on the selected one: " .. tostring(footer()))
+    check(kept == L("Checking Who…") and footer() == L("Manual checks use target, group, guild and Recent Allies.") and footer() ~= gone,
+        "another selected row: the answer is not shown on it and the search text is not kept: " .. tostring(footer()))
     -- It never overwrites a notice that is not this check's.
     asked("Tom Shown")
     guild.entries = {{name="Someone Else", reasonIds={"spam"}}}
@@ -936,7 +937,8 @@ do
         check(S.selected == nil and footer() == L("Checking Who…"), name .. ": setup, repainted, selection cleared")
         end_(name)
         check(footer() == gone, name .. ": the footer ends on the message: " .. tostring(footer()))
-        check(not A.store.find(3, name) and not W.filter, name .. ": nothing was written")
+        check(not A.store.find(3, name) and not W.filter and not A.whoLookup.hasReports() and not item(name),
+            name .. ": nothing was written, no report kept")
     end
     deleted("Ona Deleted", function(name) answer(name) end)
     deleted("Pim Timeout", function()

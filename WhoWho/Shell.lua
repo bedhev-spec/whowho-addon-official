@@ -451,8 +451,8 @@ local function runClassLookup(record,request,localOnly)
         local onPage=S.window:IsVisible() and S.section==(guild and "guildBlacklist" or "blacklist")
         if onPage and mine then
             previousText=showFooter(message,not progress[message])
-        elseif not onPage and previousText and S.footer:GetText()==previousText then
-            -- A hidden window or another page cannot show the answer: never keep this check's "Checking Who…".
+        elseif previousText and S.footer:GetText()==previousText then
+            -- Not shown here (hidden, another page or row): never keep this check's "Checking Who…".
             S.ResetFooter(); previousText=nil
         end
     end
