@@ -197,7 +197,7 @@ local function finishGuild(work, message, accept)
         local at = read(GetServerTime)
         if work.row.class then
             local changed = A.encounterLedger.cacheGuildClass(subject.region, subject.fullName, work.row.class, nil, at)
-            -- Found only when the row now resolves to a class: a GUID entry of an unknown class refuses the Who row.
+            -- Found only when the row now resolves to a class: a Who row never replaces an entry the resolver trusts.
             local entry = guildEntry(subject)
             if entry and A.encounterLedger.guildRowClass(subject.region, entry.name, entry.class) then
                 message = "Class found through Who."

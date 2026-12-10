@@ -43,8 +43,11 @@ do
     assert(footer() == p.L("Class found through Who."), "the answer is accepted: " .. tostring(footer()))
     local stored = entry("Bob Smith")
     assert(stored and stored.class == "SHAMAN" and stored.guid == nil and stored.who == true, "the Who class replaced the foreign entry")
-    S.RefreshGuildBlacklist()
     assert(guildRow("Bob Smith").record.class == "SHAMAN" and not S.checkStatus:IsShown(), "the row shows it and the check is gone")
+    -- The replace is lossy but not final: a later unit read of the old GUID caches its class and takes the name back.
+    assert(ledger.cacheGuildClass(3, "Bob Smith", "WARRIOR", "gX", 6000), "a unit read of the old GUID replaces the Who entry")
+    assert(entry("Bob Smith").class == "WARRIOR" and entry("Bob Smith").guid == "gX" and not entry("Bob Smith").who, "its class is cached again")
+    assert(ledger.guildRowClass(3, "Bob Smith") == "WARRIOR", "and it is the name's holder again")
 end
 
 -- The cache's GUID is the name's holder (it is the newer sighting): a Who answer never replaces it.
@@ -55,6 +58,15 @@ do
     assert(ledger.cacheGuildClass(3, "Cora Trusted", "SHAMAN", nil, 9500) == false, "a Who row does not replace the holder's entry")
     local stored = entry("Cora Trusted")
     assert(stored.class == "WARRIOR" and stored.guid == "gA", "the entry is unchanged")
+end
+
+-- A tie in last sighting goes to the cache: its GUID stays the name's, so the Who row is refused.
+do
+    cases = cases + 1
+    e.WhowhoEncounterDB.guildClasses["3:" .. key("Tess Tied")] = {class="WARRIOR", guid="gA", at=5000}
+    seen("Tess Tied", "gB", 5000)
+    assert(ledger.cacheGuildClass(3, "Tess Tied", "SHAMAN", nil, 5500) == false and entry("Tess Tied").class == "WARRIOR",
+        "a tie does not rule the cache out")
 end
 
 -- No encounter at all: the cache's GUID stands for the name, so Who is refused there too.

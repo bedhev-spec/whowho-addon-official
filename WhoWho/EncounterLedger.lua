@@ -241,7 +241,8 @@ local function ruledOut(cachedGuid,guid) return guid~=nil and cachedGuid~=nil an
 
 -- Writes one entry; true when what the Guild page shows may change: a class, or the GUID that picks the saved record.
 -- guid nil is a Who row (name only, who=true): it never replaces an entry a unit read proved (unless foreign: the resolver
--- rules that entry out), and any unit read replaces it.
+-- rules that entry out), and any unit read replaces it. A replace by a Who row is lossy: the old GUID's class is gone
+-- (the name-only class stands in for it) until a unit read of that GUID caches it again.
 local function putClass(map,key,class,guid,at,foreign)
     local entry=map[key]
     if entry then
@@ -274,14 +275,15 @@ local function cacheClass(row,class)
     return putClass(map,key,class,row.guid,row.startedAt)
 end
 
--- A class read by the Guild page's Check class: a unit read (guid) or a Who row (no guid), same rules as a sighting.
+-- A class read by the Guild page's Check class: a unit read (guid), or a Who row (no guid) that replaces only an entry
+-- the resolver rules out (cacheRuledOut); otherwise the rules of a sighting.
 function E.cacheGuildClass(region,name,class,guid,at)
     local map=db and db.guildClasses
     local key=validClass(class) and type(map)=="table" and stamp(at)
         and (guid==nil or type(guid)=="string" and guid~="") and classKey(region,name)
     if key then
         local entry=map[key]
-        return putClass(map,key,class,guid,at,guid==nil and entry~=nil and entry.guid~=nil and cacheRuledOut(region,name,key,entry.guid))
+        return putClass(map,key,class,guid,at,guid==nil and entry~=nil and cacheRuledOut(region,name,key,entry.guid))
     end
 end
 
