@@ -189,9 +189,11 @@ function P.Init()
         P.manual.achievementSound.setVolume(old.achievementSoundVolume==nil and alertSound.volume() or old.achievementSoundVolume)
         P.manual.achievementSound.setEnabled(old.achievementSoundEnabled==nil and alertSound.enabled() or old.achievementSoundEnabled==true)
         P.manual.batchRefresh.restore(old.refreshReadyAt)
-        -- The ledger first: the first roster build reads its class cache.
-        P.manual.encounterLedger.init(WhowhoEncounterDB)
         P.manual.init()
+        P.manual.encounterLedger.init(WhowhoEncounterDB)
+        -- The first roster build ran before the ledger's class cache loaded: rebuild once (no signal).
+        -- The ledger stays second: loading it first would let a throw in init mark a fresh install a veteran on retry.
+        if P.manual.store then P.manual.refresh(nil,true) end
     end
     WhowhoPreviewDB=P.db
     P.initialized=true

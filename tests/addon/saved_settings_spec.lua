@@ -322,10 +322,11 @@ for _,site in ipairs({"SetInterfaceColor","ledger"}) do
 end
 
 -- A fresh install whose first boot throws stays a fresh install on the retry: no new-look notice, not a veteran.
-for _,site in ipairs({"SetInterfaceColor","ledger"}) do
+for _,site in ipairs({"SetInterfaceColor","ledger","manual"}) do
     local q,s,e=H.fresh(root,nil,nil,{region=3,time=100})
     local owner,name=q,site
     if site=="ledger" then owner,name=q.manual.encounterLedger,"init" end
+    if site=="manual" then owner,name=q.manual,"init" end
     local orig,thrown=owner[name],false
     owner[name]=function(...) if not thrown then thrown=true; error("boom") end return orig(...) end
     check(not pcall(s.event,s,"ADDON_LOADED","WhoWho") and thrown,site..": the first boot of a fresh install fails")

@@ -24,4 +24,25 @@ check(row.blacklistWhoClass=="MAGE" and not row.blacklistSavedClass,"the cached 
 check(not reloaded.whoLookup.canCheckBlacklist(row),"and Check class is not offered for it")
 check(reloaded.encounterLedger.available(),"the ledger is loaded")
 
+-- A ledger the load refuses (unknown version) leaves the first roster as built: the entry loads, classless, no error.
+local _,_,_,refused=T.fresh(nil,nil,{version=2,nextId=1,regions={}},A.store.export())
+local bare=item(refused,"Zed Persist")
+check(bare~=nil and bare.blacklistWhoClass==nil and refused.whoLookup.canCheckBlacklist(bare),"a refused ledger gives a classless entry that offers Check class")
+
+-- The rebuild after the ledger loads sends no signal, and a boot without an address book (no region) still completes.
+do
+    local H=T.H
+    local q,sim=H.fresh(root,nil,nil,{region=3,time=100})
+    local signals,atLedger=0,nil
+    q.Signals.on("bookChanged",function() signals=signals+1 end)
+    local init=q.manual.encounterLedger.init
+    q.manual.encounterLedger.init=function(...) local result=init(...); atLedger=signals; return result end
+    local install,between=q.BlacklistBanner.installSightings,nil
+    q.BlacklistBanner.installSightings=function(...) between=signals-atLedger; return install(...) end
+    check(pcall(sim.event,sim,"ADDON_LOADED","WhoWho") and q.initialized,"setup: the boot completes")
+    check(between==0,"the roster rebuild after the ledger loads sends no bookChanged")
+    local bare,bareSim=H.fresh(root,nil,nil,{region=nil,time=100})
+    check(pcall(bareSim.event,bareSim,"ADDON_LOADED","WhoWho") and bare.initialized and bare.manual.store==nil,"a boot without an address book completes")
+end
+
 print("RESULT guild_class_boot "..T.count().." passed")
