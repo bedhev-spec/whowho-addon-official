@@ -17,7 +17,7 @@ local nextId=0
 local function row(name,guid,class,at,options)
     options=options or {}
     nextId=nextId+1
-    return {id=nextId,playerId=options.personal and nextId or guildBase+nextId,region=options.region or 3,name=name,guid=guid,class=class,
+    return {id=nextId,playerId=options.playerId or options.personal and nextId or guildBase+nextId,region=options.region or 3,name=name,guid=guid,class=class,
         startedAt=at-10,lastObservedAt=at,endedAt=at+10,target=true}
 end
 local function saved(rows,cache)
@@ -64,6 +64,20 @@ check(entry("Eee Single")=="SHAMAN","a name with one row is seeded")
 check(fired==0,"loading sends no signal")
 check(ledger.guildRowClass(3,"Aaa Old",nil)=="MAGE","a Guild row of the name shows the seeded class at once")
 check(ledger.guildRowClass(3,"Aaa Old",nil,"g1")==nil,"another GUID of the name does not take it")
+
+-- The first Guild player's id is exactly the range start: it seeds.
+do
+    ledger.init(saved({row("Rrr First","r1","ROGUE",100,{playerId=guildBase})},nil))
+    check(entry("Rrr First")=="ROGUE","a row at the start of the guild range seeds")
+end
+
+-- Two rows of a name seen at the same time: the first in the ledger's order (the later id) seeds, as the holder does.
+do
+    ledger.init(saved({row("Sss Twin","s1","MAGE",100),row("Sss Twin","s2","PRIEST",100)},nil))
+    local _,guid=entry("Sss Twin")
+    check(guid=="s2","equal last sightings: the row the holder index picks seeds")
+    check(ledger.guildRowClass(3,"Sss Twin",nil)=="PRIEST","and the Guild row shows that one")
+end
 
 -- A name in two regions keeps one entry per region.
 do
