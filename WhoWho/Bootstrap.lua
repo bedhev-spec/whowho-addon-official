@@ -103,11 +103,12 @@ P.Signals.on("guildChanged",rebuildSharedClasses)
 P.Signals.on("guildClassChanged",rebuildSharedClasses)
 P.Signals.on("guildChanged",repaintEncounterClasses)
 P.Signals.on("guildClassChanged",repaintEncounterClasses)
--- A Friend or Personal record can give a Guild row its class (EncounterLedger.guildRowClass).
+-- A Friend or Personal record, or a sighting that moves the name's GUID, can give a Guild row its class (EncounterLedger.guildRowClass).
 local function repaintGuildClasses() P.Shell.RefreshGuildClasses() end
 P.Signals.on("friendsChanged",repaintGuildClasses)
 P.Signals.on("blacklistMetadataChanged",repaintGuildClasses)
 P.Signals.on("bookChanged",repaintGuildClasses)
+P.Signals.on("blacklistLastSeenChanged",repaintGuildClasses)
 -- Group points change what a Friend row shows.
 P.Signals.on("groupsChanged",function() P.Shell.RefreshFriends() end)
 -- The Group pane repaints while shown: a new group, or a saved or Guild-listed player whose chip changes.

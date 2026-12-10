@@ -453,6 +453,30 @@ do
     encounter(ledger,"New Name","other",nil,7000)
     check(rowClass("New Name")==nil and banner("New Name","other")==nil,"another GUID met under the name since: the Friend's class goes")
 
+    -- A sighting that merges into an older stored row keeps that row's start: the order is by last sighting, as the banner reads it.
+    friend("Mia Merge","mg1","PALADIN")
+    encounter(ledger,"Mia Merge","mg1","PALADIN",1000)
+    encounter(ledger,"Mia Merge","mg2",nil,1200)
+    encounter(ledger,"Mia Merge","mg1",nil,1400)
+    local stored=e.WhowhoEncounterDB.regions[3]
+    local mg1,mg2
+    for _,r in ipairs(stored) do
+        if r.name=="Mia Merge" and r.guid=="mg1" then mg1=r elseif r.name=="Mia Merge" and r.guid=="mg2" then mg2=r end
+    end
+    check(mg1 and mg2 and mg1.startedAt==1000 and mg1.endedAt==1400 and mg2.startedAt==1200 and mg2.endedAt==1200,
+        "setup: the 1400 sighting merged into the 1000 row")
+    check(banner("Mia Merge","mg1")=="PALADIN" and rowClass("Mia Merge")=="PALADIN",
+        "the GUID met last is the one that merged into the older row: the row shows what the banner shows")
+
+    -- Rows of another region never speak for this region's name.
+    friend("Rho Region","r1","MAGE")
+    encounter(ledger,"Rho Region","r1",nil,5000)
+    e.WhowhoEncounterDB.regions[4]={{id=900,playerId=1e9+900,region=4,name="Rho Region",guid="r2",startedAt=9000,
+        lastObservedAt=9000,endedAt=9000}}
+    encounter(ledger,"Unrelated Zed","uz",nil,9500)
+    check(rowClass("Rho Region")=="MAGE","a newer GUID under the same name in region 4 leaves the region 3 row alone")
+    e.WhowhoEncounterDB.regions[4]=nil
+
     -- Edge B (decided): shared and Who classes are name-only; a known GUID mismatch drops the cache, never the shared class.
     personal("Dina Mismatch","G9",nil)
     cache("Dina Mismatch","WARRIOR","X")
@@ -480,6 +504,7 @@ do
         if token=="MAGE" then return {r=.4,g=.8,b=1} end
         if token=="WARLOCK" then return {r=.8,g=.6,b=1} end
         if token=="ROGUE" then return {r=1,g=.9,b=.1} end
+        if token=="PALADIN" then return {r=.9,g=.5,b=.7} end
     end}
     local shared={}
     local lookup=p.GuildBlacklist.bannerLookup
@@ -579,6 +604,25 @@ do
     check(repaints==before+1 and rowFor(S,"Fourth Person").name.textColor[1]==.4,"the repaint is not lost to the throw")
     s:tick(60)
     check(repaints==before+1,"and it is not repeated by the next scan")
+
+    -- A sighting with no readable class still names the GUID: the Friend renamed to the listed name colours the row at
+    -- once, with no re-pick.
+    e.UnitClass=function() end
+    local friend=assert(A.store.add({fullName="Old Nm",region=3,identityState="resolved",membership="friend",note=""},100))
+    assert(A.store.observe(friend.id,3,"Old Nm","gfn","Target",100,"PALADIN"))
+    A.refresh()
+    world.listed["New Nm"]=true
+    state.entries[#state.entries+1]={name="New Nm",reasonIds={"spam"}}
+    S.RefreshGuildBlacklist()
+    check(rowFor(S,"New Nm").name.textColor[1]==p.colors.text[1],"setup: nothing links the new name to the Friend yet")
+    local revision=A.encounterLedger.classRevision()
+    s:set("target","New Nm","gfn",true)
+    s:tick(1)
+    check(A.encounterLedger.classRevision()==revision and not entries(e)["3:"..p.GuildBlacklistName.Key("New Nm")],
+        "setup: the sighting cached no class")
+    check(rowFor(S,"New Nm").name.textColor[1]==.9,"the row shows the Friend's class as soon as the scan ends")
+    s:set("target",nil,nil,true)
+    s:tick(60)
 end
 
 -- Nothing reaches guildmates; leaving the guild keeps the cache.
