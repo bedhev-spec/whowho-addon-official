@@ -129,7 +129,7 @@ local function renderRecord(record, resetScroll)
     else
         local class=roster.DisplayClass(record,blacklist and not guild)
         d.name:SetText(guild and displayText(record.fullName) or record.fullName)
-        -- Guild colors rely only on the shared class, while personal rows keep the established white fallback.
+        -- Blacklist names take the class the row shows (EncounterLedger.guildRowClass order); Friends keep the white fallback.
         colorName(d.name,not guild and record or nil,true,blacklist and class or nil)
         -- Personal entries add the faction after the class; the guild list shares no faction.
         local meta=rows.ClassName(class)

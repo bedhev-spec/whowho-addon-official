@@ -311,8 +311,8 @@ end
 -- stay whatever the GUID. The personal entry is the saved player found by GUID first (a renamed Friend or Blacklist
 -- entry counts), else by name; a cache entry, or a personal entry under that name, of another GUID is another player.
 -- guid is the one read now (banner) or saved (Personal, Encounters). Without one the name's best known GUID stands in:
--- the newer of the cache's and the newest encounter's, so a Guild row decides as the banner would for that player;
--- with none known, by name.
+-- the newer (by last sighting) of the cache's and the newest encounter's, so a Guild row decides as the banner would
+-- for that player. Encounters are kept 30 days, so an older sighting no longer counts; with no GUID known, by name.
 function E.guildRowClass(region,name,shared,guid)
     shared=validClass(shared) and shared or nil
     local key=classKey(region,name)

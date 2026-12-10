@@ -88,7 +88,8 @@ local function readSighting(token, source, store, region, sampled, metadata, own
     local evidence,changed,waitingForClock=A.captureBlacklistMetadata(token,store,region,name,guid,source,owns,ownedFields)
     if not changed then
         -- A guild match has no saved entry to settle it: it is complete once both fields are read.
-        -- A first sighting has no stored class yet: the validated unit read just taken colours this banner.
+        -- The live read only fills an empty class. With no read cached the row order shows (shared class); once the scan
+        -- caches a GUID-proven read it outranks the shared one.
         if not sighting.class and evidence and evidence.class then sighting.class=evidence.class end
         sighting.incomplete=not (sighting.guild and evidence and evidence.class and evidence.faction) or nil
         sighting.retry=sighting.incomplete and not repeated and metadata.retried~="cancelled" and (evidence~=nil or waitingForClock)

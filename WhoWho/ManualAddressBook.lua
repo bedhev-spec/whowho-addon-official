@@ -628,7 +628,8 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     end
     local saved,commitIssue=commit(candidate,record,transition,beforePublish)
     if not saved then return nil,commitIssue end
-    -- Which status check a Friend add gets after its Save click ("friend": local then Who; "menu": local only). Nothing runs here.
+    -- Which status check a Friend add gets after its Save click. Nothing runs here. "friend": local then Who.
+    -- "menu": local only when the add has a class; a classless one runs local then Who (Shell lookupStep).
     local statusCheck
     if not partial and (not old or draft) and section == "friend" and not moving and A.targetCheck
         and (not quickAdd or picked and evidence.source == "Player menu") then

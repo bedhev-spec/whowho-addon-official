@@ -1,6 +1,6 @@
 -- Simulated widgets and Who; these cases do not establish in-game behavior.
--- Characterization before the "Check class" button: the detail panes of Guild and Personal Blacklist rows, and the
--- Personal lookup (requestBlacklist, StartSavedLookup) that the button will reuse, called inside a click.
+-- The "Check class" offer on the detail panes of Guild and Personal Blacklist rows, and the Personal lookup
+-- (requestBlacklist, StartSavedLookup) that the button reuses, called inside a click.
 local root = arg[1] or "."
 local W = dofile(root .. "/tests/addon/who_click_support.lua")(root)
 local config, p, s, e, sends = W.config, W.p, W.s, W.e, W.sends
@@ -36,7 +36,7 @@ local function ask(entry)
     return sent, got, dropped
 end
 
--- Detail panes: no class button on a Guild or Personal Blacklist row today.
+-- Detail panes: the class check is offered only on a classless Guild or Personal Blacklist row.
 do
     cases = cases + 1
     W.target = nil

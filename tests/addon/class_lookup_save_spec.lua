@@ -381,7 +381,7 @@ do
 end
 
 -- The form closing during the commit ends the click's hardware event: only local reads run, Who is not even attempted
--- (a refused attempt would still start the 20 s wait), so the next real Save can ask at once.
+-- (a refused attempt would still start the 15 s wait), so the next real Save can ask at once.
 do
     cases = cases + 1
     tick(); W.target = nil

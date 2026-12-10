@@ -1,6 +1,6 @@
 -- Characterization: where a class comes from after each way of saving a personal entry, and when the save click
--- sends Who. Simulated widgets and Who; these cases do not establish in-game behavior. Cases that pin a known gap
--- (a classless Guild "also personal" entry, a retyped player-menu add, a classless Group add) are not here.
+-- sends Who. Simulated widgets and Who; these cases do not establish in-game behavior. A classless Guild "also
+-- personal" entry and a classless Group add are in class_lookup_save_spec, a retyped player-menu add in player_menu_spec.
 local root = arg[1] or "."
 local H = dofile(root .. "/tests/addon/harness.lua")
 local config = {region=3, time=100}

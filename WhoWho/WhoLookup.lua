@@ -43,6 +43,7 @@ local function blacklistRecord(subject)
     if sameBlacklist(record, subject) then return record end
 end
 
+-- Accepted limit: a renamed player's entry still offers Check class by its saved name, which may not find them.
 function lookup.canCheckBlacklist(item)
     return item and item.membership == "blacklist" and item.identityState == "resolved"
         and not item.blacklistSavedClass and not item.blacklistWhoClass
@@ -57,7 +58,7 @@ local function guildReady(scope)
 end
 
 -- A Guild Blacklist row that shows no class (see EncounterLedger.guildRowClass for what counts), in a ready guild:
--- the button asks this, so it is never shown for a click that the request would refuse.
+-- the button asks this. The click can still be refused later (combat, world, region, cooldown, a changed row) and says why.
 function lookup.canCheckGuild(item)
     return item and item.membership == "guildBlacklist" and not item.class and guildReady(item.scope)
         and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
@@ -506,6 +507,8 @@ end
 
 -- Shared by the Personal and Guild class checks: one at a time, released on every exit (a throw included); a Who that
 -- was sent stays pending. step(work, owns) reads what is local, then asks Who.
+-- Accepted limit: while another Blacklist/Guild check runs (its Who wait included), this one returns the cooldown message
+-- before any local read, so a second entry's free nearby read waits.
 local function runBlacklist(work, step)
     local busy = blacklistWork
     if busy then
@@ -542,7 +545,8 @@ function lookup.requestBlacklist(subject, notify, localOnly)
     end)
 end
 
--- A Guild row's class: a unit read of that player first (GUID-checked), then Who. Both land in the local class cache.
+-- A Guild row's class: any GUID-proven local read (target, mouseover, group, nameplates, guild roster, Recent Allies,
+-- Friends, chat cache, saved records), then Who. Both land in the local class cache.
 function lookup.requestGuild(record, notify)
     if not lookup.canCheckGuild(record) then return identityMessage end
     local subject = {membership="guildBlacklist", id=record.id, scope=record.scope, region=A.region, fullName=record.fullName}

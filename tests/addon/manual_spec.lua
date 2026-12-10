@@ -360,7 +360,7 @@ local details=S9.detail
 check(S9.checkStatus:IsShown() and S9.checkStatus:IsEnabled()
     and details.meta:IsShown() and details.meta:GetText()=="Class unknown  ·  Unknown" and not details.attemptLabel:IsShown()
     and not details.heading:IsShown() and not details.observationLabel:IsShown(),
-    "Blacklist details omit Friend status fields and actions")
+    "Blacklist details omit Friend status fields and actions, and offer Check class on a classless entry")
 local chipLabels=details.reasonLabels
 check(chipLabels and #chipLabels==2 and chipLabels[1]=="Spam / advertising" and chipLabels[2]=="Other"
     and not details.reasonView:IsShown() and details.reasons:GetText()=="Spam / advertising, Other"
