@@ -14,11 +14,11 @@ function G.records()
     local backend=P.GuildBlacklist
     local entries=backend.list()
     local peers=token and backend.peerCount and backend.peerCount(token)
-    local records={}
+    local records,region,ledger={},P.manual.region,P.manual.encounterLedger
     for i,entry in ipairs(entries) do
         local key=P.GuildBlacklistName.Key(entry.name)
         records[i]={id=scope.."\0"..key,scope=scope,searchKey=key,fullName=entry.name,membership="guildBlacklist",
-            class=entry.class,reasonIds=entry.reasonIds,note=entry.note and backend.canShareNote(entry.note) and entry.note or nil}
+            class=ledger.guildRowClass(region,entry.name,entry.class),reasonIds=entry.reasonIds,note=entry.note and backend.canShareNote(entry.note) and entry.note or nil}
     end
     local checked,checkedStatus,checkedScope=guildContext()
     if checkedScope~=scope then return {},nil,checkedStatus end
@@ -89,9 +89,10 @@ function G.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsVie
     local ok,result
     -- A paused transport resumes with a new write token; scope still identifies the same guild.
     if ownsGuild() then ok,result=pcall(backend.add,name,reasons,sharedNote,(backend.context()),ownsGuild) end
-    if ok and (result=="shared" or result=="unchanged") then return true end
+    -- The third value hands the personal entry to the caller's class lookup, which needs this click.
+    if ok and (result=="shared" or result=="unchanged") then return true,nil,personal end
     if personalSaved and ownsPersonal() then
-        return nil,personalSaveMessage(result)
+        return nil,personalSaveMessage(result),personal
     end
     return nil,guildAddErrors[result] or unavailable
 end

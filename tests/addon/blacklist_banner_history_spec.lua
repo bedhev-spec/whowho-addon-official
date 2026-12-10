@@ -262,8 +262,8 @@ do
     S.rows[1]:Click()
     local field=S.detail.observation
     check(S.layoutMode=="compact" and S.selectedId==saved.id and S.details:IsVisible()
-        and not S.checkStatus:IsShown() and not S.checkStatus:IsEnabled(),
-        "compact Blacklist detail hides the Friend status action")
+        and S.checkStatus:IsShown() and S.checkStatus:IsEnabled(),
+        "compact Blacklist detail of a classless entry offers Check class instead of the Friend status action")
     check(S.detail.observationLabel:GetText()=="Last seen" and field:IsVisible()
         and field:GetText()==dateText(71).." · Mulgore" and s.reads()==before,
         "selecting a saved entry uses its latest retained observation time and zone without a unit search")
@@ -295,8 +295,8 @@ do
     R.SetSection("blacklist"); R.rows[1]:Click()
     check(R.layoutMode~="compact" and R.detail.observation:IsVisible()
         and R.detail.observation:GetText()==re.date("%d/%m/%Y %H:%M",182)
-        and not R.checkStatus:IsVisible(),
-        "wide Blacklist keeps the date of a persisted zone-less observation")
+        and R.checkStatus:IsVisible(),
+        "wide Blacklist keeps the date of a persisted zone-less observation (and offers Check class: no class yet)")
 
     assert(A.delete(saved))
     local replacement=s:add("First Person","first")

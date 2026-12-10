@@ -49,13 +49,47 @@ function lookup.canCheckBlacklist(item)
         and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
 end
 
+-- The guild list is usable for a check only while the guild is settled and is the one the row came from.
+local function guildReady(scope)
+    local backend = P.GuildBlacklist
+    local _, status, current = backend.context()
+    return status == "ready" and current == scope
+end
+
+-- A Guild Blacklist row that shows no class (see EncounterLedger.guildRowClass for what counts), in a ready guild:
+-- the button asks this, so it is never shown for a click that the request would refuse.
+function lookup.canCheckGuild(item)
+    return item and item.membership == "guildBlacklist" and not item.class and guildReady(item.scope)
+        and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
+end
+
+-- Record state only: a resolved Friend with no class from any source.
+function lookup.canCheckFriend(item)
+    return item and item.membership == "friend" and item.identityState == "resolved" and not item.class
+        and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
+end
+
 local function currentView(subject)
     for _, item in ipairs(A.records) do
         if same(item, subject) then return item end
     end
 end
 
+-- The guild list entry behind a request: still listed, in the same ready guild scope.
+local function guildEntry(subject)
+    if not guildReady(subject.scope) then return end
+    for _, entry in ipairs(P.GuildBlacklist.list()) do
+        if entry.name == subject.fullName then return entry end
+    end
+end
+
+local function guildClassless(subject)
+    local entry = guildEntry(subject)
+    return entry ~= nil and A.encounterLedger.guildRowClass(subject.region, entry.name, entry.class) == nil
+end
+
 local function otherFaction(subject)
+    if subject.membership == "guildBlacklist" then return false end
     if subject.membership == "blacklist" then
         local item = blacklistRecord(subject)
         local faction = item and item.lastKnown and item.lastKnown.faction
@@ -92,6 +126,7 @@ end
 
 local function ownsSubject(work)
     local subject = work.subject
+    if work.guild then return subject ~= nil and guildEntry(subject) ~= nil end
     if work.blacklist then return subject and blacklistRecord(subject) ~= nil end
     return subject and A.store and same(A.store.get(subject.id), subject)
         and A.targetCheck.attempts[subject.id] == work.attempt
@@ -99,6 +134,7 @@ end
 
 local function blacklistEligible(work)
     if work.revision ~= contextRevision or not blacklistInWorld or not work.subject then return false end
+    if work.guild then return guildClassless(work.subject) end
     local record = blacklistRecord(work.subject)
     return record and not (record.lastKnown and record.lastKnown.class) and not reports[record.id]
 end
@@ -140,6 +176,24 @@ local function finishBlacklist(work, message, accept)
     if ownsSubject(work) then work.notify(subject, message) end
 end
 
+-- A Who row has no GUID: it fills only a Guild row that has no class, and only while the row is still that row.
+local function finishGuild(work, message, accept)
+    local subject = work.subject
+    if accept and work.row and blacklistEligible(work) and context(subject.region) then
+        local at = read(GetServerTime)
+        if work.row.class then
+            local changed = A.encounterLedger.cacheGuildClass(subject.region, subject.fullName, work.row.class, nil, at)
+            if changed ~= nil then
+                message = "Class found through Who."
+                if changed then P.Signals.emit("guildClassChanged") end
+            end
+        elseif number(at) then
+            message = "Who result has no class."
+        end
+    end
+    if ownsSubject(work) then work.notify(subject, message) end
+end
+
 -- Forever's Group Finder Who tab opens its panel on every WHO_LIST_UPDATE, which the client sends instead of
 -- chat lines when a search returns many results. Safety net: our lookup mutes it.
 local mutedWhoPanel
@@ -178,8 +232,11 @@ local function finish(work, message, accept, validNoMatch)
     if work.filter then pcall(work.remove, "CHAT_MSG_SYSTEM", work.filter) end
     if work.cancel then pcall(work.cancel, work.timer) end
     if work.blacklist then
-        if ownsSubject(work) then finishBlacklist(work, message, accept) end
+        local ok, err = pcall(function()
+            if ownsSubject(work) then (work.guild and finishGuild or finishBlacklist)(work, message, accept) end
+        end)
         if blacklistWork == work then blacklistWork = nil end
+        if not ok then error(err, 0) end
         return
     end
     if not ownsSubject(work) then settled(work.id); return end
@@ -300,7 +357,7 @@ local function exactQuery(name)
     return name
 end
 
-local function request(work)
+local function sendRequest(work)
     local subject = work.subject
     if work.blacklist then
         local issue = blacklistIssue(work)
@@ -421,6 +478,15 @@ local function request(work)
     return work.attempt.message, work.attempt.warning
 end
 
+-- A throw inside must not leave the request pending: its chat filter, timer and wait would block every later Who.
+-- A Who already sent stays pending and settles on its own. The error is raised again for the caller to report.
+local function request(work)
+    local ok, first, second = pcall(sendRequest, work)
+    if ok then return first, second end
+    if pending == work and not work.confirmed then pcall(finish, work, "Who check unavailable.") end
+    error(first, 0)
+end
+
 function lookup.request(subject)
     if subject.membership ~= "friend" then return end
     local attempt = A.targetCheck.attempts[subject.id]
@@ -428,29 +494,61 @@ function lookup.request(subject)
     return request({subject=subject, id=subject.id, attempt=attempt})
 end
 
-function lookup.requestBlacklist(subject, notify)
-    if not lookup.canCheckBlacklist(subject) then return identityMessage end
-    if blacklistWork then
-        if blacklistWork.subject and blacklistWork.subject.id == subject.id then return "Who check already running." end
+-- Shared by the Personal and Guild class checks: one at a time, released on every exit (a throw included); a Who that
+-- was sent stays pending. step(work, owns) reads what is local, then asks Who.
+local function runBlacklist(work, step)
+    local busy = blacklistWork
+    if busy then
+        if busy.subject and busy.subject.id == work.subject.id then return "Who check already running." end
         return lookup.cooldownMessage
     end
-    local work = {subject=subject, blacklist=true, notify=notify, revision=contextRevision}
     blacklistWork = work
     local function owns()
         return blacklistWork == work and blacklistEligible(work)
     end
-    local message = blacklistIssue(work)
-    if not message then
+    local ok, message = pcall(function()
+        local issue = blacklistIssue(work)
+        if issue then return issue end
+        return step(work, owns)
+    end)
+    if blacklistWork == work and pending ~= work then blacklistWork = nil end
+    if not ok then error(message, 0) end
+    return message
+end
+
+-- localOnly: read what is local and never ask Who (the click that would carry it is gone).
+function lookup.requestBlacklist(subject, notify, localOnly)
+    if not lookup.canCheckBlacklist(subject) then return identityMessage end
+    local work = {subject=subject, blacklist=true, notify=notify, revision=contextRevision}
+    return runBlacklist(work, function(_, owns)
         local current = A.tryBlacklistMetadata(subject, owns)
         if current and work.subject and work.revision == contextRevision then
             work.subject = current
-            if current.blacklistSavedClass then message = "Class found locally."
-            else message = request(work) end
-        else message = blacklistIssue(work) or identityMessage
+            if current.blacklistSavedClass then return "Class found locally." end
+            if localOnly then return "Who check unavailable." end
+            return request(work)
         end
-    end
-    if blacklistWork == work and pending ~= work then blacklistWork = nil end
-    return message
+        return blacklistIssue(work) or identityMessage
+    end)
+end
+
+-- A Guild row's class: a unit read of that player first (GUID-checked), then Who. Both land in the local class cache.
+function lookup.requestGuild(record, notify)
+    if not lookup.canCheckGuild(record) then return identityMessage end
+    local subject = {membership="guildBlacklist", id=record.id, scope=record.scope, region=A.region, fullName=record.fullName}
+    local work = {subject=subject, blacklist=true, guild=true, notify=notify, revision=contextRevision}
+    return runBlacklist(work, function(_, owns)
+        local store = A.store
+        local seen = store and A.playerEvidence.resolve(subject.fullName, store, subject.region, nil, owns)
+        local at = A.encounterLedger.now()
+        -- The click repaints the page itself (Shell.CheckClass), so no signal here.
+        if seen and seen.class and type(seen.guid) == "string" and seen.guid ~= "" and at and owns()
+            and A.encounterLedger.cacheGuildClass(subject.region, subject.fullName, seen.class, seen.guid, at) ~= nil then
+            return "Class found locally."
+        end
+        if not owns() then return blacklistIssue(work) or identityMessage end
+        return request(work)
+    end)
 end
 
 function lookup.running(id)

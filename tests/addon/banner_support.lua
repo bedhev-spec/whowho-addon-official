@@ -140,7 +140,7 @@ local function guildWorld(history)
         if world.unsettled then return nil,nil,true end
         return function(name)
             for listed in pairs(world.listed) do
-                if key(listed)==key(name) then return "guild:1","Griefing" end
+                if key(listed)==key(name) then return "guild:1:"..key(listed),"Griefing" end
             end
         end
     end

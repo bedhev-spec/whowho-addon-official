@@ -392,7 +392,7 @@ for _,viewport in ipairs({{1280,800},{484,744}}) do
         assert(point=="TOPLEFT" and textPoint=="TOPLEFT" and textInset==0
             and inset==select(2,d.meta:GetPoint()) and inset==select(2,d.reasonLabel:GetPoint())
             and inset==select(2,d.reasonView:GetPoint()) and inset==select(2,d.rule1:GetPoint())
-            and d.nameView:GetWidth()==S.details:GetWidth()-2*inset,
+            and d.nameView:GetWidth()==S.details:GetWidth()-2*inset-(S.checkStatus:IsShown() and 32 or 0),
             "both Blacklist titles share the body column and retain its full wrapping width")
     end
 end
@@ -1026,6 +1026,7 @@ do
             assert(note==original,"unchanged oversized legacy note must never be truncated by the editor")
             return {fullName=name,note=note,reasonIds=reasons}
         end,
+        startLookup=function() end,
         onSaved=function(record,scope,approval)
             assert(record.note==original and scope=="read:guild-a" and approval.note==nil and approval.reasonIds[1]=="other")
         end,
