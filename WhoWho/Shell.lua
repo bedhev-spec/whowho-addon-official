@@ -448,8 +448,12 @@ local function runClassLookup(record,request,localOnly)
             or not guild and roster.SameIdentity(shown,subject) and shown.updatedAt==subject.updatedAt)
         -- Later notices also reach a footer whose selection a repaint cleared (a removed row, a guild change).
         local mine=previousText and S.footer:GetText()==previousText and (same or not shown) or not previousText and same
-        if S.window:IsVisible() and S.section==(guild and "guildBlacklist" or "blacklist") and mine then
+        local onPage=S.window:IsVisible() and S.section==(guild and "guildBlacklist" or "blacklist")
+        if onPage and mine then
             previousText=showFooter(message,not progress[message])
+        elseif not onPage and previousText and S.footer:GetText()==previousText then
+            -- A hidden window or another page cannot show the answer: never keep this check's "Checking Who…".
+            S.ResetFooter(); previousText=nil
         end
     end
     lookup.record=record

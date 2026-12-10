@@ -854,6 +854,102 @@ do
     settleEmpty()
 end
 
+-- An opposite-faction Personal entry says what the click can do, as a Friend does: Who is refused, the nearby read is not.
+do
+    local localOnly = L("Who can't look up this player from your faction. Target them to check what's visible.")
+    local function tip() S.checkStatus.scripts.OnEnter(S.checkStatus); return tips[#tips] end
+    tick(); tick(); W.target = nil
+    personal("Hal Horde", "Horde")
+    pickPersonal("Hal Horde")
+    check(button() and tip() == localOnly, "an other-faction Personal entry names the local-only check: " .. tostring(tips[#tips]))
+    local sent, lost = press()
+    check(sent == 0 and lost == 0 and not W.filter and footer() == L("Who unavailable for the other faction."),
+        "nobody nearby: the click ends on the other-faction message: " .. tostring(footer()))
+    check(button(), "and the entry still offers the check")
+    nearby("Hal Horde", "MAGE")
+    W.target.faction = "Horde"
+    sent = press()
+    check(sent == 0 and footer() == L("Class found locally.") and item("Hal Horde").blacklistSavedClass == "MAGE",
+        "the follow-up: a player nearby is read locally: " .. tostring(footer()))
+    W.target = nil
+    -- The same faction, or none known, keeps the plain label; so does a Guild row.
+    personal("Sam Same", "Alliance")
+    pickPersonal("Sam Same")
+    check(tip() == "Check class", "a same-faction entry keeps Check class: " .. tostring(tips[#tips]))
+    personal("Nia Nofaction")
+    pickPersonal("Nia Nofaction")
+    check(tip() == "Check class", "an entry with no known faction keeps Check class")
+    W.playerFaction = "Horde"
+    A.refresh(); pickPersonal("Hal Horde")
+    check(tip() == "Check class", "faction follows the player: Horde sees its own as plain")
+    W.playerFaction = "Alliance"
+    A.refresh()
+    listed("Gus Guild")
+    pickGuild("Gus Guild")
+    check(tip() == "Check class", "a Guild row, which carries no faction, keeps Check class")
+end
+
+-- The footer never keeps a finished check's progress: an answer that cannot be painted resets it.
+do
+    local progress = L("Checking Who…")
+    local function asked(name)
+        tick(); tick(); W.target = nil
+        listed(name)
+        pickGuild(name)
+        check(press() == 1 and W.filter and footer() == progress, name .. ": setup, Who asked")
+    end
+    asked("Wyn Elsewhere")
+    S.SetSection("friend")
+    answer("Wyn Elsewhere")
+    check(cached("Wyn Elsewhere"), "another page: the class is still cached")
+    pickGuild("Wyn Elsewhere")
+    check(footer() ~= progress, "another page: back on the Guild page the footer is not the search: " .. tostring(footer()))
+    check(S.selected.class == "SHAMAN" and not S.checkStatus:IsShown(), "and the row shows the class")
+    asked("Xia Hidden")
+    S.window:Hide()
+    answer("Xia Hidden")
+    S.Open()
+    check(cached("Xia Hidden") and footer() == L("Manual checks use target, group, guild and Recent Allies."),
+        "a hidden window: reopened, the footer is the default, not the search: " .. tostring(footer()))
+    -- A notice that is not this check's stays; the follow-up shows a result when the window is open.
+    asked("Yul Notice")
+    S.footer:SetText("Another notice")
+    S.SetSection("friend")
+    answer("Yul Notice")
+    check(footer() == "Another notice", "a foreign footer text is left alone: " .. tostring(footer()))
+    S.ResetFooter()
+    asked("Zed Visible")
+    answer("Zed Visible")
+    check(footer() == L("Class found through Who."), "an open window still shows the result: " .. tostring(footer()))
+end
+
+-- A Personal entry deleted during its check: the visible footer says so, and nothing is written.
+do
+    local gone = L("The Blacklist entry or local match changed. Try again.")
+    local function deleted(name, end_)
+        tick(); tick(); W.target = nil
+        personal(name)
+        pickPersonal(name)
+        check(press() == 1 and W.filter and footer() == L("Checking Who…"), name .. ": setup, Who asked")
+        assert(A.delete(item(name)))
+        S.Select(nil) -- what RosterDelete does with the selected row
+        check(S.selected == nil and footer() == L("Checking Who…"), name .. ": setup, repainted, selection cleared")
+        end_(name)
+        check(footer() == gone, name .. ": the footer ends on the message: " .. tostring(footer()))
+        check(not A.store.find(3, name) and not W.filter, name .. ": nothing was written")
+    end
+    deleted("Ona Deleted", function(name) answer(name) end)
+    deleted("Pim Timeout", function()
+        for _, handle in ipairs(W.timers) do if not handle.cancelled and handle.callback then pcall(handle.callback) end end
+    end)
+    -- The follow-up: another Personal entry asks Who as usual.
+    tick(); tick()
+    personal("Qui Next")
+    pickPersonal("Qui Next")
+    check(button() and press() == 1 and W.filter, "the next Personal check asks Who")
+    settleEmpty()
+end
+
 -- Nothing reaches guildmates: a Who class in the cache changes no packet and no shared row.
 do
     local T = dofile(root .. "/tests/addon/guild_sync_support.lua")(root)

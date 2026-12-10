@@ -1064,7 +1064,8 @@ do
 end
 
 -- A saved Blacklist row's lookup shows its notices only while that row is still selected on the open Blacklist page
--- and the footer is untouched; an early or missing notice is still shown once the row is selected.
+-- and the footer is untouched; an early or missing notice is still shown once the row is selected. A page or window
+-- that cannot show the answer does not keep the search text either.
 do
     S.SetSection("blacklist")
     local function typed(name, sameTime)
@@ -1077,6 +1078,7 @@ do
         for _, item in ipairs(A.records) do if item.fullName == name then return item.blacklistWhoClass end end
     end
     config.time = config.time + 30
+    local defaultText = p.L("Manual checks use target, group, guild and Recent Allies.")
     local other = assert(A.save(nil, "blacklist", "Other Row", "", nil, {"other"}))
     typed("Late One", true) -- saved at the same time as the other row, so only the identity tells them apart
     for _, item in ipairs(A.records) do if item.id == other.id then S.Select(item) end end
@@ -1088,13 +1090,15 @@ do
     typed("Late Two")
     S.nav.friend:Click(); text = S.footer:GetText()
     late("Late Two")
-    assert(classOf("Late Two") == "SHAMAN" and S.footer:GetText() == text, "another page keeps its footer")
+    assert(classOf("Late Two") == "SHAMAN" and text == "Checking Who…" and S.footer:GetText() == defaultText,
+        "another page cannot show the answer: the footer is not left on the search")
     S.nav.blacklist:Click()
 
     typed("Late Three")
     S.window:Hide(); text = S.footer:GetText()
     late("Late Three")
-    assert(classOf("Late Three") == "SHAMAN" and S.footer:GetText() == text, "a closed window keeps its footer")
+    assert(classOf("Late Three") == "SHAMAN" and text == "Checking Who…" and S.footer:GetText() == defaultText,
+        "a closed window cannot show the answer: the footer is not left on the search")
     S.window:Show()
 
     S.SetSection("blacklist")
@@ -1104,7 +1108,7 @@ do
     assert(classOf("Late Four") == "SHAMAN" and S.footer:GetText() == text and text ~= "Class found through Who.",
         "a footer changed since the notice keeps its text")
 
-    -- The row is gone before the Who call returns: the lookup ends silently, and the footer still says so.
+    -- The row is gone before the Who call returns: the lookup ends with the identity message, like a Guild drop.
     S.SetSection("blacklist")
     config.time = config.time + 30
     duringSend = function()
@@ -1117,7 +1121,7 @@ do
     addBlacklist("Gone Midway")
     duringSend = nil
     A.whoLookup.enterWorld()
-    assert(#sends == sent + 1 and S.footer:GetText() == "Who check unavailable.", S.footer:GetText())
+    assert(#sends == sent + 1 and S.footer:GetText() == "The Blacklist entry or local match changed. Try again.", S.footer:GetText())
 
     -- An entry Who cannot query is saved without a lookup or a notice (stub the seam: the form refuses such names).
     config.time = config.time + 30

@@ -107,6 +107,8 @@ local function otherFaction(subject)
     item = currentView(subject)
     return player ~= nil and item and item.faction and player ~= item.faction
 end
+-- The Blacklist pane words its Check class tooltip by the same fact Who refuses on.
+lookup.otherFaction = otherFaction
 
 local function context(region)
     return A.region == region and read(GetCurrentRegion) == region and read(InCombatLockdown) == false
@@ -241,7 +243,7 @@ local function finish(work, message, accept, validNoMatch)
     if work.blacklist then
         local ok, err = pcall(function()
             if ownsSubject(work) then (work.guild and finishGuild or finishBlacklist)(work, message, accept)
-            elseif work.guild and work.subject then work.notify(work.subject, identityMessage) end
+            elseif work.subject or work.lost then work.notify(work.subject or work.lost, identityMessage) end
         end)
         if blacklistWork == work then blacklistWork = nil end
         if not ok then error(err, 0) end
@@ -578,7 +580,9 @@ end
 
 function lookup.forget(id)
     reports[id], known[id] = nil, nil
-    if blacklistWork and blacklistWork.subject and blacklistWork.subject.id == id then blacklistWork.subject = nil end
+    if blacklistWork and blacklistWork.subject and blacklistWork.subject.id == id then
+        blacklistWork.lost, blacklistWork.subject = blacklistWork.subject, nil -- lost: still named in the drop message
+    end
     if pending and pending.subject and pending.subject.id == id then pending.subject = nil end
 end
 
