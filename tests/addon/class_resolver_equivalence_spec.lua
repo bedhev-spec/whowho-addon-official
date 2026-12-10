@@ -7,12 +7,12 @@ local function check(ok, msg) assert(ok, msg); passed = passed + 1 end
 -- The class-only lookup of the real Guild backend: same class as the full lookup, nothing built, ownership still gated.
 do
     local T = dofile(root .. "/tests/addon/guild_sync_support.lua")(root)
-    local rows = {["Classy Subject"]={class="MAGE", rev=1, reasonIds={"spam"}}, ["Plain Subject"]={rev=1, class="PRIEST", reasonIds={"spam"}}}
+    local rows = {["Classy Subject"]={class="MAGE", rev=1, reasonIds={"spam"}}, ["Plain Subject"]={rev=1, class="PRIEST", reasonIds={"spam"}}, ["Bare Subject"]={rev=0, reasonIds={"spam"}}}
     local bus = T.bus()
     local client = bus:client("Class Row", {shared={version=1, scopes={["3:101"]=rows}}})
     local lookup, owns, unavailable = client.g.bannerLookup(3)
     assert(lookup, "lookup unavailable: " .. tostring(unavailable))
-    for _, name in ipairs({"Classy Subject", "classy subject", "CLASSY SUBJECT", "Plain Subject", "Nobody Known"}) do
+    for _, name in ipairs({"Classy Subject", "classy subject", "CLASSY SUBJECT", "Plain Subject", "Bare Subject", "Nobody Known"}) do
         local id, text, ids, class = lookup(name)
         local a, b, c, d = lookup(name, true)
         check(d == class and a == nil and b == nil and c == nil and select("#", lookup(name, true)) == (id and 4 or 0),
@@ -20,6 +20,8 @@ do
         check((id ~= nil) == (name ~= "Nobody Known") and (not id or text ~= "" and #ids == 1), "the full lookup still returns ids and reasons for " .. name)
     end
     check(select(4, lookup("classy subject", true)) == "MAGE", "the listed class is returned")
+    check(lookup("Bare Subject") ~= nil and select(4, lookup("Bare Subject")) == nil and select(4, lookup("Bare Subject", true)) == nil,
+        "a listed row without a class gives no class in both modes")
     local gate = client.g.bannerLookup(3)
     T.guildEvent(client, 202)
     check(gate("Classy Subject") == nil and gate("Classy Subject", true) == nil and select("#", gate("Classy Subject", true)) == 0,
@@ -173,6 +175,20 @@ do
     check(ledger.guildRowClass(3, "Ann Own", "MAGE", "G-ann", other, "") == "WARRIOR", "the cache of the GUID still ranks first")
     cache("Ann Own", nil)
     check(ledger.guildRowClass(3, "Ann Own", "MAGE", "G-ann", other, "") == "MAGE", "a record that is not the holder is not used")
+end
+
+-- The shared-class finder asks the guild lookup for the class only.
+do
+    local original, calls = p.GuildBlacklist.bannerLookup, {}
+    p.GuildBlacklist.bannerLookup = function(...)
+        local find = original(...)
+        return find and function(name, classOnly) calls[#calls + 1] = classOnly == true; return find(name, classOnly) end
+    end
+    A.refresh()
+    p.GuildBlacklist.bannerLookup = original
+    local allTrue = #calls > 0
+    for _, flag in ipairs(calls) do allTrue = allTrue and flag end
+    check(allTrue, "every lookup of a refresh passes the class-only flag (" .. #calls .. " calls)")
 end
 
 print("RESULT class_resolver_equivalence " .. passed .. " passed")
