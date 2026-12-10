@@ -74,8 +74,17 @@ local function factsOf(member,pvp,rows,group)
     if not (type(level)=="number" and level>=1 and level<=999 and level%1==0) then level=nil end
     local current=row and P.CharacterName.IsComplete(row.name) and row.name or nil
     if pvp and not (current and type(row.lastAt)=="number" and row.lastAt>group.endAt) then current=nil end
-    return {guid=member.guid,name=own and current or member.name,who={guid=member.guid,name=current or member.name},
-        class=own and word(own.class) or word(member.class),level=level,faction=own and word(own.faction),row=row}
+    local name=own and current or member.name
+    local class=own and word(own.class) or word(member.class)
+    local shown=class
+    if not shown and region then
+        -- Shown only (never an Add's evidence): the Guild row's order, saved, cache, shared, Who. rows memoizes the finder.
+        local finder=rows and rows.sharedFinder or A.encounterLedger.sharedClassFinder(region)
+        if rows then rows.sharedFinder=finder end
+        shown=A.encounterLedger.guildRowClass(region,name,finder(name),member.guid)
+    end
+    return {guid=member.guid,name=name,who={guid=member.guid,name=current or member.name},
+        class=class,shown=shown,level=level,faction=own and word(own.faction),row=row}
 end
 
 -- Instance names in the order they were entered.
@@ -296,7 +305,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         local member=entry.member
         local facts=factsOf(member,pvp,rows,entry.group)
         slot.name:SetText(P.DisplayText(facts.name))
-        slot.name:SetTextColor(P.NameColor(nil,true,facts.class))
+        slot.name:SetTextColor(P.NameColor(nil,true,facts.shown))
         local joined=not pvp and text(member.joinedIn) or nil
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
@@ -361,7 +370,7 @@ function P.CreateGroupPane(parent,blocked,mode)
     local function detailOf(line,rows)
         local group,member=line.group,line.member
         local facts=factsOf(member,pvp,rows,group)
-        local class=facts.class
+        local class=facts.shown
         local parts={}
         local className=M.className(class)
         if className then parts[#parts+1]=className end

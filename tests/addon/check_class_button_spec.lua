@@ -428,6 +428,63 @@ do
     S.Refresh = refresh
 end
 
+-- One resolver (EncounterLedger.guildRowClass): a Personal entry that is also Guild-listed shows the class the Guild row
+-- shows, in the row, the detail, the banner and the Check class offer. Nothing is written back to the saved entry.
+do
+    local function sharedFor(region)
+        return function(name)
+            for _, entry in ipairs(guild.entries) do
+                if key(entry.name) == key(name) then return "guild-a:" .. key(name), "", {}, entry.class end
+            end
+        end
+    end
+    p.GuildBlacklist.bannerLookup = sharedFor
+    local function coloured(frame) return frame.name.textColor[1] ~= p.colors.text[1] end
+    local R = p.BlacklistSightingRead
+    local name, guid = "Quill Ranked", "G-Quill"
+    tick(); tick(); W.target = nil
+    local pers = personal(name)
+    assert(A.store.observeWho(pers.id, 3, name, 100, "WARRIOR"))
+    A.refresh()
+    check(item(name).blacklistWhoClass == "WARRIOR" and not A.whoLookup.canCheckBlacklist(item(name)), "a saved Who class alone shows and hides the offer")
+    listed(name)
+    guild.entries[1].class = "MAGE"
+    p.Signals.emit("guildChanged")
+    check(item(name).blacklistWhoClass == "MAGE", "the shared class outranks the saved Who class on the Personal item")
+    assert(ledger.cacheGuildClass(3, name, "PRIEST", guid, ledger.now()))
+    p.Signals.emit("guildClassChanged")
+    local personalItem = item(name)
+    check(personalItem.blacklistWhoClass == "PRIEST" and p.RosterModel.DisplayClass(personalItem, true) == "PRIEST",
+        "and the cached unit read outranks both")
+    check(personalItem.blacklistSavedClass == nil and A.store.get(pers.id).lastKnown == nil, "nothing is written to the saved entry")
+    check(not A.whoLookup.canCheckBlacklist(personalItem), "no Check class offer once a source has a class")
+    check(R.savedSighting(A.store, 3, name, guid, p.GuildBlacklist.bannerLookup(3)).class == "PRIEST", "the Personal banner shows it")
+    pickPersonal(name)
+    check(coloured(S.rows[1]) and not S.checkStatus:IsShown() and S.selected.blacklistWhoClass == "PRIEST", "Personal row and detail agree")
+    pickGuild(name)
+    check(coloured(guildRow(name)) and S.selected.class == "PRIEST" and not S.checkStatus:IsShown(), "and the Guild row agrees")
+    -- The guard and the follow-up: a request for a Personal row that has a class is refused, a classless one still asks.
+    local sent = W.counted(function() check(A.whoLookup.requestBlacklist(item(name), function() end) ==
+        "The Blacklist entry or local match changed. Try again.", "a request for a classed Personal row is refused") end)
+    check(sent == 0 and not W.filter, "nothing is sent")
+    personal("Fel Classless")
+    pickPersonal("Fel Classless")
+    check(button() and press() == 1 and W.filter, "a classless Personal row still asks Who")
+    settleEmpty()
+
+    -- A class the Guild page reads locally reaches the Personal entry of the same player, which stops offering the check.
+    tick(); tick()
+    local linked = personal("Gus Linked")
+    listed("Gus Linked")
+    pickGuild("Gus Linked")
+    W.target = {name="Gus Linked", guid="Player-3-0000C3D4", class="MAGE", className="Mage", faction="Alliance"}
+    check(press() == 0 and footer() == L("Class found locally."), "the Guild page reads the class locally: " .. tostring(footer()))
+    W.target = nil
+    check(item("Gus Linked").blacklistWhoClass == "MAGE" and not A.whoLookup.canCheckBlacklist(item("Gus Linked")),
+        "the Personal entry of that player takes it")
+    p.GuildBlacklist.bannerLookup = nil
+end
+
 -- Cache rules: sighting over Who, Who never over a GUID entry, ranking below the shared class.
 do
     local now = ledger.now()

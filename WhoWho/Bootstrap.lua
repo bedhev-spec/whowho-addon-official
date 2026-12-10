@@ -83,6 +83,16 @@ P.Signals.on("nameplateSettingChanged",function(enabled)
     if hook then hook(enabled) end
 end,false)
 P.Signals.on("friendsChanged",function() P.Shell.RefreshFriends() end)
+-- A Personal entry and an Encounters row take a cached or shared class (guildRowClass): rebuild the roster first (no
+-- bookChanged), then repaint what shows it. The Group panes already repaint on guildChanged.
+local function repaintSharedClasses()
+    if P.manual.store then P.manual.refresh(nil,true) end
+    P.Shell.RefreshBlacklistMetadata()
+    P.Shell.RefreshEncounterClasses()
+end
+P.Signals.on("guildChanged",repaintSharedClasses)
+P.Signals.on("guildClassChanged",repaintSharedClasses)
+P.Signals.on("guildClassChanged",function() P.Shell.RefreshGroups() end)
 -- A Friend or Personal record can give a Guild row its class (EncounterLedger.guildRowClass).
 local function repaintGuildClasses() P.Shell.RefreshGuildClasses() end
 P.Signals.on("friendsChanged",repaintGuildClasses)

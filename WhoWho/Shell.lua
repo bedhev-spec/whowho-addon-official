@@ -80,6 +80,12 @@ function S.RefreshGuildClasses()
     if revision~=paintRevision or not guildPage() or not S.window:IsVisible() then return end
     if guildSignature(records)~=paintedGuild then S.Refresh() end
 end
+-- The Encounters list recolours its rows when a class cache or shared class changed (it only recolours: no rebuild).
+function S.RefreshEncounterClasses()
+    if S.section=="encounters" and S.encountersView=="blacklist" and S.encounters and S.encounters:IsVisible() then
+        S.encounters:Refresh()
+    end
+end
 function S.Select(record)
     P.ClearTooltip()
     S.selected=record; S.selectedId=record and record.id or nil
@@ -490,7 +496,10 @@ S.StartSavedLookup=startSavedLookup
 -- The Check class button: the lookup starts in this click, before anything is hidden or repainted (Who needs it).
 function S.CheckClass(record)
     local lookup
-    if record.membership=="guildBlacklist" then lookup=runClassLookup(record,P.manual.whoLookup.requestGuild)
+    if record.membership=="guildBlacklist" then
+        lookup=runClassLookup(record,P.manual.whoLookup.requestGuild)
+        -- A local read wrote the cache with no signal: Personal entries of that player take the class on the next rebuild.
+        if P.manual.store then P.manual.refresh(nil,true) end
     else lookup=startSavedLookup(record) end
     if lookup then showSavedBlacklistLookup(lookup) end
 end

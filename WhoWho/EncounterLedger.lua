@@ -651,14 +651,30 @@ function E.guildReasonIds(row)
     if id then return ids or {} end
 end
 
--- Class and faction of a row: the saved player's lastKnown first, else the row's own copy.
-function E.knownFor(row)
+-- name -> the class the guild shared for that player, nil when none or the Guild list is not readable. Build it once per
+-- pass: each call reads the guild state.
+function E.sharedClassFinder(region)
+    local G=P.GuildBlacklist
+    local lookup=region and type(G)=="table" and type(G.bannerLookup)=="function" and G.bannerLookup(region)
+    return function(name)
+        if lookup and type(name)=="string" and P.CharacterName.IsComplete(name) then return (select(4,lookup(name))) end
+    end
+end
+
+-- Class and faction of a row: the saved player's lastKnown first, else the row's own copy. A guild-range row has no saved
+-- link, so it takes guildRowClass's order (cache, shared class, Who) before its own copy. shared: a finder from
+-- sharedClassFinder, built here when omitted.
+function E.knownFor(row,shared)
     local saved,ok=savedForRow(row,true)
     if not ok then return end
     local known=saved and saved.lastKnown
     -- Read time only: the name-only Who class is never copied into a persisted row (see fill).
     local who=saved and saved.whoSeen and saved.whoSeen.class
     local class=known and known.class or classOf(row) and {value=row.class} or who and {value=who}
+    if type(row.playerId)=="number" and row.playerId>=guildBase and not (known and known.class) then
+        local found=E.guildRowClass(row.region,row.name,(shared or E.sharedClassFinder(row.region))(row.name),row.guid)
+        if found then class={value=found} end
+    end
     local faction=known and known.faction or factionOf(row) and {value=row.faction}
     if class or faction then return {class=class,faction=faction} end
 end
