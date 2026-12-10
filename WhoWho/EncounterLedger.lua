@@ -240,9 +240,10 @@ local function putClass(map,key,class,guid,at)
     local entry=map[key]
     if entry then
         if not guid and entry.guid then return false end
-        -- A Who entry has no GUID, so a unit read over it differs here too.
-        local changed=entry.class~=class or entry.guid~=guid
-        if changed then entry.class,entry.guid,entry.who=class,guid,guid==nil and true or nil end
+        -- A Who entry has no GUID, so a unit read over it differs here too; a stray who mark on a GUID entry is healed.
+        local who=guid==nil and true or nil
+        local changed=entry.class~=class or entry.guid~=guid or entry.who~=who
+        if changed then entry.class,entry.guid,entry.who=class,guid,who end
         if at>entry.at then entry.at=at end
         return changed
     end

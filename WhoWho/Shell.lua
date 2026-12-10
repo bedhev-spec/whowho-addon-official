@@ -64,9 +64,21 @@ end
 function S.RefreshBlacklistMetadata()
     if S.window and S.window:IsVisible() and S.section=="blacklist" then S.Refresh() end
 end
+-- Ids and classes of the Guild rows last painted: bookChanged fires on every roster refresh, so repaint only on a difference.
+local paintedGuild
+local sep=string.char(31)
+local function guildSignature(records)
+    local parts={}
+    for i,record in ipairs(records) do parts[i]=record.id..sep..(record.class or "") end
+    return table.concat(parts,sep)
+end
 -- A Personal or Friend record changed: a Guild row's class may come from it. Hidden, S.Open repaints the page.
 function S.RefreshGuildClasses()
-    if guildPage() and S.window and S.window:IsVisible() then S.Refresh() end
+    if not (guildPage() and S.window and S.window:IsVisible()) then return end
+    local revision=paintRevision
+    local records=P.GuildBlacklistActions.records()
+    if revision~=paintRevision or not guildPage() or not S.window:IsVisible() then return end
+    if guildSignature(records)~=paintedGuild then S.Refresh() end
 end
 function S.Select(record)
     P.ClearTooltip()
@@ -167,6 +179,7 @@ function S.Refresh(resetSelectionScroll)
     local records,scope,status,peers,writeToken=S.records
     if guild then records,scope,status,peers,writeToken=P.GuildBlacklistActions.records() end
     if revision~=paintRevision then return end
+    if guild then paintedGuild=guildSignature(records) end
     if guild and not scope and S.searchBox:HasFocus() then
         S.searchBox:ClearFocus()
         if revision~=paintRevision then return end

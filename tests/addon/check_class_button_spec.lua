@@ -302,16 +302,20 @@ do
     settleEmpty()
 end
 
--- A Personal or Friend record that gains a class repaints the open Guild page: the row colour and the button follow.
+-- A Personal or Friend record that gains or loses a class repaints the open Guild page: the row colour and the button
+-- follow. Each case goes through the real emitter, never a hand-sent signal.
 do
     local function coloured(name) return guildRow(name).name.textColor[1] ~= p.colors.text[1] end
-    local function repainted(name, label, gain, signal)
+    local repaints = 0
+    local refresh = S.Refresh
+    S.Refresh = function(...) repaints = repaints + 1; return refresh(...) end
+    local function counting(act) local before = repaints; act(); return repaints - before end
+    local function repainted(name, label, gain)
         tick(); tick(); W.target = nil
         listed(name, "Zoe Neighbour")
         pickGuild(name)
         check(button() and not coloured(name), label .. ": setup, a classless row offers Check class")
-        gain()
-        p.Signals.emit(signal)
+        check(counting(gain) == 1, label .. ": one repaint")
         check(coloured(name) and S.selected.class == "MAGE" and not S.checkStatus:IsShown(), label .. ": colour and button follow")
         check(not coloured("Zoe Neighbour"), label .. ": another row is untouched")
         -- The guard and the follow-up: the stale click is refused, and another classless row still asks Who.
@@ -323,27 +327,51 @@ do
         settleEmpty()
     end
     local pers = personal("Rhea Repaint")
-    repainted("Rhea Repaint", "Personal", function()
-        assert(A.store.observeBlacklist(pers.id, {region=3, name="Rhea Repaint", guid="G-Rhea", source="Target", at=100, class="MAGE"}))
-        A.refresh()
-    end, "blacklistMetadataChanged")
+    repainted("Rhea Repaint", "Personal evidence", function()
+        assert(A.publishPlayerEvidence({source="chat", name="Rhea Repaint", guid="G-Rhea", region=3, class="MAGE", at=100}))
+    end)
     local friend = assert(A.save(nil, "friend", "Finn Repaint", ""))
-    repainted("Finn Repaint", "Friend", function()
-        assert(A.store.observe(friend.id, 3, "Finn Repaint", "G-Finn", "Target", 100, "MAGE"))
-        A.refresh()
-    end, "friendsChanged")
-
-    -- A hidden window repaints nothing and opening it shows the class.
+    repainted("Finn Repaint", "Friend observe", function()
+        assert(A.observe(item("Finn Repaint"), "G-Finn", "Target", 100, "MAGE", nil, function() return true end))
+    end)
+    -- Deleting the entry that gave the class takes it away again.
     tick(); tick()
-    local hid = personal("Hal Hidden")
-    listed("Hal Hidden")
-    pickGuild("Hal Hidden")
-    S.window:Hide()
-    assert(A.store.observeBlacklist(hid.id, {region=3, name="Hal Hidden", guid="G-Hal", source="Target", at=100, class="MAGE"}))
+    local gone = personal("Dax Deleted")
+    assert(A.store.observeBlacklist(gone.id, {region=3, name="Dax Deleted", guid="G-Dax", source="Target", at=100, class="MAGE"}))
     A.refresh()
-    p.Signals.emit("blacklistMetadataChanged"); p.Signals.emit("friendsChanged")
-    S.Open()
-    check(coloured("Hal Hidden") and not S.checkStatus:IsShown(), "a window opened after the change shows the class")
+    listed("Dax Deleted")
+    pickGuild("Dax Deleted")
+    check(coloured("Dax Deleted") and not button(), "delete: setup, the personal class colours the row")
+    check(counting(function() assert(A.delete(item("Dax Deleted"))) end) == 1, "delete: one repaint")
+    check(not coloured("Dax Deleted") and button(), "delete: the row is plain and offers Check class again")
+
+    -- Nothing that changes no class repaints: a roster refresh, and any signal on another page.
+    check(counting(function() A.refresh(); A.refresh() end) == 0, "an unchanged Guild page is not repainted by a roster refresh")
+    S.SetSection("friend")
+    check(counting(function() p.Signals.emit("friendsChanged") end) == 1, "a signal on the Friends page repaints it once")
+    check(counting(function() p.Signals.emit("blacklistMetadataChanged"); A.refresh() end) == 0, "and the other signals not at all")
+    local built, records = 0, p.GuildBlacklistActions.records
+    p.GuildBlacklistActions.records = function(...) built = built + 1; return records(...) end
+    p.Signals.emit("friendsChanged"); p.Signals.emit("blacklistMetadataChanged"); A.refresh()
+    p.GuildBlacklistActions.records = records
+    check(built == 0, "off the Guild page no Guild rows are built")
+    S.SetSection("blacklist")
+    check(counting(function() p.Signals.emit("friendsChanged"); A.refresh() end) == 0, "the Personal page is not repainted by a Friend signal")
+
+    -- A Guild add with also Personal while the page is open: the entry that gains a class mid-save repaints once,
+    -- the save still completes, and the lookup still runs inside the click.
+    tick(); tick()
+    listed("Una Already")
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    W.form.formName:SetText("Una Already"); W.form.reasonOptions.other:Click(); W.form.guildShare:Click()
+    nearby("Una Already", "MAGE")
+    local adds = #guild.adds
+    check(counting(function() W.form.formSave:Click() end) <= 2, "also Personal: no repaint storm")
+    check(not W.form.form:IsShown() and #guild.adds == adds + 1 and A.store.find(3, "Una Already").membership == "blacklist",
+        "also Personal: the form closed, the Guild list and the Personal entry both saved")
+    check(item("Una Already").blacklistSavedClass == "MAGE" and coloured("Una Already"), "also Personal: the row shows the class read in the click")
+    W.target = nil
+    S.Refresh = refresh
 end
 
 -- Cache rules: sighting over Who, Who never over a GUID entry, ranking below the shared class.
@@ -394,6 +422,11 @@ do
     table.sort(kept)
     check(table.concat(kept, "|") == "3:who guid|3:who ok", "only Who entries may lack a GUID: " .. table.concat(kept, "|"))
     check(ledger.guildClass(3, "Who Ok") == "MAGE" and select(3, ledger.guildClass(3, "Who Ok")), "a loaded Who entry reads back")
+    -- A kept entry with both a GUID and the Who mark is healed by a unit read of the same GUID and class.
+    check(select(3, ledger.guildClass(3, "Who Guid")) == true and saved.guildClasses["3:who guid"].guid == "G", "setup: a GUID entry marked Who")
+    check(ledger.cacheGuildClass(3, "Who Guid", "MAGE", "G", now) == true and saved.guildClasses["3:who guid"].who == nil
+        and select(3, ledger.guildClass(3, "Who Guid")) == false, "the same GUID and class clears the stray mark")
+    check(ledger.cacheGuildClass(3, "Who Guid", "MAGE", "G", now) == false, "and then changes nothing")
     local T = dofile(root .. "/tests/addon/banner_support.lua")(root)
     local legacy = T.legacyLoad(p, T.deepCopy(saved))
     check(legacy and legacy.guildClasses["3:who ok"].who == true, "an older build keeps the Who entry")
