@@ -425,6 +425,17 @@ do
     cache("Bob Friend","WARRIOR","X",9000)
     check(rowClass("Bob Friend")=="WARRIOR","a cache read newer than the encounter keeps its GUID")
 
+    -- The holder count moves only when a name's derived GUID does: a sighting that stays older than the cache does not.
+    cache("Hol Der","WARRIOR","X",9000)
+    encounter(ledger,"Hol Der","Y",nil,5000)
+    local holders=ledger.holderChanges()
+    encounter(ledger,"Hol Der","Y",nil,6000)
+    check(ledger.holderChanges()==holders,"an older sighting of the same GUID moves nothing")
+    encounter(ledger,"Hol Der","Y",nil,9500)
+    check(ledger.holderChanges()==holders+1,"a sighting newer than the cache takes the name over")
+    encounter(ledger,"Hol Der","Y",nil,9600)
+    check(ledger.holderChanges()==holders+1,"and a later one of the same GUID moves nothing")
+
     -- Item 4, second case: a Personal entry of one character, the name now held by another.
     personal("Cora Personal","G1","WARRIOR")
     check(rowClass("Cora Personal")=="WARRIOR","no GUID known for the name: by name, the Personal entry's class")
@@ -444,6 +455,18 @@ do
     local lookup=A.whoLookup
     check(not lookup.canCheckGuild(G.records()[1]) and lookup.canCheckGuild({membership="guildBlacklist",scope=G.records()[1].scope,
         fullName="Nobody Here"}),"Check class is hidden on that row and offered on a classless one")
+    -- A GUID-less Personal entry never takes another saved record's class: the name's derived GUID is the Friend's.
+    friend("Baz Qux","pg1","MAGE")
+    local foo=assert(A.store.add({fullName="Foo Bar",region=3,identityState="resolved",membership="blacklist",
+        reasonIds={"other"},note=""},100))
+    encounter(ledger,"Foo Bar","pg1",nil,5000)
+    A.refresh()
+    local function shown(id) for _,item in ipairs(A.records) do if item.id==id then return item.blacklistWhoClass end end end
+    check(rowClass("Foo Bar")=="MAGE","setup: the Guild row of that name still takes the Friend's class")
+    check(shown(foo.id)==nil,"the Personal entry does not show the Friend's class")
+    assert(A.store.observeWho(foo.id,3,"Foo Bar",100,"ROGUE"))
+    A.refresh()
+    check(shown(foo.id)=="ROGUE","its own Who class still shows")
     -- A sighting still running counts before it is stored.
     friend("Prior Name","lg","DRUID")
     local live=assert(ledger.start({id=1,guild=true,name="Live Name",guid="lg"},3,5000))
@@ -568,6 +591,50 @@ do
     check(repaints==1,"the same class again repaints nothing")
     s:set("target",nil,nil,true)
     s:tick(6)
+
+    -- A sighting tick that moves the ledger without moving any name's GUID does not read the Guild rows.
+    local G=p.GuildBlacklistActions
+    local records,reads=G.records,0
+    G.records=function(...) reads=reads+1; return records(...) end
+    local revision=A.encounterLedger.revision()
+    s:tick(60)
+    s:set("target","Third Person","g3",true)
+    s:tick(1)
+    check(A.encounterLedger.revision()~=revision,"setup: the sighting moved the ledger")
+    check(reads==0,"and the Guild rows are not read for it: "..reads)
+    s:set("target",nil,nil,true)
+    s:tick(6)
+    -- A new GUID under a name does read them, and the row follows.
+    local ledgerHolders=A.encounterLedger.holderChanges()
+    s:tick(60)
+    s:set("target","Third Person","g3b",true)
+    s:tick(1)
+    check(A.encounterLedger.holderChanges()~=ledgerHolders and reads>0,"another GUID under the name reads the Guild rows: "..reads)
+    G.records=records
+    s:set("target",nil,nil,true)
+    s:tick(6)
+
+    -- A Personal entry sighted in the same scan as a classed Guild player: the metadata signal paints the changed
+    -- class, and the class signal finds it painted.
+    local pers=assert(A.store.add({fullName="Pers One",region=3,identityState="resolved",membership="blacklist",
+        reasonIds={"other"},note=""},100))
+    A.refresh()
+    world.listed["Fifth Person"]=true
+    state.entries[#state.entries+1]={name="Fifth Person",reasonIds={"spam"}}
+    S.RefreshGuildBlacklist()
+    s:tick(60)
+    paints=0
+    S.Refresh=function(...) paints=paints+1; return plain(...) end
+    s:set("mouseover","Pers One","gp1")
+    s:set("target","Fifth Person","g5",true)
+    S.Refresh=plain
+    check(entries(e)["3:"..p.GuildBlacklistName.Key("Fifth Person")] and A.store.get(pers.id).lastKnown,
+        "setup: one scan sighted the Personal entry and cached the Guild player")
+    check(paints==1,"a Personal sighting and a Guild class in one scan paint the Guild page once: "..paints)
+    check(rowFor(S,"Fifth Person").name.textColor[1]==.4,"and the Guild row is coloured")
+    s:set("mouseover",nil,nil)
+    s:set("target",nil,nil,true)
+    s:tick(60)
 
     -- The shared class is stale: the banner shows the class the row shows (your own read).
     s:tick(60)

@@ -289,6 +289,13 @@ end
 -- GUID seen last under each folded name, from stored and active rows, by last sighting (a merged row keeps its old start; endedAt can run past it, and stop is not a scan).
 -- Rebuilt only after the ledger changed, so a Guild page paint scans the rows once, not once per row.
 local holders
+local holderChanges=0
+-- The GUID a name stands for when none is given: the newer (by last sighting) of the cache's and the newest encounter's.
+local function nameGuid(region,name,seen)
+    local _,cachedGuid,_,cachedAt=E.guildClass(region,name)
+    if seen and (not cachedGuid or seen.at>cachedAt) then return seen.guid end
+    return cachedGuid
+end
 local function holderIndex()
     if holders and holders.db==db and holders.revision==revision then return holders.map end
     local map={}
@@ -296,14 +303,26 @@ local function holderIndex()
         local key=classKey(row.region,row.name)
         local old=key and map[key]
         local at=row.lastObservedAt
-        if key and (not old or at>old.at) then map[key]={guid=row.guid,at=at} end
+        if key and (not old or at>old.at) then map[key]={guid=row.guid,at=at,region=row.region,name=row.name} end
     end
     for _,rows in pairs(db.regions) do
         for _,row in ipairs(rows) do note(row) end
     end
     for _,row in pairs(active) do note(row) end
-    holders={db=db,revision=revision,map=map}
+    -- The GUIDs the names stand for: a count that moves only when one changes lets a scan tick skip the Guild repaint.
+    local derived,before,changed={},holders and holders.db==db and holders.derived,false
+    for key,seen in pairs(map) do
+        derived[key]=nameGuid(seen.region,seen.name,seen)
+        if not before or before[key]~=derived[key] then changed=true end
+    end
+    if before then for key in pairs(before) do if not map[key] then changed=true end end end
+    if changed or not before then holderChanges=holderChanges+1 end
+    holders={db=db,revision=revision,map=map,derived=derived}
     return map
+end
+function E.holderChanges()
+    if db then holderIndex() end
+    return holderChanges
 end
 
 -- One class for a guild player: the personal entry's lastKnown, else the class a unit read cached, else the one the
@@ -312,22 +331,20 @@ end
 -- entry counts), else by name; a cache entry, or a personal entry under that name, of another GUID is another player.
 -- guid is the one read now (banner) or saved (Personal, Encounters). Without one the name's best known GUID stands in:
 -- the newer (by last sighting) of the cache's and the newest encounter's, so a Guild row decides as the banner would
--- for that player. Encounters are kept 30 days, so an older sighting no longer counts; with no GUID known, by name.
-function E.guildRowClass(region,name,shared,guid)
+-- for that player. Encounters older than 30 days are pruned and then stop counting; with no GUID known, by name.
+-- ownId: a Personal entry's own record id; a record found under another id is another player's and is ignored.
+function E.guildRowClass(region,name,shared,guid,ownId)
     shared=validClass(shared) and shared or nil
     local key=classKey(region,name)
     if not key then return shared end
-    local cached,cachedGuid,viaWho,cachedAt=E.guildClass(region,name)
-    if not guid then
-        local seen=db and holderIndex()[key]
-        guid=cachedGuid
-        if seen and (not cachedGuid or seen.at>cachedAt) then guid=seen.guid end
-    end
+    local cached,cachedGuid,viaWho=E.guildClass(region,name)
+    guid=guid or nameGuid(region,name,db and holderIndex()[key])
     if guid and cachedGuid and guid~=cachedGuid then cached=nil end
     local whoCached
     if viaWho then cached,whoCached=nil,cached end
     local store=A.store
     local found=P.SavedStanding.of(store,region,name,guid).record
+    if ownId and found and found.id~=ownId then found=nil end
     local known=found and found.lastKnown and found.lastKnown.class
     local who=found and found.whoSeen
     return known and validClass(known.value) and known.value or cached or shared or whoCached

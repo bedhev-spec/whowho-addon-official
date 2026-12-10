@@ -108,7 +108,8 @@ local function repaintGuildClasses() P.Shell.RefreshGuildClasses() end
 P.Signals.on("friendsChanged",repaintGuildClasses)
 P.Signals.on("blacklistMetadataChanged",repaintGuildClasses)
 P.Signals.on("bookChanged",repaintGuildClasses)
-P.Signals.on("blacklistLastSeenChanged",repaintGuildClasses)
+-- A scan tick moves the ledger often; it matters here only when a name's derived GUID changed.
+P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshGuildClasses(true) end)
 -- Group points change what a Friend row shows.
 P.Signals.on("groupsChanged",function() P.Shell.RefreshFriends() end)
 -- The Group pane repaints while shown: a new group, or a saved or Guild-listed player whose chip changes.
@@ -136,10 +137,11 @@ end,function()
     local hook=P.BlacklistBanner.sightingsGuildSkipped
     if hook then hook() end
 end)
--- A class cached for a guild-listed player recolours its Guild row; no rescan, unlike guildChanged.
+-- A class cached for a guild-listed player recolours its Guild row; no rescan, unlike guildChanged. The page repaints
+-- only if a painted class differs: another signal of the same scan may have painted it already.
 P.Signals.on("guildClassChanged",function()
     local refresh=P.Shell.RefreshGuildBlacklist
-    if refresh then refresh() end
+    if refresh then refresh(true) end
 end)
 P.Signals.on("guildPeersChanged",function(token)
     local refresh=P.Shell.RefreshGuildPeers

@@ -47,10 +47,12 @@ function S.RefreshGuildPeers(token)
     -- The native clock read can re-enter and repaint the page; that paint is newer.
     if revision==paintRevision then paintPeers(peers) end
 end
-function S.RefreshGuildBlacklist()
+-- classOnly: only a row's class moved, so the page repaints only if the painted classes differ (RefreshGuildClasses).
+function S.RefreshGuildBlacklist(classOnly)
     P.RosterDelete.CloseStaleGuild()
     if S.editor then S.editor.RefreshGuildShare() end
-    if guildPage() and S.window and S.window:IsVisible() then S.Refresh() end
+    if classOnly then S.RefreshGuildClasses()
+    elseif guildPage() and S.window and S.window:IsVisible() then S.Refresh() end
     if S.settings and S.settings.RefreshGuildAvailability then S.settings:RefreshGuildAvailability() end
     if S.settings and S.window and S.section=="settings" then S.settings:RefreshSummary() end
 end
@@ -73,8 +75,15 @@ local function guildSignature(records)
     return table.concat(parts,sep)
 end
 -- A Personal or Friend record changed: a Guild row's class may come from it. Hidden, S.Open repaints the page.
-function S.RefreshGuildClasses()
+-- holdersOnly (a sighting tick): skip unless some name's derived GUID moved since the last such check.
+local seenHolders
+function S.RefreshGuildClasses(holdersOnly)
     if not (guildPage() and S.window and S.window:IsVisible()) then return end
+    if holdersOnly then
+        local changes=P.manual.encounterLedger.holderChanges()
+        if changes==seenHolders then return end
+        seenHolders=changes
+    end
     local revision=paintRevision
     local records=P.GuildBlacklistActions.records()
     if revision~=paintRevision or not guildPage() or not S.window:IsVisible() then return end
@@ -438,11 +447,16 @@ end
 -- the footer notices (held in lookup.early until lookup.live) and the first message. Guild rows have no updatedAt.
 local progress={["Class found locally."]=true,["Class found through Who."]=true,["Checking Who…"]=true,
     ["Who check already running."]=true,["Who result has no class."]=true,["No exact Who result."]=true}
+-- The lookup waiting on Who, by record id: a second click's "already running" goes through it, so it keeps the footer.
+local waiting={}
 local function runClassLookup(record,request,localOnly)
     local lookup,previousText={}
     local guild=record.membership=="guildBlacklist"
     function lookup.notify(subject,message)
         if not lookup.live then lookup.early=message; return end
+        local first=waiting[record.id]
+        if message=="Who check already running." and first and first~=lookup and first.live then return first.notify(subject,message) end
+        if waiting[record.id]==lookup and message~="Checking Who…" then waiting[record.id]=nil end
         local shown=S.selected
         local same=shown and (guild and shown.id==subject.id
             or not guild and roster.SameIdentity(shown,subject) and shown.updatedAt==subject.updatedAt)
@@ -458,7 +472,9 @@ local function runClassLookup(record,request,localOnly)
     end
     lookup.record=record
     local ok,message=pcall(request,record,lookup.notify,localOnly)
-    if ok then lookup.message=message
+    if ok then
+        lookup.message=message
+        if message=="Checking Who…" then waiting[record.id]=lookup end
     else P.Signals.report(message); lookup.message="Who check unavailable." end
     return lookup
 end

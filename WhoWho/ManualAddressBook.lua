@@ -103,7 +103,7 @@ local function refresh(at, metadataOnly)
             sharedClass = sharedClass or A.encounterLedger.sharedClassFinder(A.region)
             local lastGuid = record.lastKnown and record.lastKnown.guid
             item.blacklistWhoClass = A.encounterLedger.guildRowClass(item.region, item.fullName, sharedClass(item.fullName),
-                record.guid or lastGuid) or item.blacklistWhoClass
+                record.guid or lastGuid, item.id) or item.blacklistWhoClass
         end
         -- A roster API can dispatch an event and rebuild the view before returning.
         if revision ~= refreshRevision then return false end

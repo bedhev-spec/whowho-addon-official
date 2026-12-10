@@ -184,6 +184,31 @@ do
     settleEmpty()
 end
 
+-- The second click does not take the footer from the running check: its answer still ends visibly.
+do
+    tick(); tick()
+    listed("Dora Thrice")
+    pickGuild("Dora Thrice")
+    check(press() == 1 and W.filter, "setup: the first click asks Who")
+    check(press() == 0 and footer() == L("Who check already running."), "the second click waits")
+    check(press() == 0, "and a third")
+    answer("Dora Thrice")
+    check(footer() == L("Class found through Who."), "the answer reaches the footer: " .. tostring(footer()))
+    check(S.selected.class == "SHAMAN", "and the row shows the class")
+    check(press() == 0 and footer() ~= L("Who check already running."), "a click after the answer is not told a check is running")
+end
+
+-- A Personal entry: the same, and settling with no class ends visibly too.
+do
+    tick(); tick()
+    personal("Vera Twice")
+    pickPersonal("Vera Twice")
+    check(press() == 1 and W.filter, "setup: the first click asks Who")
+    check(press() == 0 and footer() == L("Who check already running."), "the second click waits")
+    settleEmpty()
+    check(footer() == L("No exact Who result."), "the Personal answer reaches the footer: " .. tostring(footer()))
+end
+
 -- Guild row, local evidence first: a read of that player wins and no Who goes out.
 do
     tick(); tick()
