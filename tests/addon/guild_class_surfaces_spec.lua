@@ -51,6 +51,28 @@ do
     check(builds==1,"one shared-class lookup per colour pass, not per row: "..builds)
 end
 
+-- A class cached with nothing shared recolours the shown Encounters row on guildClassChanged alone.
+do
+    local p,s,e,A=T.guildWorld()
+    local ledger=A.encounterLedger
+    p.GuildBlacklist.bannerLookup=function() return function() end end
+    local id=assert(ledger.start({id=1,guild=true,name="Cache Person",guid="gc"},3,90))
+    ledger.observe(id,true,false,0,"Durotar",nil,false,false,nil,nil)
+    ledger.stop(id,0)
+    p.Toggle()
+    p.Shell.SetSection("encounters")
+    local pane=p.Shell.encounters
+    local slot
+    for _,child in ipairs(pane.children) do
+        if child.entry and child:IsVisible() then slot=child end
+    end
+    local neutral=p.colors.text[1]
+    check(slot and slot.name.textColor[1]==neutral,"setup: a neutral row with nothing shared")
+    assert(ledger.cacheGuildClass(3,"Cache Person","MAGE","gc",ledger.now()))
+    p.Signals.emit("guildClassChanged")
+    check(slot.name.textColor[1]~=neutral,"the cached class recolours the shown row")
+end
+
 -- A class the row read itself (GUID-proven) is never replaced by a name-only shared class, even when the cache holds another GUID.
 do
     local p,s,e,A,world=T.guildWorld()
@@ -116,6 +138,16 @@ do
     assert(c.A.encounterLedger.cacheGuildClass(3,"Gwen Classless","MAGE",m.guid,c.A.encounterLedger.now()))
     c.p.Signals.emit("guildClassChanged")
     check(c.slot("Gwen Classless").name.textColor[1]~=neutral,"a cached class colours it and repaints on guildClassChanged")
+    -- One shared-class lookup per pane refresh for all classless members, besides each member's own chip lookup.
+    c.group{kind="party",place="Duskwood",ago=200,members={W.member("Ima Classless",5,nil),W.member("Jon Classless",6,nil),
+        W.member("Kit Classless",7,nil)}}
+    local builds,lookup=0,c.p.GuildBlacklist.bannerLookup
+    c.p.GuildBlacklist.bannerLookup=function(...) builds=builds+1; return lookup(...) end
+    c.pane:Refresh()
+    c.p.GuildBlacklist.bannerLookup=lookup
+    local members=0
+    for _,slot in ipairs(c.slots()) do if slot.entry.member then members=members+1 end end
+    check(members==4 and builds==members+1,"one finder per pane refresh, plus each member's chip lookup: "..builds)
     c.press(c.slot("Gwen Classless"))
     check(c.facts()[2]=="Mage  ·  Level 60  ·  Alliance","the detail pane names the class too: "..tostring(c.facts()[2]))
     -- A cache entry of another GUID is another player.
