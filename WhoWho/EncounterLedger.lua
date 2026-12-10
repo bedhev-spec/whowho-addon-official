@@ -241,13 +241,14 @@ end
 local cacheRuledOut
 local function ruledOut(cachedGuid,guid) return guid~=nil and cachedGuid~=nil and guid~=cachedGuid end
 
--- Load only: a name with no cache entry takes the class of its newest saved row (a GUID-proven read; v1.1.0 saves have
--- them and no cache). Never overwrites, never a Who entry; stops at the cap so older entries stay. No signal, no per-refresh work.
+-- Load only: a name with no cache entry takes the class of its newest saved guild-range row (a GUID-proven read, as the
+-- live writer caches only guild-range rows; v1.1.0 saves have them and no cache). Never overwrites, never a Who entry;
+-- stops at the cap so older entries stay. No signal, no per-refresh work.
 seedClasses=function(map,regions)
     local newest={}
     for _,rows in pairs(regions) do
         for _,row in ipairs(rows) do
-            local key=validClass(row.class) and classKey(row.region,row.name)
+            local key=row.playerId>=guildBase and validClass(row.class) and classKey(row.region,row.name)
             local old=key and map[key]==nil and newest[key]
             if key and map[key]==nil and (not old or row.lastObservedAt>old.lastObservedAt) then newest[key]=row end
         end
