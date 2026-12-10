@@ -96,6 +96,12 @@ do
     local before = ledger.holderChanges()
     local id = assert(ledger.start({id=1, guild=true, name="Solo", guid="GB2"}, 3, 3000))
     check(ledger.holderChanges() == before and ledger.holderChanges() == before, "an active row without a key does not move the holders")
+    -- The index cached "no key" for the row: a class read of it must still cache nothing.
+    local function count() local n = 0; for _ in pairs(e.WhowhoEncounterDB.guildClasses) do n = n + 1 end return n end
+    local revision, entries = ledger.classRevision(), count()
+    ledger.observe(id, true, false, 1, "Durotar", nil, false, false, "MAGE", nil)
+    check(ledger.classRevision() == revision and count() == entries and e.WhowhoEncounterDB.guildClasses[false] == nil,
+        "a class read of a row without a key caches nothing")
     ledger.stop(id, 0)
     check(ledger.holderChanges() == before, "and neither does its stop")
 end
