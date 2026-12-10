@@ -75,11 +75,15 @@ local function currentView(subject)
     end
 end
 
--- The guild list entry behind a request: still listed, in the same ready guild scope.
+-- The guild list entry behind a request: still listed, in the same guild scope, whatever the status (an answer
+-- needs no ready guild; sending does, see guildReady). Names compare folded: a rewrite of the spelling is the same row.
 local function guildEntry(subject)
-    if not guildReady(subject.scope) then return end
-    for _, entry in ipairs(P.GuildBlacklist.list()) do
-        if entry.name == subject.fullName then return entry end
+    local backend = P.GuildBlacklist
+    local _, _, current = backend.context()
+    local key = P.GuildBlacklistName.Key(subject.fullName)
+    if current ~= subject.scope or not key then return end
+    for _, entry in ipairs(backend.list()) do
+        if P.GuildBlacklistName.Key(entry.name) == key then return entry end
     end
 end
 
@@ -147,6 +151,7 @@ local function blacklistIssue(work)
     local combat = read(InCombatLockdown)
     if combat == true then return combatMessage end
     if combat ~= false then return "Who could not verify combat state." end
+    if work.guild and not guildReady(work.subject.scope) then return identityMessage end
     if not blacklistEligible(work) then return identityMessage end
 end
 
@@ -183,10 +188,12 @@ local function finishGuild(work, message, accept)
         local at = read(GetServerTime)
         if work.row.class then
             local changed = A.encounterLedger.cacheGuildClass(subject.region, subject.fullName, work.row.class, nil, at)
-            if changed ~= nil then
+            -- Found only when the row now resolves to a class: a GUID entry of an unknown class refuses the Who row.
+            local entry = guildEntry(subject)
+            if entry and A.encounterLedger.guildRowClass(subject.region, entry.name, entry.class) then
                 message = "Class found through Who."
-                if changed then P.Signals.emit("guildClassChanged") end
             end
+            if changed then P.Signals.emit("guildClassChanged") end
         elseif number(at) then
             message = "Who result has no class."
         end
@@ -233,7 +240,8 @@ local function finish(work, message, accept, validNoMatch)
     if work.cancel then pcall(work.cancel, work.timer) end
     if work.blacklist then
         local ok, err = pcall(function()
-            if ownsSubject(work) then (work.guild and finishGuild or finishBlacklist)(work, message, accept) end
+            if ownsSubject(work) then (work.guild and finishGuild or finishBlacklist)(work, message, accept)
+            elseif work.guild and work.subject then work.notify(work.subject, identityMessage) end
         end)
         if blacklistWork == work then blacklistWork = nil end
         if not ok then error(err, 0) end
@@ -331,7 +339,7 @@ local function filter(work, chatFrame, event, message)
     if stage then
         work.sequences[chatFrame] = "closed"
         if kind == "total" and row.details == stage.details and not work.empty then
-            if work.blacklist and (row.class ~= stage.class or (work.row and work.row.class ~= row.class)) then
+            if row.class ~= stage.class or (work.row and work.row.class ~= row.class) then
                 work.conflicted = true
                 defer(work)
                 return false

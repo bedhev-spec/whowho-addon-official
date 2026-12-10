@@ -250,13 +250,15 @@ end
 do
     local rowOf = function(name) return {{fullName=name, level=41, raceStr="Tauren", classStr="Shaman", area="X", fullGuildName="", filename="SHAMAN"}} end
     -- The answer is taken (filter) and the context changes before the request settles.
-    local function dropped(name, change, restore, label, between)
+    local told
+    local function dropped(name, change, restore, label, between, kept)
         tick(); tick()
         listed(name)
         pickGuild(name)
         local notices = 0
+        told = nil
         local record = S.selected
-        local got = A.whoLookup.requestGuild(record, function() notices = notices + 1 end)
+        local got = A.whoLookup.requestGuild(record, function(_, message) notices = notices + 1; told = message end)
         check(got == "Checking Who…", label .. ": setup " .. tostring(got))
         check(W.filter, label .. ": a Who is pending")
         W.rows = rowOf(name)
@@ -266,14 +268,19 @@ do
         flush()
         restore()
         for _, handle in ipairs(W.timers) do if not handle.cancelled and handle.callback then pcall(handle.callback) end end
-        check(not cached(name), label .. ": nothing is cached")
+        check((cached(name) ~= nil) == (kept == true), label .. ": the class is cached only when kept")
         check(not W.filter, label .. ": nothing is left pending")
         return notices
     end
     local other = {{name="Someone Else", reasonIds={"spam"}}}
-    check(dropped("Kai Removed", function() guild.entries = other end, function() end, "removed row") == 0, "a removed row gets no notice")
-    check(dropped("Lia Guildchange", function() scope = "guild-b" end, function() scope = "guild-a" end, "guild change") == 0, "a changed guild gets no notice")
-    dropped("Pat Paused", function() status = "unavailable" end, function() status = "ready" end, "guild not ready")
+    -- A Guild Who check always ends with a message, even when its entry is gone.
+    check(dropped("Kai Removed", function() guild.entries = other end, function() end, "removed row") == 1 and told == "The Blacklist entry or local match changed. Try again.",
+        "a removed row is told so: " .. tostring(told))
+    check(dropped("Lia Guildchange", function() scope = "guild-b" end, function() scope = "guild-a" end, "guild change") == 1
+        and told == "The Blacklist entry or local match changed. Try again.", "a changed guild is told so: " .. tostring(told))
+    -- Ready is needed to ask, not to accept: the entry is still listed in the same guild, so the class is kept.
+    check(dropped("Pat Paused", function() status = "unavailable" end, function() status = "ready" end, "guild not ready", nil, true) == 1
+        and told == "Class found through Who.", "a guild that paused is still told the result: " .. tostring(told))
     dropped("Max Region", function() config.region = 4 end, function() config.region = 3 end, "region change")
     dropped("Ned Interrupted", function() end, function() end, "another search",
         function() e.C_FriendList.SendWho("Someone Else", 2) end)
@@ -287,6 +294,154 @@ do
     local entry = cached("Nia Sighted")
     check(entry.class == "MAGE" and entry.guid == "G-seen" and not entry.who, "a sighting during the Who is not replaced by its row")
     check(footer() == L("Who result became unavailable."), "and the row is not announced as found: " .. tostring(footer()))
+end
+
+-- A click's Who answer: ready is needed to ask, not to accept. Same guild and still listed (under any spelling of the
+-- name) keeps the class and ends on a message; a removed entry ends on a message and caches nothing.
+do
+    local function asked(name)
+        tick(); tick(); W.target = nil
+        listed(name)
+        pickGuild(name)
+        check(press() == 1 and W.filter, name .. ": setup, Who asked")
+    end
+    asked("Pru Flicker")
+    status = "unavailable"; p.Signals.emit("guildChanged")
+    answer("Pru Flicker")
+    local entry = cached("Pru Flicker")
+    check(entry and entry.class == "SHAMAN" and entry.who == true, "a paused guild still caches the answered class")
+    check(footer() == L("Class found through Who."), "and the footer says so: " .. tostring(footer()))
+    status = "ready"; p.Signals.emit("guildChanged")
+
+    asked("Rob Removed")
+    guild.entries = {{name="Someone Else", reasonIds={"spam"}}}
+    answer("Rob Removed")
+    check(not cached("Rob Removed") and not W.filter, "a removed entry caches nothing")
+    check(footer() == L("The Blacklist entry or local match changed. Try again."), "and the footer is not left on the search: " .. tostring(footer()))
+    -- The follow-up: the next check on a listed row asks Who again.
+    asked("Sal Next")
+    check(button(), "a listed classless row still offers the check")
+    settleEmpty()
+
+    -- Sending still needs a ready guild: one that pauses while the click reads locally asks no Who, and asks once ready.
+    tick(); tick(); W.target = nil
+    listed("Ted Pausing")
+    pickGuild("Ted Pausing")
+    local resolve = A.playerEvidence.resolve
+    A.playerEvidence.resolve = function() status = "unavailable" end
+    local sent = press()
+    A.playerEvidence.resolve = resolve
+    check(sent == 0 and not W.filter and footer() == L("The Blacklist entry or local match changed. Try again."),
+        "a guild that paused before the send is refused: " .. tostring(footer()))
+    status = "ready"; p.Signals.emit("guildChanged")
+    tick()
+    check(button() and press() == 1 and W.filter, "and ready again asks Who")
+    settleEmpty()
+
+    -- A Who answer to the spelling the click sent still finds the row once the list spells it otherwise.
+    asked("Liz Casey")
+    guild.entries = {{name="Liz casey", reasonIds={"spam"}}}
+    answer("Liz Casey")
+    entry = cached("Liz Casey")
+    check(entry and entry.class == "SHAMAN" and cached("Liz casey") == entry, "a respelled entry keeps the answered class")
+    check(footer() == L("Class found through Who."), "and the footer says so: " .. tostring(footer()))
+    local spelled = guild.entries[1]
+    check(A.whoLookup.requestGuild({membership="guildBlacklist", id=S.selected.id, scope="guild-a", fullName="Liz Casey"}, function() end)
+        == "The Blacklist entry or local match changed. Try again.", "the row has its class now: a stale request is refused")
+    spelled.class = nil
+end
+
+-- Who found a class that nothing stored (a GUID entry of a class this build does not know): not announced as found.
+do
+    tick(); tick(); W.target = nil
+    listed("Tia Newclass")
+    local seeded = {class="NEWCLASS", guid="g", at=1}
+    e.WhowhoEncounterDB.guildClasses["3:" .. key("Tia Newclass")] = seeded
+    pickGuild("Tia Newclass")
+    check(button(), "setup: an unknown cached class gives no class, the button shows")
+    check(press() == 1 and W.filter, "setup: Who asked")
+    answer("Tia Newclass", "MAGE")
+    check(footer() ~= L("Class found through Who.") and footer() ~= L("Checking Who…"), "nothing was stored, nothing is announced: " .. tostring(footer()))
+    check(cached("Tia Newclass") == seeded and seeded.class == "NEWCLASS" and seeded.guid == "g" and seeded.at == 1, "the cache is unchanged")
+    check(button(), "the row still offers the check")
+    tick()
+    check(press() == 1 and W.filter, "and the follow-up asks Who again")
+    settleEmpty()
+end
+
+-- A valid empty answer is neutral on every list: no amber.
+do
+    tick(); tick(); W.target = nil
+    listed("Una Nobody")
+    pickGuild("Una Nobody")
+    check(press() == 1 and W.filter, "setup: Who asked")
+    settleEmpty()
+    check(footer() == L("No exact Who result."), "the empty answer ends on its message: " .. tostring(footer()))
+    check(S.footer.textColor[1] == p.colors.muted[1] and S.footer.textColor[2] == p.colors.muted[2], "Guild: neutral, not amber")
+    tick(); tick()
+    personal("Vic Nobody")
+    pickPersonal("Vic Nobody")
+    check(press() == 1 and W.filter, "setup: Who asked for the Personal entry")
+    settleEmpty()
+    check(footer() == L("No exact Who result.") and S.footer.textColor[1] == p.colors.muted[1] and S.footer.textColor[2] == p.colors.muted[2],
+        "Personal: neutral, not amber")
+end
+
+-- A Who answer whose chat frames disagree on the class is discarded on every list, a Friend's too.
+do
+    tick(); tick(); W.target = nil
+    S.SetSection("friend")
+    local saved = assert(A.save(nil, "friend", "Gwen Frames", ""))
+    A.refresh(); S.Refresh(); S.Select(item("Gwen Frames"))
+    check(press() == 1 and W.filter, "setup: a Friend check asks Who")
+    local line = "[41:Gwen Frames]: Level 41 Tauren Shaman - Stranglethorn Vale"
+    local row = {fullName="Gwen Frames", level=41, raceStr="Tauren", classStr="Shaman", area="Stranglethorn Vale", fullGuildName="", filename="SHAMAN"}
+    local other = {}
+    W.rows = {row}
+    assert(chat(line) and chat("1 players total"))
+    W.rows = {{fullName="Gwen Frames", level=41, raceStr="Tauren", classStr="Shaman", area="Stranglethorn Vale", fullGuildName="", filename="MAGE"}}
+    assert(W.filter(other, "CHAT_MSG_SYSTEM", line))
+    W.filter(other, "CHAT_MSG_SYSTEM", "1 players total")
+    flush()
+    check(not W.filter, "the check ended")
+    check(A.targetCheck.attempts[saved.id].message == "No fresh exact Who result.", "the answer is discarded: " .. tostring(A.targetCheck.attempts[saved.id].message))
+    local view = item("Gwen Frames")
+    check(not view.class and not view.presenceReport, "no class and no presence were stored")
+    -- The follow-up: agreeing frames are accepted.
+    tick()
+    S.Select(item("Gwen Frames"))
+    check(press() == 1 and W.filter, "the next check asks Who")
+    answer("Gwen Frames")
+    check(item("Gwen Frames").class == "SHAMAN", "and agreeing frames give the class")
+end
+
+-- A Personal click whose pane went stale (the entry has a class by now) ends on a message and a repaint.
+do
+    local function stale(name, twin, give)
+        tick(); tick(); W.target = nil
+        personal(name, "Alliance")
+        pickPersonal(name)
+        check(button(), name .. ": setup, the offer is shown")
+        give(item(name))
+        check(not A.whoLookup.canCheckBlacklist(item(name)) and S.checkStatus:IsShown(), name .. ": setup, the pane is stale")
+        local sent = press()
+        check(sent == 0 and not W.filter, name .. ": nothing is sent")
+        check(footer() == L("The Blacklist entry or local match changed. Try again."), name .. ": a message, not silence: " .. tostring(footer()))
+        check(not S.checkStatus:IsShown(), name .. ": the pane is repainted, the offer is gone")
+        -- The follow-up: a classless entry still asks Who.
+        personal(twin); pickPersonal(twin)
+        tick()
+        check(button() and press() == 1 and W.filter, name .. ": the follow-up asks Who")
+        settleEmpty()
+    end
+    stale("Wes Saved", "Wes Twin", function(row)
+        assert(A.store.observeBlacklist(row.id, {region=3, name=row.fullName, guid="G-" .. row.fullName, source="Target", at=100, class="MAGE"}))
+        A.refresh()
+    end)
+    stale("Xia Cached", "Xia Twin", function(row)
+        assert(ledger.cacheGuildClass(3, row.fullName, "MAGE", "G-" .. row.fullName, ledger.now()))
+        A.refresh()
+    end)
 end
 
 -- Local evidence needs a GUID: a read without one goes to Who.

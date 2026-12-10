@@ -437,7 +437,7 @@ end
 -- Starts a Personal or Guild class check for record with request(record,notify,localOnly) and returns its lookup:
 -- the footer notices (held in lookup.early until lookup.live) and the first message. Guild rows have no updatedAt.
 local progress={["Class found locally."]=true,["Class found through Who."]=true,["Checking Who…"]=true,
-    ["Who check already running."]=true,["Who result has no class."]=true}
+    ["Who check already running."]=true,["Who result has no class."]=true,["No exact Who result."]=true}
 local function runClassLookup(record,request,localOnly)
     local lookup,previousText={}
     local guild=record.membership=="guildBlacklist"
@@ -501,7 +501,9 @@ function S.CheckClass(record)
         -- A local read wrote the cache with no signal: Personal entries of that player take the class on the next rebuild.
         if P.manual.store then P.manual.refresh(nil,true) end
     else lookup=startSavedLookup(record) end
-    if lookup then showSavedBlacklistLookup(lookup) end
+    if lookup then showSavedBlacklistLookup(lookup); return end
+    -- The pane went stale (the entry has a class by now, or changed): say so and show the current state.
+    S.Refresh(); showFooter("The Blacklist entry or local match changed. Try again.",true)
 end
 local function saveGuildBlacklist(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave)
     local function ownsView() return guildPage() and S.editor.IsShown() and S.list:IsVisible() end
