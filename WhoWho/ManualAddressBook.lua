@@ -130,7 +130,8 @@ function A.refreshSightingAge()
     refresh(at)
     return true
 end
-function A.init()
+-- deferBuild: open the store only; the caller builds the first roster (Bootstrap, after the ledger's class cache loads).
+function A.init(deferBuild)
     if A.initialized then return end
     A.initialized = true
     A.region = currentRegion()
@@ -138,7 +139,7 @@ function A.init()
     local store, issue = namespace.AddressBook.open(WhowhoAddressBookDB)
     if not store then A.error = P.L("Address book cannot be opened; saved data preserved (%s).",issue); return end
     A.store = store
-    refresh()
+    if not deferBuild then refresh() end
 end
 local function prepare(record)
     local store, region = A.store, A.region
