@@ -62,7 +62,7 @@ do
     check(not rows(peer)["Whoseen Both"].class and not rows(peer)["Guild Only"].class,"peers got classless rows")
 end
 
--- An existing row: a class fills a classless one; a different one is newer evidence; none leaves it.
+-- An existing row: a class fills a classless one; a different one replaces it when the read is newer than the row; none leaves it.
 do
     local b=bus()
     local a=b:client("Row Author")
@@ -77,13 +77,72 @@ do
     check(a.a.store.observeBlacklist(mage.id,{region=3,name="Row Mage",guid="private-guid",source="Target",
         class="DRUID",at=a.e.GetServerTime()}),"fixture: the Personal entry reads another class later")
     check(a.g.add("Row Mage",{"spam"},nil,scope)=="shared" and rows(a)["Row Mage"].class=="DRUID",
-        "a changed Personal class is newer evidence, as on a Personal-page share")
+        "a Personal class read after the row was set replaces it, as on a Personal-page share")
     event(a,"E|3:101|PRIEST,12800,Row Peer")
     add(a,"Row Peer")
     check(rows(a)["Row Peer"].class=="PRIEST" and a.g.add("Row Peer",{"spam"},nil,scope)=="shared"
         and rows(a)["Row Peer"].class=="PRIEST","a classless Personal entry leaves a peer's class on the row")
     b:advance(5)
     check(rows(peer)["Row Mage"].class=="DRUID","the peer holds the newer class")
+end
+
+-- A different class already on the row: your read replaces it only when it is newer than the row's class (D-3 c).
+do
+    local b=bus()
+    local a=b:client("Age Author")
+    b:advance(5)
+    local scope=a.g.context()
+    local now=math.floor(a.e.GetServerTime())
+    -- A guildmate's class set after your read: it stays, on an add and on a share.
+    local fresh=add(a,"Row Fresh","MAGE")
+    event(a,("E|3:101|PRIEST,%d,Row Fresh"):format((now+2)*128))
+    check(rows(a)["Row Fresh"].class=="PRIEST","fixture: the row holds a newer class")
+    a.g.add("Row Fresh",{"spam"},nil,scope)
+    check(rows(a)["Row Fresh"].class=="PRIEST","an older read does not replace the guildmate's newer class on an add")
+    a.g.share(fresh,scope,nil)
+    check(rows(a)["Row Fresh"].class=="PRIEST","nor on a share")
+end
+
+-- A guildmate's class set in the same tick as your read: not older, so it stays.
+do
+    local b=bus()
+    local a=b:client("Tie Author")
+    b:advance(5)
+    local scope=a.g.context()
+    local now=math.floor(a.e.GetServerTime())
+    add(a,"Row Tied","MAGE")
+    event(a,("E|3:101|PRIEST,%d,Row Tied"):format(now*128))
+    a.g.add("Row Tied",{"spam"},nil,scope)
+    check(rows(a)["Row Tied"].class=="PRIEST","a read at the row's own tick does not replace its class")
+end
+
+-- A guildmate's class set before your read: your read replaces it.
+do
+    local b=bus()
+    local a=b:client("Stale Author")
+    local peer=b:client("Stale Receiver")
+    b:advance(5)
+    local scope=a.g.context()
+    local now=math.floor(a.e.GetServerTime())
+    add(a,"Row Stale","MAGE")
+    event(a,("E|3:101|PRIEST,%d,Row Stale"):format((now-40)*128))
+    check(rows(a)["Row Stale"].class=="PRIEST","fixture: the row holds an older class")
+    check(a.g.add("Row Stale",{"spam"},nil,scope)=="shared" and rows(a)["Row Stale"].class=="MAGE","a newer read replaces the older class")
+    b:advance(5)
+    check(rows(peer)["Row Stale"].class=="MAGE","the peer holds the newer read")
+end
+
+-- The same on a Personal-page share: a newer read replaces the row's older class.
+do
+    local b=bus()
+    local a=b:client("Share Author")
+    b:advance(5)
+    local scope=a.g.context()
+    local now=math.floor(a.e.GetServerTime())
+    local record=add(a,"Row Shared","MAGE")
+    event(a,("E|3:101|PRIEST,%d,Row Shared"):format((now-40)*128))
+    check(rows(a)["Row Shared"].class=="PRIEST","fixture: the row holds an older class")
+    check(a.g.share(record,scope,nil)=="shared" and rows(a)["Row Shared"].class=="MAGE","a share of a newer read replaces it")
 end
 
 -- A share of a Personal record saved in another region than the guild's is refused and pushes nothing.

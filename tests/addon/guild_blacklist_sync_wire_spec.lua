@@ -591,11 +591,10 @@ do
         check(entry.class=="DRUID" and entry.note==later.note and table.concat(entry.reasonIds,",")=="fraud,spam,other",
             "immediate ahead class and monotonic local note updates converge under bounded clock skew")
     end
-    check(share(behind,later,behind.g.context(),false)=="shared",
-        "one-second-behind local class evidence can supersede an accepted newer tick")
+    share(behind,later,behind.g.context(),false)
     b:advance(0)
-    check(rows(ahead)[name].class=="MAGE" and rows(observer)[name].class=="MAGE",
-        "monotonic local class evidence is broadcast without waiting for the clock to catch up")
+    check(rows(ahead)[name].class=="DRUID" and rows(observer)[name].class=="DRUID" and rows(behind)[name].class=="DRUID",
+        "one-second-behind local class evidence does not supersede an accepted newer tick (D-3: only a newer read replaces a class)")
 end
 
 do

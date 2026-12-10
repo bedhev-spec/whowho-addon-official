@@ -661,11 +661,12 @@ local function coversClass(incoming, queued)
     return N.PreferDisplay(incoming.name,queued.name) == incoming.name and not newer(queued,incoming)
 end
 
+-- The class and the server time (seconds) it was read.
 local function verifiedClass(saved)
     local known=saved.lastKnown
     local class=known and known.class and known.class.value
     -- AddressBook validates class evidence and its GUID, exact name and region before returning a saved record.
-    if classes[class] then return class end
+    if classes[class] then return class,known.class.at end
 end
 
 -- A Personal Blacklist entry that may speak for the guild row: the same record test a share applies.
@@ -692,9 +693,14 @@ local function matchingReasons(approved, saved)
     return approved
 end
 
-local function publishShare(current, name, class, reasons, approvedNote, first, last)
+-- classAt: when the class was read (seconds). A row that already has another class keeps it unless this read is newer than
+-- the row's revision (its time in ticks); a row with no class takes it.
+local function publishShare(current, name, class, classAt, reasons, approvedNote, first, last)
     local identity=N.Key(name)
     local old=current.data.rows[identity]
+    if class and old and old.class and class ~= old.class and not (integer(classAt,MAX_SERVER_TIME) and classAt*REVISION_TICKS > old.rev) then
+        class=nil
+    end
     local classUpdate
     if not old or class and class ~= old.class then
         local revision=not class and 0 or nextRevision(first,last,old and old.rev)
@@ -766,7 +772,8 @@ function G.share(record, expectedScope, consent)
     if removal and removal.gone then return "deleted" end
     local reasons=matchingReasons(approvedReasons,saved.reasonIds)
     local note=approvedNote == saved.note and approvedNote or nil
-    return publishShare(current,saved.fullName,verifiedClass(saved),reasons,note,first,last)
+    local class,classAt=verifiedClass(saved)
+    return publishShare(current,saved.fullName,class,classAt,reasons,note,first,last)
 end
 
 -- Shares the name's Personal Blacklist entry's GUID-checked class, if it has one, never its note or reasons.
@@ -785,8 +792,9 @@ function G.add(name, reasonIds, note, expectedScope, ownsSave)
     if ownsSave and not ownsSave() or not ownsReady(current,expectedScope) then return "unavailable" end
     -- shortcut: an Add before the removal arrives writes no record, so that older removal drops its row; record every direct Add.
     local saved=A.store and A.store.find(current.region,name)
-    local class=shareable(saved,current) and verifiedClass(saved) or nil
-    return publishShare(current,name,class,reasons,note ~= "" and note or nil,first,last)
+    local class,classAt
+    if shareable(saved,current) then class,classAt=verifiedClass(saved) end
+    return publishShare(current,name,class,classAt,reasons,note ~= "" and note or nil,first,last)
 end
 
 function G.remove(name, expectedScope)
