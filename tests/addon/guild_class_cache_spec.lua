@@ -334,6 +334,9 @@ do
         "another GUID, under the new or the old name, is not the Friend")
     check(ledger.guildRowClass(3,"Nobody Here","WARLOCK","nx")=="WARLOCK","no saved record: the shared class as before")
     entries(e)["3:"..key("New Name")]=nil
+    friend=A.store.get(friend.id)
+    assert(A.store.delete(friend.id,3,friend.fullName,friend.guid))
+    A.refresh()
 
     local who=personal("Only Who","wg",nil,"MAGE")
     check(class({name="Only Who"})=="MAGE" and class({name="Only Who",class="WARLOCK"})=="WARLOCK",

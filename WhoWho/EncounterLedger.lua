@@ -286,8 +286,10 @@ end
 
 -- One class for a guild player, for the Guild row and the alert banner alike: the personal entry's lastKnown, else
 -- the class a unit read cached (every live read lands there first), else the one the guild shared (shared), else a
--- Who class (the cache's, then the personal note): name only, so it ranks below the shared class. guid is the GUID read now, when there is one: a cache entry or a personal entry with another GUID
--- is another player under that name and gives nothing.
+-- Who class (the cache's, then the personal note): name only, so it ranks below the shared class. guid is the GUID
+-- read now, when there is one. The personal entry is the saved player found by GUID first (a renamed Friend or
+-- Blacklist entry counts), else by name; a cache entry, or a personal entry under that name, with another GUID is
+-- another player and gives nothing.
 function E.guildRowClass(region,name,shared,guid)
     shared=validClass(shared) and shared or nil
     if not classKey(region,name) then return shared end
