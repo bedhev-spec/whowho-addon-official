@@ -302,6 +302,50 @@ do
     settleEmpty()
 end
 
+-- A Personal or Friend record that gains a class repaints the open Guild page: the row colour and the button follow.
+do
+    local function coloured(name) return guildRow(name).name.textColor[1] ~= p.colors.text[1] end
+    local function repainted(name, label, gain, signal)
+        tick(); tick(); W.target = nil
+        listed(name, "Zoe Neighbour")
+        pickGuild(name)
+        check(button() and not coloured(name), label .. ": setup, a classless row offers Check class")
+        gain()
+        p.Signals.emit(signal)
+        check(coloured(name) and S.selected.class == "MAGE" and not S.checkStatus:IsShown(), label .. ": colour and button follow")
+        check(not coloured("Zoe Neighbour"), label .. ": another row is untouched")
+        -- The guard and the follow-up: the stale click is refused, and another classless row still asks Who.
+        local sent = W.counted(function() check(A.whoLookup.requestGuild(S.selected, function() end) ==
+            "The Blacklist entry or local match changed. Try again.", label .. ": a request on the classed row is refused") end)
+        check(sent == 0 and not W.filter, label .. ": nothing is sent")
+        pickGuild("Zoe Neighbour")
+        check(button() and press() == 1 and W.filter, label .. ": the follow-up asks Who for the classless row")
+        settleEmpty()
+    end
+    local pers = personal("Rhea Repaint")
+    repainted("Rhea Repaint", "Personal", function()
+        assert(A.store.observeBlacklist(pers.id, {region=3, name="Rhea Repaint", guid="G-Rhea", source="Target", at=100, class="MAGE"}))
+        A.refresh()
+    end, "blacklistMetadataChanged")
+    local friend = assert(A.save(nil, "friend", "Finn Repaint", ""))
+    repainted("Finn Repaint", "Friend", function()
+        assert(A.store.observe(friend.id, 3, "Finn Repaint", "G-Finn", "Target", 100, "MAGE"))
+        A.refresh()
+    end, "friendsChanged")
+
+    -- A hidden window repaints nothing and opening it shows the class.
+    tick(); tick()
+    local hid = personal("Hal Hidden")
+    listed("Hal Hidden")
+    pickGuild("Hal Hidden")
+    S.window:Hide()
+    assert(A.store.observeBlacklist(hid.id, {region=3, name="Hal Hidden", guid="G-Hal", source="Target", at=100, class="MAGE"}))
+    A.refresh()
+    p.Signals.emit("blacklistMetadataChanged"); p.Signals.emit("friendsChanged")
+    S.Open()
+    check(coloured("Hal Hidden") and not S.checkStatus:IsShown(), "a window opened after the change shows the class")
+end
+
 -- Cache rules: sighting over Who, Who never over a GUID entry, ranking below the shared class.
 do
     local now = ledger.now()
@@ -314,6 +358,10 @@ do
     check(ledger.cacheGuildClass(3, "Same Class", "MAGE", nil, now) == true and ledger.cacheGuildClass(3, "Same Class", "MAGE", "G-2", now + 1) == true,
         "a unit read replaces a Who class even when the class is the same")
     check(ledger.cacheGuildClass(3, "Pia Rules", "MAGE", "G-1", now + 2) == true, "a unit read replaces a Who class")
+    check(ledger.cacheGuildClass(3, "Pia Rules", "MAGE", "G-1", now + 2) == false, "the same class and GUID again changes nothing")
+    check(ledger.cacheGuildClass(3, "Pia Rules", "MAGE", "G-9", now + 2) == true and cached("Pia Rules").guid == "G-9",
+        "the same class under a new GUID is a change")
+    check(ledger.cacheGuildClass(3, "Pia Rules", "MAGE", "G-1", now + 2) == true and cached("Pia Rules").guid == "G-1", "and back")
     local entry = cached("Pia Rules")
     check(entry.guid == "G-1" and entry.who == nil and entry.class == "MAGE", "and clears the mark")
     check(ledger.guildRowClass(3, "Pia Rules", "WARLOCK") == "MAGE", "above the shared class then")

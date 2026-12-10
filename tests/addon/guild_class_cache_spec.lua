@@ -68,10 +68,15 @@ do
     world.meet("Guild Person","gp2")
     check(size(entries(e))==1 and entries(e)[key].guid=="gp2" and entries(e)[key].class=="MAGE" and seen.n==3,
         "a different GUID replaces the entry")
-    -- Same class under a new GUID changes the guid but not what is shown: no signal.
+    -- Same class under a new GUID still counts: the cached GUID decides which saved record the row matches.
+    s:tick(700)
+    local revision=A.encounterLedger.classRevision()
+    world.meet("GUILD PERSON","gp3")
+    check(entries(e)[key].guid=="gp3" and seen.n==4 and A.encounterLedger.classRevision()==revision+1,
+        "a new GUID with the same class bumps the revision and signals")
     s:tick(700)
     world.meet("GUILD PERSON","gp3")
-    check(entries(e)[key].guid=="gp3" and seen.n==3,"a new GUID with the same class sends no signal")
+    check(seen.n==4 and A.encounterLedger.classRevision()==revision+1,"the same GUID and class again changes nothing")
 end
 
 -- Reads that prove nothing write nothing.

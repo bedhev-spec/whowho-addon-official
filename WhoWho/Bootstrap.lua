@@ -83,6 +83,10 @@ P.Signals.on("nameplateSettingChanged",function(enabled)
     if hook then hook(enabled) end
 end,false)
 P.Signals.on("friendsChanged",function() P.Shell.RefreshFriends() end)
+-- A Friend or Personal record can give a Guild row its class (EncounterLedger.guildRowClass).
+local function repaintGuildClasses() P.Shell.RefreshGuildClasses() end
+P.Signals.on("friendsChanged",repaintGuildClasses)
+P.Signals.on("blacklistMetadataChanged",repaintGuildClasses)
 -- Group points change what a Friend row shows.
 P.Signals.on("groupsChanged",function() P.Shell.RefreshFriends() end)
 -- The Group pane repaints while shown: a new group, or a saved or Guild-listed player whose chip changes.

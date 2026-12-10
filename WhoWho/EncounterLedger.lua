@@ -234,14 +234,15 @@ local function classKey(region,name)
     if folded then return ("%.0f:%s"):format(region,folded) end
 end
 
--- Writes one entry; true when what the Guild page shows may change. guid nil is a Who row (name only, who=true): it
--- never replaces an entry a unit read proved, and any unit read replaces it.
+-- Writes one entry; true when what the Guild page shows may change: a class, or the GUID that picks the saved record.
+-- guid nil is a Who row (name only, who=true): it never replaces an entry a unit read proved, and any unit read replaces it.
 local function putClass(map,key,class,guid,at)
     local entry=map[key]
     if entry then
         if not guid and entry.guid then return false end
-        local changed=entry.class~=class or (entry.who==true and guid~=nil)
-        if changed or entry.guid~=guid then entry.class,entry.guid,entry.who=class,guid,guid==nil and true or nil end
+        -- A Who entry has no GUID, so a unit read over it differs here too.
+        local changed=entry.class~=class or entry.guid~=guid
+        if changed then entry.class,entry.guid,entry.who=class,guid,guid==nil and true or nil end
         if at>entry.at then entry.at=at end
         return changed
     end

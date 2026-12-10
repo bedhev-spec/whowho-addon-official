@@ -64,6 +64,10 @@ end
 function S.RefreshBlacklistMetadata()
     if S.window and S.window:IsVisible() and S.section=="blacklist" then S.Refresh() end
 end
+-- A Personal or Friend record changed: a Guild row's class may come from it. Hidden, S.Open repaints the page.
+function S.RefreshGuildClasses()
+    if guildPage() and S.window and S.window:IsVisible() then S.Refresh() end
+end
 function S.Select(record)
     P.ClearTooltip()
     S.selected=record; S.selectedId=record and record.id or nil
