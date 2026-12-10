@@ -323,6 +323,39 @@ do
     check(button(), "a listed classless row still offers the check")
     settleEmpty()
 
+    -- The real flow: the guild signal repaints the page and clears the selection, yet the footer that showed the
+    -- search still ends on the message (the visible text, not the callback).
+    local gone = L("The Blacklist entry or local match changed. Try again.")
+    asked("Rex Repainted")
+    guild.entries = {{name="Someone Else", reasonIds={"spam"}}}
+    p.Signals.emit("guildChanged")
+    check(S.selected == nil, "setup: the repaint cleared the selection")
+    answer("Rex Repainted")
+    check(not cached("Rex Repainted") and footer() == gone, "a removed entry, repainted: the footer ends on the message: " .. tostring(footer()))
+    asked("Sam Scoped")
+    scope = "guild-b"; p.Signals.emit("guildChanged")
+    answer("Sam Scoped")
+    scope = "guild-a"; p.Signals.emit("guildChanged")
+    check(not cached("Sam Scoped") and footer() == gone, "a guild change, repainted: the footer ends on the message: " .. tostring(footer()))
+    -- Another selected row keeps its footer.
+    tick(); tick(); W.target = nil
+    listed("Ula Away", "Vin Chosen")
+    pickGuild("Ula Away")
+    check(press() == 1 and W.filter, "setup: Who asked")
+    pickGuild("Vin Chosen")
+    local kept = footer()
+    guild.entries = {{name="Vin Chosen", reasonIds={"spam"}}}
+    answer("Ula Away")
+    check(footer() == kept and footer() ~= gone, "a notice for another row is not shown on the selected one: " .. tostring(footer()))
+    -- It never overwrites a notice that is not this check's.
+    asked("Tom Shown")
+    guild.entries = {{name="Someone Else", reasonIds={"spam"}}}
+    p.Signals.emit("guildChanged")
+    S.footer:SetText("Another notice")
+    answer("Tom Shown")
+    check(footer() == "Another notice", "a footer that no longer shows this search is left alone: " .. tostring(footer()))
+    S.ResetFooter()
+
     -- Sending still needs a ready guild: one that pauses while the click reads locally asks no Who, and asks once ready.
     tick(); tick(); W.target = nil
     listed("Ted Pausing")

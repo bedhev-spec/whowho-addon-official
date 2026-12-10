@@ -444,9 +444,11 @@ local function runClassLookup(record,request,localOnly)
     function lookup.notify(subject,message)
         if not lookup.live then lookup.early=message; return end
         local shown=S.selected
-        if S.window:IsVisible() and S.section==(guild and "guildBlacklist" or "blacklist") and shown
-            and (guild and shown.id==subject.id or not guild and roster.SameIdentity(shown,subject) and shown.updatedAt==subject.updatedAt)
-            and (not previousText or S.footer:GetText()==previousText) then
+        local same=shown and (guild and shown.id==subject.id
+            or not guild and roster.SameIdentity(shown,subject) and shown.updatedAt==subject.updatedAt)
+        -- Later notices also reach a footer whose selection a repaint cleared (a removed row, a guild change).
+        local mine=previousText and S.footer:GetText()==previousText and (same or not shown) or not previousText and same
+        if S.window:IsVisible() and S.section==(guild and "guildBlacklist" or "blacklist") and mine then
             previousText=showFooter(message,not progress[message])
         end
     end
