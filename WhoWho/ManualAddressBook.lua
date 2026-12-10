@@ -102,8 +102,11 @@ local function refresh(at, metadataOnly)
         if item.membership == "blacklist" and not item.blacklistSavedClass and A.encounterLedger then
             sharedClass = sharedClass or A.encounterLedger.sharedClassFinder(A.region)
             local lastGuid = record.lastKnown and record.lastKnown.guid
+            -- Only a session report is passed as the player's own answer: the saved note ranks after the Who cache.
+            local noted = record.whoSeen and record.whoSeen.class
+            local report = item.blacklistWhoClass ~= noted and item.blacklistWhoClass or ""
             item.blacklistWhoClass = A.encounterLedger.guildRowClass(item.region, item.fullName, sharedClass(item.fullName),
-                record.guid or lastGuid, item.id, item.blacklistWhoClass or "") or item.blacklistWhoClass
+                record.guid or lastGuid, item.id, report) or item.blacklistWhoClass
         end
         -- A roster API can dispatch an event and rebuild the view before returning.
         if revision ~= refreshRevision then return false end

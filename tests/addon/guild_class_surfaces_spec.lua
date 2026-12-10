@@ -193,4 +193,32 @@ do
     check(evidence and evidence.guid==m.guid and evidence.class==nil,"the resolved class is never offered to Add as evidence")
 end
 
+-- Group pane: a member saved as a Personal Blacklist entry follows the Personal order (own Who answer above shared); a saved
+-- Friend keeps the Guild order (shared above Who).
+do
+    local c=W.world()
+    local key=c.p.GuildBlacklistName.Key
+    c.e.C_ClassColor={GetClassColor=function(class)
+        return class=="WARRIOR" and {r=.78,g=.61,b=.43} or class=="MAGE" and {r=.4,g=.8,b=1} or nil
+    end}
+    c.p.GuildBlacklist.bannerLookup=function()
+        return function(name)
+            if key(name)==key("Bea Blacklisted") or key(name)==key("Fran Friended") then return "guild:1:"..key(name),"Griefing",{},"MAGE" end
+        end
+    end
+    local bea=W.member("Bea Blacklisted",1,nil)
+    local fran=W.member("Fran Friended",2,nil)
+    c.group{kind="party",place="Westfall",ago=600,members={bea,fran}}
+    local blacklisted=assert(c.A.save(nil,"blacklist","Bea Blacklisted","",nil,{"other"}))
+    local friend=assert(c.A.save(nil,"friend","Fran Friended",""))
+    assert(c.A.store.observeWho(blacklisted.id,3,"Bea Blacklisted",100,"WARRIOR"))
+    assert(c.A.store.observeWho(friend.id,3,"Fran Friended",100,"WARRIOR"))
+    c.A.refresh()
+    c.show(1280)
+    check(c.slot("Bea Blacklisted").name.textColor[1]==.78,"a member saved on the Personal Blacklist shows the player's own Who class over the shared one")
+    check(c.slot("Fran Friended").name.textColor[1]==.4,"a saved Friend keeps the Guild order: the shared class above Who")
+    c.press(c.slot("Bea Blacklisted"))
+    check(c.facts()[2]:find("Warrior",1,true)~=nil,"and so does the detail pane: "..tostring(c.facts()[2]))
+end
+
 print(("RESULT guild_class_surfaces %d passed"):format(T.count()))

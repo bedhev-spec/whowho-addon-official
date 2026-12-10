@@ -61,6 +61,39 @@ do
     assert(ledger.guildRowClass(3, "Cara Cached", "MAGE") == "MAGE", "and not on the Guild row")
 end
 
+-- The Who cache entry (a newer answer) ranks above the saved note: Personal row and Encounters row agree.
+do
+    cases = cases + 1
+    local saved = personal("Dina Dated")
+    assert(A.store.observeWho(saved.id, 3, "Dina Dated", 100, "WARRIOR"))
+    e.WhowhoEncounterDB.guildClasses["3:" .. key("Dina Dated")] = {class="SHAMAN", who=true, at=200}
+    A.refresh()
+    assert(item("Dina Dated").blacklistWhoClass == "SHAMAN", "the Who cache entry outranks the saved note on the Personal row")
+    local id = assert(ledger.start({id=saved.id, name="Dina Dated", guid="G-Dina"}, 3, 90))
+    ledger.observe(id, true, false, 0, "Durotar", nil, false, false, nil, nil)
+    ledger.stop(id, 0)
+    local found
+    for _, group in ipairs(ledger.groups(3, ledger.now())) do if group.row.name == "Dina Dated" then found = group.row end end
+    assert(found and ledger.knownFor(found).class.value == "SHAMAN", "and on the Encounters row")
+end
+
+-- A saved Friend is not a Personal Blacklist player: its Encounters row and the Guild banner keep shared above Who.
+do
+    cases = cases + 1
+    tick(); W.target = nil
+    local friend = assert(A.save(nil, "friend", "Finn Friended", ""))
+    assert(A.store.observeWho(friend.id, 3, "Finn Friended", 100, "WARRIOR"))
+    listed("Finn Friended", "MAGE")
+    local id = assert(ledger.start({id=friend.id, name="Finn Friended", guid="G-Finn"}, 3, 90))
+    ledger.observe(id, true, false, 0, "Durotar", nil, false, false, nil, nil)
+    ledger.stop(id, 0)
+    local found
+    for _, group in ipairs(ledger.groups(3, ledger.now())) do if group.row.name == "Finn Friended" then found = group.row end end
+    assert(found and ledger.knownFor(found).class.value == "MAGE", "the Encounters row of a saved Friend keeps the shared class above Who")
+    local sighting = R.savedSighting(A.store, 3, "Finn Friended", "G-Finn", p.GuildBlacklist.bannerLookup(3))
+    assert(sighting and sighting.guild and sighting.class == "MAGE", "and so does the Guild banner of a listed Friend")
+end
+
 -- The session Who report (this Who answer) against the shared class.
 do
     cases = cases + 1

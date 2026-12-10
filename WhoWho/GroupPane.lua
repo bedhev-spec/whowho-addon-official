@@ -80,15 +80,16 @@ local function factsOf(member,pvp,rows,group)
 end
 
 -- The class a member row and detail show: the recorded one, else the Guild row's order (saved, cache of this GUID, shared,
--- Who). Display only: Add's evidence keeps facts.class. A pass's rows table keys one shared-class finder.
+-- Who), or the Personal order (own Who above shared) for a member saved as a Personal Blacklist entry (kind).
+-- Display only: Add's evidence keeps facts.class. A pass's rows table keys one shared-class finder.
 local finders=setmetatable({},{__mode="k"})
-local function shownClass(facts,rows)
+local function shownClass(facts,rows,kind)
     if facts.class then return facts.class end
     local region,ledger=A.region,A.encounterLedger
     if not region then return end
     local finder=rows and finders[rows] or ledger.sharedClassFinder(region)
     if rows then finders[rows]=finder end
-    return ledger.guildRowClass(region,facts.name,finder(facts.name),facts.guid)
+    return ledger.guildRowClass(region,facts.name,finder(facts.name),facts.guid,nil,kind=="blacklist" and "" or nil)
 end
 
 -- Instance names in the order they were entered.
@@ -309,12 +310,12 @@ function P.CreateGroupPane(parent,blocked,mode)
         local member=entry.member
         local facts=factsOf(member,pvp,rows,entry.group)
         slot.name:SetText(P.DisplayText(facts.name))
-        slot.name:SetTextColor(P.NameColor(nil,true,shownClass(facts,rows)))
+        local saved,conflict,guildListed=savedAs(facts.who)
+        slot.name:SetTextColor(P.NameColor(nil,true,shownClass(facts,rows,saved)))
         local joined=not pvp and text(member.joinedIn) or nil
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
         slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
-        local saved,conflict,guildListed=savedAs(facts.who)
         slot.chip:SetShown(saved~=nil or guildListed)
         slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or guildListed and L("Guild Blacklist") or "")
         -- A Guild chip leaves the buttons beside it: as wide as its text, or as the short "Guild" when the full caption would
@@ -374,7 +375,8 @@ function P.CreateGroupPane(parent,blocked,mode)
     local function detailOf(line,rows)
         local group,member=line.group,line.member
         local facts=factsOf(member,pvp,rows,group)
-        local class=shownClass(facts,rows)
+        local saved,conflict,guildListed=savedAs(facts.who)
+        local class=shownClass(facts,rows,saved)
         local parts={}
         local className=M.className(class)
         if className then parts[#parts+1]=className end
@@ -386,7 +388,6 @@ function P.CreateGroupPane(parent,blocked,mode)
         }
         local names=pvp and {} or playedNames(group)
         for i=#names,1,-1 do lines[#lines+1]=L("Played in: %s",names[i]) end
-        local saved,conflict,guildListed=savedAs(facts.who)
         return {key=line.key,name=P.DisplayText(facts.name),color={P.NameColor(nil,true,class)},
             meta=table.concat(parts,"  ·  "),lines=lines,saved=saved,guild=guildListed,blocked=conflict,canAdd=A.store~=nil}
     end
