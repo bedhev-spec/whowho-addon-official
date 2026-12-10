@@ -740,7 +740,7 @@ do
         "and the cached unit read outranks both")
     check(personalItem.blacklistSavedClass == nil and A.store.get(pers.id).lastKnown == nil, "nothing is written to the saved entry")
     check(not A.whoLookup.canCheckBlacklist(personalItem), "no Check class offer once a source has a class")
-    check(R.savedSighting(A.store, 3, name, guid, p.GuildBlacklist.bannerLookup(3)).class == "PRIEST", "the Personal banner shows it")
+    check(R.savedSighting(A.store, 3, name, guid, p.GuildBlacklist.bannerLookup(3)).hint == "PRIEST", "the Personal banner falls back to it")
     pickPersonal(name)
     check(coloured(S.rows[1]) and not S.checkStatus:IsShown() and S.selected.blacklistWhoClass == "PRIEST", "Personal row and detail agree")
     pickGuild(name)

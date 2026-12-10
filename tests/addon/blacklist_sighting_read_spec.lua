@@ -205,7 +205,7 @@ do
     A.counts=counts
 end
 
--- Banner class source: saved lastKnown, then the roster's saved class, then Who's; only strings count.
+-- Banner class source: saved lastKnown, then the roster's saved class; a name-only class (Who, shared, cache) is only a hint.
 do
     local p,s,e,A=fresh()
     local R=p.BlacklistSightingRead
@@ -217,7 +217,8 @@ do
     item().blacklistWhoClass,item().blacklistSavedClass="ROGUE","PRIEST"
     check(class()=="PRIEST","the roster's saved class outranks a class found by Who")
     item().blacklistSavedClass=nil
-    check(class()=="ROGUE","a Who class applies while nothing is saved")
+    check(class()==nil and (R.savedSighting(A.store,A.region,rec.fullName,"src") or {}).hint=="ROGUE",
+        "a Who class is only a hint while nothing is saved")
     assert(A.store.observeBlacklist(rec.id,{region=3,name=rec.fullName,guid="src",class="MAGE",source="Target",at=100}))
     item().blacklistSavedClass="PRIEST"
     check(class()=="MAGE","the saved lastKnown class outranks the roster's classes")
@@ -239,6 +240,8 @@ do
     item().blacklistSavedClass,item().blacklistWhoClass={},{}
     check(R.savedSighting(withKnown(nil),A.region,rec.fullName,"src").class==nil,
         "a non-string roster class is never passed to the banner")
+    check(R.savedSighting(withKnown(nil),A.region,rec.fullName,"src").hint==nil,
+        "a non-string roster hint is never passed to the banner")
     check(R.savedSighting(A.store,A.region,"Guild Only","gg",function() return "gid","Reason",{},{} end).class==nil,
         "a non-string guild class is never passed to the banner")
     check(R.savedSighting(A.store,A.region,"Guild Only","gg",function() return "gid","Reason",{},"DRUID" end).class=="DRUID",
@@ -258,6 +261,33 @@ do
     check(shown(e.WhowhoBlacklistLiveBanner),"the live banner appears for the capitalized world name")
     check(A.encounterLedger.latestBlacklistObservation(A.store.get(rec.id)),"the encounter ledger sees the capitalized name as the saved player")
     check(A.store.get(rec.id).fullName=="veyra ashfall","the saved spelling is untouched")
+end
+
+-- A Personal entry with no saved class: the live read comes before a name-only class (the guild's shared one); unread, that one shows.
+for _,case in ipairs({{"read","MAGE"},{"unreadable","WARRIOR"}}) do
+    local p,s,e,A=fresh()
+    e.UnitClass=function() if case[1]=="read" then return "Mage","MAGE" end end
+    e.UnitFactionGroup=function() return "Horde" end
+    e.GetRealZoneText=function() return "Durotar" end
+    local key=p.GuildBlacklistName.Key
+    p.GuildBlacklist.bannerLookup=function()
+        return function(name)
+            if key(name)==key("Dual Person") then return "guild:1:dual","Griefing",{"other"},"WARRIOR" end
+        end
+    end
+    local classes,show={},p.BlacklistBanner.showLive
+    p.BlacklistBanner.showLive=function(name,reasons,encounter,class)
+        classes[#classes+1]=class
+        return show(name,reasons,encounter,class)
+    end
+    local rec=s:add("Dual Person","gd")
+    A.refresh()
+    s:set("target","Dual Person","gd",true)
+    s:tick(1)
+    check(#classes==1 and classes[1]==case[2],"the first Personal banner shows "..case[2].." when the live class is "..case[1])
+    local known=A.store.get(rec.id).lastKnown
+    check((known and known.class and known.class.value)==(case[1]=="read" and "MAGE" or nil),
+        "only a live read is saved as the entry's class, never the shared one")
 end
 
 print("RESULT blacklist-sighting reads simulated "..T.count().." passed")
