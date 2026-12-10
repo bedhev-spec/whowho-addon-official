@@ -24,6 +24,8 @@ do
     s:set("target",first.fullName,"different-guid",true)
     s:set("mouseover","Different Name",first.guid,true)
     check(calls==0 and A.store==store,"exact saved name and GUID conflicts never read or save faction")
+    -- A GUID under another name alerts as the saved player but reads nothing; the stale mouseover is not kept (one GUID, one name).
+    s:set("mouseover",nil,nil,true)
     s:set("target",first.fullName,first.guid,true)
     local saved=e.WhowhoAddressBookDB
     local evidence=assert(saved.regions[3][first.id].lastKnown)

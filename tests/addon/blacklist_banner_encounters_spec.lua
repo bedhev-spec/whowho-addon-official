@@ -90,12 +90,14 @@ do
     local renamed=assert(ledger.start({id=1,name="Different Person",guid=player.guid},3,1302))
     ledger.observe(renamed,true,false,0,"Orgrimmar")
     groups,_,byId=ledger.groups(3,1302)
-    check(#groups==3 and byId[other]~=byId[first] and byId[renamed]~=byId[first] and byId[otherZone]==byId[first],
-        "only matching verified identities group across zones")
+    -- Rule change: a saved player is its id and GUID, so a sighting under another name joins the same history entry.
+    check(#groups==2 and byId[other]~=byId[first] and byId[renamed]==byId[first] and byId[otherZone]==byId[first],
+        "only matching verified identities group across zones; a renamed sighting of the same id and GUID joins them")
     check(#ledger.groups(4,1302)==0,"grouped rows and aliases are confined to the active region")
     groups,_,byId=ledger.groups(3,4300)
-    check(byId[first].section=="Now" and byId[first].row.lastObservedAt==1300 and byId[first].count==3
-        and byId[first].recent[1].zone=="Durotar" and byId[first].recent[2].zone=="Orgrimmar",
+    -- The renamed sighting (Orgrimmar, 1302) repeats the Durotar one inside the merge window: same player, so it replaces it.
+    check(byId[first].section=="Now" and byId[first].row.lastObservedAt==1302 and byId[first].count==3
+        and byId[first].recent[1].zone=="Orgrimmar" and byId[first].recent[2].zone=="Orgrimmar",
         "the latest counted encounter supplies tab and zone while earlier encounters retain their places")
 end
 

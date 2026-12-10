@@ -228,7 +228,7 @@ do
             if r then r.lastKnown=known end
             return r,issue
         end end
-        return setmetatable({get=wrap(real.get),find=wrap(real.find)},{__index=real})
+        return setmetatable({get=wrap(real.get),find=wrap(real.find),findByGuid=wrap(real.findByGuid)},{__index=real})
     end
     check(R.savedSighting(withKnown({class={value=7}}),A.region,rec.fullName,"src").class==nil,
         "a non-string saved lastKnown class is never passed to the banner")

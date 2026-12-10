@@ -60,11 +60,16 @@ function M.classOf(known)
     return known and known.class and known.class.value
 end
 
--- A group passes when the case-folded query is empty or inside its name or place.
+-- A group passes when the case-folded query is empty or inside any name its rows carry (a renamed player is found under
+-- both) or its place.
 function M.matches(group,query)
     if query=="" then return true end
     local row,fold=group.row,P.GuildBlacklistName.Key
-    return fold(row.name):find(query,1,true) or fold(row.zone or L("Unknown")):find(query,1,true)
+    if fold(row.name):find(query,1,true) or fold(row.zone or L("Unknown")):find(query,1,true) then return true end
+    for name in pairs(group.names or {}) do
+        if fold(name):find(query,1,true) then return true end
+    end
+    return false
 end
 
 -- Matching groups split into the three tab lists, in group order.

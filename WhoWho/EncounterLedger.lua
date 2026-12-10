@@ -29,12 +29,20 @@ local function seenLater(a,b)
     return a.lastObservedAt>b.lastObservedAt or (a.lastObservedAt==b.lastObservedAt and a.id>b.id)
 end
 
+-- Guild players get local ids from this base up, clear of the Personal ids.
+local guildBase=1e9
+
+-- A saved player is its id and GUID, whatever name a sighting was seen under (a rename keeps the history together); a Guild
+-- player has no record, so its displayed name still tells its rows apart.
+local function nameOf(row) return row.playerId>=guildBase and row.name or "" end
+
 local function samePlayer(a,b)
-    return a.playerId==b.playerId and a.guid==b.guid and a.name==b.name
+    return a.playerId==b.playerId and a.guid==b.guid and nameOf(a)==nameOf(b)
 end
 
 local function groupKey(row)
-    return ("%.0f:%.0f:%d:%s%d:%s"):format(row.region,row.playerId,#row.guid,row.guid,#row.name,row.name)
+    local name=nameOf(row)
+    return ("%.0f:%.0f:%d:%s%d:%s"):format(row.region,row.playerId,#row.guid,row.guid,#name,name)
 end
 
 local function episodeKey(row)
@@ -48,8 +56,6 @@ end
 
 local classes=P.GuildBlacklist.classes
 local factions={Alliance=true,Horde=true}
--- Guild players get local ids from this base up, clear of the Personal ids.
-local guildBase=1e9
 -- Class seen for a guild-listed player: "region:folded name" -> {class,guid,at}. Local only, never sent to guildmates.
 local classCap=1024
 local classCount=0
@@ -280,8 +286,10 @@ end
 
 -- One class for a guild player, for the Guild row and the alert banner alike: the personal entry's lastKnown, else
 -- the class a unit read cached (every live read lands there first), else the one the guild shared (shared), else a
--- Who class (the cache's, then the personal note): name only, so it ranks below the shared class. guid is the GUID read now, when there is one: a cache entry or a personal entry with another GUID
--- is another player under that name and gives nothing.
+-- Who class (the cache's, then the personal note): name only, so it ranks below the shared class. guid is the GUID
+-- read now, when there is one. The personal entry is the saved player found by GUID first (a renamed Friend or
+-- Blacklist entry counts), else by name; a cache entry, or a personal entry under that name, with another GUID is
+-- another player and gives nothing.
 function E.guildRowClass(region,name,shared,guid)
     shared=validClass(shared) and shared or nil
     if not classKey(region,name) then return shared end
@@ -290,7 +298,7 @@ function E.guildRowClass(region,name,shared,guid)
     local whoCached
     if viaWho then cached,whoCached=nil,cached end
     local store=A.store
-    local found=store and store.find(region,name,guid or cachedGuid)
+    local found=P.SavedStanding.of(store,region,name,guid or cachedGuid).record
     local known=found and found.lastKnown and found.lastKnown.class
     local who=found and found.whoSeen
     return known and validClass(known.value) and known.value or cached or shared or whoCached
@@ -383,6 +391,8 @@ function E.stop(id,elapsed)
     if counted then
         counted.lastObservedAt=row.lastObservedAt
         counted.zone,counted.groupContext=row.zone,row.groupContext
+        -- The entry shows the name seen last (a rename; a Guild row only merges with the same name).
+        counted.name=row.name
         counted.endedAt=math.max(counted.endedAt,row.endedAt)
         counted.target=counted.target or row.target
         counted.mouseover=counted.mouseover or row.mouseover
@@ -472,7 +482,7 @@ function E.groups(region,now)
                 local key=groupKey(row)
                 local group=groups[key]
                 if not group then
-                    group={key=key,row=row,section=section,count=0,recent={},episodeKeys={}}
+                    group={key=key,row=row,section=section,count=0,recent={},episodeKeys={},names={}}
                     groups[key]=group
                     entries[#entries+1]=group
                 elseif seenLater(row,group.row) then
@@ -486,6 +496,7 @@ function E.groups(region,now)
                     end
                 end
                 group.count=group.count+1
+                group.names[row.name]=true
                 byId[row.id]=group
                 group.episodeKeys[row.id]=episodeKey(row)
                 if counted then
@@ -518,19 +529,20 @@ function E.matchesGroup(region,now,id,key)
     return group and group.episodeKeys[id]==key
 end
 
--- anyList=true accepts Friends too; otherwise Blacklist only.
-local function resolvedSaved(store,region,name,guid,anyList)
+-- Name lookup for identity checks of writes (a GUID match under another name is never this record's name).
+local function resolvedSaved(store,region,name,guid)
     local saved=store.find(region,name,guid)
-    if saved and (anyList or saved.membership=="blacklist") and saved.identityState=="resolved" then return saved end
-end
-
-local function observedPlayer(row,record)
-    return row.region==record.region and row.playerId==record.id and A.sameName(row.name,record.fullName)
-        and hasObservation(row)
+    if saved and saved.membership=="blacklist" and saved.identityState=="resolved" then return saved end
 end
 
 local function savedGuid(record)
     return record.guid or (record.lastKnown and record.lastKnown.guid)
+end
+
+-- A row of this saved player: its id, and its name or (when it has a saved GUID) that GUID, so a renamed sighting counts.
+local function observedPlayer(row,record)
+    return row.region==record.region and row.playerId==record.id and hasObservation(row)
+        and (A.sameName(row.name,record.fullName) or savedGuid(record)==row.guid)
 end
 
 local function observedGuid(rows,record,guid,now)
@@ -576,12 +588,16 @@ function E.matchesChatGuid(store,record,guid,now)
         and not observedOtherPlayer(db and db.regions[record.region],store,record,guid,now)
 end
 
-function E.findBlacklist(store,region,name,guid,anyList)
-    local saved=resolvedSaved(store,region,name,guid,anyList)
-    if not saved then return end
+-- The saved player by SavedStanding: the GUID's record under any saved name, else the name's; a Blacklist entry (a Friend too
+-- with anyList) whose GUID fits this player. Second result: the standing, with the guild answer when a lookup is given.
+function E.findBlacklist(store,region,name,guid,anyList,guildLookup)
+    local standing=P.SavedStanding.of(store,region,name,guid,guildLookup)
+    local saved=standing.record
+    if not saved or not (anyList or saved.membership=="blacklist") then return nil,standing end
     local rows=db and db.regions[region]
     local now=not savedGuid(saved) and rows and #rows>0 and E.now() or nil
-    if E.matchesBlacklistGuid(saved,guid,now) then return saved end
+    if E.matchesBlacklistGuid(saved,guid,now) then return saved,standing end
+    return nil,standing
 end
 
 function E.latestBlacklistObservation(record)

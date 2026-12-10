@@ -63,12 +63,18 @@ function D.Create(pane,add)
         local together=not docked and friendButton:GetWidth()+buttonGap+listButton:GetWidth()<=w
         friendButton:ClearAllPoints(); listButton:ClearAllPoints(); chip:ClearAllPoints()
         local bottom=docked and 24 or 16
-        chip:SetPoint("BOTTOMLEFT",pad,bottom)
         listButton:SetPoint("BOTTOMLEFT",pad,bottom)
         if together then friendButton:SetPoint("BOTTOMLEFT",pad+listButton:GetWidth()+buttonGap,bottom)
         else friendButton:SetPoint("BOTTOMLEFT",pad,bottom+34+buttonGap) end
+        local actions=bottom+(together and 34 or 68+buttonGap)
+        -- A Guild chip sits above the buttons it leaves in place; a personal chip takes their place.
+        if entry and entry.guild then
+            chip:SetPoint("BOTTOMLEFT",pad,actions+buttonGap)
+            return actions+buttonGap+chipHeight+12
+        end
+        chip:SetPoint("BOTTOMLEFT",pad,bottom)
         if entry and entry.saved then return bottom+chipHeight+12 end
-        return bottom+(together and 34 or 68+buttonGap)+12
+        return actions+12
     end
     -- keep: the same player stays at the scroll position it had.
     local function layout(keep)
@@ -98,7 +104,8 @@ function D.Create(pane,add)
         layout(true)
     end
     function panel:SetPrompt(text) prompt:SetText(L(text)) end
-    -- e: key, name, class, color (r,g,b,a), meta (text), lines (texts), saved ("friend", "blacklist" or nil), blocked (no add), canAdd.
+    -- e: key, name, class, color (r,g,b,a), meta (text), lines (texts), saved ("friend", "blacklist" or nil), guild (listed by the
+    -- Guild Blacklist only: a chip beside the buttons), blocked (no add), canAdd.
     function panel:Display(e)
         local keep=e~=nil and bound==e.key
         entry=e
@@ -107,7 +114,7 @@ function D.Create(pane,add)
         prompt:SetShown(e==nil); view:SetShown(e~=nil)
         local addable=e~=nil and not e.saved and not e.blocked
         friendButton:SetShown(addable); listButton:SetShown(addable)
-        chip:SetShown(e~=nil and e.saved~=nil)
+        chip:SetShown(e~=nil and (e.saved~=nil or e.guild==true))
         if not e then return end
         name:SetText(e.name); name:SetTextColor(unpack(e.color))
         meta:SetText(e.meta)
@@ -116,7 +123,9 @@ function D.Create(pane,add)
             lines[i]:SetText(text); lines[i]:Show()
         end
         for i=#e.lines+1,#lines do lines[i]:Hide() end
-        if e.saved then chip.caption:SetText(L(e.saved=="friend" and "Friend" or "Blacklist")) end
+        if e.saved then chip.caption:SetText(L(e.saved=="friend" and "Friend" or "Blacklist"))
+        elseif e.guild then chip.caption:SetText(L("Guild Blacklist")) end
+        chip:SetWidth(e.guild and math.max(84,math.ceil(chip.caption:GetUnboundedStringWidth())+16) or 84)
         P.SetEnabled(friendButton,e.canAdd); P.SetEnabled(listButton,e.canAdd)
         layout(keep)
     end

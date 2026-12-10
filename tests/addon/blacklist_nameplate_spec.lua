@@ -306,7 +306,8 @@ do
     s:unit("target")
     check(s.sounds()==1 and s.e.WhowhoEncounterDB.nextId==2,
         "a recycled token cannot restore its old lease without a fresh entrance")
-    s:plate("nameplate1",ally,hostileGuid,"Horde")
+    -- An unsaved GUID: the hostile's own GUID would make this the hostile under a new name, which alerts (GUID decides first).
+    s:plate("nameplate1",ally,"Player-701-00000003","Horde")
     check(s.sounds()==1 and #s:groups()==1,"a fresh token with the same name and another GUID cannot match")
     s:plate("nameplate1",hostile,hostileGuid,"Horde")
     check(s.sounds()==2 and #s:groups()==2,"a valid later entrance owns its new token generation")
