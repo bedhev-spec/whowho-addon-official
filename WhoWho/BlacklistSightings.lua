@@ -725,6 +725,7 @@ function B.installSightings()
         return showQueued(run)
     end
     -- Emits once per ledger change since the last emit, so a scan that throws after a write still repaints.
+    -- Always flushed after flushClassChanges: the Guild page paints on the class signal, and this one then finds it painted.
     local lastSeenEmitted=ledger.revision()
     local function flushLastSeen()
         local version=ledger.revision()
@@ -788,8 +789,8 @@ function B.installSightings()
         nextPoll=clock+limits.pollInterval
         refreshUpdates()
         if settled and settled~=store then P.Signals.emit("blacklistMetadataChanged") end
-        flushLastSeen()
         flushClassChanges()
+        flushLastSeen()
     end
     local function sample(resume, rosterChanged, groupToPaint, paintElapsed)
         revision=revision+1
@@ -813,9 +814,9 @@ function B.installSightings()
         if not ok then
             failures=failures+1
             scanning,failedUntil=false,clock+math.min(limits.pollInterval*2^(failures-1),limits.failWaitMax)
-            pcall(flushLastSeen)
-            if not retry.failRetried then retry.failRetried,pending=true,true; refreshUpdates() end
             pcall(flushClassChanges)
+            if not retry.failRetried then retry.failRetried,pending=true,true; refreshUpdates() end
+            pcall(flushLastSeen)
             error(err,0)
         end
         retry.failRetried,failures=false,0

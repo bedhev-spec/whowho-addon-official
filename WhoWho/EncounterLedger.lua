@@ -286,7 +286,7 @@ function E.guildClass(region,name)
     if entry and validClass(entry.class) then return entry.class,entry.guid,entry.who==true,entry.at end
 end
 
--- GUID seen last under each folded name, from stored and active rows, by last sighting (a merged row keeps its old start).
+-- GUID seen last under each folded name, from stored and active rows, by last sighting (a merged row keeps its old start; endedAt can run past it, and stop is not a scan).
 -- Rebuilt only after the ledger changed, so a Guild page paint scans the rows once, not once per row.
 local holders
 local function holderIndex()
@@ -295,7 +295,7 @@ local function holderIndex()
     local function note(row)
         local key=classKey(row.region,row.name)
         local old=key and map[key]
-        local at=row.endedAt or row.lastObservedAt
+        local at=row.lastObservedAt
         if key and (not old or at>old.at) then map[key]={guid=row.guid,at=at} end
     end
     for _,rows in pairs(db.regions) do

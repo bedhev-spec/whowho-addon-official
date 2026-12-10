@@ -477,6 +477,22 @@ do
     check(rowClass("Rho Region")=="MAGE","a newer GUID under the same name in region 4 leaves the region 3 row alone")
     e.WhowhoEncounterDB.regions[4]=nil
 
+    -- The order is by the last sighting, not by the stored end: stop can end a row well after it was last seen.
+    friend("Ena Ender","e1","MAGE")
+    local long=assert(ledger.start({id=1,guild=true,name="Ena Ender",guid="e1"},3,1000))
+    ledger.observe(long,true,false,0,"Durotar",nil,false,false,nil,nil)
+    ledger.stop(long,500)
+    encounter(ledger,"Ena Ender","e2",nil,1200)
+    check(rowClass("Ena Ender")==nil,"a row that ended later but was seen earlier does not outrank the GUID seen last")
+
+    -- A tie between the cache's time and the encounter's goes to the cache: its GUID is the one that proved a class.
+    friend("Tia Tie","t1","MAGE")
+    cache("Tia Tie","WARRIOR","t2",3000)
+    encounter(ledger,"Tia Tie","t1",nil,3000)
+    check(rowClass("Tia Tie")=="WARRIOR","an encounter as new as the cache read does not replace the cached GUID")
+    encounter(ledger,"Tia Tie","t1",nil,3001)
+    check(rowClass("Tia Tie")=="MAGE","an encounter newer than the cache read does")
+
     -- Edge B (decided): shared and Who classes are name-only; a known GUID mismatch drops the cache, never the shared class.
     personal("Dina Mismatch","G9",nil)
     cache("Dina Mismatch","WARRIOR","X")
@@ -534,12 +550,17 @@ do
     local refresh=S.RefreshGuildBlacklist
     S.RefreshGuildBlacklist=function(...) repaints=repaints+1; return refresh(...) end
     -- Two players get a class in one scan (target and mouseover): one repaint.
+    local paints=0
+    local plain=S.Refresh
+    S.Refresh=function(...) paints=paints+1; return plain(...) end
     s:tick(40)
     s:set("mouseover","Second Person","g2")
     s:set("target","Third Person","g3",true)
     check(entries(e)["3:"..p.GuildBlacklistName.Key("Second Person")] and entries(e)["3:"..p.GuildBlacklistName.Key("Third Person")],
         "setup: one scan cached both players")
     check(repaints==1,"two players cached in one scan repaint the Guild page once: "..repaints)
+    check(paints==1,"and paint it once, whichever signal comes first: "..paints)
+    S.Refresh=plain
     check(rowFor(S,"Third Person").name.textColor[1]==.4 and rowFor(S,"Second Person").name.textColor[1]==.4,"both rows are coloured")
     s:set("target",nil,nil,true)
     s:tick(60)
