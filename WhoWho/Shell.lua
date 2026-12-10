@@ -509,7 +509,7 @@ local function lookupStep(saved,statusCheck,localOnly,button)
     if record.membership~="blacklist" then return end
     if not A.whoLookup.canReadBlacklist(record) then return false end
     local lookup=runClassLookup(record,A.whoLookup.requestBlacklist,localOnly,not button)
-    -- false: only a name-only class shows, nothing verified was read, so there is nothing to say.
+    -- false: a name-only class already showed and the read added none, so there is nothing to say.
     if lookup.message~=false then return lookup end
     return false
 end

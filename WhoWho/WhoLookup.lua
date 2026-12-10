@@ -537,8 +537,8 @@ end
 
 -- localOnly: read what is local and never ask Who (the click that would carry it is gone).
 -- saving (a save, not the Check class click): the read runs although a name-only class shows, and that class is enough,
--- so Who is sent only when nothing shows after the local read. Returns false (no message) when only a name-only class
--- shows: nothing verified was read.
+-- so Who is sent only when nothing shows after the local read. Returns false (no message) when a name-only class
+-- already showed and the read added none.
 function lookup.requestBlacklist(subject, notify, localOnly, saving)
     if not (saving and lookup.canReadBlacklist(subject) or not saving and lookup.canCheckBlacklist(subject)) then return identityMessage end
     local work = {subject=subject, blacklist=true, notify=notify, revision=contextRevision, saving=saving or nil}
@@ -546,7 +546,10 @@ function lookup.requestBlacklist(subject, notify, localOnly, saving)
         local current = A.tryBlacklistMetadata(subject, owns)
         if current and work.subject and work.revision == contextRevision then
             work.subject = current
-            if current.blacklistSavedClass then return "Class found locally." end
+            -- A class that showed only after the read (its GUID is proven now) was found by it; one that already showed was not.
+            if current.blacklistSavedClass or current.blacklistWhoClass and not subject.blacklistWhoClass then
+                return "Class found locally."
+            end
             if current.blacklistWhoClass then return false end
             if localOnly then return "Who check unavailable." end
             return request(work)

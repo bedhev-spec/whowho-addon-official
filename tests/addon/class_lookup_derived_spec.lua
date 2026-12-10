@@ -123,22 +123,56 @@ do
     assert(not W.filter, "setup: that Who is settled")
 end
 
--- The Check class click: the read proves a class, so no Who goes out and "Class found locally." is true.
+-- Check class clicks. Each starts from a classless saved entry with its row selected and the footer clear.
+local function click(name, row)
+    S.SetSection("blacklist"); S.Select(row); S.ResetFooter()
+    return counted(function() S.CheckClass(row) end)
+end
+local function classless(name)
+    tick(); W.target = nil
+    assert(A.save(nil, "blacklist", name, "", nil, {"other"}))
+    A.refresh()
+    local row = item(name)
+    assert(row.blacklistWhoClass == nil and A.whoLookup.canCheckBlacklist(row), "setup: no class shows and the button is offered")
+    return row
+end
+
+-- The read finds a class: no Who, and "Class found locally." is true.
 do
     cases = cases + 1
-    tick(); W.target = nil
-    assert(A.save(nil, "blacklist", "Cleo Clickpath", "", nil, {"other"}))
-    A.refresh()
-    local row = item("Cleo Clickpath")
-    assert(row.blacklistWhoClass == nil and A.whoLookup.canCheckBlacklist(row), "setup: no class shows and the button is offered")
-    -- The cache holds another class for the GUID the read proves; the read's own class is the one kept.
-    assert(ledger.cacheGuildClass(3, "Cleo Clickpath", "WARRIOR", "G-Cleo", ledger.now()))
+    local row = classless("Cleo Clickpath")
+    assert(ledger.cacheGuildClass(3, "Cleo Clickpath", "WARRIOR", "G-Cleo Clickpath", ledger.now()))
     nearby("Cleo Clickpath", "MAGE")
-    S.SetSection("blacklist"); S.Select(row); S.ResetFooter()
-    local sent = counted(function() S.CheckClass(row) end)
-    assert(sent == 0 and not W.filter, "no Who once the read found the class")
+    local sent = click("Cleo Clickpath", row)
+    assert(sent == 0, "no Who once the read found the class")
     assert(known("Cleo Clickpath") == "MAGE", "the read class is saved")
     assert(footer() == p.L("Class found locally."), "the footer says so: " .. tostring(footer()))
+end
+
+-- The read proves only a GUID and a faction, and the cache's class for that GUID shows: found locally, no Who, offer gone.
+do
+    cases = cases + 1
+    local row = classless("Fay Faction")
+    assert(ledger.cacheGuildClass(3, "Fay Faction", "WARRIOR", "G-Fay Faction", ledger.now()))
+    W.target = {name="Fay Faction", guid="G-Fay Faction", faction="Alliance"}
+    local sent = click("Fay Faction", row)
+    local last = A.store.find(3, "Fay Faction").lastKnown
+    assert(sent == 0, "no Who once a class shows")
+    assert(last and last.guid == "G-Fay Faction" and not last.class, "the GUID is saved, no class")
+    assert(item("Fay Faction").blacklistWhoClass == "WARRIOR" and not A.whoLookup.canCheckBlacklist(item("Fay Faction")), "the cache's class shows and the offer is gone")
+    assert(footer() == p.L("Class found locally."), "the footer says so: " .. tostring(footer()))
+end
+
+-- A stale click on a row that shows a class by now reads nothing, even with the player readable.
+do
+    cases = cases + 1
+    local row = classless("Stan Stale")
+    whoCache("Stan Stale"); A.refresh()
+    assert(item("Stan Stale").blacklistWhoClass == "WARRIOR", "setup: the row shows a class by now")
+    nearby("Stan Stale", "MAGE")
+    local sent = click("Stan Stale", row)
+    assert(sent == 0 and known("Stan Stale") == nil, "no Who and no read")
+    assert(footer() == p.L("The Blacklist entry or local match changed. Try again."), "the click is refused: " .. tostring(footer()))
 end
 
 assert(W.s.forbiddenCalls == 0)
