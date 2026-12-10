@@ -128,6 +128,7 @@ local function trim(rows,now)
     end
 end
 
+local seedClasses -- set below classKey: fills the cache from the saved rows at load
 function E.init(saved)
     if saved==nil then saved={version=1,nextId=1,regions={}} end
     if type(saved)~="table" or saved.version~=1 or not stamp(saved.nextId) or saved.nextId<1
@@ -164,6 +165,7 @@ function E.init(saved)
     saved.nextGuildId=nextGuild
     saved.regions=regions
     classCount=sanitizeClasses(saved)
+    seedClasses(saved.guildClasses,regions)
     while classCount>classCap do evictOldest(saved.guildClasses) end
     db=saved
     WhowhoEncounterDB=saved
@@ -238,6 +240,30 @@ end
 -- guildRowClass ignores such an entry, so a Who answer may replace it.
 local cacheRuledOut
 local function ruledOut(cachedGuid,guid) return guid~=nil and cachedGuid~=nil and guid~=cachedGuid end
+
+-- Load only: a name with no cache entry takes the class of its newest saved row (a GUID-proven read; v1.1.0 saves have
+-- them and no cache). Never overwrites, never a Who entry; stops at the cap so older entries stay. No signal, no per-refresh work.
+seedClasses=function(map,regions)
+    local newest={}
+    for _,rows in pairs(regions) do
+        for _,row in ipairs(rows) do
+            local key=validClass(row.class) and classKey(row.region,row.name)
+            local old=key and map[key]==nil and newest[key]
+            if key and map[key]==nil and (not old or row.lastObservedAt>old.lastObservedAt) then newest[key]=row end
+        end
+    end
+    local list={}
+    for key,row in pairs(newest) do list[#list+1]={key=key,row=row} end
+    table.sort(list,function(a,b)
+        if a.row.lastObservedAt~=b.row.lastObservedAt then return a.row.lastObservedAt>b.row.lastObservedAt end
+        return a.key<b.key
+    end)
+    for _,item in ipairs(list) do
+        if classCount>=classCap then break end
+        map[item.key]={class=item.row.class,guid=item.row.guid,at=item.row.lastObservedAt}
+        classCount=classCount+1
+    end
+end
 
 -- Writes one entry; true when what the Guild page shows may change: a class, or the GUID that picks the saved record.
 -- guid nil is a Who row (name only, who=true): it never replaces an entry a unit read proved (unless foreign: the resolver
