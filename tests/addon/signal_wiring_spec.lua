@@ -22,9 +22,9 @@ do
     p.BlacklistBanner.sightingsBookChanged=function() n.books=n.books+1 end
     local function reset() n.marks,n.friends,n.metas,n.books=0,0,0,0 end
 
-    -- A save refreshes the book twice, on dev as well.
+    -- A save from code refreshes the book once; the class lookup of a Save click is a separate step.
     local ari=assert(A.save(nil,"friend","Ari North","",nil))
-    check(n.marks==1 and n.books==2,"a save marks the data changed and tells the sightings the book changed")
+    check(n.marks==1 and n.books==1,"a save marks the data changed and tells the sightings the book changed")
     local bad=assert(A.save(nil,"blacklist","Bad North","",nil,{"other"}))
 
     reset()
