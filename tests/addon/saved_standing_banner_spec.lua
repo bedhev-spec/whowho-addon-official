@@ -103,6 +103,27 @@ do
     check(#groups==1 and groups[1].count==1 and groups[1].row.name=="New Blackname","and so does the ended entry")
 end
 
+-- A renamed sighting updates the open Blacklist detail's Last seen through blacklistLastSeenChanged.
+do
+    local c=world()
+    local rec=c.s:add("Old Blackname","rg",{"fraud"})
+    c.p.Toggle()
+    local S=c.p.Shell
+    S.SetSection("blacklist")
+    S.rows[1]:Click()
+    check(S.selected and S.selected.id==rec.id and not S.detail.observation:IsShown(),"setup: the saved entry is selected with no Last seen yet")
+    local emitted=0
+    c.p.Signals.on("blacklistLastSeenChanged",function() emitted=emitted+1 end)
+    c.s:set("target","New Blackname","rg",true)
+    for _=1,8 do c.s:tick(1) end
+    local seen,zone=c.A.encounterLedger.latestBlacklistObservation(c.A.store.get(rec.id))
+    check(seen,"setup: the renamed sighting counts for the record")
+    check(emitted>=1,"the renamed sighting emits blacklistLastSeenChanged")
+    local want=c.p.FormatDate(seen)
+    if zone then want=want.." · "..zone:gsub("|","||") end
+    check(S.detail.observation:IsShown() and S.detail.observation:GetText()==want,"and the open detail shows its Last seen")
+end
+
 -- Name saved as A (record 1), GUID saved as B (record 2): the GUID decides, so B alerts, under the name seen.
 do
     local c=world()
