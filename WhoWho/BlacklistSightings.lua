@@ -732,6 +732,13 @@ function B.installSightings()
         lastSeenEmitted=version
         P.Signals.emit("blacklistLastSeenChanged")
     end
+    -- One repaint per scan, however many players got a class. The last revision emitted outlives a scan that
+    -- throws, so a change cached before the throw is still announced (by the failure branch or the next scan).
+    local classEmitted=ledger.classRevision()
+    local function flushClassChanges()
+        local current=ledger.classRevision()
+        if current~=classEmitted then classEmitted=current; P.Signals.emit("guildClassChanged") end
+    end
     -- One scan: sets and clears the scanner flag itself; sample clears it only if this throws.
     local function sampleHeld(resume, rosterChanged, groupToPaint, paintElapsed)
         local retried=metadataRetry
@@ -782,6 +789,7 @@ function B.installSightings()
         refreshUpdates()
         if settled and settled~=store then P.Signals.emit("blacklistMetadataChanged") end
         flushLastSeen()
+        flushClassChanges()
     end
     local function sample(resume, rosterChanged, groupToPaint, paintElapsed)
         revision=revision+1
@@ -807,6 +815,7 @@ function B.installSightings()
             scanning,failedUntil=false,clock+math.min(limits.pollInterval*2^(failures-1),limits.failWaitMax)
             pcall(flushLastSeen)
             if not retry.failRetried then retry.failRetried,pending=true,true; refreshUpdates() end
+            pcall(flushClassChanges)
             error(err,0)
         end
         retry.failRetried,failures=false,0

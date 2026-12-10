@@ -47,7 +47,7 @@ local function savedSighting(store,region,name,guid,guildLookup)
         local capped=A.reasonText(ids," · ",shownReasons)
         shown=capped~="" and shown.." · "..capped or source
     end
-    return {id=id,name=name,guid=guid,reasons=source,shown=shown,guild=true,class=type(class)=="string" and class or nil}
+    return {id=id,name=name,guid=guid,reasons=source,shown=shown,guild=true,class=ledger.guildRowClass(region,name,class,guid)}
 end
 
 local function same(a,b)

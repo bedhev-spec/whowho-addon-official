@@ -14,11 +14,11 @@ function G.records()
     local backend=P.GuildBlacklist
     local entries=backend.list()
     local peers=token and backend.peerCount and backend.peerCount(token)
-    local records={}
+    local records,region,ledger={},P.manual.region,P.manual.encounterLedger
     for i,entry in ipairs(entries) do
         local key=P.GuildBlacklistName.Key(entry.name)
         records[i]={id=scope.."\0"..key,scope=scope,searchKey=key,fullName=entry.name,membership="guildBlacklist",
-            class=entry.class,reasonIds=entry.reasonIds,note=entry.note and backend.canShareNote(entry.note) and entry.note or nil}
+            class=ledger.guildRowClass(region,entry.name,entry.class),reasonIds=entry.reasonIds,note=entry.note and backend.canShareNote(entry.note) and entry.note or nil}
     end
     local checked,checkedStatus,checkedScope=guildContext()
     if checkedScope~=scope then return {},nil,checkedStatus end

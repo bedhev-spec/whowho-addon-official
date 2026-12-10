@@ -99,7 +99,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
                     S.selected.class,S.selected.level,S.selected.role=keep,level,role
                     S.RenderRecord(S.selected,false); S.ArrangeRecordText()
                 else
-                    check(not button:IsShown() and d.nameView:GetWidth()==pane,tag.." Blacklist name keeps the full width")
+                    -- Check class takes the Check status slot on a classless entry: the name then yields 32 px, as for a Friend.
+                    check(button:IsShown()==(not S.selected.class and not S.selected.blacklistSavedClass and not S.selected.blacklistWhoClass)
+                        and d.nameView:GetWidth()==pane-(button:IsShown() and 32 or 0),tag.." Blacklist name keeps the full width unless Check class is offered")
                 end
                 if wrapped then -- the name keeps its restored width after the one-line measure
                     check(d.name:GetWidth()>0 and d.name:GetWidth()==d.nameView:GetWidth(),tag.." name width restored after the one-line measure")

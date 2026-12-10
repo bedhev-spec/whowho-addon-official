@@ -392,7 +392,7 @@ for _,viewport in ipairs({{1280,800},{484,744}}) do
         assert(point=="TOPLEFT" and textPoint=="TOPLEFT" and textInset==0
             and inset==select(2,d.meta:GetPoint()) and inset==select(2,d.reasonLabel:GetPoint())
             and inset==select(2,d.reasonView:GetPoint()) and inset==select(2,d.rule1:GetPoint())
-            and d.nameView:GetWidth()==S.details:GetWidth()-2*inset,
+            and d.nameView:GetWidth()==S.details:GetWidth()-2*inset-(S.checkStatus:IsShown() and 32 or 0),
             "both Blacklist titles share the body column and retain its full wrapping width")
     end
 end

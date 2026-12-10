@@ -411,6 +411,28 @@ local function currentRow(saved)
         if saved and row.id==saved.id and row.fullName==saved.fullName and A.region==saved.region then return row end
     end
 end
+-- Starts a Personal or Guild class check for record with request(record,notify,localOnly) and returns its lookup:
+-- the footer notices (held in lookup.early until lookup.live) and the first message. Guild rows have no updatedAt.
+local progress={["Class found locally."]=true,["Class found through Who."]=true,["Checking Who…"]=true,
+    ["Who check already running."]=true,["Who result has no class."]=true}
+local function runClassLookup(record,request,localOnly)
+    local lookup,previousText={}
+    local guild=record.membership=="guildBlacklist"
+    function lookup.notify(subject,message)
+        if not lookup.live then lookup.early=message; return end
+        local shown=S.selected
+        if S.window:IsVisible() and S.section==(guild and "guildBlacklist" or "blacklist") and shown
+            and (guild and shown.id==subject.id or not guild and roster.SameIdentity(shown,subject) and shown.updatedAt==subject.updatedAt)
+            and (not previousText or S.footer:GetText()==previousText) then
+            previousText=showFooter(message,not progress[message])
+        end
+    end
+    lookup.record=record
+    local ok,message=pcall(request,record,lookup.notify,localOnly)
+    if ok then lookup.message=message
+    else P.Signals.report(message); lookup.message="Who check unavailable." end
+    return lookup
+end
 -- After a save, finds the class of a Friend or Blacklist entry that has none: local reads first, then Who. It decides
 -- from the entry itself and runs inside the Save click, because Who needs that click. It only acts on the entry that
 -- was saved (see currentRow), whether or not the form is still open.
@@ -435,21 +457,7 @@ local function lookupStep(saved,statusCheck,localOnly)
     end
     if record.membership~="blacklist" then return end
     if not A.whoLookup.canCheckBlacklist(record) then return false end
-    local lookup,previousText={}
-    local progress={["Class found locally."]=true,["Class found through Who."]=true,["Checking Who…"]=true,
-        ["Who check already running."]=true,["Who result has no class."]=true}
-    function lookup.notify(subject,message)
-        if not lookup.live then lookup.early=message; return end
-        if S.window:IsVisible() and S.section=="blacklist" and S.selected and roster.SameIdentity(S.selected,subject)
-            and S.selected.updatedAt==subject.updatedAt and (not previousText or S.footer:GetText()==previousText) then
-            previousText=showFooter(message,not progress[message])
-        end
-    end
-    lookup.record=record
-    local ok,message=pcall(A.whoLookup.requestBlacklist,record,lookup.notify,localOnly)
-    if ok then lookup.message=message
-    else P.Signals.report(message); lookup.message="Who check unavailable." end
-    return lookup
+    return runClassLookup(record,A.whoLookup.requestBlacklist,localOnly)
 end
 -- Returns the lookup (see above) and the refreshed row, which the caller shows instead of the pre-check object.
 local function startSavedLookup(saved,statusCheck,localOnly)
@@ -458,10 +466,17 @@ local function startSavedLookup(saved,statusCheck,localOnly)
 end
 local function showSavedBlacklistLookup(lookup)
     lookup.live=true
-    S.RefreshBlacklistMetadata()
+    if guildPage() then S.RefreshGuildBlacklist() else S.RefreshBlacklistMetadata() end
     lookup.notify(lookup.record,lookup.early or lookup.message or "Who check unavailable.")
 end
 S.StartSavedLookup=startSavedLookup
+-- The Check class button: the lookup starts in this click, before anything is hidden or repainted (Who needs it).
+function S.CheckClass(record)
+    local lookup
+    if record.membership=="guildBlacklist" then lookup=runClassLookup(record,P.manual.whoLookup.requestGuild)
+    else lookup=startSavedLookup(record) end
+    if lookup then showSavedBlacklistLookup(lookup) end
+end
 local function saveGuildBlacklist(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave)
     local function ownsView() return guildPage() and S.editor.IsShown() and S.list:IsVisible() end
     local ok,issue,personal=P.GuildBlacklistActions.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsView)

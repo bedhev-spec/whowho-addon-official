@@ -108,6 +108,11 @@ end,function()
     local hook=P.BlacklistBanner.sightingsGuildSkipped
     if hook then hook() end
 end)
+-- A class cached for a guild-listed player recolours its Guild row; no rescan, unlike guildChanged.
+P.Signals.on("guildClassChanged",function()
+    local refresh=P.Shell.RefreshGuildBlacklist
+    if refresh then refresh() end
+end)
 P.Signals.on("guildPeersChanged",function(token)
     local refresh=P.Shell.RefreshGuildPeers
     if refresh then refresh(token) end
