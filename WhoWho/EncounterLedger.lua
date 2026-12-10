@@ -234,12 +234,18 @@ local function classKey(region,name)
     if folded then return ("%.0f:%s"):format(region,folded) end
 end
 
+-- Whether the cache entry's GUID is another player's than the one the name stands for (see nameGuid); set below.
+-- guildRowClass ignores such an entry, so a Who answer may replace it.
+local cacheRuledOut
+local function ruledOut(cachedGuid,guid) return guid~=nil and cachedGuid~=nil and guid~=cachedGuid end
+
 -- Writes one entry; true when what the Guild page shows may change: a class, or the GUID that picks the saved record.
--- guid nil is a Who row (name only, who=true): it never replaces an entry a unit read proved, and any unit read replaces it.
-local function putClass(map,key,class,guid,at)
+-- guid nil is a Who row (name only, who=true): it never replaces an entry a unit read proved (unless foreign: the resolver
+-- rules that entry out), and any unit read replaces it.
+local function putClass(map,key,class,guid,at,foreign)
     local entry=map[key]
     if entry then
-        if not guid and entry.guid then return false end
+        if not guid and entry.guid and not foreign then return false end
         -- A Who entry has no GUID, so a unit read over it differs here too; a stray who mark on a GUID entry is healed.
         local who=guid==nil and true or nil
         local changed=entry.class~=class or entry.guid~=guid or entry.who~=who
@@ -273,7 +279,10 @@ function E.cacheGuildClass(region,name,class,guid,at)
     local map=db and db.guildClasses
     local key=validClass(class) and type(map)=="table" and stamp(at)
         and (guid==nil or type(guid)=="string" and guid~="") and classKey(region,name)
-    if key then return putClass(map,key,class,guid,at) end
+    if key then
+        local entry=map[key]
+        return putClass(map,key,class,guid,at,guid==nil and entry~=nil and entry.guid~=nil and cacheRuledOut(region,name,key,entry.guid))
+    end
 end
 
 function E.classRevision() return classRevision end
@@ -320,6 +329,9 @@ local function holderIndex()
     holders={db=db,revision=revision,map=map,derived=derived}
     return map
 end
+cacheRuledOut=function(region,name,key,cachedGuid)
+    return ruledOut(cachedGuid,nameGuid(region,name,db and holderIndex()[key]))
+end
 function E.holderChanges()
     if db then holderIndex() end
     return holderChanges
@@ -339,7 +351,7 @@ function E.guildRowClass(region,name,shared,guid,ownId)
     if not key then return shared end
     local cached,cachedGuid,viaWho=E.guildClass(region,name)
     guid=guid or nameGuid(region,name,db and holderIndex()[key])
-    if guid and cachedGuid and guid~=cachedGuid then cached=nil end
+    if ruledOut(cachedGuid,guid) then cached=nil end
     local whoCached
     if viaWho then cached,whoCached=nil,cached end
     local store=A.store
