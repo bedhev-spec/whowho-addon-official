@@ -132,6 +132,61 @@ do
     check(rows(peer)["Row Stale"].class=="MAGE","the peer holds the newer read")
 end
 
+-- A class time that is not a whole second, or is zero, never replaces another class (fail-safe) but still fills a classless row.
+for _,odd in ipairs({{"fractional",0.5},{"zero",false}}) do
+    local b=bus()
+    local a=b:client("Odd Author")
+    b:advance(5)
+    local scope=a.g.context()
+    local now=math.floor(a.e.GetServerTime())
+    local at=odd[2] and now+odd[2] or 0
+    local record=add(a,"Odd Mage")
+    check(a.a.store.observeBlacklist(record.id,{region=3,name="Odd Mage",guid="private-guid",source="Target",class="DRUID",at=at}),
+        "fixture: a "..odd[1].." class time")
+    event(a,("E|3:101|PRIEST,%d,Odd Mage"):format((now-40)*128))
+    a.g.add("Odd Mage",{"spam"},nil,scope)
+    check(rows(a)["Odd Mage"].class=="PRIEST","a "..odd[1].." class time never replaces another class")
+    a.g.add("Odd Fill",{"spam"},nil,scope)
+    check(rows(a)["Odd Fill"] and not rows(a)["Odd Fill"].class,"fixture: a classless row")
+    local fill=add(a,"Odd Fill")
+    check(a.a.store.observeBlacklist(fill.id,{region=3,name="Odd Fill",guid="fill-guid",source="Target",class="DRUID",at=at}),
+        "fixture: a "..odd[1].." class time on a classless row")
+    a.g.add("Odd Fill",{"spam"},nil,scope)
+    check(rows(a)["Odd Fill"].class=="DRUID","a "..odd[1].." class time still fills a classless row")
+end
+
+-- A guildmate's rename of the row keeps its class revision, so a newer read still replaces the class.
+do
+    local b=bus()
+    local a=b:client("Rename Author")
+    b:advance(5)
+    local scope=a.g.context()
+    local now=math.floor(a.e.GetServerTime())
+    add(a,"Row Renamed","MAGE")
+    event(a,("E|3:101|PRIEST,%d,Row Renamed"):format((now-40)*128))
+    event(a,("E|3:101|PRIEST,%d,ROW RENAMED"):format((now-40)*128))
+    a.g.add("Row Renamed",{"spam"},nil,scope)
+    local class
+    for _,row in ipairs(a.g.list()) do if row.name:lower()=="row renamed" then class=row.class end end
+    check(class=="MAGE","a rename edit after the read does not stop the newer class replacing the guild's")
+end
+
+-- Same value re-read: the class time stays that of the first save, so a guildmate's later class on the row keeps winning.
+do
+    local b=bus()
+    local a=b:client("Same Author")
+    b:advance(5)
+    local scope=a.g.context()
+    local now=math.floor(a.e.GetServerTime())
+    local record=add(a,"Row Same","MAGE")
+    b:advance(5)
+    event(a,("E|3:101|PRIEST,%d,Row Same"):format((now+3)*128))
+    check(not a.a.store.observeBlacklist(record.id,{region=3,name="Row Same",guid="private-guid",source="Target",class="MAGE",
+        at=a.e.GetServerTime()}),"fixture: the same class read again changes nothing")
+    a.g.add("Row Same",{"spam"},nil,scope)
+    check(rows(a)["Row Same"].class=="PRIEST","a same-value re-read keeps its old class time (known limit)")
+end
+
 -- The same on a Personal-page share: a newer read replaces the row's older class.
 do
     local b=bus()

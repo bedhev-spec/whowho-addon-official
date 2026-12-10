@@ -693,8 +693,9 @@ local function matchingReasons(approved, saved)
     return approved
 end
 
--- classAt: when the class was read (seconds). A row that already has another class keeps it unless this read is newer than
--- the row's revision (its time in ticks); a row with no class takes it.
+-- classAt: when your Personal entry saved or changed its class (seconds). A row that already has another class keeps it unless
+-- classAt is later than the row's revision (the time that class was last set or shared, in ticks); a row with no class takes it.
+-- The wire carries one number, so this compares a read time with a share time. A same-value re-read keeps the old classAt.
 local function publishShare(current, name, class, classAt, reasons, approvedNote, first, last)
     local identity=N.Key(name)
     local old=current.data.rows[identity]

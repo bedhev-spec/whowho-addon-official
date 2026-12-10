@@ -61,7 +61,7 @@ do
     assert(ledger.guildRowClass(3, "Cara Cached", "MAGE") == "MAGE", "and not on the Guild row")
 end
 
--- The Who cache entry (a newer answer) ranks above the saved note: Personal row and Encounters row agree.
+-- The Who cache entry ranks above the saved note (Personal order: session report, Who cache, saved note); both rows agree.
 do
     cases = cases + 1
     local saved = personal("Dina Dated")
