@@ -86,6 +86,22 @@ do
     check(rows(peer)["Row Mage"].class=="DRUID","the peer holds the newer class")
 end
 
+-- A share of a Personal record saved in another region than the guild's is refused and pushes nothing.
+do
+    local b=bus()
+    local a=b:client("Region Author")
+    b:advance(5)
+    local record=add(a,"Region Mage","MAGE")
+    a.region=5
+    a.s:event("PLAYER_ENTERING_WORLD",false,false)
+    b:advance(5)
+    local scope=a.g.context()
+    local before=#b.packets
+    check(scope and record.region==3 and T.share(a,record,scope)=="invalid_record","a record of another region is refused")
+    b:advance(5)
+    check(not rows(a)["Region Mage"] and #b.packets==before,"and nothing was queued or pushed")
+end
+
 -- The real window, G.save, G.add and verifiedClass together: the pushed row carries the Personal entry's class.
 do
     local b=bus()
@@ -97,8 +113,26 @@ do
         source="Target",at=math.floor(a.e.GetServerTime())}
     local kept=assert(a.a.save(nil,"blacklist","Click Unticked","private note",nil,{"fraud"},false,evidence))
     add(a,"Click Classless")
+    add(a,"Click Ticked")
     local e=a.e
-    e.C_FriendList={SendWho=function() end,GetNumWhoResults=function() return 0,0 end,GetWhoInfo=function() end}
+    -- What a Who check needs beyond the bus: the Who API, a chat filter and a timer; the target is absent.
+    local whos=0
+    e.C_FriendList={SendWho=function() whos=whos+1 end,GetNumWhoResults=function() return 0,0 end,GetWhoInfo=function() end}
+    e.Enum={SocialWhoOrigin={Chat=2},GameRule={IngameWhoListDisabled=5}}
+    e.C_GameRules={IsGameRuleActive=function() return false end}
+    e.C_NameUtil={ReplaceSurnameSeparatorWithLinkSeparator=function(name) return (name:gsub(" ","-")) end}
+    e.WHO_NUM_RESULTS="%d players total"; e.WHO_TAG_EXACT="x-"
+    e.UnitFactionGroup=function() return "Alliance" end
+    e.InCombatLockdown=function() return false end
+    e.UnitExists=function(unit) return unit=="player" end
+    e.ChatFrameUtil={AddMessageEventFilter=function() end,RemoveMessageEventFilter=function() end}
+    e.hooksecurefunc=function(api,key,callback)
+        local original=api[key]
+        api[key]=function(...) original(...); callback(...) end
+    end
+    local after=e.C_Timer.After
+    e.C_Timer={After=after,NewTimer=function(_,callback) return {callback=callback,Cancel=function() end} end}
+    check(a.a.whoLookup.install(true),"fixture: the Who monitor installs on the stubbed API")
     a.p.Toggle()
     local S=a.p.Shell
     local form=S.editor.controls
@@ -111,10 +145,12 @@ do
         b:advance(5)
     end
     click("Click Reused",true)
+    check(whos==0,"ticked, classed entry: no Who sent")
     check(rows(a)["Click Reused"].class=="MAGE" and rows(peer)["Click Reused"].class=="MAGE",
         "ticked, reused entry: the click shares its class")
     local before=a.a.store.get(kept.id)
     click("Click Unticked",false)
+    check(whos==0,"unticked, classed entry: no lookup, no Who sent")
     local after=a.a.store.get(kept.id)
     local row=rows(a)["Click Unticked"]
     check(row.class=="MAGE" and rows(peer)["Click Unticked"].class=="MAGE","unticked: the existing entry's class is shared")
@@ -124,7 +160,10 @@ do
     click("Click Nobody",false)
     check(not rows(a)["Click Nobody"].class and not a.a.store.find(3,"Click Nobody"),"unticked, no entry: no class, none created")
     click("Click Classless",false)
-    check(not rows(a)["Click Classless"].class,"unticked, classless entry: no class")
+    check(not rows(a)["Click Classless"].class and whos==0,"unticked, classless entry: no class, no lookup, no Who sent")
+    click("Click Ticked",true)
+    check(whos==1,"ticked, classless entry: one Who sent in the click")
+    check(not rows(a)["Click Ticked"].class,"and the Who answer is not shared")
 end
 
 check(T.H.forbiddenCalls==0,"the fake bus never invokes real native actions")
