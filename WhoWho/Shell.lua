@@ -79,15 +79,17 @@ end
 local seenHolders
 function S.RefreshGuildClasses(holdersOnly)
     if not (guildPage() and S.window and S.window:IsVisible()) then return end
+    local changes
     if holdersOnly then
-        local changes=P.manual.encounterLedger.holderChanges()
+        changes=P.manual.encounterLedger.holderChanges()
         if changes==seenHolders then return end
-        seenHolders=changes
     end
     local revision=paintRevision
     local records=P.GuildBlacklistActions.records()
     if revision~=paintRevision or not guildPage() or not S.window:IsVisible() then return end
     if guildSignature(records)~=paintedGuild then S.Refresh() end
+    -- Marked only once the check and any repaint finished: a throw above retries on the next signal.
+    if holdersOnly then seenHolders=changes end
 end
 -- The Encounters list recolours its rows when a class cache or shared class changed (it only recolours: no rebuild).
 function S.RefreshEncounterClasses()
@@ -194,7 +196,8 @@ function S.Refresh(resetSelectionScroll)
     local records,scope,status,peers,writeToken=S.records
     if guild then records,scope,status,peers,writeToken=P.GuildBlacklistActions.records() end
     if revision~=paintRevision then return end
-    if guild then paintedGuild=guildSignature(records) end
+    -- Cleared until this paint finishes (below): a throw midway leaves the page unmarked, so the next class signal repaints it.
+    paintedGuild=nil
     if guild and not scope and S.searchBox:HasFocus() then
         S.searchBox:ClearFocus()
         if revision~=paintRevision then return end
@@ -320,6 +323,7 @@ function S.Refresh(resetSelectionScroll)
     paintNav()
     if S.editor then S.editor.RefreshNameColor() end
     if S.section=="settings" then S.settings:RefreshSummary() end
+    if guild then paintedGuild=guildSignature(records) end
 end
 local defaultFooter -- the footer line when no notice replaces it
 -- The Encounters page shows one of its three panes under one switch; a hidden pane keeps its state.
