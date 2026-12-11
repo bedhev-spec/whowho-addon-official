@@ -66,9 +66,13 @@ end
 function S.RefreshBlacklistMetadata()
     if S.window and S.window:IsVisible() and S.section=="blacklist" then S.Refresh() end
 end
--- Only the shown Personal page pays for this: its classless GUID-less rows follow the newest GUID seen under their name.
-function S.RefreshPersonalClasses()
-    if S.window and S.window:IsVisible() and S.section=="blacklist" and P.manual.refreshMovedClasses() then S.Refresh() end
+-- Only the shown Personal page follows the newest GUID seen under a classless GUID-less row's name (Bootstrap, S.Refresh).
+function S.PersonalPageShown() return S.window~=nil and S.window:IsVisible() and S.section=="blacklist" end
+local report=P.Signals.reporter()
+-- The page paints anyway: rebuild first when a name's GUID moved. A throwing build must not stop the paint of the old rows.
+local function rebuildMovedClasses()
+    local ok,err=pcall(function() if P.manual.classesMoved() then P.manual.refresh(nil,true) end end)
+    if not ok then report(err) end
 end
 -- Ids and classes of the Guild rows last painted: bookChanged fires on every roster refresh, so repaint only on a difference.
 local paintedGuild
@@ -199,8 +203,7 @@ function S.Refresh(resetSelectionScroll)
     local inviteContext=S.section=="friend" and P.manual.invite.context()
     local records,scope,status,peers,writeToken=S.records
     -- S.records is the book's own table, rebuilt in place; a native read in that build can repaint first.
-    if personal then P.manual.refreshMovedClasses() end
-    if revision~=paintRevision then return end
+    if personal then rebuildMovedClasses() end
     if guild then records,scope,status,peers,writeToken=P.GuildBlacklistActions.records() end
     if revision~=paintRevision then return end
     -- Cleared until this paint finishes (below): a throw midway leaves the page unmarked, so the next class signal repaints it.

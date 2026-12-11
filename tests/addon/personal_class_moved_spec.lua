@@ -4,16 +4,17 @@
 local root = arg[1] or "."
 local W = dofile(root .. "/tests/addon/who_click_support.lua")(root)
 local p, e, s, sends, config = W.p, W.e, W.s, W.sends, W.config
-local A, S = W.A, W.S
+local A, S, guild = W.A, W.S, W.guild
 local ledger = A.encounterLedger
 local passed = 0
 local function check(ok, msg) assert(ok, msg); passed = passed + 1 end
 local key = p.GuildBlacklistName.Key
 
 local shared = {}
-local lookupHook
+local lookupHook, throwing
 p.GuildBlacklist.bannerLookup = function()
     return function(name)
+        if throwing == name then error("simulated lookup failure", 0) end
         if lookupHook and lookupHook.name == name then local hook = lookupHook.run; lookupHook = nil; hook() end
         if shared[key(name)] then return "guild:1:" .. key(name), "Griefing", {"spam"}, shared[key(name)] end
     end
@@ -34,15 +35,19 @@ local function arm()
 end
 local holderChanges = ledger.holderChanges
 ledger.holderChanges = function(...) reads = reads + 1; return holderChanges(...) end
-local moved = A.refreshMovedClasses
-if moved then A.refreshMovedClasses = function(...) calls = calls + 1; return moved(...) end end
+local moved = A.classesMoved
+if moved then A.classesMoved = function(...) calls = calls + 1; return moved(...) end end
 local refresh = S.Refresh
 S.Refresh = function(...) paints = paints + 1; return refresh(...) end
-local signals = 0
+local signals, clears, renders = 0, 0, 0
+local clearTooltip = p.ClearTooltip
+p.ClearTooltip = function(...) clears = clears + 1; return clearTooltip(...) end
+local renderRecord = S.RenderRecord
+S.RenderRecord = function(...) renders = renders + 1; return renderRecord(...) end
 for _, name in ipairs({"bookChanged", "friendsChanged", "blacklistMetadataChanged"}) do
     p.Signals.on(name, function() signals = signals + 1 end)
 end
-local function reset() arm(); builds, reads, calls, paints, signals = 0, 0, 0, 0, 0 end
+local function reset() arm(); builds, reads, calls, paints, signals, clears, renders = 0, 0, 0, 0, 0, 0, 0 end
 
 local function dump(value, seen)
     if type(value) ~= "table" then return tostring(value) end
@@ -200,7 +205,8 @@ do
     reset()
     p.Signals.emit("blacklistLastSeenChanged")
     A.whoLookup.apply = whoApply
-    check(builds >= 2 and builds <= 4, "the nested build ended: " .. builds .. " builds")
+    -- Signal build (aborted by the nested one) + nested build = 2; the page then has the nested build's count and needs no more.
+    check(builds == 2, "the nested build ended: " .. builds .. " builds")
     local settled = snap(name)
     reset()
     p.Signals.emit("blacklistLastSeenChanged")
@@ -219,11 +225,144 @@ do
     lookupHook = {name=name, run=function() sight(name, "GC-" .. name, config.time + 50) end}
     reset()
     p.Signals.emit("blacklistLastSeenChanged")
+    -- The hook runs on this later entry, after the earlier GUID-less entries were resolved: a count read at the end of the
+    -- build would store the new value and give 1 build. (A read between this entry's own lookup and its class is
+    -- equivalent: that class already sees the change.)
     check(builds == 2, "the build and a second one for the change made during it: " .. builds)
     reset()
     p.Signals.emit("blacklistLastSeenChanged")
     check(builds == 0, "then settled")
     check(snap(name) == reference(name), "the page has the current class")
+end
+
+-- An unrelated new name moves the holder count but no class: at most one build per name, and no repaint at all.
+do
+    tick()
+    local name = "Una Unrelated"
+    personal(name)
+    assert(ledger.cacheGuildClass(3, name, "MAGE", "GA-" .. name, config.time))
+    A.refresh(); open(name)
+    reset()
+    local letters = {"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"}
+    for i, l in ipairs(letters) do
+        sight("Unrel" .. l .. " Foe" .. l, "GU" .. l, config.time + 10 + i)
+        p.Signals.emit("blacklistLastSeenChanged")
+        check(builds <= i, "an unrelated name costs at most one build: " .. builds .. " after " .. i)
+    end
+    check(paints == 0 and clears == 0 and renders == 0, "ten unrelated names: no paint, tooltip kept, detail not reset (" ..
+        paints .. "," .. clears .. "," .. renders .. ")")
+    check(W.item(name).blacklistWhoClass == "MAGE", "the class is unchanged")
+end
+
+-- The name's GUID moves but the shown class stays the same: no paint.
+do
+    tick()
+    local name = "Sam Same"
+    shared[key(name)] = "MAGE"
+    personal(name)
+    assert(ledger.cacheGuildClass(3, name, "MAGE", "GA-" .. name, config.time))
+    A.refresh(); open(name)
+    sight(name, "GB-" .. name, config.time + 30)
+    reset()
+    p.Signals.emit("blacklistLastSeenChanged")
+    check(builds == 1 and paints == 0 and renders == 0, "a moved GUID with the same class: one build, no paint (" .. builds .. "," .. paints .. ")")
+    check(W.item(name).blacklistWhoClass == "MAGE", "still MAGE, now from the shared class")
+end
+
+-- A build that throws does not stop the page from painting the old rows; one report; right again once the error is gone.
+do
+    tick()
+    local name = "Thor Throws"
+    personal(name)
+    assert(ledger.cacheGuildClass(3, name, "MAGE", "GA-" .. name, config.time))
+    A.refresh(); open(name)
+    sight(name, "GB-" .. name, config.time + 30)
+    throwing = name
+    local old = snap(name)
+    local before = #errors
+    reset()
+    local ok1, e1 = pcall(S.Refresh)
+    local ok2, e2 = pcall(S.Select, W.item(name))
+    local ok3, e3 = pcall(S.SetSection, "friend")
+    local ok4, e4 = pcall(S.SetSection, "blacklist")
+    check(ok1 and ok2 and ok3 and ok4, "the paints still run: " .. tostring(e1 or e2 or e3 or e4))
+    check(paints >= 3, "and they painted: " .. paints)
+    -- Three Personal paints threw; the reporter's back-off reports the first two failures and skips the third.
+    check(#errors - before == 2, "reports (3 failing builds, back-off): " .. (#errors - before))
+    S.Select(W.item(name))
+    check(snap(name) == old and old:find("Mage", 1, true), "the old rows are shown: " .. snap(name))
+    throwing = nil
+    S.Refresh()
+    S.Select(W.item(name))
+    check(snap(name) == reference(name) and W.item(name).blacklistWhoClass == nil, "right after the next refresh: " .. snap(name))
+end
+
+-- A class cached under another GUID changes which GUID the name stands for: the holder index follows the cache write, so a
+-- later sighting under the old GUID is seen as a move (it was not, on either page).
+local function narrow(text) S.searchBox:SetText(text); S.Refresh() end
+local function color(name) local r = assert(row(name), name .. ": row is visible"); return table.concat(r.name.textColor, ",") end
+do
+    tick()
+    local name = "Quin Cache"
+    personal(name)
+    local t = config.time
+    sight(name, "QG1", t)
+    A.refresh(); open(name)
+    narrow(name)
+    ledger.holderChanges()
+    assert(ledger.cacheGuildClass(3, name, "ROGUE", "QZ", t + 50))
+    p.Signals.emit("guildClassChanged")
+    S.Refresh()
+    check(W.item(name).blacklistWhoClass == "ROGUE", "setup: the cached class under QZ shows")
+    local classed = color(name)
+    sight(name, "QG1", t + 90)
+    p.Signals.emit("blacklistLastSeenChanged")
+    check(W.item(name).blacklistWhoClass == nil and snap(name) == reference(name), "Personal: the newer sighting under QG1 rules the cache out: " .. snap(name))
+    check(color(name) ~= classed, "Personal: the visible row lost the class colour")
+    narrow("")
+end
+do
+    tick()
+    local name = "Quin Guildcache"
+    local t = config.time
+    guild.entries = {{name=name, reasonIds={"spam"}}}
+    sight(name, "QG1", t)
+    S.SetSection("guildBlacklist"); S.RefreshGuildBlacklist()
+    narrow(name)
+    p.Signals.emit("blacklistLastSeenChanged")
+    assert(ledger.cacheGuildClass(3, name, "ROGUE", "QZ", t + 50))
+    S.RefreshGuildClasses()
+    p.Signals.emit("blacklistLastSeenChanged")
+    local classed = color(name)
+    sight(name, "QG1", t + 90)
+    p.Signals.emit("blacklistLastSeenChanged")
+    check(color(name) ~= classed, "Guild: the newer sighting under QG1 repaints the visible row without the class")
+    narrow("")
+    S.SetSection("blacklist")
+end
+
+-- An ordinary repeat observe (same class, GUID, start, same second) is no class edit: the next holder read rebuilds no
+-- index; a changed class does. A stored row counts the index's reads of its last sighting (one per rebuild).
+do
+    tick()
+    local reads = 0
+    local probe = setmetatable({id=900, playerId=1, region=3, name="Probe Row", guid="PR1", startedAt=1, endedAt=1, target=true},
+        {__index=function(_, k) if k == "lastObservedAt" then reads = reads + 1; return 1 end end})
+    table.insert(e.WhowhoEncounterDB.regions[3], probe)
+    local id = assert(ledger.start({id=9, guild=true, name="Tick Steady", guid="TS1"}, 3, config.time))
+    ledger.observe(id, true, false, 0, "Durotar", nil, false, false, "MAGE", nil)
+    ledger.holderChanges()
+    check(reads > 0, "setup: the probe row is read by an index rebuild")
+    reads = 0
+    ledger.observe(id, true, false, 0, "Durotar", nil, false, false, "MAGE", nil)
+    ledger.holderChanges()
+    check(reads == 0, "a repeat observe of the same player rebuilds no index: " .. reads)
+    assert(ledger.cacheGuildClass(3, "Tick Steady", "PRIEST", "TS1", config.time))
+    ledger.holderChanges()
+    check(reads == 1, "a changed class rebuilds it once: " .. reads)
+    ledger.holderChanges()
+    check(reads == 1, "and an unchanged one again does not: " .. reads)
+    ledger.stop(id, 0)
 end
 
 -- In combat with the page open: same result, no error.
@@ -235,9 +374,10 @@ do
     A.refresh(); open(name)
     sight(name, "GB-" .. name, config.time + 30)
     e.InCombatLockdown = function() return true end
+    local seenErrors = #errors
     local ok, err = pcall(p.Signals.emit, "blacklistLastSeenChanged")
     e.InCombatLockdown = function() return false end
-    check(ok and #errors == 0, "no error in combat: " .. tostring(err or errors[1]))
+    check(ok and #errors == seenErrors, "no error in combat: " .. tostring(err or errors[1]))
     check(snap(name) == reference(name) and W.item(name).blacklistWhoClass == nil, "same result in combat: " .. snap(name))
 end
 

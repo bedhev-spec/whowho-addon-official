@@ -107,7 +107,7 @@ local function refresh(at, metadataOnly)
             -- Only a session report is passed as the player's own answer: the saved note ranks after the Who cache.
             local noted = record.whoSeen and record.whoSeen.class
             local report = item.blacklistWhoClass ~= noted and item.blacklistWhoClass or ""
-            -- Read before the first lookup: a ledger change during this build then counts as a change later, never missed.
+            -- Read before any such entry is resolved (not at the end): a ledger change later in this build then counts as a change afterwards.
             if not record.guid and not lastGuid then holders = holders or A.encounterLedger.holderChanges() end
             item.blacklistWhoClass = A.encounterLedger.guildRowClass(item.region, item.fullName, sharedClass(item.fullName),
                 record.guid or lastGuid, record, report) or item.blacklistWhoClass
@@ -127,11 +127,9 @@ local function refresh(at, metadataOnly)
     if not metadataOnly then P.Signals.emit("bookChanged") end
 end
 A.refresh = refresh
--- A sighting under another character can move the GUID a GUID-less Blacklist entry's name stands for, and so its class.
-function A.refreshMovedClasses()
-    if builtHolders == nil or builtHolders == A.encounterLedger.holderChanges() then return false end
-    refresh(nil, true)
-    return true
+-- Whether a name's GUID moved since the last build that resolved a GUID-less Blacklist entry (its class may follow). No side effects.
+function A.classesMoved()
+    return builtHolders ~= nil and builtHolders ~= A.encounterLedger.holderChanges()
 end
 function A.refreshSightingAge()
     local deadline=nextSightingExpiry
