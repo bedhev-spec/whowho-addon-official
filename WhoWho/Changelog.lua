@@ -1,6 +1,7 @@
 -- Change log shown in Settings: data only, newest version first.
 -- A release adds one entry at the top: the final version (no "v", no "-rc.N") and its sections, in this order:
 -- new, improved, fixed, misc. Omit an empty section; each section has the same lines in English and French.
+-- A line is a string, or {"main text", sub={"a","b"}} for indented sub-items; both languages need the same sub-item counts.
 local P=WhowhoPreview
 local M={}
 P.Changelog=M
@@ -12,19 +13,66 @@ M.entries={
     {version="1.2.0",sections={
         {kind="new",
             en={
-                "Group browser listings with a blacklisted player get a red bar on each side, and listings with one of your Friends get green corner brackets; hover them to see who, and why for the blacklisted.",
+                {"Encounters now has a PvE and PvP group record. Players you group with are saved once they stay 2, 5 or 10 minutes (Settings > Encounters, 5 by default), so layer swaps and one-mob groups stay out of your history.",
+                    sub={
+                        "A newcomer after someone leaves starts a new group, a join keeps the group, and a raid is one group. Dungeons you played are listed, and you can search by name or place, ignoring accents and case.",
+                        "Last hour, Recent and Earlier. You can Add friend or Add to Blacklist, and clear the list for a fresh start.",
+                        "In battlegrounds and arenas, one group per match, bragging rights not included (kept 30 days).",
+                    }},
+                "Group finder (LFG): listings with a blacklisted player get a red bar on each side, and listings with one of your Friends get green corner brackets. Blizzard's group tooltip shows who, and the first reason for the blacklisted. One setting turns it on or off (Settings > Encounters).",
+                "Guild Blacklist rows show a player's class once you have seen them in game. A Blacklist entry with no class gets a Check class button: it first checks what WhoWho can already see, then tries Who.",
+                "A banner tells you once per new version, and a click opens this change log. Yes, you are reading it.",
             },
             fr={
-                "Dans la recherche de groupe, les groupes avec un joueur de la liste noire reçoivent une barre rouge de chaque côté, et ceux avec un de vos amis des coins verts ; survolez-les pour voir qui, et pourquoi pour la liste noire.",
+                {"Les Rencontres ont désormais un historique de groupe JcE et JcJ. Les joueurs avec qui vous jouez sont enregistrés après 2, 5 ou 10 minutes de présence (Paramètres > Rencontres, 5 par défaut) : les changements de couche et les groupes d’un seul monstre restent hors de votre historique.",
+                    sub={
+                        "Un nouvel arrivant après un départ crée un nouveau groupe, une arrivée garde le groupe, et un raid est un seul groupe. Les donjons joués sont listés, et vous pouvez chercher par nom ou lieu, sans tenir compte des accents ni de la casse.",
+                        "Dernière heure, Récentes et Antérieures. Vous pouvez Ajouter un ami ou Ajouter à la liste noire, et vider la liste pour repartir de zéro.",
+                        "En champ de bataille et en arène, une rencontre équivaut à un groupe par match, gloire non incluse (conservé 30 jours).",
+                    }},
+                "Outils de recherche de groupe (LFG) : les groupes avec un joueur de la liste noire reçoivent une barre rouge de chaque côté, et ceux avec un de vos amis des coins verts. Le tooltip de groupe de Blizzard indique qui, et le premier motif pour la liste noire. Un seul réglage l’active ou la coupe (Paramètres > Rencontres).",
+                "Les lignes de la liste noire de guilde affichent la classe d’un joueur dès que vous l’avez vu en jeu. Une entrée de liste noire sans classe a un bouton Vérifier la classe : il consulte d’abord ce que WhoWho voit déjà, puis essaie Who.",
+                "Une bannière vous prévient une fois par nouvelle version, et un clic ouvre ces nouveautés. Oui, vous êtes en train de les lire.",
             }},
-    }},
-    {version="1.1.1",sections={
+        {kind="improved",
+            en={
+                "The Blacklist pages, alerts, Encounters and the group record now use the same sources for a blacklisted player's class, so a row no longer stays grey when WhoWho already knows it.",
+                "Adding a player from the Guild Blacklist page also shares their class with your guild, if your Personal Blacklist entry has one read in game. A class found by Who is never shared.",
+            },
+            fr={
+                "Les pages de liste noire, les alertes, les Rencontres et l’historique de groupe utilisent désormais les mêmes sources pour la classe d’un joueur de la liste noire : une ligne ne reste plus grise quand WhoWho la connaît déjà.",
+                "Ajouter un joueur depuis la page Liste noire de guilde partage aussi sa classe avec votre guilde, si votre entrée de liste noire personnelle a une classe lue en jeu. Une classe trouvée par Who n’est jamais partagée.",
+            }},
         {kind="fixed",
             en={
-                "The Blacklist alert, encounter details and Achievements page no longer cut text that is longer than the one shown before; the alert again shows every reason and its \"+N\".",
+                "A name typed in the add dialog keeps its class after /reload, for Friends and Blacklist. It was lost since 1.0, sorry.",
+                "A typed Blacklist add no longer gets its Who search blocked by the game, and a typed Friend you can see nearby is found at once, no Who needed.",
+                "Saving a Friend or Blacklist entry that has no class now always tries to find it: after a move, an edit, a retyped name, or an add from the Guild Blacklist page to your Personal Blacklist.",
+                "New name, same player: a Friend or blacklisted player WhoWho has already seen in game is still recognised after a rename, in tooltips, alerts and your encounter history.",
+                "Hovering a Friend or blacklisted player's raid or party frame shows the WhoWho line without targeting them first.",
+                "Cyrillic and Greek names no longer turn into little squares in headers and the Blacklist alert.",
+                "When you join or leave a guild, or a guild sync arrives, nameplates, the group browser and the Guild page update at once instead of showing the old Guild Blacklist.",
+                "\"Checking Who…\" no longer stays at the bottom of the window when the answer arrives while you look at another row or page.",
+                "Deleting a row keeps your selection, and the window fits again after a resolution or UI scale change.",
+                "The window scale you chose in Settings > General no longer drops for good when the screen is too small: WhoWho shrinks the window only as long as needed, then goes back to your setting.",
+                "Hidden errors are now reported, with back-off, instead of silently breaking checks. That way you can complain about them in the comments.",
+                "An error that keeps repeating no longer delays Blacklist alerts after a loading screen, and a failed window size check while loading no longer stops WhoWho from starting.",
+                "The Blacklist alert, encounter details and Achievements page no longer cut text that is too long; the alert again shows every reason and its \"+N\".",
             },
             fr={
-                "L’alerte de liste noire, le détail des rencontres et la page Succès ne coupent plus un texte plus long que le précédent ; l’alerte affiche de nouveau tous les motifs et le « +N ».",
+                "Un nom saisi dans la fenêtre d’ajout garde sa classe après /reload, pour les amis et la liste noire. Elle se perdait depuis la 1.0, désolé.",
+                "Un ajout saisi à la liste noire ne voit plus sa recherche Who bloquée par le jeu, et un ami saisi que vous voyez à proximité est trouvé aussitôt, sans Who.",
+                "La classe manquante d’un ami ou d’une entrée de liste noire est désormais toujours recherchée à l’enregistrement : après un déplacement, une modification, un nom ressaisi ou un ajout depuis la page Liste noire de guilde à votre liste noire personnelle.",
+                "Nouveau nom, même joueur : un ami ou un joueur de la liste noire que WhoWho a déjà vu en jeu est toujours reconnu après un changement de nom, dans les tooltips, les alertes et l’historique des rencontres.",
+                "Survoler le cadre de raid ou de groupe d’un ami ou d’un joueur de la liste noire affiche la ligne WhoWho sans devoir le cibler.",
+                "Les noms en cyrillique ou en grec ne se transforment plus en petits carrés dans les en-têtes et l’alerte de liste noire.",
+                "Quand vous rejoignez ou quittez une guilde, ou qu’une synchro de guilde arrive, les barres de nom, la recherche de groupe et la page Guilde se mettent à jour aussitôt au lieu d’afficher l’ancienne liste noire de guilde.",
+                "« Vérification de Who… » ne reste plus en bas de la fenêtre quand la réponse arrive pendant que vous regardez une autre ligne ou une autre page.",
+                "Supprimer une ligne garde votre sélection, et la fenêtre s’ajuste de nouveau après un changement de résolution ou d’échelle de l’interface.",
+                "L’échelle de la fenêtre choisie dans Paramètres > Général ne baisse plus pour toujours quand l’écran est trop petit : WhoWho rétrécit la fenêtre seulement le temps nécessaire, puis revient à votre réglage.",
+                "Les erreurs cachées sont maintenant signalées, avec temporisation, au lieu de casser les vérifications en silence. Comme ça, vous pourrez mieux vous plaindre en commentaire.",
+                "Une erreur qui se répète ne retarde plus les alertes de liste noire après un écran de chargement, et un échec du contrôle de la taille de la fenêtre au chargement n’empêche plus WhoWho de démarrer.",
+                "L’alerte de liste noire, le détail des rencontres et la page Succès ne coupent plus un texte trop long ; l’alerte affiche de nouveau tous les motifs et le « +N ».",
             }},
     }},
     {version="1.1.0",sections={

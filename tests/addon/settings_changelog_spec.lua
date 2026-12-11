@@ -246,6 +246,53 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(pane.side:IsShown() and pane.side.sections.general:IsShown(),tag.."General gets its side pane back")
 end
 
+-- Sub-items: indented under their parent, no mark, wrapped, in both languages and every layout mode, with and
+-- without the scroll bar; plain lines around them unchanged.
+for _,locale in ipairs({"enUS","frFR"}) do
+  for _,mode in ipairs(MODES) do
+    for _,filler in ipairs({0,60}) do
+    local fr=locale=="frFR"
+    local en,frl={},{}
+    for i=1,filler do en[i]="Filler "..i; frl[i]="Remplissage "..i end
+    en[#en+1]="Plain before"; en[#en+1]={"Parent line",sub={"First sub","Second sub"}}; en[#en+1]="Plain after"
+    frl[#frl+1]="Simple avant"; frl[#frl+1]={"Ligne parent",sub={"Premier sous","Deuxième sous"}}; frl[#frl+1]="Simple après"
+    local entries={{version="2.0.0",sections={{kind="new",en=en,fr=frl}}}}
+    local p,s,S=boot(mode[2],locale,entries)
+    local tag="sub-items "..locale.." "..mode[1].." "..mode[2][1].." filler "..filler..": "
+    S.settingsTabs.changelog:Click()
+    local heading=field(S.settings,p.L("Version %s","2.0.0"))
+    local content=heading:GetParent()
+    local view=content:GetParent()
+    check(view.scrollbar:IsShown()==(filler>0),tag.."the scroll bar shows only for the long log")
+    local function at(text)
+        local node=field(content,text)
+        check(node,tag.."shows "..text)
+        local _,x,y=node:GetPoint()
+        return node,x,-y
+    end
+    local before,bx,by=at(fr and "Simple avant" or "Plain before")
+    local parent,px,py=at(fr and "Ligne parent" or "Parent line")
+    local sub1,x1,y1=at(fr and "Premier sous" or "First sub")
+    local sub2,x2,y2=at(fr and "Deuxième sous" or "Second sub")
+    local after,ax,ay=at(fr and "Simple après" or "Plain after")
+    check(bx==14 and px==14 and ax==14,tag.."plain and parent lines keep the bullet indent")
+    check(x1==px+14 and x2==px+14,tag.."sub-items sit one indent deeper than their parent")
+    check(py>by and y1>py and y2>y1 and ay>y2,tag.."order: plain, parent, subs, plain")
+    check(y1==py+math.ceil(parent:GetStringHeight())+3,tag.."the first sub-item sits 3 px under its parent")
+    check(y2==y1+math.ceil(sub1:GetStringHeight())+3,tag.."sub-items are 3 px apart")
+    check(ay==y2+math.ceil(sub2:GetStringHeight())+3,tag.."the next line sits 3 px under the last sub-item")
+    for _,sub in ipairs({sub1,sub2}) do
+        check(sub.SetWordWrapArgs[1]==true and sub:GetWidth()==parent:GetWidth()-14 and sub.justifyH=="LEFT",tag.."sub-items wrap in a column one indent narrower than their parent")
+    end
+    check(same(sub1.textColor,p.colors.body),tag.."sub-items use the body color")
+    local marks,markYs=0,{}
+    walk(content,function(node) if node.kind=="FontString" and node:GetText()=="-" then marks=marks+1; markYs[select(3,node:GetPoint())]=true end end)
+    check(marks==filler+3 and not markYs[-y1] and not markYs[-y2],tag.."one mark per top-level line, none on a sub-item row")
+    check(content:GetHeight()==ay+math.ceil(after:GetStringHeight()),tag.."the scroll height covers the last line")
+    end
+  end
+end
+
 -- The shipped log: the tab opens and lists every version.
 for _,locale in ipairs({"enUS","frFR"}) do
     local p,s,S=boot({484,800},locale)
@@ -257,7 +304,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
         for _,section in ipairs(entry.sections) do
             check(field(content,HEADING[locale][section.kind]),"shipped "..locale..": "..entry.version.." lists the "..section.kind.." heading")
             for _,line in ipairs(locale=="frFR" and section.fr or section.en) do
-                check(field(content,line),"shipped "..locale..": "..entry.version.." lists: "..line)
+                for _,shown in ipairs({type(line)=="table" and line[1] or line,table.unpack(type(line)=="table" and line.sub or {})}) do
+                    check(field(content,shown),"shipped "..locale..": "..entry.version.." lists: "..shown)
+                end
             end
         end
     end
