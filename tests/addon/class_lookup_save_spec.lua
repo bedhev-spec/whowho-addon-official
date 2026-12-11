@@ -222,6 +222,69 @@ do
         and record("Ines Classed").lastKnown.class.value == "MAGE", "a classed personal entry is left alone")
 end
 
+-- D1 B: a Guild add runs the Personal entry's local lookup first, so a class read in the click is on the entry when the
+-- add runs. What the backend then sends is pinned in guild_class_share_spec.
+local function guildAdd(name)
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    form.formName:SetText(name); form.reasonOptions.other:Click(); form.guildShare:Click()
+    local adds = #guild.adds
+    local sent = counted(function() form.formSave:Click() end)
+    assert(#guild.adds == adds + 1 and guild.adds[#guild.adds].name == name, "fixture: the guild add ran")
+    return guild.adds[#guild.adds], sent
+end
+local function classOf(personal) return personal and personal.lastKnown and personal.lastKnown.class and personal.lastKnown.class.value end
+
+do
+    cases = cases + 1
+    tick(); nearby("Maya Existing", "MAGE")
+    typed("blacklist", "Maya Existing"); W.target = nil
+    local add = guildAdd("Maya Existing")
+    assert(classOf(add.personal) == "MAGE",
+        "an existing classed Personal entry is classed when the add runs")
+end
+
+do
+    cases = cases + 1
+    tick(); nearby("Nico Nearby", "MAGE")
+    local add, sent = guildAdd("Nico Nearby")
+    assert(sent == 0 and not W.filter, "no Who: the class was read locally")
+    assert(classOf(add.personal) == "MAGE",
+        "a class read nearby in the click is on the entry when the add runs")
+    W.target = nil
+end
+
+do
+    cases = cases + 1
+    tick(); W.target = nil
+    typed("blacklist", "Wren Whoseen"); answer("Wren Whoseen")
+    assert(record("Wren Whoseen").whoSeen.class == "SHAMAN" and not record("Wren Whoseen").lastKnown, "fixture: a Who class only")
+    local add = guildAdd("Wren Whoseen")
+    assert(add.personal and classOf(add.personal) == nil, "a Who class is no GUID-checked class")
+end
+
+do
+    cases = cases + 1
+    tick(); W.target = nil
+    S.nav.guildBlacklist:Click(); S.addButton:Click()
+    form.formName:SetText("Gil Guildonly"); form.reasonOptions.other:Click()
+    form.formSave:Click()
+    local add = guild.adds[#guild.adds]
+    assert(add.name == "Gil Guildonly" and not add.personal, "a Guild-only add has no Personal entry")
+end
+
+-- The Who half stays after the add: it asks in the click, and its answer never reaches the guild.
+do
+    cases = cases + 1
+    tick(); W.target = nil
+    local add, sent = guildAdd("Vera Wholater")
+    assert(sent == 1 and W.filter, "no local class: Who is asked in the click")
+    assert(add.personal and classOf(add.personal) == nil, "the add went out classless")
+    local adds = #guild.adds
+    answer("Vera Wholater")
+    assert(item("Vera Wholater").blacklistWhoClass == "SHAMAN" and #guild.adds == adds and classOf(add.personal) == nil,
+        "the Who class lands on the Personal entry only: no second add, no class in the first")
+end
+
 -- A Friend saved while a search hides it is shown with the result of its check, not the pre-check object.
 do
     cases = cases + 1
@@ -318,7 +381,7 @@ do
 end
 
 -- The form closing during the commit ends the click's hardware event: only local reads run, Who is not even attempted
--- (a refused attempt would still start the 20 s wait), so the next real Save can ask at once.
+-- (a refused attempt would still start the 15 s wait), so the next real Save can ask at once.
 do
     cases = cases + 1
     tick(); W.target = nil
@@ -390,10 +453,10 @@ do
     tick(); W.target = nil
     assert(S.StartSavedLookup(item("Kit Classed")) == false, "a Blacklist entry that has its class is not looked up")
     assert(S.StartSavedLookup(item("Cora Classed")) == nil, "a Friend gets no Blacklist lookup")
-    local canCheck = A.whoLookup.canCheckBlacklist
-    A.whoLookup.canCheckBlacklist = function() return false end
+    local canCheck = A.whoLookup.canReadBlacklist
+    A.whoLookup.canReadBlacklist = function() return false end
     assert(S.StartSavedLookup(item("Vera Plain")) == false, "nor one whose name cannot be sent to Who")
-    A.whoLookup.canCheckBlacklist = canCheck
+    A.whoLookup.canReadBlacklist = canCheck
     local lookup = S.StartSavedLookup(item("Vera Plain"))
     assert(type(lookup) == "table" and lookup.record.fullName == "Vera Plain", "a classless entry gets its lookup")
     settleEmpty()

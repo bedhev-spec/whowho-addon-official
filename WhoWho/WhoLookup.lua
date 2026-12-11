@@ -43,10 +43,16 @@ local function blacklistRecord(subject)
     if sameBlacklist(record, subject) then return record end
 end
 
-function lookup.canCheckBlacklist(item)
-    return item and item.membership == "blacklist" and item.identityState == "resolved"
-        and not item.blacklistSavedClass and not item.blacklistWhoClass
+-- The local read (target, plates, roster; GUID-proven, fills lastKnown) runs while the entry has no confirmed class,
+-- even when a name-only class shows. Accepted limit: a renamed player's entry still reads by its saved name, which may not find them.
+function lookup.canReadBlacklist(item)
+    return item and item.membership == "blacklist" and item.identityState == "resolved" and not item.blacklistSavedClass
         and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
+end
+
+-- The Check class button (and Who) wants a row that shows no class at all.
+function lookup.canCheckBlacklist(item)
+    return lookup.canReadBlacklist(item) and not item.blacklistWhoClass
 end
 
 -- The guild list is usable for a check only while the guild is settled and is the one the row came from.
@@ -57,7 +63,7 @@ local function guildReady(scope)
 end
 
 -- A Guild Blacklist row that shows no class (see EncounterLedger.guildRowClass for what counts), in a ready guild:
--- the button asks this, so it is never shown for a click that the request would refuse.
+-- the button asks this. The click can still be refused later (combat, world, region, cooldown, a changed row) and says why.
 function lookup.canCheckGuild(item)
     return item and item.membership == "guildBlacklist" and not item.class and guildReady(item.scope)
         and P.CharacterName.IsComplete(item.fullName) and not P.CharacterName.Unsupported(item.fullName)
@@ -75,11 +81,15 @@ local function currentView(subject)
     end
 end
 
--- The guild list entry behind a request: still listed, in the same ready guild scope.
+-- The guild list entry behind a request: still listed, in the same guild scope, whatever the status (an answer
+-- needs no ready guild; sending does, see guildReady). Names compare folded: a rewrite of the spelling is the same row.
 local function guildEntry(subject)
-    if not guildReady(subject.scope) then return end
-    for _, entry in ipairs(P.GuildBlacklist.list()) do
-        if entry.name == subject.fullName then return entry end
+    local backend = P.GuildBlacklist
+    local _, _, current = backend.context()
+    local key = P.GuildBlacklistName.Key(subject.fullName)
+    if current ~= subject.scope or not key then return end
+    for _, entry in ipairs(backend.list()) do
+        if P.GuildBlacklistName.Key(entry.name) == key then return entry end
     end
 end
 
@@ -103,6 +113,8 @@ local function otherFaction(subject)
     item = currentView(subject)
     return player ~= nil and item and item.faction and player ~= item.faction
 end
+-- The Blacklist pane words its Check class tooltip by the same fact Who refuses on.
+lookup.otherFaction = otherFaction
 
 local function context(region)
     return A.region == region and read(GetCurrentRegion) == region and read(InCombatLockdown) == false
@@ -136,7 +148,8 @@ local function blacklistEligible(work)
     if work.revision ~= contextRevision or not blacklistInWorld or not work.subject then return false end
     if work.guild then return guildClassless(work.subject) end
     local record = blacklistRecord(work.subject)
-    return record and not (record.lastKnown and record.lastKnown.class) and not reports[record.id]
+    -- work.saving: a session Who report is a name-only class, and the local read of a save runs past it.
+    return record and not (record.lastKnown and record.lastKnown.class) and (work.saving or not reports[record.id])
 end
 
 local function blacklistIssue(work)
@@ -147,6 +160,7 @@ local function blacklistIssue(work)
     local combat = read(InCombatLockdown)
     if combat == true then return combatMessage end
     if combat ~= false then return "Who could not verify combat state." end
+    if work.guild and not guildReady(work.subject.scope) then return identityMessage end
     if not blacklistEligible(work) then return identityMessage end
 end
 
@@ -183,10 +197,12 @@ local function finishGuild(work, message, accept)
         local at = read(GetServerTime)
         if work.row.class then
             local changed = A.encounterLedger.cacheGuildClass(subject.region, subject.fullName, work.row.class, nil, at)
-            if changed ~= nil then
+            -- Found only when the row now resolves to a class: a Who row never replaces an entry the resolver trusts.
+            local entry = guildEntry(subject)
+            if entry and A.encounterLedger.guildRowClass(subject.region, entry.name, entry.class) then
                 message = "Class found through Who."
-                if changed then P.Signals.emit("guildClassChanged") end
             end
+            if changed then P.Signals.emit("guildClassChanged") end
         elseif number(at) then
             message = "Who result has no class."
         end
@@ -233,7 +249,8 @@ local function finish(work, message, accept, validNoMatch)
     if work.cancel then pcall(work.cancel, work.timer) end
     if work.blacklist then
         local ok, err = pcall(function()
-            if ownsSubject(work) then (work.guild and finishGuild or finishBlacklist)(work, message, accept) end
+            if ownsSubject(work) then (work.guild and finishGuild or finishBlacklist)(work, message, accept)
+            elseif work.subject or work.lost then work.notify(work.subject or work.lost, identityMessage) end
         end)
         if blacklistWork == work then blacklistWork = nil end
         if not ok then error(err, 0) end
@@ -331,7 +348,7 @@ local function filter(work, chatFrame, event, message)
     if stage then
         work.sequences[chatFrame] = "closed"
         if kind == "total" and row.details == stage.details and not work.empty then
-            if work.blacklist and (row.class ~= stage.class or (work.row and work.row.class ~= row.class)) then
+            if row.class ~= stage.class or (work.row and work.row.class ~= row.class) then
                 work.conflicted = true
                 defer(work)
                 return false
@@ -496,6 +513,8 @@ end
 
 -- Shared by the Personal and Guild class checks: one at a time, released on every exit (a throw included); a Who that
 -- was sent stays pending. step(work, owns) reads what is local, then asks Who.
+-- Accepted limit: while another Blacklist/Guild check runs (its Who wait included), this one returns the cooldown message
+-- before any local read, so a second entry's free nearby read waits (a save then shares no class with the guild add).
 local function runBlacklist(work, step)
     local busy = blacklistWork
     if busy then
@@ -517,14 +536,21 @@ local function runBlacklist(work, step)
 end
 
 -- localOnly: read what is local and never ask Who (the click that would carry it is gone).
-function lookup.requestBlacklist(subject, notify, localOnly)
-    if not lookup.canCheckBlacklist(subject) then return identityMessage end
-    local work = {subject=subject, blacklist=true, notify=notify, revision=contextRevision}
+-- saving (a save, not the Check class click): the read runs although a name-only class shows, and that class is enough,
+-- so Who is sent only when nothing shows after the local read. Returns false (no message) when a name-only class
+-- already showed and the read added none.
+function lookup.requestBlacklist(subject, notify, localOnly, saving)
+    if not (saving and lookup.canReadBlacklist(subject) or not saving and lookup.canCheckBlacklist(subject)) then return identityMessage end
+    local work = {subject=subject, blacklist=true, notify=notify, revision=contextRevision, saving=saving or nil}
     return runBlacklist(work, function(_, owns)
         local current = A.tryBlacklistMetadata(subject, owns)
         if current and work.subject and work.revision == contextRevision then
             work.subject = current
-            if current.blacklistSavedClass then return "Class found locally." end
+            -- A class that showed only after the read (its GUID is proven now) was found by it; one that already showed was not.
+            if current.blacklistSavedClass or current.blacklistWhoClass and not subject.blacklistWhoClass then
+                return "Class found locally."
+            end
+            if current.blacklistWhoClass then return false end
             if localOnly then return "Who check unavailable." end
             return request(work)
         end
@@ -532,7 +558,8 @@ function lookup.requestBlacklist(subject, notify, localOnly)
     end)
 end
 
--- A Guild row's class: a unit read of that player first (GUID-checked), then Who. Both land in the local class cache.
+-- A Guild row's class: any GUID-proven local read (target, mouseover, group, nameplates, guild roster, Recent Allies,
+-- Friends, chat cache, saved records), then Who. Both land in the local class cache.
 function lookup.requestGuild(record, notify)
     if not lookup.canCheckGuild(record) then return identityMessage end
     local subject = {membership="guildBlacklist", id=record.id, scope=record.scope, region=A.region, fullName=record.fullName}
@@ -570,7 +597,9 @@ end
 
 function lookup.forget(id)
     reports[id], known[id] = nil, nil
-    if blacklistWork and blacklistWork.subject and blacklistWork.subject.id == id then blacklistWork.subject = nil end
+    if blacklistWork and blacklistWork.subject and blacklistWork.subject.id == id then
+        blacklistWork.lost, blacklistWork.subject = blacklistWork.subject, nil -- lost: still named in the drop message
+    end
     if pending and pending.subject and pending.subject.id == id then pending.subject = nil end
 end
 

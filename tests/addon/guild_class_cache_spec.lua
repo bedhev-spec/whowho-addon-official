@@ -68,10 +68,15 @@ do
     world.meet("Guild Person","gp2")
     check(size(entries(e))==1 and entries(e)[key].guid=="gp2" and entries(e)[key].class=="MAGE" and seen.n==3,
         "a different GUID replaces the entry")
-    -- Same class under a new GUID changes the guid but not what is shown: no signal.
+    -- Same class under a new GUID still counts: the cached GUID decides which saved record the row matches.
+    s:tick(700)
+    local revision=A.encounterLedger.classRevision()
+    world.meet("GUILD PERSON","gp3")
+    check(entries(e)[key].guid=="gp3" and seen.n==4 and A.encounterLedger.classRevision()==revision+1,
+        "a new GUID with the same class bumps the revision and signals")
     s:tick(700)
     world.meet("GUILD PERSON","gp3")
-    check(entries(e)[key].guid=="gp3" and seen.n==3,"a new GUID with the same class sends no signal")
+    check(seen.n==4 and A.encounterLedger.classRevision()==revision+1,"the same GUID and class again changes nothing")
 end
 
 -- Reads that prove nothing write nothing.
@@ -376,6 +381,161 @@ do
     check(names("WARLOCK")=="Fresh Face" and names("UNASSIGNED")=="Plain Face","the class filter follows the cached class")
 end
 
+-- R4: a Guild row finds the GUID it can for its name (the cache's, or the newest encounter's) and decides as the banner does.
+do
+    local p,s,e,S,state=guildPage()
+    local A,G=p.manual,p.GuildBlacklistActions
+    local ledger,R=A.encounterLedger,p.BlacklistSightingRead
+    local key=p.GuildBlacklistName.Key
+    local function rowClass(name,shared)
+        state.entries={{name=name,class=shared,reasonIds={"spam"}}}
+        return G.records()[1].class
+    end
+    -- What the alert banner shows for a player read now with this GUID.
+    local function banner(name,guid,shared)
+        local sighting=R.savedSighting(A.store,3,name,guid,function(n)
+            if key(n)==key(name) then return "guild:1","Griefing",{},shared end
+        end)
+        return sighting and sighting.class or nil
+    end
+    local function cache(name,class,guid,at) entries(e)["3:"..key(name)]={class=class,guid=guid,at=at or 100} end
+    local function friend(name,guid,class)
+        local saved=assert(A.store.add({fullName=name,region=3,identityState="resolved",membership="friend",note=""},100))
+        assert(A.store.observe(saved.id,3,name,guid,"Target",100,class))
+        A.refresh()
+        return saved
+    end
+    local function personal(name,guid,class)
+        local saved=assert(A.store.add({fullName=name,region=3,identityState="resolved",membership="blacklist",
+            reasonIds={"other"},note=""},100))
+        assert(A.store.observeBlacklist(saved.id,{region=3,name=name,guid=guid,class=class,faction="Alliance",source="Target",at=100}))
+        A.refresh()
+        return saved
+    end
+
+    -- Item 4, first case: the cache holds another character; the name's newest encounter is the Friend's.
+    friend("Bob Friend","Y","MAGE")
+    cache("Bob Friend","WARRIOR","X")
+    check(rowClass("Bob Friend")=="WARRIOR" and ledger.guildRowClass(3,"Bob Friend",nil,"X")=="WARRIOR",
+        "no GUID known beyond the cache's: the row decides as the banner for that GUID")
+    encounter(ledger,"Bob Friend","Y",nil,5000)
+    check(banner("Bob Friend","Y")=="MAGE","setup: the banner for the Friend shows its class")
+    check(rowClass("Bob Friend")=="MAGE" and rowClass("Bob Friend","ROGUE")=="MAGE",
+        "a newer encounter of the Friend: the row shows what the banner shows for that GUID")
+    cache("Bob Friend","WARRIOR","X",9000)
+    check(rowClass("Bob Friend")=="WARRIOR","a cache read newer than the encounter keeps its GUID")
+
+    -- The holder count moves only when a name's derived GUID does: a sighting that stays older than the cache does not.
+    cache("Hol Der","WARRIOR","X",9000)
+    encounter(ledger,"Hol Der","Y",nil,5000)
+    local holders=ledger.holderChanges()
+    encounter(ledger,"Hol Der","Y",nil,6000)
+    check(ledger.holderChanges()==holders,"an older sighting of the same GUID moves nothing")
+    encounter(ledger,"Hol Der","Y",nil,9500)
+    check(ledger.holderChanges()==holders+1,"a sighting newer than the cache takes the name over")
+    encounter(ledger,"Hol Der","Y",nil,9600)
+    check(ledger.holderChanges()==holders+1,"and a later one of the same GUID moves nothing")
+
+    -- Item 4, second case: a Personal entry of one character, the name now held by another.
+    personal("Cora Personal","G1","WARRIOR")
+    check(rowClass("Cora Personal")=="WARRIOR","no GUID known for the name: by name, the Personal entry's class")
+    encounter(ledger,"Cora Personal","G2",nil,5000)
+    check(rowClass("Cora Personal")==nil and banner("Cora Personal","G2")==nil,
+        "the name's newest encounter is another GUID: neither the row nor the banner takes the entry's class")
+    check(rowClass("Cora Personal","MAGE")=="MAGE","and the shared class stands")
+    encounter(ledger,"Cora Personal","G1",nil,6000)
+    check(rowClass("Cora Personal")=="WARRIOR","the entry's own GUID met last: its class again")
+
+    -- N1: a Friend saved under its old name, met under the new one, with no cached class: the row finds it, as the banner does.
+    friend("Old Name","fg1","PALADIN")
+    check(rowClass("New Name")==nil,"setup: nothing is known of the new name")
+    encounter(ledger,"New Name","fg1",nil,5000)
+    check(banner("New Name","fg1")=="PALADIN","setup: the banner shows the Friend's class")
+    check(rowClass("New Name")=="PALADIN","the row of the new name shows it too")
+    local lookup=A.whoLookup
+    check(not lookup.canCheckGuild(G.records()[1]) and lookup.canCheckGuild({membership="guildBlacklist",scope=G.records()[1].scope,
+        fullName="Nobody Here"}),"Check class is hidden on that row and offered on a classless one")
+    -- A GUID-less Personal entry never takes another saved record's class: the name's derived GUID is the Friend's.
+    friend("Baz Qux","pg1","MAGE")
+    local foo=assert(A.store.add({fullName="Foo Bar",region=3,identityState="resolved",membership="blacklist",
+        reasonIds={"other"},note=""},100))
+    encounter(ledger,"Foo Bar","pg1",nil,5000)
+    A.refresh()
+    local function shown(id) for _,item in ipairs(A.records) do if item.id==id then return item.blacklistWhoClass end end end
+    check(rowClass("Foo Bar")=="MAGE","setup: the Guild row of that name still takes the Friend's class")
+    check(shown(foo.id)==nil,"the Personal entry does not show the Friend's class")
+    assert(A.store.observeWho(foo.id,3,"Foo Bar",100,"ROGUE"))
+    A.refresh()
+    check(shown(foo.id)=="ROGUE","its own Who class still shows")
+    -- A sighting still running counts before it is stored.
+    friend("Prior Name","lg","DRUID")
+    local live=assert(ledger.start({id=1,guild=true,name="Live Name",guid="lg"},3,5000))
+    check(rowClass("Live Name")=="DRUID","an encounter still running gives its GUID too")
+    ledger.stop(live,0)
+    -- The newest encounter decides when another GUID takes the new name.
+    encounter(ledger,"New Name","other",nil,7000)
+    check(rowClass("New Name")==nil and banner("New Name","other")==nil,"another GUID met under the name since: the Friend's class goes")
+
+    -- A sighting that merges into an older stored row keeps that row's start: the order is by last sighting, as the banner reads it.
+    friend("Mia Merge","mg1","PALADIN")
+    encounter(ledger,"Mia Merge","mg1","PALADIN",1000)
+    encounter(ledger,"Mia Merge","mg2",nil,1200)
+    encounter(ledger,"Mia Merge","mg1",nil,1400)
+    local stored=e.WhowhoEncounterDB.regions[3]
+    local mg1,mg2
+    for _,r in ipairs(stored) do
+        if r.name=="Mia Merge" and r.guid=="mg1" then mg1=r elseif r.name=="Mia Merge" and r.guid=="mg2" then mg2=r end
+    end
+    check(mg1 and mg2 and mg1.startedAt==1000 and mg1.endedAt==1400 and mg2.startedAt==1200 and mg2.endedAt==1200,
+        "setup: the 1400 sighting merged into the 1000 row")
+    check(banner("Mia Merge","mg1")=="PALADIN" and rowClass("Mia Merge")=="PALADIN",
+        "the GUID met last is the one that merged into the older row: the row shows what the banner shows")
+
+    -- Rows of another region never speak for this region's name.
+    friend("Rho Region","r1","MAGE")
+    encounter(ledger,"Rho Region","r1",nil,5000)
+    e.WhowhoEncounterDB.regions[4]={{id=900,playerId=1e9+900,region=4,name="Rho Region",guid="r2",startedAt=9000,
+        lastObservedAt=9000,endedAt=9000}}
+    encounter(ledger,"Unrelated Zed","uz",nil,9500)
+    check(rowClass("Rho Region")=="MAGE","a newer GUID under the same name in region 4 leaves the region 3 row alone")
+    e.WhowhoEncounterDB.regions[4]=nil
+
+    -- The order is by the last sighting, not by the stored end: stop can end a row well after it was last seen.
+    friend("Ena Ender","e1","MAGE")
+    local long=assert(ledger.start({id=1,guild=true,name="Ena Ender",guid="e1"},3,1000))
+    ledger.observe(long,true,false,0,"Durotar",nil,false,false,nil,nil)
+    ledger.stop(long,500)
+    encounter(ledger,"Ena Ender","e2",nil,1200)
+    check(rowClass("Ena Ender")==nil,"a row that ended later but was seen earlier does not outrank the GUID seen last")
+
+    -- A tie between the cache's time and the encounter's goes to the cache: its GUID is the one that proved a class.
+    friend("Tia Tie","t1","MAGE")
+    cache("Tia Tie","WARRIOR","t2",3000)
+    encounter(ledger,"Tia Tie","t1",nil,3000)
+    check(rowClass("Tia Tie")=="WARRIOR","an encounter as new as the cache read does not replace the cached GUID")
+    encounter(ledger,"Tia Tie","t1",nil,3001)
+    check(rowClass("Tia Tie")=="MAGE","an encounter newer than the cache read does")
+
+    -- Edge B (decided): shared and Who classes are name-only; a known GUID mismatch drops the cache, never the shared class.
+    personal("Dina Mismatch","G9",nil)
+    cache("Dina Mismatch","WARRIOR","X")
+    check(rowClass("Dina Mismatch","MAGE")=="WARRIOR" and ledger.guildRowClass(3,"Dina Mismatch","MAGE","G9")=="MAGE",
+        "a Personal GUID that differs from the cached one skips the cache only: the shared class of a same-name Guild row stands")
+
+    -- The encounter rows are scanned once per ledger change, not once per Guild row.
+    local real=e.WhowhoEncounterDB.regions[3]
+    local reads=0
+    e.WhowhoEncounterDB.regions[3]=setmetatable({},{__index=function(_,i) reads=reads+1; return real[i] end,__len=function() return #real end})
+    state.entries={}
+    for i=1,12 do state.entries[i]={name=nm(i),reasonIds={"spam"}} end
+    G.records()
+    local first=reads
+    reads=0
+    G.records()
+    e.WhowhoEncounterDB.regions[3]=real
+    check(first<=#real+2 and reads==0,"the rows are read once for twelve Guild rows, and not again while the ledger is unchanged: "..first.."/"..reads)
+end
+
 -- A scan with the Guild page open: one repaint however many players got a class; banner and row agree.
 do
     local p,s,e,A,world=T.guildWorld()
@@ -383,6 +543,7 @@ do
         if token=="MAGE" then return {r=.4,g=.8,b=1} end
         if token=="WARLOCK" then return {r=.8,g=.6,b=1} end
         if token=="ROGUE" then return {r=1,g=.9,b=.1} end
+        if token=="PALADIN" then return {r=.9,g=.5,b=.7} end
     end}
     local shared={}
     local lookup=p.GuildBlacklist.bannerLookup
@@ -412,12 +573,17 @@ do
     local refresh=S.RefreshGuildBlacklist
     S.RefreshGuildBlacklist=function(...) repaints=repaints+1; return refresh(...) end
     -- Two players get a class in one scan (target and mouseover): one repaint.
+    local paints=0
+    local plain=S.Refresh
+    S.Refresh=function(...) paints=paints+1; return plain(...) end
     s:tick(40)
     s:set("mouseover","Second Person","g2")
     s:set("target","Third Person","g3",true)
     check(entries(e)["3:"..p.GuildBlacklistName.Key("Second Person")] and entries(e)["3:"..p.GuildBlacklistName.Key("Third Person")],
         "setup: one scan cached both players")
     check(repaints==1,"two players cached in one scan repaint the Guild page once: "..repaints)
+    check(paints==1,"and paint it once, whichever signal comes first: "..paints)
+    S.Refresh=plain
     check(rowFor(S,"Third Person").name.textColor[1]==.4 and rowFor(S,"Second Person").name.textColor[1]==.4,"both rows are coloured")
     s:set("target",nil,nil,true)
     s:tick(60)
@@ -425,6 +591,50 @@ do
     check(repaints==1,"the same class again repaints nothing")
     s:set("target",nil,nil,true)
     s:tick(6)
+
+    -- A sighting tick that moves the ledger without moving any name's GUID does not read the Guild rows.
+    local G=p.GuildBlacklistActions
+    local records,reads=G.records,0
+    G.records=function(...) reads=reads+1; return records(...) end
+    local revision=A.encounterLedger.revision()
+    s:tick(60)
+    s:set("target","Third Person","g3",true)
+    s:tick(1)
+    check(A.encounterLedger.revision()~=revision,"setup: the sighting moved the ledger")
+    check(reads==0,"and the Guild rows are not read for it: "..reads)
+    s:set("target",nil,nil,true)
+    s:tick(6)
+    -- A new GUID under a name does read them, and the row follows.
+    local ledgerHolders=A.encounterLedger.holderChanges()
+    s:tick(60)
+    s:set("target","Third Person","g3b",true)
+    s:tick(1)
+    check(A.encounterLedger.holderChanges()~=ledgerHolders and reads>0,"another GUID under the name reads the Guild rows: "..reads)
+    G.records=records
+    s:set("target",nil,nil,true)
+    s:tick(6)
+
+    -- A Personal entry sighted in the same scan as a classed Guild player: the metadata signal paints the changed
+    -- class, and the class signal finds it painted.
+    local pers=assert(A.store.add({fullName="Pers One",region=3,identityState="resolved",membership="blacklist",
+        reasonIds={"other"},note=""},100))
+    A.refresh()
+    world.listed["Fifth Person"]=true
+    state.entries[#state.entries+1]={name="Fifth Person",reasonIds={"spam"}}
+    S.RefreshGuildBlacklist()
+    s:tick(60)
+    paints=0
+    S.Refresh=function(...) paints=paints+1; return plain(...) end
+    s:set("mouseover","Pers One","gp1")
+    s:set("target","Fifth Person","g5",true)
+    S.Refresh=plain
+    check(entries(e)["3:"..p.GuildBlacklistName.Key("Fifth Person")] and A.store.get(pers.id).lastKnown,
+        "setup: one scan sighted the Personal entry and cached the Guild player")
+    check(paints==1,"a Personal sighting and a Guild class in one scan paint the Guild page once: "..paints)
+    check(rowFor(S,"Fifth Person").name.textColor[1]==.4,"and the Guild row is coloured")
+    s:set("mouseover",nil,nil)
+    s:set("target",nil,nil,true)
+    s:tick(60)
 
     -- The shared class is stale: the banner shows the class the row shows (your own read).
     s:tick(60)
@@ -476,12 +686,51 @@ do
     local showLive=p.BlacklistBanner.showLive
     p.BlacklistBanner.showLive=function() error("showLive failed",0) end
     local before=repaints
+    local thrown=0
+    local plain=S.Refresh
+    S.Refresh=function(...) thrown=thrown+1; return plain(...) end
     local ok=pcall(s.set,s,"target","Fourth Person","g4",true)
+    S.Refresh=plain
     p.BlacklistBanner.showLive=showLive
     check(not ok and entries(e)["3:"..p.GuildBlacklistName.Key("Fourth Person")],"setup: the scan threw after the cache write")
     check(repaints==before+1 and rowFor(S,"Fourth Person").name.textColor[1]==.4,"the repaint is not lost to the throw")
+    check(thrown==1,"and it is one paint, not two: "..thrown)
     s:tick(60)
     check(repaints==before+1,"and it is not repeated by the next scan")
+
+    -- A sighting with no readable class still names the GUID: the Friend renamed to the listed name colours the row at
+    -- once, with no re-pick.
+    e.UnitClass=function() end
+    local friend=assert(A.store.add({fullName="Old Nm",region=3,identityState="resolved",membership="friend",note=""},100))
+    assert(A.store.observe(friend.id,3,"Old Nm","gfn","Target",100,"PALADIN"))
+    A.refresh()
+    world.listed["New Nm"]=true
+    state.entries[#state.entries+1]={name="New Nm",reasonIds={"spam"}}
+    S.RefreshGuildBlacklist()
+    check(rowFor(S,"New Nm").name.textColor[1]==p.colors.text[1],"setup: nothing links the new name to the Friend yet")
+    local revision=A.encounterLedger.classRevision()
+    s:set("target","New Nm","gfn",true)
+    s:tick(1)
+    check(A.encounterLedger.classRevision()==revision and not entries(e)["3:"..p.GuildBlacklistName.Key("New Nm")],
+        "setup: the sighting cached no class")
+    check(rowFor(S,"New Nm").name.textColor[1]==.9,"the row shows the Friend's class as soon as the scan ends")
+    s:set("target",nil,nil,true)
+    s:tick(60)
+end
+
+-- The holder count also moves when a name's only row goes away, and when the ledger loads another save.
+do
+    local p,s,e,A=T.guildWorld()
+    local ledger=A.encounterLedger
+    local id=assert(ledger.start({id=1,guild=true,name="Gone Soon",guid="gs"},3,5000))
+    local before=ledger.holderChanges()
+    ledger.stop(id,0)
+    check(not e.WhowhoEncounterDB.regions[3] or #e.WhowhoEncounterDB.regions[3]==0,"setup: the row had no sighting flag and was not kept")
+    check(ledger.holderChanges()==before+1,"the only row of a name removed moves the count")
+    ledger.init({version=1,nextId=1,regions={}})
+    local first=ledger.holderChanges()
+    ledger.init({version=1,nextId=1,regions={}})
+    check(ledger.holderChanges()==first+1,"loading another save moves it, whatever it holds")
 end
 
 -- Nothing reaches guildmates; leaving the guild keeps the cache.

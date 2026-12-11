@@ -591,10 +591,17 @@ do
         check(entry.class=="DRUID" and entry.note==later.note and table.concat(entry.reasonIds,",")=="fraud,spam,other",
             "immediate ahead class and monotonic local note updates converge under bounded clock skew")
     end
-    check(share(behind,later,behind.g.context(),false)=="shared",
-        "one-second-behind local class evidence can supersede an accepted newer tick")
+    check(share(behind,later,behind.g.context(),false)=="unchanged","a class read before the row's class is not sent: nothing changes")
     b:advance(0)
-    check(rows(ahead)[name].class=="MAGE" and rows(observer)[name].class=="MAGE",
+    check(rows(ahead)[name].class=="DRUID" and rows(observer)[name].class=="DRUID" and rows(behind)[name].class=="DRUID",
+        "one-second-behind local class evidence does not supersede an accepted newer tick (D-3: only a newer read replaces a class)")
+    -- A read taken after the row's class replaces it and is broadcast at once, without waiting for the clock to catch up.
+    b:advance(2)
+    check(behind.a.store.observeBlacklist(later.id,{region=3,name=name,guid=other.lastKnown.guid,source="Target",
+        class="ROGUE",at=behind.e.GetServerTime()}),"the behind peer reads another class later")
+    check(share(behind,later,behind.g.context(),false)=="shared","a read newer than the row's class is shared")
+    b:advance(0)
+    check(rows(ahead)[name].class=="ROGUE" and rows(observer)[name].class=="ROGUE" and rows(behind)[name].class=="ROGUE",
         "monotonic local class evidence is broadcast without waiting for the clock to catch up")
 end
 

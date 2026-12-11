@@ -1,6 +1,6 @@
 -- Simulated widgets and native reads; the guild transport is a local fixture. Real client behaviour needs in-game checks.
--- Characterization of class handling for Guild Blacklist rows before the local class cache: what the rows, the
--- filter, the encounter ledger and the wire format do today.
+-- Characterization of class handling for Guild Blacklist rows with an empty class cache and no saved entry: what the
+-- rows, the filter, the encounter ledger and the wire format do then.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local T=dofile(root.."/tests/addon/banner_support.lua")(root)
@@ -53,7 +53,7 @@ local function visibleText(parent,caption)
     end
 end
 
--- records(): the row class is exactly the shared row's class.
+-- records(): with an empty cache and no saved entry, the row class is exactly the shared row's class.
 do
     local p,_,_,_,state=guildPage()
     local G=p.GuildBlacklistActions

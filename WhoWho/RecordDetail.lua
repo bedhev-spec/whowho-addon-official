@@ -129,7 +129,7 @@ local function renderRecord(record, resetScroll)
     else
         local class=roster.DisplayClass(record,blacklist and not guild)
         d.name:SetText(guild and displayText(record.fullName) or record.fullName)
-        -- Guild colors rely only on the shared class, while personal rows keep the established white fallback.
+        -- Blacklist names take the class the row shows (EncounterLedger.guildRowClass order); Friends keep the white fallback.
         colorName(d.name,not guild and record or nil,true,blacklist and class or nil)
         -- Personal entries add the faction after the class; the guild list shares no faction.
         local meta=rows.ClassName(class)
@@ -444,10 +444,14 @@ function R.Create(w,ctx)
             whoFooter=P.manual.whoLookup.running(record.id) and {id=record.id,text=footer} or nil
         end)
         S.checkStatus:HookScript("OnEnter",function(self)
-            if S.selected and S.selected.membership~="friend" then
-                P.ShowTooltip(self,L("Check class"))
-            elseif S.selected and S.selected.localChecksOnly then
+            local selected=S.selected
+            local friend=selected and selected.membership=="friend"
+            -- Friend and Personal Blacklist rows of the other faction read the same: Who refuses them.
+            local localOnly=selected and (friend and selected.localChecksOnly or not friend and P.manual.whoLookup.otherFaction(selected))
+            if localOnly then
                 P.ShowTooltip(self,L("Who can't look up this player from your faction. Target them to check what's visible."))
+            elseif selected and not friend then
+                P.ShowTooltip(self,L("Check class"))
             else
                 P.ShowTooltip(self,L("Checks local sources, then tries Who for this saved Friend."))
             end

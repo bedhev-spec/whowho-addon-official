@@ -46,7 +46,7 @@ local function refresh(at, metadataOnly)
     local rebuilt = {}
     local counts = {friend=0, blacklist=0}
     local rosterContext = {}
-    local expiry, playerFaction, factionRead
+    local expiry, playerFaction, factionRead, sharedClass
     if not at and ((A.targetCheck and A.targetCheck.hasSightings()) or (A.whoLookup and A.whoLookup.hasReports())) then at=now() end
     if revision ~= refreshRevision then return end
     local complete = store.eachActive(A.region, function(record)
@@ -97,6 +97,16 @@ local function refresh(at, metadataOnly)
         if A.whoLookup then
             local due = A.whoLookup.apply(item, at)
             if due and (not expiry or due < expiry) then expiry = due end
+        end
+        -- A Blacklist entry with no saved class shows one class (guildRowClass order, own Who answers above the shared class); never saved.
+        if item.membership == "blacklist" and not item.blacklistSavedClass and A.encounterLedger then
+            sharedClass = sharedClass or A.encounterLedger.sharedClassFinder(A.region)
+            local lastGuid = record.lastKnown and record.lastKnown.guid
+            -- Only a session report is passed as the player's own answer: the saved note ranks after the Who cache.
+            local noted = record.whoSeen and record.whoSeen.class
+            local report = item.blacklistWhoClass ~= noted and item.blacklistWhoClass or ""
+            item.blacklistWhoClass = A.encounterLedger.guildRowClass(item.region, item.fullName, sharedClass(item.fullName),
+                record.guid or lastGuid, item.id, report) or item.blacklistWhoClass
         end
         -- A roster API can dispatch an event and rebuild the view before returning.
         if revision ~= refreshRevision then return false end
@@ -621,7 +631,8 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     end
     local saved,commitIssue=commit(candidate,record,transition,beforePublish)
     if not saved then return nil,commitIssue end
-    -- Which status check a Friend add gets after its Save click ("friend": local then Who; "menu": local only). Nothing runs here.
+    -- Which status check a Friend add gets after its Save click. Nothing runs here. "friend": local then Who.
+    -- "menu": local only when the add has a class; a classless one runs local then Who (Shell lookupStep).
     local statusCheck
     if not partial and (not old or draft) and section == "friend" and not moving and A.targetCheck
         and (not quickAdd or picked and evidence.source == "Player menu") then
