@@ -312,7 +312,6 @@ function P.EditorDialog.Create(parent, options)
         formRevision=formRevision+1
         nameColorRevision=nameColorRevision+1
         draft.addEvidence=nil
-        draft.playerMenuName=nil
         draft.canShareGuild=nil
         draft.directGuildScope,draft.alsoPersonal=nil,nil
         setGuildShare(nil)
@@ -418,12 +417,6 @@ function P.EditorDialog.Create(parent, options)
         if showDuplicate(name) then return end
         do
             local quickAdd=evidence and evidence.quickAdd
-            local lookupClass=draft.formSection=="blacklist" and not draft.moving and not P.manual.sameName(draft.playerMenuName,name) and not quickAdd
-            if lookupClass and original then
-                local current=currentRecord(original)
-                lookupClass=not (original.blacklistSavedClass or original.blacklistWhoClass
-                    or current and current.membership=="blacklist" and (current.blacklistSavedClass or current.blacklistWhoClass))
-            end
             local saveEvidence=evidence
             if quickAdd and not P.manual.sameName(enteredName,evidence.name) then saveEvidence={quickAdd=true,source=evidence.source} end
             local approval
@@ -432,12 +425,17 @@ function P.EditorDialog.Create(parent, options)
                 for i,id in ipairs(reasons) do approval.reasonIds[i]=id end
                 if noteShareable(note) then approval.note=note end
             end
-            local saved, issue=options.save(original,section,name,note,role,reasons,moving,saveEvidence,ownsSave)
-            if ownsSave and not ownsSave() then return end
-            if not saved then controls.formError:SetText(L(issue)); return end
+            local saved, issue, statusCheck=options.save(original,section,name,note,role,reasons,moving,saveEvidence,ownsSave)
+            -- A saved entry is looked up while it is still current, even if the form was closed or changed meanwhile.
+            -- A form changed or closed during the save shares nothing (approval is dropped), by design.
+            if saved and not ownsSave() then options.startLookup(saved,statusCheck,not controls.form:IsShown()); return end
+            if not saved then
+                if not ownsSave() then return end
+                controls.formError:SetText(L(issue)); return
+            end
             -- Who needs this click's hardware event: hiding the form (the Save button's parent) ends it, so start first.
-            local lookup=lookupClass and options.startLookup(saved) or nil
-            controls.form:Hide(); options.onSaved(saved,guildScope,approval,lookupClass,moving,lookup); return
+            local lookup,current=options.startLookup(saved,statusCheck)
+            controls.form:Hide(); options.onSaved(current or saved,guildScope,approval,moving,lookup); return
         end
     end
     controls.formSave=P.Button(controls.form,L("Save"),94,34,function()
@@ -458,14 +456,13 @@ function P.EditorDialog.Create(parent, options)
     P.RoundButton(controls.formSave,true); P.RoundButton(controls.formCancel); placeCancel()
 
     -- Role is the prefill of a new Friend; a Blacklist entry and an unknown token take none.
-    local function open(record, section, query, noResults, moving, directGuildScope, name, evidence, fromPlayerMenu, role)
+    local function open(record, section, query, noResults, moving, directGuildScope, name, evidence, role)
         if savingGuild then return end
         if directGuildScope and (controls.form:IsShown() or guildReadScope()~=directGuildScope or controls.form:IsShown()) then return end
         formRevision=formRevision+1
         draft.formRecord = record; draft.formSection=section; draft.formRoleValue=record and record.role or (not record and section=="friend" and P.roleNames[role] and role) or nil; draft.moving=moving
         draft.region=P.manual.region
         draft.addEvidence=evidence
-        draft.playerMenuName=fromPlayerMenu and name or nil
         local blacklist=section=="blacklist"
         draft.directGuildScope,draft.alsoPersonal=directGuildScope,false
         draft.canShareGuild=blacklist and not directGuildScope and (not record or moving)
@@ -526,9 +523,9 @@ function P.EditorDialog.Create(parent, options)
     function editor.Open(record,section,query,noResults,moving,directGuildScope)
         open(record,section,query,noResults,moving,directGuildScope)
     end
-    function editor.OpenForPlayer(section, name, evidence, fromPlayerMenu, role)
+    function editor.OpenForPlayer(section, name, evidence, role)
         if not Name.IsComplete(name) then return end
-        open(nil,section,nil,nil,nil,nil,name,evidence,fromPlayerMenu,role)
+        open(nil,section,nil,nil,nil,nil,name,evidence,role)
     end
     function editor.RefreshNameColor()
         if not paintingName and controls.form:IsVisible() then paintName() end

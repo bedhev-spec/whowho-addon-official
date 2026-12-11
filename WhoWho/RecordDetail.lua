@@ -76,9 +76,14 @@ local function renderRecord(record, resetScroll)
     S.editButton:SetShown(not guild and record~=nil)
     S.editButton.icon:SetVertexColor(unpack(S.editButton:IsEnabled() and C.body or C.disabled))
     local draft=record and record.identityState=="unresolved"
-    S.checkStatus:SetShown(not blacklist and record~=nil)
+    -- The same button asks a Blacklist row's class, and only while the row shows none.
+    local lookup=P.manual.whoLookup
+    local classCheck=blacklist and record~=nil and (guild and lookup.canCheckGuild(record) or not guild and lookup.canCheckBlacklist(record)) or false
+    S.checkStatus:SetShown(record~=nil and (not blacklist or classCheck))
+    -- The slot's name follows what it does for this row (it is an icon; the label is its accessible name).
+    S.checkStatus.label:SetText(L(classCheck and "Check class" or "Check status"))
     do
-        P.SetEnabled(S.checkStatus,P.manual.store~=nil and record~=nil and record.membership=="friend" and not draft)
+        P.SetEnabled(S.checkStatus,classCheck or P.manual.store~=nil and record~=nil and record.membership=="friend" and not draft)
         P.SetGlyph(S.checkStatus.icon,"refreshAll",S.checkStatus:IsEnabled() and C.body or C.disabled)
     end
     if S.moveButton then
@@ -124,7 +129,7 @@ local function renderRecord(record, resetScroll)
     else
         local class=roster.DisplayClass(record,blacklist and not guild)
         d.name:SetText(guild and displayText(record.fullName) or record.fullName)
-        -- Guild colors rely only on the shared class, while personal rows keep the established white fallback.
+        -- Blacklist names take the class the row shows (EncounterLedger.guildRowClass order); Friends keep the white fallback.
         colorName(d.name,not guild and record or nil,true,blacklist and class or nil)
         -- Personal entries add the faction after the class; the guild list shares no faction.
         local meta=rows.ClassName(class)
@@ -410,7 +415,8 @@ function R.Create(w,ctx)
             if S.selected.membership=="friend" then S.editor.Open(S.selected,"blacklist",fieldText(S.searchBox),false,true); return end
             local moved, issue=P.manual.move(S.selected)
             if not moved then showFooter(issue,true); return end
-            S.SelectAfterMove(moved)
+            local _,fresh=S.StartSavedLookup(moved)
+            S.SelectAfterMove(fresh)
         end)
         P.SetEnabled(S.addButton,P.manual.store~=nil)
     end
@@ -428,7 +434,8 @@ function R.Create(w,ctx)
     do
         S.checkStatus=P.BorderedIconButton(details,L("Check status"),24,"refreshAll",16,function()
             local record=S.selected
-            if not record or record.membership~="friend" or rosterPointerBlocked() then return end
+            if not record or rosterPointerBlocked() then return end
+            if record.membership~="friend" then S.CheckClass(record); return end
             local message=P.manual.checkFriend(record)
             S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText()
             local shown=S.selected
@@ -437,8 +444,14 @@ function R.Create(w,ctx)
             whoFooter=P.manual.whoLookup.running(record.id) and {id=record.id,text=footer} or nil
         end)
         S.checkStatus:HookScript("OnEnter",function(self)
-            if S.selected and S.selected.localChecksOnly then
+            local selected=S.selected
+            local friend=selected and selected.membership=="friend"
+            -- Friend and Personal Blacklist rows of the other faction read the same: Who refuses them.
+            local localOnly=selected and (friend and selected.localChecksOnly or not friend and P.manual.whoLookup.otherFaction(selected))
+            if localOnly then
                 P.ShowTooltip(self,L("Who can't look up this player from your faction. Target them to check what's visible."))
+            elseif selected and not friend then
+                P.ShowTooltip(self,L("Check class"))
             else
                 P.ShowTooltip(self,L("Checks local sources, then tries Who for this saved Friend."))
             end

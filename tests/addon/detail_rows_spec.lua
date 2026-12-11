@@ -220,7 +220,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
         -- Blacklist keeps its own layout; Friend-only pieces stay hidden.
         assert(A.save(nil,"blacklist","Villain Kin","",nil,{"other"}))
         S.Refresh(); S.nav.blacklist:Click(); S.Select(S.filtered[1])
-        check(not S.checkStatus:IsShown() and not d.noteCount:IsShown() and not d.rule1:IsShown(),locale.." Blacklist hides Check status, the count and the toolbar rule")
+        -- The slot offers Check class on a classless entry (not Check status); the count and the toolbar rule stay hidden.
+        check(S.checkStatus:IsShown() and not d.noteCount:IsShown() and not d.rule1:IsShown(),locale.." Blacklist offers Check class and hides the count and the toolbar rule")
         -- Like the prototype, a Blacklist entry without a note shows the dashed box with Add note.
         check(S.addNote:IsShown() and d.emptyNote:IsShown() and not d.noteView:IsShown() and select(2,dotsIn(d.boxDashes,0,pane))<math.huge,locale.." Blacklist without a note shows the dashed Add note box")
         check(select(2,dotsIn(d.leaders,0,pane))==math.huge,locale.." Blacklist draws no row rule without a sighting")

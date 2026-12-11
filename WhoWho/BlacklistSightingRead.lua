@@ -3,6 +3,7 @@ local P=WhowhoPreview
 local A=P.manual
 local G=P.GuildBlacklist
 local ledger=A.encounterLedger
+local S=P.SavedStanding
 local read, readable=A.nativeRead.read, A.nativeRead.readable
 
 local function allowsLiveBanner()
@@ -17,29 +18,37 @@ end
 -- The banner shows this many reasons, then "+N"; the full text stays in `reasons` for change checks.
 local shownReasons=2
 
-local function guildMatch(store,region,name,guid,lookup)
-    if not lookup then return end
-    local personal,issue=store.find(region,name,guid)
-    if issue=="conflict" or personal and personal.membership=="blacklist" then return end
-    return lookup(name)
+local function guildAnswer(standing)
+    if S.alert(standing)=="guild" then
+        local guild=standing.guild
+        return guild.id,guild.reasons,guild.ids,guild.class
+    end
 end
 
+local function guildMatch(store,region,name,guid,lookup)
+    if not lookup then return end
+    return guildAnswer(S.of(store,region,name,guid,lookup))
+end
+
+-- A saved Blacklist entry alerts as itself (a GUID match under another name too: sighting.renamed, which owns no
+-- store write); one that does not fit this GUID still owns its name, so no Guild row. Else a Guild row alerts, a Friend's included.
 local function savedSighting(store,region,name,guid,guildLookup)
-    local record=ledger.findBlacklist(store,region,name,guid)
+    local record,standing=ledger.findBlacklist(store,region,name,guid,nil,guildLookup)
     if record then
         local reasons=A.reasonText(record.reasonIds," · ")
         local seen=type(record.lastKnown)=="table" and type(record.lastKnown.class)=="table" and record.lastKnown.class.value
-        local class=seen
-        -- A class found by Who reaches only the roster item (blacklistWhoClass); a saved Who note stands until a guid-verified class replaces it.
+        local class,hint=seen,nil
+        -- A stored class (cache, shared, Who; roster item blacklistWhoClass) is only a hint, shown after the live read, which is newer.
         if not class then
             for _,item in ipairs(A.records) do
-                if item.id==record.id then class=item.blacklistSavedClass or item.blacklistWhoClass break end
+                if item.id==record.id then class,hint=item.blacklistSavedClass,item.blacklistWhoClass break end
             end
         end
         return {id=record.id,name=name,guid=guid,reasons=reasons,shown=A.reasonText(record.reasonIds," · ",shownReasons),
-            class=type(class)=="string" and class or nil},record.lastKnown
+            renamed=not A.sameName(record.fullName,name) or nil,class=type(class)=="string" and class or nil,
+            hint=type(hint)=="string" and hint or nil},record.lastKnown
     end
-    local id,reasons,ids,class=guildMatch(store,region,name,guid,guildLookup)
+    local id,reasons,ids,class=guildAnswer(standing)
     if not id then return false end
     local source,shown=P.L("Guild Blacklist"),P.L("Guild Blacklist")
     if reasons~="" then
@@ -47,7 +56,7 @@ local function savedSighting(store,region,name,guid,guildLookup)
         local capped=A.reasonText(ids," · ",shownReasons)
         shown=capped~="" and shown.." · "..capped or source
     end
-    return {id=id,name=name,guid=guid,reasons=source,shown=shown,guild=true,class=type(class)=="string" and class or nil}
+    return {id=id,name=name,guid=guid,reasons=source,shown=shown,guild=true,class=ledger.guildRowClass(region,name,class,guid)}
 end
 
 local function same(a,b)
@@ -73,12 +82,15 @@ local function readSighting(token, source, store, region, sampled, metadata, own
     end
     local repeated=same(sighting,sampled)
     if repeated and (not sampled.incomplete or not (retry or metadata.requested[token])) then return sighting end
+    -- A GUID match under another name is settled as read: the store refuses writes for it, so nothing is captured or retried.
+    if sighting.renamed then return sighting,nil,sighting end
     local ownedFields=repeated and known and known.guid==guid and known or nil
     if ownedFields and ownedFields.class and ownedFields.faction then return sighting,nil,sighting end
     local evidence,changed,waitingForClock=A.captureBlacklistMetadata(token,store,region,name,guid,source,owns,ownedFields)
     if not changed then
         -- A guild match has no saved entry to settle it: it is complete once both fields are read.
-        -- A first sighting has no stored class yet: the validated unit read just taken colours this banner.
+        -- The live read only fills an empty class. A Guild row starts on the row order (shared class) until the scan caches
+        -- a GUID-proven read; a Personal entry has no class here, so the live read comes before its hint.
         if not sighting.class and evidence and evidence.class then sighting.class=evidence.class end
         sighting.incomplete=not (sighting.guild and evidence and evidence.class and evidence.faction) or nil
         sighting.retry=sighting.incomplete and not repeated and metadata.retried~="cancelled" and (evidence~=nil or waitingForClock)

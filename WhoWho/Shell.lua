@@ -47,10 +47,12 @@ function S.RefreshGuildPeers(token)
     -- The native clock read can re-enter and repaint the page; that paint is newer.
     if revision==paintRevision then paintPeers(peers) end
 end
-function S.RefreshGuildBlacklist()
+-- classOnly: only a row's class moved, so the page repaints only if the painted classes differ (RefreshGuildClasses).
+function S.RefreshGuildBlacklist(classOnly)
     P.RosterDelete.CloseStaleGuild()
     if S.editor then S.editor.RefreshGuildShare() end
-    if guildPage() and S.window and S.window:IsVisible() then S.Refresh() end
+    if classOnly then S.RefreshGuildClasses()
+    elseif guildPage() and S.window and S.window:IsVisible() then S.Refresh() end
     if S.settings and S.settings.RefreshGuildAvailability then S.settings:RefreshGuildAvailability() end
     if S.settings and S.window and S.section=="settings" then S.settings:RefreshSummary() end
 end
@@ -63,6 +65,37 @@ local function requestGuildSync()
 end
 function S.RefreshBlacklistMetadata()
     if S.window and S.window:IsVisible() and S.section=="blacklist" then S.Refresh() end
+end
+-- Ids and classes of the Guild rows last painted: bookChanged fires on every roster refresh, so repaint only on a difference.
+local paintedGuild
+local sep=string.char(31)
+local function guildSignature(records)
+    local parts={}
+    for i,record in ipairs(records) do parts[i]=record.id..sep..(record.class or "") end
+    return table.concat(parts,sep)
+end
+-- A Personal or Friend record changed: a Guild row's class may come from it. Hidden, S.Open repaints the page.
+-- holdersOnly (a sighting tick): skip unless some name's derived GUID moved since the last such check.
+local seenHolders
+function S.RefreshGuildClasses(holdersOnly)
+    if not (guildPage() and S.window and S.window:IsVisible()) then return end
+    local changes
+    if holdersOnly then
+        changes=P.manual.encounterLedger.holderChanges()
+        if changes==seenHolders then return end
+    end
+    local revision=paintRevision
+    local records=P.GuildBlacklistActions.records()
+    if revision~=paintRevision or not guildPage() or not S.window:IsVisible() then return end
+    if guildSignature(records)~=paintedGuild then S.Refresh() end
+    -- Marked only once the check and any repaint finished: a throw above retries on the next signal.
+    if holdersOnly then seenHolders=changes end
+end
+-- The Encounters list recolours its rows when a class cache or shared class changed (it only recolours: no rebuild).
+function S.RefreshEncounterClasses()
+    if S.section=="encounters" and S.encountersView=="blacklist" and S.encounters and S.encounters:IsVisible() then
+        S.encounters:Refresh()
+    end
 end
 function S.Select(record)
     P.ClearTooltip()
@@ -163,6 +196,8 @@ function S.Refresh(resetSelectionScroll)
     local records,scope,status,peers,writeToken=S.records
     if guild then records,scope,status,peers,writeToken=P.GuildBlacklistActions.records() end
     if revision~=paintRevision then return end
+    -- Cleared until this paint finishes (below): a throw midway leaves the page unmarked, so the next class signal repaints it.
+    paintedGuild=nil
     if guild and not scope and S.searchBox:HasFocus() then
         S.searchBox:ClearFocus()
         if revision~=paintRevision then return end
@@ -288,6 +323,8 @@ function S.Refresh(resetSelectionScroll)
     paintNav()
     if S.editor then S.editor.RefreshNameColor() end
     if S.section=="settings" then S.settings:RefreshSummary() end
+    -- A nested paint (a stale paint finishing after a newer one) leaves the newer one's mark.
+    if guild and revision==paintRevision then paintedGuild=guildSignature(records) end
 end
 local defaultFooter -- the footer line when no notice replaces it
 -- The Encounters page shows one of its three panes under one switch; a hidden pane keeps its state.
@@ -404,32 +441,111 @@ local function copyRosterRow(row) P.RosterActions.Copy(row,rosterPointerBlocked)
 local function favoriteRosterRow(row,_,_,press) P.RosterActions.Favorite(row,press,rosterPointerBlocked,showFooter) end
 local function inviteOrMuteRosterRow(row,button,key,press) P.RosterActions.InviteOrMute(row,button,key,press,rosterPointerBlocked,showFooter) end
 local function deleteRosterRow(row,_,_,press) P.RosterDelete.Row(row,press,rosterPointerBlocked,requestGuildSync) end
--- Starts the saved entry's class lookup inside the Save click (the Who needs its hardware event). Until the saved
--- row is selected, notices are held in lookup.early; showSavedBlacklistLookup then shows them.
-local function startSavedBlacklistLookup(record)
-    if not P.manual.whoLookup.canCheckBlacklist(record) then return end
+-- The saved entry's current roster row: same id and name, current region. Nil once it was deleted, renamed or replaced.
+local function currentRow(saved)
+    local A=P.manual
+    for _,row in ipairs(A.records) do
+        if saved and row.id==saved.id and row.fullName==saved.fullName and A.region==saved.region then return row end
+    end
+end
+-- Starts a Personal or Guild class check for record with request(record,notify,localOnly) and returns its lookup:
+-- the footer notices (held in lookup.early until lookup.live) and the first message. Guild rows have no updatedAt.
+local progress={["Class found locally."]=true,["Class found through Who."]=true,["Checking Who…"]=true,
+    ["Who check already running."]=true,["Who result has no class."]=true,["No exact Who result."]=true}
+-- The lookup waiting on Who, by record id: a second click's "already running" goes through it, so it keeps the footer.
+local waiting={}
+local function runClassLookup(record,request,localOnly,saving)
     local lookup,previousText={}
-    local progress={["Class found locally."]=true,["Class found through Who."]=true,["Checking Who…"]=true,
-        ["Who check already running."]=true,["Who result has no class."]=true}
+    local guild=record.membership=="guildBlacklist"
     function lookup.notify(subject,message)
         if not lookup.live then lookup.early=message; return end
-        if S.window:IsVisible() and S.section=="blacklist" and S.selected and roster.SameIdentity(S.selected,subject)
-            and S.selected.updatedAt==subject.updatedAt and (not previousText or S.footer:GetText()==previousText) then
+        local first=waiting[record.id]
+        local running=message=="Who check already running." and first and first~=lookup and first
+        if running and first.ownsFooter() then return first.notify(subject,message) end
+        if waiting[record.id]==lookup and message~="Checking Who…" then waiting[record.id]=nil end
+        local shown=S.selected
+        local same=shown and (guild and shown.id==subject.id
+            or not guild and roster.SameIdentity(shown,subject) and shown.updatedAt==subject.updatedAt)
+        -- Later notices also reach a footer whose selection a repaint cleared (a removed row, a guild change).
+        local mine=previousText and S.footer:GetText()==previousText and (same or not shown) or not previousText and same
+        local onPage=S.window:IsVisible() and S.section==(guild and "guildBlacklist" or "blacklist")
+        if onPage and mine then
             previousText=showFooter(message,not progress[message])
+        elseif previousText and S.footer:GetText()==previousText then
+            -- Not shown here (hidden, another page or row): never keep this check's "Checking Who…".
+            S.ResetFooter(); previousText=nil
         end
+        -- The footer is now this notice, not the running check's: that check takes it over to end visibly.
+        if running and previousText then running.adopt(previousText) end
     end
+    -- True while the footer still shows this check's own text.
+    function lookup.ownsFooter() return previousText~=nil and S.footer:GetText()==previousText end
+    function lookup.adopt(text) previousText=text end
     lookup.record=record
-    lookup.message=P.manual.whoLookup.requestBlacklist(record,lookup.notify)
+    local ok,message=pcall(request,record,lookup.notify,localOnly,saving)
+    if ok then
+        lookup.message=message
+        if message=="Checking Who…" then waiting[record.id]=lookup end
+    else P.Signals.report(message); lookup.message="Who check unavailable." end
     return lookup
+end
+-- After a save, finds the class of a Friend or Blacklist entry that has none: local reads first, then Who. It decides
+-- from the entry itself and runs inside the Save click, because Who needs that click. It only acts on the entry that
+-- was saved (see currentRow), whether or not the form is still open.
+-- Returns the Blacklist lookup (its footer notices wait in lookup.early until the row is selected); nil when there is
+-- nothing to do (a Friend, whatever happened, or no current entry); false for a Blacklist entry that cannot be looked
+-- up: it already has a confirmed class, or its name is incomplete or unsupported.
+-- localOnly: the click is gone because the form closed, so Who is skipped. button: the Check class click, not a save.
+local function lookupStep(saved,statusCheck,localOnly,button)
+    local A=P.manual
+    local record=currentRow(saved)
+    if not record or record.identityState~="resolved" then return end
+    if record.membership=="friend" then
+        -- No class: local reads, then Who. A class already kept: the add's old local-only status check, never Who.
+        local run
+        if A.whoLookup.canCheckFriend(record) or statusCheck=="friend" then run=A.checkFriend
+        elseif statusCheck=="menu" then run=A.targetCheck.check end
+        if run then
+            local ok,err=pcall(run,record,true,true,localOnly)
+            if not ok then P.Signals.report(err) end
+        end
+        return
+    end
+    if record.membership~="blacklist" then return end
+    if not A.whoLookup.canReadBlacklist(record) then return false end
+    local lookup=runClassLookup(record,A.whoLookup.requestBlacklist,localOnly,not button)
+    -- false: a name-only class already showed and the read added none, so there is nothing to say.
+    if lookup.message~=false then return lookup end
+    return false
+end
+-- Returns the lookup (see above) and the refreshed row, which the caller shows instead of the pre-check object.
+local function startSavedLookup(saved,statusCheck,localOnly,button)
+    local lookup=lookupStep(saved,statusCheck,localOnly,button)
+    return lookup,currentRow(saved) or saved
 end
 local function showSavedBlacklistLookup(lookup)
     lookup.live=true
-    S.RefreshBlacklistMetadata()
+    if guildPage() then S.RefreshGuildBlacklist() else S.RefreshBlacklistMetadata() end
     lookup.notify(lookup.record,lookup.early or lookup.message or "Who check unavailable.")
+end
+S.StartSavedLookup=startSavedLookup
+-- The Check class button: the lookup starts in this click, before anything is hidden or repainted (Who needs it).
+function S.CheckClass(record)
+    local lookup
+    if record.membership=="guildBlacklist" then
+        lookup=runClassLookup(record,P.manual.whoLookup.requestGuild)
+        -- A local read wrote the cache with no signal: Personal entries of that player take the class on the next rebuild.
+        if P.manual.store then P.manual.refresh(nil,true) end
+    else lookup=startSavedLookup(record,nil,nil,true) end
+    if lookup then showSavedBlacklistLookup(lookup); return end
+    -- The pane went stale (the entry has a class by now, or changed): say so and show the current state.
+    S.Refresh(); showFooter("The Blacklist entry or local match changed. Try again.",true)
 end
 local function saveGuildBlacklist(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave)
     local function ownsView() return guildPage() and S.editor.IsShown() and S.list:IsVisible() end
-    local ok,issue=P.GuildBlacklistActions.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsView)
+    -- The lookup runs before the add so a class it reads locally in this click reaches the guild; its Who half answers later.
+    local function lookupFirst(personal) startSavedLookup(personal,nil,not S.editor.IsShown()) end
+    local ok,issue=P.GuildBlacklistActions.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsView,lookupFirst)
     if ok then S.RefreshGuildBlacklist(); return true end
     return nil,issue
 end
@@ -655,15 +771,18 @@ function S.Create()
             P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show()
         end,
         onHide=function() if not S.copyDialog:IsShown() then S.scrim:Hide() end end,
-        startLookup=startSavedBlacklistLookup,
-        onSaved=function(record,guildScope,approval,lookupClass,moving,lookup)
+        startLookup=startSavedLookup,
+        onSaved=function(record,guildScope,approval,moving,lookup)
             local result=guildScope and P.GuildBlacklistActions.share(record,guildScope,approval)
             if moving then S.SelectAfterMove(record)
             else
                 if S.section~=record.membership then S.SetSection(record.membership) end
                 S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(record)
             end
-            if lookupClass then S.ResetFooter(); if lookup then showSavedBlacklistLookup(lookup) end end
+            -- A move keeps its "Moved to ..." footer; its lookup still runs and saves what it finds.
+            if not moving and (lookup~=nil or record.membership=="blacklist") then
+                S.ResetFooter(); if lookup then showSavedBlacklistLookup(lookup) end
+            end
             if result and result~="shared" and result~="unchanged" then
                 guildShareNotice=showFooter(P.GuildBlacklistActions.personalSaveMessage(result),true)
             end
@@ -697,7 +816,7 @@ function S.OpenPlayerAdd(section, name, evidence, owns, role)
     if (owns and not owns()) or S.scrim:IsShown() then return end
     S.SetSection(section)
     if owns and (not owns() or S.section~=section or S.scrim:IsShown()) then return end
-    S.editor.OpenForPlayer(section,name,evidence,true,role)
+    S.editor.OpenForPlayer(section,name,evidence,role)
 end
 function S.Toggle() S.Create(); if S.window:IsShown() then S.window:Hide() else S.Open() end end
 function S.Copy(record)

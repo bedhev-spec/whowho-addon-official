@@ -4,7 +4,8 @@ local A=P.manual
 local G=P.GuildBlacklist
 local reader=A.unitReader
 local R=P.BlacklistSightingRead
-local allowsLiveBanner,guildMatch,platesWanted=R.allowsLiveBanner,R.guildMatch,R.platesWanted
+local allowsLiveBanner,platesWanted=R.allowsLiveBanner,R.platesWanted
+local S=P.SavedStanding
 local plateLimit=256
 local retryWaits={3,6,12,24,48,84}
 
@@ -14,9 +15,11 @@ local function new(ctx)
     local self={count=0,enabled=false,revision=0}
     local function plateRecord(store,region,plate,guildLookup)
         if not store or region~=plate.region then return end
-        local record=store.find(region,plate.name,plate.guid)
-        if record and record.identityState=="resolved" and record.membership=="blacklist" then return record.id end
-        return guildMatch(store,region,plate.name,plate.guid,guildLookup)
+        -- The banner's alert policy: a saved Blacklist entry the ledger accepts for this GUID (a GUID match under another
+        -- name too), else a Guild row. An entry it refuses is not tracked: the read would never alert for it.
+        local record,standing=A.encounterLedger.findBlacklist(store,region,plate.name,plate.guid,nil,guildLookup)
+        if record then return record.id end
+        if S.alert(standing)=="guild" then return standing.guild.id end
     end
     local function forgetPlate(token)
         retry.plates[token],retry.skipped[token]=nil,nil

@@ -251,15 +251,16 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
     local function renderMetadata()
         colorPass=colorPass+1
         local pass,store,region=colorPass,A.store,A.region
+        local shared=E.sharedClassFinder(region)
         for _,slot in ipairs(rows) do
             local entry=slot.entry
             if entry and slot:IsVisible() then
-                local known=E.knownFor(entry.row)
+                local known=E.knownFor(entry.row,shared)
                 local class=M.classOf(known)
                 local r,g,b,a=P.NameColor(nil,true,class)
                 if colorPass~=pass or slot.entry~=entry or not slot:IsVisible() then return end
                 local checkedKnown
-                if known and A.store==store and A.region==region then checkedKnown=E.knownFor(entry.row) end
+                if known and A.store==store and A.region==region then checkedKnown=E.knownFor(entry.row,shared) end
                 if colorPass~=pass or slot.entry~=entry or not slot:IsVisible() then return end
                 if A.store~=store or A.region~=region then
                     -- No newer pass has painted this scope yet.

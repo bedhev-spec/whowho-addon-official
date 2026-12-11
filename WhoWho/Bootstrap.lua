@@ -83,12 +83,41 @@ P.Signals.on("nameplateSettingChanged",function(enabled)
     if hook then hook(enabled) end
 end,false)
 P.Signals.on("friendsChanged",function() P.Shell.RefreshFriends() end)
+-- A Personal entry with no saved class takes a cached or shared class (guildRowClass) when the roster is built. Rebuild it
+-- (no bookChanged) only while such an entry exists, and repaint the Personal page only when a resolved class changed.
+local function classlessBlacklist()
+    local seen={}
+    for _,item in ipairs(P.manual.records) do
+        if item.membership=="blacklist" and not item.blacklistSavedClass then seen[#seen+1]=item.id..":"..(item.blacklistWhoClass or "") end
+    end
+    return #seen>0 and table.concat(seen,"|") or nil
+end
+local function rebuildSharedClasses()
+    local before=P.manual.store and classlessBlacklist()
+    if not before then return end
+    P.manual.refresh(nil,true)
+    if classlessBlacklist()~=before then P.Shell.RefreshBlacklistMetadata() end
+end
+local function repaintEncounterClasses() P.Shell.RefreshEncounterClasses() end
+P.Signals.on("guildChanged",rebuildSharedClasses)
+P.Signals.on("guildClassChanged",rebuildSharedClasses)
+P.Signals.on("guildChanged",repaintEncounterClasses)
+P.Signals.on("guildClassChanged",repaintEncounterClasses)
+-- A Friend or Personal record, or a sighting that moves the name's GUID, can give a Guild row its class (EncounterLedger.guildRowClass).
+local function repaintGuildClasses() P.Shell.RefreshGuildClasses() end
+P.Signals.on("friendsChanged",repaintGuildClasses)
+P.Signals.on("blacklistMetadataChanged",repaintGuildClasses)
+P.Signals.on("bookChanged",repaintGuildClasses)
+-- A scan tick moves the ledger often; it matters here only when a name's derived GUID changed.
+P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshGuildClasses(true) end)
 -- Group points change what a Friend row shows.
 P.Signals.on("groupsChanged",function() P.Shell.RefreshFriends() end)
--- The Group pane repaints while shown: a new group, or a saved player whose chip changes.
+-- The Group pane repaints while shown: a new group, or a saved or Guild-listed player whose chip changes.
 local function groupsSkipped() P.Shell.RefreshGroupsSkipped() end
 P.Signals.on("groupsChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
 P.Signals.on("bookChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
+P.Signals.on("guildChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
+P.Signals.on("guildClassChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
 P.Signals.on("blacklistMetadataChanged",function() P.Shell.RefreshBlacklistMetadata() end)
 P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshBlacklistLastSeen() end)
 -- WhoSettled exists only once the detail pane is built; a failing one is reported by the signal.
@@ -107,6 +136,12 @@ P.Signals.on("guildChanged",function()
 end,function()
     local hook=P.BlacklistBanner.sightingsGuildSkipped
     if hook then hook() end
+end)
+-- A class cached for a guild-listed player recolours its Guild row; no rescan, unlike guildChanged. The page repaints
+-- only if a painted class differs: another signal of the same scan may have painted it already.
+P.Signals.on("guildClassChanged",function()
+    local refresh=P.Shell.RefreshGuildBlacklist
+    if refresh then refresh(true) end
 end)
 P.Signals.on("guildPeersChanged",function(token)
     local refresh=P.Shell.RefreshGuildPeers
@@ -154,7 +189,7 @@ function P.Init()
         P.manual.achievementSound.setVolume(old.achievementSoundVolume==nil and alertSound.volume() or old.achievementSoundVolume)
         P.manual.achievementSound.setEnabled(old.achievementSoundEnabled==nil and alertSound.enabled() or old.achievementSoundEnabled==true)
         P.manual.batchRefresh.restore(old.refreshReadyAt)
-        P.manual.init()
+        P.manual.init(true)
         P.manual.encounterLedger.init(WhowhoEncounterDB)
     end
     WhowhoPreviewDB=P.db
@@ -163,6 +198,9 @@ function P.Init()
     -- Only the slider's absolute range: the viewport clamp is applied on display, never saved.
     -- A failed clamp keeps a finite saved scale as it was.
     step(function() P.db.scale=P.ClampScale(P.db.scale,true) end)
+    -- The roster is built once here, after the ledger's class cache has loaded (no signal). A step, so a throw
+    -- cannot fail the boot once the ledger save is non-empty (a retry would count a fresh install as a veteran).
+    step(function() if P.manual.store then P.manual.refresh(nil,true) end end)
     step(function() P.BlacklistBanner.installSightings() end)
     step(function() P.manual.playerEvidence.install() end)
     step(function() P.manual.playerMenu.install() end)

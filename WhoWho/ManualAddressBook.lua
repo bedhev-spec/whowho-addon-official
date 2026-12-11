@@ -46,7 +46,7 @@ local function refresh(at, metadataOnly)
     local rebuilt = {}
     local counts = {friend=0, blacklist=0}
     local rosterContext = {}
-    local expiry, playerFaction, factionRead
+    local expiry, playerFaction, factionRead, sharedClass
     if not at and ((A.targetCheck and A.targetCheck.hasSightings()) or (A.whoLookup and A.whoLookup.hasReports())) then at=now() end
     if revision ~= refreshRevision then return end
     local complete = store.eachActive(A.region, function(record)
@@ -98,6 +98,16 @@ local function refresh(at, metadataOnly)
             local due = A.whoLookup.apply(item, at)
             if due and (not expiry or due < expiry) then expiry = due end
         end
+        -- A Blacklist entry with no saved class shows one class (guildRowClass order, own Who answers above the shared class); never saved.
+        if item.membership == "blacklist" and not item.blacklistSavedClass and A.encounterLedger then
+            sharedClass = sharedClass or A.encounterLedger.sharedClassFinder(A.region)
+            local lastGuid = record.lastKnown and record.lastKnown.guid
+            -- Only a session report is passed as the player's own answer: the saved note ranks after the Who cache.
+            local noted = record.whoSeen and record.whoSeen.class
+            local report = item.blacklistWhoClass ~= noted and item.blacklistWhoClass or ""
+            item.blacklistWhoClass = A.encounterLedger.guildRowClass(item.region, item.fullName, sharedClass(item.fullName),
+                record.guid or lastGuid, record, report) or item.blacklistWhoClass
+        end
         -- A roster API can dispatch an event and rebuild the view before returning.
         if revision ~= refreshRevision then return false end
         rebuilt[#rebuilt + 1] = item
@@ -120,7 +130,8 @@ function A.refreshSightingAge()
     refresh(at)
     return true
 end
-function A.init()
+-- deferBuild: open the store only; the caller builds the first roster (Bootstrap, after the ledger's class cache loads).
+function A.init(deferBuild)
     if A.initialized then return end
     A.initialized = true
     A.region = currentRegion()
@@ -128,7 +139,7 @@ function A.init()
     local store, issue = namespace.AddressBook.open(WhowhoAddressBookDB)
     if not store then A.error = P.L("Address book cannot be opened; saved data preserved (%s).",issue); return end
     A.store = store
-    refresh()
+    if not deferBuild then refresh() end
 end
 local function prepare(record)
     local store, region = A.store, A.region
@@ -270,8 +281,8 @@ function A.guildAbsent(record, guid, club, at, validate, commitSession)
         return candidate.guildAbsent(record.id, record.region, record.fullName, guid, club, at)
     end, commitSession)
 end
--- onSave: a typed save that finds the player nearby needs no Who.
-function A.checkFriend(record, supplement, onSave)
+-- onSave: a typed save that finds the player nearby needs no Who. localOnly: never ask Who (its click is gone).
+function A.checkFriend(record, supplement, onSave, localOnly)
     if A.whoLookup.running(record.id) then return "Who check already running." end
     local previous = A.targetCheck.attempts[record.id]
     local message, remoteEligible = A.targetCheck.check(record)
@@ -301,7 +312,7 @@ function A.checkFriend(record, supplement, onSave)
         if A.targetCheck.attempts[record.id] ~= attempt then return message end
         if found and onSave then return foundLocally() end
     end
-    if not remoteEligible then return message end
+    if localOnly or not remoteEligible then return message end
     local whoMessage, warning = A.whoLookup.request(record)
     if whoMessage and attempt and A.targetCheck.attempts[record.id] == attempt
         and (attempt.message ~= whoMessage or attempt.warning ~= (warning == true)) then
@@ -621,12 +632,14 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     end
     local saved,commitIssue=commit(candidate,record,transition,beforePublish)
     if not saved then return nil,commitIssue end
+    -- Which status check a Friend add gets after its Save click. Nothing runs here. "friend": local then Who.
+    -- "menu": local only when the add has a class; a classless one runs local then Who (Shell lookupStep).
+    local statusCheck
     if not partial and (not old or draft) and section == "friend" and not moving and A.targetCheck
         and (not quickAdd or picked and evidence.source == "Player menu") then
-        pcall(quickAdd and A.targetCheck.check or A.checkFriend, saved, true, true)
-        for _, item in ipairs(A.records) do if item.id == saved.id then return item end end
+        statusCheck = quickAdd and "menu" or "friend"
     end
-    return saved
+    return saved, nil, statusCheck
 end
 -- With a limit, labels past it collapse into a language-neutral "+N".
 function A.reasonText(ids, separator, limit)

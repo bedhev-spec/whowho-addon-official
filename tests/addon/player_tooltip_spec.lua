@@ -114,17 +114,21 @@ assert(store.edit(blacklisted.id, {reasonIds={"ninja_looting", "griefing", "othe
 expect("Blacklisted · Ninja looting", p.colors.deleteGlyph, "Griefing · +1")
 expectReasonCases(function(ids) assert(store.edit(blacklisted.id, {reasonIds=ids}, 100)) end)
 assert(store.edit(blacklisted.id, {reasonIds={"ninja_looting", "griefing", "other"}}, 100))
-local find = store.find
-store.find = function(...)
-    local record = find(...)
+local find, findByGuid = store.find, store.findByGuid
+local function bare(record, issue)
     if record then record.reasonIds = nil end
-    return record
+    return record, issue
 end
+store.find = function(...) return bare(find(...)) end
+store.findByGuid = function(...) return bare(findByGuid(...)) end -- the GUID is looked up first
 expect("Blacklisted", p.colors.deleteGlyph) -- older entries may lack reasons
 language("frFR"); expect("Sur liste noire", p.colors.deleteGlyph); language("enUS")
-store.find = find
+store.find, store.findByGuid = find, findByGuid
 name, guid = "Unknown Person", "g2"
-assert(not show({guid=guid})) -- saved GUID alone cannot resolve a different name
+-- Rule change: the GUID decides first, as in the Group pane, so the saved player is labelled under any name.
+expect("Blacklisted · Ninja looting", p.colors.deleteGlyph, "Griefing · +1")
+name, guid = "Unknown", "g2"
+assert(not show({guid=guid}), "a one-part name never resolves, even with a saved GUID")
 name, guid = "Alden Vale", "different"
 assert(not show({guid=guid})) -- same name with conflicting GUID
 name, guid = "Name Only", "first"
@@ -486,6 +490,23 @@ callback(tooltip, {guid="appended"})
 assert(not owned:IsShown(), "the rim must clear when its saved record is deleted")
 local rimmed = add(name, "blacklist", true, guid)
 expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
+do -- owner refresh: a record that no longer fits the shown player clears the rim
+    assert(store.delete(rimmed.id, 3, name, guid))
+    local clash = add(name, "blacklist", true, "other-guid")
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "the rim must clear when the name now belongs to another GUID")
+    assert(not show({guid=guid}), "and that conflict shows nothing")
+    assert(store.delete(clash.id, 3, name, "other-guid"))
+    rimmed = add(name, "blacklist", true, guid)
+    expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
+    assert(store.delete(rimmed.id, 3, name, guid))
+    local renamed = add("Renamed Holder", "blacklist", true, guid)
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "the rim must clear when another record holds the GUID")
+    assert(store.delete(renamed.id, 3, "Renamed Holder", guid))
+    rimmed = add(name, "blacklist", true, guid)
+    expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
+end
 assert(store.edit(rimmed.id, {reasonIds={"griefing", "ninja_looting", "spam"}}, 100))
 expect("Blacklisted · Griefing", p.colors.deleteGlyph, "Ninja looting · +1"); expectRim(255,149,138)
 assert(store.edit(rimmed.id, {reasonIds={"griefing"}}, 100))

@@ -725,6 +725,25 @@ do
     c.s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
 end
 
+-- The guildClassChanged handler backs off on its own too: its skipped refresh is repainted on the next minute check.
+do
+    local c=seeded(1280)
+    local real,broken=c.pane.Refresh,true
+    local reports=0
+    c.s.errorHandler=function() reports=reports+1 end
+    c.pane.Refresh=function(self,...) if broken then error("boom",0) end return real(self,...) end
+    c.p.Signals.emit("guildClassChanged")
+    c.p.Signals.emit("guildClassChanged")
+    c.p.Signals.emit("guildClassChanged")
+    check(reports==2,"two guildClassChanged throws are reported; the third emit is skipped by back-off")
+    broken=false
+    c.group{kind="party",place="Duskwood",ago=30,members={W.member("Brakk Ironjaw",2,"WARRIOR")}}
+    check(#c.slots()==5,"the new group is not shown yet")
+    c.s:fire(c.pane,"OnUpdate",1)
+    check(#c.slots()==7,"the next tick repaints the refresh skipped for guildClassChanged")
+    c.s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
+end
+
 -- A throwing Group pane layout is reported once and the Achievements pane is still arranged.
 do
     local c=seeded(1280)

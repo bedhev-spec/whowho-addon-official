@@ -415,7 +415,9 @@ assert(#sends==before+1 and sends[#sends].name==q("Pasted Character") and S.sele
 assert(blocked==0, "the typed Blacklist add sends its Who inside the Save click, before the form hides")
 -- Progress is not an issue, so it stays muted.
 assert(S.footer:GetText()=="Checking Who…" and S.footer.textColor[1]==p.colors.muted[1])
-assert(S.checkStatus.label:GetText()=="Check status" and not S.checkStatus:IsShown() and not S.checkStatus:IsEnabled())
+-- Rule change: the slot is named for what it does on this row.
+assert(S.checkStatus.label:GetText()=="Check class" and S.checkStatus:IsShown() and S.checkStatus:IsEnabled(),
+    "a classless Blacklist entry offers Check class in the same slot")
 assert(S.detail.name.textColor[1]==1)
 S.editButton:Click()
 form.formCancel:Click()
@@ -625,8 +627,12 @@ form.formSave:Click()
 assert(S.section=="friend" and not (S.selected and S.selected.fullName=="New Friend"), "a move keeps the Friends list")
 S.nav.blacklist:Click()
 for _, record in ipairs(S.filtered) do if record.fullName=="New Friend" then S.Select(record) end end
-assert(S.section=="blacklist" and S.selected.fullName=="New Friend" and not S.checkStatus:IsShown())
-assert(#sends==beforeMove and not filter, "moving a Friend does not request Who during Save")
+assert(S.section=="blacklist" and S.selected.fullName=="New Friend" and S.checkStatus:IsShown(), "the moved classless entry offers Check class")
+assert(#sends==beforeMove+1 and sends[#sends].name==q("New Friend") and filter and blocked==0,
+    "moving a Friend that has no class looks it up inside the Save click")
+rows={}
+assert(chat(firstFrame,"0 players total")); flush()
+beforeMove=#sends -- that Who found nothing: the entry is still classless
 
 config.time=1910
 saveBlacklistEdit()
@@ -953,6 +959,7 @@ do
     assert(A.whoLookup.requestBlacklist(entry("Fo|o Bar")) and #sends == sent, "a refused name sends no Who request")
     -- A Friend saved before the editor refused such names never reaches a Who query either.
     local legacy = assert(A.save(nil, "friend", "Fo|o Bar", "", nil))
+    A.targetCheck.check(legacy) -- a save from code runs no check; this gives the Friend its attempt
     local attempt = A.targetCheck.attempts[legacy.id]
     assert(attempt, "the legacy Friend has a current check attempt")
     sent = #sends
@@ -1057,7 +1064,8 @@ do
 end
 
 -- A saved Blacklist row's lookup shows its notices only while that row is still selected on the open Blacklist page
--- and the footer is untouched; an early or missing notice is still shown once the row is selected.
+-- and the footer is untouched; an early or missing notice is still shown once the row is selected. A page or window
+-- that cannot show the answer does not keep the search text either.
 do
     S.SetSection("blacklist")
     local function typed(name, sameTime)
@@ -1070,24 +1078,28 @@ do
         for _, item in ipairs(A.records) do if item.fullName == name then return item.blacklistWhoClass end end
     end
     config.time = config.time + 30
+    local defaultText = p.L("Manual checks use target, group, guild and Recent Allies.")
     local other = assert(A.save(nil, "blacklist", "Other Row", "", nil, {"other"}))
     typed("Late One", true) -- saved at the same time as the other row, so only the identity tells them apart
     for _, item in ipairs(A.records) do if item.id == other.id then S.Select(item) end end
     local text = S.footer:GetText()
     late("Late One")
-    assert(classOf("Late One") == "SHAMAN" and S.footer:GetText() == text, "another selected row keeps its footer")
+    assert(classOf("Late One") == "SHAMAN" and text == "Checking Who…" and S.footer:GetText() == defaultText,
+        "another selected row: the answer is not shown on it and the search text is not kept")
 
     S.SetSection("blacklist")
     typed("Late Two")
     S.nav.friend:Click(); text = S.footer:GetText()
     late("Late Two")
-    assert(classOf("Late Two") == "SHAMAN" and S.footer:GetText() == text, "another page keeps its footer")
+    assert(classOf("Late Two") == "SHAMAN" and text == "Checking Who…" and S.footer:GetText() == defaultText,
+        "another page cannot show the answer: the footer is not left on the search")
     S.nav.blacklist:Click()
 
     typed("Late Three")
     S.window:Hide(); text = S.footer:GetText()
     late("Late Three")
-    assert(classOf("Late Three") == "SHAMAN" and S.footer:GetText() == text, "a closed window keeps its footer")
+    assert(classOf("Late Three") == "SHAMAN" and text == "Checking Who…" and S.footer:GetText() == defaultText,
+        "a closed window cannot show the answer: the footer is not left on the search")
     S.window:Show()
 
     S.SetSection("blacklist")
@@ -1097,7 +1109,7 @@ do
     assert(classOf("Late Four") == "SHAMAN" and S.footer:GetText() == text and text ~= "Class found through Who.",
         "a footer changed since the notice keeps its text")
 
-    -- The row is gone before the Who call returns: the lookup ends silently, and the footer still says so.
+    -- The row is gone before the Who call returns: the lookup ends with the identity message, like a Guild drop.
     S.SetSection("blacklist")
     config.time = config.time + 30
     duringSend = function()
@@ -1110,15 +1122,15 @@ do
     addBlacklist("Gone Midway")
     duringSend = nil
     A.whoLookup.enterWorld()
-    assert(#sends == sent + 1 and S.footer:GetText() == "Who check unavailable.", S.footer:GetText())
+    assert(#sends == sent + 1 and S.footer:GetText() == "The Blacklist entry or local match changed. Try again.", S.footer:GetText())
 
     -- An entry Who cannot query is saved without a lookup or a notice (stub the seam: the form refuses such names).
     config.time = config.time + 30
     sent = #sends
-    local canCheck = A.whoLookup.canCheckBlacklist
-    A.whoLookup.canCheckBlacklist = function() return false end
+    local canCheck = A.whoLookup.canReadBlacklist
+    A.whoLookup.canReadBlacklist = function() return false end
     addBlacklist("Unchecked Name")
-    A.whoLookup.canCheckBlacklist = canCheck
+    A.whoLookup.canReadBlacklist = canCheck
     text = S.footer:GetText()
     S.ResetFooter()
     assert(#sends == sent and S.selected.fullName == "Unchecked Name" and S.footer:GetText() == text,

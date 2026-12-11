@@ -614,10 +614,11 @@ function G.bannerLookup(region)
     local key=scopeKey(nativeRegion,read(member(C_Club,"GetGuildClubId")))
     if not key or key~=current.key or not owns() then return nil,nil,true end
     if nativeRegion~=region or current.data.count==0 then return end
-    return function(name)
+    return function(name,classOnly)
         if not owns() then return end
         local identity=N.Key(name)
         local entry=current.data.rows[identity]
+        if entry and classOnly then return nil,nil,nil,entry.class end
         if entry then
             local ids={}
             for index,reason in ipairs(entry.reasonIds or {}) do ids[index]=reason end
@@ -661,11 +662,17 @@ local function coversClass(incoming, queued)
     return N.PreferDisplay(incoming.name,queued.name) == incoming.name and not newer(queued,incoming)
 end
 
+-- The class and the server time (seconds) it was read.
 local function verifiedClass(saved)
     local known=saved.lastKnown
     local class=known and known.class and known.class.value
     -- AddressBook validates class evidence and its GUID, exact name and region before returning a saved record.
-    if classes[class] then return class end
+    if classes[class] then return class,known.class.at end
+end
+
+-- A Personal Blacklist entry that may speak for the guild row: the same record test a share applies.
+local function shareable(saved, current)
+    return saved and saved.membership == "blacklist" and saved.identityState == "resolved" and saved.region == current.region
 end
 
 function G.canShareNote(note)
@@ -687,9 +694,15 @@ local function matchingReasons(approved, saved)
     return approved
 end
 
-local function publishShare(current, name, class, reasons, approvedNote, first, last)
+-- classAt: when your Personal entry saved or changed its class (seconds). A row that already has another class keeps it unless
+-- classAt is later than the row's revision (the time that class was last set or shared, in ticks); a row with no class takes it.
+-- The wire carries one number, so this compares a read time with a share time. A same-value re-read keeps the old classAt.
+local function publishShare(current, name, class, classAt, reasons, approvedNote, first, last)
     local identity=N.Key(name)
     local old=current.data.rows[identity]
+    if class and old and old.class and class ~= old.class and not (integer(classAt,MAX_SERVER_TIME) and classAt*REVISION_TICKS > old.rev) then
+        class=nil
+    end
     local classUpdate
     if not old or class and class ~= old.class then
         local revision=not class and 0 or nextRevision(first,last,old and old.rev)
@@ -752,7 +765,7 @@ function G.share(record, expectedScope, consent)
     local first, last=revisionWindow()
     if not first or observe() ~= current or current.token ~= expectedScope or A.store ~= store then return "unavailable" end
     local saved=store.get(id)
-    if not saved or saved.membership ~= "blacklist" or saved.identityState ~= "resolved" or saved.region ~= current.region
+    if not shareable(saved,current)
         or saved.membership ~= member(record,"membership") or saved.identityState ~= member(record,"identityState")
         or saved.region ~= member(record,"region") or saved.fullName ~= member(record,"fullName")
         or not readable(record.guid) or saved.guid ~= record.guid or not validName(saved.fullName) then return "invalid_record" end
@@ -761,9 +774,11 @@ function G.share(record, expectedScope, consent)
     if removal and removal.gone then return "deleted" end
     local reasons=matchingReasons(approvedReasons,saved.reasonIds)
     local note=approvedNote == saved.note and approvedNote or nil
-    return publishShare(current,saved.fullName,verifiedClass(saved),reasons,note,first,last)
+    local class,classAt=verifiedClass(saved)
+    return publishShare(current,saved.fullName,class,classAt,reasons,note,first,last)
 end
 
+-- Shares the name's Personal Blacklist entry's GUID-checked class, if it has one, never its note or reasons.
 function G.add(name, reasonIds, note, expectedScope, ownsSave)
     if not readable(name) or not validName(name) then return "invalid_name" end
     if not validReasons(reasonIds) then return "invalid_reasons" end
@@ -778,7 +793,10 @@ function G.add(name, reasonIds, note, expectedScope, ownsSave)
     -- All native policy/scope reads must finish before the first durable row or queue change.
     if ownsSave and not ownsSave() or not ownsReady(current,expectedScope) then return "unavailable" end
     -- shortcut: an Add before the removal arrives writes no record, so that older removal drops its row; record every direct Add.
-    return publishShare(current,name,nil,reasons,note ~= "" and note or nil,first,last)
+    local saved=A.store and A.store.find(current.region,name)
+    local class,classAt
+    if shareable(saved,current) then class,classAt=verifiedClass(saved) end
+    return publishShare(current,name,class,classAt,reasons,note ~= "" and note or nil,first,last)
 end
 
 function G.remove(name, expectedScope)

@@ -283,8 +283,8 @@ do
     form.formName:SetText("Temporary Replacement")
     form.formName:SetText(unit.name)
     local exact = finishBlacklistAdd()
-    assert(exact.fullName==unit.name and not p.manual.store.get(exact.id).lastKnown and #classRequests==0,
-        "an exact player-menu save remains local when selected metadata is unreadable")
+    assert(exact.fullName==unit.name and not p.manual.store.get(exact.id).lastKnown and #classRequests==1 and classRequests[1]==unit.name,
+        "an exact player-menu save with unreadable metadata is classless, so it looks the class up once")
 
     unit.name,unit.guid = "Original Recipient","original-recipient"
     build({unit="mouseover"}).Blacklist()
@@ -293,7 +293,8 @@ do
     unit.exists=false
     local replacement=finishBlacklistAdd()
     assert(replacement.fullName=="Pasted Replacement" and not p.manual.store.get(replacement.id).lastKnown
-        and #classRequests==0, "changing a Quick Add name cannot start a Who lookup")
+        and #classRequests==2 and classRequests[2]=="Pasted Replacement",
+        "a classless Quick Add under another name looks the class up too")
     p.manual.whoLookup.requestBlacklist = request
     e.UnitClassBase, e.UnitFactionGroup = classBase, faction
 end
@@ -497,7 +498,8 @@ do
     local chatRecord=finishBlacklistAdd()
     local stored=p.manual.store.get(chatRecord.id)
     assert(stored.fullName==chatName and stored.note=="From chat" and stored.reasonIds[1]=="other"
-        and stored.membership=="blacklist" and not stored.lastKnown and classRequests==0)
+        and stored.membership=="blacklist" and not stored.lastKnown and classRequests==1,
+        "a classless chat-menu add looks the class up once")
     chatButtons.Blacklist()
     assert(not form.form:IsShown(), "a closed native menu context cannot survive an address-book mutation")
 
@@ -885,8 +887,10 @@ do
         buildChat(chatContext("Replaced Context"))
         return localized,class
     end
+    local classBefore, statusBefore, localBefore = classRequests, statusRequests, localChecks
     buildChat(reentrantContext).Friends()
-    assert(not form.form:IsShown() and classRequests==0 and statusRequests==0 and localChecks==0)
+    assert(not form.form:IsShown() and classRequests==classBefore and statusRequests==statusBefore and localChecks==localBefore,
+        "an add that never opens starts no lookup")
 
     local function publishClass(name, guid, class, region, validate)
         return p.manual.publishPlayerEvidence({name=name,guid=guid,class=class,at=100,region=region,
@@ -1154,6 +1158,28 @@ do
     assert(onlineAt(bad) == nil and onlineAt(friend) == 500, "a Blacklist entry records no time")
     u.name, u.guid = "Menu Stranger", "g7"; open()
     assert(onlineAt(friend) == 500, "a stranger records no time")
+    -- A Friend saved under an older name and seen under a new one with the same GUID is found by GUID: the time is kept
+    -- under the saved name, the menu still offers both adds, and nothing is renamed.
+    local old = assert(A2.store.add({fullName="Menu Oldfriend", region=3, identityState="resolved", membership="friend", guid="g10", note=""}, 100)).id
+    local oldBad = assert(A2.store.add({fullName="Menu Oldvillain", region=3, identityState="resolved", membership="blacklist", guid="g11", note="", reasonIds={"other"}}, 100)).id
+    local buttons = {}
+    local function openBuilt()
+        buttons = {}
+        menus.MENU_UNIT_PLAYER(nil, {CreateButton=function(_, title) buttons[#buttons+1] = title; return {CreateButton=function() end} end}, {unit="target"})
+    end
+    e2.GetServerTime = function() return 700 end
+    u.connected = true; u.name, u.guid = "Menu Newfriend", "other"; openBuilt()
+    assert(onlineAt(old) == nil, "another GUID under the new name notes nobody")
+    u.name, u.guid = "Menu Oldfriend", "other"; openBuilt()
+    assert(onlineAt(old) == nil, "another GUID under the saved name notes nobody")
+    u.name, u.guid = "Menu Newfriend", "g10"; u.connected = false; openBuilt()
+    assert(onlineAt(old) == nil, "a disconnected renamed Friend records no time")
+    u.connected = true; openBuilt()
+    assert(#buttons == 2 and onlineAt(old) == 700, "a renamed Friend's menu notes the Friend online and offers both adds")
+    assert(A2.store.get(old).fullName == "Menu Oldfriend" and not A2.store.find(3, "Menu Newfriend"), "the saved name is not rewritten")
+    assert(A2.flushOnline() and A2.store.get(old).lastKnown.onlineAt == 700, "the time under the saved name is kept at logout")
+    u.name, u.guid = "Menu Newvillain", "g11"; e2.GetServerTime = function() return 800 end; openBuilt()
+    assert(onlineAt(oldBad) == nil and onlineAt(old) == 700, "a renamed Blacklist entry records no time")
 end
 do -- identity flips after the menu is built: a click adds nothing, a fresh menu for the new player prefills
     local pc, sc, ec = H.fresh(root, nil, nil, {region=3, time=100})

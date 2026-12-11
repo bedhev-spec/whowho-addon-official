@@ -104,6 +104,20 @@ do
     e.InCombatLockdown = function() return false end
     e.GetUnitName = function() return target.name end
 end
+-- A Friend seen under a new name with the same GUID is checked automatically; the saved name stays.
+do
+    clock=60; set("Ari Renamed","a",71,"MAGE"); local db=e.WhowhoAddressBookDB
+    assert(event() and check.observations[a.id].level==71 and check.observations[a.id].name=="Ari Renamed")
+    assert(A.store.get(a.id).fullName=="Ari North" and not A.store.find(3,"Ari Renamed"))
+    assert(e.WhowhoAddressBookDB~=db and e.WhowhoAddressBookDB.regions[3][a.id].fullName=="Ari North")
+    -- Guards: another GUID under the new name is nobody saved; another GUID under the saved name is a conflict.
+    db=e.WhowhoAddressBookDB; local prior=check.observations[a.id]
+    clock=70; set("Ari Renamed","z",72,"MAGE"); assert(not event())
+    clock=80; set("Ari North","z",73,"MAGE"); assert(not event())
+    assert(check.observations[a.id]==prior and e.WhowhoAddressBookDB==db)
+    -- The saved Friend of another name is not this GUID's Friend either.
+    clock=90; set("Bea North","a",74,"MAGE"); assert(not event() and check.observations[b.id].level~=74)
+end
 assert(s.forbiddenCalls==0 and fallbackCalls==0)
 -- Runtime registration follows the opt-in setting and survives reload.
 local friendDB=A.store.export()

@@ -10,8 +10,8 @@ local function find(frame,match)
 end
 
 -- names: listed players (Blacklist); the first ages.length of them get one ended encounter each.
-local function world(names,ages,zone)
-    local p,s,e,A=T.fresh()
+local function world(names,ages,zone,book)
+    local p,s,e,A=T.fresh(nil,nil,nil,book)
     local c={p=p,s=s,e=e,A=A,now=40*86400,ledger=A.encounterLedger,people={}}
     e.GetServerTime=function() return c.now end
     for i,name in ipairs(names) do c.people[i]=s:add(name,"g"..i) end

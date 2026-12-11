@@ -14,6 +14,7 @@ local inset,tabHeight,listGap=24,28,6
 -- The same rhythm as the encounter pane.
 local searchTop,tabTop=80,118
 local slotHeight,indent,edgePad,actionSize,actionGap,chipWidth=44,30,12,28,8,84
+local minName=140 -- the name keeps this much beside a Guild chip and both buttons
 local pagerHeight,footerGap=P.PagerHeight,8
 
 -- The Blacklist / PvE group / PvP group switch in the Encounters title band; pick(view) is the shell's. Paint(view) marks the current one.
@@ -73,8 +74,22 @@ local function factsOf(member,pvp,rows,group)
     if not (type(level)=="number" and level>=1 and level<=999 and level%1==0) then level=nil end
     local current=row and P.CharacterName.IsComplete(row.name) and row.name or nil
     if pvp and not (current and type(row.lastAt)=="number" and row.lastAt>group.endAt) then current=nil end
-    return {guid=member.guid,name=own and current or member.name,who={guid=member.guid,name=current or member.name},
+    local name=own and current or member.name
+    return {guid=member.guid,name=name,who={guid=member.guid,name=current or member.name},
         class=own and word(own.class) or word(member.class),level=level,faction=own and word(own.faction),row=row}
+end
+
+-- The class a member row and detail show: the recorded one, else the Guild row's order (saved, cache of this GUID, shared,
+-- Who), or the Personal order (own Who above shared) for a member saved as a Personal Blacklist entry (kind).
+-- Display only: Add's evidence keeps facts.class. A pass's rows table keys one shared-class finder.
+local finders=setmetatable({},{__mode="k"})
+local function shownClass(facts,rows,kind)
+    if facts.class then return facts.class end
+    local region,ledger=A.region,A.encounterLedger
+    if not region then return end
+    local finder=rows and finders[rows] or ledger.sharedClassFinder(region)
+    if rows then finders[rows]=finder end
+    return ledger.guildRowClass(region,facts.name,finder(facts.name),facts.guid,nil,kind=="blacklist" and "" or nil)
 end
 
 -- Instance names in the order they were entered.
@@ -91,18 +106,17 @@ local KIND_NAMES={raid="Raid",battleground="Battleground",arena="Arena"}
 local function kindName(group) return L(KIND_NAMES[group.kind] or "Party") end
 local function playersText(n) return L(P.Plural(n,"%d player","%d players"),n) end
 
--- "friend" or "blacklist" when the player is saved, else nil. The GUID decides first: a record holding it is the player,
--- under whatever name it was saved. Without one, the name lookup; a second true: the name belongs to another player's record,
--- so the player is neither shown as saved nor addable.
+-- "friend" or "blacklist" when a personal record holds the player (SavedStanding display policy: the GUID decides first, then
+-- the name). A second true: the name belongs to another player's record, so the player is neither shown as saved nor addable.
+-- A third true: no personal record, but the Guild Blacklist lists the player; they stay addable.
 local function savedAs(who)
     local store,region=A.store,A.region
     if not (store and region) then return nil end
-    local held=store.findByGuid(region,who.guid)
-    local kind=held and held.membership
-    if kind=="friend" or kind=="blacklist" then return kind,false end
-    local record,issue=store.find(region,who.name,who.guid)
-    local membership=record and record.membership
-    return (membership=="friend" or membership=="blacklist") and membership or nil,issue=="conflict"
+    local guildList=P.GuildBlacklist
+    local lookup=type(guildList)=="table" and type(guildList.bannerLookup)=="function" and guildList.bannerLookup(region) or nil
+    local standing=P.SavedStanding.of(store,region,who.name,who.guid,lookup)
+    local kind,source=P.SavedStanding.display(standing)
+    return source=="personal" and kind or nil,standing.conflict==true,source=="guild"
 end
 
 -- Builds a group view: tabs, search, paged bands and members, detail and Clear list. mode "pvp" reads the store's PvP list.
@@ -225,6 +239,8 @@ function P.CreateGroupPane(parent,blocked,mode)
             for _,field in ipairs(self.entry.member and {self.name,self.late} or {self.band.caption}) do
                 if field:IsShown() and clipped(field,true) then parts[#parts+1]=field:GetText() end
             end
+            -- The short Guild caption is spelled out by the row's hover: the chip itself takes no mouse input.
+            if self.guildTip then parts[#parts+1]=self.guildTip end
             if #parts>0 then P.ShowTooltip(self,table.concat(parts,"\n")) end
         end)
         slot.label:Hide()
@@ -260,6 +276,12 @@ function P.CreateGroupPane(parent,blocked,mode)
         return slot
     end
 
+    -- The two buttons end `shift` px left of the right edge: a Guild chip sits to their right.
+    local function placeButtons(slot,shift)
+        slot.addList:ClearAllPoints(); slot.addList:SetPoint("RIGHT",-edgePad-shift,0)
+        slot.addFriend:ClearAllPoints(); slot.addFriend:SetPoint("RIGHT",-edgePad-shift-actionSize-actionGap,0)
+    end
+
     local function arrangeSlot(slot,index)
         slot:ClearAllPoints()
         slot:SetPoint("TOPLEFT",inset,-rowTop-(index-1)*slotHeight)
@@ -267,9 +289,10 @@ function P.CreateGroupPane(parent,blocked,mode)
         local nameWidth=math.max(0,width-indent-edgePad-chipWidth-actionGap)
         slot.name:SetSize(nameWidth,22)
         slot.late:ClearAllPoints(); slot.late:SetPoint("TOPLEFT",indent,-27); slot.late:SetSize(nameWidth,14)
-        slot.addList:ClearAllPoints(); slot.addList:SetPoint("RIGHT",-edgePad,0)
-        slot.addFriend:ClearAllPoints(); slot.addFriend:SetPoint("RIGHT",-edgePad-actionSize-actionGap,0)
         slot.chip:ClearAllPoints(); slot.chip:SetPoint("RIGHT",-edgePad,0)
+        slot.nameWidth=nameWidth
+        slot.chip:SetWidth(chipWidth)
+        placeButtons(slot,0)
     end
 
     local function bindBand(slot,entry)
@@ -287,14 +310,32 @@ function P.CreateGroupPane(parent,blocked,mode)
         local member=entry.member
         local facts=factsOf(member,pvp,rows,entry.group)
         slot.name:SetText(P.DisplayText(facts.name))
-        slot.name:SetTextColor(P.NameColor(nil,true,facts.class))
+        local saved,conflict,guildListed=savedAs(facts.who)
+        slot.name:SetTextColor(P.NameColor(nil,true,shownClass(facts,rows,saved)))
         local joined=not pvp and text(member.joinedIn) or nil
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
         slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
-        local saved,conflict=savedAs(facts.who)
-        slot.chip:SetShown(saved~=nil)
-        slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or "")
+        slot.chip:SetShown(saved~=nil or guildListed)
+        slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or guildListed and L("Guild Blacklist") or "")
+        -- A Guild chip leaves the buttons beside it: as wide as its text, or as the short "Guild" when the full caption would
+        -- leave the name under minName. A personal chip replaces the buttons.
+        local chipW,nameWidth,tip=chipWidth,slot.nameWidth,nil
+        if guildListed then
+            local room=width-indent-edgePad-2*actionSize-4*actionGap
+            chipW=math.max(chipWidth,math.ceil(slot.chip.caption:GetUnboundedStringWidth())+16)
+            if room-chipW<minName then
+                slot.chip.caption:SetText(L("Guild"))
+                chipW=math.ceil(slot.chip.caption:GetUnboundedStringWidth())+12
+                tip=L("Guild Blacklist")
+            end
+            nameWidth=room-chipW
+        end
+        slot.guildTip=tip
+        slot.chip:SetWidth(chipW)
+        placeButtons(slot,guildListed and chipW+actionGap or 0)
+        slot.name:SetSize(math.max(0,nameWidth),22)
+        slot.late:SetSize(math.max(0,nameWidth),14)
         for _,button in ipairs({slot.addFriend,slot.addList}) do
             button:SetShown(saved==nil and not conflict)
             P.SetEnabled(button,A.store~=nil)
@@ -305,9 +346,12 @@ function P.CreateGroupPane(parent,blocked,mode)
         if (slot.entry and slot.entry.key)~=(entry and entry.key) then
             clearInput(slot); clearInput(slot.addFriend); clearInput(slot.addList)
         end
+        -- Every rebind starts clean: only bindMember sets the Guild caption of a row, and a vanished one drops its tooltip.
+        local hadTip=slot.guildTip
+        slot.guildTip=nil
         slot.entry=entry
         slot:SetShown(entry~=nil)
-        if not entry then return end
+        if not entry then return end -- hiding the slot already drops its tooltip (OnHide)
         local band=entry.member==nil
         slot.band.topEdge:SetShown(index>1) -- the list header already draws the first line
         slot.band:SetShown(band); slot.rule:SetShown(not band)
@@ -316,6 +360,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         slot.selected=not band and (selectedKey and entry.key==selectedKey or not selectedKey and entry.found==true)
         slot.leadingEdge:SetShown(slot.selected)
         if band then bindBand(slot,entry) else bindMember(slot,entry,rows) end
+        if hadTip and not slot.guildTip then P.HideTooltip(slot) end
         P.UpdateButton(slot)
     end
 
@@ -330,7 +375,8 @@ function P.CreateGroupPane(parent,blocked,mode)
     local function detailOf(line,rows)
         local group,member=line.group,line.member
         local facts=factsOf(member,pvp,rows,group)
-        local class=facts.class
+        local saved,conflict,guildListed=savedAs(facts.who)
+        local class=shownClass(facts,rows,saved)
         local parts={}
         local className=M.className(class)
         if className then parts[#parts+1]=className end
@@ -342,9 +388,8 @@ function P.CreateGroupPane(parent,blocked,mode)
         }
         local names=pvp and {} or playedNames(group)
         for i=#names,1,-1 do lines[#lines+1]=L("Played in: %s",names[i]) end
-        local saved,conflict=savedAs(facts.who)
         return {key=line.key,name=P.DisplayText(facts.name),color={P.NameColor(nil,true,class)},
-            meta=table.concat(parts,"  ·  "),lines=lines,saved=saved,blocked=conflict,canAdd=A.store~=nil}
+            meta=table.concat(parts,"  ·  "),lines=lines,saved=saved,guild=guildListed,blocked=conflict,canAdd=A.store~=nil}
     end
 
     -- Binds the current page's lines to slots and refreshes tabs, pager, empty text and detail.

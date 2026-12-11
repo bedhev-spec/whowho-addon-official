@@ -107,7 +107,7 @@ do
     s:add("Remote Person","remote",nil,nil,4)
     s:add("Friendly Person","friendly",{},"friend")
     for _,unit in ipairs({
-        {name="Veyra"}, {name="veyra Ashfall"}, {name="Veyra Ashfall",guid="other"},
+        {name="Veyra"}, {name="veyra Ashfall"}, {name="Veyra Ashfall",guid="unsaved"}, -- not "other": that GUID is a saved player
         {name="Veyra Ashfall",guid="saved",self=true}, {name="Veyra Ashfall",guid="saved",player=false},
         {name="Remote Person",guid="remote"}, {name="Friendly Person",guid="friendly"},
         {name="Veyra Ashfall",guid="saved",restricted=true}, {name="Veyra Ashfall",guid=s.secret}
@@ -120,15 +120,16 @@ do
     s.units.target={name="Veyra Ashfall",guid="saved",restricted=true}
     s:event("PLAYER_TARGET_CHANGED")
     check(s.reads()==reads,"a restricted identity is skipped before name or GUID access")
-    local lookup=A.store.find
-    A.store.find=function(...)
-        local record=lookup(...)
+    local lookup,byGuid=A.store.find,A.store.findByGuid
+    local function bare(record,issue)
         if record then record.reasonIds={} end
-        return record
+        return record,issue
     end
+    A.store.find=function(...) return bare(lookup(...)) end
+    A.store.findByGuid=function(...) return bare(byGuid(...)) end -- the GUID is looked up first
     s:set("target","Veyra Ashfall","saved",true)
     check(not shown(e.WhowhoBlacklistLiveBanner),"a match requires explicit catalog reasons")
-    A.store.find=lookup
+    A.store.find,A.store.findByGuid=lookup,byGuid
     s.region(4)
     s:event("PLAYER_TARGET_CHANGED")
     check(not shown(e.WhowhoBlacklistLiveBanner),"changing native region prevents stale matches")

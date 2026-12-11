@@ -236,9 +236,17 @@ end
 
 -- The caller validates the complete name. This is an internal lookup key.
 -- Byte ranges select ASCII capitals and multibyte UTF-8 scalars.
+-- Roster rebuilds fold the same names again and again: memoized by input; at the cap the whole memo is dropped.
+local keyMemo, keyMemoSize, keyMemoLimit = {}, 0, 4096
 function Name.Key(validatedName)
     if type(validatedName) ~= "string" then return nil end
-    return (validatedName:gsub("[A-Z\194-\244][\128-\191]*", foldUtf8))
+    local key = keyMemo[validatedName]
+    if key == nil then
+        key = validatedName:gsub("[A-Z\194-\244][\128-\191]*", foldUtf8)
+        if keyMemoSize >= keyMemoLimit then keyMemo, keyMemoSize = {}, 0 end
+        keyMemo[validatedName], keyMemoSize = key, keyMemoSize + 1
+    end
+    return key
 end
 
 -- Letters the ranges cannot reach: ÿ and the accented Greek vowels (their folds are exceptions).

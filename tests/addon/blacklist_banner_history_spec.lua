@@ -244,13 +244,14 @@ do
     local exact=observation(2,60,zone)
     local badGuid=observation(3,70,"Durotar")
     badGuid.guid="wrong"
-    local badName=observation(4,71,"Mulgore")
-    badName.name="First Other"
+    -- Rule change: the same id and GUID under another name is the same player (a rename), so it counts.
+    local renamed=observation(4,71,"Mulgore")
+    renamed.name="First Other"
     local badId=observation(5,72,"Feralas")
     badId.playerId=42
     local badRegion=observation(6,73,"Tanaris")
     badRegion.region=4
-    local history={version=1,nextId=7,regions={[3]={older,exact,badGuid,badName,badId},[4]={badRegion}}}
+    local history={version=1,nextId=7,regions={[3]={older,exact,badGuid,renamed,badId},[4]={badRegion}}}
     local p,s,e,A=fresh(nil,nil,history)
     local saved=s:add("First Person","first")
     local function dateText(at) return e.date("%d/%m/%Y %H:%M",at) end
@@ -261,10 +262,10 @@ do
     S.rows[1]:Click()
     local field=S.detail.observation
     check(S.layoutMode=="compact" and S.selectedId==saved.id and S.details:IsVisible()
-        and not S.checkStatus:IsShown() and not S.checkStatus:IsEnabled(),
-        "compact Blacklist detail hides the Friend status action")
+        and S.checkStatus:IsShown() and S.checkStatus:IsEnabled(),
+        "compact Blacklist detail of a classless entry offers Check class instead of the Friend status action")
     check(S.detail.observationLabel:GetText()=="Last seen" and field:IsVisible()
-        and field:GetText()==dateText(60).." · The Caverns of Time || South Entrance" and s.reads()==before,
+        and field:GetText()==dateText(71).." · Mulgore" and s.reads()==before,
         "selecting a saved entry uses its latest retained observation time and zone without a unit search")
     local _,_,fieldY=field:GetPoint()
     local _,_,notesY=S.detail.noteEdge:GetPoint()
@@ -294,8 +295,8 @@ do
     R.SetSection("blacklist"); R.rows[1]:Click()
     check(R.layoutMode~="compact" and R.detail.observation:IsVisible()
         and R.detail.observation:GetText()==re.date("%d/%m/%Y %H:%M",182)
-        and not R.checkStatus:IsVisible(),
-        "wide Blacklist keeps the date of a persisted zone-less observation")
+        and R.checkStatus:IsVisible(),
+        "wide Blacklist keeps the date of a persisted zone-less observation (and offers Check class: no class yet)")
 
     assert(A.delete(saved))
     local replacement=s:add("First Person","first")

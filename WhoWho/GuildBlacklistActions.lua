@@ -14,11 +14,11 @@ function G.records()
     local backend=P.GuildBlacklist
     local entries=backend.list()
     local peers=token and backend.peerCount and backend.peerCount(token)
-    local records={}
+    local records,region,ledger={},P.manual.region,P.manual.encounterLedger
     for i,entry in ipairs(entries) do
         local key=P.GuildBlacklistName.Key(entry.name)
         records[i]={id=scope.."\0"..key,scope=scope,searchKey=key,fullName=entry.name,membership="guildBlacklist",
-            class=entry.class,reasonIds=entry.reasonIds,note=entry.note and backend.canShareNote(entry.note) and entry.note or nil}
+            class=ledger.guildRowClass(region,entry.name,entry.class),reasonIds=entry.reasonIds,note=entry.note and backend.canShareNote(entry.note) and entry.note or nil}
     end
     local checked,checkedStatus,checkedScope=guildContext()
     if checkedScope~=scope then return {},nil,checkedStatus end
@@ -51,7 +51,9 @@ function G.personalSaveMessage(result)
 end
 local personalSaveMessage=G.personalSaveMessage
 -- ownsView() is the window's own check (page, editor and list still shown); the caller refreshes the list after a true return.
-function G.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsView)
+-- beforeAdd(personal) runs once the Personal entry is settled and before the guild add, so a class its local lookup reads
+-- in this click is on the entry when the add shares it.
+function G.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsView,beforeAdd)
     local backend=P.GuildBlacklist
     local A=P.manual
     local region=A.region
@@ -85,6 +87,10 @@ function G.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsVie
             personal=saved
         end
         personalSaved=true
+        if beforeAdd then
+            local called,err=pcall(beforeAdd,personal)
+            if not called then P.Signals.report(err) end
+        end
     end
     local ok,result
     -- A paused transport resumes with a new write token; scope still identifies the same guild.

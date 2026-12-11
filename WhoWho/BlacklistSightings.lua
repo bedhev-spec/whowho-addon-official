@@ -484,7 +484,7 @@ function B.installSightings()
                 local encounter=entry.encounter
                 local ledgerRevision=ledger.revision()
                 if encounter and not ledger.matchesGroup(region,nil,encounter.id,encounter.key) then encounter=nil end
-                local ownsAppearance=B.showLive(saved.name,saved.shown,encounter,saved.class or entry.sighting.class)
+                local ownsAppearance=B.showLive(saved.name,saved.shown,encounter,saved.class or entry.sighting.class or saved.hint)
                 if not ownsAppearance then break end
                 if not allowsLiveBanner() then clearPlates(); suspend(); return end
                 advance()
@@ -725,12 +725,20 @@ function B.installSightings()
         return showQueued(run)
     end
     -- Emits once per ledger change since the last emit, so a scan that throws after a write still repaints.
+    -- Always flushed after flushClassChanges: the Guild page paints on the class signal, and this one then finds it painted.
     local lastSeenEmitted=ledger.revision()
     local function flushLastSeen()
         local version=ledger.revision()
         if version==lastSeenEmitted then return end
         lastSeenEmitted=version
         P.Signals.emit("blacklistLastSeenChanged")
+    end
+    -- One repaint per scan, however many players got a class. The last revision emitted outlives a scan that
+    -- throws, so a change cached before the throw is still announced (by the failure branch or the next scan).
+    local classEmitted=ledger.classRevision()
+    local function flushClassChanges()
+        local current=ledger.classRevision()
+        if current~=classEmitted then classEmitted=current; P.Signals.emit("guildClassChanged") end
     end
     -- One scan: sets and clears the scanner flag itself; sample clears it only if this throws.
     local function sampleHeld(resume, rosterChanged, groupToPaint, paintElapsed)
@@ -781,6 +789,7 @@ function B.installSightings()
         nextPoll=clock+limits.pollInterval
         refreshUpdates()
         if settled and settled~=store then P.Signals.emit("blacklistMetadataChanged") end
+        flushClassChanges()
         flushLastSeen()
     end
     local function sample(resume, rosterChanged, groupToPaint, paintElapsed)
@@ -805,8 +814,9 @@ function B.installSightings()
         if not ok then
             failures=failures+1
             scanning,failedUntil=false,clock+math.min(limits.pollInterval*2^(failures-1),limits.failWaitMax)
-            pcall(flushLastSeen)
+            pcall(flushClassChanges)
             if not retry.failRetried then retry.failRetried,pending=true,true; refreshUpdates() end
+            pcall(flushLastSeen)
             error(err,0)
         end
         retry.failRetried,failures=false,0

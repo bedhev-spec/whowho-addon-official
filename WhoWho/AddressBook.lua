@@ -297,6 +297,18 @@ function AddressBook.open(input)
         if guid and effectiveGuid and guid ~= effectiveGuid then return nil, "conflict" end
         return clone(match)
     end
+    -- Id of the saved record SavedStanding.of picks for a complete (two-part) name and guid, without a copy; it must agree with it.
+    function store.holderId(scope, name, guid)
+        if not region(scope) or not text(name) or (guid ~= nil and not text(guid)) then return nil end
+        local guided = guid and byGuid[scope] and byGuid[scope][guid]
+        local match = guided or lookup(scope, name)
+        if not match or not member(match.membership) or match.identityState ~= "resolved" then return nil end
+        if not guided then
+            local effectiveGuid = match.guid or (match.lastKnown and match.lastKnown.guid)
+            if guid and effectiveGuid and guid ~= effectiveGuid then return nil end
+        end
+        return match.id
+    end
     -- Record whose guid (own or lastKnown) matches in the region; same index and copy as find.
     function store.findByGuid(scope, guid)
         if not region(scope) or not text(guid) then return nil, "invalid_identity" end
