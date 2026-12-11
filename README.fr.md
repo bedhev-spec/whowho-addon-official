@@ -58,6 +58,14 @@ Les captures montrent l’interface en anglais, avec des noms fictifs.
 
 Passez sur **Groupe JcE** pour voir les joueurs avec qui vous groupez. Par défaut, WhoWho enregistre un joueur après 5 minutes dans votre groupe, ce qui évite de garder une trace d’un changement de couche ou d’un groupe formé pour un seul monstre. Dans **Paramètres → Rencontres → Groupes**, **Enregistrer un joueur après** permet de choisir 2, 5 ou 10 minutes. Passez sur **Groupe JcJ** pour voir votre équipe en champ de bataille et en arène : un groupe par partie, enregistré après la même durée et conservé 30 jours dans sa propre liste.
 
+![Vue Groupe JcE avec un groupe, ses joueurs enregistrés signalés et les boutons d’ajout](.github/readme/pve-group.png)
+
+![Vue Groupe JcJ avec deux champs de bataille et l’équipe de l’un d’eux](.github/readme/pvp-group.png)
+
+### Recherche de groupe
+
+![Recherche de groupe avec des barres rouges et des coins verts sur les groupes, et un tooltip qui nomme les joueurs de la liste noire et l’ami](.github/readme/group-browser.png)
+
 ### Succès
 
 ![Page Succès avec les succès obtenus et à obtenir, par groupe](.github/readme/achievements.png)
