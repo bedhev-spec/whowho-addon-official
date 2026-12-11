@@ -106,7 +106,7 @@ local function refresh(at, metadataOnly)
             local noted = record.whoSeen and record.whoSeen.class
             local report = item.blacklistWhoClass ~= noted and item.blacklistWhoClass or ""
             item.blacklistWhoClass = A.encounterLedger.guildRowClass(item.region, item.fullName, sharedClass(item.fullName),
-                record.guid or lastGuid, item.id, report) or item.blacklistWhoClass
+                record.guid or lastGuid, record, report) or item.blacklistWhoClass
         end
         -- A roster API can dispatch an event and rebuild the view before returning.
         if revision ~= refreshRevision then return false end
@@ -130,7 +130,8 @@ function A.refreshSightingAge()
     refresh(at)
     return true
 end
-function A.init()
+-- deferBuild: open the store only; the caller builds the first roster (Bootstrap, after the ledger's class cache loads).
+function A.init(deferBuild)
     if A.initialized then return end
     A.initialized = true
     A.region = currentRegion()
@@ -138,7 +139,7 @@ function A.init()
     local store, issue = namespace.AddressBook.open(WhowhoAddressBookDB)
     if not store then A.error = P.L("Address book cannot be opened; saved data preserved (%s).",issue); return end
     A.store = store
-    refresh()
+    if not deferBuild then refresh() end
 end
 local function prepare(record)
     local store, region = A.store, A.region

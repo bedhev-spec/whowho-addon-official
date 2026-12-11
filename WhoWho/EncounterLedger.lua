@@ -61,7 +61,8 @@ local classCap=1024
 local classCount=0
 -- Bumped when the class a guild player shows changes; a scan compares it before and after (see BlacklistSightings).
 local classRevision=0
--- Cache key per active row, so the name is folded once per encounter, not on every observe.
+-- Cache key per row (false: the name gives none), so a name is folded once, not on every observe or index rebuild.
+-- Whoever renames a row must clear its entry (see E.stop).
 local classKeys=setmetatable({},{__mode="k"})
 
 local function validClass(value) return type(value)=="string" and classes[value]==true end
@@ -310,7 +311,7 @@ function E.cacheGuildClass(region,name,class,guid,at)
         and (guid==nil or type(guid)=="string" and guid~="") and classKey(region,name)
     if key then
         local entry=map[key]
-        return putClass(map,key,class,guid,at,guid==nil and entry~=nil and cacheRuledOut(region,name,key,entry.guid))
+        return putClass(map,key,class,guid,at,guid==nil and entry~=nil and cacheRuledOut(key,entry.guid))
     end
 end
 
@@ -318,10 +319,12 @@ function E.classRevision() return classRevision end
 
 
 -- Cached class, the GUID that proved it (nil for a Who row), whether it came from Who and when it was read, for a two-part name.
-function E.guildClass(region,name)
-    local key=db and type(db.guildClasses)=="table" and classKey(region,name)
-    local entry=key and db.guildClasses[key]
+local function classByKey(key)
+    local entry=key and db and type(db.guildClasses)=="table" and db.guildClasses[key]
     if entry and validClass(entry.class) then return entry.class,entry.guid,entry.who==true,entry.at end
+end
+function E.guildClass(region,name)
+    return classByKey(classKey(region,name))
 end
 
 -- GUID seen last under each folded name, from stored and active rows, by last sighting (a merged row keeps its old start; endedAt can run past it, and stop is not a scan).
@@ -329,8 +332,8 @@ end
 local holders
 local holderChanges=0
 -- The GUID a name stands for when none is given: the newer (by last sighting) of the cache's and the newest encounter's.
-local function nameGuid(region,name,seen)
-    local _,cachedGuid,_,cachedAt=E.guildClass(region,name)
+local function nameGuid(key,seen)
+    local _,cachedGuid,_,cachedAt=classByKey(key)
     if seen and (not cachedGuid or seen.at>cachedAt) then return seen.guid end
     return cachedGuid
 end
@@ -338,7 +341,11 @@ local function holderIndex()
     if holders and holders.db==db and holders.revision==revision then return holders.map end
     local map={}
     local function note(row)
-        local key=classKey(row.region,row.name)
+        local key=classKeys[row]
+        if key==nil then
+            key=classKey(row.region,row.name) or false
+            classKeys[row]=key
+        end
         local old=key and map[key]
         local at=row.lastObservedAt
         if key and (not old or at>old.at) then map[key]={guid=row.guid,at=at,region=row.region,name=row.name} end
@@ -350,7 +357,7 @@ local function holderIndex()
     -- The GUIDs the names stand for: a count that moves only when one changes lets a scan tick skip the Guild repaint.
     local derived,before,changed={},holders and holders.db==db and holders.derived,false
     for key,seen in pairs(map) do
-        derived[key]=nameGuid(seen.region,seen.name,seen)
+        derived[key]=nameGuid(key,seen)
         if not before or before[key]~=derived[key] then changed=true end
     end
     if before then for key in pairs(before) do if not map[key] then changed=true end end end
@@ -358,8 +365,8 @@ local function holderIndex()
     holders={db=db,revision=revision,map=map,derived=derived}
     return map
 end
-cacheRuledOut=function(region,name,key,cachedGuid)
-    return ruledOut(cachedGuid,nameGuid(region,name,db and holderIndex()[key]))
+cacheRuledOut=function(key,cachedGuid)
+    return ruledOut(cachedGuid,nameGuid(key,db and holderIndex()[key]))
 end
 function E.holderChanges()
     if db then holderIndex() end
@@ -373,21 +380,22 @@ end
 -- guid is the one read now (banner) or saved (Personal, Encounters). Without one the name's best known GUID stands in:
 -- the newer (by last sighting) of the cache's and the newest encounter's, so a Guild row decides as the banner would
 -- for that player. Encounters older than 30 days are pruned and then stop counting; with no GUID known, by name.
--- ownId: a Personal entry's own record id; a record found under another id is another player's and is ignored.
+-- own: a Personal entry's own live record (read only); a record found under another id is another player's and is ignored.
 -- ownWho: given by a Personal Blacklist row (a class string, or "" for none): the player's own Who answers (this one, the
 -- Who cache, the saved note) then rank above the guild's shared class. Guild rows leave it nil: shared above Who.
-function E.guildRowClass(region,name,shared,guid,ownId,ownWho)
+function E.guildRowClass(region,name,shared,guid,own,ownWho)
     shared=validClass(shared) and shared or nil
     local key=classKey(region,name)
     if not key then return shared end
-    local cached,cachedGuid,viaWho=E.guildClass(region,name)
-    guid=guid or nameGuid(region,name,db and holderIndex()[key])
+    local cached,cachedGuid,viaWho=classByKey(key)
+    guid=guid or nameGuid(key,db and holderIndex()[key])
     if ruledOut(cachedGuid,guid) then cached=nil end
     local whoCached
     if viaWho then cached,whoCached=nil,cached end
     local store=A.store
-    local found=P.SavedStanding.of(store,region,name,guid).record
-    if ownId and found and found.id~=ownId then found=nil end
+    local found
+    if own then found=store and store.holderId(region,name,guid)==own.id and own or nil
+    else found=P.SavedStanding.of(store,region,name,guid).record end
     local known=found and found.lastKnown and found.lastKnown.class
     local who=found and found.whoSeen
     local savedWho=who and validClass(who.class) and who.class or nil
@@ -484,6 +492,7 @@ function E.stop(id,elapsed)
         counted.zone,counted.groupContext=row.zone,row.groupContext
         -- The entry shows the name seen last (a rename; a Guild row only merges with the same name).
         counted.name=row.name
+        classKeys[counted]=nil
         counted.endedAt=math.max(counted.endedAt,row.endedAt)
         counted.target=counted.target or row.target
         counted.mouseover=counted.mouseover or row.mouseover
@@ -746,7 +755,7 @@ function E.sharedClassFinder(region)
     local G=P.GuildBlacklist
     local lookup=region and type(G)=="table" and type(G.bannerLookup)=="function" and G.bannerLookup(region)
     return function(name)
-        if lookup and type(name)=="string" and P.CharacterName.IsComplete(name) then return (select(4,lookup(name))) end
+        if lookup and type(name)=="string" and P.CharacterName.IsComplete(name) then return (select(4,lookup(name,true))) end
     end
 end
 

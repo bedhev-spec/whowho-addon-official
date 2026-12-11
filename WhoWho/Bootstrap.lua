@@ -189,7 +189,7 @@ function P.Init()
         P.manual.achievementSound.setVolume(old.achievementSoundVolume==nil and alertSound.volume() or old.achievementSoundVolume)
         P.manual.achievementSound.setEnabled(old.achievementSoundEnabled==nil and alertSound.enabled() or old.achievementSoundEnabled==true)
         P.manual.batchRefresh.restore(old.refreshReadyAt)
-        P.manual.init()
+        P.manual.init(true)
         P.manual.encounterLedger.init(WhowhoEncounterDB)
     end
     WhowhoPreviewDB=P.db
@@ -198,8 +198,8 @@ function P.Init()
     -- Only the slider's absolute range: the viewport clamp is applied on display, never saved.
     -- A failed clamp keeps a finite saved scale as it was.
     step(function() P.db.scale=P.ClampScale(P.db.scale,true) end)
-    -- The first roster build ran before the ledger's class cache loaded: rebuild once (no signal). A step, so a throw
-    -- cannot fail the boot after the ledger save is non-empty (a retry would count a fresh install as a veteran).
+    -- The roster is built once here, after the ledger's class cache has loaded (no signal). A step, so a throw
+    -- cannot fail the boot once the ledger save is non-empty (a retry would count a fresh install as a veteran).
     step(function() if P.manual.store then P.manual.refresh(nil,true) end end)
     step(function() P.BlacklistBanner.installSightings() end)
     step(function() P.manual.playerEvidence.install() end)
