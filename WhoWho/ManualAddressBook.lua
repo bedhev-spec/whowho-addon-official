@@ -39,6 +39,8 @@ end
 -- Proven online times of this session by Friend id. SavedVariables are only written at logout, so they flush there.
 local onlineSession = {}
 local refreshRevision, nextSightingExpiry = 0, nil
+-- The ledger holder count the last completed build read for an entry with no GUID of its own; nil when it had none.
+local builtHolders
 local function refresh(at, metadataOnly)
     refreshRevision = refreshRevision + 1
     local revision = refreshRevision
@@ -46,7 +48,7 @@ local function refresh(at, metadataOnly)
     local rebuilt = {}
     local counts = {friend=0, blacklist=0}
     local rosterContext = {}
-    local expiry, playerFaction, factionRead, sharedClass
+    local expiry, playerFaction, factionRead, sharedClass, holders
     if not at and ((A.targetCheck and A.targetCheck.hasSightings()) or (A.whoLookup and A.whoLookup.hasReports())) then at=now() end
     if revision ~= refreshRevision then return end
     local complete = store.eachActive(A.region, function(record)
@@ -105,6 +107,8 @@ local function refresh(at, metadataOnly)
             -- Only a session report is passed as the player's own answer: the saved note ranks after the Who cache.
             local noted = record.whoSeen and record.whoSeen.class
             local report = item.blacklistWhoClass ~= noted and item.blacklistWhoClass or ""
+            -- Read before any such entry is resolved (not at the end): a ledger change later in this build then counts as a change afterwards.
+            if not record.guid and not lastGuid then holders = holders or A.encounterLedger.holderChanges() end
             item.blacklistWhoClass = A.encounterLedger.guildRowClass(item.region, item.fullName, sharedClass(item.fullName),
                 record.guid or lastGuid, record, report) or item.blacklistWhoClass
         end
@@ -119,9 +123,14 @@ local function refresh(at, metadataOnly)
     A.counts=counts
     A.recordsStore=store
     nextSightingExpiry=expiry
+    builtHolders=holders
     if not metadataOnly then P.Signals.emit("bookChanged") end
 end
 A.refresh = refresh
+-- Whether a name's GUID moved since the last build that resolved a GUID-less Blacklist entry (its class may follow). No side effects.
+function A.classesMoved()
+    return builtHolders ~= nil and builtHolders ~= A.encounterLedger.holderChanges()
+end
 function A.refreshSightingAge()
     local deadline=nextSightingExpiry
     if not deadline then return false end

@@ -61,6 +61,8 @@ local classCap=1024
 local classCount=0
 -- Bumped when the class a guild player shows changes; a scan compares it before and after (see BlacklistSightings).
 local classRevision=0
+-- Bumped by every cache edit that can change a name's derived GUID (nameGuid: the entry's GUID or time; added; an eviction always follows an add).
+local classEdits=0
 -- Cache key per row (false: the name gives none), so a name is folded once, not on every observe or index rebuild.
 -- Whoever renames a row must clear its entry (see E.stop).
 local classKeys=setmetatable({},{__mode="k"})
@@ -279,11 +281,14 @@ local function putClass(map,key,class,guid,at,foreign)
         local who=guid==nil and true or nil
         local changed=entry.class~=class or entry.guid~=guid or entry.who~=who
         if changed then entry.class,entry.guid,entry.who=class,guid,who end
-        if at>entry.at then entry.at=at end
+        local later=at>entry.at
+        if later then entry.at=at end
+        if changed or later then classEdits=classEdits+1 end
         return changed
     end
     map[key]={class=class,guid=guid,who=guid==nil and true or nil,at=at}
     classCount=classCount+1
+    classEdits=classEdits+1
     if classCount>classCap then evictOldest(map,key) end
     return true
 end
@@ -328,7 +333,7 @@ function E.guildClass(region,name)
 end
 
 -- GUID seen last under each folded name, from stored and active rows, by last sighting (a merged row keeps its old start; endedAt can run past it, and stop is not a scan).
--- Rebuilt only after the ledger changed, so a Guild page paint scans the rows once, not once per row.
+-- Rebuilt only after the ledger or the class cache changed, so a Guild page paint scans the rows once, not once per row.
 local holders
 local holderChanges=0
 -- The GUID a name stands for when none is given: the newer (by last sighting) of the cache's and the newest encounter's.
@@ -338,7 +343,7 @@ local function nameGuid(key,seen)
     return cachedGuid
 end
 local function holderIndex()
-    if holders and holders.db==db and holders.revision==revision then return holders.map end
+    if holders and holders.db==db and holders.revision==revision and holders.edits==classEdits then return holders.map end
     local map={}
     local function note(row)
         local key=classKeys[row]
@@ -362,7 +367,7 @@ local function holderIndex()
     end
     if before then for key in pairs(before) do if not map[key] then changed=true end end end
     if changed or not before then holderChanges=holderChanges+1 end
-    holders={db=db,revision=revision,map=map,derived=derived}
+    holders={db=db,revision=revision,edits=classEdits,map=map,derived=derived}
     return map
 end
 cacheRuledOut=function(key,cachedGuid)
