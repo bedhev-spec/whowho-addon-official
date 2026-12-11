@@ -61,7 +61,7 @@ local classCap=1024
 local classCount=0
 -- Bumped when the class a guild player shows changes; a scan compares it before and after (see BlacklistSightings).
 local classRevision=0
--- Bumped by every cache edit that can change a name's derived GUID (nameGuid: the entry's GUID or time; added, evicted).
+-- Bumped by every cache edit that can change a name's derived GUID (nameGuid: the entry's GUID or time; added; an eviction always follows an add).
 local classEdits=0
 -- Cache key per row (false: the name gives none), so a name is folded once, not on every observe or index rebuild.
 -- Whoever renames a row must clear its entry (see E.stop).
@@ -106,7 +106,7 @@ local function evictOldest(map,keep)
     for key,entry in pairs(map) do
         if key~=keep and (not old or entry.at<old.at or (entry.at==old.at and key<oldKey)) then oldKey,old=key,entry end
     end
-    if oldKey then map[oldKey]=nil; classCount=classCount-1; classEdits=classEdits+1 end
+    if oldKey then map[oldKey]=nil; classCount=classCount-1 end
 end
 
 local function valid(row,region)
@@ -333,7 +333,7 @@ function E.guildClass(region,name)
 end
 
 -- GUID seen last under each folded name, from stored and active rows, by last sighting (a merged row keeps its old start; endedAt can run past it, and stop is not a scan).
--- Rebuilt only after the ledger changed, so a Guild page paint scans the rows once, not once per row.
+-- Rebuilt only after the ledger or the class cache changed, so a Guild page paint scans the rows once, not once per row.
 local holders
 local holderChanges=0
 -- The GUID a name stands for when none is given: the newer (by last sighting) of the cache's and the newest encounter's.

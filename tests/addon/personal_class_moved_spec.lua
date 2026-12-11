@@ -341,6 +341,25 @@ do
     S.SetSection("blacklist")
 end
 
+-- The same class and GUID read again later changes only the entry's time: that can make the cached GUID the name's newest.
+do
+    tick()
+    local name = "Lara Later"
+    personal(name)
+    local t = config.time
+    assert(ledger.cacheGuildClass(3, name, "ROGUE", "LG1", t))
+    sight(name, "LG2", t + 10)
+    A.refresh(); open(name); narrow(name)
+    check(W.item(name).blacklistWhoClass == nil, "setup: the newer sighting rules the cache out")
+    local classless = color(name)
+    local count = ledger.holderChanges()
+    assert(not ledger.cacheGuildClass(3, name, "ROGUE", "LG1", t + 50), "setup: same class and GUID is no class change")
+    check(ledger.holderChanges() ~= count, "a later read of the same class and GUID moves the holders")
+    p.Signals.emit("blacklistLastSeenChanged")
+    check(W.item(name).blacklistWhoClass == "ROGUE" and color(name) ~= classless, "the row now shows the class")
+    narrow("")
+end
+
 -- An ordinary repeat observe (same class, GUID, start, same second) is no class edit: the next holder read rebuilds no
 -- index; a changed class does. A stored row counts the index's reads of its last sighting (one per rebuild).
 do
