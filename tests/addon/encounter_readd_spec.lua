@@ -72,7 +72,7 @@ do
         "the merged row carries the new record id and links to it")
 end
 
--- Re-adding while the player is targeted: the active encounter and the next one stay one group.
+-- Re-adding the only entry while the player is targeted: the list empties, so the sightings reset.
 do
     local _,s,e,A=fresh()
     local ledger=A.encounterLedger
@@ -85,10 +85,80 @@ do
     s:set("target",nil,nil,true)
     s:tick(10)
     local groups=groupsOf(ledger,e.GetServerTime(),"first")
-    check(#groups==1,"a re-add while targeted leaves one group")
+    check(#groups==1,"re-adding the only entry while targeted leaves one group")
     check(groups[1].count==1,"one continuous meeting counts once across a re-add, got "..tostring(groups[1].count))
     check(ledger.blacklistRecord(groups[1].row) and ledger.blacklistRecord(groups[1].row).id==new.id,
         "the group links to the re-added entry")
+end
+
+-- With another entry kept, a re-add after the absence grace (5 s) still ends as one counted meeting.
+do
+    local _,s,e,A=fresh()
+    local ledger=A.encounterLedger
+    s:add("Other Person","other")
+    local old=s:add("First Person","first")
+    s:set("target","First Person","first",true)
+    s:tick(3)
+    assert(A.delete(old))
+    s:tick(6)
+    local new=s:add("First Person","first")
+    s:set("target",nil,nil,true)
+    s:set("target","First Person","first",true)
+    s:tick(3)
+    s:set("target",nil,nil,true)
+    s:tick(10)
+    local groups=groupsOf(ledger,e.GetServerTime(),"first")
+    check(#groups==1 and groups[1].count==1,"a re-add after the grace leaves one group, count "..tostring(groups[1] and groups[1].count))
+    check(ledger.blacklistRecord(groups[1].row) and ledger.blacklistRecord(groups[1].row).id==new.id,
+        "the group links to the re-added entry")
+end
+
+-- Re-add inside the grace: the old episode still runs, so the count is not asserted (known limit).
+do
+    local _,s,e,A=fresh()
+    local ledger=A.encounterLedger
+    s:add("Other Person","other")
+    local old=s:add("First Person","first")
+    s:set("target","First Person","first",true)
+    s:tick(3)
+    assert(A.delete(old))
+    local new=s:add("First Person","first")
+    s:tick(3)
+    s:set("target",nil,nil,true)
+    s:tick(10)
+    local groups=groupsOf(ledger,e.GetServerTime(),"first")
+    check(#groups==1 and ledger.blacklistRecord(groups[1].row) and ledger.blacklistRecord(groups[1].row).id==new.id,
+        "a re-add inside the grace leaves one group linked to the new entry")
+end
+
+-- A saved GUID that only lives in lastKnown (typed add, then a live read) still links an older row of another id.
+do
+    local _,s,e,A=fresh()
+    local ledger=A.encounterLedger
+    e.UnitClass=function() return "Mage","MAGE" end
+    local old=s:add("First Person",nil)
+    s:set("target","First Person","first",true)
+    s:tick(3)
+    s:set("target",nil,nil,true)
+    s:tick(10)
+    local current=A.store.get(old.id)
+    check(current.guid==nil and current.lastKnown and current.lastKnown.guid=="first","the GUID is only in lastKnown")
+    assert(A.delete(current))
+    local new=s:add("First Person",nil)
+    s.advance(700)
+    s:set("target","First Person","first",true)
+    s:tick(3)
+    s:set("target",nil,nil,true)
+    s:tick(10)
+    local saved=A.store.get(new.id)
+    check(saved.guid==nil and saved.lastKnown and saved.lastKnown.guid=="first","the re-added entry also has lastKnown only")
+    local rows=e.WhowhoEncounterDB.regions[3]
+    check(#rows==2,"two stored rows of two ids")
+    local older=rows[2]
+    check(older.playerId==old.id and ledger.blacklistRecord(older) and ledger.blacklistRecord(older).id==new.id,
+        "the older row links to the entry whose GUID is in lastKnown")
+    check(ledger.latestBlacklistObservation(saved)==rows[1].lastObservedAt and #groupsOf(ledger,e.GetServerTime(),"first")==1,
+        "its Last seen reads the newest row and the history is one group")
 end
 
 -- A save that already split a player in two rows displays as one group, rows untouched.
@@ -171,6 +241,9 @@ do
     for _,g in ipairs(guildGroups()) do counts=counts+g.count end
     check(#guildGroups()==2 and counts==2,"a Guild repeat merges within its own name only")
     local personal=s:add("Guild Person","gp")
+    for _,g in ipairs(guildGroups()) do
+        check(ledger.blacklistRecord(g.row)==nil,"a Guild row never links to a Personal entry of its GUID")
+    end
     check(ledger.latestBlacklistObservation(personal)==nil,"a Guild row of the same GUID is no observation of the Personal entry")
     -- Within ten minutes of the Guild rows: it still must not merge into one.
     meet(ledger,personal,e.GetServerTime()+30)
