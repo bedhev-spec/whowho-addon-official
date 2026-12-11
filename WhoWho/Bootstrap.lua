@@ -120,6 +120,7 @@ P.Signals.on("guildChanged",function() P.Shell.RefreshGroups() end,groupsSkipped
 P.Signals.on("guildClassChanged",function() P.Shell.RefreshGroups() end,groupsSkipped)
 P.Signals.on("blacklistMetadataChanged",function() P.Shell.RefreshBlacklistMetadata() end)
 P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshBlacklistLastSeen() end)
+P.Signals.on("blacklistLastSeenChanged",function() P.Shell.RefreshPersonalClasses() end)
 -- WhoSettled exists only once the detail pane is built; a failing one is reported by the signal.
 P.Signals.on("whoSettled",function(id,attempt)
     local settled=P.Shell.WhoSettled
