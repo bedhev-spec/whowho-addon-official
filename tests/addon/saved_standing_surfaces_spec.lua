@@ -423,6 +423,8 @@ for _,french in ipairs({false,true}) do
     -- A newer group of one in the same tab: its member is slot 2, and folding its band turns that slot into a band.
     c.group{kind="party",place="Duskwood",ago=5*60,members={W.member("Zed Zephyr",30,"MAGE")}}
     c.show()
+    -- 50 px lines leave the narrow pane three slots: one line taller keeps a second member row visible.
+    c.pane:SetSize(c.pane:GetWidth(),c.pane:GetHeight()+50); c.pane:Arrange(c.pane:GetWidth())
     local tag=french and "FR narrow" or "EN narrow"
     local slot=c.slot("Zed Zephyr")
     check(slot.chip:IsShown() and slot.addFriend:IsShown() and slot.addList:IsShown(),tag.." the Guild chip and both buttons show")

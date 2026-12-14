@@ -16,12 +16,6 @@ local function equal(list,want)
     for i,text in ipairs(want) do if list[i]~=text then return false end end
     return true
 end
--- The switch left the list room for one more slot: a 32 px shorter pane keeps the raid paging in these specs.
-local function shorter(c)
-    local pane=c.pane
-    pane:SetSize(pane:GetWidth(),pane:GetHeight()-32)
-    pane:Arrange(pane:GetWidth())
-end
 
 -- Lists: newest group first in each time tab, one band per group with its members under it; a raid starts folded.
 do
@@ -40,7 +34,7 @@ end
 
 -- Fold: a band click toggles its members; a raid opens on request and folds again; the page stays on the band.
 do
-    local c=seeded(1280); shorter(c)
+    local c=seeded(1280)
     c.tab("Recent"):Click()
     local raid=c.band(1)
     check(raid.entry.open==false and #c.slots()==3,"the raid band starts folded")
@@ -71,12 +65,12 @@ do
     local late=c.slot("Sylra Duskwhisper")
     check(late.late:IsShown() and late.late:GetText()=="joined in Deadmines","the late joiner reads where they joined")
     check(not c.slot(M).late:IsShown() and c.slot(M).late:GetText()=="","a member from the start has no joined line")
-    check(select(3,late.name:GetPoint())==-5 and select(3,c.slot(M).name:GetPoint())==-11,"a name with a second line sits higher")
+    check(select(3,late.name:GetPoint())==-7 and select(3,c.slot(M).name:GetPoint())==-14,"a name with a second line sits higher")
 end
 
 -- Search: it matches member names, keeps only the bands with a match and opens them.
 do
-    local c=seeded(1280); shorter(c)
+    local c=seeded(1280)
     local search=assert(W.find(c.pane,function(f) return f.kind=="EditBox" end))
     search:SetText("IRONJAW")
     check(equal(c.words(),{"Party · Deadmines · Grouped in Westfall | 12 min ago · 4 players",M,"Brakk Ironjaw","Sylra Duskwhisper","Tovin Marlowe"}),
@@ -100,7 +94,7 @@ end
 
 -- Paging: the narrow pane holds three lines; a band continues on the next page without its band row.
 do
-    local c=seeded(); shorter(c)
+    local c=seeded()
     check(c.pane:IsVisible() and #c.slots()==3,"the 480 px pane holds three lines")
     local label=assert(W.find(c.pane,function(f) return f.kind=="FontString" and f:IsVisible() and f:GetText()=="1 of 2" end))
     check(label,"two pages for five lines")
@@ -632,7 +626,7 @@ for _,french in ipairs({false,true}) do
     T.checkTabs(c.p,c.pane,{L("Last hour"),L("Recent"),L("Earlier")},1)
     local width=c.pane:GetWidth()-48
     for _,slot in ipairs(c.slots()) do
-        check(slot:GetWidth()==width and slot:GetHeight()==44,tag.." each line is as wide as the list")
+        check(slot:GetWidth()==width and slot:GetHeight()==50,tag.." each line is as wide as the list")
         if slot.entry.member then
             local right=select(2,slot.name:GetPoint())+slot.name:GetWidth()
             local friendLeft=slot:GetWidth()+select(2,slot.addFriend:GetPoint())-slot.addFriend:GetWidth()
@@ -795,8 +789,8 @@ do
     end
     check(c.tab("Last hour").selected,"the pane opens on the Last hour tab")
     search:SetText("IRONFORGE")
-    check(c.tab("Recent").selected and c.band(1).entry.group.kind=="raid" and c.band(1).entry.open and #c.slots()==9,
-        "a place hit jumps to its tab and shows the whole group, case-folded")
+    check(c.tab("Recent").selected and c.band(1).entry.group.kind=="raid" and c.band(1).entry.open and #c.slots()==8,
+        "a place hit jumps to its tab and opens the raid (the page holds eight lines), case-folded")
     check(marked()==0,"a place hit marks no member")
     search:SetText("")
     check(c.tab("Recent").selected,"clearing the search keeps the tab")
@@ -903,9 +897,33 @@ do
     check(n.band(1).band.topEdge:IsShown()==false,"back on page one the first band has no top line")
 end
 
+-- The band's bottom line is the only line under it: a member right after a band or at the page top hides its own rule.
+do
+    local c=seeded(1280)
+    local slots=c.slots()
+    check(slots[1].entry.member==nil and slots[2].entry.member and slots[3].entry.member,"a band is followed by two members")
+    check(slots[2].rule:IsShown()==false,"the first member under a band has no rule")
+    check(slots[3].rule:IsShown(),"the rule stays between two members")
+    local n=seeded()
+    n.button("Next"):Click()
+    local first=n.slots()[1]
+    check(first.entry.member~=nil and first.rule:IsShown()==false,"a member at the top of a page has no rule")
+end
+
+-- Row height 50: slot size, the joined-in line and the name offsets follow it; the page holds fewer lines.
+do
+    local c=seeded(1280)
+    local late,plain=c.slot("Sylra Duskwhisper"),c.slot(M)
+    check(late:GetHeight()==50 and plain:GetHeight()==50,"a line is 50 px high")
+    check(select(3,late.late:GetPoint())==-29,"the joined-in line sits 29 px down")
+    check(select(3,late.name:GetPoint())==-7 and select(3,plain.name:GetPoint())==-14,"name offsets: joined -7, plain -14")
+    local s=c.slots()
+    check(select(3,s[2]:GetPoint())-select(3,s[1]:GetPoint())==-50,"lines are stacked 50 px apart")
+end
+
 -- A page that starts on a band hides that band's top edge too: the list header draws the line on every page.
 do
-    local c=seeded(); shorter(c)
+    local c=seeded()
     c.group{kind="party",place="Darkshore",ago=60,members={W.member("Ilvane Stormrider",40,"HUNTER"),W.member("Corvin Ashgrove",41,"MAGE")}}
     c.p.Signals.emit("groupsChanged")
     -- The refresh keeps the leading band in view, so the pane lands on page two, which starts on that band.
@@ -923,14 +941,14 @@ do
         "back on page two the band still has no top line")
 end
 
--- The shipped pane height, without the shorter() shrink: the switch row's 32 px bought one more line.
+-- The shipped pane height: lines are 50 px high.
 do
     local wide=seeded(1280)
     wide.tab("Recent"):Click()
     wide.press(wide.band(1))
-    check(#wide.slots()==9,"a wide pane holds nine lines: the raid band and all eight members")
+    check(#wide.slots()==8,"a wide pane holds eight 50 px lines: the raid band and seven members")
     local narrow=seeded()
-    check(#narrow.slots()==4,"the 480 px pane holds four lines")
+    check(#narrow.slots()==3,"the 480 px pane holds three 50 px lines")
 end
 
 print(string.format("RESULT group-pane %d passed",T.count()))
