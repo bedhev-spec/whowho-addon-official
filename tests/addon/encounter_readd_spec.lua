@@ -205,7 +205,7 @@ end
 
 -- A re-add without a GUID owns the merged row once the player is met again within ten minutes.
 do
-    local _,s,e,A=fresh()
+    local p,s,e,A=fresh()
     local ledger=A.encounterLedger
     local old=s:add("First Person","first")
     meet(ledger,old,1000)
@@ -219,6 +219,13 @@ do
         "the merged row belongs to the new record without a saved GUID")
     check(ledger.latestBlacklistObservation(noGuid)==row.lastObservedAt,
         "the new record's Last seen reads the merged row")
+    p.Toggle(); p.Shell.SetSection("encounters")
+    local pane=p.Shell.encounters
+    assert(pane:Refresh(row.id))
+    local view=viewButton(pane)
+    s:fire(view,"OnMouseDown","LeftButton"); view:Click()
+    check(view:IsEnabled() and p.Shell.section=="blacklist" and p.Shell.selectedId==noGuid.id,
+        "View from the merged row opens the re-added entry without a saved GUID")
 end
 
 -- Guild rows keep their own identity; a Guild row and a Personal row of one GUID stay two groups.
