@@ -14,6 +14,8 @@ Give good company a star in **Friends**. Save a note about how you met and check
 
 If someone earns a spot on your **Personal Blacklist**, pick one or more reasons. The next time WhoWho spots them, the banner shows their name and reasons. Names from your list spotted during the first 8 seconds of the banner are added to it as a `+N others nearby` count. Drag the banner to move it, or Ctrl-click it to open the encounter. You can also look it up later in **Encounters**.
 
+When a blacklisted player invites you to a group or whispers you, the same banner appears and names what they did. Under **Settings → Alerts**, **Warn when a blacklisted player invites or whispers you** is on by default. **Decline group invites from blacklisted players** is off by default; turn it on and WhoWho declines those invites for you.
+
 Use the **Guild Blacklist** to share selected entries with guildmates who use WhoWho.
 
 Any guild member with an up-to-date WhoWho can delete a Guild Blacklist entry, and the deletion applies to the whole guild. WhoWho always asks you to confirm it. Guildmates catch up when they sync with a member who has the deletion, while older versions of WhoWho keep the entry. Only adding the player again on the **Guild Blacklist** page brings it back; sharing a Personal Blacklist entry does not.
@@ -101,6 +103,10 @@ The banner stays visible for 8 seconds before fading, and each name added to it 
 ### What does Count mean in Encounters?
 
 Count is the number of separate encounters with a player. A player who stays nearby counts once, and coming back within 10 minutes of that encounter's start adds to the same encounter instead of a new one.
+
+### What happens when a blacklisted player invites or whispers me?
+
+The banner names the action and plays the alert sound. A whisper that chat mute already hides gives no warning, and whisper warnings repeat at most once every 30 seconds per player. Like other live alerts, the banner is not shown inside dungeons and raid instances, but a group invite is still declined there when the decline setting is on. A declined invite prints one line in chat. If the decline cannot be made, the invite window stays open so you can answer it. A Friend who is also on the Guild Blacklist is warned, never declined. A player found through the Guild Blacklist is matched by name.
 
 ### Do blacklist alerts work in dungeons or raids?
 

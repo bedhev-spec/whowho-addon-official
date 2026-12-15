@@ -14,6 +14,8 @@ Retrouvez les joueurs avec qui vous avez aimé jouer dans **Amis**. Vous pouvez 
 
 Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Les joueurs de la liste repérés pendant les 8 premières secondes de la bannière s’y ajoutent sous la forme `+N autres à proximité`. Faites glisser la bannière pour la déplacer, ou faites un Ctrl-clic dessus pour ouvrir la rencontre. Vous pouvez aussi la retrouver plus tard dans **Rencontres**.
 
+Quand un joueur de la liste noire vous invite dans un groupe ou vous chuchote, la même bannière s’affiche et précise ce qu’il a fait. Dans **Paramètres → Alertes**, **Avertir quand un joueur de la liste noire vous invite ou vous chuchote** est activé par défaut. **Refuser les invitations de groupe des joueurs de la liste noire** est désactivé par défaut ; activez-le et WhoWho refuse ces invitations à votre place.
+
 La **Liste noire de guilde** permet de partager les entrées de votre choix avec les membres de votre guilde qui utilisent WhoWho.
 
 Tout membre de la guilde disposant d’une version à jour de WhoWho peut supprimer une entrée de la liste noire de guilde, et la suppression vaut pour toute la guilde. WhoWho demande toujours une confirmation. Les autres membres sont mis à jour quand ils se synchronisent avec un membre qui a la suppression, mais les anciennes versions de WhoWho conservent l’entrée. Seul un nouvel ajout depuis la page **Liste noire de guilde** la rétablit ; partager une entrée de votre liste noire personnelle ne le fait pas.
@@ -101,6 +103,10 @@ La bannière reste visible pendant 8 secondes avant de s’estomper, et chaque n
 ### Que signifie Total dans Rencontres ?
 
 Total est le nombre de rencontres distinctes avec un joueur. Un joueur qui reste à proximité compte une seule fois, et un retour dans les 10 minutes suivant le début de cette rencontre s’ajoute à la même rencontre au lieu d’en créer une nouvelle.
+
+### Que se passe-t-il quand un joueur de la liste noire m’invite ou me chuchote ?
+
+La bannière précise l’action et joue le son d’alerte. Un chuchotement que le masquage des messages cache déjà ne déclenche aucun avertissement, et les avertissements de chuchotement se répètent au plus une fois toutes les 30 secondes par joueur. Comme les autres alertes réelles, la bannière ne s’affiche pas dans les donjons et les raids instanciés, mais une invitation de groupe y est quand même refusée si le réglage de refus est activé. Une invitation refusée affiche une ligne dans le chat. Si le refus ne peut pas se faire, la fenêtre d’invitation reste ouverte pour que vous puissiez répondre. Un ami également présent sur la liste noire de guilde est averti, jamais refusé. Un joueur trouvé par la liste noire de guilde est reconnu par son nom.
 
 ### Les alertes fonctionnent-elles en donjon ou en raid ?
 
