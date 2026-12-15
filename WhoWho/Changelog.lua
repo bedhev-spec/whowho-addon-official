@@ -10,6 +10,19 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.2.2",sections={
+        {kind="fixed",
+            en={
+                "Muted blacklisted players stay muted after a name change, once WhoWho has seen them in game.",
+                "Encounters keeps one row per player, even when they are on both your Personal and Guild Blacklists.",
+                "Adding a blacklisted player again, or to your Personal Blacklist, while they are in view no longer counts the meeting twice.",
+            },
+            fr={
+                "Les joueurs sur liste noire masqués dans le chat le restent après un changement de nom, dès que WhoWho les a vus en jeu.",
+                "Les Rencontres gardent une seule ligne par joueur, même s’il figure sur votre liste noire personnelle et sur celle de votre guilde.",
+                "Ajouter de nouveau un joueur sur liste noire, ou l’ajouter à votre liste personnelle, pendant qu’il est en vue ne compte plus la rencontre deux fois.",
+            }},
+    }},
     {version="1.2.1",sections={
         {kind="improved",
             en={
