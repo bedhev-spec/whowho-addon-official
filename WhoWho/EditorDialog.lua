@@ -287,9 +287,9 @@ function P.EditorDialog.Create(parent, options)
                 setGuildShare(scope,scope==draft.guildScope and not draft.shareGuild)
             end
             local hint=noteHint()
-            if hint then P.ShowTooltip(self,hint) else P.HideTooltip(self) end
+            if hint then P.ShowTooltip(self,hint,"ANCHOR_TOPLEFT") else P.HideTooltip(self) end
         end)
-        P.Tooltip(guildChoice,noteHint)
+        P.Tooltip(guildChoice,noteHint,"ANCHOR_TOPLEFT")
         setGuildShare(nil)
     end
     function editor.RefreshGuildShare()
