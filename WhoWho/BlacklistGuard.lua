@@ -40,9 +40,32 @@ local function prune(now)
     end
 end
 
+-- Declines the pending group invite like the popup's own cancel, then closes the popup; false when the decline did not run.
+local function decline(name)
+    if not readable(DeclineGroup) or not pcall(DeclineGroup) then return false end
+    if readable(StaticPopup_Hide) then pcall(StaticPopup_Hide,"PARTY_INVITE") end
+    pcall(print,P.L("Declined a group invite from %s."):format(name))
+    return true
+end
+
+-- Shows the warning banner with its sound; true when it appeared.
+local function warn(spec,saved)
+    local B=P.BlacklistBanner
+    if not P.BlacklistSightingRead.allowsLiveBanner() then return false end
+    local text=P.L(spec.text)
+    local ownsBanner=B.showLive(saved.name,saved.shown~="" and text.." · "..saved.shown or text,nil,saved.class or saved.hint)
+    if not ownsBanner then return false end
+    startTimer(B.liveOwner())
+    A.alertSound.playBanner(ownsBanner)
+    return true
+end
+
 local function handle(event,...)
     local spec=actions[event]
-    if not spec or not P.db or P.db.guardWarn~=true then return end
+    if not spec or not P.db then return end
+    local warns=P.db.guardWarn==true
+    local declines=event=="PARTY_INVITE_REQUEST" and P.db.guardDeclineInvites==true
+    if not warns and not declines then return end
     local store,region=A.store,A.region
     if not store or not region then return end
     local raw,guid=(select(spec.name,...)),(select(spec.guid,...))
@@ -66,14 +89,12 @@ local function handle(event,...)
     local saved=R.savedSighting(store,region,name,guid,lookup)
     -- Native reads can dispatch other callbacks: the book and region must still be the ones matched.
     if not saved or A.store~=store or A.region~=region or read(GetCurrentRegion)~=region then return end
-    if not R.allowsLiveBanner() then return end
-    local text=P.L(spec.text)
-    local B=P.BlacklistBanner
-    local ownsBanner=B.showLive(saved.name,saved.shown~="" and text.." · "..saved.shown or text,nil,saved.class or saved.hint)
-    if not ownsBanner then return end
-    if now then prune(now); lastWarned[key]=now end
-    startTimer(B.liveOwner())
-    A.alertSound.playBanner(ownsBanner)
+    if warns and warn(spec,saved) and now then prune(now); lastWarned[key]=now end
+    -- A Friend on the Guild Blacklist is warned, never declined. The stamp is set first: one event, one decline.
+    if declines and P.SavedStanding.of(store,region,name,guid,lookup).kind~="friend" then
+        if now then prune(now); lastWarned[key]=now end
+        decline(saved.name)
+    end
 end
 
 -- Events arrive with the client payload; a throw here must not reach the event loop.
@@ -84,6 +105,9 @@ function M.onEvent(event,...)
     busy=false
     if not ok then P.Signals.report(err) end
 end
+
+-- Whether declining invites is possible here.
+function M.declineAvailable() return registered and type(DeclineGroup)=="function" end
 
 -- True only when install registered both events.
 function M.available() return registered end

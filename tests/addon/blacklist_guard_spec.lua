@@ -425,6 +425,152 @@ do
 end
 
 do
+    -- Auto-decline of group invites.
+    local p,s,e,A,w=world()
+    local B=p.BlacklistBanner
+    local live=w.live
+    s:add("Rex Hunter","gp1")
+    s:add("Guild Friend","gf1",nil,"friend")
+    w.listed={["Guild Friend"]=true,["Guild Only"]=true}
+    local log={}
+    e.DeclineGroup=function() log[#log+1]="decline" end
+    e.StaticPopup_Hide=function(which) log[#log+1]="hide:"..tostring(which) end
+    e.print=function(text) log[#log+1]="print:"..text end
+    local errors=0
+    s.errorHandler=function() errors=errors+1 end
+    local function invite(name,guid)
+        s.advance(2); w.clear(); log={}
+        w.invite(name,guid)
+        return table.concat(log,"|")
+    end
+    local done="decline|hide:PARTY_INVITE|print:Declined a group invite from "
+    check(A.blacklistGuard.declineAvailable() and p.db.guardDeclineInvites==false,"declining is available and off by default")
+    check(invite("Rex Hunter","gp1")=="" and shown(live()),"with the switch off the invite is only warned")
+
+    p.db.guardDeclineInvites=true
+    check(invite("Rex Hunter","gp1")==done.."Rex Hunter.","a Personal entry is declined: decline, hide, then one chat line")
+    check(shown(live()),"and warned too")
+    check(invite("Guild Only","gg2")==done.."Guild Only.","a Guild entry is declined")
+    check(invite("Guild Friend","gf1")=="" and shown(live()) and live().reasons:GetText():find("Guild Blacklist",1,true),
+        "a Friend on the Guild list is warned and not declined")
+    check(invite("Nobody Here","gn1")=="","an unlisted player is not declined")
+    check(invite("Rex","gp1")=="" and invite("Rex",nil)=="" and invite("Rex Hunter",nil)=="","a one-part name or a missing GUID is not declined")
+    check(invite(s.secret,"gp1")=="" and invite("Rex Hunter",s.secret)=="" and invite(nil,"gp1")=="","unreadable values are not declined")
+    check(invite("Rex Hunter",5)=="" and invite("Rex Hunter",{})=="" and invite("","gp1")=="","a non-string GUID or an empty name is not declined")
+    local real=e.issecretvalue
+    for _,secret in ipairs({"Rex Hunter","gp1"}) do
+        e.issecretvalue=function(v) return v==secret or real(v) end
+        check(invite("Rex Hunter","gp1")=="","a secret string "..secret.." is not declined")
+    end
+    e.issecretvalue=real
+    check(invite("New Name","gp1")==done.."New Name.","a renamed saved player is declined by GUID")
+    check(errors==0,"no error was reported")
+
+    -- Whispers never decline.
+    s.advance(40); log={}
+    w.whisper("Rex Hunter","gp1")
+    check(#log==0 and shown(live()),"a whisper is warned, never declined")
+
+    -- One event, one decline; a nested event is dropped.
+    s.advance(40); w.clear(); log={}
+    e.DeclineGroup=function() log[#log+1]="decline"; w.invite("Rex Hunter","gp1") end
+    w.invite("Rex Hunter","gp1"); w.invite("Rex Hunter","gp1")
+    check(#log==3 and log[1]=="decline" and log[2]=="hide:PARTY_INVITE" and log[3]:find("^print:"),
+        "a duplicate or nested event declines once")
+    e.DeclineGroup=function() log[#log+1]="decline" end
+
+    -- Later invites: another player untouched, the same one declined again after the window.
+    check(invite("Rex Hunter","gp1")==done.."Rex Hunter.","the same player is declined again after the window")
+    check(invite("Nobody Here","gn1")=="","an unlisted player stays untouched afterwards")
+
+    -- The decline does not depend on the warning.
+    p.db.guardWarn=false
+    local before=w.sounds()
+    check(invite("Rex Hunter","gp1")==done.."Rex Hunter." and not shown(live()) and w.sounds()==before,
+        "with the warning off the invite is declined with no banner")
+    p.db.guardWarn=true
+    e.IsInInstance=function() return true,"raid" end
+    check(invite("Rex Hunter","gp1")==done.."Rex Hunter." and not shown(live()),"inside an instance it is declined with no banner")
+    e.IsInInstance=function() return false,"none" end
+    B.toggleTest()
+    check(invite("Rex Hunter","gp1")==done.."Rex Hunter." and B.testShown() and not B.liveOwner(),
+        "with the Test banner shown it is declined and the Test banner stays")
+    B.hideTest()
+
+    -- A missing or throwing decline leaves the popup alone, prints nothing and still warns.
+    local saved=e.DeclineGroup
+    for _,broken in ipairs({false,"throw"}) do
+        e.DeclineGroup=broken and function() error("no decline",0) end or nil
+        check(invite("Rex Hunter","gp1")=="" and shown(live()) and errors==0,
+            "a "..(broken and "throwing" or "missing").." DeclineGroup keeps the popup, prints nothing and still warns")
+        check(broken or not A.blacklistGuard.declineAvailable(),"declining is unavailable without DeclineGroup")
+    end
+    e.DeclineGroup=saved
+    -- A missing or throwing hide still prints the line.
+    e.StaticPopup_Hide=function() error("no hide",0) end
+    check(invite("Rex Hunter","gp1")=="decline|print:Declined a group invite from Rex Hunter.","a throwing hide still prints the line")
+    e.StaticPopup_Hide=nil
+    check(invite("Rex Hunter","gp1")=="decline|print:Declined a group invite from Rex Hunter.","a missing hide still prints the line")
+    check(errors==0,"no error reached the event loop")
+
+    -- A secret function is never called; a throwing print is swallowed.
+    local called=0
+    e.DeclineGroup=function() called=called+1 end
+    e.StaticPopup_Hide=function() called=called+10 end
+    local real=e.issecretvalue
+    e.issecretvalue=function(v) return rawequal(v,e.DeclineGroup) or real(v) end
+    check(invite("Rex Hunter","gp1")=="" and called==0,"a DeclineGroup the client marks secret is not called")
+    e.issecretvalue=function(v) return rawequal(v,e.StaticPopup_Hide) or real(v) end
+    check(invite("Rex Hunter","gp1")=="print:Declined a group invite from Rex Hunter." and called==1,"a secret StaticPopup_Hide is not called")
+    e.issecretvalue=real
+    e.StaticPopup_Hide=function(which) log[#log+1]="hide:"..tostring(which) end
+    e.print=function() error("no chat",0) end
+    check(invite("Rex Hunter","gp1")=="hide:PARTY_INVITE" and called==2,"a throwing print is swallowed")
+    check(errors==0,"and nothing is reported")
+    e.print=function(text) log[#log+1]="print:"..text end
+
+    -- No saved value (as in a broken save table) means off.
+    p.db.guardDeclineInvites=nil
+    called=0
+    check(invite("Rex Hunter","gp1")=="" and called==0,"a missing key never declines")
+    p.db.guardDeclineInvites=true
+
+    -- Dedupe holds with no banner: warning off, then a banner-less instance.
+    e.DeclineGroup=function() log[#log+1]="decline" end
+    p.db.guardWarn=false
+    s.advance(2); log={}
+    w.invite("Rex Hunter","gp1"); w.invite("Rex Hunter","gp1")
+    local count=0 for _,line in ipairs(log) do if line=="decline" then count=count+1 end end
+    check(count==1,"a duplicate event with the warning off declines once")
+    p.db.guardWarn=true
+end
+
+do
+    -- The decline switch in Settings follows the saved key and the client's functions.
+    local p,s,e,A,w=world()
+    e.DeclineGroup=function() end
+    p.Toggle()
+    p.Shell.nav.settings:Click(); p.Shell.settingsTabs.alerts:Click()
+    local toggle=p.Shell.guardDeclineInvites
+    check(toggle.label:GetText()=="Decline group invites from blacklisted players" and toggle:IsEnabled(),"the decline switch is shown")
+    toggle:Click()
+    check(p.db.guardDeclineInvites==true,"the switch turns declining on")
+    toggle:Click()
+    check(p.db.guardDeclineInvites==false,"and off")
+    A.blacklistGuard.install(function() return false end)
+    check(not A.blacklistGuard.declineAvailable(),"declining is unavailable when the events were not registered")
+    local q,qs,qe=T.fresh()
+    q.Toggle()
+    q.Shell.nav.settings:Click(); q.Shell.settingsTabs.alerts:Click()
+    check(not q.Shell.guardDeclineInvites:IsEnabled(),"without DeclineGroup the switch is unavailable")
+    local f,fs,fe=T.H.fresh(root,nil,nil,{region=3,time=100})
+    fe.GetLocale=function() return "frFR" end
+    fs:event("ADDON_LOADED","WhoWho")
+    check(f.L("Decline group invites from blacklisted players")=="Refuser les invitations de groupe des joueurs de la liste noire"
+        and f.L("Declined a group invite from %s.")=="Invitation de groupe de %s refusée.","French text for the decline")
+end
+
+do
     -- Old save: no guardWarn key loads as on; a saved false stays off and the Settings switch shows and changes it.
     local p=T.fresh()
     check(p.db.guardWarn==true,"a save without guardWarn loads as on")

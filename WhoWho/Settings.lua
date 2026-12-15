@@ -118,6 +118,10 @@ function P.CreateSettings(window,S)
             "Warnings are unavailable.",function() return P.db.guardWarn~=false end,
             function(value) P.db.guardWarn=value; return true end,A.blacklistGuard.available())
         S.guardWarn=ui.guardRow.control
+        ui.declineRow=toggleRow(content,"Decline group invites from blacklisted players",nil,
+            "Declining invites is unavailable.",function() return P.db.guardDeclineInvites==true end,
+            function(value) P.db.guardDeclineInvites=value; return true end,A.blacklistGuard.declineAvailable())
+        S.guardDeclineInvites=ui.declineRow.control
         local sound=A.alertSound
         local soundAvailable=sound.available()
         ui.audioRow=toggleRow(content,soundAvailable and "Play sound with alerts" or "Alert sound is unavailable.",
@@ -411,9 +415,7 @@ function P.CreateSettings(window,S)
     local function arrangeAlerts(ui,x,content,right,width,groupY,rowY,viewHeight,inPane)
         local alertStart=groupY-contentTop
         placeBand(ui.tooltipTitle,x,alertStart,content)
-        local guardY=arrangeToggle(x,content,ui.tooltipRow,rowY-contentTop)+24
-        placeBand(ui.guardTitle,x,guardY,content)
-        local bannerY=arrangeToggle(x,content,ui.guardRow,guardY+30)+24
+        local bannerY=arrangeToggle(x,content,ui.tooltipRow,rowY-contentTop)+24
         placeBand(ui.bannerTitle,x,bannerY,content)
         local bannerButtonX=right-S.testBannerButton:GetWidth()
         local helpY=bannerY+P.SectionBandHeight+10
@@ -441,7 +443,11 @@ function P.CreateSettings(window,S)
         local unlockButtonX=right-S.achievementTestSoundButton:GetWidth()
         local unlockEnd=arrangeSlider(x,ui.unlockVolume,S.achievementVolumeSlider,S.achievementVolumeLabel,unlockVolumeY,unlockButtonX-8)
         position(S.achievementTestSoundButton,unlockEnd+8,unlockVolumeY)
-        local audioBottom=unlockVolumeY+34
+        -- Last, so the sound controls above keep their place in a short pane.
+        local guardY=unlockVolumeY+34+24
+        placeBand(ui.guardTitle,x,guardY,content)
+        local declineY=arrangeToggle(x,content,ui.guardRow,guardY+30)+4
+        local audioBottom=arrangeToggle(x,content,ui.declineRow,declineY)
 
         if inPane then arrangeScroll(ui.view,ui.content,width,viewHeight,audioBottom+6); return end
         local previewY=audioBottom+10

@@ -38,6 +38,7 @@ function SavedSettings.restore(old,scale,version)
         saveReminder=old.saveReminder~=false,
         lfgHighlight=old.lfgHighlight~=false,
         guardWarn=old.guardWarn~=false,
+        guardDeclineInvites=old.guardDeclineInvites==true,
         groupDwell=SavedSettings.groupDwell(old.groupDwell)}
     -- On by default: only an explicit false is kept. Nameplates keeps either boolean.
     for _,key in ipairs({"automaticTarget","automaticMouseover","relogRefresh"}) do
