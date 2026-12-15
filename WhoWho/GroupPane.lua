@@ -13,7 +13,7 @@ local endOf=G.endOf
 local inset,tabHeight,listGap=24,28,6
 -- The same rhythm as the encounter pane.
 local searchTop,tabTop=80,118
-local slotHeight,indent,edgePad,actionSize,actionGap,chipWidth=44,30,12,28,8,84
+local slotHeight,indent,edgePad,actionSize,actionGap,chipWidth=50,30,12,28,8,84
 local minName=140 -- the name keeps this much beside a Guild chip and both buttons
 local pagerHeight,footerGap=P.PagerHeight,8
 
@@ -288,7 +288,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         slot:SetSize(width,slotHeight)
         local nameWidth=math.max(0,width-indent-edgePad-chipWidth-actionGap)
         slot.name:SetSize(nameWidth,22)
-        slot.late:ClearAllPoints(); slot.late:SetPoint("TOPLEFT",indent,-27); slot.late:SetSize(nameWidth,14)
+        slot.late:ClearAllPoints(); slot.late:SetPoint("TOPLEFT",indent,-29); slot.late:SetSize(nameWidth,14)
         slot.chip:ClearAllPoints(); slot.chip:SetPoint("RIGHT",-edgePad,0)
         slot.nameWidth=nameWidth
         slot.chip:SetWidth(chipWidth)
@@ -315,7 +315,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         local joined=not pvp and text(member.joinedIn) or nil
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
-        slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -5 or -11)
+        slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -7 or -14)
         slot.chip:SetShown(saved~=nil or guildListed)
         slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or guildListed and L("Guild Blacklist") or "")
         -- A Guild chip leaves the buttons beside it: as wide as its text, or as the short "Guild" when the full caption would
@@ -342,7 +342,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         end
     end
 
-    local function bind(slot,entry,index,rows)
+    local function bind(slot,entry,index,rows,before)
         if (slot.entry and slot.entry.key)~=(entry and entry.key) then
             clearInput(slot); clearInput(slot.addFriend); clearInput(slot.addList)
         end
@@ -354,7 +354,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         if not entry then return end -- hiding the slot already drops its tooltip (OnHide)
         local band=entry.member==nil
         slot.band.topEdge:SetShown(index>1) -- the list header already draws the first line
-        slot.band:SetShown(band); slot.rule:SetShown(not band)
+        slot.band:SetShown(band); slot.rule:SetShown(not band and index>1 and before.member~=nil) -- the band or list header above already draws the line
         slot.background:SetAlpha(band and 0 or 1)
         for _,field in ipairs({slot.name,slot.late,slot.addFriend,slot.addList,slot.chip}) do field:SetShown(not band) end
         slot.selected=not band and (selectedKey and entry.key==selectedKey or not selectedKey and entry.found==true)
@@ -403,7 +403,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         for index=#slots+1,visible do arrangeSlot(createSlot(index),index) end
         local line=self:Selected()
         if not line then selectedKey=nil end -- before bind: a stale key would suppress the search marks
-        for index,slot in ipairs(slots) do bind(slot,index<=visible and tab.entries[first+index] or nil,index,rows) end
+        for index,slot in ipairs(slots) do bind(slot,index<=visible and tab.entries[first+index] or nil,index,rows,tab.entries[first+index-1]) end
         for _,button in ipairs(tabs) do
             button.selected=button==tab
             P.UpdateButton(button)
