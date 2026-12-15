@@ -689,9 +689,12 @@ do
         and not ledger.knownFor(row(wrong).entry.row),
         "a conflicting GUID gets no class or faction")
     check(not ledger.knownFor({region=3,name="Tagada",guid="g1",playerId=saved.id})
-        and not ledger.knownFor({region=3,name=saved.fullName,guid="g1",playerId=saved.id+1})
         and ledger.knownFor({region=3,name=saved.fullName,guid="g1",playerId=saved.id}),
-        "a one-part name or another record ID gets no class or faction")
+        "a one-part name gets no class or faction")
+    check(ledger.knownFor({region=3,name=saved.fullName,guid="g1",playerId=saved.id+1}).class.value=="SHAMAN",
+        "another record ID with the saved GUID is the same player and gets its class")
+    check(not ledger.knownFor({region=3,name=saved.fullName,guid="other",playerId=saved.id+1}),
+        "another record ID with another GUID gets no class or faction")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")
