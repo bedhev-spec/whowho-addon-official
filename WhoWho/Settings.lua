@@ -113,6 +113,11 @@ function P.CreateSettings(window,S)
         ui.tooltipRow=toggleRow(content,"Show Friend and Blacklist on tooltips","A player's tooltip shows Friend or Blacklisted, with the Blacklist reasons.",
             "Membership labels are unavailable.",tooltip.enabled,tooltip.setEnabled,tooltip.available())
         S.tooltipMembership=ui.tooltipRow.control
+        ui.guardTitle=band("Invites and whispers",content)
+        ui.guardRow=toggleRow(content,"Warn when a blacklisted player invites or whispers you",nil,
+            "Warnings are unavailable.",function() return P.db.guardWarn~=false end,
+            function(value) P.db.guardWarn=value; return true end,A.blacklistGuard~=nil and A.store~=nil)
+        S.guardWarn=ui.guardRow.control
         local sound=A.alertSound
         local soundAvailable=sound.available()
         ui.audioRow=toggleRow(content,soundAvailable and "Play sound with alerts" or "Alert sound is unavailable.",
@@ -406,7 +411,9 @@ function P.CreateSettings(window,S)
     local function arrangeAlerts(ui,x,content,right,width,groupY,rowY,viewHeight,inPane)
         local alertStart=groupY-contentTop
         placeBand(ui.tooltipTitle,x,alertStart,content)
-        local bannerY=arrangeToggle(x,content,ui.tooltipRow,rowY-contentTop)+24
+        local guardY=arrangeToggle(x,content,ui.tooltipRow,rowY-contentTop)+24
+        placeBand(ui.guardTitle,x,guardY,content)
+        local bannerY=arrangeToggle(x,content,ui.guardRow,guardY+30)+24
         placeBand(ui.bannerTitle,x,bannerY,content)
         local bannerButtonX=right-S.testBannerButton:GetWidth()
         local helpY=bannerY+P.SectionBandHeight+10
