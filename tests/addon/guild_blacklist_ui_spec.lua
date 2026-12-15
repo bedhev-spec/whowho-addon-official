@@ -1496,4 +1496,55 @@ do
         and state.attempts[1].record.fullName=="Shared Stone" and p.manual.store.find(3,"Shared Stone").fullName=="Shared Stone" and s.forbiddenCalls==0,"personal and guild rows use the capitalized spelling")
 end
 
+-- Ticking the guild choice with no note offers a hint; it never blocks saving.
+do
+    local hintText="Consider adding a note. It tells your guild why this player is listed."
+    local function hinted(e,c) return e.GameTooltip:IsShown() and e.GameTooltip:GetOwner()==c.guildShare and e.GameTooltip:GetText()==hintText end
+    local p,s,e,S,state=fresh()
+    local c=S.editor.controls
+    S.nav.blacklist:Click(); S.addButton:Click()
+    s:fire(c.guildShare,"OnEnter"); assert(not e.GameTooltip:IsShown(),"unticked hover shows nothing")
+    c.guildShare:Click(); assert(hinted(e,c),"tick with empty note")
+    c.guildShare:Click(); assert(not e.GameTooltip:IsShown(),"untick hides")
+    c.formNote:SetText("   "); c.guildShare:Click(); assert(hinted(e,c),"whitespace-only note")
+    c.guildShare:Click(); c.formNote:SetText("Real reason"); c.guildShare:Click()
+    assert(c.guildShare:GetChecked() and not e.GameTooltip:IsShown(),"real note: no hint")
+    c.formNote:SetText(""); s:fire(c.guildShare,"OnLeave"); s:fire(c.guildShare,"OnEnter")
+    assert(hinted(e,c),"hover re-reads the note")
+    c.guildShare:Click(); c.guildShare:Click(); assert(hinted(e,c))
+    c.formCancel:Click(); assert(not e.GameTooltip:IsShown(),"closing the form clears the hint")
+    assert(p.L(hintText)==hintText)
+
+    S.addButton:Click(); c.formName:SetText("Hint Stone"); c.reasonOptions.other:Click()
+    c.guildShare:Click(); assert(hinted(e,c))
+    c.formSave:Click()
+    assert(not c.form:IsShown() and #state.attempts==1 and (state.attempts[1].approval.note or "")=="","saves without a note")
+    assert(not e.GameTooltip:IsShown())
+end
+do
+    local hintText="Consider adding a note. It tells your guild why this player is listed."
+    local p,s,e,S=fresh({guildBlacklistDefaultWithNote=true})
+    local c=S.editor.controls
+    S.nav.blacklist:Click(); S.addButton:Click()
+    assert(c.guildShare:GetChecked())
+    s:fire(c.guildShare,"OnEnter")
+    assert(e.GameTooltip:IsShown() and e.GameTooltip:GetText()==hintText,"default-ticked blank note shows hint on hover")
+    s:fire(c.guildShare,"OnLeave"); assert(not e.GameTooltip:IsShown())
+    c.formCancel:Click()
+
+    S.nav.guildBlacklist:Click()
+    assert(button(S.list,"Add entry")):Click()
+    assert(not c.guildShare:GetChecked())
+    c.guildShare:Click()
+    assert(e.GameTooltip:IsShown() and e.GameTooltip:GetText()==hintText,"direct guild add")
+    c.formNote:SetText("Has note"); c.guildShare:Click(); c.guildShare:Click()
+    assert(not e.GameTooltip:IsShown())
+    c.formCancel:Click()
+end
+do
+    local p=fresh(nil,nil,"frFR")
+    assert(p.L("Consider adding a note. It tells your guild why this player is listed.")
+        =="Pensez à ajouter une note. Elle explique à votre guilde pourquoi ce joueur est sur la liste.")
+end
+
 print("RESULT Guild Blacklist navigation, consent, personal save, sharing, and layout passed in simulation")

@@ -237,6 +237,12 @@ function P.EditorDialog.Create(parent, options)
         actionRule:SetPoint("TOPLEFT",24,-(497+D)-extra)
         actionRule:SetPoint("TOPRIGHT",-24,-(497+D)-extra)
     end
+    -- Guild entries without a note carry little weight; nudge, never block.
+    local function noteHint()
+        if guildChoice and guildChoice:GetChecked() and not (draft.noteAccepted or ""):find("%S") then
+            return L("Consider adding a note. It tells your guild why this player is listed.")
+        end
+    end
     local function setGuildShare(scope,checked)
         if not guildChoice then return end
         draft.guildScope,draft.shareGuild=scope,scope~=nil and checked==true
@@ -276,11 +282,14 @@ function P.EditorDialog.Create(parent, options)
             if draft.directGuildScope then
                 draft.alsoPersonal=not draft.alsoPersonal
                 setGuildShare(nil)
-                return
+            else
+                local scope=guildShareScope()
+                setGuildShare(scope,scope==draft.guildScope and not draft.shareGuild)
             end
-            local scope=guildShareScope()
-            setGuildShare(scope,scope==draft.guildScope and not draft.shareGuild)
+            local hint=noteHint()
+            if hint then P.ShowTooltip(self,hint) else P.HideTooltip(self) end
         end)
+        P.Tooltip(guildChoice,noteHint)
         setGuildShare(nil)
     end
     function editor.RefreshGuildShare()
@@ -314,6 +323,7 @@ function P.EditorDialog.Create(parent, options)
         draft.addEvidence=nil
         draft.canShareGuild=nil
         draft.directGuildScope,draft.alsoPersonal=nil,nil
+        P.HideTooltip(guildChoice)
         setGuildShare(nil)
         controls.formName:ClearFocus(); controls.formNote:ClearFocus(); clearDuplicate(); options.onHide()
     end)
