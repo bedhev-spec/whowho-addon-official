@@ -32,17 +32,18 @@ end
 -- Guild players get local ids from this base up, clear of the Personal ids.
 local guildBase=1e9
 
--- A saved player is its id and GUID, whatever name a sighting was seen under (a rename keeps the history together); a Guild
--- player has no record, so its displayed name still tells its rows apart.
-local function nameOf(row) return row.playerId>=guildBase and row.name or "" end
-
+-- A Personal player is its region and GUID, so a deleted then re-added entry (new id) keeps one history; a Guild player
+-- has no record, so its id, GUID and displayed name tell its rows apart. A Guild row never joins a Personal one.
 local function samePlayer(a,b)
-    return a.playerId==b.playerId and a.guid==b.guid and nameOf(a)==nameOf(b)
+    local guild=a.playerId>=guildBase
+    if guild~=(b.playerId>=guildBase) then return false end
+    if guild then return a.playerId==b.playerId and a.guid==b.guid and a.name==b.name end
+    return a.guid==b.guid
 end
 
 local function groupKey(row)
-    local name=nameOf(row)
-    return ("%.0f:%.0f:%d:%s%d:%s"):format(row.region,row.playerId,#row.guid,row.guid,#name,name)
+    if row.playerId<guildBase then return ("P:%.0f:%d:%s"):format(row.region,#row.guid,row.guid) end
+    return ("G:%.0f:%.0f:%d:%s%d:%s"):format(row.region,row.playerId,#row.guid,row.guid,#row.name,row.name)
 end
 
 local function episodeKey(row)
@@ -186,6 +187,10 @@ function E.isActive(id)
     return active[id]~=nil
 end
 
+local function savedGuid(record)
+    return record.guid or (record.lastKnown and record.lastKnown.guid)
+end
+
 -- The saved player behind a row, rechecked against the current store and region.
 -- Second result: true when the store and region are still the row's own.
 local function savedForRow(row,anyList)
@@ -193,7 +198,8 @@ local function savedForRow(row,anyList)
     if not store or not row or row.region~=region then return end
     local saved=E.findBlacklist(store,region,row.name,row.guid,anyList)
     if read(GetCurrentRegion)~=region or A.store~=store or A.region~=region then return end
-    if saved and saved.id==row.playerId then return saved,true end
+    -- A Personal row belongs to the entry with its GUID (a re-add has a new id), else to its own id.
+    if saved and (saved.id==row.playerId or row.playerId<guildBase and savedGuid(saved)==row.guid) then return saved,true end
     return nil,true
 end
 
@@ -497,6 +503,7 @@ function E.stop(id,elapsed)
         counted.zone,counted.groupContext=row.zone,row.groupContext
         -- The entry shows the name seen last (a rename; a Guild row only merges with the same name).
         counted.name=row.name
+        counted.playerId=row.playerId
         classKeys[counted]=nil
         counted.endedAt=math.max(counted.endedAt,row.endedAt)
         counted.target=counted.target or row.target
@@ -640,14 +647,11 @@ local function resolvedSaved(store,region,name,guid)
     if saved and saved.membership=="blacklist" and saved.identityState=="resolved" then return saved end
 end
 
-local function savedGuid(record)
-    return record.guid or (record.lastKnown and record.lastKnown.guid)
-end
-
--- A row of this saved player: its id, and its name or (when it has a saved GUID) that GUID, so a renamed sighting counts.
+-- A row of this saved player: its id with the same name, or a Personal row of the saved GUID (a renamed or older-id row).
 local function observedPlayer(row,record)
-    return row.region==record.region and row.playerId==record.id and hasObservation(row)
-        and (A.sameName(row.name,record.fullName) or savedGuid(record)==row.guid)
+    return row.region==record.region and hasObservation(row)
+        and (row.playerId==record.id and A.sameName(row.name,record.fullName)
+            or row.playerId<guildBase and savedGuid(record)==row.guid)
 end
 
 local function observedGuid(rows,record,guid,now)

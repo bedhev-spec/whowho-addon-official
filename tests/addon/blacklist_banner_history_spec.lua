@@ -242,16 +242,18 @@ do
     local older=observation(1,30,"Orgrimmar")
     older.endedAt=96
     local exact=observation(2,60,zone)
-    local badGuid=observation(3,70,"Durotar")
-    badGuid.guid="wrong"
     -- Rule change: the same id and GUID under another name is the same player (a rename), so it counts.
     local renamed=observation(4,71,"Mulgore")
     renamed.name="First Other"
-    local badId=observation(5,72,"Feralas")
-    badId.playerId=42
-    local badRegion=observation(6,73,"Tanaris")
+    -- Rule change: a Personal row of the saved GUID under another id is the same player (a re-add), so it counts.
+    local otherId=observation(5,72,"Feralas")
+    otherId.playerId=42
+    -- Newer than every counted row, so only the GUID and region rules keep them out of Last seen.
+    local badGuid=observation(3,74,"Durotar")
+    badGuid.guid="wrong"
+    local badRegion=observation(6,75,"Tanaris")
     badRegion.region=4
-    local history={version=1,nextId=7,regions={[3]={older,exact,badGuid,renamed,badId},[4]={badRegion}}}
+    local history={version=1,nextId=7,regions={[3]={older,exact,renamed,otherId,badGuid},[4]={badRegion}}}
     local p,s,e,A=fresh(nil,nil,history)
     local saved=s:add("First Person","first")
     local function dateText(at) return e.date("%d/%m/%Y %H:%M",at) end
@@ -265,7 +267,7 @@ do
         and S.checkStatus:IsShown() and S.checkStatus:IsEnabled(),
         "compact Blacklist detail of a classless entry offers Check class instead of the Friend status action")
     check(S.detail.observationLabel:GetText()=="Last seen" and field:IsVisible()
-        and field:GetText()==dateText(71).." · Mulgore" and s.reads()==before,
+        and field:GetText()==dateText(72).." · Feralas" and s.reads()==before,
         "selecting a saved entry uses its latest retained observation time and zone without a unit search")
     local _,_,fieldY=field:GetPoint()
     local _,_,notesY=S.detail.noteEdge:GetPoint()
@@ -303,8 +305,8 @@ do
     check(replacement.id~=saved.id,"re-add has a fresh record ID")
     S.backButton:Click()
     S.rows[1]:Click()
-    check(S.selectedId==replacement.id and not field:IsShown() and field:GetText()=="",
-        "a re-added exact name and GUID cannot inherit the deleted entry's observation")
+    check(S.selectedId==replacement.id and field:IsShown() and field:GetText()==dateText(182),
+        "a re-added exact name and GUID shows the player's earlier observation again")
 end
 
 do

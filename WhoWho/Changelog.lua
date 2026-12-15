@@ -10,6 +10,15 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.2.1",sections={
+        {kind="fixed",
+            en={
+                "Delete a Blacklist entry, then add the same player again: Encounters keeps one row with all their encounters instead of starting a second one.",
+            },
+            fr={
+                "Supprimez une entrée de liste noire, puis ajoutez de nouveau le même joueur : les Rencontres gardent une seule ligne avec toutes ses rencontres au lieu d’en créer une seconde.",
+            }},
+    }},
     {version="1.2.0",sections={
         {kind="new",
             en={
