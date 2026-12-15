@@ -20,7 +20,7 @@ M.entries={
             fr={
                 "Les joueurs sur liste noire masqués dans le chat le restent après un changement de nom, dès que WhoWho les a vus en jeu.",
                 "Les Rencontres gardent une seule ligne par joueur, même s’il figure sur votre liste noire personnelle et sur celle de votre guilde.",
-                "Ajouter de nouveau un joueur sur liste noire, ou l’ajouter à votre liste personnelle, pendant qu’il est en vue ne compte plus la rencontre deux fois.",
+                "Ajouter de nouveau un joueur sur liste noire, ou l’ajouter à votre liste noire personnelle, pendant qu’il est en vue ne compte plus la rencontre deux fois.",
             }},
     }},
     {version="1.2.1",sections={
