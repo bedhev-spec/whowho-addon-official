@@ -504,7 +504,11 @@ function E.stop(id,elapsed)
     local ok=valid(row,row.region)
     -- An overlapping encounter that began first moves the stored start back, even when it adds nothing else.
     if ok and counted then counted.startedAt=math.min(counted.startedAt,row.startedAt) end
-    if not ok or (counted and not seenLater(row,counted)) then return end
+    if not ok or (counted and not seenLater(row,counted)) then
+        -- Its id keeps answering for the stored row while the place matches.
+        if ok and counted then aliases[id%limit]={id=id,countedId=counted.id,key=episodeKey(row)} end
+        return
+    end
     fill(row)
     local rows=db.regions[row.region] or {}
     db.regions[row.region]=rows
@@ -591,12 +595,13 @@ function E.groups(region,now)
     local buckets,boundary=E.snapshot(region,now)
     local replacements, entries, groups, byId={},{},{},{}
     -- One row per meeting: its latest seen open encounter stands for every open one and the stored row.
-    local lead,members={},{}
+    local lead,members,byCounted={},{},{}
     for id,row in pairs(active) do
         local meeting=meetings[id]
         if row.region==region then
             members[meeting]=members[meeting] or {}
             table.insert(members[meeting],id)
+            if meeting.counted then byCounted[meeting.counted]=meeting end
             if hasObservation(row) and (not meeting.counted or seenLater(row,meeting.counted))
                 and (not lead[meeting] or seenLater(row,lead[meeting])) then lead[meeting]=row end
         end
@@ -606,8 +611,9 @@ function E.groups(region,now)
     end
     for _,section in ipairs({"Now","Recent","Earlier","Ended"}) do
         for _,row in ipairs(buckets[section]) do
-            local meeting=meetings[row.id]
-            local duplicate=(meeting and lead[meeting]~=row) or replacements[row.id]
+            local open=meetings[row.id]
+            local meeting=open or byCounted[row]
+            local duplicate=(open and lead[open]~=row) or replacements[row.id]
             if not duplicate and hasObservation(row) then
                 local key=groupKey(row)
                 local group=groups[key]
@@ -630,12 +636,15 @@ function E.groups(region,now)
                 byId[row.id]=group
                 group.episodeKeys[row.id]=episodeKey(row)
                 if meeting then
+                    -- Behind the stored row, an open member is reachable only from its own place.
                     for _,id in ipairs(members[meeting]) do
-                        byId[id]=group
-                        group.episodeKeys[id]=episodeKey(active[id])
+                        if open or episodeKey(active[id])==episodeKey(row) then
+                            byId[id]=group
+                            group.episodeKeys[id]=episodeKey(active[id])
+                        end
                     end
                     local counted=meeting.counted
-                    if counted then
+                    if open and counted then
                         byId[counted.id]=group
                         group.episodeKeys[counted.id]=group.episodeKeys[row.id]
                     end
