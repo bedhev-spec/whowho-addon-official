@@ -543,6 +543,41 @@ do
     local count=0 for _,line in ipairs(log) do if line=="decline" then count=count+1 end end
     check(count==1,"a duplicate event with the warning off declines once")
     p.db.guardWarn=true
+
+    -- The role-invite popup closes after the group popup; absent, secret or throwing is harmless.
+    local line="print:Declined a group invite from Rex Hunter."
+    local popup={}
+    e.LFGInvitePopup=popup
+    e.StaticPopupSpecial_Hide=function(frame) log[#log+1]=rawequal(frame,popup) and "special" or "special?" end
+    check(invite("Rex Hunter","gp1")=="decline|hide:PARTY_INVITE|special|"..line,"the role popup is closed after the group popup")
+    e.DeclineGroup=function() log[#log+1]="decline"; error("fail",0) end
+    check(invite("Rex Hunter","gp1")=="decline","the role popup is not closed when the decline failed")
+    e.DeclineGroup=function() log[#log+1]="decline" end
+    e.StaticPopupSpecial_Hide=function() error("no special",0) end
+    check(invite("Rex Hunter","gp1")=="decline|hide:PARTY_INVITE|"..line,"a throwing role popup close still prints the line")
+    e.StaticPopupSpecial_Hide=function() log[#log+1]="special" end
+    e.LFGInvitePopup=nil
+    check(invite("Rex Hunter","gp1")=="decline|hide:PARTY_INVITE|"..line,"an absent role popup is skipped")
+    e.LFGInvitePopup=popup
+    local real=e.issecretvalue
+    for _,secret in ipairs({popup,e.StaticPopupSpecial_Hide}) do
+        e.issecretvalue=function(v) return rawequal(v,secret) or real(v) end
+        check(invite("Rex Hunter","gp1")=="decline|hide:PARTY_INVITE|"..line,"a secret role popup global is skipped")
+    end
+    e.issecretvalue=real
+    e.StaticPopupSpecial_Hide=nil
+    check(invite("Rex Hunter","gp1")=="decline|hide:PARTY_INVITE|"..line,"a missing StaticPopupSpecial_Hide is skipped")
+    check(errors==0,"none of that reached the error handler")
+
+    -- A banner fault is reported once and does not block the decline.
+    local show=B.showLive
+    B.showLive=function() error("banner boom",0) end
+    local reported={}
+    s.errorHandler=function(err) reported[#reported+1]=err end
+    check(invite("Rex Hunter","gp1")=="decline|hide:PARTY_INVITE|"..line and #reported==1 and reported[1]=="banner boom",
+        "a throwing banner is reported once and the invite is still declined")
+    B.showLive=show
+    s.errorHandler=function() errors=errors+1 end
 end
 
 do
@@ -567,7 +602,8 @@ do
     fe.GetLocale=function() return "frFR" end
     fs:event("ADDON_LOADED","WhoWho")
     check(f.L("Decline group invites from blacklisted players")=="Refuser les invitations de groupe des joueurs de la liste noire"
-        and f.L("Declined a group invite from %s.")=="Invitation de groupe de %s refusée.","French text for the decline")
+        and f.L("Declined a group invite from %s.")=="Invitation de groupe de %s refusée."
+        and f.L("Declining invites is unavailable.")=="Le refus des invitations est indisponible.","French text for the decline")
 end
 
 do

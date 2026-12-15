@@ -40,12 +40,16 @@ local function prune(now)
     end
 end
 
--- Declines the pending group invite like the popup's own cancel, then closes the popup; false when the decline did not run.
+-- Declines the pending group invite like the popup's own cancel, then closes its popups and prints one line.
+-- A failed decline leaves the popups and the chat alone, so the player can still answer.
 local function decline(name)
-    if not readable(DeclineGroup) or not pcall(DeclineGroup) then return false end
+    if not readable(DeclineGroup) or not pcall(DeclineGroup) then return end
     if readable(StaticPopup_Hide) then pcall(StaticPopup_Hide,"PARTY_INVITE") end
+    -- The role-invite popup; both globals may be absent in Forever.
+    if readable(StaticPopupSpecial_Hide) and readable(LFGInvitePopup) and LFGInvitePopup~=nil then
+        pcall(StaticPopupSpecial_Hide,LFGInvitePopup)
+    end
     pcall(print,P.L("Declined a group invite from %s."):format(name))
-    return true
 end
 
 -- Shows the warning banner with its sound; true when it appeared.
@@ -89,9 +93,15 @@ local function handle(event,...)
     local saved=R.savedSighting(store,region,name,guid,lookup)
     -- Native reads can dispatch other callbacks: the book and region must still be the ones matched.
     if not saved or A.store~=store or A.region~=region or read(GetCurrentRegion)~=region then return end
-    if warns and warn(spec,saved) and now then prune(now); lastWarned[key]=now end
-    -- A Friend on the Guild Blacklist is warned, never declined. The stamp is set first: one event, one decline.
-    if declines and P.SavedStanding.of(store,region,name,guid,lookup).kind~="friend" then
+    -- A Friend on the Guild Blacklist is warned, never declined.
+    declines=declines and P.SavedStanding.of(store,region,name,guid,lookup).kind~="friend"
+    if warns then
+        -- A banner fault must not block the decline.
+        local ok,shown=pcall(warn,spec,saved)
+        if not ok then P.Signals.report(shown) elseif shown and now then prune(now); lastWarned[key]=now end
+    end
+    -- The stamp is set first: one event, one decline.
+    if declines then
         if now then prune(now); lastWarned[key]=now end
         decline(saved.name)
     end
