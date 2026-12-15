@@ -11,12 +11,23 @@ M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscell
 
 M.entries={
     {version="1.2.1",sections={
+        {kind="improved",
+            en={
+                "Achievement, change log and save reminder banners sit closer to the top of the screen, and a right click closes them.",
+                "Tick \"Also add to Guild Blacklist\" with an empty note, and a tooltip suggests adding one so your guild knows why the player is listed. You can still save without it.",
+            },
+            fr={
+                "Les bannières de succès, de nouveautés et de rappel de sauvegarde sont plus près du haut de l’écran, et un clic droit les ferme.",
+                "Cochez « Ajouter aussi à la liste noire de guilde » avec une note vide, et un tooltip vous suggère d’en ajouter une pour que votre guilde sache pourquoi ce joueur est sur la liste. Vous pouvez toujours enregistrer sans note.",
+            }},
         {kind="fixed",
             en={
                 "Delete a Blacklist entry, then add the same player again: Encounters keeps one row with all their encounters instead of starting a second one.",
+                "In the Encounters group lists, rows have more room for \"joined in\", and the first player under a group no longer has a double line above their name.",
             },
             fr={
                 "Supprimez une entrée de liste noire, puis ajoutez de nouveau le même joueur : les Rencontres gardent une seule ligne avec toutes ses rencontres au lieu d’en créer une seconde.",
+                "Dans les listes de groupes des Rencontres, les lignes laissent plus de place à « a rejoint à », et le premier joueur sous un groupe n’a plus de double trait au-dessus de son nom.",
             }},
     }},
     {version="1.2.0",sections={
