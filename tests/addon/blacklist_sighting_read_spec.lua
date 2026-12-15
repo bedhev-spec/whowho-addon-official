@@ -14,8 +14,8 @@ do
         "a Personal entry added for a Guild-listed player is read again under its own id")
 end
 
--- A guild match is the same sighting only with the same folded name key, displayed name and GUID.
-for _,case in ipairs({{"another displayed name","GUILD PERSON","gp",2,0},{"another GUID","Guild Person","gp2",1,1}}) do
+-- A guild match is the same sighting only with the same GUID; a player is its region and GUID, so another displayed name is the same group.
+for _,case in ipairs({{"another displayed name","GUILD PERSON","gp",1,0},{"another GUID","Guild Person","gp2",1,1}}) do
     local _,s,_,_,world=guildWorld()
     s:set("target","Guild Person","gp",true)
     s:set("target",case[2],case[3],true)

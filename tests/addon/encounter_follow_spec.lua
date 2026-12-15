@@ -183,6 +183,17 @@ do
         "each member answers to its own place only")
 end
 
+-- A never-observed encounter that stops leaves no alias behind.
+do
+    local ledger,e,rec=setup()
+    local u=assert(ledger.start({id=rec.id,name="First Person",guid="first"},3,1000))
+    local a=assert(ledger.start({id=rec.id,name="First Person",guid="first"},3,1010))
+    local ka=ledger.observe(a,true,false,0,nil)
+    ledger.stop(a,20)
+    ledger.stop(u,40)
+    check(#rowsOf(e)==1 and not ledger.matchesGroup(3,1060,u,ka),"an unobserved encounter keeps no alias after it stops")
+end
+
 -- Achievement facts: one fact for the new row, and the merge adds no again.
 do
     local p,s,e,A=fresh()

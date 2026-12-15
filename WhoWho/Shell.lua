@@ -420,10 +420,15 @@ local function openEncounterGuildEntry(row,ownsSelection)
 end
 local function openEncounterBlacklist(row,ownsSelection)
     local ledger=P.manual.encounterLedger
-    if row.playerId>=1e9 then return openEncounterGuildEntry(row,ownsSelection) end
-    if not ledger.blacklistRecord(row) or not ownsSelection() or S.scrim:IsShown() then return end
+    -- The page of the reasons the pane shows: the Personal entry first, else the Guild one.
+    local function personal()
+        local record=ledger.blacklistRecord(row)
+        return record and record.reasonIds and record
+    end
+    if not personal() then return openEncounterGuildEntry(row,ownsSelection) end
+    if not ownsSelection() or S.scrim:IsShown() then return end
     S.SetSection("blacklist")
-    local record=ledger.blacklistRecord(row)
+    local record=personal()
     if not record or not ownsSelection() or S.section~="blacklist" or S.scrim:IsShown() then return end
     S.revealReason="Entry outside current results"
     S.revealSaved,S.savedOutside,S.compactDetail=true,false,true

@@ -34,18 +34,18 @@ end
 -- Guild players get local ids from this base up, clear of the Personal ids.
 local guildBase=1e9
 
--- A Personal player is its region and GUID, so a deleted then re-added entry (new id) keeps one history; a Guild player
--- has no record, so its id, GUID and displayed name tell its rows apart. A Guild row never joins a Personal one.
+-- A player is its region and GUID, whichever list recorded the row or under which name: a deleted then re-added entry
+-- (new id), a rename and a Guild then Personal listing keep one history. playerId only says which list recorded a row.
 local function samePlayer(a,b)
-    local guild=a.playerId>=guildBase
-    if guild~=(b.playerId>=guildBase) then return false end
-    if guild then return a.playerId==b.playerId and a.guid==b.guid and a.name==b.name end
-    return a.guid==b.guid
+    return a.region==b.region and a.guid==b.guid
+end
+
+local function sameList(a,b)
+    return (a.playerId>=guildBase)==(b.playerId>=guildBase)
 end
 
 local function groupKey(row)
-    if row.playerId<guildBase then return ("P:%.0f:%d:%s"):format(row.region,#row.guid,row.guid) end
-    return ("G:%.0f:%.0f:%d:%s%d:%s"):format(row.region,row.playerId,#row.guid,row.guid,#row.name,row.name)
+    return ("%.0f:%d:%s"):format(row.region,#row.guid,row.guid)
 end
 
 local function episodeKey(row)
@@ -201,7 +201,7 @@ local function savedForRow(row,anyList)
     local saved=E.findBlacklist(store,region,row.name,row.guid,anyList)
     if read(GetCurrentRegion)~=region or A.store~=store or A.region~=region then return end
     -- A Personal row belongs to the entry with its GUID (a re-add has a new id), else to its own id.
-    if saved and (saved.id==row.playerId or row.playerId<guildBase and savedGuid(saved)==row.guid) then return saved,true end
+    if saved and (saved.id==row.playerId or savedGuid(saved)==row.guid) then return saved,true end
     return nil,true
 end
 
@@ -481,7 +481,7 @@ local function previousEnd(rows,row)
     local found
     for _,saved in ipairs(rows) do
         if found then
-            if samePlayer(saved,row) then return saved.endedAt,true end
+            if samePlayer(saved,row) and sameList(saved,row) then return saved.endedAt,true end
         elseif saved==row then found=true end
     end
     return nil,found
@@ -550,7 +550,7 @@ function E.eachStored(region,fn)
     local ends={}
     for i=#rows,1,-1 do
         local row=rows[i]
-        local key=groupKey(row)
+        local key=groupKey(row)..(row.playerId>=guildBase and "G" or "P")
         fn(factOf(row,ends[key]))
         ends[key]=row.endedAt
     end
@@ -685,7 +685,7 @@ end
 local function observedPlayer(row,record)
     return row.region==record.region and hasObservation(row)
         and (row.playerId==record.id and A.sameName(row.name,record.fullName)
-            or row.playerId<guildBase and savedGuid(record)==row.guid)
+            or savedGuid(record)==row.guid)
 end
 
 local function observedGuid(rows,record,guid,now)
@@ -777,15 +777,15 @@ function E.blacklistRecord(row)
     end
 end
 
--- Reason ids of the live Guild Blacklist row behind a guild-range encounter, else nil.
--- The row must carry the id minted for this region, folded name and GUID; the store has no GUID of its own.
+-- Reason ids of the live Guild Blacklist row behind an encounter, else nil. A Guild-range row must carry the id minted for
+-- this region, folded name and GUID (the store has no GUID of its own); a Personal-range one uses the entry of its name.
 function E.guildReasonIds(row)
     local G=P.GuildBlacklist
     if not db or not row or type(row.playerId)~="number" or row.region~=A.region
         or type(G)~="table" or type(G.bannerLookup)~="function" or type(row.name)~="string"
         or type(row.guid)~="string" or not P.CharacterName.IsComplete(row.name) then return end
     local key=guildKey(row.region,row.name,row.guid)
-    if not key or db.guildIds[key]~=row.playerId then return end
+    if not key or row.playerId>=guildBase and db.guildIds[key]~=row.playerId then return end
     local lookup=G.bannerLookup(row.region)
     if not lookup or read(GetCurrentRegion)~=row.region then return end
     local id,_,ids=lookup(row.name)
