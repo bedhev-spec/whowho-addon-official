@@ -115,7 +115,7 @@ local function matches(event, author, zoneChannelID, channelIndex, guid)
     if not scope or (scope.preference and (not scope.installed or P.db[scope.preference] ~= true))
         or not readable(author) or not completeName(author)
         or not readable(guid) or not playerGuid(guid) then return false end
-    local record = store.find(region, author, guid)
+    local record = P.SavedStanding.of(store, region, author, guid).record
     if not M.canMute(record) or not M.muted(record) then return false end
     if event ~= whisper then
         local selfGuid = unit.identitySafe("player") and unit.guid("player")
@@ -124,9 +124,9 @@ local function matches(event, author, zoneChannelID, channelIndex, guid)
     if scope == cityTrade and not publicChannel(zoneChannelID, channelIndex) then return false end
     local now = not record.guid and not (record.lastKnown and record.lastKnown.guid) and ledger.now() or nil
     if read(GetCurrentRegion) ~= region or A.store ~= store or A.region ~= region or revision ~= started then return false end
-    -- Native reads can dispatch other callbacks; use the current indexed record afterwards.
-    record = store.find(region, author, guid)
-    return M.canMute(record) and P.GuildBlacklistName.Key(record.fullName) == P.GuildBlacklistName.Key(author) and M.muted(record)
+    -- Native reads can dispatch other callbacks; use the current indexed record afterwards. The GUID's record decides, whatever name it was saved under.
+    record = P.SavedStanding.of(store, region, author, guid).record
+    return M.canMute(record) and M.muted(record)
         and ledger.matchesChatGuid(store, record, guid, now) and revision == started
 end
 
