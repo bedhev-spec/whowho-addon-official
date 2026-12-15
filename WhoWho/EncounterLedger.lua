@@ -515,7 +515,7 @@ function E.stop(id,elapsed)
     if counted then
         counted.lastObservedAt=row.lastObservedAt
         counted.zone,counted.groupContext=row.zone,row.groupContext
-        -- The entry shows the name seen last (a rename; a Guild row only merges with the same name).
+        -- The entry shows the name seen last (a rename, whichever list recorded the row).
         counted.name=row.name
         counted.playerId=row.playerId
         classKeys[counted]=nil

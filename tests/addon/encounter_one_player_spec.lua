@@ -270,4 +270,53 @@ do
     check(#after==1 and not after[1].guild,"eachStored after a reload reads the merged row once")
 end
 
+-- A Personal entry without reasons shows and opens the Guild entry; one deleted while the page opens selects nothing.
+do
+    local p,s,e,A,world=guildWorld()
+    withReasons(p,world)
+    local ledger=A.encounterLedger
+    world.meet("Guild Person","gp")
+    local row=rows(e)[1]
+    local personal=s:add("Guild Person","gp")
+    for _,record in ipairs(A.records) do
+        if record.id==personal.id then record.reasonIds=nil end -- an older save can hold such an entry
+    end
+    p.Toggle(); p.Shell.SetSection("encounters")
+    local pane=p.Shell.encounters
+    local view
+    for _,child in ipairs(pane.children) do
+        if child.kind=="Button" and child.label:GetText()=="View Blacklist entry" then view=child end
+    end
+    assert(pane:Refresh(row.id))
+    check(view:IsEnabled() and visibleField(pane,function(t) return t=="Griefing" end)~=nil,
+        "a Personal entry without reasons: the pane shows the Guild reasons")
+    s:fire(view,"OnMouseDown","LeftButton"); view:Click()
+    check(p.Shell.section=="guildBlacklist","and View opens the Guild page")
+    -- With reasons, the entry is deleted while the Personal page opens: nothing is selected.
+    A.refresh()
+    p.Shell.SetSection("encounters")
+    assert(pane:Refresh(row.id))
+    local set=p.Shell.SetSection
+    p.Shell.SetSection=function(name)
+        p.Shell.SetSection=set
+        if name=="blacklist" then assert(A.delete(personal)) end
+        return set(name)
+    end
+    s:fire(view,"OnMouseDown","LeftButton"); view:Click()
+    p.Shell.SetSection=set
+    check(p.Shell.selectedId==nil and not p.Shell.revealSaved and not p.Shell.compactDetail,
+        "an entry deleted while its page opens selects nothing")
+end
+
+-- A Guild-range row of a saved Friend takes the missing class from the Friend's lastKnown.
+do
+    local _,s,e,A,world=guildWorld()
+    e.UnitClass=function() return nil end
+    e.UnitFactionGroup=function() return nil end
+    local friend=s:add("Guild Person","gp",nil,"friend")
+    assert(A.store.observe(friend.id,3,"Guild Person","gp","Target",100,"WARLOCK"))
+    world.meet("Guild Person","gp")
+    check(rows(e)[1] and rows(e)[1].playerId>=1e9 and rows(e)[1].class=="WARLOCK","a Friend's class fills the Guild row")
+end
+
 print("RESULT encounter-one-player simulated "..T.count().." passed; no client capability established")
