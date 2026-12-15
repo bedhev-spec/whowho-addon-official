@@ -14,11 +14,11 @@ M.entries={
         {kind="improved",
             en={
                 "Achievement, change log and save reminder banners sit closer to the top of the screen, and a right click closes them.",
-                "Tick \"Also add to Guild Blacklist\" with an empty note, and a tooltip suggests adding one so your guild knows why the player is listed. You can still save without it.",
+                "Tick \"Also add to Guild Blacklist\" with an empty note, and a tooltip suggests adding one. Let your guild know what happened: \"trust me\" only goes so far. You can still save without it.",
             },
             fr={
                 "Les bannières de succès, de nouveautés et de rappel de sauvegarde sont plus près du haut de l’écran, et un clic droit les ferme.",
-                "Cochez « Ajouter aussi à la liste noire de guilde » avec une note vide, et un tooltip vous suggère d’en ajouter une pour que votre guilde sache pourquoi ce joueur est sur la liste. Vous pouvez toujours enregistrer sans note.",
+                "Cochez « Ajouter aussi à la liste noire de guilde » avec une note vide, et un tooltip vous suggère d’en ajouter une. Dites à votre guilde ce qui s’est passé : « faites-moi confiance », ça a ses limites. Vous pouvez toujours enregistrer sans note.",
             }},
         {kind="fixed",
             en={
