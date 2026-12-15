@@ -113,7 +113,7 @@ do
         "the group links to the re-added entry")
 end
 
--- Re-add inside the grace: the old episode still runs, so the count is not asserted (known limit).
+-- Re-add inside the grace: the old episode still runs, yet it is one meeting, counted once.
 do
     local _,s,e,A=fresh()
     local ledger=A.encounterLedger
@@ -124,10 +124,14 @@ do
     assert(A.delete(old))
     local new=s:add("First Person","first")
     s:tick(3)
+    local live=groupsOf(ledger,e.GetServerTime(),"first")
+    check(#live==1 and live[1].count==1,"during the grace the re-add shows one group, count 1")
     s:set("target",nil,nil,true)
     s:tick(10)
     local groups=groupsOf(ledger,e.GetServerTime(),"first")
-    check(#groups==1 and ledger.blacklistRecord(groups[1].row) and ledger.blacklistRecord(groups[1].row).id==new.id,
+    check(#groups==1 and groups[1].count==1 and #e.WhowhoEncounterDB.regions[3]==1,
+        "after the player leaves: one group, count 1, one stored row")
+    check(ledger.blacklistRecord(groups[1].row) and ledger.blacklistRecord(groups[1].row).id==new.id,
         "a re-add inside the grace leaves one group linked to the new entry")
 end
 

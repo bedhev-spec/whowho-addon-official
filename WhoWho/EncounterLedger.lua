@@ -4,7 +4,9 @@ local A=P.manual
 local E={}
 A.encounterLedger=E
 
-local active, updates, aliases, db={},{},{},nil
+local active, aliases, db={},{},nil
+-- Session only: open encounter id -> its meeting, shared by every open encounter of one player; counted is the stored row.
+local meetings={}
 local hour, day, limit=3600,86400,500
 local countInterval=600
 local againGap=45*60
@@ -433,7 +435,11 @@ function E.start(sighting,region,now)
         if samePlayer(row,saved) and (not latest or saved.startedAt>latest.startedAt
             or (saved.startedAt==latest.startedAt and saved.id>latest.id)) then latest=saved end
     end
-    if latest and now-latest.startedAt<countInterval then updates[id]=latest end
+    -- An open encounter of the same player is the same meeting, however long it has run.
+    for otherId,other in pairs(active) do
+        if otherId~=id and other.region==region and samePlayer(row,other) then meetings[id]=meetings[otherId]; break end
+    end
+    meetings[id]=meetings[id] or {counted=latest and now-latest.startedAt<countInterval and latest or nil}
     if latest then remember(row,latest.class,latest.faction) end
     fill(row)
     revision=revision+1
@@ -490,11 +496,15 @@ end
 function E.stop(id,elapsed)
     local row=active[id]
     if not row then return end
-    local counted=updates[id]
-    active[id],updates[id]=nil,nil
+    local meeting=meetings[id]
+    local counted=meeting.counted
+    active[id],meetings[id]=nil,nil
     revision=revision+1
     row.endedAt=math.max(row.lastObservedAt,row.startedAt+math.max(0,math.floor(elapsed)))
-    if not valid(row,row.region) or (counted and not seenLater(row,counted)) then return end
+    local ok=valid(row,row.region)
+    -- An overlapping encounter that began first moves the stored start back, even when it adds nothing else.
+    if ok and counted then counted.startedAt=math.min(counted.startedAt,row.startedAt) end
+    if not ok or (counted and not seenLater(row,counted)) then return end
     fill(row)
     local rows=db.regions[row.region] or {}
     db.regions[row.region]=rows
@@ -525,6 +535,7 @@ function E.stop(id,elapsed)
     -- Trim can drop the row just stored; only a kept row is credited.
     local kept=counted or row
     local prev,found=previousEnd(rows,kept)
+    meeting.counted=found and kept or nil
     if found then report(factOf(kept,not counted and prev or nil)) end
 end
 
@@ -579,17 +590,24 @@ end
 function E.groups(region,now)
     local buckets,boundary=E.snapshot(region,now)
     local replacements, entries, groups, byId={},{},{},{}
+    -- One row per meeting: its latest seen open encounter stands for every open one and the stored row.
+    local lead,members={},{}
     for id,row in pairs(active) do
-        local counted=updates[id]
-        if row.region==region and counted and hasObservation(row) then
-            local latest=replacements[counted.id] or counted
-            if seenLater(row,latest) then replacements[counted.id]=row end
+        local meeting=meetings[id]
+        if row.region==region then
+            members[meeting]=members[meeting] or {}
+            table.insert(members[meeting],id)
+            if hasObservation(row) and (not meeting.counted or seenLater(row,meeting.counted))
+                and (not lead[meeting] or seenLater(row,lead[meeting])) then lead[meeting]=row end
         end
+    end
+    for meeting,row in pairs(lead) do
+        if meeting.counted then replacements[meeting.counted.id]=row end
     end
     for _,section in ipairs({"Now","Recent","Earlier","Ended"}) do
         for _,row in ipairs(buckets[section]) do
-            local counted=updates[row.id]
-            local duplicate=(counted and replacements[counted.id]~=row) or replacements[row.id]
+            local meeting=meetings[row.id]
+            local duplicate=(meeting and lead[meeting]~=row) or replacements[row.id]
             if not duplicate and hasObservation(row) then
                 local key=groupKey(row)
                 local group=groups[key]
@@ -611,9 +629,16 @@ function E.groups(region,now)
                 group.names[row.name]=true
                 byId[row.id]=group
                 group.episodeKeys[row.id]=episodeKey(row)
-                if counted then
-                    byId[counted.id]=group
-                    group.episodeKeys[counted.id]=group.episodeKeys[row.id]
+                if meeting then
+                    for _,id in ipairs(members[meeting]) do
+                        byId[id]=group
+                        group.episodeKeys[id]=episodeKey(active[id])
+                    end
+                    local counted=meeting.counted
+                    if counted then
+                        byId[counted.id]=group
+                        group.episodeKeys[counted.id]=group.episodeKeys[row.id]
+                    end
                 end
             end
         end
