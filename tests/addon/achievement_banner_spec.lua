@@ -1783,4 +1783,17 @@ do
     check(r.title()=="False Alarm" and r.announced(BANNER)==true,"shown at LOADING_SCREEN_DISABLED")
 end
 
+-- An unreadable screen height puts the banner a fixed 24 down.
+do
+    local r=login{prefs=seen(),env=function(e) e.UIParent.GetHeight=function() return nil end end}
+    r.enter()
+    check(r.title()=="Thanks for Sticking Around","the banner still shows")
+    local _,_,_,_,y=r.frame():GetPoint()
+    check(y==-24,"an unreadable screen height puts the banner 24 down")
+    local t=login{prefs=seen(),env=function(e) e.UIParent.GetHeight=function() return 1000 end end}
+    t.enter()
+    local _,_,_,_,y2=t.frame():GetPoint()
+    check(y2==-30,"control: a readable height of 1000 gives 3% down")
+end
+
 print(string.format("RESULT achievement-banner %d passed 0 failed",count))
