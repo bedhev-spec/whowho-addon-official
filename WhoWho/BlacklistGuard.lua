@@ -11,26 +11,26 @@ local actions={
     PARTY_INVITE_REQUEST={text="Invited you",name=1,guid=8,window=1},
     CHAT_MSG_WHISPER={text="Whispered you",name=2,guid=12,window=30},
 }
-local lastWarned,busy={},false
-local timer,age,owns
+local lastWarned,busy,registered={},false,false
+local timer,age,mine
 
 local function stopTimer()
     if timer then timer:SetScript("OnUpdate",nil) end
-    owns=nil
+    mine=nil
 end
--- The live banner has no owner here, so this fades and hides it like the sightings do.
-local function tick(_,elapsed)
+-- The sightings' update loop does not time this banner, so the guard fades and hides it itself.
+-- It acts only while it still owns the live frame: a banner painted by another owner is left alone.
+local tick=P.Signals.guard(function(_,elapsed)
     local B=P.BlacklistBanner
+    if not mine or B.liveOwner()~=mine then stopTimer(); return end
     age=age+elapsed
     local alpha=B.alphaAt(age)
-    -- Fading clears the banner's own owner token: it is only checked while the banner holds.
-    if not B.liveShown() or (alpha==1 and not owns()) then stopTimer(); return end
     if alpha<1 then B.fade(alpha) end
     if alpha==0 then B.hideLive(); stopTimer() end
-end
-local function startTimer(ownsBanner)
+end,function(_,elapsed) age=age+elapsed end)
+local function startTimer(owner)
     timer=timer or CreateFrame("Frame")
-    age,owns=0,ownsBanner
+    age,mine=0,owner
     timer:SetScript("OnUpdate",tick)
 end
 
@@ -40,23 +40,22 @@ local function prune(now)
     end
 end
 
--- A whisper that chat mute hides gets no warning.
-local function muted(store,region,name,guid)
-    local mute=A.chatMute
-    if not mute or not mute.available() then return false end
-    local record=store.find(region,name,guid)
-    return mute.canMute(record) and mute.muted(record)
-end
-
 local function handle(event,...)
     local spec=actions[event]
     if not spec or not P.db or P.db.guardWarn~=true then return end
     local store,region=A.store,A.region
     if not store or not region then return end
-    local name,guid=(select(spec.name,...)),(select(spec.guid,...))
-    if not readable(name) or type(name)~="string" or name=="" then return end
+    local raw,guid=(select(spec.name,...)),(select(spec.guid,...))
+    if not readable(raw) or type(raw)~="string" or raw=="" then return end
     if guid~=nil and (not readable(guid) or type(guid)~="string") then return end
-    if event=="CHAT_MSG_WHISPER" and muted(store,region,name,guid) then return end
+    if guid=="" then guid=nil end
+    local name=raw
+    if event=="CHAT_MSG_WHISPER" then
+        -- A whisper chat mute hides gets no warning; it judges the author as sent, the match uses the plain name.
+        if A.chatMute.hidesWhisper(raw,guid) then return end
+        name=A.playerEvidence.chatName(raw)
+        if not name then return end
+    end
     local key=event..(guid or P.GuildBlacklistName.Key(name))
     local now=read(GetTime)
     if type(now)~="number" or now~=now then now=nil end
@@ -69,10 +68,11 @@ local function handle(event,...)
     if not saved or A.store~=store or A.region~=region or read(GetCurrentRegion)~=region then return end
     if not R.allowsLiveBanner() then return end
     local text=P.L(spec.text)
-    local ownsBanner=P.BlacklistBanner.showLive(saved.name,saved.shown~="" and text.." · "..saved.shown or text,nil,saved.class or saved.hint)
+    local B=P.BlacklistBanner
+    local ownsBanner=B.showLive(saved.name,saved.shown~="" and text.." · "..saved.shown or text,nil,saved.class or saved.hint)
     if not ownsBanner then return end
     if now then prune(now); lastWarned[key]=now end
-    startTimer(ownsBanner)
+    startTimer(B.liveOwner())
     A.alertSound.playBanner(ownsBanner)
 end
 
@@ -85,10 +85,14 @@ function M.onEvent(event,...)
     if not ok then P.Signals.report(err) end
 end
 
--- register is Bootstrap's guarded event registration; returns whether both events are held.
+-- True only when install registered both events.
+function M.available() return registered end
+
+-- register is Bootstrap's guarded event registration.
 function M.install(register)
     if not A.store then return false end
     local invite=register("PARTY_INVITE_REQUEST")
     local whisper=register("CHAT_MSG_WHISPER")
-    return invite and whisper
+    registered=invite and whisper
+    return registered
 end

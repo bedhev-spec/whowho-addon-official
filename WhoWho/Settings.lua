@@ -116,7 +116,7 @@ function P.CreateSettings(window,S)
         ui.guardTitle=band("Invites and whispers",content)
         ui.guardRow=toggleRow(content,"Warn when a blacklisted player invites or whispers you",nil,
             "Warnings are unavailable.",function() return P.db.guardWarn~=false end,
-            function(value) P.db.guardWarn=value; return true end,A.blacklistGuard~=nil and A.store~=nil)
+            function(value) P.db.guardWarn=value; return true end,A.blacklistGuard.available())
         S.guardWarn=ui.guardRow.control
         local sound=A.alertSound
         local soundAvailable=sound.available()

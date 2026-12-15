@@ -14,6 +14,8 @@ local restScale, maxWidth=1.1,341
 B.maxWidth=maxWidth
 local factionSample={Alliance="Warchief Thrall",Horde="Anduin Wrynn"}
 local live, livePaint, test, dragging, openingTest
+-- Who painted the live frame (kept through fades, unlike livePaint); nil once hidden.
+local liveOwner
 local banners=setmetatable({}, {__mode="k"})
 
 function B.alphaAt(age)
@@ -448,7 +450,7 @@ function B.showLive(name,reasons,encounter,class)
     if B.testShown() then return false end
     if not live then live=frameForTest(false) end
     local owner={}
-    livePaint=owner
+    livePaint,liveOwner=owner,owner
     paint(live,name,reasons,class)
     if live.bindEncounter then live:bindEncounter(encounter) end
     live:Show()
@@ -481,9 +483,11 @@ function B.clearLiveEncounter()
     if live and live.bindEncounter then live:bindEncounter(nil) end
 end
 
+function B.liveOwner() return liveOwner end
+
 function B.hideLive()
     if not live then return end
-    livePaint=nil
+    livePaint,liveOwner=nil,nil
     B.clearLiveEncounter()
     resetTransition(live)
     live:Hide()

@@ -44,7 +44,7 @@ local function upvalue(fn,key)
     error("missing upvalue: "..key)
 end
 
-local function fresh(preferences, unsupportedEvent, history, addressBook)
+local function fresh(preferences, unsupportedEvent, history, addressBook, prepare)
     local config={region=3,time=100,db=addressBook}
     local p,s,e=H.fresh(root,preferences,{484,800},config)
     e.WhowhoEncounterDB=history
@@ -80,6 +80,7 @@ local function fresh(preferences, unsupportedEvent, history, addressBook)
             return frame
         end
     end
+    if type(prepare)=="function" then prepare(e) end
     s:event("ADDON_LOADED","WhoWho")
     local A=p.manual
     s.observer=nil
@@ -127,8 +128,8 @@ local function gathering(names)
 end
 local function spot(s,record) s:set("mouseover",record.fullName,record.guid,true) end
 
-local function guildWorld(history)
-    local p,s,e,A=fresh(nil,nil,history)
+local function guildWorld(history,prepare)
+    local p,s,e,A=fresh(nil,nil,history,nil,prepare)
     local world={unsettled=false,listed={["Guild Person"]=true},classReads=0}
     e.UnitClass=function() world.classReads=world.classReads+1; return "Mage","MAGE" end
     e.UnitFactionGroup=function() return "Horde" end

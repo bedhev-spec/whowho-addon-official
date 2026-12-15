@@ -58,10 +58,12 @@ function B.installSightings()
     local update
     -- An early hide (given the support test) frees each counted player still in view for their own banner.
     -- Each release needs a fresh join, so a player is named at most once per count.
+    -- retry.painted is the owner token of this module's own banner: another owner's banner is never hidden here.
     local function hide(stillIn)
         local display=visible
         visible=nil
-        B.hideLive()
+        if retry.painted and retry.painted==B.liveOwner() then B.hideLive() end
+        retry.painted=nil
         for id,join in pairs(display and stillIn and display.batched or {}) do
             local episode=episodes[id]
             if episode and episode.handled and stillIn(episode.sighting) then
@@ -486,6 +488,7 @@ function B.installSightings()
                 if encounter and not ledger.matchesGroup(region,nil,encounter.id,encounter.key) then encounter=nil end
                 local ownsAppearance=B.showLive(saved.name,saved.shown,encounter,saved.class or entry.sighting.class or saved.hint)
                 if not ownsAppearance then break end
+                retry.painted=B.liveOwner()
                 if not allowsLiveBanner() then clearPlates(); suspend(); return end
                 advance()
                 local displayRegion=read(GetCurrentRegion)
@@ -822,6 +825,11 @@ function B.installSightings()
         retry.failRetried,failures=false,0
     end
     local function updateFrame(elapsed)
+        -- Another owner took the live frame: drop the shown state without touching the banner, and serve the queue.
+        if visible and retry.painted~=B.liveOwner() then
+            visible,retry.painted=nil,nil
+            if #queue>0 then pending=true end
+        end
         for i=#queue,1,-1 do
             local entry=queue[i]
             if clock-entry.at>limits.pendingLifetime then discard(i) end
