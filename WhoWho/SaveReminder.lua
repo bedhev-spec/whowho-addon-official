@@ -106,11 +106,11 @@ function R.refresh()
 end
 
 -- The achievement banner look (Blacklist alert field and rim, fixed at 90 % opacity), 400 wide, with the addon logo medallion.
--- Unlike achievements it takes the mouse: a click reloads, the close button dismisses it.
+-- Unlike achievements it takes the mouse: a left click reloads, a right click or the close button dismisses it.
 local C=P.colors
 local width,height,medallion,textLeft,textWidth=400,94,68,96,262
 local margins={20,20,20,20}
-local topFraction=.12
+local topFraction=.03
 local card,broken
 
 local function build()
@@ -120,7 +120,11 @@ local function build()
     -- Same layer as the Blacklist alert, below the achievement banner (which never shows over it).
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:EnableMouse(true)
-    f:SetScript("OnClick",R.click)
+    f:RegisterForClicks("LeftButtonUp","RightButtonUp")
+    f:SetScript("OnClick",function(_,button)
+        local name=P.manual.text(button)
+        if name=="LeftButton" then R.click() elseif name=="RightButton" then R.close() end
+    end)
     f.interior=P.Material(f,"BannerInterior",margins)
     P.TintMaterial(f.interior,C.teal)
     f.rim=P.Material(f,"RimThin",margins,"BORDER")
@@ -160,7 +164,7 @@ function present()
     end
     if not card then return false end
     local screen=UIParent:GetHeight()
-    local offset=type(screen)=="number" and screen==screen and screen>0 and screen<math.huge and screen*topFraction or 100
+    local offset=type(screen)=="number" and screen==screen and screen>0 and screen<math.huge and screen*topFraction or 24
     card:ClearAllPoints()
     card:SetPoint("TOP",UIParent,"TOP",0,-offset)
     card.title:SetText(P.L("Save your data"))

@@ -134,14 +134,14 @@ do
     check(again.title()=="Version "..again.version(),"still pending after a reload")
 end
 
--- Click: the window opens on Settings > Change log, the banner ends like its hold, a right click does nothing.
+-- Click: the window opens on Settings > Change log, the banner ends like its hold; a middle click does nothing.
 do
     local r=login{prefs=copy(OLD)}
     r.enter()
     local f=r.frame()
     f.pointerOver=true
-    f.scripts.OnMouseUp(f,"RightButton")
-    check(r.title()~=nil and not (r.p.Shell.window and r.p.Shell.window:IsShown()),"a right click does nothing")
+    f.scripts.OnMouseUp(f,"MiddleButton")
+    check(r.title()~=nil and not (r.p.Shell.window and r.p.Shell.window:IsShown()),"a middle click does nothing")
     f.scripts.OnMouseUp(f,"LeftButton")
     local S=r.p.Shell
     check(S.window:IsShown() and S.section=="settings","the window opens on Settings")
@@ -157,6 +157,28 @@ do
     q.frame().pointerOver=true
     q.frame().scripts.OnMouseUp(q.frame(),"LeftButton")
     check(QS.settingsTabs.changelog.selected==true,"it moves from another Settings tab to Change log")
+end
+
+-- Right click: the update banner ends without opening a window and stays seen; the achievements follow after the gap.
+do
+    local r=login{prefs=copy(OLD),ach={version=1,veteran=true,regions={[3]={earned={["whowho.new-chapter"]={at=1,announced=true}},keys={}}}}}
+    r.p.Achievements.report({kind="testBanner",region=3})
+    r.enter()
+    local f=r.frame()
+    local S=r.p.Shell
+    check(r.title()~=nil and r.seen()==r.version(),"the update banner is up and marked seen")
+    f.pointerOver=false
+    f.scripts.OnMouseUp(f,"RightButton")
+    check(r.title()~=nil,"a right release outside the banner does nothing")
+    f.pointerOver=true
+    f.scripts.OnMouseUp(f,"RightButton")
+    check(r.title()==nil and not f:IsShown(),"a right click hides it")
+    check(not (S.window and S.window:IsShown()),"no window opens")
+    check(r.seen()==r.version(),"a dismissed update stays seen")
+    r.advance(29.9)
+    check(r.title()==nil,"the next banner waits out the gap")
+    r.advance(.1)
+    check(r.title()~=nil,"the queued achievement follows after the gap")
 end
 
 -- Pending achievements: the update shows first and alone, the achievements follow after the gap.

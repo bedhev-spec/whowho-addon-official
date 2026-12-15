@@ -33,7 +33,7 @@ do
     check(f.title:GetText()=="Save your data","title")
     check(f.rule:GetText()=="Save in advance by using /reload. Click to reload.","line")
     local point,anchor,relative,x,y=f:GetPoint()
-    check(point=="TOP" and anchor==r.e.UIParent and relative=="TOP" and x==0 and y==-96,"top center, 12% of the screen height down")
+    check(point=="TOP" and anchor==r.e.UIParent and relative=="TOP" and x==0 and y==-24,"top center, 3% of the screen height down")
     local interior,rim
     for _,n in ipairs(r.s.nodes) do
         if n.parent==f and n.texture==r.p.media.."LedgerBannerInterior.tga" then interior=n end
@@ -117,6 +117,24 @@ do
     check(not f:IsShown(),"shown 15 seconds")
 end
 
+-- Right click dismisses like the close button: no reload, back after 45 minutes; left click and other buttons as before.
+do
+    local r=due()
+    local f=show(r)
+    check(f.RegisterForClicksArgs and f.RegisterForClicksArgs[1]=="LeftButtonUp" and f.RegisterForClicksArgs[2]=="RightButtonUp","the banner registers left and right clicks")
+    f:Click("MiddleButton")
+    check(f:IsShown() and r.reloads==0,"another button does nothing")
+    r.advance(3)
+    f:Click("RightButton")
+    check(not f:IsShown() and not r.shown() and r.reloads==0,"a right click hides it and never reloads")
+    r.advance(45*MIN-3-1)
+    check(not f:IsShown(),"it stays away until the next period")
+    r.advance(1)
+    check(f:IsShown(),"and comes back after 45 minutes")
+    f:Click("LeftButton")
+    check(r.reloads==1,"a left click still reloads")
+end
+
 -- Priority: a Blacklist alert or its test banner. The reminder waits, and an alert on screen takes it down.
 do
     local r=due()
@@ -196,7 +214,7 @@ do
     local r=due{env=function(e) e.UIParent.GetHeight=function() return nil end end}
     local f=show(r)
     local _,_,_,_,y=f:GetPoint()
-    check(y==-100,"an unreadable screen height puts the banner 100 down")
+    check(y==-24,"an unreadable screen height puts the banner 24 down")
 end
 
 -- Priority: an achievement banner. The reminder waits for it, and achievements never show over the reminder.
