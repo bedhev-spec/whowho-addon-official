@@ -101,7 +101,7 @@ do
     check(f.medallion.texture=="Interface\\AddOns\\WhoWho\\Media\\Achievement-general-thank-you.tga","medallion art from the catalog path")
     check(f.width==400 and f.medallion.width==68 and f.medallion.height==68,"400 wide with a 68 px medallion")
     local point,anchor,relative,x,y=f:GetPoint()
-    check(point=="TOP" and anchor==r.e.UIParent and relative=="TOP" and x==0 and y==-72,"top center, 9% of the screen height down")
+    check(point=="TOP" and anchor==r.e.UIParent and relative=="TOP" and x==0 and y==-24,"top center, 3% of the screen height down")
 end
 
 -- A save from before A New Chapter gets it on its next load, through the normal banner.
@@ -1542,7 +1542,7 @@ do
     check(r.title()=="True Colors","the next achievement is not held by its own banner")
 end
 
--- Click: left opens the window on the Achievements page and ends the banner like its hold; right is ignored.
+-- Click: left opens the window on the Achievements page and ends the banner like its hold; other buttons are ignored (right: see the next block).
 do
     local function rig(o)
         local r=login(o)
@@ -1557,7 +1557,7 @@ do
     local r=rig{prefs=seen()}
     r.enter()
     local f=r.frame()
-    r.click("RightButton"); r.click("MiddleButton")
+    r.click("MiddleButton")
     check(r.title()=="Thanks for Sticking Around" and r.opened==0 and #r.sections==0,"other buttons are ignored")
     r.report("testBanner")
     r.click()
@@ -1577,6 +1577,40 @@ do
     check(r.title()==nil and r.live()==0 and #r.sounds==2,"queue drained, nothing shown twice")
     f.scripts.OnMouseUp(f,"LeftButton")
     check(r.opened==2 and r.live()==0,"a click on a hidden banner does nothing")
+end
+
+-- Right click: ends the banner like its hold and opens nothing; the gap and the queue go on; only over the banner.
+do
+    local r=login{prefs=seen()}
+    r.enter()
+    local S=r.p.Shell
+    local opened=0
+    S.Open=function() opened=opened+1 end
+    r.report("testBanner")
+    r.report("falseAlarm")
+    local f=r.frame()
+    check(r.title()=="Thanks for Sticking Around","the first banner shows")
+    f.pointerOver=false
+    f.scripts.OnMouseUp(f,"RightButton")
+    check(r.title()~=nil,"a right release outside the banner does nothing")
+    local hold
+    for _,t in ipairs(r.timers) do if not t.cancelled and not t.fired then hold=t end end
+    f.pointerOver=true
+    f.scripts.OnMouseUp(f,"RightButton")
+    check(r.title()==nil and not f:IsShown() and opened==0,"a right click hides it and opens no window")
+    check(hold.cancelled==true,"the hold timer is cancelled")
+    hold.cb()
+    check(r.title()==nil and r.live()==1,"a stale hold callback does nothing: the gap still runs")
+    r.advance(29.9)
+    check(r.title()==nil,"the next banner waits out the gap")
+    r.advance(.1)
+    check(r.title()=="False Alarm","the next queued banner shows after the gap")
+    f.scripts.OnMouseUp(f,"RightButton")
+    check(r.title()==nil and opened==0,"and can be dismissed too")
+    r.advance(40)
+    check(r.live()==0 and r.title()==nil,"nothing left over")
+    f.scripts.OnMouseUp(f,"RightButton")
+    check(r.live()==0,"a right click on a hidden banner does nothing")
 end
 
 -- Click on a summary, in combat, with the real window closed then open, and with the page or the shell missing.
@@ -1747,6 +1781,19 @@ do
     r.s:event("LOADING_SCREEN_DISABLED")
     r.advance(1)
     check(r.title()=="False Alarm" and r.announced(BANNER)==true,"shown at LOADING_SCREEN_DISABLED")
+end
+
+-- An unreadable screen height puts the banner a fixed 24 down.
+do
+    local r=login{prefs=seen(),env=function(e) e.UIParent.GetHeight=function() return nil end end}
+    r.enter()
+    check(r.title()=="Thanks for Sticking Around","the banner still shows")
+    local _,_,_,_,y=r.frame():GetPoint()
+    check(y==-24,"an unreadable screen height puts the banner 24 down")
+    local t=login{prefs=seen(),env=function(e) e.UIParent.GetHeight=function() return 1000 end end}
+    t.enter()
+    local _,_,_,_,y2=t.frame():GetPoint()
+    check(y2==-30,"control: a readable height of 1000 gives 3% down")
 end
 
 print(string.format("RESULT achievement-banner %d passed 0 failed",count))

@@ -36,7 +36,7 @@ Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber u
 
 ## Achievements
 
-Earn achievements as you use WhoWho, for example by making a friend of each class or running into the same blacklisted player again. They are grouped into WhoWho, Classes, Friends, and Blacklist. A banner announces new achievements; click it to open **Achievements**. To mute its sound, turn off **Play sound with achievements** under **Settings → Alerts**.
+Earn achievements as you use WhoWho, for example by making a friend of each class or running into the same blacklisted player again. They are grouped into WhoWho, Classes, Friends, and Blacklist. A banner announces new achievements; click it to open **Achievements**, or right-click it to dismiss it. To mute its sound, turn off **Play sound with achievements** under **Settings → Alerts**.
 
 ## Screenshots
 
@@ -108,7 +108,7 @@ Live blacklist alerts, including the banner and its sound, are disabled inside d
 
 ### Why does WhoWho ask me to reload?
 
-WoW saves addon data only when you log out or type `/reload`. After you change your lists, WhoWho shows a reminder every 45 minutes while the changes are unsaved. Click it to reload, or close it; it hides by itself after 15 seconds. It waits while you are in combat, on a loading screen, or while another WhoWho banner is showing. Turn it off with **Save reminder** under **Settings → General**; WoW still saves your lists when you leave the game.
+WoW saves addon data only when you log out or type `/reload`. After you change your lists, WhoWho shows a reminder every 45 minutes while the changes are unsaved. Click it to reload, or right-click or close it to dismiss it; it hides by itself after 15 seconds. It waits while you are in combat, on a loading screen, or while another WhoWho banner is showing. Turn it off with **Save reminder** under **Settings → General**; WoW still saves your lists when you leave the game.
 
 ### Do my lists follow me to my other characters?
 

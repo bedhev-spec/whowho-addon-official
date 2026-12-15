@@ -36,7 +36,7 @@ Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphi
 
 ## Succès
 
-Obtenez des succès en utilisant WhoWho, par exemple en vous faisant un ami de chaque classe ou en recroisant le même joueur de votre liste noire. Ils sont regroupés en WhoWho, Classes, Amis et Liste noire. Une bannière annonce les nouveaux succès ; cliquez dessus pour ouvrir **Succès**. Pour couper le son, désactivez **Jouer un son avec les succès** dans **Paramètres → Alertes**.
+Obtenez des succès en utilisant WhoWho, par exemple en vous faisant un ami de chaque classe ou en recroisant le même joueur de votre liste noire. Ils sont regroupés en WhoWho, Classes, Amis et Liste noire. Une bannière annonce les nouveaux succès ; cliquez dessus pour ouvrir **Succès**, ou faites un clic droit pour la fermer. Pour couper le son, désactivez **Jouer un son avec les succès** dans **Paramètres → Alertes**.
 
 ## Captures d’écran
 
@@ -108,7 +108,7 @@ Les alertes de liste noire sont désactivées dans les donjons et les raids inst
 
 ### Pourquoi WhoWho me demande-t-il de recharger ?
 
-WoW n’enregistre les données des addons qu’à la déconnexion ou avec `/reload`. Après une modification de vos listes, WhoWho affiche un rappel toutes les 45 minutes tant que les changements ne sont pas enregistrés. Cliquez dessus pour recharger, ou fermez-le ; il disparaît de lui-même après 15 secondes. Il attend la fin d’un combat, d’un écran de chargement ou d’une autre bannière WhoWho. Désactivez-le avec **Rappel de sauvegarde** dans **Paramètres → Général** ; WoW enregistre quand même vos listes quand vous quittez le jeu.
+WoW n’enregistre les données des addons qu’à la déconnexion ou avec `/reload`. Après une modification de vos listes, WhoWho affiche un rappel toutes les 45 minutes tant que les changements ne sont pas enregistrés. Cliquez dessus pour recharger, faites un clic droit dessus ou fermez-le pour l’écarter ; il disparaît de lui-même après 15 secondes. Il attend la fin d’un combat, d’un écran de chargement ou d’une autre bannière WhoWho. Désactivez-le avec **Rappel de sauvegarde** dans **Paramètres → Général** ; WoW enregistre quand même vos listes quand vous quittez le jeu.
 
 ### Est-ce que je retrouve mes listes sur mes autres personnages ?
 

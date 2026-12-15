@@ -1,5 +1,5 @@
--- Achievement unlock banner: one session queue, one banner at a time, fixed at 90 % opacity; a left click opens the Achievements page.
--- The same frame also carries the one-time "WhoWho updated" banner (own banner, first in line; a click opens Settings > Change log).
+-- Achievement unlock banner: one session queue, one banner at a time, fixed at 90 % opacity; a left click opens the Achievements page, a right click dismisses it.
+-- The same frame also carries the one-time "WhoWho updated" banner (own banner, first in line; a click opens Settings > Change log, a right click dismisses it).
 -- Holds the login catch-up (not live unlocks) for 15 seconds after the first loading screen of a login or reload; everything waits while the world loads, in combat, behind the new-look notice, the save reminder and a Blacklist alert or its test banner.
 local P=WhowhoPreview
 local C=P.colors
@@ -10,7 +10,7 @@ P.AchievementBanner=AB
 local strata="TOOLTIP"
 -- gapSeconds: pause after a banner before the next one.
 local holdSeconds,gapSeconds,pollSeconds,settleSeconds,graceSeconds=8,30,.5,1,15
-local topFraction=.09
+local topFraction=.03
 -- Frame: 400 wide; the rule line takes 1 or 2 lines of 18 px, so the height is 94 or 112.
 local width,medallion,textLeft,textWidth,lineHeight=400,68,96,280,18
 local baseHeight=76
@@ -60,7 +60,10 @@ local function build()
     f:SetSize(width,baseHeight+2*lineHeight)
     f:SetFrameStrata(strata)
     f:EnableMouse(true)
-    f:SetScript("OnMouseUp",function(_,button) if P.manual.text(button)=="LeftButton" then AB.click() end end)
+    f:SetScript("OnMouseUp",function(_,button)
+        local name=P.manual.text(button)
+        if name=="LeftButton" then AB.click() elseif name=="RightButton" then AB.dismiss() end
+    end)
     f.interior=P.Material(f,"BannerInterior",margins)
     P.TintMaterial(f.interior,C.teal)
     f.rim=P.Material(f,"RimThin",margins,"BORDER")
@@ -111,7 +114,7 @@ end
 -- Top center, a fixed share of the screen height from the top edge.
 local function place()
     local screen=UIParent:GetHeight()
-    local offset=type(screen)=="number" and screen==screen and screen>0 and screen<math.huge and screen*topFraction or 100
+    local offset=type(screen)=="number" and screen==screen and screen>0 and screen<math.huge and screen*topFraction or 24
     frame:ClearAllPoints()
     frame:SetPoint("TOP",UIParent,"TOP",0,-offset)
 end
@@ -207,9 +210,19 @@ local function finish()
     if not schedule(gapSeconds,release) then release() end
 end
 
+-- A banner is on screen and the pointer is over it.
+local function over() return shown and P.manual.nativeRead.read(frame.IsMouseOver,frame)==true end
+
+-- Right release over the banner: end it like its hold, opening nothing (the update banner stays seen).
+function AB.dismiss()
+    if not over() then return end
+    cancel()
+    finish()
+end
+
 -- Left release over the banner: end it first (a banner shown while the window opens is never hidden unseen), then open the window (allowed in combat, like the minimap button) on the Achievements page when it exists, or Settings > Change log for the update banner.
 function AB.click()
-    if not shown or P.manual.nativeRead.read(frame.IsMouseOver,frame)~=true then return end
+    if not over() then return end
     local update,before=updating,seenBefore
     cancel()
     finish()
