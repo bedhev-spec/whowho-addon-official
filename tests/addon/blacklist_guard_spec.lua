@@ -354,6 +354,74 @@ do
     w.invite("Rex Hunter","gp1")
     s:tick(.5)
     check(shown(live()) and live().character:GetText()=="Target Two","a queued sighting is not left waiting")
+
+    -- Nothing polls once the guard took the frame: the dropped state itself must wake the queue.
+    s:set("target",nil,nil,true); s:set("mouseover",nil,nil,true); s:tick(6)
+    s.advance(100)
+    s:set("mouseover","Target One","gt1",true)
+    s:tick(.1)
+    s:set("target","Target Two","gt2",true)
+    s:tick(.1)
+    s:set("mouseover",nil,nil,true)
+    s:tick(.1)
+    check(live().character:GetText()=="Target One","fixture: the first banner is still shown, the second waits")
+    w.invite("Rex Hunter","gp1")
+    s:tick(.5)
+    check(shown(live()) and live().character:GetText()=="Target Two","a queued sighting is served though nothing else polls")
+    s:set("target",nil,nil,true); s:tick(6)
+end
+
+do
+    -- Sightings events leave a guard banner alone.
+    local p,s,e,A,w=world()
+    local B=p.BlacklistBanner
+    s:add("Rex Hunter","gp1")
+    w.invite("Rex Hunter","gp1")
+    local owner=B.liveOwner()
+    check(shown(w.live()) and owner,"fixture: a guard banner with sightings idle")
+    s:event("PLAYER_LEAVING_WORLD")
+    check(shown(w.live()) and B.liveOwner()==owner,"leaving the world does not hide a banner sightings never painted")
+    s:event("PLAYER_ENTERING_WORLD")
+    check(shown(w.live()) and B.liveOwner()==owner,"entering the world does not either")
+end
+
+do
+    -- Input guards, cooldown keys and install without a book.
+    local p,s,e,A,w=world()
+    local live=w.live
+    s:add("Rex Hunter","gp1")
+    s:add("Other Rex","gp2")
+    local silent=0
+    s.errorHandler=function() silent=silent+1 end
+    local real=e.issecretvalue
+    for _,secret in ipairs({"Rex Hunter","gp1"}) do
+        e.issecretvalue=function(v) return v==secret or real(v) end
+        w.invite("Rex Hunter","gp1"); w.whisper("Rex Hunter","gp1")
+        check(not shown(live()) and w.sounds()==0 and silent==0,"a secret string equal to the saved "..secret.." matches nothing")
+    end
+    e.issecretvalue=real
+    for _,guid in ipairs({5,true,{}}) do
+        w.invite("Rex Hunter",guid); w.whisper("Rex Hunter",guid)
+    end
+    w.invite("","gp1"); w.whisper("","gp1")
+    check(not shown(live()) and w.sounds()==0 and silent==0,"a non-string GUID or an empty name matches nothing, with no error")
+
+    -- The cooldown is per GUID: another sender is not silenced; a rename of the same GUID is.
+    w.whisper("Rex Hunter","gp1")
+    check(shown(live()) and w.sounds()==1,"fixture: first whisper warns")
+    w.clear()
+    w.whisper("Other Rex","gp2")
+    check(shown(live()) and w.sounds()==2,"a whisper from another GUID is not on the first sender's cooldown")
+    w.clear()
+    w.whisper("New Name","gp1")
+    check(not shown(live()) and w.sounds()==2,"the same GUID under another name shares one cooldown")
+
+    local guard=A.blacklistGuard
+    guard.install(function() return false end)
+    local book=A.store
+    A.store=nil
+    check(guard.install(function() return true end)==false and not guard.available(),"install without a book leaves the guard unavailable")
+    A.store=book
 end
 
 do
