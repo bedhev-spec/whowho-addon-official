@@ -75,6 +75,14 @@ assert(not say(filter,"CHAT_MSG_WHISPER","Quiet East",guidOff) and not say(filte
 -- An entry saved without a GUID: name match mutes as before, another name does not.
 assert(say(filter,"CHAT_MSG_WHISPER","Noguid West",guidB))
 assert(not say(filter,"CHAT_MSG_WHISPER","Noguid East",guidB))
+-- A GUID known only through lastKnown.guid (record.guid nil) mutes under a new name, not another GUID under the old one.
+local lkGuid,lkOther="Player-1234-000000B5","Player-1234-000000B6"
+local lk=entry(A,"Seen West",nil)
+assert(A.store.observeBlacklist(lk.id,{region=3,name="Seen West",guid=lkGuid,source="Target",at=105,class="MAGE"}))
+local lkRec=A.store.get(lk.id)
+assert(lkRec.guid==nil and lkRec.lastKnown.guid==lkGuid)
+assert(say(filter,"CHAT_MSG_WHISPER","Seen East",lkGuid))
+assert(not say(filter,"CHAT_MSG_WHISPER","Seen West",lkOther))
 -- Secret or malformed author or GUID stays visible.
 for _,bad in ipairs({{sim.secret,guidA},{newName,sim.secret},{"",guidA},{newName,""},{newName,"Creature-0-0-0-0-1-1"},{12,guidA},{newName,12}}) do
     assert(not say(filter,"CHAT_MSG_WHISPER",bad[1],bad[2]))
