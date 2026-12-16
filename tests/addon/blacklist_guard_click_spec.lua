@@ -155,7 +155,7 @@ do
 end
 
 do
-    -- Right click dismisses the warning only; the next warning and the next alert still show.
+    -- Right click dismisses the warning; the next warning and the next alert still show.
     local p,s,e,A,w=world()
     local B=p.BlacklistBanner
     s:add("Rex Hunter","gp1")
@@ -166,7 +166,8 @@ do
     check(shown(live),"a release with no press dismisses nothing")
     w.click("RightButton")
     check(not shown(live) and not B.liveOwner(),"a right click dismisses the warning")
-    check(not timer.handlers.OnUpdate,"and leaves no guard timer running")
+    timer.handlers.OnUpdate(timer,.1)
+    check(not timer.handlers.OnUpdate,"and the guard timer stops at its next frame")
     s.advance(2)
     w.invite("Rex Hunter","gp1")
     check(shown(live) and live.character:GetText()=="Rex Hunter","the next warning still shows")
@@ -177,7 +178,7 @@ do
     s.advance(3)
     check(shown(live) and live.character:GetText()=="Target Person","the next sightings alert still shows")
     w.click("RightButton")
-    check(shown(live),"a right click on a sightings alert does nothing")
+    check(not shown(live),"a right click on a sightings alert dismisses it")
 end
 
 do
@@ -283,6 +284,104 @@ do
     check(shown(live),"a right release off the banner dismisses nothing")
     w.click("RightButton")
     check(not shown(live),"fixture: a clean right click still dismisses")
+end
+
+-- A right click on a sightings alert: the player and its "+N nearby" stay quiet, the recording goes on, others still alert.
+do
+    local s,e,A,list,live,sounds=T.gathering({"First Person","Second Person","Third Person","Fourth Person"})
+    local errors=0
+    s.errorHandler=function() errors=errors+1 end
+    local function right(down,up)
+        s:routePointer({live},"OnMouseDown","RightButton")
+        s:routePointer({live},up or "OnMouseUp","RightButton")
+    end
+    s:tick(2)
+    T.spot(s,list[2])
+    s:tick(.25); s:tick(.4)
+    check(live.more:GetText()=="+1 other nearby" and sounds()==1,"fixture: an alert with one counted player")
+    local recorded=#A.encounterLedger.snapshot(3,nil).Now
+    right()
+    check(not shown(live),"a right click closes the sightings alert")
+    -- A scan before the next update frame, then the frames: no error, nothing alerts again.
+    s:event("PLAYER_TARGET_CHANGED")
+    s:tick(1)
+    check(errors==0 and not shown(live) and sounds()==1,"a scan and an update after the dismissal raise nothing and stay quiet")
+    check(#A.encounterLedger.snapshot(3,nil).Now==recorded,"the encounter recording is unaffected")
+    s:set("mouseover",nil,nil,true)
+    s:tick(1)
+    T.spot(s,list[2])
+    s:tick(2)
+    check(not shown(live) and sounds()==1,"the counted player does not alert because of the dismissal")
+    s:set("target",nil,nil,true)
+    s:tick(1)
+    s:set("target",list[1].fullName,list[1].guid,true)
+    s:tick(2)
+    check(not shown(live) and sounds()==1,"the dismissed player does not alert again inside its cooldown")
+    T.spot(s,list[3])
+    s:tick(1); s:tick(1)
+    check(shown(live) and live.character:GetText()=="Third Person" and sounds()==2,"a different player still alerts")
+    check(errors==0,"no error along the way")
+end
+
+do
+    -- Right click: press and release across a repaint, or off the banner, dismiss nothing.
+    local s,e,A,list,live,sounds=T.gathering({"First Person","Second Person"})
+    s:tick(1)
+    s:routePointer({live},"OnMouseDown","RightButton")
+    s:event("PLAYER_TARGET_CHANGED")
+    A.blacklistGuard.onEvent("PARTY_INVITE_REQUEST","Second Person",false,false,false,false,false,false,list[2].guid)
+    check(shown(live) and live.character:GetText()=="Second Person","fixture: a warning repainted the frame")
+    s:routePointer({live},"OnMouseUp","RightButton")
+    check(shown(live),"a repaint between a right press and release dismisses nothing")
+    s:routePointer({live},"OnMouseDown","RightButton")
+    live.pointerOver=false
+    s:fire(live,"OnMouseUp","RightButton")
+    check(shown(live),"a right release off the banner dismisses nothing")
+    s:routePointer({live},"OnMouseDown","LeftButton")
+    s:routePointer({live},"OnMouseUp","RightButton")
+    check(shown(live),"only a right press arms a right release")
+    s:routePointer({live},"OnMouseDown","RightButton")
+    s:fire(live,"OnLeave")
+    s:routePointer({live},"OnMouseUp","RightButton")
+    check(shown(live),"leaving the banner cancels the right press")
+    -- A rebind without a repaint neither blocks nor causes a dismissal.
+    s:routePointer({live},"OnMouseDown","RightButton")
+    e.WhowhoPreview.BlacklistBanner.clearLiveEncounter()
+    s:routePointer({live},"OnMouseUp","RightButton")
+    check(not shown(live),"a rebind without a repaint does not stop a right click")
+end
+
+do
+    -- The Test banner: a right click closes it and the Settings button reads "Test banner" again.
+    local p,s,e,A=T.fresh()
+    p.Toggle()
+    p.Shell.nav.settings:Click(); p.Shell.settingsTabs.alerts:Click()
+    local button=p.Shell.testBannerButton
+    button:Click()
+    local test=e.WhowhoBlacklistTestBanner
+    check(shown(test) and button.label:GetText()=="Hide test banner","fixture: the Test banner is up")
+    s:routePointer({test},"OnMouseDown","LeftButton")
+    s:routePointer({test},"OnMouseUp","LeftButton")
+    check(shown(test),"a left click leaves the Test banner")
+    s:routePointer({test},"OnMouseDown","RightButton")
+    test.pointerOver=false
+    s:fire(test,"OnMouseUp","RightButton")
+    check(shown(test),"a right release off the Test banner closes nothing")
+    s:routePointer({test},"OnMouseDown","RightButton")
+    s:fire(test,"OnLeave")
+    s:routePointer({test},"OnMouseUp","RightButton")
+    check(shown(test),"leaving the Test banner cancels the right press")
+    s:routePointer({test},"OnMouseDown","RightButton")
+    button:Click(); button:Click()
+    check(shown(test) and button.label:GetText()=="Hide test banner","fixture: the Test banner was reopened")
+    s:routePointer({test},"OnMouseUp","RightButton")
+    check(shown(test),"a press on an earlier opening closes nothing")
+    s:routePointer({test},"OnMouseDown","RightButton")
+    s:routePointer({test},"OnMouseUp","RightButton")
+    check(not shown(test) and button.label:GetText()=="Test banner" and not test:GetScript("OnUpdate"),
+        "a right click closes the Test banner and the button reads Test banner")
+    button:Click()
+    check(shown(test),"the Test banner opens again")
 end
 
 print("RESULT blacklist-guard-click simulated "..T.count().." passed; no client capability established")

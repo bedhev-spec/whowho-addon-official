@@ -333,6 +333,23 @@ do
 end
 
 do
+    -- A right click closes the alert without navigating, and the encounter stays recorded.
+    local p,s,e,A=fresh()
+    s:add("First Person","first")
+    e.IsControlKeyDown=function() return true end
+    e.GetRealZoneText=function() return "Orgrimmar" end
+    s:set("target","First Person","first",true)
+    local live=e.WhowhoBlacklistLiveBanner
+    check(shown(live),"fixture: a sightings alert is up")
+    local recorded=#A.encounterLedger.snapshot(3,nil).Now
+    s:routePointer({live},"OnMouseDown","RightButton")
+    s:routePointer({live},"OnMouseUp","RightButton")
+    check(not p.Shell.window,"a right click does not navigate")
+    check(not shown(live),"a right click hides the alert")
+    check(recorded>=1 and #A.encounterLedger.snapshot(3,nil).Now==recorded,"the encounter row is still recorded")
+end
+
+do
     local p,s,e,A=fresh()
     local first=s:add("First Person","first")
     local second=s:add("Second Person","second")
@@ -364,9 +381,6 @@ do
     press("OnMouseUp")
     check(not p.Shell.window and live.character:GetText()=="Second Person",
         "mouse-up cannot activate a replacement banner")
-    press("OnMouseDown","RightButton")
-    press("OnMouseUp","RightButton")
-    check(not p.Shell.window,"a right click does not navigate")
     press("OnMouseDown")
     press("OnMouseUp")
     check(p.Shell.section=="encounters" and p.Shell.window:IsShown(),
