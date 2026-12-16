@@ -134,7 +134,6 @@ local function guildWorld(history,prepare)
     e.UnitClass=function() world.classReads=world.classReads+1; return "Mage","MAGE" end
     e.UnitFactionGroup=function() return "Horde" end
     e.GetRealZoneText=function() return "Durotar" end
-    e.IsControlKeyDown=function() return true end
     e.C_ClassColor={GetClassColor=function() return {r=.4,g=.8,b=1} end}
     local key=p.GuildBlacklistName.Key
     p.GuildBlacklist.bannerLookup=function()
@@ -161,6 +160,29 @@ local function guildWorld(history,prepare)
         return found
     end
     return p,s,e,A,world
+end
+
+-- The active encounter of one saved player, as the ledger holds it now.
+local function currentEncounter(A,playerId)
+    for _,row in ipairs(A.encounterLedger.snapshot(3,nil).Now) do
+        if row.playerId==playerId then return row end
+    end
+end
+
+-- Opens the Encounters pane on one encounter with no banner click (the banner no longer opens it).
+local function openEncounter(p,A,id)
+    local _,_,byId=A.encounterLedger.groups(3,A.encounterLedger.now())
+    local S=p.Shell
+    S.Open(); S.SetEncountersView("blacklist"); S.SetSection("encounters")
+    local episode={id=id,key=byId[id].episodeKeys[id]}
+    return S.encounters:Refresh(id,episode,function() return true end),episode
+end
+
+-- The sightings used to keep their episode's key current as the place changed; this does the same for a pane opened by hand.
+local function follow(A,episode)
+    local _,_,byId=A.encounterLedger.groups(3,A.encounterLedger.now())
+    local group=byId[episode.id]
+    episode.key=group and group.episodeKeys[episode.id] or episode.key
 end
 
 local function deepCopy(value)
@@ -197,5 +219,5 @@ local function legacyLoad(p,saved)
 end
 return {H=H,check=check,count=function() return count end,visibleField=visibleField,checkTabs=checkTabs,upvalue=upvalue,
     fresh=fresh,shown=shown,known=known,knownClass=knownClass,gathering=gathering,spot=spot,
-    guildWorld=guildWorld,deepCopy=deepCopy,legacyLoad=legacyLoad}
+    guildWorld=guildWorld,openEncounter=openEncounter,follow=follow,currentEncounter=currentEncounter,deepCopy=deepCopy,legacyLoad=legacyLoad}
 end

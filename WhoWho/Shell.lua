@@ -387,22 +387,6 @@ function S.SetSection(section)
     S.Select(filters.selected)
     if section=="guildBlacklist" then requestGuildSync() end
 end
-function S.OpenEncounter(episode,ownsBanner)
-    local A=P.manual
-    local ledger,store,region=A.encounterLedger,A.store,A.region
-    local id,key=episode.id,episode.key
-    local function owns()
-        return A.nativeRead.read(GetCurrentRegion)==region and A.store==store and A.region==region and ownsBanner()
-    end
-    if not ownsBanner() then return end
-    local now=ledger.now()
-    if not owns() or not ledger.matchesGroup(region,now,id,key) then return end
-    S.Open()
-    if S.scrim:IsShown() or not owns() or not ledger.matchesGroup(region,now,id,key) then return end
-    S.SetEncountersView("blacklist")
-    S.SetSection("encounters")
-    if S.section=="encounters" and ownsBanner() then S.encounters:Refresh(id,episode,owns) end
-end
 local function guildRecord(key)
     for _,record in ipairs((P.GuildBlacklistActions.records())) do
         if record.searchKey==key then return record end

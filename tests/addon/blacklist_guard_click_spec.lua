@@ -1,9 +1,9 @@
--- The warning banner's mouse: Ctrl + left click opens the saved entry, a right click dismisses it. Simulated widgets only.
+-- The warning banner's mouse: a left click opens the saved entry, a right click dismisses it. Simulated widgets only.
 local root=arg[1] or "."
 local T=dofile(root.."/tests/addon/banner_support.lua")(root)
 local check,shown=T.check,T.shown
 
--- refuse: the client refuses the Ctrl watcher, so the banner has no Ctrl + click.
+-- refuse: the client refuses the modifier event; clicks no longer depend on it.
 local function world(refuse)
     local prepare=refuse and function(e)
         local create=e.CreateFrame
@@ -25,7 +25,9 @@ local function world(refuse)
     function w.invite(name,guid) s:event("PARTY_INVITE_REQUEST",name,false,false,false,false,false,false,guid) end
     function w.press(button) s:routePointer({w.live()},"OnMouseDown",button) end
     function w.release(button) s:routePointer({w.live()},"OnMouseUp",button) end
-    function w.click(button) w.press(button); w.release(button) end
+    -- A press in the first half second after a paint is ignored: a click moves the clock past it first.
+    function w.settle() s.advance(.6) end
+    function w.click(button) if button=="LeftButton" then w.settle() end w.press(button); w.release(button) end
     function w.timer()
         local found
         for _,node in ipairs(s.nodes) do
@@ -56,14 +58,114 @@ do
     w.invite("Rex Hunter","gp1")
     local live=w.live()
     check(shown(live),"fixture: a warning is up")
+    -- Ctrl is not needed, and holding it changes nothing.
     e.IsControlKeyDown=function() return false end
     w.click("LeftButton")
-    check(not p.Shell.window,"a left click without Ctrl does nothing")
+    check(p.Shell.window:IsShown() and p.Shell.section=="blacklist" and selectedName(p)==rex.fullName,
+        "a plain left click opens the Blacklist page on the warned Personal entry")
+    check(shown(live),"the warning stays up")
+    p.Shell.window:Hide()
+    p.Shell.Select(nil)
     e.IsControlKeyDown=function() return true end
     w.click("LeftButton")
     check(p.Shell.window:IsShown() and p.Shell.section=="blacklist" and selectedName(p)==rex.fullName,
-        "Ctrl + left click opens the Blacklist page on the warned Personal entry")
-    check(shown(live),"the warning stays up")
+        "a left click with Ctrl held opens it too")
+end
+
+do
+    -- A press during the first half second after the paint opens nothing; a later click does.
+    local p,s,e,A,w=world()
+    local rex=s:add("Rex Hunter","gp1")
+    w.invite("Rex Hunter","gp1")
+    s.advance(.4)
+    w.press("LeftButton"); w.release("LeftButton")
+    check(not p.Shell.window,"a press right after the paint opens nothing")
+    w.press("LeftButton")
+    s.advance(.2)
+    w.release("LeftButton")
+    check(not p.Shell.window,"a press that began early stays spent when released after the delay")
+    w.press("LeftButton"); w.release("LeftButton")
+    check(p.Shell.window:IsShown() and selectedName(p)==rex.fullName,"a click after the delay opens the entry")
+end
+
+do
+    -- A clock that cannot be read never blocks a click: not at the press, not at the paint.
+    local p,s,e,A,w=world()
+    local rex=s:add("Rex Hunter","gp1")
+    local clock=e.GetTime
+    w.invite("Rex Hunter","gp1")
+    e.GetTime=function() return nil end
+    w.press("LeftButton"); w.release("LeftButton")
+    check(p.Shell.window:IsShown() and selectedName(p)==rex.fullName,"an unreadable clock at the press allows the click")
+    local q,qs,qe,QA,qw=world()
+    local rex2=qs:add("Rex Hunter","gp1")
+    local qclock=qe.GetTime
+    qe.GetTime=function() return nil end
+    qw.invite("Rex Hunter","gp1")
+    qe.GetTime=qclock
+    qw.press("LeftButton"); qw.release("LeftButton")
+    check(q.Shell.window:IsShown() and selectedName(q)==rex2.fullName,"an unreadable clock at the paint allows the click")
+end
+
+do
+    -- A release away from the banner opens nothing.
+    local p,s,e,A,w=world()
+    s:add("Rex Hunter","gp1")
+    w.invite("Rex Hunter","gp1")
+    w.settle()
+    w.press("LeftButton")
+    w.live().pointerOver=false
+    s:fire(w.live(),"OnMouseUp","LeftButton")
+    check(not p.Shell.window,"a left release off the banner opens nothing")
+    w.live().pointerOver=true
+    s:fire(w.live(),"OnLeave")
+    w.release("LeftButton")
+    check(not p.Shell.window,"a left release after leaving the banner opens nothing")
+    -- Only a left press arms a left release.
+    w.settle()
+    w.press("MiddleButton")
+    w.release("LeftButton")
+    check(not p.Shell.window,"a left release after a middle press opens nothing")
+    w.press("RightButton")
+    w.release("LeftButton")
+    check(not p.Shell.window,"a left release after a right press opens nothing")
+end
+
+do
+    -- A drag moves the banner and saves its position; the release opens nothing.
+    local p,s,e,A,w=world()
+    s:add("Rex Hunter","gp1")
+    w.invite("Rex Hunter","gp1")
+    local live=w.live()
+    w.settle()
+    w.press("LeftButton")
+    s:fire(live,"OnDragStart")
+    s:fire(live,"OnDragStop")
+    w.release("LeftButton")
+    check(not p.Shell.window and p.db.bannerPosition,"a drag opens nothing and saves the position")
+end
+
+do
+    -- A click in combat opens the window without an error.
+    local p,s,e,A,w=world()
+    local rex=s:add("Rex Hunter","gp1")
+    w.invite("Rex Hunter","gp1")
+    local errors=0
+    s.errorHandler=function() errors=errors+1 end
+    s.combat(true)
+    check(pcall(w.click,"LeftButton") and errors==0,"a click in combat raises no error")
+end
+
+do
+    -- A Friend who is also on the Guild Blacklist is warned as a Guild entry and opens the Guild page.
+    local p,s,e,A,w=world()
+    s:add("Guild Friend","gf9",nil,"friend")
+    w.listed={["Guild Friend"]=true}
+    w.guildRows({"Other Guild","Guild Friend"})
+    w.invite("Guild Friend","gf9")
+    check(shown(w.live()) and w.live().reasons:GetText():find("Guild Blacklist",1,true),"fixture: a Guild warning for a Friend")
+    w.click("LeftButton")
+    check(p.Shell.section=="guildBlacklist" and selectedName(p)=="Guild Friend","a Friend on the Guild list opens the Guild page")
 end
 
 do
@@ -101,7 +203,33 @@ do
     check(shown(w.live()) and w.live().reasons:GetText():find("Guild Blacklist",1,true),"fixture: a Guild warning")
     w.click("LeftButton")
     check(p.Shell.window:IsShown() and p.Shell.section=="guildBlacklist" and selectedName(p)=="Guild Only",
-        "Ctrl + left click opens the Guild Blacklist page on the entry")
+        "a left click opens the Guild Blacklist page on the entry")
+end
+
+do
+    -- A sightings alert opens the entry for a Personal, a renamed, a Guild-only and a Friend-on-Guild player.
+    local cases={
+        {"Personal","Rex Hunter","gp1","blacklist","Rex Hunter",function(w,s) s:add("Rex Hunter","gp1") end},
+        {"renamed","New Name","gp1","blacklist","Rex Hunter",function(w,s) s:add("Rex Hunter","gp1") end},
+        {"Guild-only","Guild Only","gg2","guildBlacklist","Guild Only",function(w) w.listed={["Guild Only"]=true}; w.guildRows({"Other Guild","Guild Only"}) end},
+        {"Friend on the Guild list","Guild Friend","gf9","guildBlacklist","Guild Friend",function(w,s)
+            s:add("Guild Friend","gf9",nil,"friend"); w.listed={["Guild Friend"]=true}; w.guildRows({"Other Guild","Guild Friend"}) end},
+    }
+    for _,case in ipairs(cases) do
+        local label,name,guid,page,selected,prepare=table.unpack(case)
+        local p,s,e,A,w=world()
+        prepare(w,s)
+        s:set("target",name,guid,true)
+        check(shown(w.live()) and w.live().character:GetText()==name,label..": fixture: a sightings alert is up")
+        local recorded=A.encounterLedger.snapshot(3,nil).Now
+        local count,start=#recorded,recorded[1] and recorded[1].lastObservedAt
+        w.click("LeftButton")
+        check(p.Shell.window:IsShown() and p.Shell.section==page and selectedName(p)==selected,
+            label..": a left click on the alert opens the entry's page with it selected")
+        local after=A.encounterLedger.snapshot(3,nil).Now
+        check(shown(w.live()) and #after==count and (not start or after[1].lastObservedAt==start),
+            label..": the alert stays up and the encounter row is as recorded")
+    end
 end
 
 do
@@ -109,6 +237,7 @@ do
     local p,s,e,A,w=world()
     local rex=s:add("Rex Hunter","gp1")
     w.invite("Rex Hunter","gp1")
+    w.settle()
     w.press("LeftButton")
     assert(A.store.move(rex.id,"friend",e.GetServerTime()))
     A.refresh()
@@ -142,6 +271,7 @@ do
     local p,s,e,A,w=world()
     s:add("Rex Hunter","gp1"); s:add("Other Person","gp2")
     w.invite("Rex Hunter","gp1")
+    w.settle()
     w.press("LeftButton")
     s.advance(2)
     w.invite("Other Person","gp2")
@@ -182,14 +312,22 @@ do
 end
 
 do
-    -- With the Ctrl watcher refused the banner has no click actions; it still fades and hides on its timer.
+    -- With the modifier event refused the clicks still work, and the banner fades and hides on its timer.
+    local p,s,e,A,w=world(true)
+    local rex=s:add("Rex Hunter","gp1")
+    w.invite("Rex Hunter","gp1")
+    w.click("LeftButton")
+    check(p.Shell.section=="blacklist" and selectedName(p)==rex.fullName and shown(w.live()),
+        "with the modifier event refused a left click still opens the entry")
+    w.click("RightButton")
+    check(not shown(w.live()),"with the modifier event refused a right click still dismisses")
+end
+
+do
+    -- The same refusal: the warning still fades and hides on its timer.
     local p,s,e,A,w=world(true)
     s:add("Rex Hunter","gp1")
     w.invite("Rex Hunter","gp1")
-    w.click("LeftButton")
-    check(not p.Shell.window and shown(w.live()),"without the Ctrl watcher a Ctrl-click opens nothing")
-    w.click("RightButton")
-    check(shown(w.live()),"without the Ctrl watcher a right click dismisses nothing")
     local timer=w.timer()
     timer.handlers.OnUpdate(timer,9)
     check(not shown(w.live()) and not timer.handlers.OnUpdate and not p.BlacklistBanner.liveOwner(),"the banner still fades and hides on its timer")
@@ -358,11 +496,9 @@ do
     s:fire(live,"OnLeave")
     s:routePointer({live},"OnMouseUp","RightButton")
     check(shown(live),"leaving the banner cancels the right press")
-    -- A rebind without a repaint neither blocks nor causes a dismissal.
     s:routePointer({live},"OnMouseDown","RightButton")
-    e.WhowhoPreview.BlacklistBanner.clearLiveEncounter()
     s:routePointer({live},"OnMouseUp","RightButton")
-    check(not shown(live),"a rebind without a repaint does not stop a right click")
+    check(not shown(live),"a clean right click still closes it after those cancelled ones")
 end
 
 do

@@ -13,17 +13,17 @@ M.entries={
     {version="1.2.2",sections={
         {kind="new",
             en={
-                "When a blacklisted player invites you to a group or whispers you, the Blacklist banner warns you and names what they did. A whisper that chat mute already hides stays quiet. A second setting, off by default, declines their group invites for you and says so in chat; a Friend who is also on the Guild Blacklist is warned, never declined (Settings > Alerts). Ctrl-click the banner to open the player on your Blacklist.",
+                "When a blacklisted player invites you to a group or whispers you, the Blacklist banner warns you and names what they did. A whisper that chat mute already hides stays quiet. A second setting, off by default, declines their group invites for you and says so in chat; a Friend who is also on the Guild Blacklist is warned, never declined (Settings > Alerts).",
             },
             fr={
-                "Quand un joueur de la liste noire vous invite dans un groupe ou vous chuchote, la bannière de liste noire vous avertit et précise ce qu’il a fait. Un chuchotement que le masquage des messages cache déjà reste silencieux. Un second réglage, désactivé par défaut, refuse ses invitations de groupe à votre place et l’indique dans le chat ; un ami également présent sur la liste noire de guilde est averti, jamais refusé (Paramètres > Alertes). Ctrl-clic sur la bannière ouvre le joueur dans votre liste noire.",
+                "Quand un joueur de la liste noire vous invite dans un groupe ou vous chuchote, la bannière de liste noire vous avertit et précise ce qu’il a fait. Un chuchotement que le masquage des messages cache déjà reste silencieux. Un second réglage, désactivé par défaut, refuse ses invitations de groupe à votre place et l’indique dans le chat ; un ami également présent sur la liste noire de guilde est averti, jamais refusé (Paramètres > Alertes).",
             }},
         {kind="improved",
             en={
-                "A right click closes any Blacklist banner, the Test banner included.",
+                "Click a Blacklist banner to open the player's Blacklist entry. Before, it took Ctrl and opened the encounter. Right-click any Blacklist banner to close it, the Test banner included.",
             },
             fr={
-                "Un clic droit ferme n’importe quelle bannière de liste noire, y compris la bannière de test.",
+                "Cliquez sur une bannière de liste noire pour ouvrir la fiche du joueur dans la liste noire. Avant, il fallait maintenir Ctrl et le clic ouvrait la rencontre. Un clic droit ferme n’importe quelle bannière de liste noire, y compris la bannière de test.",
             }},
     }},
     {version="1.2.1",sections={

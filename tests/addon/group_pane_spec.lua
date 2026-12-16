@@ -592,24 +592,6 @@ do
         and S.groups.header:GetHeight()==66,"the page headers keep their 66 px height")
 end
 
--- A Blacklist banner always opens the encounter, whatever the page showed before.
-do
-    local c=W.world()
-    local person=c.s:add("Aria Stone","ga1")
-    local id=c.record(person,100)
-    c.show(1280)
-    local S=c.p.Shell
-    check(S.encountersView=="group" and S.groups:IsShown(),"the Group view was on")
-    local _,_,byId=c.ledger.groups(3,c.now)
-    S.OpenEncounter({id=id,key=byId[id].episodeKeys[id]},function() return true end)
-    check(S.encountersView=="blacklist" and S.encounters:IsShown() and not S.groups:IsShown() and S.section=="encounters",
-        "OpenEncounter forces Blacklist and lands on the encounter pane")
-    S.OpenEncounter({id=id,key=byId[id].episodeKeys[id]},function() return false end)
-    S.SetEncountersView("group")
-    S.OpenEncounter({id=id,key=byId[id].episodeKeys[id]},function() return false end)
-    check(S.encountersView=="group","a refused banner leaves the view alone")
-end
-
 -- Narrow window (the 480 px minimum) and French: nothing overlaps, everything stays inside the pane.
 for _,french in ipairs({false,true}) do
     local c=W.world()

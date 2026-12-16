@@ -336,7 +336,6 @@ do
     -- A right click closes the alert without navigating, and the encounter stays recorded.
     local p,s,e,A=fresh()
     s:add("First Person","first")
-    e.IsControlKeyDown=function() return true end
     e.GetRealZoneText=function() return "Orgrimmar" end
     s:set("target","First Person","first",true)
     local live=e.WhowhoBlacklistLiveBanner
@@ -367,24 +366,27 @@ do
     end
     check(press("OnMouseDown")==live,"a visible alert takes the mouse without Ctrl")
     press("OnMouseUp")
-    check(not p.Shell.window,"a left click without Ctrl opens nothing")
-    modifier(true)
-    check(press("OnMouseDown")==live,"holding Ctrl keeps the live alert hit target")
-    modifier(false)
-    modifier(true)
-    press("OnMouseUp")
-    check(not p.Shell.window,"releasing Ctrl cancels a pending alert click")
+    check(not p.Shell.window,"a left click in the first half second after the paint opens nothing")
 
+    s.advance(.6)
     press("OnMouseDown")
     s:set("mouseover","Second Person","second",true)
     s:tick(8.5)
     press("OnMouseUp")
     check(not p.Shell.window and live.character:GetText()=="Second Person",
         "mouse-up cannot activate a replacement banner")
+    s.advance(.6)
     press("OnMouseDown")
+    modifier(true)
+    modifier(false)
     press("OnMouseUp")
-    check(p.Shell.section=="encounters" and p.Shell.window:IsShown(),
-        "Ctrl plus a complete left click opens the Encounters pane")
+    check(p.Shell.section=="blacklist" and p.Shell.window:IsShown() and p.Shell.selected.id==second.id,
+        "a complete left click opens the Blacklist entry, even if Ctrl was pressed and released in between")
+    local secondEpisode
+    for _,row in ipairs(A.encounterLedger.snapshot(3,nil).Now) do
+        if row.playerId==second.id then secondEpisode=row end
+    end
+    check(secondEpisode and T.openEncounter(p,A,secondEpisode.id),"the Encounters pane opens on that encounter")
     local action,selected
     for _,child in ipairs(p.Shell.encounters.children) do
         if child.label and child.label:GetText()=="View Blacklist entry" then action=child end
@@ -525,7 +527,7 @@ do
     s:fire(pane,"OnUpdate",1)
     check(pageLabel:GetText()=="2 of 4","a background encounter update preserves the current page")
     local _,_,byId=ledger.groups(3,100)
-    p.Shell.OpenEncounter({id=newest,key=byId[newest].episodeKeys[newest]},function() return true end)
+    pane:Refresh(newest,{id=newest,key=byId[newest].episodeKeys[newest]},function() return true end)
     local function visibleSelection(id)
         for _,child in ipairs(pane.children) do
             if child.selected and child.entry and child.entry.row.id==id and child:IsShown() then return true end

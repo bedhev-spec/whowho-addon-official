@@ -12,9 +12,9 @@ Download `WhoWho-*.zip` from [GitHub Releases](../../releases). With the game cl
 
 Give good company a star in **Friends**. Save a note about how you met and check when you last saw them.
 
-If someone earns a spot on your **Personal Blacklist**, pick one or more reasons. The next time WhoWho spots them, the banner shows their name and reasons. Names from your list spotted during the first 8 seconds of the banner are added to it as a `+N others nearby` count. Drag the banner to move it, Ctrl-click it to open the encounter, or right-click it to close it. You can also look it up later in **Encounters**.
+If someone earns a spot on your **Personal Blacklist**, pick one or more reasons. The next time WhoWho spots them, the banner shows their name and reasons. Names from your list spotted during the first 8 seconds of the banner are added to it as a `+N others nearby` count. Drag the banner to move it, click it to open the player's Blacklist entry, or right-click it to close it. You can also look it up later in **Encounters**.
 
-When a blacklisted player invites you to a group or whispers you, the same banner appears and names what they did. Ctrl-click it to open the player on your Blacklist. Under **Settings → Alerts**, **Warn when a blacklisted player invites or whispers you** is on by default. **Decline group invites from blacklisted players** is off by default; turn it on and WhoWho declines those invites for you.
+When a blacklisted player invites you to a group or whispers you, the same banner appears and names what they did. Under **Settings → Alerts**, **Warn when a blacklisted player invites or whispers you** is on by default. **Decline group invites from blacklisted players** is off by default; turn it on and WhoWho declines those invites for you.
 
 Use the **Guild Blacklist** to share selected entries with guildmates who use WhoWho.
 
@@ -34,7 +34,7 @@ You can also target a player and click **Add entry** in **Personal Blacklist** t
 
 ## Make it yours
 
-Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber under **Settings → General**. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too, and Ctrl-click still opens its encounter. Turn off **Show Friend and Blacklist on tooltips** under **Alerts** to keep player tooltips unchanged, or **Highlight Friends and blacklisted players in the group browser** under **Encounters** to keep the group browser unchanged. **Settings → Change log** lists what each version changed.
+Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber under **Settings → General**. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too. Turn off **Show Friend and Blacklist on tooltips** under **Alerts** to keep player tooltips unchanged, or **Highlight Friends and blacklisted players in the group browser** under **Encounters** to keep the group browser unchanged. **Settings → Change log** lists what each version changed.
 
 ## Achievements
 

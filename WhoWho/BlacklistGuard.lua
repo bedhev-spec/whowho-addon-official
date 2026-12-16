@@ -1,5 +1,5 @@
 -- Warns when a blacklisted player invites or whispers you: the Blacklist banner, with the action named.
--- Ctrl + left click on it opens the entry.
+-- A left click on it opens the entry.
 local P=WhowhoPreview
 local A=P.manual
 local read,readable=A.nativeRead.read,A.nativeRead.readable
@@ -53,17 +53,12 @@ local function decline(name)
     pcall(print,P.L("Declined a group invite from %s."):format(name))
 end
 
--- Ctrl + left click on the banner opens the saved entry.
-local function bindings(saved)
-    return {key=saved.id,entry=saved}
-end
-
 -- Shows the warning banner with its sound; true when it appeared.
 local function warn(spec,saved)
     local B=P.BlacklistBanner
     if not P.BlacklistSightingRead.allowsLiveBanner() then return false end
     local text=P.L(spec.text)
-    local ownsBanner=B.showLive(saved.name,saved.shown~="" and text.." · "..saved.shown or text,bindings(saved),saved.class or saved.hint)
+    local ownsBanner=B.showLive(saved.name,saved.shown~="" and text.." · "..saved.shown or text,saved,saved.class or saved.hint)
     if not ownsBanner then return false end
     startTimer(B.liveOwner())
     A.alertSound.playBanner(ownsBanner)
