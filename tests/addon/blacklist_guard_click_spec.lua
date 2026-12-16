@@ -96,7 +96,7 @@ do
     -- A Guild-only player opens on the Guild Blacklist page.
     local p,s,e,A,w=world()
     w.listed={["Guild Only"]=true}
-    w.guildRows({"Guild Only","Other Guild"})
+    w.guildRows({"Other Guild","Guild Only"})
     w.invite("Guild Only","gg2")
     check(shown(w.live()) and w.live().reasons:GetText():find("Guild Blacklist",1,true),"fixture: a Guild warning")
     w.click("LeftButton")
@@ -116,7 +116,7 @@ do
     check(not p.Shell.window and shown(w.live()),"a deleted Personal entry opens nothing")
     local q,qs,qe,QA,qw=world()
     qw.listed={["Guild Only"]=true}
-    qw.guildRows({"Guild Only"})
+    qw.guildRows({"Other Guild","Guild Only"})
     qw.invite("Guild Only","gg2")
     qw.guildRows({})
     qw.click("LeftButton")
@@ -254,6 +254,14 @@ for stage,spec in pairs(stages) do
             -- Ownership lost while the window opened: the page does not even switch.
             if stage=="open" and (label=="repaint" or label=="client_region" or label=="book_region" or label=="store") then
                 check(p.Shell.section=="friend",stage.."/"..label..": the page stays put")
+            end
+            -- Undo the change: the next, clean click selects the entry.
+            if label=="scrim" or label=="repaint" then
+                p.Shell.scrim:Hide()
+                s.advance(2)
+                w.invite("Rex Hunter","gp1")
+                w.click("LeftButton")
+                check(p.Shell.section=="blacklist" and selectedName(p)==rex.fullName,stage.."/"..label..": a clean click afterwards selects the entry")
             end
         end
     end
