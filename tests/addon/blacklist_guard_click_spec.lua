@@ -132,6 +132,32 @@ do
 end
 
 do
+    -- A player on both the Personal and the Guild Blacklist opens the Personal page, from a warning and from an alert.
+    for _,viaAlert in ipairs({false,true}) do
+        local p,s,e,A,w=world()
+        local rex=s:add("Rex Hunter","gp1")
+        w.listed={["Rex Hunter"]=true}
+        w.guildRows({"Other Guild","Rex Hunter"})
+        if viaAlert then s:set("target","Rex Hunter","gp1",true) else w.invite("Rex Hunter","gp1") end
+        check(shown(w.live()) and not w.live().reasons:GetText():find("Guild Blacklist",1,true),"fixture: a Personal banner")
+        w.click("LeftButton")
+        check(p.Shell.section=="blacklist" and selectedName(p)==rex.fullName,
+            "a Personal and Guild player opens the Personal entry, from "..(viaAlert and "an alert" or "a warning"))
+    end
+end
+
+do
+    -- A left press then a middle release opens nothing.
+    local p,s,e,A,w=world()
+    s:add("Rex Hunter","gp1")
+    w.invite("Rex Hunter","gp1")
+    w.settle()
+    w.press("LeftButton")
+    w.release("MiddleButton")
+    check(not p.Shell.window,"a left press followed by a middle release opens nothing")
+end
+
+do
     -- A drag moves the banner and saves its position; the release opens nothing.
     local p,s,e,A,w=world()
     s:add("Rex Hunter","gp1")
@@ -363,6 +389,7 @@ local changes={
     book_region=function(p,s,e,A) A.region=4 end,
     store=function(p,s,e,A) A.store={} end,
     page=function(p) p.Shell.SetSection("friend") end,
+    hidden=function(p,s,e,A,w) w.live():Hide() end,
 }
 local stages={
     open={name="Open",skip={page=true}},
