@@ -14,7 +14,7 @@ Retrouvez les joueurs avec qui vous avez aimé jouer dans **Amis**. Vous pouvez 
 
 Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Les joueurs de la liste repérés pendant les 8 premières secondes de la bannière s’y ajoutent sous la forme `+N autres à proximité`. Faites glisser la bannière pour la déplacer, ou faites un Ctrl-clic dessus pour ouvrir la rencontre. Vous pouvez aussi la retrouver plus tard dans **Rencontres**.
 
-Quand un joueur de la liste noire vous invite dans un groupe ou vous chuchote, la même bannière s’affiche et précise ce qu’il a fait. Dans **Paramètres → Alertes**, **Avertir quand un joueur de la liste noire vous invite ou vous chuchote** est activé par défaut. **Refuser les invitations de groupe des joueurs de la liste noire** est désactivé par défaut ; activez-le et WhoWho refuse ces invitations à votre place.
+Quand un joueur de la liste noire vous invite dans un groupe ou vous chuchote, la même bannière s’affiche et précise ce qu’il a fait. Ctrl-clic sur la bannière ouvre le joueur dans votre liste noire, clic droit la ferme. Dans **Paramètres → Alertes**, **Avertir quand un joueur de la liste noire vous invite ou vous chuchote** est activé par défaut. **Refuser les invitations de groupe des joueurs de la liste noire** est désactivé par défaut ; activez-le et WhoWho refuse ces invitations à votre place.
 
 La **Liste noire de guilde** permet de partager les entrées de votre choix avec les membres de votre guilde qui utilisent WhoWho.
 

@@ -13,10 +13,10 @@ M.entries={
     {version="1.2.2",sections={
         {kind="new",
             en={
-                "When a blacklisted player invites you to a group or whispers you, the Blacklist banner warns you and names what they did. A whisper that chat mute already hides stays quiet. A second setting, off by default, declines their group invites for you and says so in chat; a Friend who is also on the Guild Blacklist is warned, never declined (Settings > Alerts).",
+                "When a blacklisted player invites you to a group or whispers you, the Blacklist banner warns you and names what they did. A whisper that chat mute already hides stays quiet. A second setting, off by default, declines their group invites for you and says so in chat; a Friend who is also on the Guild Blacklist is warned, never declined (Settings > Alerts). Ctrl-click the banner to open the player on your Blacklist, or right-click it to close it.",
             },
             fr={
-                "Quand un joueur de la liste noire vous invite dans un groupe ou vous chuchote, la bannière de liste noire vous avertit et précise ce qu’il a fait. Un chuchotement que le masquage des messages cache déjà reste silencieux. Un second réglage, désactivé par défaut, refuse ses invitations de groupe à votre place et l’indique dans le chat ; un ami également présent sur la liste noire de guilde est averti, jamais refusé (Paramètres > Alertes).",
+                "Quand un joueur de la liste noire vous invite dans un groupe ou vous chuchote, la bannière de liste noire vous avertit et précise ce qu’il a fait. Un chuchotement que le masquage des messages cache déjà reste silencieux. Un second réglage, désactivé par défaut, refuse ses invitations de groupe à votre place et l’indique dans le chat ; un ami également présent sur la liste noire de guilde est averti, jamais refusé (Paramètres > Alertes). Ctrl-clic sur la bannière ouvre le joueur dans votre liste noire, clic droit la ferme.",
             }},
     }},
     {version="1.2.1",sections={

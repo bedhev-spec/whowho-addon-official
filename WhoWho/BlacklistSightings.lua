@@ -84,7 +84,8 @@ function B.installSightings()
         display.ledgerRevision=version
         if not ledger.matchesGroup(display.region,nil,encounter.id,encounter.key) and visible==display then
             display.encounter=nil
-            B.clearLiveEncounter()
+            -- Another owner (the guard) may hold the frame until the next update: its click binding is not ours to clear.
+            if retry.painted==B.liveOwner() then B.clearLiveEncounter() end
         end
     end
     local function stopEncounter(episode,at)

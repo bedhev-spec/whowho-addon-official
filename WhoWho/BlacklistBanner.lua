@@ -258,12 +258,13 @@ local function startTestTimer(frame)
     end
 end
 
--- The live banner takes the mouse while visible: left-drag moves it, Ctrl + left click opens the encounter.
+-- The live banner takes the mouse while visible: left-drag moves it, Ctrl + left click opens the bound entry.
+-- The bound value has a key; entry opens that saved entry instead of an encounter, dismiss() answers a right click.
 local function installLiveMouse(frame)
     local A=P.manual
     local read=A.nativeRead.read
     local click=read(frame.RegisterEvent,frame,"MODIFIER_STATE_CHANGED")==true
-    local encounter, pressed, enabled, binding=nil,nil,false,0
+    local encounter, pressed, rightPressed, enabled, binding=nil,nil,nil,false,0
     pcall(function()
         frame:SetMovable(true)
         frame:SetClampedToScreen(true)
@@ -272,29 +273,41 @@ local function installLiveMouse(frame)
     local function sync()
         local wanted=not not frame:IsVisible()
         if wanted~=enabled then enabled=wanted; frame:EnableMouse(wanted) end
-        if not wanted then pressed=nil end
+        if not wanted then pressed,rightPressed=nil,nil end
     end
     function frame:bindEncounter(owner)
         binding=binding+1
-        pressed=nil
+        pressed,rightPressed=nil,nil
         encounter=owner
         sync()
     end
     frame:SetScript("OnShow",sync)
     frame:SetScript("OnHide",function(self) stopDrag(self,false); sync() end)
-    frame:SetScript("OnLeave",function() pressed=nil end)
+    frame:SetScript("OnLeave",function() pressed,rightPressed=nil,nil end)
     frame:SetScript("OnDragStart",function(self) pressed=nil; startDrag(self) end)
     frame:SetScript("OnDragStop",function(self) stopDrag(self,true) end)
     if not click then return end
     -- Releasing Ctrl cancels a pending click.
     frame:SetScript("OnEvent",function() if read(IsControlKeyDown)~=true then pressed=nil end end)
     frame:SetScript("OnMouseDown",function(self,button)
-        if A.text(button)=="LeftButton" then
+        button=A.text(button)
+        if button=="LeftButton" then
             pressed=enabled and encounter and read(IsControlKeyDown)==true and binding or nil
+        elseif button=="RightButton" then
+            rightPressed=enabled and encounter and encounter.dismiss and binding or nil
         end
     end)
     frame:SetScript("OnMouseUp",function(self,button)
-        if A.text(button)~="LeftButton" then return end
+        button=A.text(button)
+        if button=="RightButton" then
+            local owner, episode=rightPressed, encounter
+            rightPressed=nil
+            if owner and enabled and binding==owner and self:IsVisible() and read(self.IsMouseOver,self)==true then
+                episode.dismiss()
+            end
+            return
+        end
+        if button~="LeftButton" then return end
         local owner, episode=pressed, encounter
         local key=episode and episode.key
         pressed=nil
@@ -303,7 +316,8 @@ local function installLiveMouse(frame)
         end
         if owner and key and enabled and read(self.IsMouseOver,self)==true
             and read(IsControlKeyDown)==true and owns() then
-            P.Shell.OpenEncounter(episode,owns)
+            if episode.entry then P.Shell.OpenBlacklistEntry(episode.entry,owns)
+            else P.Shell.OpenEncounter(episode,owns) end
         end
     end)
 end
