@@ -324,6 +324,20 @@ do
 end
 
 do
+    -- A right click during the fade (the last half second) still closes a sightings alert.
+    for _,pressBefore in ipairs({false,true}) do
+        local s,e,A,list,live,sounds=T.gathering({"First Person"})
+        s:tick(7.9)
+        if pressBefore then s:routePointer({live},"OnMouseDown","RightButton") end
+        s:tick(.35)
+        check(shown(live) and live.SetAlphaArgs[1]<1,"fixture: the alert is fading")
+        if not pressBefore then s:routePointer({live},"OnMouseDown","RightButton") end
+        s:routePointer({live},"OnMouseUp","RightButton")
+        check(not shown(live),"a right click closes a fading alert"..(pressBefore and " pressed before the fade" or ""))
+    end
+end
+
+do
     -- Right click: press and release across a repaint, or off the banner, dismiss nothing.
     local s,e,A,list,live,sounds=T.gathering({"First Person","Second Person"})
     s:tick(1)
