@@ -194,4 +194,87 @@ do
     check(not shown(w.live()) and not timer.handlers.OnUpdate and not p.BlacklistBanner.liveOwner(),"the banner still fades and hides on its timer")
 end
 
+do
+    -- Two Blacklist entries: the warned one is not first in the book, and it is the one selected.
+    local p,s,e,A,w=world()
+    local aaa=s:add("Aaa Blocked","ga1")
+    local rex=s:add("Rex Hunter","gp1")
+    local first
+    for _,record in ipairs(A.records) do
+        if record.membership=="blacklist" then first=first or record end
+    end
+    check(first and first.id==aaa.id and first.id~=rex.id,"fixture: the warned entry is not the first Blacklist record")
+    w.invite("Rex Hunter","gp1")
+    w.click("LeftButton")
+    check(selectedName(p)==rex.fullName,"the warned entry is selected, not the first Blacklist entry")
+    local q,qs,qe,QA,qw=world()
+    qs:add("Aaa Blocked","ga1")
+    local renamed=qs:add("Rex Hunter","gp1")
+    qw.invite("New Name","gp1")
+    qw.click("LeftButton")
+    check(selectedName(q)==renamed.fullName,"a renamed player is matched by id, not by the first entry")
+end
+
+-- Something changes while the window opens or the page switches: the click selects nothing wrong and raises no error.
+local changes={
+    repaint=function(p,s,e,A,w) w.invite("Other Person","gp2") end,
+    removed=function(p,s,e,A,w,rex) assert(A.store.move(rex.id,"friend",e.GetServerTime())); A.refresh() end,
+    scrim=function(p) p.Shell.scrim:Show() end,
+    client_region=function(p,s) s.region(4) end,
+    book_region=function(p,s,e,A) A.region=4 end,
+    store=function(p,s,e,A) A.store={} end,
+    page=function(p) p.Shell.SetSection("friend") end,
+}
+local stages={
+    open={name="Open",skip={page=true}},
+    section={name="SetSection"},
+}
+for stage,spec in pairs(stages) do
+    for label,change in pairs(changes) do
+        if not spec.skip or not spec.skip[label] then
+            local p,s,e,A,w=world()
+            s:add("Aaa Friend","gf1",nil,"friend")
+            local rex=s:add("Rex Hunter","gp1")
+            s:add("Other Person","gp2")
+            p.Toggle(); p.Shell.window:Hide()
+            local realStore,realRegion=A.store,A.region
+            w.invite("Rex Hunter","gp1")
+            local ran=false
+            local real=p.Shell[spec.name]
+            p.Shell[spec.name]=function(...)
+                local results=table.pack(real(...))
+                if not ran then ran=true; change(p,s,e,A,w,rex) end
+                return table.unpack(results,1,results.n)
+            end
+            w.click("LeftButton")
+            p.Shell[spec.name]=real
+            A.store,A.region=realStore,realRegion
+            check(ran,stage.."/"..label..": the change ran")
+            check(selectedName(p)~=rex.fullName and not p.Shell.revealSaved,stage.."/"..label..": the entry is not selected")
+            -- Ownership lost while the window opened: the page does not even switch.
+            if stage=="open" and (label=="repaint" or label=="client_region" or label=="book_region" or label=="store") then
+                check(p.Shell.section=="friend",stage.."/"..label..": the page stays put")
+            end
+        end
+    end
+end
+
+do
+    -- A right press that leaves the banner, or is released off it, dismisses nothing.
+    local p,s,e,A,w=world()
+    s:add("Rex Hunter","gp1")
+    w.invite("Rex Hunter","gp1")
+    local live=w.live()
+    w.press("RightButton")
+    s:fire(live,"OnLeave")
+    w.release("RightButton")
+    check(shown(live),"a right press that left the banner dismisses nothing, even released over it")
+    w.press("RightButton")
+    live.pointerOver=false
+    s:fire(live,"OnMouseUp","RightButton")
+    check(shown(live),"a right release off the banner dismisses nothing")
+    w.click("RightButton")
+    check(not shown(live),"fixture: a clean right click still dismisses")
+end
+
 print("RESULT blacklist-guard-click simulated "..T.count().." passed; no client capability established")
