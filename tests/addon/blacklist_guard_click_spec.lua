@@ -758,15 +758,47 @@ do
 end
 
 do
-    -- The shown player's entry is gone before the click: nothing opens.
+    -- The shown player's entry leaves the Blacklist before the click, moved to Friends or deleted: nothing opens.
+    for _,how in ipairs({"moved to Friends","deleted"}) do
+        local p,s,e,A,w,first,second=plusWorld()
+        plusAlert(w,s,first,second)
+        w.settle()
+        w.press("LeftButton")
+        if how=="deleted" then
+            assert(A.store.delete(first.id,first.region,first.fullName,first.guid))
+        else
+            assert(A.store.move(first.id,"friend",e.GetServerTime()))
+        end
+        A.refresh()
+        w.release("LeftButton")
+        check(not p.Shell.window,"a shown entry "..how.." opens nothing")
+    end
+end
+
+do
+    -- The click follows what the banner shows at release: mid fade-in of the "+N" line, and a join painted after the press.
     local p,s,e,A,w,first,second=plusWorld()
-    plusAlert(w,s,first,second)
-    w.settle()
-    w.press("LeftButton")
-    assert(A.store.move(first.id,"friend",e.GetServerTime()))
-    A.refresh()
-    w.release("LeftButton")
-    check(not p.Shell.window,"a deleted shown entry opens nothing")
+    s:set("target",first.fullName,first.guid,true)
+    s:set("mouseover",second.fullName,second.guid,true)
+    s:tick(.25); s:tick(.1)
+    local live=w.live()
+    check(shown(live) and live.groupProgress and live.groupProgress>0 and live.groupProgress<1,
+        "fixture: the +N line is still fading in")
+    w.click("LeftButton")
+    check(p.Shell.section=="encounters","a click while the +N line fades in opens Encounters")
+
+    local q,qs,qe,QA,qw,qfirst,qsecond=plusWorld()
+    qs:set("target",qfirst.fullName,qfirst.guid,true)
+    qs:tick(1)
+    local qlive=qw.live()
+    check(shown(qlive) and not qlive.groupProgress,"fixture: a plain alert")
+    qw.settle()
+    qw.press("LeftButton")
+    qs:set("mouseover",qsecond.fullName,qsecond.guid,true)
+    qs:tick(.25); qs:tick(.4)
+    check(qlive.groupProgress,"fixture: a join was painted after the press")
+    qw.release("LeftButton")
+    check(q.Shell.section=="encounters","a press on a plain alert released after a join opens Encounters")
 end
 
 print("RESULT blacklist-guard-click simulated "..T.count().." passed; no client capability established")
