@@ -21,9 +21,11 @@ M.entries={
         {kind="improved",
             en={
                 "Click a Blacklist banner to open the player's Blacklist entry. Before, it took Ctrl and opened the encounter. Right-click any Blacklist banner to close it, the Test banner included.",
+                "When the banner counts other players nearby, a click opens Encounters instead.",
             },
             fr={
                 "Cliquez sur une bannière de liste noire pour ouvrir la fiche du joueur dans la liste noire. Avant, il fallait maintenir Ctrl et le clic ouvrait la rencontre. Un clic droit ferme n’importe quelle bannière de liste noire, y compris la bannière de test.",
+                "Quand la bannière compte d’autres joueurs à proximité, un clic ouvre Rencontres.",
             }},
         {kind="fixed",
             en={

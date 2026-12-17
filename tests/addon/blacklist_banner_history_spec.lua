@@ -382,11 +382,14 @@ do
     press("OnMouseUp")
     check(p.Shell.section=="blacklist" and p.Shell.window:IsShown() and p.Shell.selected.id==second.id,
         "a complete left click opens the Blacklist entry, even if Ctrl was pressed and released in between")
-    local secondEpisode
-    for _,row in ipairs(A.encounterLedger.snapshot(3,nil).Now) do
-        if row.playerId==second.id then secondEpisode=row end
-    end
-    check(secondEpisode and T.openEncounter(p,A,secondEpisode.id),"the Encounters pane opens on that encounter")
+    local third=s:add("Third Person","third")
+    s:set("mouseover",third.fullName,third.guid,true)
+    s:tick(.25); s:tick(.4)
+    check(live.more:GetText()=="+1 other nearby","fixture: the alert counts another player")
+    s.advance(.6)
+    press("OnMouseDown")
+    press("OnMouseUp")
+    check(p.Shell.section=="encounters" and p.Shell.encountersView=="blacklist","a click on the counted alert opens Encounters")
     local action,selected
     for _,child in ipairs(p.Shell.encounters.children) do
         if child.label and child.label:GetText()=="View Blacklist entry" then action=child end
@@ -397,7 +400,7 @@ do
         and not selected.source,
         "the pane selection binds to the exact clicked encounter")
     s:fire(action,"OnMouseDown","LeftButton"); action:Click()
-    check(p.Shell.section=="blacklist" and p.Shell.selected.id==second.id and #p.Shell.filtered==2,
+    check(p.Shell.section=="blacklist" and p.Shell.selected.id==second.id and #p.Shell.filtered==3,
         "View Blacklist entry reveals the exact current entry in the ordinary list")
 
     p.Shell.SetSection("encounters")

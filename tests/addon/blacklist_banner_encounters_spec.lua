@@ -573,6 +573,19 @@ for _,isRepeat in ipairs({false,true}) do
     check(not shown(live),"the warning fades normally and losing navigation does not reset cooldown")
 end
 
+-- A real left click on the live banner once it counts a second player: the product path to Encounters.
+local function countedClick(s,e,p,player)
+    local other=s:add("Second Person","second")
+    s:set("mouseover",other.fullName,other.guid,true)
+    s:tick(.25); s:tick(.4)
+    local live=e.WhowhoBlacklistLiveBanner
+    assert(live.more:GetText()=="+1 other nearby" and live.groupProgress)
+    s.advance(.6)
+    s:routePointer({live},"OnMouseDown","LeftButton")
+    s:routePointer({live},"OnMouseUp","LeftButton")
+    assert(p.Shell.section=="encounters")
+end
+
 for _,oldGroupSurvives in ipairs({false,true}) do
     local p,s,e,A=fresh()
     local player=s:add("First Person","first")
@@ -585,7 +598,7 @@ for _,oldGroupSurvives in ipairs({false,true}) do
     end
     zone="The Barrens"
     s:set("target",player.fullName,player.guid,true)
-    local _,episode=T.openEncounter(p,A,T.currentEncounter(A,player.id).id)
+    countedClick(s,e,p,player)
     local pane=p.Shell.encounters
     local function selected()
         for _,row in ipairs(pane.children) do
@@ -595,7 +608,6 @@ for _,oldGroupSurvives in ipairs({false,true}) do
     assert(selected().row.zone==zone)
     zone="Durotar"
     s:event("ZONE_CHANGED_NEW_AREA")
-    T.follow(A,episode)
     pane:Refresh()
     check(selected().row.zone==zone,"the open selection follows the same physical episode's verified place")
     s:set("target",nil,nil,true)
@@ -614,7 +626,7 @@ for _,worldExit in ipairs({false,true}) do
     local zone="Durotar"
     e.GetRealZoneText=function() return zone end
     s:set("target",player.fullName,player.guid,true)
-    local _,episode=T.openEncounter(p,A,T.currentEncounter(A,player.id).id)
+    countedClick(s,e,p,player)
     local pane=p.Shell.encounters
     local function selected()
         for _,row in ipairs(pane.children) do
@@ -626,8 +638,8 @@ for _,worldExit in ipairs({false,true}) do
     if not worldExit then p.Toggle() end
     zone="Orgrimmar"
     s.advance(1)
+    local changedAt=e.GetServerTime()
     s:event("ZONE_CHANGED_NEW_AREA")
-    T.follow(A,episode)
     if worldExit then
         s:event("PLAYER_LEAVING_WORLD")
         pane:Refresh()
@@ -637,7 +649,7 @@ for _,worldExit in ipairs({false,true}) do
         p.Toggle()
     end
     local row=selected()
-    check(row and row.id==original.id and row.zone==zone and row.endedAt==101,
+    check(row and row.id==original.id and row.zone==zone and row.endedAt==changedAt,
         "selection keeps the same episode when its place changes and it ends before repaint")
 end
 
@@ -656,7 +668,6 @@ do
     local function selectedRow()
         for _,child in ipairs(p.Shell.encounters.children) do if child.entry and child.selected then return child end end
     end
-    local episodeId=T.currentEncounter(A,player.id).id
     local function clickBanner()
         s.advance(.6)
         s:routePointer({live},"OnMouseDown","LeftButton")
@@ -664,7 +675,12 @@ do
     end
     clickBanner()
     check(p.Shell.section=="blacklist" and p.Shell.selected.id==player.id,"a click on the banner opens the Blacklist entry")
-    T.openEncounter(p,A,episodeId)
+    local other=s:add("Second Person","second")
+    s:set("mouseover",other.fullName,other.guid,true)
+    s:tick(.25); s:tick(.4)
+    check(live.more:GetText()=="+1 other nearby","fixture: the banner counts another player")
+    clickBanner()
+    check(p.Shell.section=="encounters","a click on a banner that counts others opens Encounters")
     local row=selectedRow()
     check(row and row.entry.row.playerId==player.id and row.entry.row.zone==zone
         and not row.entry.row.endedAt and row.count:GetText()=="1 encounter",
@@ -673,12 +689,14 @@ do
     s:tick(5)
     check(shown(live),"the qualifying banner can outlive the physical episode's absence grace")
     clickBanner()
-    check(p.Shell.section=="blacklist" and p.Shell.selected.id==player.id,"the banner still opens the entry after the episode ended")
-    T.openEncounter(p,A,episodeId)
+    check(p.Shell.section=="encounters","the banner still opens Encounters after the episode ended")
     row=selectedRow()
-    check(row and row.entry.row.playerId==player.id and row.entry.row.zone==zone and row.entry.row.endedAt==133
+    check(row and row.entry.row.playerId==player.id and row.entry.row.zone==zone and row.entry.row.endedAt==134 -- the counted player moves the clock on by one second
         and #e.WhowhoEncounterDB.regions[3]==1,"the pane still resolves the exact episode after it is coalesced into storage")
-    local groups=A.encounterLedger.groups(3,138)
+    local groups={}
+    for _,group in ipairs(A.encounterLedger.groups(3,139)) do
+        if group.row.playerId==player.id then groups[#groups+1]=group end
+    end
     check(#groups==1 and groups[1].count==1,"the coalesced zone change leaves no stale-place display row")
 end
 

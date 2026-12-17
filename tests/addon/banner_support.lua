@@ -178,13 +178,6 @@ local function openEncounter(p,A,id)
     return S.encounters:Refresh(id,episode,function() return true end),episode
 end
 
--- The sightings used to keep their episode's key current as the place changed; this does the same for a pane opened by hand.
-local function follow(A,episode)
-    local _,_,byId=A.encounterLedger.groups(3,A.encounterLedger.now())
-    local group=byId[episode.id]
-    episode.key=group and group.episodeKeys[episode.id] or episode.key
-end
-
 local function deepCopy(value)
     if type(value)~="table" then return value end
     local copy={}
@@ -219,5 +212,5 @@ local function legacyLoad(p,saved)
 end
 return {H=H,check=check,count=function() return count end,visibleField=visibleField,checkTabs=checkTabs,upvalue=upvalue,
     fresh=fresh,shown=shown,known=known,knownClass=knownClass,gathering=gathering,spot=spot,
-    guildWorld=guildWorld,openEncounter=openEncounter,follow=follow,currentEncounter=currentEncounter,deepCopy=deepCopy,legacyLoad=legacyLoad}
+    guildWorld=guildWorld,openEncounter=openEncounter,currentEncounter=currentEncounter,deepCopy=deepCopy,legacyLoad=legacyLoad}
 end

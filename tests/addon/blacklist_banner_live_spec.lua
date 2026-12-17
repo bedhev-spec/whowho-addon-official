@@ -131,19 +131,20 @@ do
     local displayed={}
     for _,episode in ipairs(episodes) do displayed[episode.playerId]=episode end
     local selected={}
-    p.Shell.OpenBlacklistEntry=function(entry,owns)
+    p.Shell.OpenBlacklistEntry=function() error("a banner that counts others opens Encounters, not the entry") end
+    p.Shell.OpenEncounters=function(entry,owns)
         assert(owns())
         selected[#selected+1]=entry.id
     end
     s:routePointer({live},"OnMouseUp","LeftButton")
     check(#selected==1 and selected[1]==first.id and displayed[first.id] and displayed[second.id],
-        "a click, a moment after a join, opens the primary's entry while the additional player has an independent encounter")
+        "a click, a moment after a join, opens Encounters for the primary while the additional player has an independent encounter")
     control=false
     s:event("MODIFIER_STATE_CHANGED","LCTRL",0)
     s:routePointer({live},"OnMouseDown","LeftButton")
     s:routePointer({live},"OnMouseUp","LeftButton")
     check(#selected==2 and selected[2]==first.id and live.EnableMouseArgs[1]==true,
-        "a grouped banner click opens the primary's entry without Ctrl too")
+        "a grouped banner click opens Encounters for the primary without Ctrl too")
 
     s:set("mouseover",third.fullName,third.guid,true)
     s:tick(.25)

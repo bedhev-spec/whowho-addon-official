@@ -561,4 +561,212 @@ do
     check(shown(test),"the Test banner opens again")
 end
 
+-- A left click on an alert that counts others ("+N others nearby") opens the Encounters page, Blacklist view, with the
+-- shown player's row selected; with no "+N" line it opens the Blacklist entry.
+local function paneRows(p)
+    local rows={}
+    for _,row in ipairs(p.Shell.encounters.children) do
+        if row.entry and row:IsShown() then rows[#rows+1]=row end
+    end
+    return rows
+end
+local function selectedRow(p)
+    for _,row in ipairs(paneRows(p)) do if row.selected then return row.entry.row end end
+end
+local function listed(p,playerId)
+    for _,row in ipairs(paneRows(p)) do if row.entry.row.playerId==playerId then return true end end
+end
+local function pressTab(p,caption)
+    for _,child in ipairs(p.Shell.encounters.children) do
+        if child.label and child.label:GetText()==caption then child:Click(); return true end
+    end
+end
+-- First and second are saved players; the alert shows the first and counts the second.
+local function plusAlert(w,s,first,second)
+    s:set("target",first.fullName,first.guid,true)
+    s:set("mouseover",second.fullName,second.guid,true)
+    s:tick(.25); s:tick(.4)
+    local live=w.live()
+    check(shown(live) and live.more:GetText()=="+1 other nearby" and live.groupProgress,
+        "fixture: an alert that counts one other player")
+    return live
+end
+local function plusWorld(extra)
+    local p,s,e,A,w=world()
+    local first=s:add("Rex Hunter","gp1")
+    local second=s:add("Other Person","gp2")
+    if extra then extra(p,s,e,A,w) end
+    return p,s,e,A,w,first,second
+end
+
+do
+    -- From another page, with the Encounters page on a group view, on another tab, or searching for someone else.
+    local setups={
+        {"another page",function(p) p.Toggle(); p.Shell.nav.friend:Click() end},
+        {"a closed window",function() end},
+        {"a group view",function(p) p.Toggle(); p.Shell.SetSection("encounters"); p.Shell.SetEncountersView("group") end},
+        {"another tab",function(p) p.Toggle(); p.Shell.SetSection("encounters"); check(pressTab(p,"Recent"),"fixture: the tab is pressed") end},
+        {"a search that hides the player",function(p)
+            p.Toggle(); p.Shell.SetSection("encounters")
+            for _,child in ipairs(p.Shell.encounters.children) do
+                if child.kind=="EditBox" then child:SetText("zzz") end
+            end
+            check(#paneRows(p)==0,"fixture: the search hides every encounter")
+        end},
+    }
+    for _,setup in ipairs(setups) do
+        local label,prepare=setup[1],setup[2]
+        local p,s,e,A,w,first,second=plusWorld()
+        prepare(p,s,e,A,w)
+        plusAlert(w,s,first,second)
+        w.click("LeftButton")
+        check(p.Shell.window:IsShown() and p.Shell.section=="encounters" and p.Shell.encountersView=="blacklist"
+            and p.Shell.encounters:IsShown(),label..": a click on a counted alert opens Encounters on the Blacklist view")
+        local row=selectedRow(p)
+        check(row and row.playerId==first.id,label..": the shown player's row is selected")
+        check(listed(p,second.id),label..": the counted player is listed too")
+        check(shown(w.live()),label..": the alert stays up")
+    end
+end
+
+do
+    -- Before the "+N" line is painted the click opens the entry; once the next alert repaints without it, again.
+    local p,s,e,A,w=plusWorld()
+    local rex,other
+    for _,record in ipairs(A.records) do
+        if record.fullName=="Rex Hunter" then rex=record elseif record.fullName=="Other Person" then other=record end
+    end
+    s:set("target","Rex Hunter","gp1",true)
+    s:set("mouseover","Other Person","gp2",true)
+    s:tick(.25)
+    local live=w.live()
+    check(shown(live) and not live.groupProgress,"fixture: the count is staged but not painted")
+    w.click("LeftButton")
+    check(p.Shell.section=="blacklist" and selectedName(p)==rex.fullName,"a click before the +N line is painted opens the entry")
+    s:tick(.4)
+    check(live.groupProgress,"fixture: the count is painted")
+    p.Shell.window:Hide(); p.Shell.Select(nil)
+    s:tick(8.5)
+    local third=s:add("Third Person","gp3")
+    s:set("mouseover",third.fullName,third.guid,true)
+    s:tick(.25)
+    check(shown(live) and live.character:GetText()=="Third Person" and not live.more:IsShown() and not live.groupProgress,
+        "fixture: the next alert repaints without a count")
+    w.click("LeftButton")
+    check(p.Shell.section=="blacklist" and selectedName(p)=="Third Person","after a repaint without +N the click opens the entry again")
+end
+
+do
+    -- A warning that replaces a counted alert opens the entry.
+    local p,s,e,A,w,first,second=plusWorld()
+    local live=plusAlert(w,s,first,second)
+    s:add("Warned Person","gp4")
+    s.advance(2)
+    w.invite("Warned Person","gp4")
+    check(shown(live) and live.character:GetText()=="Warned Person" and not live.groupProgress,"fixture: the warning repainted the frame")
+    w.click("LeftButton")
+    check(p.Shell.section=="blacklist" and selectedName(p)=="Warned Person","a warning after a +N alert opens the entry")
+end
+
+do
+    -- No recorded encounter (clock unavailable): the page opens, nothing is selected, nothing breaks.
+    local p,s,e,A,w=world()
+    local first=s:add("Rex Hunter","gp1")
+    local second=s:add("Other Person","gp2")
+    local clock=e.GetServerTime
+    e.GetServerTime=function() return nil end
+    local errors=0
+    s.errorHandler=function() errors=errors+1 end
+    plusAlert(w,s,first,second)
+    e.GetServerTime=clock
+    check(pcall(w.click,"LeftButton") and errors==0,"a click with no recorded encounter raises no error")
+    check(p.Shell.section=="encounters" and p.Shell.encounters:IsShown() and selectedRow(p)==nil,
+        "the page opens with nothing selected")
+end
+
+do
+    -- A renamed player and a Guild player: the shown name is not the saved name, the row is still the player's.
+    local p,s,e,A,w=world()
+    local rex=s:add("Rex Hunter","gp1")
+    local other=s:add("Other Person","gp2")
+    s:set("target","New Name","gp1",true)
+    s:set("mouseover",other.fullName,other.guid,true)
+    s:tick(.25); s:tick(.4)
+    check(w.live().character:GetText()=="New Name" and w.live().groupProgress,"fixture: a renamed player's counted alert")
+    w.click("LeftButton")
+    check(p.Shell.section=="encounters" and selectedRow(p) and selectedRow(p).playerId==rex.id,"a renamed player's row is selected")
+
+    local q,qs,qe,QA,qw=world()
+    qw.listed={["Guild Only"]=true}
+    qw.guildRows({"Other Guild","Guild Only"})
+    local friend=qs:add("Rex Hunter","gp1")
+    qs:set("target","Guild Only","gg2",true)
+    qs:set("mouseover",friend.fullName,friend.guid,true)
+    qs:tick(.25); qs:tick(.4)
+    check(qw.live().character:GetText()=="Guild Only" and qw.live().groupProgress,"fixture: a Guild player's counted alert")
+    qw.click("LeftButton")
+    local row=selectedRow(q)
+    check(q.Shell.section=="encounters" and row and row.name=="Guild Only","a Guild player's row is selected")
+end
+
+do
+    -- Press rules, drag and right click are unchanged on a counted alert.
+    local p,s,e,A,w,first,second=plusWorld()
+    local live=plusAlert(w,s,first,second)
+    w.settle()
+    w.press("LeftButton")
+    s:fire(live,"OnDragStart")
+    s:fire(live,"OnDragStop")
+    w.release("LeftButton")
+    check(not p.Shell.window and p.db.bannerPosition,"a drag opens nothing and saves the position")
+    w.click("RightButton")
+    check(not p.Shell.window and not shown(live),"a right click closes the banner and opens nothing")
+end
+
+do
+    -- The window opens or the page switches and something changes: nothing is selected, nothing breaks.
+    local changes={
+        repaint=function(p,s,e,A,w) w.invite("Other Person","gp2") end,
+        scrim=function(p) p.Shell.scrim:Show() end,
+        client_region=function(p,s) s.region(4) end,
+        book_region=function(p,s,e,A) A.region=4 end,
+        store=function(p,s,e,A) A.store={} end,
+        hidden=function(p,s,e,A,w) w.live():Hide() end,
+    }
+    for _,stage in ipairs({"Open","SetSection"}) do
+        for label,change in pairs(changes) do
+            local p,s,e,A,w,first,second=plusWorld()
+            p.Toggle(); p.Shell.window:Hide()
+            local realStore,realRegion=A.store,A.region
+            plusAlert(w,s,first,second)
+            local ran=false
+            local real=p.Shell[stage]
+            p.Shell[stage]=function(...)
+                local results=table.pack(real(...))
+                if not ran then ran=true; change(p,s,e,A,w) end
+                return table.unpack(results,1,results.n)
+            end
+            local errors=0
+            s.errorHandler=function() errors=errors+1 end
+            w.click("LeftButton")
+            p.Shell[stage]=real
+            A.store,A.region=realStore,realRegion
+            check(ran and errors==0,stage.."/"..label..": the change ran without an error")
+            check(selectedRow(p)==nil or not p.Shell.encounters:IsShown(),stage.."/"..label..": nothing is selected")
+        end
+    end
+end
+
+do
+    -- The shown player's entry is gone before the click: nothing opens.
+    local p,s,e,A,w,first,second=plusWorld()
+    plusAlert(w,s,first,second)
+    w.settle()
+    w.press("LeftButton")
+    assert(A.store.move(first.id,"friend",e.GetServerTime()))
+    A.refresh()
+    w.release("LeftButton")
+    check(not p.Shell.window,"a deleted shown entry opens nothing")
+end
+
 print("RESULT blacklist-guard-click simulated "..T.count().." passed; no client capability established")

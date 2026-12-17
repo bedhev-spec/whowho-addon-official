@@ -467,6 +467,7 @@ function B.installSightings()
                     return
                 end
                 if not parentVisible then deferHidden(); return end
+                saved.encounter=entry.episode.encounter -- lets a "+N" click select this player on the Encounters page
                 local ownsAppearance=B.showLive(saved.name,saved.shown,saved,saved.class or entry.sighting.class or saved.hint)
                 if not ownsAppearance then break end
                 retry.painted=B.liveOwner()

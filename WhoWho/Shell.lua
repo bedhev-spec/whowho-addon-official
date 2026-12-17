@@ -816,8 +816,9 @@ function S.OpenPlayerAdd(section, name, evidence, owns, role)
     if owns and (not owns() or S.section~=section or S.scrim:IsShown()) then return end
     S.editor.OpenForPlayer(section,name,evidence,role)
 end
--- Opens the window on the Blacklist entry a warning banner named; the entry is looked up again after each step.
-function S.OpenBlacklistEntry(saved,ownsBanner)
+-- Opens the window on a page for the player a banner named; the entry is looked up again after each step.
+-- encounters: open the Encounters page, Blacklist view, instead of the entry.
+local function openFromBanner(saved,ownsBanner,encounters)
     local A=P.manual
     local store,region=A.store,A.region
     local section=saved.guild and "guildBlacklist" or "blacklist"
@@ -833,11 +834,21 @@ function S.OpenBlacklistEntry(saved,ownsBanner)
     if not find() or not owns() or S.scrim and S.scrim:IsShown() then return end
     S.Open()
     if S.scrim:IsShown() or not owns() then return end
-    S.SetSection(section)
-    if S.section~=section or S.scrim:IsShown() or not owns() then return end
+    local target=encounters and "encounters" or section
+    if encounters then S.SetEncountersView("blacklist") end
+    S.SetSection(target)
+    if S.section~=target or S.scrim:IsShown() or not owns() then return end
+    if encounters then
+        local encounter=saved.encounter
+        if encounter then S.encounters:Refresh(encounter.id,encounter,owns) end
+        return
+    end
     local record=find()
     if record then revealEntry(record) end
 end
+function S.OpenBlacklistEntry(saved,ownsBanner) openFromBanner(saved,ownsBanner) end
+-- A banner that counts other players opens Encounters, with the shown player's row selected when it was recorded.
+function S.OpenEncounters(saved,ownsBanner) openFromBanner(saved,ownsBanner,true) end
 function S.Toggle() S.Create(); if S.window:IsShown() then S.window:Hide() else S.Open() end end
 function S.Copy(record)
     if not record or record.membership=="guildBlacklist" or record.identityState=="unresolved" or S.scrim:IsShown() then return end

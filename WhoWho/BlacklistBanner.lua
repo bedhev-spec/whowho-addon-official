@@ -280,8 +280,9 @@ local function rightClick(frame,token,hide)
     }
 end
 
--- The live banner takes the mouse while visible: left-drag moves it, a left click opens the bound Blacklist entry,
--- and a right click hides it. A press in the first clickDelay seconds after a paint is ignored (it popped up under the cursor).
+-- The live banner takes the mouse while visible: left-drag moves it, a left click opens the bound Blacklist entry
+-- (the Encounters page instead while the banner counts "+N others nearby"), and a right click hides it.
+-- A press in the first clickDelay seconds after a paint is ignored (it popped up under the cursor).
 local clickDelay=.5
 local function installLiveMouse(frame)
     local A=P.manual
@@ -330,7 +331,8 @@ local function installLiveMouse(frame)
             return self:IsVisible() and binding==owner
         end
         if owner and enabled and read(self.IsMouseOver,self)==true and owns() then
-            P.Shell.OpenBlacklistEntry(saved,owns)
+            -- groupProgress is set only while the "+N" line is painted; paint() clears it.
+            if self.groupProgress then P.Shell.OpenEncounters(saved,owns) else P.Shell.OpenBlacklistEntry(saved,owns) end
         end
     end)
 end
