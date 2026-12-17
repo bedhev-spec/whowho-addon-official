@@ -173,13 +173,13 @@ local function placeBand(band,caption,count,y)
     band:SetWidth(S.list:GetWidth()-36); at(band,18,y)
     return y+P.SectionBandHeight
 end
--- Favorites and Other friends bands with their counts; total is the filtered list length.
-function S.ArrangeFavoriteRows(count, visibleRows, total)
+-- Favorites and Other friends bands with their counts; total is the filtered list length, all the page total.
+function S.ArrangeFavoriteRows(count, visibleRows, total, all)
     if not S.favoriteBand then return end
     local y=rowTop
     S.otherFriendsBand:Hide()
     S.favoriteBand:SetShown(count>0)
-    S.rosterRule:SetShown(count<=0) -- the band has its own top edge
+    S.rosterRule:SetShown(count<=0 and all>0) -- the band has its own top edge; no rule over an empty page
     local boundary=count-S.offset
     if count>0 then
         if boundary>0 then y=placeBand(S.favoriteBand,"Favorites",count,y)

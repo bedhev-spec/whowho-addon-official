@@ -291,7 +291,7 @@ function S.Refresh(resetSelectionScroll)
     S.pager:SetPage(S.RosterPage(total,size,pages),pages,S.offset>0,S.offset<total-size)
     S.count:SetText(countText(total,all))
     S.ArrangeRoster(S.count:GetStringWidth())
-    S.ArrangeFavoriteRows(favoriteCount,visibleRows,total)
+    S.ArrangeFavoriteRows(favoriteCount,visibleRows,total,all)
     for _,row in ipairs(S.rows) do
         rows.FitName(row,row.subWidth,not blacklist)
         rows.PlaceSubLine(row)

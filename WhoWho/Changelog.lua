@@ -25,6 +25,13 @@ M.entries={
             fr={
                 "Cliquez sur une bannière de liste noire pour ouvrir la fiche du joueur dans la liste noire. Avant, il fallait maintenir Ctrl et le clic ouvrait la rencontre. Un clic droit ferme n’importe quelle bannière de liste noire, y compris la bannière de test.",
             }},
+        {kind="fixed",
+            en={
+                "An empty list no longer shows a stray line.",
+            },
+            fr={
+                "Une liste vide n’affiche plus de trait isolé.",
+            }},
     }},
     {version="1.2.1",sections={
         {kind="improved",
