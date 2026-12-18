@@ -119,13 +119,23 @@ for _,width in ipairs(width_of) do
         end
         check(states>=5,tag..": rows were read ("..states..")")
         -- The placeholders: the grey card, no band, today's place for the text.
+        local titled=0
         for _,row in ipairs(notes) do
             if row:IsShown() then
+                -- Its title, when it has one, and its rule line both have the dim ink.
+                for _,field in ipairs({"title","line"}) do
+                    if row[field] then
+                        if field=="title" then titled=titled+1 end
+                        local ink=row[field].textColor
+                        check(near(ink[1],hex("A8997F")[1],1e-3) and near(ink[2],hex("A8997F")[2],1e-3) and near(ink[3],hex("A8997F")[3],1e-3),tag..": a placeholder's "..field.." has the dim ink")
+                    end
+                end
                 check(row.skinRow.card.atlas=="Legacy-Challenge-Cards-Disable" and row.skinRow.band==nil and row.skinRow.bar==nil,tag..": a placeholder has the grey card and no band")
                 local c=row.line.textColor
                 check(near(c[1],hex("A8997F")[1],1e-3) and contrast(c)>=4.5,tag..": and grey ink that reads")
             end
         end
+        check(titled>=1,tag..": a placeholder with a title was read")
         -- Every state of one row, whatever the engine says: earned, in progress, neither.
         do
             local row=list[1]
@@ -153,6 +163,9 @@ for _,width in ipairs(width_of) do
                 local bar,light=piece.bar,piece.light
                 check(light:GetWidth()==bar:GetWidth() and light:GetHeight()==bar:GetHeight() and light.texCoord[2]==bar.texCoord[2] and light.points[1][2]==bar.points[1][2] and light.points[1][1]==bar.points[1][1],tag..": the light follows the fill at "..fraction)
                 check(light.atlas==bar.atlas and light.desaturated==bar.desaturated and light.vertexColor[2]==bar.vertexColor[2],tag..": with its art and tint at "..fraction)
+                -- An empty bar is never 0 wide or cut to nothing.
+                check(bar:GetWidth()>=1 and light:GetWidth()>=1,tag..": the fill is at least 1 px wide at "..fraction)
+                check(bar.texCoord[2]>=.01 and light.texCoord[2]>=.01,tag..": and its cut is at least .01 at "..fraction)
             end
         end
         -- A folding band lights under the pointer, goes dark on leave and on hide, and keeps one glow.
@@ -173,7 +186,7 @@ for _,width in ipairs(width_of) do
             local _,lit1=glows()
             eq(lit1,1,tag..": the band lights on enter")
             local glow=band.skinGlow
-            check(glow.SetBlendModeArgs[1]=="ADD" and glow.SetAlphaArgs[1]==.35 and glow.sliceMargins and glow.sliceMargins[1]==12 and glow.sliceMargins[2]==10 and glow.allPoints==band,tag..": an additive plate with the band's margins")
+            check(glow.SetBlendModeArgs and glow.SetBlendModeArgs[1]=="ADD" and glow.SetAlphaArgs and glow.SetAlphaArgs[1]==.35 and glow.sliceMargins and glow.sliceMargins[1]==12 and glow.sliceMargins[2]==10 and glow.allPoints==band,tag..": an additive plate with the band's margins")
             band.hit.scripts.OnLeave(band.hit)
             eq(select(2,glows()),0,tag..": and goes dark on leave")
             band.hit.scripts.OnEnter(band.hit); band.hit.scripts.OnHide(band.hit)
