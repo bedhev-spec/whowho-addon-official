@@ -295,7 +295,8 @@ do
         return n
     end
     local function tops() return count(function(x) return x.skinOwn and x.atlas=="Legacy-Challenge-Cards-tiled-top-Disable" end) end
-    local function ribbons() return count(function(x) return x.skinOwn and x.atlas==ribbon end) end
+    local function ribbons() -- The bands of the achievement rows are counted in their own spec.
+    return count(function(x) return x.skinOwn and x.atlas==ribbon and not x.parent.skinRow end) end
     local function heads()
         local n=0
         local function walk(frame)

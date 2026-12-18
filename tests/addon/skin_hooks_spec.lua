@@ -10,7 +10,7 @@ end
 
 local parts={"material","paint","paneEdge","rowChrome","font","label","button","choice","choicePaint","chip",
     "field","pageHeader","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
-    "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window","tabRule","rosterColumns","detailPane","detailHead"}
+    "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window","tabRule","rosterColumns","detailPane","detailHead","achievementPaint","achievementRow","bandHover"}
 
 local cur -- the booted namespace, for hooks that need today's state
 local function boot(vw,skin)
@@ -95,11 +95,12 @@ local shape={
     nav={with(isFrame,"icon","label"),isBool}, tabRule={isTex,isNum},
     rosterColumns={function(x) return type(x)=="table" and #x==2 and isFont(x[1]) and isFont(x[2]) end},
     detailPane={isFrame,isTex}, detailHead={isFrame,isNum,isNum,isNum,isBool,opt(isFrame)},
+    achievementPaint={with(isFrame,"entry","title","status","line","track","fill"),isBool,isBool}, achievementRow={with(isFrame,"textLeft","maxLine","line"),isNum}, bandHover={with(isFrame,"caption","count","hit"),isBool},
     window={isFrame,with(function(x) return type(x)=="table" end,"case","rim","badge","brand","headerRule","footerBand","footerRule","closeButton")},
 }
 -- Facts that tell the arguments apart, not only their kind: layer, sublevel, texture name, size, parent, real state.
 local function has(tex,name) return type(tex.texture)=="string" and tex.texture:find(name,1,true)~=nil end
-local rowKinds,headOwners={},{}
+local rowKinds,headOwners,bandLit={},{},false
 local facts={
     chip=function(frame,edge,inner) return edge.layer=="BACKGROUND" and edge.allPoints==frame and inner.layer=="BORDER" and inner.parent==frame end,
     viewSwitch=function(switch,base,ring) return has(base,"FlatFill") and has(ring,"FlatEdge") and base.parent==switch and ring.parent==switch end,
@@ -124,6 +125,11 @@ local facts={
         headOwners[owner]=true
         return line>0 and height>=line and top>=0 and (view==nil or view.kind=="ScrollFrame" and view.parent==owner)
     end,
+    -- A band with a hit button, lit exactly while the pointer is on that button.
+    bandHover=function(band,lit) return band.hit~=nil and band.hit:GetParent()==band and band.chevron~=nil and (function() if lit then bandLit=true end return lit==(band.fill.color[1]==cur.colors.hover[1] and band.fill.color[2]==cur.colors.hover[2]) end)() end,
+    -- A row of an achievement is painted with its state (never earned and in progress at once), and laid out at its own width.
+    achievementPaint=function(row,earned,progress) return not (earned and progress) and row.entry~=nil and row.medal~=nil end,
+    achievementRow=function(row,width) return width==row:GetWidth() and row.line.parent==row end,
     -- A one pixel rule on a pane, with the overhang that lines it up with its tabs: 6 where the pane insets it, else 0.
     tabRule=function(rule,overhang) return rule.height==1 and rule.layer=="BORDER" and (overhang==0 or overhang==6) and rule.parent~=nil and rule.parent.kind=="Frame" end,
     nav=function(button,compact) return compact==(button:GetParent():GetWidth()==cur.LayoutMetrics.compactNavWidth) end,
@@ -152,6 +158,11 @@ local recorder=setmetatable({},{__index=function(_,part)
 end})
 for _,vw in ipairs({1284,1054,724}) do
     local _,_,_,S=boot(vw,recorder); tour(S)
+    -- The pointer goes over the folding bands of the achievements page and leaves again.
+    S.SetSection("achievements")
+    for _,child in ipairs(S.achievements.content.children) do
+        if child.hit then child.hit.scripts.OnEnter(child.hit); child.hit.scripts.OnLeave(child.hit) end
+    end
     check(headOwners[S.details],vw..": the Friends pane places its head")
     if S.DetailWidth()>0 then
         for key,section in pairs(S.settings.side.sections) do check(headOwners[section],vw..": the Settings section "..key.." places its head") end
@@ -161,6 +172,7 @@ for _,part in ipairs(parts) do
     check(asked[part] and asked[part]>0,"hook fires: "..part)
     check(not bad[part],"hook arguments: "..part.." "..tostring(bad[part]))
 end
+check(bandLit,"the pointer lights a folding band")
 check(rowKinds.CheckButton and rowKinds.Frame,"settingRow fires for both toggleRow and choiceRow")
 -- Friends, Encounters, both group views and the Settings side pane: one card each, in each of the three boots.
 eq(asked.detailPane,15,"detailPane fires once for each card pane")

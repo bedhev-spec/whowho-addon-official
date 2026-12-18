@@ -252,6 +252,10 @@ for _,width in ipairs({1284,1054,724}) do
         end
         local function allowed(node,field,twin)
             local function note(reason) used[reason]=true; return true end
+            -- An achievement row: the title and status stand in the band, the rule line beside the bar; nothing else of the row moves.
+            if twin.kind=="FontString" and twin.parent and twin.parent.skinRow and twin.parent.entry and (field=="points" or field=="width" or field=="height") then
+                return note("achievement row: text in the band and beside the bar")
+            end
             if inCard(twin) then
                 if field=="points" and yMoved(node.points,twin.points,-20,14) then return note("card pane: text under the band") end
                 if field=="height" and math.abs(node.height-twin.height)<=20 then return note("card pane: views and boxes under the band") end
@@ -360,7 +364,7 @@ for _,width in ipairs({1284,1054,724}) do
 end
 for _,reason in ipairs({"window: 50 px shorter","pane tops and footer: 50 px higher","menu: 12 px lower","column labels: 20 px, centred","brand: hidden, the title bar says it","close button: 24 px in the corner",
     "Case: tiled inside the frame","row background: ends 3 px above the bottom","press edge: alpha 0 instead of hidden","tab label: at the bottom of the tab","Colors row: hidden under the skin","rows below Colors: 34 px higher","scroll thumb: follows the shorter content",
-    "card pane: text under the band","card pane: views and boxes under the band"}) do
+    "card pane: text under the band","card pane: views and boxes under the band","achievement row: text in the band and beside the bar"}) do
     check(used[reason],"exception still needed: "..reason)
 end
 

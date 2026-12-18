@@ -29,7 +29,8 @@ local atlases={
     "common-button-list-collapseExpand","common-dropdown-bg","Legacy-Tree-Frame-divider-Vertical",
     "Options_Tab_Left","Options_Tab_Middle","Options_Tab_Right","Options_Tab_Active_Left","Options_Tab_Active_Middle","Options_Tab_Active_Right",
     "Legacy-Challenge-Cards-tiled-vertical-Disable","Legacy-Challenge-Cards-tiled-top-Disable","Legacy-Challenge-Cards-tiled-bottom-Disable",
-    "Legacy-Challenge-Cards-Ribbon-Blue",
+    "Legacy-Challenge-Cards-Ribbon-Blue","Legacy-Challenge-Cards-Ribbon-Blue-Disable","Legacy-Challenge-Cards","Legacy-Challenge-Cards-Disable",
+    "Legacy-Progressbar-BG","Legacy-Progressbar-Fill","Legacy-Progressbar-Frame",
 }
 for _,piece in ipairs({"128-RedButton-Left","_128-RedButton-Center","128-RedButton-Right"}) do
     atlases[#atlases+1]=piece.."-Pressed"; atlases[#atlases+1]=piece.."-Disabled"
@@ -197,10 +198,14 @@ function painters.detailPane(panel,fill)
 end
 
 -- The ribbon fades out on its right: its left half over the left half of the band, the same half mirrored over the right.
+-- SetAtlas resets the coordinates, so they follow every change of art.
+local function ribbonArt(halves,name)
+    for _,half in pairs(halves) do half:SetAtlas(name) end
+    halves.left:SetTexCoord(0,.5,0,1); halves.right:SetTexCoord(.5,0,0,1)
+end
 local function ribbon(parent,layer,sub)
     local halves={left=ownTexture(parent,layer,sub),right=ownTexture(parent,layer,sub)}
-    for _,half in pairs(halves) do half:SetAtlas(ribbonName) end
-    halves.left:SetTexCoord(0,.5,0,1); halves.right:SetTexCoord(.5,0,0,1)
+    ribbonArt(halves,ribbonName)
     return halves
 end
 -- inset: how far the frame's sides lie outside the band; y: the band's top under the frame's top.
@@ -246,6 +251,91 @@ function painters.detailHead(owner,top,lineHeight,height,docked,view)
         view:HookScript("OnVerticalScroll",function() syncHead(head) end)
     end
     syncHead(head)
+end
+
+-- Achievement rows. The bar's fill is the art's green desaturated and tinted gold; nil here keeps the art's green.
+local barTint={1,.78,.2}
+local barWidth=117
+local textLit,textDim=I.rgb("FFFFFF"),I.rgb("A8997F")
+-- Size and cut of the fill and of its light, kept in step.
+local function fillBar(piece,fraction)
+    piece:ClearAllPoints(); piece:SetPoint("TOPLEFT",piece.ground,"TOPLEFT",0,0)
+    piece:SetSize(math.max(1,math.floor(barWidth*fraction)),12)
+    piece:SetTexCoord(0,math.max(.01,fraction),0,1)
+end
+-- On the row frame, by draw layer: card, band, bar ground, fill, light, frame, then the text; the medal is a frame above all of them.
+local function rowPieces(row)
+    if row.skinRow then return row.skinRow end
+    local p={card=ownTexture(row,"BACKGROUND",1)}
+    if row.entry then
+        p.band=ribbon(row,"BACKGROUND",2)
+        p.ground,p.bar,p.light,p.frame=ownTexture(row,"BORDER",1),ownTexture(row,"BORDER",2),ownTexture(row,"BORDER",3),ownTexture(row,"BORDER",4)
+        p.bar.ground,p.light.ground=p.ground,p.ground
+        hide(row.track); hide(row.fill)
+    end
+    hide(row.rule)
+    row.skinRow=p
+    return p
+end
+-- Art and ink follow the state: earned and in progress are lit, the others grey.
+function painters.achievementPaint(row,earned,progress)
+    local p=rowPieces(row)
+    p.progress=progress
+    -- 12 px corners of the frame stay whole when 484x120 is stretched to a row.
+    setAtlas(p.card,earned and "Legacy-Challenge-Cards" or "Legacy-Challenge-Cards-Disable",{12,12,12,12})
+    ribbonArt(p.band,earned and ribbonName or "Legacy-Challenge-Cards-Ribbon-Blue-Disable")
+    local ink=(earned or progress) and textLit or textDim
+    -- The status keeps the colours paintRow gave it: gold when earned, muted otherwise.
+    for _,text in ipairs({row.title,row.line}) do text:SetTextColor(unpack(ink)) end
+    p.ground:SetAtlas("Legacy-Progressbar-BG"); p.bar:SetAtlas("Legacy-Progressbar-Fill"); p.frame:SetAtlas("Legacy-Progressbar-Frame")
+    p.light:SetAtlas("Legacy-Progressbar-Fill"); p.light:SetBlendMode("ADD")
+    for _,piece in ipairs({p.bar,p.light}) do
+        piece:SetDesaturated(barTint~=nil)
+        if barTint then piece:SetVertexColor(unpack(barTint)) else piece:SetVertexColor(1,1,1,1) end
+    end
+    for _,piece in ipairs({p.ground,p.bar,p.frame}) do piece:SetShown(progress==true) end
+    -- A desaturated green is dark and a tint only darkens it: the same fill added once more brings the gold up.
+    p.light:SetShown(progress==true and barTint~=nil)
+end
+-- Places the pieces and the text of a row of this width: title and status in the band, the rule line beside the bar.
+function painters.achievementRow(row,width)
+    local p=rowPieces(row)
+    p.card:ClearAllPoints(); p.card:SetPoint("TOPLEFT",row,"TOPLEFT",0,-1); p.card:SetPoint("BOTTOMRIGHT",row,"BOTTOMRIGHT",0,1)
+    if not row.entry then
+        -- A placeholder: the grey card, no band.
+        setAtlas(p.card,"Legacy-Challenge-Cards-Disable",{12,12,12,12})
+        row.line:SetTextColor(unpack(textDim))
+        if row.title then row.title:SetTextColor(unpack(textDim)) end
+        return
+    end
+    placeRibbon(p.band,row,4,4,30)
+    row.title:ClearAllPoints(); row.title:SetPoint("TOPLEFT",row,"TOPLEFT",row.textLeft,-8)
+    row.status:ClearAllPoints(); row.status:SetPoint("TOPRIGHT",-14,-11)
+    -- The bar's frame lies 8 px outside the bar: the text ends 8 px before it.
+    local right=width-14-(p.progress and barWidth+16 or 0)
+    row.line:SetWidth(math.max(1,right-row.textLeft))
+    row.line:SetHeight(0)
+    local height=math.min(row.maxLine,math.ceil(row.line:GetStringHeight()))
+    row.line:SetHeight(height)
+    row.line:ClearAllPoints(); row.line:SetPoint("TOPLEFT",row,"TOPLEFT",row.textLeft,-math.floor(55-height/2))
+    if not p.progress then return end
+    p.ground:ClearAllPoints(); p.ground:SetPoint("TOPRIGHT",row,"TOPRIGHT",-14,-49); p.ground:SetSize(barWidth,12)
+    local fraction=row.fraction or 0
+    fillBar(p.bar,fraction); fillBar(p.light,fraction)
+    p.frame:ClearAllPoints(); p.frame:SetPoint("TOPLEFT",p.ground,"TOPLEFT",-8,7); p.frame:SetPoint("BOTTOMRIGHT",p.ground,"BOTTOMRIGHT",8,-10)
+end
+
+-- A folding band lights under the pointer: its own fill is hidden here, so one glow of ours shows while lit.
+function painters.bandHover(band,lit)
+    local glow=band.skinGlow
+    if not glow then
+        glow=ownTexture(band,"BACKGROUND",2)
+        glow:SetAllPoints(band)
+        setAtlas(glow,"common-button-list-collapseExpand",{12,10,12,10})
+        glow:SetBlendMode("ADD"); glow:SetAlpha(.35)
+        band.skinGlow=glow
+    end
+    glow:SetShown(lit)
 end
 
 function painters.sectionBand(band)
