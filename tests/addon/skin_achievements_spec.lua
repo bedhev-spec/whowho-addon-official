@@ -196,7 +196,19 @@ for _,width in ipairs(width_of) do
             for _,row in ipairs(shown) do if row.entry and row.entry.section==list[1].entry.section then lastOfFirst=row end end
             eq(top(notes[1])-top(lastOfFirst),82,tag..": the placeholder is 82 under the last achievement")
             local last=shown[#shown]
-            check(pane.content:GetHeight()>=top(last)+80+14,tag..": the scroll range holds the last placeholder")
+            eq(pane.content:GetHeight(),top(last)+80+2+14,tag..": the scroll range ends 2 px under the last placeholder, then the band gap")
+            -- A hidden achievement takes no room, so no gap either: the rows around it are 82 apart.
+            do
+                local original=p.Achievements.hidden
+                local skipped=list[2]
+                p.Achievements.hidden=function(id) return id==skipped.entry.id end
+                pane:Refresh()
+                check(not skipped:IsShown(),tag..": the hidden achievement is skipped")
+                eq(top(list[3])-top(list[1]),82,tag..": a hidden achievement leaves no gap")
+                p.Achievements.hidden=original
+                pane:Refresh()
+                check(skipped:IsShown() and top(list[3])-top(list[1])==164,tag..": and the rows are back")
+            end
             local bands={}
             for _,child in ipairs(pane.content.children) do if child.hit then bands[#bands+1]=child end end
             table.sort(bands,function(a,b) return top(a)<top(b) end)
