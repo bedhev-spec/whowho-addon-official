@@ -17,7 +17,7 @@ M.entries={
                 "WhoWho can decline group invites from blacklisted players for you, and says so in chat. This is off by default: turn it on in Settings > Alerts. If a Friend is also on the Guild Blacklist, WhoWho warns you but never declines their invite.",
             },
             fr={
-                "Un joueur de la liste noire vous invite dans un groupe ou vous chuchote ? Une bannière vous prévient et vous indique s’il s’agit d’une invitation ou d’un chuchotement. Si vous avez déjà masqué ses messages, ils ne déclenchent pas d’alerte.",
+                "Un joueur de la liste noire vous invite dans un groupe ou vous chuchote ? Une bannière vous prévient et vous indique s’il s’agit d’une invitation ou d’un chuchotement. Si vous masquez déjà ses chuchotements, ils ne déclenchent pas d’alerte.",
                 "WhoWho peut refuser à votre place les invitations de groupe des joueurs de la liste noire. Un message dans le chat vous le signale. Cette option est désactivée par défaut : activez-la dans Paramètres > Alertes. Si l’un de vos amis figure sur la liste noire de guilde, WhoWho vous prévient, mais ne refuse jamais son invitation.",
             }},
         {kind="improved",
@@ -26,7 +26,7 @@ M.entries={
                 "When the banner counts other players nearby, a click opens Encounters instead.",
             },
             fr={
-                "Cliquez sur une bannière d’alerte pour voir pourquoi le joueur est sur la liste noire. Plus besoin de maintenir la touche Ctrl. Un clic droit ferme la bannière, y compris celle de test.",
+                "Cliquez sur une bannière de liste noire pour ouvrir la fiche du joueur. Plus besoin de maintenir la touche Ctrl. Un clic droit ferme la bannière, y compris celle de test.",
                 "Si la bannière signale plusieurs joueurs (« +2 autres à proximité »), un clic ouvre la page Rencontres, où vous les retrouvez tous.",
             }},
         {kind="fixed",
@@ -39,8 +39,8 @@ M.entries={
             fr={
                 "Si un joueur dont vous avez masqué les messages change de nom, ses messages restent masqués. Il faut seulement que WhoWho l’ait déjà croisé en jeu.",
                 "Un joueur présent à la fois sur votre liste noire personnelle et sur celle de votre guilde n’apparaît plus en double dans la page Rencontres.",
-                "Si vous ajoutez un joueur à la liste noire alors qu’il est près de vous, la rencontre n’est plus comptée deux fois.",
-                "Quand une liste est vide, il n’y a plus de trait inutile au-dessus du texte.",
+                "Si vous ajoutez un joueur à votre liste noire personnelle, ou l’y remettez, alors qu’il est près de vous, la rencontre n’est plus comptée deux fois.",
+                "Une liste vide n’affiche plus de trait inutile.",
             }},
     }},
     {version="1.2.1",sections={
