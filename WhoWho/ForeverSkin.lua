@@ -180,8 +180,6 @@ local function layoutCard(panel,docked)
     local card=panel.skinCard
     local l,t,r,b=unpack(docked and cardInset or noInset)
     local top,bottom=sizes["Legacy-Challenge-Cards-tiled-top-Disable"][2],sizes["Legacy-Challenge-Cards-tiled-bottom-Disable"][2]
-    -- A card too low for both ends squeezes the bottom one.
-    bottom=math.min(bottom,math.max(0,panel:GetHeight()-t-b-top))
     card.top:ClearAllPoints(); card.top:SetPoint("TOPLEFT",panel,"TOPLEFT",l,-t); card.top:SetPoint("TOPRIGHT",panel,"TOPRIGHT",-r,-t); card.top:SetHeight(top)
     card.bottom:ClearAllPoints(); card.bottom:SetPoint("BOTTOMLEFT",panel,"BOTTOMLEFT",l,b); card.bottom:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-r,b); card.bottom:SetHeight(bottom)
     -- One stretched copy: repeated, the art shows a line every 62 px.
@@ -215,7 +213,8 @@ local function placeRibbon(halves,frame,inset,y,height)
     halves.right:ClearAllPoints()
     halves.right:SetPoint("TOPLEFT",frame,"TOP",0,-y); halves.right:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-inset,-y); halves.right:SetHeight(height)
 end
--- A band behind text in a scroll view moves with it and is cut at the card's inner edge, so it lives in a clipping frame.
+-- A band behind text in a scroll view moves with it and is cut at the card's inner edge: its halves hang on a frame inside a
+-- clipping frame (the client clips child frames, not the clipping frame's own textures).
 local function syncHead(head)
     local panel,view=head.panel,head.view
     local l,t,r,b=unpack(head.docked and cardInset or noInset)
@@ -224,7 +223,7 @@ local function syncHead(head)
     if view then
         head.clip:ClearAllPoints()
         head.clip:SetPoint("TOPLEFT",panel,"TOPLEFT",l+5,-(t+4)); head.clip:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-(r+5),b+4)
-        placeRibbon(head.moving,head.clip,0,head.y-(t+4)-view:GetVerticalScroll(),head.height)
+        placeRibbon(head.moving,head.inner,0,head.y-(t+4)-view:GetVerticalScroll(),head.height)
     else
         placeRibbon(head.fixed,panel,l+5,head.y,head.height)
     end
@@ -244,10 +243,14 @@ function painters.detailHead(owner,top,lineHeight,height,docked,view)
     if view and not head.clip then
         local clip=own(CreateFrame("Frame",nil,panel))
         clip:SetClipsChildren(true)
-        -- Below the text, above the pane's own art.
-        clip:SetFrameLevel(math.max(0,view:GetFrameLevel()-1))
-        -- BORDER: the clip frame has the pane's level, so its ribbon is ordered against the card pieces (BACKGROUND) by layer.
-        head.clip,head.moving=clip,ribbon(clip,"BORDER")
+        -- Below the text, above the pane's own art: the view's level less one, for the clip and for the frame in it (a new
+        -- child would take the view's own level).
+        local level=math.max(0,view:GetFrameLevel()-1)
+        clip:SetFrameLevel(level)
+        local inner=own(CreateFrame("Frame",nil,clip))
+        inner:SetAllPoints(clip); inner:SetFrameLevel(level)
+        -- BORDER: that level is the pane's, so the ribbon is ordered against the card pieces (BACKGROUND) by layer.
+        head.clip,head.inner,head.moving=clip,inner,ribbon(inner,"BORDER")
         view:HookScript("OnVerticalScroll",function() syncHead(head) end)
     end
     syncHead(head)

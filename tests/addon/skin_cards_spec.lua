@@ -64,7 +64,7 @@ local function band(owner,panel,docked,tag)
         end
     end
     local fixed=not head.view
-    local first=fixed and one[2]==panel or one[2]==head.clip
+    local first=fixed and one[2]==panel or one[2]==head.inner
     check(first,tag..": the halves hang on the "..(fixed and "pane" or "clipping frame"))
     -- Sides: 5 px inside the card; a clipping frame is already that wide.
     if fixed then
@@ -223,6 +223,11 @@ local function groupPanes(p,e,width,language)
                 check(clip.skinOwn and clip.SetClipsChildrenArgs and clip.SetClipsChildrenArgs[1]==true and clip:GetFrameLevel()<view:GetFrameLevel(),label..": a clipping frame of ours below the text")
                 local one,two=clip.points[1],clip.points[2]
                 check(one[4]==l+5 and one[5]==-(t+4) and two[4]==-(r+5),label..": cut at the card's inner edge")
+                -- The halves hang on a frame inside it: the client clips child frames, not the clipping frame's own textures.
+                local inner=g.head.inner
+                check(inner.skinOwn and inner.parent==clip and inner.allPoints==clip and inner:GetFrameLevel()==clip:GetFrameLevel() and inner:GetFrameLevel()<view:GetFrameLevel(),label..": a frame of ours inside the clip, below the text")
+                check(g.head.moving.left.parent==inner and g.head.moving.right.parent==inner,label..": the moving halves hang on it")
+                for _,child in ipairs(clip.children) do check(child==inner,label..": the clip holds nothing but that frame") end
             end
             -- Scrolling: the band moves with the name; another player starts at the top again.
             if not dock then
@@ -238,6 +243,13 @@ local function groupPanes(p,e,width,language)
                 eq(view:GetVerticalScroll(),0,tag..": another player starts at the top")
                 eq(band(panel,panel,dock,tag.." another").top,g0.top,tag..": the band is back at the top")
             end
+            -- The player goes: the clipping frame hides and the fixed band stands behind the prompt.
+            panel:Display(nil)
+            local head=panel.skinHead
+            check(not head.clip:IsShown() and head.fixed.left:IsShown() and head.fixed.right:IsShown(),tag..": after a player, no selection: the fixed band shows, the clipping frame hides")
+            local prompt=ofKind(panel,"FontString")
+            local _,promptTop=at(prompt)
+            covers(band(panel,panel,dock,tag.." gone"),tag.." gone",dock,h,promptTop,math.ceil(prompt:GetStringHeight()),firstLine(prompt))
         end
     end
 end
@@ -261,6 +273,19 @@ local function settingsPane(p,S,width,language)
         local followerTop=follower and select(2,at(follower)) or s.bottom
         check(followerTop>=bottom+6,label..": the text under the band starts 6 px under it ("..followerTop.." vs "..bottom..")")
     end
+    -- A title on two lines: its first line stays centred and the band grows by the second.
+    S.settingsTabs.alerts:Click()
+    local s=side.sections.alerts
+    local one=band(s,side,true,tag.." one line")
+    s.title:SetText("Abcdefghijkl Mnopqrstuvwx Abcdefghijkl Mnopqrstuvwx Abcdefghijkl")
+    side:Arrange(side:GetWidth(),side:GetHeight())
+    local line,height=firstLine(s.title),math.ceil(s.title:GetStringHeight())
+    check(height>=2*line,tag..": the title has two lines")
+    local _,titleTop=at(s.title)
+    local g=band(s,side,true,tag.." two lines")
+    local bottom=covers(g,tag.." two lines",true,side:GetHeight(),titleTop,height,line)
+    eq(g.height,one.height+(height-line),tag..": the band grew by the second line")
+    check(s.bottom>=bottom+6,tag..": and the text under it follows ("..s.bottom.." vs "..bottom..")")
 end
 
 -- 4. Same facts at the three widths, in both languages.
@@ -277,6 +302,41 @@ for _,width in ipairs({1284,1054,724}) do
         end
         groupPanes(p,e,width,language)
         if S.layoutMode~="compact" then settingsPane(p,S,width,language) end
+    end
+end
+
+-- 4b. A prompt keeps the pane's text width after it is placed, wraps when long, and the band follows it. Both themes.
+for _,skinned in ipairs({false,true}) do
+    local p,_,e=K.boot(1284,skinned and {theme="forever"} or nil)
+    check(p.ForeverSkin.active()==skinned,"the theme of the prompt test")
+    local frame=e.CreateFrame("Frame",nil,e.UIParent)
+    local pair={p.EncounterDetail.Create(frame,function() end),p.GroupDetail.Create(frame,function() end)}
+    local longText="Select a player to see details of a long and very long prompt that goes on and on and on"
+    for index,panel in ipairs(pair) do
+        for _,dock in ipairs({true,false}) do
+            local w,h=dock and 378 or 640,dock and 608 or 222
+            local tag=(skinned and "skin " or "plain ")..(index==1 and "encounter" or "group")..(dock and " docked" or " stacked")
+            panel:Arrange(0,0,w,h,dock); panel:Show()
+            local prompt=ofKind(panel,"FontString")
+            for _,text in ipairs({"Short","Select a player to see details",longText}) do
+                panel:SetPrompt(text); panel:Display(nil)
+                eq(prompt:GetWidth(),w-50,tag..": the prompt keeps the pane's text width ("..text:sub(1,12)..")")
+                local line=firstLine(prompt)
+                if text==longText then check(math.ceil(prompt:GetStringHeight())>=2*line,tag..": a long prompt still wraps") end
+                if skinned then
+                    local _,top=at(prompt)
+                    covers(band(panel,panel,dock,tag.." "..text:sub(1,6)),tag.." "..text:sub(1,6),dock,h,top,math.ceil(prompt:GetStringHeight()),line)
+                end
+            end
+            -- A resize with nothing selected.
+            local w2,h2=dock and 300 or 500,dock and 600 or 200
+            panel:Arrange(0,0,w2,h2,dock); panel:Display(nil)
+            eq(prompt:GetWidth(),w2-50,tag..": and after a resize")
+            if skinned then
+                local _,top=at(prompt)
+                covers(band(panel,panel,dock,tag.." resized"),tag.." resized",dock,h2,top,math.ceil(prompt:GetStringHeight()),firstLine(prompt))
+            end
+        end
     end
 end
 

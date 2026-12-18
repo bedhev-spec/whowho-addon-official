@@ -77,7 +77,7 @@ function D.Create(pane,add)
         if entry and entry.saved then return bottom+chipHeight+12 end
         return actions+12
     end
-    -- With a band the prompt's first line centres in it.
+    -- With a band the prompt's first line centres in it. Display(nil) runs it: every Arrange and SetPrompt is followed by a Display.
     local function placePrompt()
         local line=firstLine(prompt)
         local top=LM.headAt(docked,line,23)
@@ -93,7 +93,7 @@ function D.Create(pane,add)
         view:ClearAllPoints(); view:SetPoint("TOPLEFT",pad,-top)
         view:SetSize(w-2*pad,math.max(1,panel:GetHeight()-top-reserve))
         prompt:SetWidth(w-50)
-        if not entry then placePrompt(); return end
+        if not entry then return end
         local cw=view:GetWidth()
         local first=firstLine(name)
         local shift=LM.headBand>0 and LM.headRoom(first) or 0
@@ -116,7 +116,7 @@ function D.Create(pane,add)
         paneEdge:SetShown(docked)
         layout(true)
     end
-    function panel:SetPrompt(text) prompt:SetText(L(text)); if not entry then placePrompt() end end
+    function panel:SetPrompt(text) prompt:SetText(L(text)) end
     -- e: key, name, class, color (r,g,b,a), meta (text), lines (texts), saved ("friend", "blacklist" or nil), guild (listed by the
     -- Guild Blacklist only: a chip beside the buttons), blocked (no add), canAdd.
     function panel:Display(e)

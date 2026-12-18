@@ -65,7 +65,7 @@ function D.Create(pane,copyRecord)
     P.Tooltip(copy,L("Copy name"))
     local bound,paintedGroup,paintedKey,docked
     local viewTop=0 -- the view's top in the panel, set by Arrange
-    -- With a band the prompt's first line centres in it.
+    -- With a band the prompt's first line centres in it. Display(nil) runs it: every Arrange and SetPrompt is followed by a Display.
     local function placePrompt()
         local line=firstLine(prompt)
         local top=LM.headAt(docked,line,23)
@@ -92,12 +92,10 @@ function D.Create(pane,copyRecord)
         viewTop=top
         view:ClearAllPoints(); view:SetPoint("TOPLEFT",pad,-top)
         view:SetSize(w-2*pad,math.max(1,h-top-bottom))
-        if prompt:IsShown() then placePrompt() end
     end
     -- The no-selection prompt: the pane says why there is nothing to select when the tab has no encounters.
     function panel:SetPrompt(text)
         prompt:SetText(L(text))
-        if prompt:IsShown() then placePrompt() end
     end
     function panel:SetNameColor(r,g,b,a)
         name:SetTextColor(r,g,b,a)
