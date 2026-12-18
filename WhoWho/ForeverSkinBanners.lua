@@ -106,7 +106,6 @@ end
 -- The opacity moves the ground (the caller) and the well, never text, icon or edge; the lettering keeps its shadow at every value.
 function painters.bannerOpacity(frame,alpha)
     for _,piece in pairs(frame.skinWell or {}) do piece:SetAlpha(alpha) end
-    shadow(frame.labels)
 end
 
 local function measure(label,width)

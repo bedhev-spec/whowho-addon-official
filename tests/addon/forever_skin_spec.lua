@@ -74,7 +74,7 @@ do
 end
 
 -- 2. Fallback: each failure gives exactly today's look, keeps the saved choice and leaves the skin off.
-local modes={"noTexture","noNine","noLayout","layoutString","infoThrows","applyThrows","oddString","noWidth","noHeight","noClear","clearThrows"}
+local modes={"noTexture","noNine","noLayout","layoutString","infoThrows","applyThrows","oddString","noWidth","noHeight","noClear","clearThrows","noTemplate","noBackdrop"}
 for _,name in ipairs(listed) do modes[#modes+1]="missing:"..name end
 local function sameRows(a,b,msg,allowed)
     eq(#a,#b,msg.." node count")

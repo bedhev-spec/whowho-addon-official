@@ -56,7 +56,9 @@ local function trial()
         sizes[name]={info.width,info.height}
     end
     if type(NineSliceUtil.GetLayout(frameLayout))~="table" then return false end
-    local probe=own(CreateFrame("Frame"))
+    -- The three banners are made with this template; a client without it would throw at their build.
+    local probe=own(CreateFrame("Frame",nil,nil,"BackdropTemplate"))
+    if type(probe.SetBackdrop)~="function" then return false end
     probe:Hide()
     NineSliceUtil.ApplyLayoutByName(probe,frameLayout)
     -- The window's Case and every plate rely on it.

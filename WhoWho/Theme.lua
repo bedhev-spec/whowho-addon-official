@@ -95,10 +95,17 @@ presets[defaultPalette]=defaults
 -- Optional painters by part name for a second look, set by ForeverSkin.start. Dress runs one and tells the caller:
 -- a painter that returns false declines and today's drawing runs; one that returns nothing has drawn.
 P.skin=nil
+-- A painter that throws must not stop what it dresses: the error is reported (once per part, with back-off) and today's drawing runs.
+local reporters={}
 function P.Dress(part,...)
     local paint=P.skin and P.skin[part]
     if not paint then return false end
-    return paint(...)~=false
+    local ok,result=pcall(paint,...)
+    if ok then return result~=false end
+    local report=reporters[part]
+    if not report then report=P.Signals.reporter(); reporters[part]=report end
+    report(result)
+    return false
 end
 local activePalette=defaultPalette
 local repaint=setmetatable({}, {__mode="k"})

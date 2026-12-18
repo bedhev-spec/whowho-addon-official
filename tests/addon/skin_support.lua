@@ -45,15 +45,16 @@ local pieces={"TopLeftCorner","TopRightCorner","BottomLeftCorner","BottomRightCo
 local function sliceData(name) return name:find("^common%-button%-tertiary") and {left=14,top=11,right=14,bottom=11} or nil end
 
 -- mode: nil for a normal game; else one failure: "noTexture","noNine","noLayout","layoutString","infoThrows","applyThrows",
--- "oddString","noWidth","noHeight","missing:<atlas>".
+-- "oddString","noWidth","noHeight","noTemplate" (no BackdropTemplate),"noBackdrop" (a frame without SetBackdrop),"missing:<atlas>".
 function K.install(e,mode)
     mode=mode or ""
     local missing=mode:match("^missing:(.+)$")
     -- A frame made with BackdropTemplate has SetBackdrop; the fake keeps what it was given.
     local made=e.CreateFrame
     e.CreateFrame=function(kind,name,parent,template)
+        if template=="BackdropTemplate" and mode=="noTemplate" then error("unknown template BackdropTemplate") end
         local frame=made(kind,name,parent,template)
-        if template=="BackdropTemplate" then frame.SetBackdrop=function(self,info) self.backdrop=info end end
+        if template=="BackdropTemplate" and mode~="noBackdrop" then frame.SetBackdrop=function(self,info) self.backdrop=info end end
         return frame
     end
     if mode~="noTexture" then
