@@ -8,6 +8,7 @@ local D = {
     -- A detail name or prompt stands in a band: its height (0: none, panes keep their own places), its top under a stacked
     -- or a docked pane's top, and the room added under the name.
     headBand=0, headTop=0, headTopDocked=0, headGap=0,
+    rowGap=0, -- space under each achievement row
 }
 WhowhoPreview.LayoutMetrics = D
 function D.headStart(docked) return docked and D.headTopDocked or D.headTop end

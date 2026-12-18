@@ -86,6 +86,8 @@ function Skin.start()
     D.headerHeight,D.navTop=22,44
     -- Detail names stand in a 46 px band 4 px under the card's top (6 more when docked); 14 px under the name clears the band by 6.
     D.headBand,D.headTop,D.headTopDocked,D.headGap=46,4,10,14
+    -- Achievement cards touch otherwise: 2 units under each.
+    D.rowGap=2
     P.skin=painters
     started=true
     return true
@@ -179,6 +181,9 @@ end
 
 function painters.rowChrome(row)
     hide(row.rule); hide(row.leadingEdge)
+    -- Fuller cell: 1 unit from the row's top and bottom (4 by default); roster rows set their own after this.
+    row.background:ClearAllPoints()
+    row.background:SetPoint("TOPLEFT",6,-1); row.background:SetPoint("BOTTOMRIGHT",-6,1)
 end
 function painters.rosterRow(row)
     row.background:ClearAllPoints()

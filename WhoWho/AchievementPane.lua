@@ -214,16 +214,16 @@ function P.CreateAchievementPane(parent)
             for _,row in ipairs(group.rows) do
                 local shown=open and not row.skipped
                 row:SetShown(shown)
-                if shown then K.position(row,inset,y); layoutRow(row,contentWidth); y=y+rowHeight end
+                if shown then K.position(row,inset,y); layoutRow(row,contentWidth); y=y+rowHeight+P.LayoutMetrics.rowGap end
             end
             group.note:SetShown(open)
-            if open then K.position(group.note,inset,y); layoutNote(group.note,contentWidth); y=y+rowHeight end
+            if open then K.position(group.note,inset,y); layoutNote(group.note,contentWidth); y=y+rowHeight+P.LayoutMetrics.rowGap end
             y=y+bandGap
         end
         K.position(soon,inset,y); soon:SetWidth(contentWidth)
         y=y+P.SectionBandHeight
         K.position(soonRow,inset,y); layoutNote(soonRow,contentWidth)
-        K.arrangeScroll(view,content,width,math.max(1,pane:GetHeight()-listTop-6),y+rowHeight+bandGap)
+        K.arrangeScroll(view,content,width,math.max(1,pane:GetHeight()-listTop-6),y+rowHeight+P.LayoutMetrics.rowGap+bandGap)
     end
 
     -- Repaints from the engine; step 16 calls it on an unlock.

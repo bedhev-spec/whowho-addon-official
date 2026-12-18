@@ -176,6 +176,40 @@ for _,width in ipairs(width_of) do
                 check(bar.texCoord[2]>=.01 and light.texCoord[2]>=.01,tag..": and its cut is at least .01 at "..fraction)
             end
         end
+        -- Two more units under every card: the pitch is 82, the scroll range holds the last placeholder, folding closes the gap.
+        do
+            local function top(widget) return -widget.points[#widget.points][3] end
+            local shown={}
+            for _,child in ipairs(pane.content.children) do
+                if child.skinRow and child:IsShown() then shown[#shown+1]=child end
+            end
+            table.sort(shown,function(a,b) return top(a)<top(b) end)
+            local pitched=0
+            for i=2,#shown do
+                local a,b=shown[i-1],shown[i]
+                if a.entry and b.entry and a.entry.section==b.entry.section then
+                    eq(top(b)-top(a),82,tag..": achievements are 82 apart"); pitched=pitched+1
+                end
+            end
+            check(pitched>=5,tag..": pitches were read ("..pitched..")")
+            local lastOfFirst
+            for _,row in ipairs(shown) do if row.entry and row.entry.section==list[1].entry.section then lastOfFirst=row end end
+            eq(top(notes[1])-top(lastOfFirst),82,tag..": the placeholder is 82 under the last achievement")
+            local last=shown[#shown]
+            check(pane.content:GetHeight()>=top(last)+80+14,tag..": the scroll range holds the last placeholder")
+            local bands={}
+            for _,child in ipairs(pane.content.children) do if child.hit then bands[#bands+1]=child end end
+            table.sort(bands,function(a,b) return top(a)<top(b) end)
+            eq(top(bands[2])-top(notes[1]),80+2+14,tag..": the next band is 2 px lower, under the placeholder's gap")
+            local first=list[1]
+            local before=top(notes[1])
+            local group
+            for _,child in ipairs(pane.content.children) do if child.hit then group=child; break end end
+            group.hit:Click()
+            check(not first:IsShown() and not notes[1]:IsShown(),tag..": folding hides the rows and the note")
+            group.hit:Click()
+            check(first:IsShown() and top(notes[1])==before,tag..": unfolding puts the rows back where they were")
+        end
         -- A folding band lights under the pointer, goes dark on leave and on hide, and keeps one glow.
         do
             local band
