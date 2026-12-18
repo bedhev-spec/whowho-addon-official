@@ -424,6 +424,7 @@ do
     local well=box(f.skinWell.fill,f,{400,94})
     check(tb.l>=well.l+8 and rb.b>=well.b and tb.t<=well.t,"title and rule lie in the well")
     check(near(box(f.skinIcon,f,{400,94}).r,83),"the 72 px gold frame")
+    check(f.skinIcon.layer=="ARTWORK" and f.skinIcon.sublevel==0 and f.skinWell.fill.layer=="BORDER" and f.title.layer=="OVERLAY","the gold frame lies on ARTWORK, above the well on BORDER and under the lettering on OVERLAY")
     check(colorIs(f.title.textColor,gold),"gold title")
     readable(f.title,"reminder title"); readable(f.rule,"reminder rule")
     for _,label in ipairs(f.labels) do

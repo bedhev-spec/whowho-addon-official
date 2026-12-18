@@ -233,7 +233,7 @@ for _,part in ipairs(parts) do
     check(not bad[part],"hook arguments: "..part.." "..tostring(bad[part]))
 end
 check(bandLit,"the pointer lights a folding band")
-check(toastFacts.summary and toastFacts.single and (toastFacts.medals[2] or toastFacts.medals[3]),"the toast hooks fire for one, several and the reminder")
+check(toastFacts.summary and toastFacts.single and (toastFacts.medals[2] or toastFacts.medals[3]),"the toast hooks fire for one and several")
 check(rowKinds.CheckButton and rowKinds.Frame,"settingRow fires for both toggleRow and choiceRow")
 -- Friends, Encounters, both group views and the Settings side pane: one card each, in each of the three boots.
 eq(asked.detailPane,15,"detailPane fires once for each card pane")
