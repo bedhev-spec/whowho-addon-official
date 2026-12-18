@@ -112,14 +112,13 @@ local function texts(r,frame,language)
     check(frame.note:GetText()==want.note,"gamepad sentence ("..language..")")
     check(frame.button:GetText()==want.button,"button ("..language..")")
 end
--- Height of the column from the mascot's top to the bottom of its last element.
-local function column(frame,last)
-    local total=256
+-- Bottom edge of the column relative to the page centre, walked down the real anchors from the mascot's top (+y is up).
+local function bottom(frame,last)
+    local y=frame.mascot.points[1][5]-frame.mascot.height
     for _,item in ipairs({frame.name,frame.tagline,frame.version}) do
-        local gap=item==frame.name and 8 or item==frame.tagline and 6 or 4
-        total=total+gap+item:GetStringHeight()
+        y=y+item.points[1][5]-item:GetStringHeight()
     end
-    return total+40+last
+    return y+last.points[1][5]-(last==frame.button and frame.button.height or last:GetStringHeight())
 end
 do
     local r=rig()
@@ -129,9 +128,11 @@ do
     check(frame.button:IsShown() and not frame.note:IsShown(),"button shown, gamepad sentence hidden")
     -- One centred column: each element hangs from the one above, centred, with a gap.
     local top=frame.mascot.points[1]
-    check(top[1]=="TOP" and top[2]==frame and top[3]=="CENTER" and top[4]==0 and top[5]>0,"the mascot is centred, above the middle")
+    check(top[1]=="TOP" and top[2]==frame and top[3]=="CENTER" and top[4]==0 and top[5]==220,"the mascot is centred, 220 px above the middle")
     local chain={{frame.name,frame.mascot},{frame.tagline,frame.name},{frame.version,frame.tagline},{frame.button,frame.version},{frame.note,frame.version}}
-    for _,pair in ipairs(chain) do
+    local gaps={8,6,4,40,40}
+    for index,pair in ipairs(chain) do
+        check(pair[1].points[1][5]==-gaps[index],"gap "..index.." is "..gaps[index])
         local point=pair[1].points[1]
         check(#pair[1].points==1 and point[1]=="TOP" and point[2]==pair[2] and point[3]=="BOTTOM" and point[4]==0 and point[5]<0,"centred on and below the element above")
     end
@@ -141,7 +142,7 @@ do
     check(grey and grey[1]==.6 and grey[2]==.6 and grey[3]==.6,"the version is grey")
     check(frame.button.template=="UIPanelButtonTemplate" and frame.button.height==40,"the game's button template, 40 high")
     check(frame.button.width>=220 and frame.button.width>=frame.button:GetFontString():GetStringWidth()+40,"button wide enough for its text (en)")
-    check(column(frame,40)<=500,"the column fits a 500 px canvas")
+    check(frame.mascot.points[1][5]<=250 and bottom(frame,frame.button)>=-250,"the column fits a 500 px canvas")
     leave(frame)
     r.e.GetLocale=function() return "frFR" end
     r.p.InitLanguage()
@@ -155,7 +156,7 @@ do
     check(frame.button.width==340,"a long text widens the button")
     -- The gamepad sentence is centred, wrapped to a fixed width.
     check(frame.note.width==420 and frame.note.justifyH=="CENTER" and frame.note.SetWordWrapArgs and frame.note.SetWordWrapArgs[1]==true,"the sentence is centred and wrapped at 420")
-    check(column(frame,frame.note:GetStringHeight())<=500,"the column with the sentence fits a 500 px canvas")
+    check(bottom(frame,frame.note)>=-250,"the column with the sentence fits a 500 px canvas")
     local r2=rig({locale="frFR"})
     display(r2,page(r2))
     texts(r2,page(r2),"fr")
