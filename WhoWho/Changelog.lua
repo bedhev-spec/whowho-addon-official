@@ -11,16 +11,34 @@ M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscell
 
 M.entries={
     {version="1.2.2",sections={
+        {kind="new",
+            en={
+                "When a blacklisted player invites you to a group or whispers you, the Blacklist banner warns you and names what they did. A whisper that chat mute already hides stays quiet. A second setting, off by default, declines their group invites for you and says so in chat; a Friend who is also on the Guild Blacklist is warned, never declined (Settings > Alerts).",
+            },
+            fr={
+                "Quand un joueur de la liste noire vous invite dans un groupe ou vous chuchote, la bannière de liste noire vous avertit et précise ce qu’il a fait. Un chuchotement que le masquage des messages cache déjà reste silencieux. Un second réglage, désactivé par défaut, refuse ses invitations de groupe à votre place et l’indique dans le chat ; un ami également présent sur la liste noire de guilde est averti, jamais refusé (Paramètres > Alertes).",
+            }},
+        {kind="improved",
+            en={
+                "Click a Blacklist banner to open the player's Blacklist entry. Before, it took Ctrl and opened the encounter. Right-click any Blacklist banner to close it, the Test banner included.",
+                "When the banner counts other players nearby, a click opens Encounters instead.",
+            },
+            fr={
+                "Cliquez sur une bannière de liste noire pour ouvrir la fiche du joueur dans la liste noire. Avant, il fallait maintenir Ctrl et le clic ouvrait la rencontre. Un clic droit ferme n’importe quelle bannière de liste noire, y compris la bannière de test.",
+                "Quand la bannière compte d’autres joueurs à proximité, un clic ouvre Rencontres.",
+            }},
         {kind="fixed",
             en={
                 "Muted blacklisted players stay muted after a name change, once WhoWho has seen them in game.",
                 "Encounters keeps one row per player, even when they are on both your Personal and Guild Blacklists.",
                 "Adding a blacklisted player again, or to your Personal Blacklist, while they are in view no longer counts the meeting twice.",
+                "An empty list no longer shows a stray line.",
             },
             fr={
                 "Les joueurs sur liste noire masqués dans le chat le restent après un changement de nom, dès que WhoWho les a vus en jeu.",
                 "Les Rencontres gardent une seule ligne par joueur, même s’il figure sur votre liste noire personnelle et sur celle de votre guilde.",
                 "Ajouter de nouveau un joueur sur liste noire, ou l’ajouter à votre liste noire personnelle, pendant qu’il est en vue ne compte plus la rencontre deux fois.",
+                "Une liste vide n’affiche plus de trait isolé.",
             }},
     }},
     {version="1.2.1",sections={

@@ -260,11 +260,12 @@ do
     for i=61,70 do record(i,now-3600-i) end
     local _,_,byId=ledger.groups(3,now)
     p.Shell.SetSection("friend")
-    p.Shell.OpenEncounter({id=oldest,key=byId[hourId].episodeKeys[hourId]},function() return true end)
-    check(p.Shell.section=="friend","a mismatched place/identity cannot route a hidden pane")
-    p.Shell.OpenEncounter({id=oldest,key=byId[oldest].episodeKeys[oldest]},function() return false end)
-    check(p.Shell.section=="friend","a lost banner owner cannot route a hidden pane")
-    p.Shell.OpenEncounter({id=oldest,key=byId[oldest].episodeKeys[oldest]},function() return true end)
+    check(pane:Refresh(oldest,{id=oldest,key=byId[hourId].episodeKeys[hourId]},function() return true end)==false,
+        "a mismatched place/identity selects nothing in a hidden pane")
+    check(not pane:Refresh(oldest,{id=oldest,key=byId[oldest].episodeKeys[oldest]},function() return false end),
+        "a lost owner selects nothing in a hidden pane")
+    p.Shell.SetSection("encounters")
+    pane:Refresh(oldest,{id=oldest,key=byId[oldest].episodeKeys[oldest]},function() return true end)
     check(recent.selected and visibleId(oldest).selected and prev:IsEnabled(),
         "exact navigation opens a hidden pane on the requested tab and later page")
     s:routePointer({recent,pane},"OnMouseWheel",1)
@@ -474,7 +475,6 @@ for _,initialClockAvailable in ipairs({true,false}) do
     local first=s:add("First Person","first")
     local second=s:add("Second Person","second")
     e.GetRealZoneText=function() return "Durotar" end
-    e.IsControlKeyDown=function() return true end
     s:set("target",first.fullName,first.guid,true)
     s.advance(1)
     local wallClock=e.GetServerTime
@@ -492,28 +492,32 @@ for _,initialClockAvailable in ipairs({true,false}) do
     local live=e.WhowhoBlacklistLiveBanner
     check(shown(live) and live.character:GetText()==second.fullName,"the ended sighting still displays within the queue lifetime")
     local function clickBanner()
+        s.advance(.6)
         s:routePointer({live},"OnMouseDown","LeftButton")
         s:routePointer({live},"OnMouseUp","LeftButton")
     end
     s.region(e.secret)
     clickBanner()
-    check(not p.Shell.window,"an unavailable region blocks encounter navigation")
+    check(not p.Shell.window,"an unavailable region blocks opening the entry")
     s.region(3)
     e.GetServerTime=function() return nil end
     clickBanner()
+    check(p.Shell.window:IsShown() and p.Shell.section=="blacklist" and p.Shell.selected.id==second.id,
+        "a queued alert opens its Blacklist entry even with the current wall clock unavailable")
+    check(episode.endedAt==101,"the click leaves the ended encounter as recorded")
+    T.openEncounter(p,A,episode.id)
     local selected
     for _,row in ipairs(p.Shell.encounters.children) do
         if row.entry and row.selected and row:IsShown() then selected=row.entry end
     end
     check(selected and selected.row==episode and selected.section=="Ended",
-        "a queued alert opens its exact ended row even with the current wall clock unavailable")
+        "the Encounters pane shows that exact ended row even with the current wall clock unavailable")
 end
 
 do
     local p,s,e=fresh()
     local first=s:add("First Person","first")
     local second=s:add("Second Person","second")
-    e.IsControlKeyDown=function() return true end
     s:set("target",first.fullName,first.guid,true)
     local wallClock=e.GetServerTime
     e.GetServerTime=function() return nil end
@@ -525,10 +529,12 @@ do
     s:set("target",second.fullName,second.guid,true)
     s:tick(2.5)
     local live=e.WhowhoBlacklistLiveBanner
+    s.advance(.6)
     s:routePointer({live},"OnMouseDown","LeftButton")
     s:routePointer({live},"OnMouseUp","LeftButton")
-    check(shown(live) and live.character:GetText()==second.fullName and not p.Shell.window,
-        "an unrecorded queued warning still displays without borrowing a later episode's navigation")
+    check(shown(live) and live.character:GetText()==second.fullName and p.Shell.window:IsShown()
+        and p.Shell.section=="blacklist" and p.Shell.selected.id==second.id,
+        "an unrecorded queued warning still displays and opens its own Blacklist entry")
 end
 
 for _,isRepeat in ipairs({false,true}) do
@@ -536,7 +542,6 @@ for _,isRepeat in ipairs({false,true}) do
     local player=s:add("First Person","first")
     local zone="Durotar"
     e.GetRealZoneText=function() return zone end
-    e.IsControlKeyDown=function() return true end
     s:set("target",player.fullName,player.guid,true)
     if isRepeat then
         s:set("target",nil,nil,true)
@@ -557,22 +562,35 @@ for _,isRepeat in ipairs({false,true}) do
     check((isRepeat and not byId[episode.id]) or (not isRepeat and byId[episode.id].row.zone==zone),
         "the short repeat either loses the old alias or remaps the counted ID to the new place")
     s:fire(live,"OnMouseUp","LeftButton")
-    s:routePointer({live},"OnMouseDown","LeftButton")
-    s:routePointer({live},"OnMouseUp","LeftButton")
-    check(shown(live) and not p.Shell.window,
-        "the old warning remains visible while its invalidated click opens nothing")
+    check(shown(live) and p.Shell.window:IsShown() and p.Shell.section=="blacklist" and p.Shell.selected.id==player.id,
+        "the old warning stays visible and its click opens the entry, whatever happened to its encounter")
+    p.Shell.window:Hide()
+    s:fire(live,"OnMouseUp","LeftButton")
+    check(not p.Shell.window:IsShown(),"a second release with no press opens nothing")
     s:set("target",nil,nil,true)
     s:tick(5)
     s:set("target",player.fullName,player.guid,true)
     check(not shown(live),"the warning fades normally and losing navigation does not reset cooldown")
 end
 
+-- A real left click on the live banner once it counts a second player: the product path to Encounters.
+local function countedClick(s,e,p,player)
+    local other=s:add("Second Person","second")
+    s:set("mouseover",other.fullName,other.guid,true)
+    s:tick(.25); s:tick(.4)
+    local live=e.WhowhoBlacklistLiveBanner
+    assert(live.more:GetText()=="+1 other nearby" and live.groupProgress)
+    s.advance(.6)
+    s:routePointer({live},"OnMouseDown","LeftButton")
+    s:routePointer({live},"OnMouseUp","LeftButton")
+    assert(p.Shell.section=="encounters")
+end
+
 for _,oldGroupSurvives in ipairs({false,true}) do
-    local p,s,e=fresh()
+    local p,s,e,A=fresh()
     local player=s:add("First Person","first")
     local zone="Durotar"
     e.GetRealZoneText=function() return zone end
-    e.IsControlKeyDown=function() return true end
     if oldGroupSurvives then
         s:set("target",player.fullName,player.guid,true)
         s:set("target",nil,nil,true)
@@ -580,9 +598,7 @@ for _,oldGroupSurvives in ipairs({false,true}) do
     end
     zone="The Barrens"
     s:set("target",player.fullName,player.guid,true)
-    local live=e.WhowhoBlacklistLiveBanner
-    s:routePointer({live},"OnMouseDown","LeftButton")
-    s:routePointer({live},"OnMouseUp","LeftButton")
+    countedClick(s,e,p,player)
     local pane=p.Shell.encounters
     local function selected()
         for _,row in ipairs(pane.children) do
@@ -605,15 +621,12 @@ for _,oldGroupSurvives in ipairs({false,true}) do
 end
 
 for _,worldExit in ipairs({false,true}) do
-    local p,s,e=fresh()
+    local p,s,e,A=fresh()
     local player=s:add("First Person","first")
     local zone="Durotar"
     e.GetRealZoneText=function() return zone end
-    e.IsControlKeyDown=function() return true end
     s:set("target",player.fullName,player.guid,true)
-    local live=e.WhowhoBlacklistLiveBanner
-    s:routePointer({live},"OnMouseDown","LeftButton")
-    s:routePointer({live},"OnMouseUp","LeftButton")
+    countedClick(s,e,p,player)
     local pane=p.Shell.encounters
     local function selected()
         for _,row in ipairs(pane.children) do
@@ -625,6 +638,7 @@ for _,worldExit in ipairs({false,true}) do
     if not worldExit then p.Toggle() end
     zone="Orgrimmar"
     s.advance(1)
+    local changedAt=e.GetServerTime()
     s:event("ZONE_CHANGED_NEW_AREA")
     if worldExit then
         s:event("PLAYER_LEAVING_WORLD")
@@ -635,7 +649,7 @@ for _,worldExit in ipairs({false,true}) do
         p.Toggle()
     end
     local row=selected()
-    check(row and row.id==original.id and row.zone==zone and row.endedAt==101,
+    check(row and row.id==original.id and row.zone==zone and row.endedAt==changedAt,
         "selection keeps the same episode when its place changes and it ends before repaint")
 end
 
@@ -644,7 +658,6 @@ do
     local player=s:add("First Person","first")
     local zone="Durotar"
     e.GetRealZoneText=function() return zone end
-    e.IsControlKeyDown=function() return true end
     s:set("target",player.fullName,player.guid,true)
     s:set("target",nil,nil,true)
     s:tick(33)
@@ -652,26 +665,38 @@ do
     s:set("target",player.fullName,player.guid,true)
     local live=e.WhowhoBlacklistLiveBanner
     check(shown(live),"the history throttle does not suppress an otherwise eligible fresh banner")
-    local function clickBanner()
-        s:routePointer({live},"OnMouseDown","LeftButton")
-        s:routePointer({live},"OnMouseUp","LeftButton")
-    end
     local function selectedRow()
         for _,child in ipairs(p.Shell.encounters.children) do if child.entry and child.selected then return child end end
     end
+    local function clickBanner()
+        s.advance(.6)
+        s:routePointer({live},"OnMouseDown","LeftButton")
+        s:routePointer({live},"OnMouseUp","LeftButton")
+    end
     clickBanner()
+    check(p.Shell.section=="blacklist" and p.Shell.selected.id==player.id,"a click on the banner opens the Blacklist entry")
+    local other=s:add("Second Person","second")
+    s:set("mouseover",other.fullName,other.guid,true)
+    s:tick(.25); s:tick(.4)
+    check(live.more:GetText()=="+1 other nearby","fixture: the banner counts another player")
+    clickBanner()
+    check(p.Shell.section=="encounters","a click on a banner that counts others opens Encounters")
     local row=selectedRow()
     check(row and row.entry.row.playerId==player.id and row.entry.row.zone==zone
         and not row.entry.row.endedAt and row.count:GetText()=="1 encounter",
-        "Ctrl-click opens the moved group of the exact active, uncounted episode")
+        "the pane opens the moved group of the exact active, uncounted episode")
     s:set("target",nil,nil,true)
     s:tick(5)
     check(shown(live),"the qualifying banner can outlive the physical episode's absence grace")
     clickBanner()
+    check(p.Shell.section=="encounters","the banner still opens Encounters after the episode ended")
     row=selectedRow()
-    check(row and row.entry.row.playerId==player.id and row.entry.row.zone==zone and row.entry.row.endedAt==133
-        and #e.WhowhoEncounterDB.regions[3]==1,"Ctrl-click still resolves the exact episode after it is coalesced into storage")
-    local groups=A.encounterLedger.groups(3,138)
+    check(row and row.entry.row.playerId==player.id and row.entry.row.zone==zone and row.entry.row.endedAt==134 -- the counted player moves the clock on by one second
+        and #e.WhowhoEncounterDB.regions[3]==1,"the pane still resolves the exact episode after it is coalesced into storage")
+    local groups={}
+    for _,group in ipairs(A.encounterLedger.groups(3,139)) do
+        if group.row.playerId==player.id then groups[#groups+1]=group end
+    end
     check(#groups==1 and groups[1].count==1,"the coalesced zone change leaves no stale-place display row")
 end
 

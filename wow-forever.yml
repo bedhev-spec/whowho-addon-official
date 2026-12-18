@@ -25,6 +25,8 @@ globals:
     any: true
   Enum:
     any: true
+  DeclineGroup:
+    any: true
   GameTooltip:
     any: true
   GetCurrentRegion:
@@ -151,6 +153,8 @@ globals:
     any: true
   LFGBrowseSearchEntry_Update:
     any: true
+  LFGInvitePopup:
+    any: true
   LFGWhoListFrame:
     any: true
   LOCALIZED_CLASS_NAMES_FEMALE:
@@ -158,6 +162,10 @@ globals:
   LOCALIZED_CLASS_NAMES_MALE:
     any: true
   RegionalUniqueNamesEnabled:
+    any: true
+  StaticPopupSpecial_Hide:
+    any: true
+  StaticPopup_Hide:
     any: true
   UnitNameUnmodified:
     any: true

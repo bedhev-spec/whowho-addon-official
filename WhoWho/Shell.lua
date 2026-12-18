@@ -291,7 +291,7 @@ function S.Refresh(resetSelectionScroll)
     S.pager:SetPage(S.RosterPage(total,size,pages),pages,S.offset>0,S.offset<total-size)
     S.count:SetText(countText(total,all))
     S.ArrangeRoster(S.count:GetStringWidth())
-    S.ArrangeFavoriteRows(favoriteCount,visibleRows,total)
+    S.ArrangeFavoriteRows(favoriteCount,visibleRows,total,all)
     for _,row in ipairs(S.rows) do
         rows.FitName(row,row.subWidth,not blacklist)
         rows.PlaceSubLine(row)
@@ -387,21 +387,15 @@ function S.SetSection(section)
     S.Select(filters.selected)
     if section=="guildBlacklist" then requestGuildSync() end
 end
-function S.OpenEncounter(episode,ownsBanner)
-    local A=P.manual
-    local ledger,store,region=A.encounterLedger,A.store,A.region
-    local id,key=episode.id,episode.key
-    local function owns()
-        return A.nativeRead.read(GetCurrentRegion)==region and A.store==store and A.region==region and ownsBanner()
+local function guildRecord(key)
+    for _,record in ipairs((P.GuildBlacklistActions.records())) do
+        if record.searchKey==key then return record end
     end
-    if not ownsBanner() then return end
-    local now=ledger.now()
-    if not owns() or not ledger.matchesGroup(region,now,id,key) then return end
-    S.Open()
-    if S.scrim:IsShown() or not owns() or not ledger.matchesGroup(region,now,id,key) then return end
-    S.SetEncountersView("blacklist")
-    S.SetSection("encounters")
-    if S.section=="encounters" and ownsBanner() then S.encounters:Refresh(id,episode,owns) end
+end
+local function revealEntry(record)
+    S.revealReason="Entry outside current results"
+    S.revealSaved,S.savedOutside,S.compactDetail=true,false,true
+    S.Select(record)
 end
 local function openEncounterGuildEntry(row,ownsSelection)
     local ledger=P.manual.encounterLedger
@@ -409,14 +403,8 @@ local function openEncounterGuildEntry(row,ownsSelection)
     if not key or not ledger.guildReasonIds(row) or not ownsSelection() or S.scrim:IsShown() then return end
     S.SetSection("guildBlacklist")
     if not ownsSelection() or S.section~="guildBlacklist" or S.scrim:IsShown() or not ledger.guildReasonIds(row) then return end
-    for _,record in ipairs((P.GuildBlacklistActions.records())) do
-        if record.searchKey==key then
-            S.revealReason="Entry outside current results"
-            S.revealSaved,S.savedOutside,S.compactDetail=true,false,true
-            S.Select(record)
-            return
-        end
-    end
+    local record=guildRecord(key)
+    if record then revealEntry(record) end
 end
 local function openEncounterBlacklist(row,ownsSelection)
     local ledger=P.manual.encounterLedger
@@ -833,6 +821,39 @@ function S.OpenPlayerAdd(section, name, evidence, owns, role)
     if owns and (not owns() or S.section~=section or S.scrim:IsShown()) then return end
     S.editor.OpenForPlayer(section,name,evidence,role)
 end
+-- Opens the window on a page for the player a banner named; the entry is looked up again after each step.
+-- encounters: open the Encounters page, Blacklist view, instead of the entry.
+local function openFromBanner(saved,ownsBanner,encounters)
+    local A=P.manual
+    local store,region=A.store,A.region
+    local section=saved.guild and "guildBlacklist" or "blacklist"
+    local function find()
+        if saved.guild then return guildRecord(P.GuildBlacklistName.Key(saved.name)) end
+        for _,record in ipairs(A.records) do
+            if record.id==saved.id and record.region==region and record.membership=="blacklist" then return record end
+        end
+    end
+    local function owns()
+        return A.nativeRead.read(GetCurrentRegion)==region and A.store==store and A.region==region and ownsBanner()
+    end
+    if not find() or not owns() or S.scrim and S.scrim:IsShown() then return end
+    S.Open()
+    if S.scrim:IsShown() or not owns() then return end
+    local target=encounters and "encounters" or section
+    if encounters then S.SetEncountersView("blacklist") end
+    S.SetSection(target)
+    if S.section~=target or S.scrim:IsShown() or not owns() then return end
+    if encounters then
+        local encounter=saved.encounter
+        if encounter then S.encounters:Refresh(encounter.id,encounter,owns) end
+        return
+    end
+    local record=find()
+    if record then revealEntry(record) end
+end
+function S.OpenBlacklistEntry(saved,ownsBanner) openFromBanner(saved,ownsBanner) end
+-- A banner that counts other players opens Encounters, with the shown player's row selected when it was recorded.
+function S.OpenEncounters(saved,ownsBanner) openFromBanner(saved,ownsBanner,true) end
 function S.Toggle() S.Create(); if S.window:IsShown() then S.window:Hide() else S.Open() end end
 function S.Copy(record)
     if not record or record.membership=="guildBlacklist" or record.identityState=="unresolved" or S.scrim:IsShown() then return end

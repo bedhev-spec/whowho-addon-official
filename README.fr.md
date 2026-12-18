@@ -12,7 +12,9 @@ Téléchargez `WhoWho-*.zip` depuis les [versions publiées sur GitHub](https://
 
 Retrouvez les joueurs avec qui vous avez aimé jouer dans **Amis**. Vous pouvez les ajouter aux favoris, noter comment vous les avez rencontrés et voir quand vous les avez croisés pour la dernière fois.
 
-Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Les joueurs de la liste repérés pendant les 8 premières secondes de la bannière s’y ajoutent sous la forme `+N autres à proximité`. Faites glisser la bannière pour la déplacer, ou faites un Ctrl-clic dessus pour ouvrir la rencontre. Vous pouvez aussi la retrouver plus tard dans **Rencontres**.
+Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Les joueurs de la liste repérés pendant les 8 premières secondes de la bannière s’y ajoutent sous la forme `+N autres à proximité`. Faites glisser la bannière pour la déplacer, cliquez dessus pour ouvrir la fiche du joueur dans votre liste noire (avec `+N autres à proximité`, cela ouvre **Rencontres**), ou faites un clic droit pour la fermer. Vous pouvez aussi la retrouver plus tard dans **Rencontres**.
+
+Quand un joueur de la liste noire vous invite dans un groupe ou vous chuchote, la même bannière s’affiche et précise ce qu’il a fait. Dans **Paramètres → Alertes**, **Avertir quand un joueur de la liste noire vous invite ou vous chuchote** est activé par défaut. **Refuser les invitations de groupe des joueurs de la liste noire** est désactivé par défaut ; activez-le et WhoWho refuse ces invitations à votre place.
 
 La **Liste noire de guilde** permet de partager les entrées de votre choix avec les membres de votre guilde qui utilisent WhoWho.
 
@@ -32,7 +34,7 @@ Vous pouvez aussi cibler un joueur et cliquer sur **Ajouter** dans la liste noir
 
 ## Personnalisation
 
-Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée, et le Ctrl-clic ouvre toujours sa rencontre. Désactivez **Afficher ami et liste noire dans les tooltips** dans **Alertes** pour laisser les tooltips des joueurs inchangés, ou **Surligner les amis et les joueurs de la liste noire dans la recherche de groupe** dans **Rencontres** pour laisser la recherche de groupe inchangée. **Paramètres → Nouveautés** liste les changements de chaque version.
+Choisissez Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre dans **Paramètres → Général**. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée. Désactivez **Afficher ami et liste noire dans les tooltips** dans **Alertes** pour laisser les tooltips des joueurs inchangés, ou **Surligner les amis et les joueurs de la liste noire dans la recherche de groupe** dans **Rencontres** pour laisser la recherche de groupe inchangée. **Paramètres → Nouveautés** liste les changements de chaque version.
 
 ## Succès
 
@@ -101,6 +103,10 @@ La bannière reste visible pendant 8 secondes avant de s’estomper, et chaque n
 ### Que signifie Total dans Rencontres ?
 
 Total est le nombre de rencontres distinctes avec un joueur. Un joueur qui reste à proximité compte une seule fois, et un retour dans les 10 minutes suivant le début de cette rencontre s’ajoute à la même rencontre au lieu d’en créer une nouvelle.
+
+### Que se passe-t-il quand un joueur de la liste noire m’invite ou me chuchote ?
+
+La bannière précise l’action et joue le son d’alerte. Un chuchotement que le masquage des messages cache déjà ne déclenche aucun avertissement, et les avertissements de chuchotement se répètent au plus une fois toutes les 30 secondes par joueur. Comme les autres alertes réelles, la bannière ne s’affiche pas dans les donjons et les raids instanciés, mais une invitation de groupe y est quand même refusée si le réglage de refus est activé. Une invitation refusée affiche une ligne dans le chat. Si le refus ne peut pas se faire, la fenêtre d’invitation reste ouverte pour que vous puissiez répondre. Un ami également présent sur la liste noire de guilde est averti, jamais refusé. Un joueur trouvé par la liste noire de guilde est reconnu par son nom.
 
 ### Les alertes fonctionnent-elles en donjon ou en raid ?
 

@@ -34,11 +34,11 @@ end
 -- Every key the module owns, with the value an empty save gives it.
 local owned={scale=1,minimapAngle=225,lastVersion="v1",skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,
     muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,muteBlacklistGuild=false,
-    tooltipMembership=true,saveReminder=true,lfgHighlight=true,groupDwell=300}
+    tooltipMembership=true,saveReminder=true,lfgHighlight=true,guardWarn=true,guardDeclineInvites=false,groupDwell=300}
 check(same(restore({}),owned),"an empty save gives "..show(owned))
 check(same(restore({},0.75,"0.9.1"),{scale=0.75,minimapAngle=225,lastVersion="0.9.1",skipDeleteConfirmation=false,
     guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,
-    muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,lfgHighlight=true,groupDwell=300}),"scale and version are taken as given")
+    muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,lfgHighlight=true,guardWarn=true,guardDeclineInvites=false,groupDwell=300}),"scale and version are taken as given")
 check(restore({scale=3}).scale==1,"the old scale is ignored: the caller computes it")
 for _,junk in ipairs({"abc",0/0,math.huge,-math.huge}) do check(R.restore({},junk,"v1").scale==1,"a non-finite scale becomes 1: "..tostring(junk)) end
 
@@ -81,7 +81,7 @@ end
 
 -- Switches that default to off: only true turns them on.
 for _,key in ipairs({"skipDeleteConfirmation","guildBlacklistDefaultWithNote","muteBlacklistWhispers","muteBlacklistPartyRaid",
-    "muteBlacklistCityTrade","muteBlacklistGuild"}) do
+    "muteBlacklistCityTrade","muteBlacklistGuild","guardDeclineInvites"}) do
     for _,case in ipairs({{nil,false},{false,false},{0,false},{1,false},{"true",false},{{},false},{true,true}}) do
         local db=restore({[key]=case[1]})
         check(db[key]==case[2],key.." "..show(case[1]).." gives "..tostring(case[2]))
@@ -90,7 +90,7 @@ for _,key in ipairs({"skipDeleteConfirmation","guildBlacklistDefaultWithNote","m
 end
 
 -- Switches that default to on: only false turns them off.
-for _,key in ipairs({"tooltipMembership","saveReminder","lfgHighlight"}) do
+for _,key in ipairs({"tooltipMembership","saveReminder","lfgHighlight","guardWarn"}) do
     for _,case in ipairs({{nil,true},{true,true},{0,true},{1,true},{"false",true},{{},true},{false,false}}) do
         local db=restore({[key]=case[1]})
         check(db[key]==case[2],key.." "..show(case[1]).." gives "..tostring(case[2]))
@@ -119,7 +119,7 @@ end
 local wrong={}
 for _,key in ipairs({"minimapAngle","position","automaticTarget","automaticMouseover","automaticNameplates","relogRefresh",
     "skipDeleteConfirmation","guildBlacklistDefaultWithNote","muteBlacklistWhispers","muteBlacklistPartyRaid",
-    "muteBlacklistCityTrade","muteBlacklistGuild","tooltipMembership","saveReminder","lfgHighlight","newLookNoticeSeen"}) do wrong[key]="wrong" end
+    "muteBlacklistCityTrade","muteBlacklistGuild","tooltipMembership","saveReminder","lfgHighlight","guardWarn","guardDeclineInvites","newLookNoticeSeen"}) do wrong[key]="wrong" end
 check(same(restore(wrong),owned),"a save of the wrong type everywhere gives the defaults")
 check(wrong.minimapAngle=="wrong" and wrong.position=="wrong","restore does not change the old table")
 local rich={minimapAngle=100,position={point="TOP",relativePoint="TOP",x=1,y=2},automaticTarget=false,automaticNameplates=true,
@@ -152,7 +152,7 @@ end
 -- Fresh install: no saved table.
 local q=expect(nil,{scale=1,minimapAngle=225,lastVersion=p.version,skipDeleteConfirmation=false,
     guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,
-    muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,lfgHighlight=true,newLookNoticeSeen=true,automaticTarget=true,
+    muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,lfgHighlight=true,guardWarn=true,guardDeclineInvites=false,newLookNoticeSeen=true,automaticTarget=true,
     automaticMouseover=true,relogRefresh=true,interfaceColor="default",bannerOpacity=72,alertSoundVolume=100,
     alertSoundEnabled=true,achievementSoundVolume=100,achievementSoundEnabled=true,groupDwell=300,changelogSeen=p.Changelog.entries[1].version},"fresh install")
 check(type(q.version)=="string" and q.db.lastVersion==q.version,"a fresh install records the running version")
@@ -163,13 +163,13 @@ check(q.manual.automaticTargetEnabled() and q.manual.automaticMouseoverEnabled()
 local saved={scale=0.9,minimapAngle=100,position={point="TOP",relativePoint="TOP",x=10,y=-20},automaticTarget=false,
     automaticMouseover=true,automaticNameplates=false,relogRefresh=false,skipDeleteConfirmation=true,
     guildBlacklistDefaultWithNote=true,muteBlacklistWhispers=true,muteBlacklistPartyRaid=true,muteBlacklistCityTrade=true,
-    muteBlacklistGuild=true,tooltipMembership=false,saveReminder=false,lfgHighlight=false,newLookNoticeSeen=true,bannerOpacity=70,
+    muteBlacklistGuild=true,tooltipMembership=false,saveReminder=false,lfgHighlight=false,guardWarn=false,guardDeclineInvites=true,newLookNoticeSeen=true,bannerOpacity=70,
     bannerPosition={x=3,y=4},interfaceColor="graphite",alertSoundVolume=40,alertSoundEnabled=false,achievementSoundVolume=20,
     achievementSoundEnabled=true,refreshReadyAt=250,language="frFR",unknownKey=7}
 q=expect(saved,{scale=0.9,minimapAngle=100,position={point="TOP",relativePoint="TOP",x=10,y=-20},lastVersion=p.version,
     automaticTarget=false,automaticMouseover=true,automaticNameplates=false,relogRefresh=false,skipDeleteConfirmation=true,
     guildBlacklistDefaultWithNote=true,muteBlacklistWhispers=true,muteBlacklistPartyRaid=true,muteBlacklistCityTrade=true,
-    muteBlacklistGuild=true,tooltipMembership=false,saveReminder=false,lfgHighlight=false,newLookNoticeSeen=true,bannerOpacity=70,
+    muteBlacklistGuild=true,tooltipMembership=false,saveReminder=false,lfgHighlight=false,guardWarn=false,guardDeclineInvites=true,newLookNoticeSeen=true,bannerOpacity=70,
     bannerPosition={x=3,y=4},interfaceColor="graphite",alertSoundVolume=40,alertSoundEnabled=false,achievementSoundVolume=20,
     achievementSoundEnabled=true,refreshReadyAt=250,groupDwell=300},"full valid save")
 check(q.db.position==saved.position,"a valid saved position stays the same table")
@@ -181,14 +181,14 @@ local junk={}
 for key in pairs(saved) do junk[key]="wrong" end
 expect(junk,{scale=1,minimapAngle=225,lastVersion=p.version,skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,
     muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,muteBlacklistGuild=false,
-    tooltipMembership=true,saveReminder=true,lfgHighlight=true,automaticTarget=true,automaticMouseover=true,relogRefresh=true,
+    tooltipMembership=true,saveReminder=true,lfgHighlight=true,guardWarn=true,guardDeclineInvites=false,automaticTarget=true,automaticMouseover=true,relogRefresh=true,
     interfaceColor="default",bannerOpacity=72,alertSoundVolume=0,alertSoundEnabled=false,achievementSoundVolume=0,
     achievementSoundEnabled=false,groupDwell=300},"every key of the wrong type")
 
 -- A legacy save with only the first keys: the rest take their defaults. The notice stays unseen for an older save.
 expect({scale=0.9,minimapAngle=300,language="enUS"},{scale=0.9,minimapAngle=300,lastVersion=p.version,
     skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,
-    muteBlacklistCityTrade=false,muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,lfgHighlight=true,automaticTarget=true,
+    muteBlacklistCityTrade=false,muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,lfgHighlight=true,guardWarn=true,guardDeclineInvites=false,automaticTarget=true,
     automaticMouseover=true,relogRefresh=true,interfaceColor="default",bannerOpacity=72,alertSoundVolume=100,
     alertSoundEnabled=true,achievementSoundVolume=100,achievementSoundEnabled=true,groupDwell=300},"legacy save")
 

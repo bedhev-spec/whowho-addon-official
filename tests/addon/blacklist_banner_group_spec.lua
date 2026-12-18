@@ -237,7 +237,7 @@ do
         "the late match gets its own banner once the joined banner ends, about 16 seconds in")
 end
 
--- Live banner: always draggable, Ctrl + click without a drag still opens the encounter.
+-- Live banner: always draggable, a click without a drag opens the player's Blacklist entry.
 do
     local function setup()
         local p,s,e,A=fresh()
@@ -251,7 +251,10 @@ do
         e.UIParent.GetCenter=function() return 242,400 end
         return p,s,e,live,function(value) ctrl=value end
     end
-    local function click(s,live) s:routePointer({live},"OnMouseDown","LeftButton"); s:routePointer({live},"OnMouseUp","LeftButton") end
+    -- A press in the first half second after a paint is ignored, so the clock moves past it first.
+    local function click(s,live) s.advance(.6); s:routePointer({live},"OnMouseDown","LeftButton"); s:routePointer({live},"OnMouseUp","LeftButton") end
+    local function opened(p) return p.Shell.window and p.Shell.window:IsShown() and p.Shell.section=="blacklist"
+        and p.Shell.selected and p.Shell.selected.fullName=="First Person" end
 
     local p,s,e,live,control=setup()
     check(shown(live) and live.EnableMouseArgs[1]==true and live.SetMovableArgs[1]==true
@@ -279,20 +282,28 @@ do
     p,s,e,live,control=setup()
     control(true)
     click(s,live)
-    check(p.Shell.window and p.Shell.window:IsShown() and p.Shell.section=="encounters",
-        "Ctrl + left click without a drag opens the encounter")
+    check(opened(p),"a left click with Ctrl held, without a drag, opens the player's Blacklist entry")
 
     p,s,e,live,control=setup()
     control(true)
+    s.advance(.6)
     s:routePointer({live},"OnMouseDown","LeftButton")
     s:fire(live,"OnDragStart")
     s:fire(live,"OnDragStop")
     s:routePointer({live},"OnMouseUp","LeftButton")
-    check(not p.Shell.window and p.db.bannerPosition,"a drag with Ctrl held moves the banner and never opens the encounter")
+    check(not p.Shell.window and p.db.bannerPosition,"a drag with Ctrl held moves the banner and never opens the entry")
+
+    p,s,e,live,control=setup()
+    s.advance(.6)
+    s:routePointer({live},"OnMouseDown","LeftButton")
+    s:fire(live,"OnDragStart")
+    s:fire(live,"OnDragStop")
+    s:routePointer({live},"OnMouseUp","LeftButton")
+    check(not p.Shell.window and p.db.bannerPosition.x==198,"a plain drag moves the banner, saves it and opens nothing")
 
     p,s,e,live,control=setup()
     click(s,live)
-    check(not p.Shell.window and not p.db.bannerPosition,"a plain click does nothing")
+    check(opened(p) and not p.db.bannerPosition,"a plain click opens the entry and does not move the banner")
 
     p,s,e,live,control=setup()
     s.combat(true)
@@ -340,7 +351,7 @@ do
     s:fire(live,"OnDragStop")
 end
 
--- Live banner mouse: refused modifier event, Ctrl timing, pending-press lifetime, stale drags.
+-- Live banner mouse: refused modifier event, pending-press lifetime, stale drags.
 do
     local function setup(unsupported)
         local p,s,e,A=fresh(nil,unsupported)
@@ -353,16 +364,19 @@ do
         e.UIParent.GetCenter=function() return 242,400 end
         return p,s,e,live,function(value) ctrl=value end
     end
-    local function down(s,live) s:routePointer({live},"OnMouseDown","LeftButton") end
+    -- A press in the first half second after a paint is ignored, so the clock moves past it first.
+    local function down(s,live) s.advance(.6); s:routePointer({live},"OnMouseDown","LeftButton") end
     local function up(s,live) s:routePointer({live},"OnMouseUp","LeftButton") end
+    local function opened(p) return p.Shell.window and p.Shell.window:IsShown() and p.Shell.section=="blacklist"
+        and p.Shell.selected and p.Shell.selected.fullName=="First Person" end
 
     local p,s,e,live,control=setup("MODIFIER_STATE_CHANGED")
     control(true)
     down(s,live)
     up(s,live)
+    check(opened(p),"a refused modifier event still lets a click open the entry")
     s:fire(live,"OnDragStart")
-    check(not p.Shell.window and not live.scripts.OnMouseDown and live.moving,
-        "a refused modifier event keeps the drag and drops Ctrl + click")
+    check(live.moving,"a refused modifier event keeps the drag")
     s:fire(live,"OnDragStop")
     check(p.db.bannerPosition.x==198,"a refused modifier event still saves a drag")
 
@@ -371,14 +385,15 @@ do
     control(true)
     s:event("MODIFIER_STATE_CHANGED","LCTRL",1)
     up(s,live)
-    check(not p.Shell.window,"Ctrl pressed after the mouse went down does not arm the click")
+    check(opened(p),"Ctrl pressed after the mouse went down does not cancel the click")
 
     p,s,e,live,control=setup()
     control(true)
     down(s,live)
     control(false)
+    s:event("MODIFIER_STATE_CHANGED","LCTRL",0)
     up(s,live)
-    check(not p.Shell.window,"Ctrl must still be held at release even without a modifier event")
+    check(opened(p),"Ctrl released between press and release does not cancel the click")
 
     p,s,e,live,control=setup()
     control(true)
@@ -389,13 +404,16 @@ do
 
     p,s,e,live,control=setup()
     control(true)
-    s:fire(live,"OnMouseDown","LeftButton")
-    s:fire(live,"OnMouseUp","LeftButton")
+    down(s,live)
     up(s,live)
-    check(not p.Shell.window,"a release consumes the pending press")
+    check(opened(p),"fixture: the first release opens the entry")
+    p.Shell.window:Hide()
+    up(s,live)
+    check(not p.Shell.window:IsShown(),"a release consumes the pending press")
 
     p,s,e,live,control=setup()
     control(true)
+    s.advance(.6)
     live:Hide()
     s:fire(live,"OnMouseDown","LeftButton")
     live:Show()
@@ -414,7 +432,7 @@ do
     control(true)
     down(s,live)
     up(s,live)
-    check(p.Shell.window and p.Shell.window:IsShown(),"the same Ctrl click does open the encounter")
+    check(opened(p),"the same click does open the player's Blacklist entry")
 
     p,s,e,live,control=setup()
     check(live.SetClampedToScreenArgs and live.SetClampedToScreenArgs[1]==true,"the live banner is clamped to the screen")

@@ -333,6 +333,22 @@ do
 end
 
 do
+    -- A right click closes the alert without navigating, and the encounter stays recorded.
+    local p,s,e,A=fresh()
+    s:add("First Person","first")
+    e.GetRealZoneText=function() return "Orgrimmar" end
+    s:set("target","First Person","first",true)
+    local live=e.WhowhoBlacklistLiveBanner
+    check(shown(live),"fixture: a sightings alert is up")
+    local recorded=#A.encounterLedger.snapshot(3,nil).Now
+    s:routePointer({live},"OnMouseDown","RightButton")
+    s:routePointer({live},"OnMouseUp","RightButton")
+    check(not p.Shell.window,"a right click does not navigate")
+    check(not shown(live),"a right click hides the alert")
+    check(recorded>=1 and #A.encounterLedger.snapshot(3,nil).Now==recorded,"the encounter row is still recorded")
+end
+
+do
     local p,s,e,A=fresh()
     local first=s:add("First Person","first")
     local second=s:add("Second Person","second")
@@ -350,27 +366,30 @@ do
     end
     check(press("OnMouseDown")==live,"a visible alert takes the mouse without Ctrl")
     press("OnMouseUp")
-    check(not p.Shell.window,"a left click without Ctrl opens nothing")
-    modifier(true)
-    check(press("OnMouseDown")==live,"holding Ctrl keeps the live alert hit target")
-    modifier(false)
-    modifier(true)
-    press("OnMouseUp")
-    check(not p.Shell.window,"releasing Ctrl cancels a pending alert click")
+    check(not p.Shell.window,"a left click in the first half second after the paint opens nothing")
 
+    s.advance(.6)
     press("OnMouseDown")
     s:set("mouseover","Second Person","second",true)
     s:tick(8.5)
     press("OnMouseUp")
     check(not p.Shell.window and live.character:GetText()=="Second Person",
         "mouse-up cannot activate a replacement banner")
-    press("OnMouseDown","RightButton")
-    press("OnMouseUp","RightButton")
-    check(not p.Shell.window,"a right click does not navigate")
+    s.advance(.6)
+    press("OnMouseDown")
+    modifier(true)
+    modifier(false)
+    press("OnMouseUp")
+    check(p.Shell.section=="blacklist" and p.Shell.window:IsShown() and p.Shell.selected.id==second.id,
+        "a complete left click opens the Blacklist entry, even if Ctrl was pressed and released in between")
+    local third=s:add("Third Person","third")
+    s:set("mouseover",third.fullName,third.guid,true)
+    s:tick(.25); s:tick(.4)
+    check(live.more:GetText()=="+1 other nearby","fixture: the alert counts another player")
+    s.advance(.6)
     press("OnMouseDown")
     press("OnMouseUp")
-    check(p.Shell.section=="encounters" and p.Shell.window:IsShown(),
-        "Ctrl plus a complete left click opens the Encounters pane")
+    check(p.Shell.section=="encounters" and p.Shell.encountersView=="blacklist","a click on the counted alert opens Encounters")
     local action,selected
     for _,child in ipairs(p.Shell.encounters.children) do
         if child.label and child.label:GetText()=="View Blacklist entry" then action=child end
@@ -381,7 +400,7 @@ do
         and not selected.source,
         "the pane selection binds to the exact clicked encounter")
     s:fire(action,"OnMouseDown","LeftButton"); action:Click()
-    check(p.Shell.section=="blacklist" and p.Shell.selected.id==second.id and #p.Shell.filtered==2,
+    check(p.Shell.section=="blacklist" and p.Shell.selected.id==second.id and #p.Shell.filtered==3,
         "View Blacklist entry reveals the exact current entry in the ordinary list")
 
     p.Shell.SetSection("encounters")
@@ -511,7 +530,7 @@ do
     s:fire(pane,"OnUpdate",1)
     check(pageLabel:GetText()=="2 of 4","a background encounter update preserves the current page")
     local _,_,byId=ledger.groups(3,100)
-    p.Shell.OpenEncounter({id=newest,key=byId[newest].episodeKeys[newest]},function() return true end)
+    pane:Refresh(newest,{id=newest,key=byId[newest].episodeKeys[newest]},function() return true end)
     local function visibleSelection(id)
         for _,child in ipairs(pane.children) do
             if child.selected and child.entry and child.entry.row.id==id and child:IsShown() then return true end
