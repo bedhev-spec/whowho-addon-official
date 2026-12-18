@@ -19,6 +19,13 @@ local sizes={
     -- The achievement cards and the progress bar, from the probe report.
     ["Legacy-Challenge-Cards"]={484,120},["Legacy-Challenge-Cards-Disable"]={484,120},["Legacy-Challenge-Cards-Ribbon-Blue-Disable"]={479,46},
     ["Legacy-Progressbar-BG"]={117,12},["Legacy-Progressbar-Fill"]={117,12},["Legacy-Progressbar-Frame"]={131,26},
+    -- Fields, checks, sliders and scroll bars, measured on the client's art (milestone 4 brief).
+    ["common-search-border-left"]={16,40},["common-search-border-middle"]={224,40},["common-search-border-right"]={16,40},
+    ["checkbox-minimal"]={30,29},["checkmark-minimal"]={30,29},["checkmark-minimal-disabled"]={30,29},
+    ["common-radiobutton-circle"]={116,116},["common-radiobutton-dot"]={116,116},
+    ["Minimal_SliderBar_Left"]={11,17},["_Minimal_SliderBar_Middle"]={1,17},["Minimal_SliderBar_Right"]={11,17},["Minimal_SliderBar_Button"]={20,19},
+    ["minimal-scrollbar-track-top"]={8,8},["!minimal-scrollbar-track-middle"]={8,1},["minimal-scrollbar-track-bottom"]={8,8},
+    ["minimal-scrollbar-small-thumb-top"]={8,8},["minimal-scrollbar-small-thumb-middle"]={8,715},["minimal-scrollbar-small-thumb-bottom"]={8,8},
     -- Tab pieces were not measured: different plausible sizes, so a hard-coded size fails.
     ["Options_Tab_Left"]={10,22},["Options_Tab_Middle"]={32,22},["Options_Tab_Right"]={12,22},
     ["Options_Tab_Active_Left"]={11,26},["Options_Tab_Active_Middle"]={33,26},["Options_Tab_Active_Right"]={13,26},

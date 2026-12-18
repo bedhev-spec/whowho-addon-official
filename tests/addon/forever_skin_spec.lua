@@ -261,6 +261,10 @@ for _,width in ipairs({1284,1054,724}) do
                 if field=="height" and math.abs(node.height-twin.height)<=20 then return note("card pane: views and boxes under the band") end
             end
             if inColors(node) then return note("Colors row: hidden under the skin") end
+            -- The game's diamond is 20x19; the WhoWho handle is 10x16.
+            if node.kind=="Texture" and node.parent and node.parent.kind=="Slider" and node.parent.thumb==node and (field=="width" or field=="height") then
+                return note("slider thumb: the game's 20x19 diamond")
+            end
             if node.parent and node.parent.thumb==node and (field=="height" or field=="points") then return note("scroll thumb: follows the shorter content") end
             if field=="height" and node.height-twin.height==34 then return note("rows below Colors: 34 px higher") end
             if field=="points" and movedBy(node.points,twin.points,34) then return note("rows below Colors: 34 px higher") end
@@ -363,7 +367,7 @@ for _,width in ipairs({1284,1054,724}) do
     end
 end
 for _,reason in ipairs({"window: 50 px shorter","pane tops and footer: 50 px higher","menu: 12 px lower","column labels: 20 px, centred","brand: hidden, the title bar says it","close button: 24 px in the corner",
-    "Case: tiled inside the frame","row background: ends 3 px above the bottom","press edge: alpha 0 instead of hidden","tab label: at the bottom of the tab","Colors row: hidden under the skin","rows below Colors: 34 px higher","scroll thumb: follows the shorter content",
+    "Case: tiled inside the frame","row background: ends 3 px above the bottom","press edge: alpha 0 instead of hidden","tab label: at the bottom of the tab","Colors row: hidden under the skin","rows below Colors: 34 px higher","scroll thumb: follows the shorter content","slider thumb: the game's 20x19 diamond",
     "card pane: text under the band","card pane: views and boxes under the band","achievement row: text in the band and beside the bar"}) do
     check(used[reason],"exception still needed: "..reason)
 end
@@ -480,27 +484,30 @@ do
     check(not (piece(close,"light") and piece(close,"light").shown),"and has no highlight")
     close:Enable(); refresh(close,false,false)
 end
--- The editor's role and reason rows repaint through PaintChoice on leave and hide: no glow stays.
+-- The editor's role and reason rows show no plate and no glow behind the text, at rest, on hover and after leaving or hiding.
 do
     S.SetSection("blacklist"); S.addButton:Click()
     local form=S.editor.controls
     local role
     for _,button in pairs(form.roleOptions) do role=button; break end
-    for name,row in pairs({role=role,reason=form.reasonOptions.other}) do
+    local function bare(row,tag)
+        for _,key in ipairs({"plate","over"}) do check(not (piece(row,key) and piece(row,key).shown),tag..": no "..key) end
+    end
+    for name,row in pairs({role=role,reason=form.reasonOptions.other,guild=form.guildShare}) do
         for _,chosenRow in ipairs({false,true}) do
             for _,leave in ipairs({"OnLeave","OnHide"}) do
                 local tag=name..(chosenRow and " chosen" or "").." "..leave
                 p.SetChoice(row,chosenRow)
+                bare(row,tag.." at rest")
                 row.scripts.OnEnter(row)
-                check(chosenRow or (piece(row,"over") and piece(row,"over").shown),tag..": the glow shows on hover")
+                bare(row,tag.." on hover")
                 row.scripts[leave](row)
-                check(not (piece(row,"over") and piece(row,"over").shown),tag..": no glow left")
+                bare(row,tag.." after leaving")
             end
         end
+        check(row.skinChoice and row.skinPieces and hidden(row.box.fill) and hidden(row.box.edge) and hidden(row.mark),name..": the box draws the game's art")
     end
-    local guild=form.guildShare
-    check(guild.skinArt==nil and guild.box.fill.vertexColor~=nil,"the Guild checkbox keeps today's drawing")
-    check(S.automaticNameplates.skinArt==nil and S.automaticNameplates.kind=="CheckButton","and so does a Settings row")
+    check(S.automaticNameplates.kind=="CheckButton" and S.automaticNameplates.skinPieces~=nil and S.automaticNameplates.skinRowGlow~=nil,"a Settings row has its plate and its box art")
     S.editor.Hide(); S.SetSection("friend")
 end
 -- Slice margins: a plate that became a square icon button keeps none, a sliced one keeps its own through repaints.

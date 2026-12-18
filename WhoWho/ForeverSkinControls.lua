@@ -1,0 +1,148 @@
+-- WoW Forever look, second part: fields, checks and radios, setting rows, sliders, scroll bars and dialogs, in the client's art.
+-- The painters join ForeverSkin's; every piece we draw carries skinOwn and our own textures stay hidden, not removed.
+local P=WhowhoPreview
+local C=P.colors
+local I=P.ThemeInternal
+local K=P.ForeverSkin.kit
+local painters,sizes,ownTexture,hide,plain,setAtlas=K.painters,K.sizes,K.ownTexture,K.hide,K.plain,K.setAtlas
+local function own(object) object.skinOwn=true; return object end
+
+local fieldArt={"common-search-border-left","common-search-border-middle","common-search-border-right"}
+local grooveArt={"Minimal_SliderBar_Left","_Minimal_SliderBar_Middle","Minimal_SliderBar_Right"}
+local trackArt={"minimal-scrollbar-track-top","!minimal-scrollbar-track-middle","minimal-scrollbar-track-bottom"}
+local thumbArt={"minimal-scrollbar-small-thumb-top","minimal-scrollbar-small-thumb-middle","minimal-scrollbar-small-thumb-bottom"}
+local knob="Minimal_SliderBar_Button"
+-- The art is centred on the 17 or 18 px box; the mark has the same rectangle.
+local checkArt={box="checkbox-minimal",mark="checkmark-minimal",off="checkmark-minimal-disabled",width=21,height=20}
+local radioArt={box="common-radiobutton-circle",mark="common-radiobutton-dot",width=20,height=20}
+local rowPlate,rowGlow,rowMargins="Legacy-Challenge-Left-Sub-Tab","Legacy-Challenge-Left-Sub-Tab-selected",{14,10,14,10}
+local cardArt,cardMargins="Legacy-Challenge-Cards-Disable",{12,12,12,12}
+-- The trial asks for every one of them.
+for _,list in ipairs({fieldArt,grooveArt,trackArt,thumbArt,{knob,checkArt.box,checkArt.mark,checkArt.off,radioArt.box,radioArt.mark}}) do
+    for _,name in ipairs(list) do P.ForeverSkin.atlases[#P.ForeverSkin.atlases+1]=name end
+end
+
+local gold=I.rgb("FFD100")
+
+-- Three pieces along one axis: the ends at their art's size, the middle between them.
+local function strip(frame,names,layer,sub,vertical)
+    local pieces={}
+    for i,name in ipairs(names) do pieces[i]=ownTexture(frame,layer,sub); pieces[i]:SetAtlas(name) end
+    local first,last=vertical and "TOP" or "LEFT",vertical and "BOTTOM" or "RIGHT"
+    pieces[1]:SetPoint(first,frame,first); pieces[1]:SetSize(unpack(sizes[names[1]]))
+    pieces[3]:SetPoint(last,frame,last); pieces[3]:SetSize(unpack(sizes[names[3]]))
+    pieces[2]:SetPoint(first,pieces[1],last); pieces[2]:SetPoint(last,pieces[3],first)
+    if vertical then pieces[2]:SetWidth(sizes[names[2]][1]) else pieces[2]:SetHeight(sizes[names[2]][2]) end
+    return pieces
+end
+
+-- Text fields: the search border over the field's rectangle, a second copy as gold light while it has the focus.
+local fieldMargins={0,12,0,12} -- the 12 px corners of the 40 px art stay whole on any height
+local function fieldPieces(owner)
+    -- The client draws this art at half size (16x40 as 8x20): one half-scale frame over the owner halves the numbers below.
+    -- Its level is the owner's, not a new child's, so the box's text stays above it; it takes no mouse.
+    local host=own(CreateFrame("Frame",nil,owner))
+    host:SetAllPoints(owner); host:SetFrameLevel(owner:GetFrameLevel()); host:SetScale(.5); host:EnableMouse(false)
+    local base,light={},{}
+    for i,name in ipairs(fieldArt) do
+        base[i]=ownTexture(host,"BACKGROUND",1); setAtlas(base[i],name,fieldMargins)
+        light[i]=ownTexture(host,"BACKGROUND",2); setAtlas(light[i],name,fieldMargins)
+        light[i]:SetAllPoints(base[i]); light[i]:SetBlendMode("ADD"); light[i]:SetVertexColor(unpack(gold))
+    end
+    base[1]:SetPoint("TOPLEFT",host,"TOPLEFT"); base[1]:SetPoint("BOTTOMLEFT",host,"BOTTOMLEFT"); base[1]:SetWidth(sizes[fieldArt[1]][1])
+    base[3]:SetPoint("TOPRIGHT",host,"TOPRIGHT"); base[3]:SetPoint("BOTTOMRIGHT",host,"BOTTOMRIGHT"); base[3]:SetWidth(sizes[fieldArt[3]][1])
+    base[2]:SetPoint("TOPLEFT",base[1],"TOPRIGHT"); base[2]:SetPoint("BOTTOMRIGHT",base[3],"BOTTOMLEFT")
+    return {host=host,base=base,light=light}
+end
+function painters.field(box,focused)
+    local skin=box.fieldSkin
+    hide(skin)
+    -- The multiline field's texture belongs to its parent, so do the pieces.
+    local pieces=box.skinField or fieldPieces(skin:GetParent())
+    box.skinField=pieces
+    local enabled=box:IsEnabled()
+    for i=1,3 do
+        pieces.base[i]:SetAlpha(enabled and 1 or .5)
+        pieces.light[i]:SetShown(enabled and focused==true)
+    end
+end
+
+-- Checks and radios: the box keeps its frame, the art is drawn centred on it; no plate and no glow behind the text.
+function painters.choice(button,radio)
+    local art=radio and radioArt or checkArt
+    local box=button.box
+    K.hideArt(button)
+    button.skinChoice=true
+    hide(box.fill); hide(box.edge); hide(button.mark)
+    local pieces={face=ownTexture(box,"ARTWORK",1),light=ownTexture(box,"ARTWORK",2),mark=ownTexture(box,"ARTWORK",3),art=art}
+    for _,key in ipairs({"face","light","mark"}) do
+        pieces[key]:SetSize(art.width,art.height); pieces[key]:SetPoint("CENTER",box,"CENTER")
+    end
+    pieces.face:SetAtlas(art.box)
+    pieces.light:SetAtlas(art.box); pieces.light:SetBlendMode("ADD"); pieces.light:SetAlpha(.35)
+    button.skinPieces=pieces
+end
+-- Also a setting row's hover: its scripts call this with hovered set, after the row's own plate was made.
+function painters.choicePaint(button)
+    local pieces=button.skinPieces
+    if not pieces then return false end
+    local enabled=button:IsEnabled()
+    local lit=enabled and button.hovered==true
+    button.label:SetTextColor(unpack(enabled and C.text or C.disabled))
+    pieces.light:SetShown(lit)
+    pieces.mark:SetAtlas(not enabled and pieces.art.off or pieces.art.mark)
+    pieces.mark:SetDesaturated(not enabled)
+    pieces.mark:SetShown(button.selected==true)
+    button.box:SetAlpha(enabled and 1 or .6)
+    if button.skinRowGlow then button.skinRowGlow:SetShown(lit) end
+end
+
+-- A setting row is a list row's plate; the glow is shown by choicePaint.
+function painters.settingRow(control,edge,surface)
+    hide(edge); hide(surface)
+    local plate=ownTexture(control,"BACKGROUND",1)
+    plate:SetAllPoints(control); setAtlas(plate,rowPlate,rowMargins)
+    local glow=ownTexture(control,"BACKGROUND",2)
+    glow:SetAllPoints(control); setAtlas(glow,rowGlow,rowMargins)
+    glow:SetBlendMode("ADD"); glow:SetAlpha(.35); glow:Hide()
+    control.skinRowGlow=glow
+end
+
+-- Sliders: the groove from three pieces at its own height, no filled part, the game's bronze diamond untinted.
+function painters.slider(control,track,enabled)
+    hide(track); hide(control.fill)
+    local pieces=strip(control,grooveArt,"BACKGROUND",1)
+    local thumb=control:GetThumbTexture()
+    -- Dressed: the palette tinted the thumb gold, and must not again.
+    thumb.dressed=true
+    thumb:SetAtlas(knob); thumb:SetSize(unpack(sizes[knob])); thumb:SetVertexColor(1,1,1,1)
+    pieces[#pieces+1]=thumb
+    for _,piece in ipairs(pieces) do piece:SetAlpha(enabled and 1 or .5); piece:SetDesaturated(not enabled) end
+end
+
+-- Scroll bars: a groove and a thumb, each from three pieces, 8 px wide in the 12 px bar. The thumb's own size is set by
+-- sizeThumb, the pieces follow it; the click areas stay as they were.
+function painters.scrollBar(bar)
+    hide(bar.rail); hide(bar.thumb.fill)
+    strip(bar,trackArt,"BACKGROUND",1,true)
+    bar.skinThumb=strip(bar.thumb,thumbArt,"ARTWORK",1,true)
+end
+function painters.scrollThumb(bar)
+    local shade=(bar.thumb.hovered or bar.dragging) and 1 or .75
+    for _,piece in ipairs(bar.skinThumb) do piece:SetVertexColor(shade,shade,shade,1) end
+end
+
+-- Dialogs: an opaque ground 3 px inside the frame, the dialog's inner surface over it. The surface is made here and nowhere else.
+local function innerSurface(frame)
+    local card=ownTexture(frame,"BACKGROUND",2)
+    card:SetPoint("TOPLEFT",frame,"TOPLEFT",3,-3); card:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-3,3)
+    setAtlas(card,cardArt,cardMargins)
+    return card
+end
+function painters.dialog(frame)
+    hide(frame.fill); hide(frame.rim)
+    local ground=ownTexture(frame,"BACKGROUND",1)
+    plain(ground,"0E0A08",1)
+    ground:SetPoint("TOPLEFT",frame,"TOPLEFT",3,-3); ground:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-3,3)
+    frame.skinSurface=innerSurface(frame)
+end

@@ -1,0 +1,601 @@
+-- WoW Forever look, controls: fields, checks and radios, setting rows, sliders, scroll bars, dialogs and the filter menu. Simulated.
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local K=dofile(root.."/tests/addon/skin_support.lua")(root,H)
+local unpack=table.unpack or unpack
+local count=0
+local function check(cond,msg)
+    count=count+1
+    if not cond then print("FAIL "..msg); os.exit(1) end
+end
+local function eq(a,b,msg) check(a==b,msg.." (got "..tostring(a)..", want "..tostring(b)..")") end
+local function near(a,b) return math.abs(a-b)<1e-6 end
+local function colorIs(color,hex)
+    if not color then return false end
+    for i=1,3 do if not near(color[i],tonumber(hex:sub(i*2-1,i*2),16)/255) then return false end end
+    return true
+end
+local function hidden(texture) return texture.dressed==true and texture.SetAlphaArgs and texture.SetAlphaArgs[1]==0 end
+local function blend(t) return t.SetBlendModeArgs and t.SetBlendModeArgs[1] end
+local function alpha(t) return t.SetAlphaArgs and t.SetAlphaArgs[1] end
+local function grey(t,v) return t.vertexColor and near(t.vertexColor[1],v) and near(t.vertexColor[2],v) and near(t.vertexColor[3],v) and t.vertexColor[4]==1 end
+local function sliceIs(t,a,b,c,d) return t.sliceMargins and t.sliceMargins[1]==a and t.sliceMargins[2]==b and t.sliceMargins[3]==c and t.sliceMargins[4]==d and #t.sliceMargins==4 end
+-- Our own textures directly on a frame, in creation order.
+local function ours(frame)
+    local list={}
+    for _,child in ipairs(frame.children) do if child.kind=="Texture" and child.skinOwn then list[#list+1]=child end end
+    return list
+end
+-- A texture is anchored to a frame (or texture) by this point.
+local function pointIs(texture,index,point,relative,relativePoint,x,y)
+    local at=texture.points[index]
+    return at and at[1]==point and at[2]==relative and at[3]==(relativePoint or point) and (at[4] or 0)==(x or 0) and (at[5] or 0)==(y or 0)
+end
+local rank={BACKGROUND=1,BORDER=2,ARTWORK=3,OVERLAY=4}
+local function above(a,b) return rank[a.layer]*100+(a.sublevel or 0)>rank[b.layer]*100+(b.sublevel or 0) end
+
+local fieldArt={"common-search-border-left","common-search-border-middle","common-search-border-right"}
+local grooveArt={"Minimal_SliderBar_Left","_Minimal_SliderBar_Middle","Minimal_SliderBar_Right"}
+local trackArt={"minimal-scrollbar-track-top","!minimal-scrollbar-track-middle","minimal-scrollbar-track-bottom"}
+local thumbArt={"minimal-scrollbar-small-thumb-top","minimal-scrollbar-small-thumb-middle","minimal-scrollbar-small-thumb-bottom"}
+local plate,glowArt="Legacy-Challenge-Left-Sub-Tab","Legacy-Challenge-Left-Sub-Tab-selected"
+
+local p,s,e,S=K.boot(1284,{theme="forever"})
+local U=e.UIParent
+check(p.ForeverSkin.active(),"the skin runs")
+-- Every atlas of this milestone is on the list the trial reads.
+do
+    local listed={}
+    for _,name in ipairs(p.ForeverSkin.atlases) do listed[name]=true end
+    for _,list in ipairs({fieldArt,grooveArt,trackArt,thumbArt,{"Minimal_SliderBar_Button","checkbox-minimal","checkmark-minimal","checkmark-minimal-disabled","common-radiobutton-circle","common-radiobutton-dot","common-dropdown-bg",plate,glowArt}}) do
+        for _,name in ipairs(list) do check(listed[name] and K.sizes[name],"the atlas "..name.." is checked at load") end
+    end
+end
+-- Hidden textures: dressed and fully transparent. They are kept to be checked again after the palette changes.
+local hiddenList={}
+local function stays(texture,tag)
+    check(hidden(texture),tag..": hidden")
+    hiddenList[#hiddenList+1]={texture=texture,tag=tag,color=texture.color,vertexColor=texture.vertexColor}
+end
+
+-- 1. Fields.
+local function fieldCheck(box,owner,tag)
+    local f=box.skinField
+    check(f and #f.base==3 and #f.light==3,tag..": three pieces and three lights")
+    -- One own frame over the owner, at half scale (the client draws this art at half size), at the owner's level, taking no mouse.
+    local host=f.host
+    check(host.skinOwn and host.parent==owner and host.allPoints==owner,tag..": the pieces hang on an own frame that fills the owner")
+    eq(host:GetScale(),.5,tag..": the frame's scale")
+    eq(host:GetFrameLevel(),owner:GetFrameLevel(),tag..": the frame's level is the owner's")
+    check(host.EnableMouseArgs and host.EnableMouseArgs[1]==false,tag..": the frame takes no mouse")
+    check(owner.EnableMouseArgs==nil or owner.EnableMouseArgs[1]~=false,tag..": and the box still does")
+    stays(box.fieldSkin,tag.." original field texture")
+    for i,name in ipairs(fieldArt) do
+        local b,l=f.base[i],f.light[i]
+        check(b.skinOwn and l.skinOwn and b.atlas==name and l.atlas==name and b.parent==host and l.parent==host,tag..": piece "..i.." is ours, "..name)
+        check(b.layer=="BACKGROUND" and l.layer=="BACKGROUND" and above(l,b),tag..": the light lies over its piece, both under the text")
+        check(sliceIs(b,0,12,0,12) and sliceIs(l,0,12,0,12),tag..": the 12 px corners of piece "..i.." stay whole")
+        check(blend(l)=="ADD" and colorIs(l.vertexColor,"FFD100") and l.allPoints==b and blend(b)==nil,tag..": the light is the piece again, added, in gold")
+    end
+    local left,middle,right=f.base[1],f.base[2],f.base[3]
+    check(#left.points==2 and pointIs(left,1,"TOPLEFT",host) and pointIs(left,2,"BOTTOMLEFT",host) and left:GetWidth()==16,tag..": the left side is 16 px")
+    check(#right.points==2 and pointIs(right,1,"TOPRIGHT",host) and pointIs(right,2,"BOTTOMRIGHT",host) and right:GetWidth()==16,tag..": the right side is 16 px")
+    check(#middle.points==2 and pointIs(middle,1,"TOPLEFT",left,"TOPRIGHT") and pointIs(middle,2,"BOTTOMRIGHT",right,"BOTTOMLEFT") and middle:GetWidth()==0,tag..": the middle fills between them")
+    check(owner:GetHeight()>=24 or owner==box,tag..": the margins fit")
+end
+local function fieldState(box,tag)
+    local f=box.skinField
+    local enabled=box:IsEnabled()
+    for i=1,3 do
+        eq(alpha(f.base[i]),enabled and 1 or .5,tag..": piece "..i.." strength")
+        eq(f.light[i]:IsShown(),enabled and box:HasFocus(),tag..": light "..i)
+    end
+end
+do
+    S.SetSection("friend")
+    local box=S.searchBox
+    fieldCheck(box,box,"search box")
+    local before,beforeKids=#ours(box.skinField.host),#box.children
+    fieldState(box,"rest")
+    for round=1,3 do
+        box:SetFocus(); fieldState(box,"focus "..round)
+        box:ClearFocus(); fieldState(box,"blur "..round)
+        p.SetFieldEnabled(box,false); fieldState(box,"disabled "..round)
+        -- A focus flag that outlives the disabling shows no light.
+        box.focused=true; p.SetFieldEnabled(box,false); fieldState(box,"disabled but flagged "..round); box.focused=false
+        p.SetFieldEnabled(box,true); fieldState(box,"enabled again "..round)
+    end
+    check(#ours(box.skinField.host)==before and #box.children==beforeKids and #ours(box)==0,"many paints leave no second set of pieces on the search box")
+    -- The light is on only while the focus is: the real script path.
+    box.scripts.OnEditFocusGained(box); check(box.skinField.light[1]:IsShown(),"the focus script lights it")
+    box.scripts.OnEditFocusLost(box); check(not box.skinField.light[1]:IsShown(),"the blur script puts it out")
+    -- The 36 px search field is not squeezed: both corner margins fit in it.
+    check(box:GetHeight()==36 and 12+12<=box:GetHeight(),"the search field keeps its corners")
+
+    S.SetSection("blacklist"); S.addButton:Click()
+    local form=S.editor.controls
+    fieldCheck(form.formName,form.formName,"name field")
+    -- The note field is multiline: its pieces belong to the scroll view that owns its texture.
+    fieldCheck(form.formNote,form.noteView,"note field")
+    eq(#ours(form.formNote),0,"the note box itself owns no piece")
+    form.formNote:SetFocus(); fieldState(form.formNote,"note focus")
+    form.noteView:SetHeight(196); check(form.noteView:GetHeight()>=24,"a tall note keeps its corners")
+    form.formNote:ClearFocus(); fieldState(form.formNote,"note blur")
+    -- An entry of a saved character: the name is fixed, so its field is disabled and dimmed.
+    p.SetFieldEnabled(form.formName,false); fieldState(form.formName,"fixed name")
+    p.SetFieldEnabled(form.formName,true); fieldState(form.formName,"editable name")
+    -- All the fields of the world.
+    local seen=0
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="EditBox" and node.fieldSkin then seen=seen+1; check(node.skinField~=nil,"every field is drawn ("..seen..")") end
+    end
+    check(seen>=5,"the world has its fields ("..seen..")")
+    S.editor.Hide()
+end
+
+-- 2. Checks and radios.
+local function box(button) return button.box end
+local function choiceCheck(button,radio,tag)
+    local pc=button.skinPieces
+    check(pc and pc.face.skinOwn and pc.light.skinOwn and pc.mark.skinOwn,tag..": three pieces of ours")
+    local b=box(button)
+    local w,h=radio and 20 or 21,20
+    eq(b:GetWidth(),radio and 18 or 17,tag..": the box keeps its frame width"); eq(b:GetHeight(),radio and 18 or 17,tag..": and height")
+    eq(#ours(b),3,tag..": three own textures on the box")
+    for key,texture in pairs({face=pc.face,light=pc.light,mark=pc.mark}) do
+        check(texture.parent==b and texture:GetWidth()==w and texture:GetHeight()==h and #texture.points==1 and pointIs(texture,1,"CENTER",b),tag..": "..key.." is "..w.."x"..h.." and centred on the box")
+    end
+    eq(pc.face.atlas,radio and "common-radiobutton-circle" or "checkbox-minimal",tag..": box art")
+    eq(pc.light.atlas,pc.face.atlas,tag..": the light is the box art again")
+    check(blend(pc.light)=="ADD" and alpha(pc.light)==.35,tag..": added at .35")
+    check(above(pc.light,pc.face) and above(pc.mark,pc.light),tag..": face, light, mark in that order")
+    stays(b.fill,tag.." box fill"); stays(b.edge,tag.." box edge"); stays(button.mark,tag.." original mark")
+end
+local function choiceState(button,radio,tag)
+    local pc=button.skinPieces
+    local enabled=button:IsEnabled()
+    local lit=enabled and button.hovered==true
+    eq(pc.light:IsShown(),lit,tag..": hover light")
+    eq(pc.mark:IsShown(),button.selected==true,tag..": mark shown only when selected")
+    eq(pc.mark.atlas,(radio or enabled) and (radio and "common-radiobutton-dot" or "checkmark-minimal") or "checkmark-minimal-disabled",tag..": mark art")
+    eq(pc.mark.desaturated,not enabled,tag..": a disabled mark is grey")
+    check(colorIs(button.label.textColor,enabled and "FFFFFF" or "7F7262"),tag..": label ink")
+    eq(alpha(button.box),enabled and 1 or .6,tag..": box strength")
+    check(not (button.skinArt and button.skinArt.plate and button.skinArt.plate:IsShown()) and not (button.skinArt and button.skinArt.over and button.skinArt.over:IsShown()),tag..": no plate and no glow")
+end
+local function choiceTour(button,radio,tag)
+    choiceCheck(button,radio,tag)
+    local before=#ours(box(button))
+    for round=1,3 do
+        button.hovered=false; button:Enable(); p.SetChoice(button,false); choiceState(button,radio,tag.." rest")
+        button.hovered=true; p.PaintChoice(button); choiceState(button,radio,tag.." hover")
+        p.SetChoice(button,true); choiceState(button,radio,tag.." selected hover")
+        button.hovered=false; p.PaintChoice(button); choiceState(button,radio,tag.." selected")
+        button:Disable(); button.hovered=true; p.PaintChoice(button); choiceState(button,radio,tag.." disabled (a stale hover is ignored)")
+        button.hovered=false; p.SetChoice(button,false); choiceState(button,radio,tag.." disabled, not selected")
+        button:Enable(); p.PaintChoice(button); choiceState(button,radio,tag.." enabled again")
+    end
+    check(#ours(box(button))==before,tag..": many paints leave no second set of textures")
+    button:Enable(); button.hovered=false; p.SetChoice(button,false)
+end
+do
+    S.SetSection("blacklist"); S.addButton:Click()
+    local form=S.editor.controls
+    local role
+    for _,button in pairs(form.roleOptions) do role=button; break end
+    choiceTour(role,true,"role")
+    choiceTour(form.reasonOptions.other,false,"reason")
+    choiceTour(form.guildShare,false,"guild checkbox")
+    S.editor.Hide()
+    -- The role and reason rows had a plate from their first paint, before the box existed: it is gone and stays gone.
+    for _,row in ipairs({role,form.reasonOptions.other}) do
+        local first=row.skinArt and row.skinArt.plate
+        check(first~=nil and not first:IsShown(),"the plate made before P.Choice is hidden")
+        row.scripts.OnEnter(row); row.scripts.OnLeave(row); row.scripts.OnMouseDown(row,"LeftButton"); row.scripts.OnMouseUp(row,"LeftButton")
+        check(not first:IsShown() and not (row.skinArt.over and row.skinArt.over:IsShown()),"mouse feedback draws no plate on a choice row")
+        p.SetEnabled(row,false); p.SetEnabled(row,true)
+        check(not first:IsShown(),"nor does enabling it again")
+    end
+    -- A row that never got a box is painted as before: the skin declines.
+    local bare=p.Button(U,"Bare",120,28,nil,"row")
+    p.PaintChoice(bare)
+    check(colorIs(bare.label.textColor,"EFE6D6") and bare.skinPieces==nil,"PaintChoice without a box keeps today's drawing")
+    -- The first paint of a fresh choice: the label ink and the hidden mark are right before any later call.
+    for _,kind in ipairs({"check","radio"}) do
+        local row=p.Button(U,"Fresh",120,28,nil,"row")
+        check(row.skinArt and row.skinArt.plate and row.skinArt.plate:IsShown(),kind..": P.Button painted a plate before P.Choice")
+        row.selected=true
+        p.Choice(row,kind)
+        check(not row.skinArt.plate:IsShown() and row.skinChoice and row.skinPieces.mark:IsShown() and colorIs(row.label.textColor,"FFFFFF"),kind..": the first paint of P.Choice is the new look")
+        p.BindChoice(row)
+        choiceState(row,kind=="radio",kind.." fresh")
+    end
+end
+
+-- 3. Setting rows.
+do
+    S.SetSection("settings")
+    for _,tab in ipairs({"alerts","friends","encounters","changelog","general"}) do S.settingsTabs[tab]:Click() end
+    local toggles,switches={},{}
+    for _,node in ipairs(s.nodes) do
+        if node.skinRowGlow then
+            if node.kind=="CheckButton" then toggles[#toggles+1]=node else switches[#switches+1]=node end
+        end
+    end
+    check(#toggles>=5 and #switches>=1,"the settings have toggle rows ("..#toggles..") and switch rows ("..#switches..")")
+    local disabledRows=0
+    for index,row in ipairs(toggles) do
+        local tag="toggle row "..index
+        local list=ours(row)
+        eq(#list,2,tag..": a plate and a glow")
+        local base,glow=list[1],list[2]
+        check(base.atlas==plate and base.allPoints==row and sliceIs(base,14,10,14,10) and base.layer=="BACKGROUND" and base:IsShown(),tag..": the list row's plate, margins 14,10")
+        check(glow.atlas==glowArt and glow.allPoints==row and sliceIs(glow,14,10,14,10) and blend(glow)=="ADD" and alpha(glow)==.35 and above(glow,base),tag..": the glow, added at .35, over the plate")
+        check(row.skinRowGlow==glow and not glow:IsShown(),tag..": no glow at rest")
+        for _,child in ipairs(row.children) do
+            if child.kind=="Texture" and not child.skinOwn and child~=row.box.fill and child~=row.box.edge and child~=row.mark and child.parent==row and child.layer=="BACKGROUND" then stays(child,tag.." original edge or surface") end
+        end
+        if row:IsEnabled() then
+            row.scripts.OnEnter(row); check(glow:IsShown(),tag..": the pointer lights it")
+            row.scripts.OnLeave(row); check(not glow:IsShown(),tag..": leaving puts it out")
+            row.scripts.OnEnter(row); row.scripts.OnHide(row); check(not glow:IsShown(),tag..": hiding puts it out")
+            check(colorIs(row.label.textColor,"FFFFFF"),tag..": heading ink")
+        else
+            disabledRows=disabledRows+1
+            row.scripts.OnEnter(row)
+            check(not glow:IsShown() and not row.hovered,tag..": a row that cannot be used shows no glow")
+            check(colorIs(row.label.textColor,"7F7262"),tag..": and a grey heading")
+        end
+    end
+    check(disabledRows>=1,"a row that cannot be used was tried ("..disabledRows..")")
+    for index,row in ipairs(switches) do
+        local tag="switch row "..index
+        local list=ours(row)
+        check(#list==2 and list[1].atlas==plate and sliceIs(list[1],14,10,14,10),tag..": a plate")
+        check(row.scripts.OnEnter==nil and not list[2]:IsShown(),tag..": a row with a switch has no hover, as before")
+        stays(row.children[1],tag.." original edge")
+    end
+end
+
+-- 4. Sliders.
+local function sliderCheck(sl,enabled,tag)
+    local list=ours(sl)
+    eq(#list,3,tag..": three pieces of ours")
+    for i,name in ipairs(grooveArt) do check(list[i].atlas==name and list[i].layer=="BACKGROUND" and list[i].sublevel==1,tag..": groove piece "..i.." is "..name) end
+    check(#list[1].points==1 and pointIs(list[1],1,"LEFT",sl) and list[1]:GetWidth()==11 and list[1]:GetHeight()==17,tag..": the left end, 11x17")
+    check(#list[3].points==1 and pointIs(list[3],1,"RIGHT",sl) and list[3]:GetWidth()==11 and list[3]:GetHeight()==17,tag..": the right end, 11x17")
+    check(#list[2].points==2 and pointIs(list[2],1,"LEFT",list[1],"RIGHT") and pointIs(list[2],2,"RIGHT",list[3],"LEFT") and list[2]:GetHeight()==17 and list[2]:GetWidth()==0,tag..": the middle fills between, 17 high")
+    local thumb=sl:GetThumbTexture()
+    eq(thumb.atlas,"Minimal_SliderBar_Button",tag..": the bronze diamond")
+    check(thumb:GetWidth()==20 and thumb:GetHeight()==19,tag..": 20x19")
+    check(thumb.dressed==true and grey(thumb,1),tag..": untinted and dressed")
+    local all={list[1],list[2],list[3],thumb}
+    for _,piece in ipairs(all) do
+        eq(alpha(piece),enabled and 1 or .5,tag..": strength")
+        eq(piece.desaturated==true,not enabled,tag..": grey when disabled")
+    end
+    local originals={}
+    for _,child in ipairs(sl.children) do if child.kind=="Texture" and not child.skinOwn and child~=thumb then originals[#originals+1]=child end end
+    eq(#originals,2,tag..": the track and the filled part are the others")
+    for i,texture in ipairs(originals) do stays(texture,tag.." original "..i) end
+    eq(sl:GetHeight(),24,tag..": the slider keeps its height")
+    sl:Hide()
+    for i,piece in ipairs(all) do check(not piece:IsVisible(),tag..": a hidden slider hides piece "..i) end
+    sl:Show()
+    -- A slider on a page that is not shown stays unseen, whatever its own state.
+    for i,piece in ipairs(all) do eq(piece:IsVisible(),sl:IsVisible(),tag..": a shown slider shows piece "..i) end
+end
+do
+    local sliders=0
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="Slider" then sliders=sliders+1; sliderCheck(node,node:IsEnabled(),"slider "..sliders) end
+    end
+    check(sliders>=3,"the settings have sliders ("..sliders..")")
+    sliderCheck(p.SettingsControls.slider(U,true),true,"enabled slider")
+    sliderCheck(p.SettingsControls.slider(U,false),false,"disabled slider")
+    local volume=p.SettingsControls.soundSlider(U,{volume=function() return 40 end,setVolume=function(v) return v end,preview=function() return true end},false)
+    sliderCheck(volume,false,"unavailable sound slider")
+end
+
+-- 5. Scroll bars.
+local function scrollWorld(world,env)
+    local frame=env.CreateFrame("Frame",nil,env.UIParent); frame:SetSize(300,400)
+    local view,content=world.SettingsControls.scrollPage(frame)
+    return view,content,view.scrollbar
+end
+local function shades(pieces,v) for _,piece in ipairs(pieces) do if not grey(piece,v) then return false end end return true end
+do
+    local view,content,bar=scrollWorld(p,e)
+    p.SettingsControls.arrangeScroll(view,content,280,120,480)
+    local thumb=bar.thumb
+    check(bar:IsShown(),"the bar shows when the content is taller")
+    local groove,pieces=ours(bar),bar.skinThumb
+    eq(#groove,3,"three groove pieces on the bar"); eq(#pieces,3,"three thumb pieces")
+    eq(#ours(thumb),3,"and they are on the thumb")
+    for i=1,3 do
+        check(groove[i].atlas==trackArt[i] and groove[i].layer=="BACKGROUND" and groove[i].parent==bar,"groove piece "..i)
+        check(pieces[i].atlas==thumbArt[i] and pieces[i].layer=="ARTWORK" and pieces[i].parent==thumb and pieces[i].skinOwn,"thumb piece "..i)
+    end
+    for _,set in ipairs({{groove,bar},{pieces,thumb}}) do
+        local list,frame=set[1],set[2]
+        check(#list[1].points==1 and pointIs(list[1],1,"TOP",frame) and list[1]:GetWidth()==8 and list[1]:GetHeight()==8,"the top end is 8x8 at the top, centred")
+        check(#list[3].points==1 and pointIs(list[3],1,"BOTTOM",frame) and list[3]:GetWidth()==8 and list[3]:GetHeight()==8,"the bottom end is 8x8 at the bottom, centred")
+        check(#list[2].points==2 and pointIs(list[2],1,"TOP",list[1],"BOTTOM") and pointIs(list[2],2,"BOTTOM",list[3],"TOP") and list[2]:GetWidth()==8 and list[2]:GetHeight()==0,"the middle is 8 wide and fills between the ends")
+    end
+    eq(bar:GetWidth(),12,"the bar is 12 wide, so the 8 px art has 2 px on each side")
+    eq(thumb:GetWidth(),6,"the thumb frame keeps its width")
+    stays(bar.rail,"rail"); stays(thumb.fill,"thumb fill")
+    check(bar.SetHitRectInsetsArgs[1]==-4 and bar.SetHitRectInsetsArgs[2]==-4 and thumb.SetHitRectInsetsArgs[1]==-7 and thumb.SetHitRectInsetsArgs[2]==-7,"the click areas are as before")
+    -- Shade: .75 at rest, 1 while the pointer is on the thumb or it is dragged.
+    check(shades(pieces,.75),"the thumb is dim at rest")
+    local rounds=#ours(thumb)
+    for round=1,4 do
+        thumb.scripts.OnEnter(thumb); check(shades(pieces,1),"hover lights the thumb "..round)
+        thumb.scripts.OnLeave(thumb); check(shades(pieces,.75),"leaving dims it "..round)
+    end
+    bar.top=600
+    thumb.scripts.OnEnter(thumb)
+    thumb.scripts.OnMouseDown(thumb,"RightButton"); check(not bar.dragging,"a right press does not drag")
+    thumb.scripts.OnMouseDown(thumb,"LeftButton"); check(bar.dragging and shades(pieces,1),"a press drags and lights it")
+    thumb.scripts.OnLeave(thumb); check(bar.dragging and shades(pieces,1),"a drag stays lit when the pointer leaves")
+    thumb.scripts.OnMouseUp(thumb,"LeftButton"); check(not bar.dragging and shades(pieces,.75),"releasing dims it")
+    thumb.scripts.OnEnter(thumb); thumb.scripts.OnMouseDown(thumb,"LeftButton"); thumb.scripts.OnMouseUp(thumb,"LeftButton")
+    check(shades(pieces,1),"released over the thumb it stays lit")
+    thumb.scripts.OnLeave(thumb); check(shades(pieces,.75),"and goes dim on leaving")
+    -- A held press lost by hiding.
+    thumb.scripts.OnEnter(thumb); thumb.scripts.OnMouseDown(thumb,"LeftButton")
+    bar:Hide(); check(not bar.dragging and not thumb.hovered and shades(pieces,.75),"hiding ends the drag and the hover")
+    for i,piece in ipairs(groove) do check(not piece:IsVisible(),"a hidden bar hides groove piece "..i) end
+    for i,piece in ipairs(pieces) do check(not piece:IsVisible(),"a hidden bar hides thumb piece "..i) end
+    bar:Show()
+    for i,piece in ipairs(pieces) do check(piece:IsVisible(),"a shown bar shows thumb piece "..i) end
+    check(#ours(thumb)==rounds and #ours(bar)==3,"many paints leave no second set of textures")
+    -- The thumb lengths: at least 24, at most 75 % of the track, never longer than the track.
+    for _,case in ipairs({{100,10000,24},{100,150,66},{100,120,75},{20,500,15},{24,500,18},{200,201,150}}) do
+        p.SettingsControls.arrangeScroll(view,content,280,case[1],case[2])
+        eq(thumb:GetHeight(),case[3],"thumb length for a "..case[1].." view of "..case[2])
+        eq(thumb:GetWidth(),6,"thumb width stays 6")
+    end
+end
+
+-- 6. The same input gives the same values and offsets in both themes.
+local pa,sa,ea,Sa=K.boot(1284,nil)
+K.tour(Sa); K.tour(S)
+do
+    local function sliderFacts(Sx)
+        local out={}
+        for _,pair in ipairs({{"bannerOpacitySlider","bannerOpacityLabel"},{"scaleSlider","scaleLabel"},{"volumeSlider","percent"},{"achievementVolumeSlider","percent"}}) do
+            local sl=Sx[pair[1]]
+            if sl then
+                local label=pair[2]=="percent" and sl.percent or Sx[pair[2]]
+                local low,high=sl:GetMinMaxValues()
+                for _,v in ipairs({low,(low+high)/2,high,low+(high-low)*.37}) do
+                    sl:SetValue(v)
+                    -- The window is 50 px shorter in the skin, so its scale range differs: only the label's rule is shared.
+                    if pair[1]=="scaleSlider" then
+                        eq(label.text,string.format("%d%%",math.floor(sl:GetValue()*100+.5)),"the scale label follows the slider")
+                        v=nil
+                    end
+                    if v then out[#out+1]=pair[1].." "..string.format("%.6g",sl:GetValue()).." "..tostring(label.text) end
+                end
+            end
+        end
+        return out
+    end
+    local a,b=sliderFacts(Sa),sliderFacts(S)
+    check(#a>=12 and #a==#b,"the sliders were driven in both themes ("..#a..","..#b..")")
+    for i=1,#a do eq(b[i],a[i],"slider value and label "..i) end
+
+    local function scrollFacts(world,env,Sx)
+        local view,content,bar=scrollWorld(world,env)
+        local out={}
+        local function note(tag) out[#out+1]=tag.." "..string.format("%.6g %.6g %.6g %.6g",view:GetVerticalScroll(),bar.thumbTop,bar:GetHeight(),bar.thumb:GetHeight()).." "..tostring(bar:IsShown()) end
+        for _,case in ipairs({{120,480},{100,10000},{100,150},{100,120},{20,500},{200,150}}) do
+            world.SettingsControls.arrangeScroll(view,content,280,case[1],case[2]); note("arranged "..case[1].."/"..case[2])
+            view.scripts.OnMouseWheel(view,-1); note("wheel down")
+            view.scripts.OnMouseWheel(view,-1); view.scripts.OnMouseWheel(view,-1); note("wheel down twice")
+            view.scripts.OnMouseWheel(view,1); note("wheel up")
+            bar.top=700
+            bar.scripts.OnMouseDown(bar,"LeftButton"); note("track press")
+            bar.scripts.OnMouseUp(bar,"LeftButton")
+            bar.thumb.scripts.OnMouseDown(bar.thumb,"LeftButton"); note("thumb press")
+            bar.thumb.scripts.OnMouseUp(bar.thumb,"LeftButton")
+            bar:Hide(); bar:Show(); note("hidden and shown")
+        end
+        return out
+    end
+    local x,y=scrollFacts(pa,ea,Sa),scrollFacts(p,e,S)
+    check(#x==42 and #x==#y,"the scroll bars were driven in both themes ("..#x..","..#y..")")
+    for i=1,#x do eq(y[i],x[i],"scroll offset "..i) end
+end
+
+-- 7. Dialogs.
+local function shape(frame)
+    local out={}
+    local function point(at)
+        local relative=at[2]
+        local name=type(relative)=="table" and (relative==frame and "dialog" or relative.kind) or tostring(relative)
+        return tostring(at[1])..">"..name..">"..tostring(at[3])..","..string.format("%.6g,%.6g",at[4] or 0,at[5] or 0)
+    end
+    local function walk(node,depth)
+        for _,child in ipairs(node.children) do
+            if not child.skinOwn then
+                local points={}
+                for i,at in ipairs(child.points) do points[i]=point(at) end
+                out[#out+1]=table.concat({depth,child.kind,string.format("%.6g",child.width),string.format("%.6g",child.height),tostring(child.text),tostring(child.shown),table.concat(points,";")},"|")
+                walk(child,depth+1)
+            end
+        end
+    end
+    out[1]=string.format("%.6g x %.6g",frame:GetWidth(),frame:GetHeight())
+    walk(frame,1)
+    return table.concat(out,"\n")
+end
+local function openDialogs(world,env,Sx)
+    local list={}
+    Sx.SetSection("blacklist"); Sx.addButton:Click(); list.blacklistForm=Sx.editor.controls.form; list.blacklistShape=shape(list.blacklistForm); Sx.editor.Hide()
+    Sx.SetSection("friend"); Sx.addButton:Click(); list.friendForm=Sx.editor.controls.form; list.friendShape=shape(list.friendForm); Sx.editor.Hide()
+    Sx.deleteDialog:Show(); list.delete=Sx.deleteDialog; list.deleteShape=shape(list.delete); Sx.deleteDialog:Hide()
+    Sx.copyBox:SetText("Frab Tester"); Sx.copyDialog:Show(); list.copy=Sx.copyDialog; list.copyShape=shape(list.copy); Sx.copyDialog:Hide()
+    world.GroupClear.Open(Sx.window,"pvp"); list.clear=env.WhowhoGroupClearDialog; list.clearShape=shape(list.clear)
+    list.clear:Hide()
+    return list
+end
+local da,db=openDialogs(pa,ea,Sa),openDialogs(p,e,S)
+local luminance=function(c)
+    local function lin(v) return v<=.03928 and v/12.92 or ((v+.055)/1.055)^2.4 end
+    return .2126*lin(c[1])+.7152*lin(c[2])+.0722*lin(c[3])
+end
+-- The dark end of the grey card, from the probe's measurement of its lightest part.
+local cardLuminance=.017
+local texts=0
+for _,name in ipairs({"blacklistForm","friendForm","delete","copy","clear"}) do
+    local f=db[name]
+    eq(db[name=="blacklistForm" and "blacklistShape" or name=="friendForm" and "friendShape" or name.."Shape"],da[name=="blacklistForm" and "blacklistShape" or name=="friendForm" and "friendShape" or name.."Shape"],name..": size, anchors and texts are the same in both themes")
+    stays(f.fill,name.." fill"); stays(f.rim,name.." rim")
+    local list=ours(f)
+    eq(#list,2,name..": a ground and a card")
+    local ground,card=list[1],list[2]
+    check(colorIs(ground.color,"0E0A08") and ground.color[4]==1 and ground.layer=="BACKGROUND" and ground.sublevel==1 and ground.dressed,name..": an opaque 0E0A08 ground")
+    check(#ground.points==2 and pointIs(ground,1,"TOPLEFT",f,"TOPLEFT",3,-3) and pointIs(ground,2,"BOTTOMRIGHT",f,"BOTTOMRIGHT",-3,3),name..": 3 px inside the frame")
+    -- What the surface shows is not pinned here: only that one piece covers the ground.
+    check(f.skinSurface==card and #card.points==2 and pointIs(card,1,"TOPLEFT",f,"TOPLEFT",3,-3) and pointIs(card,2,"BOTTOMRIGHT",f,"BOTTOMRIGHT",-3,3),name..": one inner surface on the ground")
+    check(above(card,ground),name..": the card is over the ground")
+    for _,child in ipairs(f.children) do
+        if child.kind=="Texture" and not child.skinOwn and not hidden(child) then check(above(child,card),name..": a rule or line lies over the card") end
+    end
+    -- Text on the card keeps 4.5:1 against its dark end; a disabled button's grey ink is exempt.
+    local function readable(node)
+        for _,child in ipairs(node.children) do
+            if child.kind=="FontString" and child.textColor and child:IsShown() and child.text and child.text~="" then
+                local exempt=node.kind=="Button" and not node:IsEnabled()
+                if not exempt then texts=texts+1; check((luminance(child.textColor)+.05)/(cardLuminance+.05)>=4.5,name..": the text '"..child.text.."' is readable on the card") end
+            end
+            if child.kind~="Texture" and child.kind~="FontString" then readable(child) end
+        end
+    end
+    f:Show(); readable(f); f:Hide()
+end
+check(texts>=25,"the dialogs' texts were measured ("..texts..")")
+eq(db.clear:IsShown(),false,"the clear dialog was closed again")
+
+-- 8. The filter menu: the game's menu art, its inset hidden, in both sections, the same size and place in both themes.
+do
+    local function menuShape(Sx)
+        local out={}
+        for _,section in ipairs({"friend","blacklist"}) do
+            Sx.SetSection(section)
+            Sx.filterMenu:Show()
+            out[#out+1]=section.." "..shape(Sx.filterMenu)
+            Sx.filterMenu:Hide()
+        end
+        return table.concat(out,"\n")
+    end
+    eq(menuShape(S),menuShape(Sa),"the filter menu has the same size, anchors and choices in both themes")
+    S.SetSection("friend"); S.filterMenu:Show()
+    local menu=S.filterMenu
+    local list=ours(menu)
+    eq(#list,1,"one piece of art on the menu")
+    local art=list[1]
+    check(art.atlas=="common-dropdown-bg" and sliceIs(art,12,12,12,12) and art.layer=="BACKGROUND" and art.sublevel==1,"the game's menu art, corners 12")
+    check(#art.points==2 and pointIs(art,1,"TOPLEFT",menu,"TOPLEFT",-8,7) and pointIs(art,2,"BOTTOMRIGHT",menu,"BOTTOMRIGHT",8,-7),"8 px past the sides, 7 past top and bottom")
+    check(menu.skinSheet==true,"the menu is the one sheet")
+    local plainTextures,edge,fill={}
+    for _,child in ipairs(menu.children) do
+        if child.kind=="Texture" and not child.skinOwn then
+            plainTextures[#plainTextures+1]=child
+            if child.sublevel==-2 then edge=child elseif child.sublevel==-1 then fill=child end
+        end
+    end
+    check(#plainTextures==3 and edge and fill,"the sheet, the inset's edge and its fill are the menu's other textures")
+    for i,texture in ipairs(plainTextures) do stays(texture,"menu texture "..i) end
+    -- The later SetPaletteFill of the menu, and any other, leave the inset alone.
+    local before=fill.color
+    p.SetPaletteFill(fill,p.colors.raised); p.SetPaletteFill(edge,p.colors.line)
+    check(fill.color==before and hidden(fill) and hidden(edge),"a later fill leaves the inset hidden")
+    fill:SetShown(true); edge:SetShown(true)
+    check(hidden(fill) and hidden(edge),"and so does a later SetShown")
+    -- Other insets and sheets are not touched.
+    local frame=e.CreateFrame("Frame",nil,U)
+    local oneEdge,oneFill=p.NoteInset(frame)
+    check(not oneEdge.dressed and not oneFill.dressed and alpha(oneEdge)==nil and alpha(oneFill)==nil and #ours(frame)==0,"another note inset keeps its look")
+    p.PopupMaterial(frame)
+    check(frame.skinSheet==true and #ours(frame)==1,"a popup sheet is dressed wherever it is")
+    S.filterMenu:Hide()
+end
+
+-- 9. A palette change moves none of the hidden textures, and puts no tint on the diamond.
+do
+    p.ApplyInterfaceColor("beige")
+    p.SetInterfaceColor("graphite")
+    p.SetPaletteFill(U:CreateTexture(nil,"BACKGROUND"),p.colors.raised)
+    check(#hiddenList>40,"many hidden textures were collected ("..#hiddenList..")")
+    for _,item in ipairs(hiddenList) do
+        check(hidden(item.texture) and item.texture.color==item.color and item.texture.vertexColor==item.vertexColor,item.tag..": still hidden and unchanged after a palette change")
+    end
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="Slider" then check(grey(node:GetThumbTexture(),1),"the diamond is untinted after a palette change") end
+    end
+end
+
+-- 10. Nothing forgotten: on every page and dialog, in three widths and two languages, no visible texture of ours is left and no label has our fonts.
+local function visible(node)
+    while node do
+        if node.shown==false then return false end
+        if node.SetAlphaArgs and node.SetAlphaArgs[1]==0 then return false end
+        node=node.parent
+    end
+    return true
+end
+-- Left as they were, each by name: the icons, the star, the scrim, the dashed ring of a placeholder achievement and the banners (milestone 5).
+local exceptions={"LedgerGlyphs","LedgerActions","LedgerFavorite"}
+local used={scrim=0,ring=0,banner=0,icons=0}
+local function bannerArt(node)
+    local frame=node.parent
+    while frame do
+        if frame.interior==node or frame.rim==node then return true end
+        frame=frame.parent
+    end
+end
+local function audit(world,sx,Sx,tag)
+    for _,node in ipairs(sx.nodes) do
+        -- The fake keeps the file name after a colour or an atlas replaced it, the client does not.
+        if node.kind=="Texture" and type(node.texture)=="string" and node.texture:find("Ledger",1,true) and not node.color and not node.atlas and visible(node) then
+            local kept
+            for _,name in ipairs(exceptions) do if node.texture:find(name,1,true) then kept="icons" end end
+            if node.parent==Sx.scrim then kept="scrim"
+            elseif node.texture:find("LedgerRing",1,true) and node.parent.parent and node.parent.parent.circle==node.parent then kept="ring"
+            elseif bannerArt(node) then kept="banner" end
+            check(kept,tag..": a visible texture still uses our art: "..node.texture.." on "..tostring(node.parent and (node.parent.name or node.parent.kind)).." layer "..tostring(node.layer))
+            used[kept]=used[kept]+1
+        elseif node.kind=="FontString" and node.fontStyle and node.parent~=world.fontPreload then
+            check(not tostring(node.fontStyle[1]):find("NotoSans",1,true) and not tostring(node.fontStyle[1]):find("Gelasio",1,true),tag..": a label uses our font ("..tostring(node.text)..")")
+        end
+    end
+end
+for _,width in ipairs({1284,1054,724}) do
+    for _,language in ipairs({"enUS","frFR"}) do
+        local tag=width.." "..language
+        local w,sx,env,Sx=K.boot(width,{theme="forever"},nil,language)
+        check(w.ForeverSkin.active(),tag..": the skin runs")
+        local function step(what) audit(w,sx,Sx,tag.." "..what) end
+        for _,section in ipairs({"friend","blacklist"}) do
+            Sx.SetSection(section); step(section)
+            if Sx.rows[1] and Sx.rows[1]:IsShown() then Sx.rows[1]:Click(); step(section.." with a row") end
+            Sx.filterMenu:Show(); step(section.." filter menu"); Sx.filterMenu:Hide()
+            Sx.addButton:Click(); step(section.." add dialog"); Sx.editor.Hide()
+        end
+        for _,section in ipairs({"guildBlacklist","encounters","achievements"}) do Sx.SetSection(section); step(section) end
+        Sx.SetSection("encounters")
+        for _,view in ipairs({"group","pvp","blacklist"}) do Sx.SetEncountersView(view); step("encounters "..view) end
+        Sx.SetSection("settings")
+        for _,tab in ipairs({"alerts","friends","encounters","changelog","general"}) do Sx.settingsTabs[tab]:Click(); step("settings "..tab) end
+        Sx.SetSection("friend")
+        Sx.deleteDialog:Show(); step("delete dialog"); Sx.deleteDialog:Hide()
+        Sx.copyBox:SetText("Frab Tester"); Sx.copyDialog:Show(); step("copy dialog"); Sx.copyDialog:Hide()
+        w.GroupClear.Open(Sx.window,"pve"); step("clear dialog"); env.WhowhoGroupClearDialog:Hide()
+    end
+end
+for name,seen in pairs(used) do check(seen>0,"exception still needed: "..name) end
+
+print(("RESULT skin controls %d passed"):format(count))

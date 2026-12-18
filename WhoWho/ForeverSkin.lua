@@ -142,7 +142,20 @@ function painters.material(texture,frame,name)
     elseif name=="Rim" then hide(texture)
     elseif name=="Rail" then plain(texture,"0E0A08",.8)
     elseif name=="Paper" then plain(texture,"1C140F",.92)
+    elseif name=="Sheet" then
+        -- Only the filter menu has one; the game's menu art lies 8 px past its sides and 7 past its top and bottom.
+        hide(texture)
+        frame.skinSheet=true
+        local menu=ownTexture(frame,"BACKGROUND",1)
+        menu:SetPoint("TOPLEFT",frame,"TOPLEFT",-8,7); menu:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",8,-7)
+        setAtlas(menu,"common-dropdown-bg",{12,12,12,12})
     else return false end
+end
+
+-- The menu's own inset is hidden: dressed, so the later SetPaletteFill leaves it alone.
+function painters.noteInset(edge,fill,parent)
+    if not parent.skinSheet then return false end
+    hide(edge); hide(fill)
 end
 
 function painters.paint(texture,_,color)
@@ -357,12 +370,6 @@ function painters.tabRule(rule,overhang)
     line:SetPoint("TOPLEFT",rule,"TOPLEFT",-overhang,0); line:SetPoint("TOPRIGHT",rule,"TOPRIGHT",overhang,0)
 end
 
--- The choice rows of the editor repaint through PaintChoice on leave and hide: the plates follow, then today's painter runs.
-function painters.choicePaint(button)
-    if button.skinArt then P.UpdateButton(button) end
-    return false
-end
-
 function painters.nav(button)
     button.label:SetTextColor(unpack(button.selected and C.text or heading))
 end
@@ -472,6 +479,8 @@ function painters.button(b)
     hideArt(b)
     for _,key in ipairs(originals) do hide(b[key]) end
     hideAll(b.flatEdge); hideAll(b.edges)
+    -- A check or radio row (ForeverSkinControls) shows no plate and no glow behind its text.
+    if b.skinChoice then return end
     if b.underline then tab(b,hovered); return end
     if b.skinClose then close(b,hovered,pressed); return end
     if b.rounded=="primary" then
@@ -548,3 +557,6 @@ function painters.window(w,parts)
     hide(parts.headerRule)
     plain(parts.footerRule,"5E4D37",1)
 end
+
+-- What ForeverSkinControls needs from this file.
+Skin.kit={painters=painters,sizes=sizes,ownTexture=ownTexture,hide=hide,plain=plain,setAtlas=setAtlas,hideArt=hideArt}
