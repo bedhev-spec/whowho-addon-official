@@ -458,35 +458,52 @@ local luminance=function(c)
     local function lin(v) return v<=.03928 and v/12.92 or ((v+.055)/1.055)^2.4 end
     return .2126*lin(c[1])+.7152*lin(c[2])+.0722*lin(c[3])
 end
--- The dark end of the grey card, from the probe's measurement of its lightest part.
-local cardLuminance=.017
+-- The lightest part of the list's stone is 37302E before the brown tint; the text must read on that.
+local tint=S.details.skinCard.stone.vertexColor
+local stoneLight={0x37/255*tint[1],0x30/255*tint[2],0x2E/255*tint[3]}
+local cardLuminance=luminance(stoneLight)
+local rock="Interface\\FrameGeneral\\UI-Background-Rock"
 local texts=0
 for _,name in ipairs({"blacklistForm","friendForm","delete","copy","clear"}) do
     local f=db[name]
     eq(db[name=="blacklistForm" and "blacklistShape" or name=="friendForm" and "friendShape" or name.."Shape"],da[name=="blacklistForm" and "blacklistShape" or name=="friendForm" and "friendShape" or name.."Shape"],name..": size, anchors and texts are the same in both themes")
     stays(f.fill,name.." fill"); stays(f.rim,name.." rim")
     local list=ours(f)
-    eq(#list,2,name..": a ground and a card")
-    local ground,card=list[1],list[2]
+    eq(#list,3,name..": a ground, a card and a stone")
+    local ground,card,stone=list[1],list[2],list[3]
     check(colorIs(ground.color,"0E0A08") and ground.color[4]==1 and ground.layer=="BACKGROUND" and ground.sublevel==1 and ground.dressed,name..": an opaque 0E0A08 ground")
     check(#ground.points==2 and pointIs(ground,1,"TOPLEFT",f,"TOPLEFT",3,-3) and pointIs(ground,2,"BOTTOMRIGHT",f,"BOTTOMRIGHT",-3,3),name..": 3 px inside the frame")
     -- What the surface shows is not pinned here: only that one piece covers the ground.
     check(f.skinSurface==card and #card.points==2 and pointIs(card,1,"TOPLEFT",f,"TOPLEFT",3,-3) and pointIs(card,2,"BOTTOMRIGHT",f,"BOTTOMRIGHT",-3,3),name..": one inner surface on the ground")
     check(above(card,ground),name..": the card is over the ground")
+    -- The list's stone in brown, over the card and inside its frame: the same tint as the detail card.
+    check(f.skinStone==stone and stone.texture==rock and stone.horizTile==true and stone.vertTile==true,name..": the stone is tiled both ways")
+    check(stone.wrap and stone.wrap[1]=="REPEAT" and stone.wrap[2]=="REPEAT",name..": and set to repeat")
+    check(near(stone.vertexColor[1],tint[1]) and near(stone.vertexColor[2],tint[2]) and near(stone.vertexColor[3],tint[3]) and near(tint[1],.92) and near(tint[2],.70) and near(tint[3],.55),name..": the tint of the detail card's stone")
+    check(#stone.points==2 and pointIs(stone,1,"TOPLEFT",f,"TOPLEFT",8,-8) and pointIs(stone,2,"BOTTOMRIGHT",f,"BOTTOMRIGHT",-8,8),name..": the stone is 5 units inside the card")
+    check(above(stone,card) and above(stone,ground) and stone.parent==f and stone.layer=="BACKGROUND",name..": the stone is over the card and the ground")
     for _,child in ipairs(f.children) do
-        if child.kind=="Texture" and not child.skinOwn and not hidden(child) then check(above(child,card),name..": a rule or line lies over the card") end
+        if child.kind=="Texture" and not child.skinOwn and not hidden(child) then check(above(child,stone),name..": a rule or line lies over the stone") end
     end
     -- Text on the card keeps 4.5:1 against its dark end; a disabled button's grey ink is exempt.
     local function readable(node)
         for _,child in ipairs(node.children) do
             if child.kind=="FontString" and child.textColor and child:IsShown() and child.text and child.text~="" then
                 local exempt=node.kind=="Button" and not node:IsEnabled()
-                if not exempt then texts=texts+1; check((luminance(child.textColor)+.05)/(cardLuminance+.05)>=4.5,name..": the text '"..child.text.."' is readable on the card") end
+                if not exempt then texts=texts+1; check((luminance(child.textColor)+.05)/(cardLuminance+.05)>=4.5,name..": the text '"..child.text.."' is readable on the stone") end
             end
             if child.kind~="Texture" and child.kind~="FontString" then readable(child) end
         end
     end
     f:Show(); readable(f); f:Hide()
+end
+-- Opening a dialog again makes no second stone.
+for _,name in ipairs({"blacklistForm","delete","copy","clear"}) do
+    local f=db[name]
+    for _=1,3 do f:Hide(); f:Show() end
+    local stones=0
+    for _,child in ipairs(f.children) do if child.kind=="Texture" and child.texture==rock and child.skinOwn then stones=stones+1 end end
+    eq(stones,1,name..": one stone after opening again"); f:Hide()
 end
 check(texts>=25,"the dialogs' texts were measured ("..texts..")")
 eq(db.clear:IsShown(),false,"the clear dialog was closed again")

@@ -133,11 +133,16 @@ function painters.scrollThumb(bar)
     for _,piece in ipairs(bar.skinThumb) do piece:SetVertexColor(shade,shade,shade,1) end
 end
 
--- Dialogs: an opaque ground 3 px inside the frame, the dialog's inner surface over it. The surface is made here and nowhere else.
+-- Dialogs: an opaque ground 3 px inside the frame, the card over it and the list's brown stone over the card, 5 units inside it
+-- (the card's bronze frame and dark line stay). The inner surface is made here and nowhere else.
 local function innerSurface(frame)
     local card=ownTexture(frame,"BACKGROUND",2)
     card:SetPoint("TOPLEFT",frame,"TOPLEFT",3,-3); card:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-3,3)
     setAtlas(card,cardArt,cardMargins)
+    local stone=ownTexture(frame,"BACKGROUND",3)
+    K.brownStone(stone)
+    stone:SetPoint("TOPLEFT",frame,"TOPLEFT",8,-8); stone:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-8,8)
+    frame.skinStone=stone
     return card
 end
 function painters.dialog(frame)

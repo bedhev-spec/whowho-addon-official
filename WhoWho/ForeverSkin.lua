@@ -86,7 +86,7 @@ function Skin.start()
     D.headerHeight,D.navTop=22,44
     -- Detail names stand in a 46 px band 4 px under the card's top (6 more when docked); 14 px under the name clears the band by 6.
     D.headBand,D.headTop,D.headTopDocked,D.headGap=46,4,10,14
-    -- Achievement cards touch otherwise: 2 units under each.
+    -- Two more units between the achievement cards.
     D.rowGap=2
     P.skin=painters
     started=true
@@ -121,6 +121,10 @@ end
 local function tileStone(texture)
     texture:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock","REPEAT","REPEAT")
     texture:SetHorizTile(true); texture:SetVertTile(true)
+end
+-- The list's stone in brown: laid over a card's grain by the detail panes and the dialogs.
+local function brownStone(texture)
+    tileStone(texture); texture:SetVertexColor(.92,.70,.55)
 end
 
 function painters.font(label,size)
@@ -213,7 +217,7 @@ end
 function painters.detailPane(panel,fill)
     plain(fill,"0E0A08",1)
     local card={vertical=ownTexture(panel,"BACKGROUND",1),top=ownTexture(panel,"BACKGROUND",2),bottom=ownTexture(panel,"BACKGROUND",2),stone=ownTexture(panel,"BACKGROUND",3)}
-    tileStone(card.stone); card.stone:SetVertexColor(.92,.70,.55)
+    brownStone(card.stone)
     card.vertical:SetAtlas("Legacy-Challenge-Cards-tiled-vertical-Disable")
     card.top:SetAtlas("Legacy-Challenge-Cards-tiled-top-Disable")
     card.bottom:SetAtlas("Legacy-Challenge-Cards-tiled-bottom-Disable")
@@ -574,4 +578,4 @@ function painters.window(w,parts)
 end
 
 -- What ForeverSkinControls needs from this file.
-Skin.kit={painters=painters,sizes=sizes,ownTexture=ownTexture,hide=hide,plain=plain,setAtlas=setAtlas,hideArt=hideArt}
+Skin.kit={brownStone=brownStone,painters=painters,sizes=sizes,ownTexture=ownTexture,hide=hide,plain=plain,setAtlas=setAtlas,hideArt=hideArt}
