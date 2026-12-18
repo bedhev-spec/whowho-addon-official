@@ -242,6 +242,7 @@ function P.Init()
     if automaticNameplates then step(function() P.manual.setAutomaticNameplates(true) end) end
     step(function() P.RelogCycle.start(relogRefresh) end)
     step(function() P.Launcher.Create() end)
+    step(function() P.GameOptions.install() end)
     -- Beside the achievement store: an unreadable table turns the group list off and is kept as it is.
     -- Without a readable address book or a name every row counts as a Friend's, so nothing is trimmed.
     step(function()

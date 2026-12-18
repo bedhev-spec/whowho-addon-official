@@ -5,6 +5,8 @@ globals:
     any: true
   C_Club:
     any: true
+  C_InputInterfaceStyle:
+    any: true
   C_LFGList:
     any: true
   C_CreatureInfo:
@@ -68,6 +70,10 @@ globals:
   RAID_CLASS_COLORS:
     any: true
   ReloadUI:
+    any: true
+  Settings:
+    any: true
+  SettingsPanel:
     any: true
   SlashCmdList:
     any: true

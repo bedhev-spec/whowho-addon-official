@@ -10,6 +10,15 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.2.3",sections={
+        {kind="new",
+            en={
+                "WhoWho now has a page in the game's Options > AddOns, with a button that opens its settings.",
+            },
+            fr={
+                "WhoWho a maintenant sa page dans les Options du jeu, onglet AddOns, avec un bouton qui ouvre ses paramètres.",
+            }},
+    }},
     {version="1.2.2",sections={
         {kind="new",
             en={
