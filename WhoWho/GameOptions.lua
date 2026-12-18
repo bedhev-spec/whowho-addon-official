@@ -1,9 +1,9 @@
--- WhoWho's page in the game's Options > AddOns: mascot, version and one button that opens our own window on Settings.
+-- WhoWho's page in the game's Options > AddOns: one centred column (mascot, name, tagline, version, button) that opens our own window on Settings.
+-- It looks like the game's own UI on purpose: game font objects and the game's button template, none of our palette or fonts.
 -- No settings live here. Nothing of Blizzard's is hooked or replaced; the page only registers itself with the public Settings API.
 local P=WhowhoPreview
 local G={}
 P.GameOptions=G
-local C=P.colors
 local installed=false
 local frame
 
@@ -40,26 +40,36 @@ end
 
 local function refresh()
     local isPad=gamepad()
-    frame.name:SetText("WhoWho")
+    frame.tagline:SetText(P.L("Friends, foes and run-ins"))
     frame.version:SetText(P.L("Version %s",P.version))
-    frame.note:SetText(isPad and P.L("Open WhoWho from its minimap button, then go to Settings.") or P.L("WhoWho's settings are in its own window."))
-    frame.button.label:SetText(P.L("Open WhoWho settings"))
-    P.FitButton(frame.button)
+    frame.note:SetText(P.L("Open WhoWho from its minimap button, then go to Settings."))
+    frame.button:SetText(P.L("Open settings"))
+    frame.button:SetWidth(math.max(220,math.ceil(frame.button:GetFontString():GetStringWidth())+40))
     frame.button:SetShown(not isPad)
+    frame.note:SetShown(isPad)
 end
 
+-- Each element hangs from the one above, centred; the column is about 440 px high around the canvas centre.
 local function build()
     local f=CreateFrame("Frame",nil,UIParent)
     f:Hide()
     local mascot=f:CreateTexture(nil,"ARTWORK")
-    mascot:SetSize(96,96); mascot:SetPoint("TOPLEFT",f,"TOPLEFT",24,-24); mascot:SetTexture(P.media.."MascotMain.tga")
-    f.name=P.Label(f,"","page"); f.name:SetPoint("TOPLEFT",mascot,"TOPRIGHT",16,-14); f.name:SetJustifyH("LEFT")
-    f.version=P.Label(f,"","body",C.muted); f.version:SetPoint("TOPLEFT",f.name,"BOTTOMLEFT",0,-6); f.version:SetJustifyH("LEFT")
-    -- Two anchors give the line its width, so it wraps inside whatever canvas Blizzard gives.
-    f.note=P.Label(f,"","body"); f.note:SetJustifyH("LEFT")
-    f.note:SetPoint("TOPLEFT",mascot,"BOTTOMLEFT",0,-20); f.note:SetPoint("TOPRIGHT",f,"TOPRIGHT",-24,-140)
-    f.button=P.Button(f,"",1,32,G.click); P.RoundButton(f.button,true)
-    f.button:SetPoint("TOPLEFT",f.note,"BOTTOMLEFT",0,-16)
+    mascot:SetSize(256,256); mascot:SetPoint("TOP",f,"CENTER",0,220); mascot:SetTexture(P.media.."MascotMain.tga")
+    f.mascot=mascot
+    local function line(font,above,gap)
+        local text=f:CreateFontString(nil,"OVERLAY",font)
+        text:SetPoint("TOP",above,"BOTTOM",0,-gap)
+        return text
+    end
+    f.name=line("GameFontNormalHuge",mascot,8); f.name:SetText("WhoWho")
+    f.tagline=line("GameFontHighlightMedium",f.name,6)
+    f.version=line("GameFontHighlightMedium",f.tagline,4); f.version:SetTextColor(.6,.6,.6)
+    f.button=CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
+    f.button:SetSize(220,40); f.button:SetPoint("TOP",f.version,"BOTTOM",0,-40)
+    f.button:SetScript("OnClick",G.click)
+    -- Gamepad: this sentence takes the button's place, wrapped to a fixed width.
+    f.note=line("GameFontHighlightMedium",f.version,40)
+    f.note:SetWidth(420); f.note:SetJustifyH("CENTER"); f.note:SetWordWrap(true)
     -- Texts are read on every show: the language and the input style can change between two shows.
     f:SetScript("OnShow",refresh)
     frame=f

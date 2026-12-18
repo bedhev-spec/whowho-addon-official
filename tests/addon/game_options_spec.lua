@@ -19,6 +19,19 @@ end
 local function rig(opts)
     opts=opts or {}
     local p,s,e=H.fresh(root,nil,{1280,800},{region=3,time=100})
+    -- The harness has no button template: the smallest fake gives the button the template's text region.
+    local create=e.CreateFrame
+    e.CreateFrame=function(kind,name,parent,template)
+        local f=create(kind,name,parent,template)
+        if template~=nil then
+            assert(template=="UIPanelButtonTemplate","unknown template "..tostring(template))
+            local fs=f:CreateFontString(nil,"OVERLAY","GameFontNormal")
+            f.GetFontString=function() return fs end
+            f.SetText=function(_,text) fs:SetText(text) end
+            f.GetText=function() return fs:GetText() end
+        end
+        return f
+    end
     local r={p=p,s=s,e=e,combat=false,registered={},added={},closes={},reports={}}
     e.GetLocale=function() return opts.locale or "enUS" end
     e.InCombatLockdown=function() return r.combat end
@@ -87,65 +100,65 @@ do
 end
 
 -- Texts: English and French, each show reads the language again.
+local TEXTS={
+    en={tagline="Friends, foes and run-ins",button="Open settings",note="Open WhoWho from its minimap button, then go to Settings."},
+    fr={tagline="Vos amis, vos ennemis, vos rencontres",button="Ouvrir les paramètres",note="Ouvrez WhoWho depuis son bouton sur la minicarte, puis allez dans Paramètres."},
+}
 local function texts(r,frame,language)
-    local P=r.p
-    local pad=r.style==2
-    local note=pad and ({en="Open WhoWho from its minimap button, then go to Settings.",fr="Ouvrez WhoWho depuis son bouton sur la minicarte, puis allez dans Paramètres."})[language]
-        or ({en="WhoWho's settings are in its own window.",fr="Les paramètres de WhoWho se trouvent dans sa propre fenêtre."})[language]
+    local want=TEXTS[language]
     check(frame.name:GetText()=="WhoWho","title ("..language..")")
-    check(frame.version:GetText()=="Version "..P.version,"version ("..language..")")
-    check(frame.note:GetText()==note,"note ("..language..")")
-    check(frame.button.label:GetText()==({en="Open WhoWho settings",fr="Ouvrir les paramètres de WhoWho"})[language],"button ("..language..")")
+    check(frame.tagline:GetText()==want.tagline,"tagline ("..language..")")
+    check(frame.version:GetText()=="Version "..r.p.version,"version ("..language..")")
+    check(frame.note:GetText()==want.note,"gamepad sentence ("..language..")")
+    check(frame.button:GetText()==want.button,"button ("..language..")")
+end
+-- Height of the column from the mascot's top to the bottom of its last element.
+local function column(frame,last)
+    local total=256
+    for _,item in ipairs({frame.name,frame.tagline,frame.version}) do
+        local gap=item==frame.name and 8 or item==frame.tagline and 6 or 4
+        total=total+gap+item:GetStringHeight()
+    end
+    return total+40+last
 end
 do
     local r=rig()
     local frame=page(r)
     display(r,frame)
     texts(r,frame,"en")
-    check(frame.button:IsShown(),"button shown")
-    local anchor=frame.button.points[1]
-    check(anchor[1]=="TOPLEFT" and anchor[2]==frame.note and anchor[3]=="BOTTOMLEFT" and anchor[5]<0,"the button sits under the note")
-    local mascot
-    for _,child in ipairs(frame.children) do if child.kind=="Texture" then mascot=child end end
-    check(mascot and mascot.texture==r.p.media.."MascotMain.tga" and mascot.width==96 and mascot.height==96,"the mascot texture and size")
-    check(frame.button.width>=frame.button.label:GetUnboundedStringWidth()+32,"button fits its text (en)")
+    check(frame.button:IsShown() and not frame.note:IsShown(),"button shown, gamepad sentence hidden")
+    -- One centred column: each element hangs from the one above, centred, with a gap.
+    local top=frame.mascot.points[1]
+    check(top[1]=="TOP" and top[2]==frame and top[3]=="CENTER" and top[4]==0 and top[5]>0,"the mascot is centred, above the middle")
+    local chain={{frame.name,frame.mascot},{frame.tagline,frame.name},{frame.version,frame.tagline},{frame.button,frame.version},{frame.note,frame.version}}
+    for _,pair in ipairs(chain) do
+        local point=pair[1].points[1]
+        check(#pair[1].points==1 and point[1]=="TOP" and point[2]==pair[2] and point[3]=="BOTTOM" and point[4]==0 and point[5]<0,"centred on and below the element above")
+    end
+    check(frame.mascot.texture==r.p.media.."MascotMain.tga" and frame.mascot.width==256 and frame.mascot.height==256,"the mascot texture at its native size")
+    check(frame.name.font=="GameFontNormalHuge" and frame.tagline.font=="GameFontHighlightMedium" and frame.version.font=="GameFontHighlightMedium" and frame.note.font=="GameFontHighlightMedium","game font objects")
+    local grey=frame.version.textColor
+    check(grey and grey[1]==.6 and grey[2]==.6 and grey[3]==.6,"the version is grey")
+    check(frame.button.template=="UIPanelButtonTemplate" and frame.button.height==40,"the game's button template, 40 high")
+    check(frame.button.width>=220 and frame.button.width>=frame.button:GetFontString():GetStringWidth()+40,"button wide enough for its text (en)")
+    check(column(frame,40)<=500,"the column fits a 500 px canvas")
     leave(frame)
     r.e.GetLocale=function() return "frFR" end
     r.p.InitLanguage()
     display(r,frame)
     texts(r,frame,"fr")
-    check(frame.button.width>=frame.button.label:GetUnboundedStringWidth()+32,"button fits its text (fr)")
-    -- The line wraps inside the canvas: anchored left and right, wrap on.
-    local left,right
-    for _,point in ipairs(frame.note.points) do
-        if point[1]=="TOPLEFT" then left=true elseif point[1]=="TOPRIGHT" then right=true end
-    end
-    check(left and right,"the line is anchored on both sides")
-    check(frame.note.SetWordWrapArgs==nil or frame.note.SetWordWrapArgs[1]~=false,"the line wraps")
+    check(frame.button.width>=220 and frame.button.width>=frame.button:GetFontString():GetStringWidth()+40,"button wide enough for its text (fr)")
+    -- A long text widens the button past its minimum, with 20 px on each side.
+    leave(frame)
+    frame.button:GetFontString().GetStringWidth=function() return 300 end
+    display(r,frame)
+    check(frame.button.width==340,"a long text widens the button")
+    -- The gamepad sentence is centred, wrapped to a fixed width.
+    check(frame.note.width==420 and frame.note.justifyH=="CENTER" and frame.note.SetWordWrapArgs and frame.note.SetWordWrapArgs[1]==true,"the sentence is centred and wrapped at 420")
+    check(column(frame,frame.note:GetStringHeight())<=500,"the column with the sentence fits a 500 px canvas")
     local r2=rig({locale="frFR"})
     display(r2,page(r2))
     texts(r2,page(r2),"fr")
-end
-
--- Every palette keeps the texts readable on Blizzard's dark panel.
-do
-    local r=rig()
-    local P=r.p
-    local function lum(c)
-        local function lin(v) return v<=.03928 and v/12.92 or ((v+.055)/1.055)^2.4 end
-        return .2126*lin(c[1])+.7152*lin(c[2])+.0722*lin(c[3])
-    end
-    local panel=lum({.1,.1,.1})
-    local frame=page(r)
-    for _,preset in ipairs(P.interfaceColors) do
-        P.ApplyInterfaceColor(preset.id)
-        display(r,frame)
-        for _,label in ipairs({frame.name,frame.version,frame.note}) do
-            check((lum(label.textColor)+.05)/(panel+.05)>=4.5,preset.id..": text contrast on a dark panel")
-        end
-        leave(frame)
-    end
-    P.ApplyInterfaceColor(P.defaultInterfaceColor)
 end
 
 -- Click: opens our window on Settings, then closes Blizzard's panel with commit.
@@ -268,12 +281,12 @@ do
     local frame=page(r)
     r.style=2
     display(r,frame)
-    check(not frame.button:IsShown(),"gamepad: no button")
+    check(not frame.button:IsShown() and frame.note:IsShown(),"gamepad: no button, the sentence instead")
     texts(r,frame,"en")
     leave(frame)
     r.style=1
     display(r,frame)
-    check(frame.button:IsShown(),"keyboard again: button back")
+    check(frame.button:IsShown() and not frame.note:IsShown(),"keyboard again: button back")
     texts(r,frame,"en")
     -- Unreadable style: the button stays.
     leave(frame)
