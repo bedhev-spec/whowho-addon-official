@@ -555,7 +555,7 @@ do
     eq(#list,1,"one piece of art on the menu")
     local art=list[1]
     check(art.atlas=="common-dropdown-bg" and sliceIs(art,12,12,12,12) and art.layer=="BACKGROUND" and art.sublevel==1,"the game's menu art, corners 12")
-    check(#art.points==2 and pointIs(art,1,"TOPLEFT",menu,"TOPLEFT",-8,7) and pointIs(art,2,"BOTTOMRIGHT",menu,"BOTTOMRIGHT",8,-7),"8 px past the sides, 7 past top and bottom")
+    check(#art.points==2 and pointIs(art,1,"TOPLEFT",menu,"TOPLEFT",-7,4) and pointIs(art,2,"BOTTOMRIGHT",menu,"BOTTOMRIGHT",7,-7),"7 px past the sides, 4 past the top, 7 below (measured in the game)")
     check(menu.skinSheet==true,"the menu is the one sheet")
     local plainTextures,edge,fill={}
     for _,child in ipairs(menu.children) do

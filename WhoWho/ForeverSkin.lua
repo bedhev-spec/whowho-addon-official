@@ -154,11 +154,11 @@ function painters.material(texture,frame,name)
     elseif name=="Rail" then plain(texture,"0E0A08",.8)
     elseif name=="Paper" then plain(texture,"1C140F",.92)
     elseif name=="Sheet" then
-        -- Only the filter menu has one; the game's menu art lies 8 px past its sides and 7 past its top and bottom.
+        -- Only the filter menu has one; the game's menu art: its frame lies 7 px past the sides and 4 past the top, 7 below (measured).
         hide(texture)
         frame.skinSheet=true
         local menu=ownTexture(frame,"BACKGROUND",1)
-        menu:SetPoint("TOPLEFT",frame,"TOPLEFT",-8,7); menu:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",8,-7)
+        menu:SetPoint("TOPLEFT",frame,"TOPLEFT",-7,4); menu:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",7,-7)
         setAtlas(menu,"common-dropdown-bg",{12,12,12,12})
     else return false end
 end
@@ -514,7 +514,11 @@ function painters.button(b)
         local state=not enabled and "disabled" or pressed and "pressed" or hovered and "hover" or "normal"
         plate(b,"plate","common-button-tertiary-"..state,{14,11,14,11})
     elseif b.viewSwitch then
-        if b.chosen then plate(b,"plate","Legacy-Challenge-Left-Sub-Tab-selected",{14,10,14,10}) end
+        if b.chosen then
+            -- The art has an empty edge of 3: the plate reaches 3 past the button and covers the divider beside it.
+            local chosen=plate(b,"plate","Legacy-Challenge-Left-Sub-Tab-selected",{14,10,14,10})
+            chosen:ClearAllPoints(); chosen:SetPoint("TOPLEFT",b,"TOPLEFT",-3,3); chosen:SetPoint("BOTTOMRIGHT",b,"BOTTOMRIGHT",3,-3)
+        end
         return
     elseif b.iconOnly then
         -- The star of a list row shows no box; its row is the only one that names it.
@@ -541,9 +545,10 @@ end
 function painters.viewSwitch(switch,base,ring)
     for _,b in pairs(switch.buttons) do b.viewSwitch=true end
     hide(base); hide(ring)
-    local track=ownTexture(switch,"BACKGROUND",1)
+    -- BORDER -1: over the page's header band (BORDER -2, same level), under the dividers (BORDER 0).
+    local track=ownTexture(switch,"BORDER",-1)
     -- The art has an empty border: its frame must land on the switch's edges, not on the text.
-    track:SetPoint("TOPLEFT",switch,"TOPLEFT",-8,7); track:SetPoint("BOTTOMRIGHT",switch,"BOTTOMRIGHT",8,-7)
+    track:SetPoint("TOPLEFT",switch,"TOPLEFT",-7,4); track:SetPoint("BOTTOMRIGHT",switch,"BOTTOMRIGHT",7,-7)
     setAtlas(track,"common-dropdown-bg",{12,12,12,12})
 end
 function painters.viewSwitchPaint(switch,view)

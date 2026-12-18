@@ -580,8 +580,8 @@ do
     for _,child in ipairs(sw.children) do if child.skinOwn and child.atlas=="common-dropdown-bg" then track=child end end
     check(track and track.sliceMargins and track.sliceMargins[1]==12 and track.sliceMargins[4]==12,"the track has margins 12")
     local one,two=track.points[1],track.points[2]
-    check(#track.points==2 and one[1]=="TOPLEFT" and one[2]==sw and one[3]=="TOPLEFT" and one[4]==-8 and one[5]==7
-        and two[1]=="BOTTOMRIGHT" and two[2]==sw and two[3]=="BOTTOMRIGHT" and two[4]==8 and two[5]==-7,"the track reaches 8 px past the sides and 7 past top and bottom")
+    check(#track.points==2 and one[1]=="TOPLEFT" and one[2]==sw and one[3]=="TOPLEFT" and one[4]==-7 and one[5]==4
+        and two[1]=="BOTTOMRIGHT" and two[2]==sw and two[3]=="BOTTOMRIGHT" and two[4]==7 and two[5]==-7,"the track reaches 7 px past the sides, 4 past the top and 7 below (skin_segments_spec has the rest)")
     check(track.sliceMargins[2]+track.sliceMargins[4]<=sw:GetHeight()+14,"and its margins fit its larger height")
     originalsHidden({background=nil})
     for _,child in ipairs(sw.children) do
