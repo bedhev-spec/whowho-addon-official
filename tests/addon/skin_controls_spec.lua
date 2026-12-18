@@ -538,13 +538,15 @@ eq(db.clear:IsShown(),false,"the clear dialog was closed again")
 
 -- 8. The filter menu: the game's menu art, its inset hidden, in both sections, the same size and place in both themes.
 do
-    -- The text of a choice starts at 24 under the skin, 6 in the WhoWho look: everything else of the menu is compared whole.
+    -- The text of a choice starts at 24 under the skin, 6 in the WhoWho look: everything else of the menu, the tabs' labels too, is compared whole.
     local function menuShape(Sx)
         local out={}
+        local choice={}
+        for _,options in pairs(Sx.filterChoices) do for _,button in pairs(options) do choice[button]=true end end
         for _,section in ipairs({"friend","blacklist"}) do
             Sx.SetSection(section)
             Sx.filterMenu:Show()
-            out[#out+1]=section.." "..shape(Sx.filterMenu,function(node) return node.kind=="FontString" and node.parent and node.parent.indicator~=nil and node.parent.parent==Sx.filterMenu end)
+            out[#out+1]=section.." "..shape(Sx.filterMenu,function(node) return node.kind=="FontString" and choice[node.parent]==true end)
             Sx.filterMenu:Hide()
         end
         return table.concat(out,"\n")
@@ -628,7 +630,7 @@ do
                     -- No plate, no glow, no box, no check mark.
                     for name,art in pairs(button.skinArt or {}) do check(not art:IsShown(),tag..": "..value.." shows no "..name) end
                     check(hidden(button.indicator),tag..": "..value.." check mark is invisible")
-                    check(hidden(button.background) or button.background==nil or button.background.color==nil or button.background.color[4]==0 or hidden(button.background),tag..": "..value.." no box")
+                    check(button.background~=nil and hidden(button.background),tag..": "..value.." no box")
                     for _,child in ipairs(button.children) do
                         if child.kind=="Texture" and child.skinOwn and child:IsShown() then check(child==pieces.ring or child==pieces.light or child==pieces.dot,tag..": "..value.." has only the radio's pieces") end
                     end
@@ -664,6 +666,16 @@ do
                 sx:fire(hovered,"OnLeave")
                 eq(hovered.skinFilter.light:IsShown(),false,tag..": leaving puts it out")
                 check8(section,key,tag.." left")
+                -- Closing the menu under the pointer: the client fires OnHide on the shown choices (the harness does not); no ring stays lit.
+                sx:fire(hovered,"OnEnter")
+                local shown={}
+                for _,value in ipairs(values) do if Sx.filterChoices[key][value]:IsShown() then shown[#shown+1]=Sx.filterChoices[key][value] end end
+                check(#shown==#values,tag..": all the choices were shown")
+                Sx.filterMenu:Hide()
+                for _,button in ipairs(shown) do sx:fire(button,"OnHide") end
+                open(section,key)
+                for _,value in ipairs(values) do eq(Sx.filterChoices[key][value].skinFilter.light:IsShown(),false,tag..": "..value.." no ring lit after the menu closed under the pointer") end
+                check8(section,key,tag.." reopened")
                 -- A click filters, closes the menu and the list is the WhoWho look's list.
                 local pick=values[#values]
                 if pick=="ALL" then pick=values[1] end

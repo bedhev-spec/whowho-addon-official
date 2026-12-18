@@ -219,6 +219,54 @@ for _,part in ipairs({"button","field","label","font","rosterRow","window"}) do
     check(#w.errors<=12,part..": reports stay bounded across the pages ("..#w.errors..")")
 end
 
+-- ---- The filter menu ----
+-- A choice whose painter fails shows one mark, on the chosen choice only: a selected plate, our check mark, or the dot.
+local function marks(button)
+    local list={}
+    local plate=(button.skinArt or {}).plate
+    if plate and plate:IsShown() and tostring(plate.atlas):find("selected",1,true) and not (plate.SetAlphaArgs and plate.SetAlphaArgs[1]==0) then list[#list+1]="plate" end
+    local check=button.indicator
+    if check and check:IsShown() and not (check.SetAlphaArgs and check.SetAlphaArgs[1]==0) then list[#list+1]="check" end
+    if button.skinFilter and button.skinFilter.dot:IsShown() then list[#list+1]="dot" end
+    return list
+end
+for _,how in ipairs({"boom","late","third"}) do
+    local tag="filterChoice "..how
+    local w=world()
+    w.fail("filterChoice",how)
+    w.p.Toggle()
+    local S=w.p.Shell
+    check(S.window and S.window:IsShown(),tag..": the window opens")
+    S.SetSection("friend")
+    S.facetLinks.roleFilter:Click()
+    check(S.filterMenu:IsShown(),tag..": the Role menu opens")
+    local function onlyOne(wanted,when)
+        local with=0
+        for value,button in pairs(S.filterChoices.roleFilter) do
+            local list=marks(button)
+            if value==wanted then
+                check(#list>=1,tag..": "..when..": "..value.." is marked")
+                -- The unskinned row shows its plate and its check mark; a painter that ran or stopped shows one mark.
+                if how~="boom" then check(#list==1,tag..": "..when..": "..value.." carries one mark ("..table.concat(list,"+")..")") end
+                with=with+1
+            else
+                check(#list==0,tag..": "..when..": "..value.." carries no mark ("..table.concat(list,"+")..")")
+            end
+        end
+        eq(with,1,tag..": "..when..": the chosen choice is among the choices")
+    end
+    onlyOne("ALL","opened")
+    local pick
+    for value in pairs(S.filterChoices.roleFilter) do if value~="ALL" and (not pick or value<pick) then pick=value end end
+    S.filterChoices.roleFilter[pick]:Click()
+    eq(S.roleFilter,pick,tag..": the click filters")
+    check(not S.filterMenu:IsShown(),tag..": and closes the menu")
+    S.facetLinks.roleFilter:Click()
+    check(S.filterMenu:IsShown(),tag..": the menu opens again")
+    onlyOne(pick,"after the click")
+    check(#w.errors>=1,tag..": the error was reported")
+end
+
 -- Two different parts failing: both are reported, neither silences the other.
 do
     local w=world()

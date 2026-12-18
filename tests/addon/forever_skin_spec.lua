@@ -275,6 +275,9 @@ for _,width in ipairs({1284,1054,724}) do
             end
             return holds[twin]
         end
+        local function isChoice(button)
+            for _,options in pairs(Sa.filterChoices) do for _,choice in pairs(options) do if choice==button then return true end end end
+        end
         local function allowed(node,field,twin)
             local function note(reason) used[reason]=true; return true end
             local achievements=Sa.achievements
@@ -321,7 +324,7 @@ for _,width in ipairs({1284,1054,724}) do
             if node.kind=="Texture" and field=="points" and tostring(node.texture):find("LedgerCase",1,true) and window(node) then return note("Case: tiled inside the frame") end
             if field=="points" and node.kind=="FontString" and node.parent and node.parent.underline and node.parent.label==node then return note("tab label: at the bottom of the tab") end
             -- A choice of the filter menu: the text stands after the radio, from 24 to 2 before the edge (skin_controls_spec measures it).
-            if field=="points" and node.kind=="FontString" and node.parent and node.parent.indicator and node.parent.parent==Sa.filterMenu then return note("filter choice: text after the radio") end
+            if field=="points" and node.kind=="FontString" and node.parent and isChoice(node.parent) then return note("filter choice: text after the radio") end
             -- Today's drawing hides the press edge with SetShown; the skin never draws it and leaves it at alpha 0.
             if field=="shown" and node.kind=="Texture" and node.parent and node.parent.pressEdge==node then return note("press edge: alpha 0 instead of hidden") end
             if field=="points" then
