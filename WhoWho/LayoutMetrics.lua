@@ -9,6 +9,8 @@ local D = {
     -- or a docked pane's top, and the room added under the name.
     headBand=0, headTop=0, headTopDocked=0, headGap=0,
     rowGap=0, -- space under each achievement row
+    -- Tops of the two lines of a roster row and of a group row with a "joined in" line, under the row's top.
+    rowNameTop=9, rowNoteTop=32, joinedNameTop=7, joinedLateTop=29,
 }
 WhowhoPreview.LayoutMetrics = D
 function D.headStart(docked) return docked and D.headTopDocked or D.headTop end

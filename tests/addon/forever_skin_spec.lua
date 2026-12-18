@@ -324,7 +324,10 @@ for _,width in ipairs({1284,1054,724}) do
             if field=="shown" and node.kind=="Texture" and node.parent and node.parent.pressEdge==node then return note("press edge: alpha 0 instead of hidden") end
             if field=="points" then
                 for _,row in ipairs(Sa.rows) do
-                    if row.background==node then return note("row background: ends 3 px above the bottom") end
+                    if row.background==node then return note("row background: reaches the row's bottom") end
+                    -- 9 and 32 under the top become 8 and 29: centred in the full plate (skin_cells_spec measures it).
+                    if row.name==node and movedBy(node.points,twin.points,1) then return note("roster row: name 1 px higher") end
+                    if (row.note==node or row.suffix==node) and movedBy(node.points,twin.points,3) then return note("roster row: second line 3 px higher") end
                 end
             end
             return false
@@ -410,7 +413,7 @@ for _,width in ipairs({1284,1054,724}) do
     end
 end
 for _,reason in ipairs({"window: 50 px shorter","pane tops and footer: 50 px higher","menu: 12 px lower","column labels: 20 px, centred","brand: hidden, the title bar says it","close button: 24 px in the corner",
-    "Case: tiled inside the frame","row background: ends 3 px above the bottom","press edge: alpha 0 instead of hidden","tab label: at the bottom of the tab","Colors row: hidden under the skin","rows below Colors: 34 px higher","scroll thumb: follows the shorter content","slider thumb: the game's 20x19 diamond",
+    "Case: tiled inside the frame","row background: reaches the row's bottom","roster row: name 1 px higher","roster row: second line 3 px higher","press edge: alpha 0 instead of hidden","tab label: at the bottom of the tab","Colors row: hidden under the skin","rows below Colors: 34 px higher","scroll thumb: follows the shorter content","slider thumb: the game's 20x19 diamond",
     "card pane: text under the band","card pane: views and boxes under the band","achievement row: text in the band and beside the bar",
     "achievements: 2 px under each card"}) do
     check(used[reason],"exception still needed: "..reason)
@@ -746,7 +749,7 @@ do
     local row=S.rows[1]
     check(hidden(row.rule) and hidden(row.leadingEdge),"a roster row hides its rule and leading edge")
     local last=row.background.points[#row.background.points]
-    check(last[1]=="BOTTOMRIGHT" and last[2]==0 and last[3]==3,"its background ends 3 px above the bottom")
+    check(last[1]=="BOTTOMRIGHT" and (last[2] or 0)==0 and (last[3] or 0)==0,"its background reaches the row's bottom")
 end
 -- The window's own pieces.
 do

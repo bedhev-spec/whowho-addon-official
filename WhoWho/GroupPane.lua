@@ -294,7 +294,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         slot:SetSize(width,slotHeight)
         local nameWidth=math.max(0,width-indent-edgePad-chipWidth-actionGap)
         slot.name:SetSize(nameWidth,22)
-        slot.late:ClearAllPoints(); slot.late:SetPoint("TOPLEFT",indent,-29); slot.late:SetSize(nameWidth,14)
+        slot.late:ClearAllPoints(); slot.late:SetPoint("TOPLEFT",indent,-LM.joinedLateTop); slot.late:SetSize(nameWidth,14)
         slot.chip:ClearAllPoints(); slot.chip:SetPoint("RIGHT",-edgePad,0)
         slot.nameWidth=nameWidth
         slot.chip:SetWidth(chipWidth)
@@ -321,7 +321,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         local joined=not pvp and text(member.joinedIn) or nil
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
-        slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -7 or -14)
+        slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -LM.joinedNameTop or -14)
         slot.chip:SetShown(saved~=nil or guildListed)
         slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or guildListed and L("Guild Blacklist") or "")
         -- A Guild chip leaves the buttons beside it: as wide as its text, or as the short "Guild" when the full caption would

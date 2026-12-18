@@ -88,6 +88,8 @@ function Skin.start()
     D.headBand,D.headTop,D.headTopDocked,D.headGap=46,4,10,14
     -- Two more units between the achievement cards.
     D.rowGap=2
+    -- Two-line cells: the lines stand centred in the full plate (roster rows 56 high; group rows with a "joined in" line 50).
+    D.rowNameTop,D.rowNoteTop,D.joinedNameTop,D.joinedLateTop=8,29,5,27
     P.skin=painters
     started=true
     return true
@@ -191,7 +193,7 @@ function painters.rowChrome(row)
 end
 function painters.rosterRow(row)
     row.background:ClearAllPoints()
-    row.background:SetPoint("TOPLEFT"); row.background:SetPoint("BOTTOMRIGHT",0,3)
+    row.background:SetPoint("TOPLEFT"); row.background:SetPoint("BOTTOMRIGHT")
 end
 
 -- The client's font is lower than ours: centred in the sort button's row, not hung from its top.

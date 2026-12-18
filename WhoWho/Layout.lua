@@ -153,8 +153,8 @@ function S.ArrangeRoster(countWidth)
     for _,row in ipairs(S.rows) do
         row:SetSize(rowWidth,rowPitch)
         row.name:SetWidth(nameWidth); row.note:SetWidth(nameWidth); row.subWidth=nameWidth
-        at(row.name,nameX,9)
-        at(row.note,nameX,32)
+        at(row.name,nameX,D.rowNameTop)
+        at(row.note,nameX,D.rowNoteTop)
         local columns=not blacklist and not compact
         row.role:SetShown(columns); row.status:SetShown(not blacklist)
         -- Role text leaves 20 px on its left for the role icon.
