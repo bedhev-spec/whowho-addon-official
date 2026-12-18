@@ -396,6 +396,9 @@ function painters.button(b)
         if b.chosen then plate(b,"plate","Legacy-Challenge-Left-Sub-Tab-selected",{14,10,14,10}) end
         return
     elseif b.iconOnly then
+        -- The star of a list row shows no box; its row is the only one that names it.
+        local row=b:GetParent()
+        if row and row.favoriteButton==b then return end
         local wash=art(b,"wash","BACKGROUND",1)
         wash:SetAllPoints(b); wash:SetColorTexture(1,.82,0,hovered and .12 or 0); wash:Show()
         return

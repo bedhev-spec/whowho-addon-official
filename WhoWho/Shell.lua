@@ -680,7 +680,7 @@ function S.Create()
     S.columnCopy=P.Label(list,L("Copy"),"column",C.muted); S.columnCopy:SetPoint("TOP",list,"TOPRIGHT",-87,-123)
     S.columnInvite=P.Label(list,L("Invite"),"column",C.muted); S.columnInvite:SetPoint("TOP",list,"TOPRIGHT",-43,-123)
     S.columnCopy:Hide(); S.columnInvite:Hide()
-    P.Dress("rosterColumns",{S.columnRole,S.columnPresence,S.columnCopy,S.columnInvite})
+    P.Dress("rosterColumns",{S.columnRole,S.columnPresence})
     S.rosterRule=P.Rule(list,24,149,24)
     do
         S.favoriteBand=P.SectionBand(list); S.otherFriendsBand=P.SectionBand(list)

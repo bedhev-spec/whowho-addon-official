@@ -54,7 +54,6 @@ end
 -- The window's numbers in the WhoWho look: 720 high, header 72, menu 32, footer and refresh status at -689.
 local function topLeft(frame)
     local at=frame.points[#frame.points]
-    if at[1]=="TOPLEFT" then return at[#at-1],-at[#at] end
     return at[#at-1],-at[#at]
 end
 local function whoLook(p,S,tag)
@@ -265,7 +264,7 @@ for _,width in ipairs({1284,1054,724}) do
             if node==Sa.window and field=="height" and node.height-twin.height==50 then return note("window: 50 px shorter") end
             if node.parent==Sa.window and field=="points" and movedBy(node.points,twin.points,50) then return note("pane tops and footer: 50 px higher") end
             if node.parent==Sa.navFrame and field=="points" and movedBy(node.points,twin.points,-12) then return note("menu: 12 px lower") end
-            if field=="height" and twin.height==20 and node.height==0 and (node==Sa.columnRole or node==Sa.columnPresence or node==Sa.columnCopy or node==Sa.columnInvite) then return note("column labels: 20 px, centred") end
+            if field=="height" and twin.height==20 and node.height==0 and (node==Sa.columnRole or node==Sa.columnPresence) then return note("column labels: 20 px, centred") end
             if node.kind=="FontString" and window(node) and node.text=="WhoWho" and field=="shown" then return note("brand: hidden, the title bar says it") end
             if node==Sa.closeButton and (field=="width" or field=="height" or field=="points") then return note("close button: 24 px in the corner") end
             if node.kind=="Texture" and field=="points" and tostring(node.texture):find("LedgerCase",1,true) and window(node) then return note("Case: tiled inside the frame") end

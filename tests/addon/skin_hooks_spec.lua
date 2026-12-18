@@ -93,7 +93,7 @@ local shape={
     rosterRow={with(isFrame,"background","rule")}, rosterRowPaint={with(isFrame,"leadingEdge")},
     viewSwitch={with(isFrame,"buttons"),isTex,isTex}, viewSwitchPaint={with(isFrame,"buttons"),function(x) return isStr(x) or isNum(x) end},
     nav={with(isFrame,"icon","label"),isBool}, tabRule={isTex,isNum},
-    rosterColumns={function(x) return type(x)=="table" and #x==4 and isFont(x[1]) and isFont(x[2]) and isFont(x[3]) and isFont(x[4]) end},
+    rosterColumns={function(x) return type(x)=="table" and #x==2 and isFont(x[1]) and isFont(x[2]) end},
     detailPane={isFrame,isTex}, detailHead={isFrame,isNum,isNum,isNum,isBool,opt(isFrame)},
     window={isFrame,with(function(x) return type(x)=="table" end,"case","rim","badge","brand","headerRule","footerBand","footerRule","closeButton")},
 }
@@ -109,9 +109,9 @@ local facts={
         return edge.allPoints==control and edge.sublevel==nil and surface.sublevel==1 and surface.parent==control
     end,
     pageHeader=function(band,rule,parent) return band.sublevel==-2 and band.height>1 and rule.height==1 and rule.sublevel==nil and band.parent==parent end,
-    -- The four column labels of the Friends list, in the order Role, Status, Copy, Invite, on one frame.
+    -- The two column labels of the Friends list that are shown, in the order Role, Status, on one frame.
     rosterColumns=function(labels)
-        local want={"Role","Status","Copy","Invite"}
+        local want={"Role","Status"}
         for i,text in ipairs(want) do
             if labels[i].text~=cur.L(text) or labels[i].parent~=labels[1].parent or labels[i].layer~="OVERLAY" then return false end
         end

@@ -1,4 +1,4 @@
--- Detail cards in the WoW Forever look: the card, the band behind a name or prompt, the text under it, scrolling. Simulated.
+-- Detail cards in the WoW Forever look: the card, the band behind a name or prompt, the text under it, scrolling, the star. Simulated.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local K=dofile(root.."/tests/addon/skin_support.lua")(root,H)
@@ -366,6 +366,30 @@ do
     S.SetSection("settings")
     for _,tab in ipairs({"alerts","friends","encounters","general"}) do S.settingsTabs[tab]:Click(); verify(S.settings.side,"settings "..tab) end
     check(seen>20,"the contrast check read many labels ("..seen..")")
+end
+
+-- 7. The star shows no box in any state, also after a repaint; its neighbours keep theirs.
+do
+    local p,_,e,S=boot(1284,"enUS")
+    S.SetSection("friend")
+    local row=S.rows[1]
+    local function boxes(button)
+        local shown=0
+        for _,child in ipairs(button.children) do
+            if child.kind=="Texture" and child.skinOwn and child.shown and child.color and child.color[4]>0 then shown=shown+1 end
+        end
+        return shown
+    end
+    local star,copy=row.favoriteButton,row.copyButton
+    for _,state in ipairs({{false,false},{true,false},{true,true}}) do
+        for _,button in ipairs({star,copy}) do button.hovered,button.pressed=state[1],state[2]; p.UpdateButton(button) end
+        eq(boxes(star),0,"the star has no box (hovered "..tostring(state[1])..", pressed "..tostring(state[2])..")")
+        check(state[1]==false or boxes(copy)>0,"its neighbour keeps the box (hovered "..tostring(state[1])..")")
+    end
+    star.hovered=true; S.Refresh(); p.UpdateButton(star)
+    eq(boxes(star),0,"the star has no box after the list repaints")
+    check(row.favoriteGlyph~=nil and row.favoriteGlyph:IsShown(),"and its glyph shows")
+    check(star.scripts.OnEnter~=nil,"and its tooltip")
 end
 
 print(("RESULT skin cards %d passed"):format(count))
