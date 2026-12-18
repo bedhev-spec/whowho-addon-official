@@ -450,7 +450,7 @@ do
 end
 
 -- 7. Dialogs.
-local function shape(frame)
+local function shape(frame,skip)
     local out={}
     local function point(at)
         local relative=at[2]
@@ -459,7 +459,7 @@ local function shape(frame)
     end
     local function walk(node,depth)
         for _,child in ipairs(node.children) do
-            if not child.skinOwn then
+            if not child.skinOwn and not (skip and skip(child)) then
                 local points={}
                 for i,at in ipairs(child.points) do points[i]=point(at) end
                 out[#out+1]=table.concat({depth,child.kind,string.format("%.6g",child.width),string.format("%.6g",child.height),tostring(child.text),tostring(child.shown),table.concat(points,";")},"|")
@@ -538,22 +538,42 @@ eq(db.clear:IsShown(),false,"the clear dialog was closed again")
 
 -- 8. The filter menu: the game's menu art, its inset hidden, in both sections, the same size and place in both themes.
 do
+    -- The text of a choice starts at 24 under the skin, 6 in the WhoWho look: everything else of the menu is compared whole.
     local function menuShape(Sx)
         local out={}
         for _,section in ipairs({"friend","blacklist"}) do
             Sx.SetSection(section)
             Sx.filterMenu:Show()
-            out[#out+1]=section.." "..shape(Sx.filterMenu)
+            out[#out+1]=section.." "..shape(Sx.filterMenu,function(node) return node.kind=="FontString" and node.parent and node.parent.indicator~=nil and node.parent.parent==Sx.filterMenu end)
             Sx.filterMenu:Hide()
         end
         return table.concat(out,"\n")
     end
-    eq(menuShape(S),menuShape(Sa),"the filter menu has the same size, anchors and choices in both themes")
+    eq(menuShape(S),menuShape(Sa),"the filter menu has the same size, anchors and choices in both themes (the choices' texts keep their places inside their buttons)")
     S.SetSection("friend"); S.filterMenu:Show()
     local menu=S.filterMenu
     local list=ours(menu)
-    eq(#list,1,"one piece of art on the menu")
-    local art=list[1]
+    -- Two pieces of ours: the opaque ground and the game's art.
+    eq(#list,2,"the ground and the art on the menu")
+    local ground,art
+    for _,piece in ipairs(list) do if piece.atlas=="common-dropdown-bg" then art=piece else ground=piece end end
+    check(art and ground,"the menu has its art and a ground")
+    check(ground.layer=="BACKGROUND" and (ground.sublevel or 0)==0 and above(art,ground),"the ground lies under the art")
+    check(colorIs(ground.color,"100B08") and ground.color[4]==1 and ground.SetAlphaArgs==nil and ground.dressed and ground:IsShown(),"the ground is plain 100B08, fully opaque")
+    check(#ground.points==2 and pointIs(ground,1,"TOPLEFT",menu,"TOPLEFT",2,-2) and pointIs(ground,2,"BOTTOMRIGHT",menu,"BOTTOMRIGHT",-2,2),"the ground is 2 px inside the menu on all sides")
+    -- Inside the menu, so inside the art's cut corners (the art lies 7 and 4 past the menu).
+    check(ground.points[1][4]>=0 and ground.points[2][4]<=0,"the ground is not larger than the menu")
+    -- It covers the column headings: the title and the three tabs lie inside it.
+    local width=menu:GetWidth()
+    local function inside(widget,tag)
+        local at=widget.points[1]
+        local x,y=at[2],at[3]
+        if type(x)~="number" then x,y=at[4],at[5] end
+        check(at[1]=="TOPLEFT" and x>=2 and -y>=2,tag.." starts inside the ground")
+        check(x+widget:GetWidth()<=width-2,tag.." ends inside the ground")
+    end
+    inside(S.blacklistFilterTitle,"the column title")
+    for key,tab in pairs(S.filters) do inside(tab,"the "..key.." heading") end
     check(art.atlas=="common-dropdown-bg" and sliceIs(art,12,12,12,12) and art.layer=="BACKGROUND" and art.sublevel==1,"the game's menu art, corners 12")
     check(#art.points==2 and pointIs(art,1,"TOPLEFT",menu,"TOPLEFT",-7,4) and pointIs(art,2,"BOTTOMRIGHT",menu,"BOTTOMRIGHT",7,-7),"7 px past the sides, 4 past the top, 7 below (measured in the game)")
     check(menu.skinSheet==true,"the menu is the one sheet")
@@ -577,8 +597,105 @@ do
     local oneEdge,oneFill=p.NoteInset(frame)
     check(not oneEdge.dressed and not oneFill.dressed and alpha(oneEdge)==nil and alpha(oneFill)==nil and #ours(frame)==0,"another note inset keeps its look")
     p.PopupMaterial(frame)
-    check(frame.skinSheet==true and #ours(frame)==1,"a popup sheet is dressed wherever it is")
+    check(frame.skinSheet==true and #ours(frame)==2,"a popup sheet is dressed wherever it is: its ground and its art")
     S.filterMenu:Hide()
+end
+
+-- 8b. The choices of the filter menu: a radio each, one dot on the chosen one, no plate, no glow, no check mark.
+do
+    local facets={{"friend","roleFilter"},{"friend","classFilter"},{"friend","statusFilter"},{"blacklist","classFilter"}}
+    local function visibleCount(list) local n=0 for _,t in ipairs(list) do if t:IsShown() then n=n+1 end end return n end
+    for _,width in ipairs({1284,724,480}) do
+        for _,language in ipairs({"enUS","frFR"}) do
+            local tag0=width.." "..language
+            local w,sx,env,Sx=K.boot(width,{theme="forever"},nil,language)
+            local _,_,_,Sp=K.boot(width,nil,nil,language)
+            local function check8(section,key,tag,lit)
+                local menu=Sx.filterMenu
+                local plain=Sp.filterMenu
+                local shownCount,wanted=0,Sx[key] or "ALL"
+                for value,button in pairs(Sx.filterChoices[key]) do
+                    local twin=Sp.filterChoices[key][value]
+                    check(button:IsShown(),tag..": "..value.." is shown")
+                    -- Widths and places are the WhoWho look's.
+                    eq(button:GetWidth(),twin:GetWidth(),tag..": "..value.." width")
+                    check(#button.points==#twin.points and button.points[1][2]==twin.points[1][2] and button.points[1][3]==twin.points[1][3],tag..": "..value.." place")
+                    local pieces=button.skinFilter
+                    check(pieces~=nil,tag..": "..value.." is a radio choice")
+                    if pieces.dot:IsShown() then shownCount=shownCount+1; eq(value,wanted,tag..": the dot is on the chosen choice") end
+                    eq(pieces.dot:IsShown(),value==wanted,tag..": "..value.." dot")
+                    eq(pieces.light:IsShown(),button==lit,tag..": "..value.." ring lit only while hovered")
+                    -- No plate, no glow, no box, no check mark.
+                    for name,art in pairs(button.skinArt or {}) do check(not art:IsShown(),tag..": "..value.." shows no "..name) end
+                    check(hidden(button.indicator),tag..": "..value.." check mark is invisible")
+                    check(hidden(button.background) or button.background==nil or button.background.color==nil or button.background.color[4]==0 or hidden(button.background),tag..": "..value.." no box")
+                    for _,child in ipairs(button.children) do
+                        if child.kind=="Texture" and child.skinOwn and child:IsShown() then check(child==pieces.ring or child==pieces.light or child==pieces.dot,tag..": "..value.." has only the radio's pieces") end
+                    end
+                    -- Text: left-aligned from 24, ends 2 before the edge, whole, clear of the ring (3 to 19).
+                    local label=button.label
+                    check(label.justifyH=="LEFT" and #label.points==2 and label.points[1][1]=="LEFT" and label.points[1][4]==24 and label.points[2][1]=="RIGHT" and label.points[2][4]==-2,tag..": "..value.." text from 24 to 2 before the edge")
+                    check(24+math.ceil(label:GetUnboundedStringWidth())+2<=button:GetWidth(),tag..": "..value.." text is not cut ("..label:GetText()..")")
+                    check(#pieces.ring.points==1 and pieces.ring.points[1][1]=="LEFT" and pieces.ring.points[1][4]==3 and pieces.ring:GetWidth()==16 and pieces.ring:GetHeight()==16 and 3+16<=24,tag..": "..value.." ring: 16 at 3, centred in height")
+                    check(pieces.ring.atlas=="common-radiobutton-circle" and pieces.dot.atlas=="common-radiobutton-dot" and above(pieces.light,pieces.ring) and above(pieces.dot,pieces.light),tag..": "..value.." the radio's art and order")
+                end
+                eq(shownCount,1,tag..": exactly one dot")
+            end
+            local function open(section,key)
+                Sx.SetSection(section)
+                Sx.facetLinks[key]:Click(); Sp.SetSection(section); Sp.facetLinks[key]:Click()
+                check(Sx.filterMenu:IsShown() and Sp.filterMenu:IsShown(),tag0..": the menu opens in both looks")
+            end
+            for _,pair in ipairs(facets) do
+                local section,key=pair[1],pair[2]
+                local tag=tag0.." "..section.." "..key
+                Sx.SetSection(section); Sx.roleFilter,Sx.classFilter,Sx.statusFilter=nil,nil,nil; Sx.Refresh()
+                Sp.SetSection(section); Sp.roleFilter,Sp.classFilter,Sp.statusFilter=nil,nil,nil; Sp.Refresh()
+                open(section,key); check8(section,key,tag.." opened")
+                -- Hover lights the ring and nothing else; leaving puts it out.
+                local values={}
+                for value in pairs(Sx.filterChoices[key]) do values[#values+1]=value end
+                table.sort(values)
+                local hovered=Sx.filterChoices[key][values[1]]
+                sx:fire(hovered,"OnEnter")
+                eq(hovered.skinFilter.light:IsShown(),true,tag..": hover lights the ring")
+                for _,value in ipairs(values) do if Sx.filterChoices[key][value]~=hovered then eq(Sx.filterChoices[key][value].skinFilter.light:IsShown(),false,tag..": only the hovered ring is lit") end end
+                check8(section,key,tag.." hovered",hovered)
+                sx:fire(hovered,"OnLeave")
+                eq(hovered.skinFilter.light:IsShown(),false,tag..": leaving puts it out")
+                check8(section,key,tag.." left")
+                -- A click filters, closes the menu and the list is the WhoWho look's list.
+                local pick=values[#values]
+                if pick=="ALL" then pick=values[1] end
+                Sx.filterChoices[key][pick]:Click(); Sp.filterChoices[key][pick]:Click()
+                eq(Sx[key],pick,tag..": the click sets the filter"); check(not Sx.filterMenu:IsShown(),tag..": and closes the menu")
+                eq(#Sx.filtered,#Sp.filtered,tag..": the list filters as in the WhoWho look")
+                open(section,key); check8(section,key,tag.." after a click")
+                -- Another page, then another facet and back.
+                Sx.offset=1; Sx.Refresh(); check8(section,key,tag.." on another page")
+                if section=="friend" then
+                    for _,other in ipairs({"roleFilter","classFilter","statusFilter"}) do
+                        if other~=key then open(section,other); check8(section,other,tag.." facet "..other); open(section,key); check8(section,key,tag.." back") end
+                    end
+                end
+                -- Clear filter.
+                Sx.facetLinks[key].clear:Click()
+                eq(Sx[key],nil,tag..": clear removes the filter")
+                open(section,key); check8(section,key,tag.." after Clear filter")
+                Sx.filterMenu:Hide()
+            end
+            -- Only the choices change: not the links, the headings, the title, or other row buttons.
+            local marked,total=0,0
+            for _,node in ipairs(sx.nodes) do
+                if node.kind=="Button" and node.skinFilter then marked=marked+1; check(node.parent==Sx.filterMenu and node.indicator~=nil,tag0..": a marked button is a choice of the menu") end
+            end
+            for key,options in pairs(Sx.filterChoices) do for _ in pairs(options) do total=total+1 end end
+            eq(marked,total,tag0..": every choice is marked, and nothing else")
+            for _,link in pairs(Sx.facetLinks) do check(link.skinFilter==nil,tag0..": a facet link is not a choice") end
+            for _,tab in pairs(Sx.filters) do check(tab.skinFilter==nil,tag0..": a facet heading is not a choice") end
+            check(Sx.rows[1].skinFilter==nil and Sx.sortButton.skinFilter==nil and Sx.filterToggle.skinFilter==nil,tag0..": other buttons are not choices")
+        end
+    end
 end
 
 -- 9. A palette change moves none of the hidden textures, and puts no tint on the diamond.

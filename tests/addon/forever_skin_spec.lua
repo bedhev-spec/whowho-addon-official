@@ -320,6 +320,8 @@ for _,width in ipairs({1284,1054,724}) do
             if node==Sa.closeButton and (field=="width" or field=="height" or field=="points") then return note("close button: 24 px in the corner") end
             if node.kind=="Texture" and field=="points" and tostring(node.texture):find("LedgerCase",1,true) and window(node) then return note("Case: tiled inside the frame") end
             if field=="points" and node.kind=="FontString" and node.parent and node.parent.underline and node.parent.label==node then return note("tab label: at the bottom of the tab") end
+            -- A choice of the filter menu: the text stands after the radio, from 24 to 2 before the edge (skin_controls_spec measures it).
+            if field=="points" and node.kind=="FontString" and node.parent and node.parent.indicator and node.parent.parent==Sa.filterMenu then return note("filter choice: text after the radio") end
             -- Today's drawing hides the press edge with SetShown; the skin never draws it and leaves it at alpha 0.
             if field=="shown" and node.kind=="Texture" and node.parent and node.parent.pressEdge==node then return note("press edge: alpha 0 instead of hidden") end
             if field=="points" then
@@ -413,7 +415,7 @@ for _,width in ipairs({1284,1054,724}) do
     end
 end
 for _,reason in ipairs({"window: 50 px shorter","pane tops and footer: 50 px higher","menu: 12 px lower","column labels: 20 px, centred","brand: hidden, the title bar says it","close button: 24 px in the corner",
-    "Case: tiled inside the frame","row background: reaches the row's bottom","roster row: name 1 px higher","roster row: second line 3 px higher","press edge: alpha 0 instead of hidden","tab label: at the bottom of the tab","Colors row: hidden under the skin","rows below Colors: 34 px higher","scroll thumb: follows the shorter content","slider thumb: the game's 20x19 diamond",
+    "Case: tiled inside the frame","row background: reaches the row's bottom","roster row: name 1 px higher","roster row: second line 3 px higher","press edge: alpha 0 instead of hidden","tab label: at the bottom of the tab","filter choice: text after the radio","Colors row: hidden under the skin","rows below Colors: 34 px higher","scroll thumb: follows the shorter content","slider thumb: the game's 20x19 diamond",
     "card pane: text under the band","card pane: views and boxes under the band","achievement row: text in the band and beside the bar",
     "achievements: 2 px under each card"}) do
     check(used[reason],"exception still needed: "..reason)

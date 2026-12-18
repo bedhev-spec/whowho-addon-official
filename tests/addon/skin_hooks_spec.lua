@@ -11,7 +11,7 @@ end
 local parts={"material","paint","paneEdge","rowChrome","font","label","button","choice","choicePaint","chip",
     "field","pageHeader","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
     "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window","tabRule","rosterColumns","detailPane","detailHead","achievementPaint","achievementRow","bandHover",
-    "alertBanner","alertSize","alertName","bannerOpacity","toast","toastArrange","toastMedals","rimLight"}
+    "filterChoice","alertBanner","alertSize","alertName","bannerOpacity","toast","toastArrange","toastMedals","rimLight"}
 
 local cur -- the booted namespace, for hooks that need today's state
 local function boot(vw,skin,prepare)
@@ -94,6 +94,7 @@ local shape={
     slider={function(x) return x.kind=="Slider" end,isTex,isBool}, settingRow={isFrame,isTex,isTex},
     rosterRow={with(isFrame,"background","rule")}, rosterRowPaint={with(isFrame,"leadingEdge")},
     viewSwitch={with(isFrame,"buttons"),isTex,isTex}, viewSwitchPaint={with(isFrame,"buttons"),function(x) return isStr(x) or isNum(x) end},
+    filterChoice={with(isFrame,"label","indicator")},
     nav={with(isFrame,"icon","label"),isBool}, tabRule={isTex,isNum},
     rosterColumns={function(x) return type(x)=="table" and #x==2 and isFont(x[1]) and isFont(x[2]) end},
     detailPane={isFrame,isTex}, detailHead={isFrame,isNum,isNum,isNum,isBool,opt(isFrame)},
@@ -108,6 +109,7 @@ local shape={
 -- Facts that tell the arguments apart, not only their kind: layer, sublevel, texture name, size, parent, real state.
 local function has(tex,name) return type(tex.texture)=="string" and tex.texture:find(name,1,true)~=nil end
 local rowKinds,headOwners,bandLit={},{},false
+local filterChoices=0
 local toastFacts={summary=false,single=false,medals={}}
 local facts={
     chip=function(frame,edge,inner) return edge.layer=="BACKGROUND" and edge.allPoints==frame and inner.layer=="BORDER" and inner.parent==frame end,
@@ -146,6 +148,11 @@ local facts={
     -- A one pixel rule on a pane, with the overhang that lines it up with its tabs: 6 where the pane insets it, else 0.
     tabRule=function(rule,overhang) return rule.height==1 and rule.layer=="BORDER" and (overhang==0 or overhang==6) and rule.parent~=nil and rule.parent.kind=="Frame" end,
     nav=function(button,compact) return compact==(button:GetParent():GetWidth()==cur.LayoutMetrics.compactNavWidth) end,
+    -- A row button of the filter menu with its own check mark: not a facet heading (an action button), not the menu's other buttons.
+    filterChoice=function(button)
+        filterChoices=filterChoices+1
+        return button.iconOnly==false and button.indicator.parent==button and button.parent==cur.Shell.filterMenu and button.parent.kind=="Frame"
+    end,
     choice=function(button,radio) return radio==has(button.box.edge,"RoundEdge") end,
     slider=function(control,_,enabled) return enabled==control:IsEnabled() end,
     field=function(box,focused) return focused==box:HasFocus() end,
@@ -235,6 +242,9 @@ end
 check(bandLit,"the pointer lights a folding band")
 check(toastFacts.summary and toastFacts.single and (toastFacts.medals[2] or toastFacts.medals[3]),"the toast hooks fire for one and several")
 check(rowKinds.CheckButton and rowKinds.Frame,"settingRow fires for both toggleRow and choiceRow")
+-- One call per choice of the filter menu (5 Role, 11 Class, 1 + the Presence captions), not for headings or links, in each boot.
+eq(asked.filterChoice,3*(5+11+1+#cur.RosterModel.presenceChoices),"filterChoice fires once for each choice of the menu")
+eq(filterChoices,asked.filterChoice,"and each of them passed the facts")
 -- Friends, Encounters, both group views and the Settings side pane: one card each, in each of the three boots.
 eq(asked.detailPane,15,"detailPane fires once for each card pane")
 local expected={}

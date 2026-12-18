@@ -109,6 +109,24 @@ function painters.choicePaint(button)
     if button.skinRowGlow then button.skinRowGlow:SetShown(lit) end
 end
 
+-- A choice of the filter menu: no plate and no box, the game's radio ring before the text, its dot on the chosen one, the ring
+-- lit on hover. Our check mark stays invisible: alpha 0, since the menu's refresh calls SetShown on it after every paint.
+function painters.filterChoice(button)
+    K.hideArt(button)
+    hide(button.indicator)
+    local pieces={ring=ownTexture(button,"ARTWORK",1),light=ownTexture(button,"ARTWORK",2),dot=ownTexture(button,"ARTWORK",3)}
+    for _,piece in pairs(pieces) do piece:SetSize(16,16); piece:SetPoint("LEFT",button,"LEFT",3,0) end
+    pieces.ring:SetAtlas(radioArt.box)
+    pieces.light:SetAtlas(radioArt.box); pieces.light:SetBlendMode("ADD"); pieces.light:SetAlpha(.35)
+    pieces.dot:SetAtlas(radioArt.mark)
+    button.skinFilter=pieces
+    -- The text starts at 24 and ends 2 before the edge; the menu's widths (text + 34) leave 10 after it.
+    button.label:ClearAllPoints()
+    button.label:SetPoint("LEFT",button,"LEFT",24,0); button.label:SetPoint("RIGHT",button,"RIGHT",-2,0)
+    button.label:SetJustifyH("LEFT")
+    P.UpdateButton(button)
+end
+
 -- A setting row is a list row's plate; the glow is shown by choicePaint.
 function painters.settingRow(control,edge,surface)
     hide(edge); hide(surface)

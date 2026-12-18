@@ -161,6 +161,10 @@ function painters.material(texture,frame,name)
         -- Only the filter menu has one; the game's menu art: its frame lies 7 px past the sides and 4 past the top, 7 below (measured).
         hide(texture)
         frame.skinSheet=true
+        -- The art is a little transparent: an opaque ground 2 px inside keeps what lies behind the menu from showing.
+        local ground=ownTexture(frame,"BACKGROUND",0)
+        plain(ground,"100B08",1)
+        ground:SetPoint("TOPLEFT",frame,"TOPLEFT",2,-2); ground:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-2,2)
         local menu=ownTexture(frame,"BACKGROUND",1)
         menu:SetPoint("TOPLEFT",frame,"TOPLEFT",-7,4); menu:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",7,-7)
         setAtlas(menu,"common-dropdown-bg",{12,12,12,12})
@@ -502,6 +506,11 @@ function painters.button(b)
     hideArt(b)
     for _,key in ipairs(originals) do hide(b[key]) end
     hideAll(b.flatEdge); hideAll(b.edges)
+    -- A choice of the filter menu: the ring lights on hover, the dot shows on the chosen one.
+    if b.skinFilter then
+        b.skinFilter.light:SetShown(hovered==true); b.skinFilter.dot:SetShown(b.selected==true)
+        return
+    end
     -- A check or radio row (ForeverSkinControls) shows no plate and no glow behind its text.
     if b.skinChoice then return end
     if b.underline then tab(b,hovered); return end
