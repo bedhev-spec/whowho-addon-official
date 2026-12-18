@@ -11,12 +11,13 @@ end
 local parts={"material","paint","paneEdge","rowChrome","font","label","button","choice","choicePaint","chip",
     "field","pageHeader","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
     "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window","tabRule","rosterColumns","detailPane","detailHead","achievementPaint","achievementRow","bandHover",
-    "alertBanner","alertSize","alertName","bannerOpacity"}
+    "alertBanner","alertSize","alertName","bannerOpacity","toast","toastArrange","toastMedals","rimLight"}
 
 local cur -- the booted namespace, for hooks that need today's state
-local function boot(vw,skin)
+local function boot(vw,skin,prepare)
     local p,s,e=H.fresh(root,nil,{vw,800},{region=3,time=100})
     cur=p; p.skin=skin
+    if prepare then prepare(e,s) end
     s:event("ADDON_LOADED","WhoWho")
     assert(p.manual.save(nil,"friend","Frab Tester","note"))
     assert(p.manual.save(nil,"friend","Frcd Tester","note","TANK"))
@@ -100,11 +101,14 @@ local shape={
     alertBanner={with(isFrame,"content","interior","rim","labels")}, alertName={with(isFrame,"character")},
     alertSize={with(isFrame,"content","character","reasons"),isNum,opt(function(x) return type(x)=="function" end)},
     bannerOpacity={with(isFrame,"interior","labels"),isNum},
+    toast={with(isFrame,"interior","rim","medallion","title","rule","labels")}, toastArrange={with(isFrame,"title","rule","hint","labels"),isBool},
+    toastMedals={with(isFrame,"medals","discs"),isNum}, rimLight={isTex},
     window={isFrame,with(function(x) return type(x)=="table" end,"case","rim","badge","brand","headerRule","footerBand","footerRule","closeButton")},
 }
 -- Facts that tell the arguments apart, not only their kind: layer, sublevel, texture name, size, parent, real state.
 local function has(tex,name) return type(tex.texture)=="string" and tex.texture:find(name,1,true)~=nil end
 local rowKinds,headOwners,bandLit={},{},false
+local toastFacts={summary=false,single=false,medals={}}
 local facts={
     chip=function(frame,edge,inner) return edge.layer=="BACKGROUND" and edge.allPoints==frame and inner.layer=="BORDER" and inner.parent==frame end,
     viewSwitch=function(switch,base,ring) return has(base,"FlatFill") and has(ring,"FlatEdge") and base.parent==switch and ring.parent==switch end,
@@ -132,6 +136,11 @@ local facts={
     -- A band with a hit button, lit exactly while the pointer is on that button.
     bandHover=function(band,lit) return band.hit~=nil and band.hit:GetParent()==band and band.chevron~=nil and (function() if lit then bandLit=true end return lit==(band.fill.color[1]==cur.colors.hover[1] and band.fill.color[2]==cur.colors.hover[2]) end)() end,
     -- A row of an achievement is painted with its state (never earned and in progress at once), and laid out at its own width.
+    -- The medals of a summary are 2 or 3; the arrangement says which frame shape it is for.
+    toastMedals=function(f,n) toastFacts.medals[n]=true; return n>=2 and n<=3 and f.medals[n]~=nil end,
+    toastArrange=function(f,summary) if summary then toastFacts.summary=true else toastFacts.single=true end return f.title~=nil end,
+    rimLight=function(texture) return texture.layer=="BORDER" and texture.parent.glow~=nil end,
+    toast=function(f) return f.medallion.layer=="ARTWORK" and f.interior.parent==f end,
     achievementPaint=function(row,earned,progress) return not (earned and progress) and row.entry~=nil and row.medal~=nil end,
     achievementRow=function(row,width) return width==row:GetWidth() and row.line.parent==row end,
     -- A one pixel rule on a pane, with the overhang that lines it up with its tabs: 6 where the pane insets it, else 0.
@@ -163,7 +172,50 @@ local recorder=setmetatable({},{__index=function(_,part)
     end
 end})
 for _,vw in ipairs({1284,1054,724}) do
-    local p,_,_,S=boot(vw,recorder); tour(S)
+    -- A login with timers, to show the achievement banner (one, then several) and the save reminder under the recorder.
+    local now,timers={},{}
+    local clock=0
+    local p,s,e,S=boot(vw,recorder,function(e)
+        e.InCombatLockdown=function() return false end
+        e.C_Timer={NewTimer=function(delay,cb)
+            local t={due=clock+delay,cb=cb}
+            function t:Cancel() self.cancelled=true end
+            timers[#timers+1]=t
+            return t
+        end}
+        e.C_Sound={PlaySoundWithOptions=function() end}
+        e.ReloadUI=function() end
+        e.WhowhoAchievementDB={version=1,veteran=true,regions={[3]={earned={["whowho.new-chapter"]={at=1,announced=true},["whowho.thanks"]={at=1,announced=true}},keys={}}}}
+    end)
+    tour(S)
+    local function advance(dt)
+        local target=clock+dt
+        while true do
+            local nxt
+            for _,t in ipairs(timers) do if not t.cancelled and not t.fired and t.due<=target and (not nxt or t.due<nxt.due) then nxt=t end end
+            if not nxt then break end
+            clock=nxt.due; nxt.fired=true; nxt.cb()
+        end
+        clock=target
+    end
+    p.db.changelogSeen=p.Changelog.entries[1].version
+    p.db.newLookNoticeSeen=true
+    s:event("PLAYER_ENTERING_WORLD"); s:event("LOADING_SCREEN_DISABLED")
+    advance(15)
+    local ids={}
+    for _,row in ipairs(p.AchievementCatalog.list) do
+        if row.id~="whowho.new-chapter" and row.id~="whowho.thanks" and #ids<4 then ids[#ids+1]=row.id end
+    end
+    p.AchievementBanner.enqueue(ids[1]); advance(1.01); for _=1,6 do advance(40) end
+    for i=2,4 do p.AchievementBanner.enqueue(ids[i]) end
+    advance(1.01); for _=1,6 do advance(40) end
+    check(e.WhowhoAchievementBanner and e.WhowhoAchievementBanner.discs[1],vw..": the achievement banner was built under the recorder")
+    assert(p.manual.save(nil,"friend","Frxy Tester","note"))
+    p.SaveReminder.mark(); advance(0)
+    local clockFrame=e.WhowhoSaveReminderClock
+    for _=1,2800 do clockFrame.scripts.OnUpdate(clockFrame,1) end
+    advance(0)
+    check(e.WhowhoSaveReminder,vw..": the save reminder was built under the recorder")
     -- The Test banner paints a name with no class.
     p.BlacklistBanner.toggleTest(); p.BlacklistBanner.hideTest()
     -- The pointer goes over the folding bands of the achievements page and leaves again.
@@ -181,6 +233,7 @@ for _,part in ipairs(parts) do
     check(not bad[part],"hook arguments: "..part.." "..tostring(bad[part]))
 end
 check(bandLit,"the pointer lights a folding band")
+check(toastFacts.summary and toastFacts.single and (toastFacts.medals[2] or toastFacts.medals[3]),"the toast hooks fire for one, several and the reminder")
 check(rowKinds.CheckButton and rowKinds.Frame,"settingRow fires for both toggleRow and choiceRow")
 -- Friends, Encounters, both group views and the Settings side pane: one card each, in each of the three boots.
 eq(asked.detailPane,15,"detailPane fires once for each card pane")

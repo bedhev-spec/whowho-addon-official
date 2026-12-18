@@ -122,7 +122,8 @@ for _,language in ipairs({"enUS","frFR"}) do
     check(c and c[1]==.2 and c[2]==.8 and c[3]==.2 and c[4]==.8,tag..": the picture is cropped square")
     for _,label in ipairs(f.labels) do
         check(label.justifyH=="LEFT" and label.shadowColor[4]==1 and label.shadowOffset[1]==1 and label.shadowOffset[2]==-1,tag..": left-aligned lettering with its shadow")
-        check(label:GetFont()~=p.media.."NotoSans-Regular.ttf" and label.layer=="OVERLAY",tag..": the client's font, above the art")
+        eq(label:GetFont(),"SIMULATED_NATIVE_FONT",tag..": the client's font")
+        check(label.layer=="OVERLAY",tag..": above the art")
     end
     check(colorIs(f.character.textColor,gold) and colorIs(f.reasons.textColor,"EFE6D6"),tag..": gold name without a class, body reasons")
     check(f.rim.layer=="BORDER" and f.skinWell.fill.layer=="BORDER" and f.skinWell.fill.sublevel==1 and f.skinWell.top.sublevel==2,tag..": well layers")
@@ -166,6 +167,7 @@ do
     B.hideTest()
     local plain=B.createPreview(e.UIParent,"Chromie","Griefing · Ninja looting")
     local counted=B.createPreview(e.UIParent,"Rexxar","Harassment / toxicity",2,"HUNTER")
+    local twin=B.createPreview(e.UIParent,"Chromie","Griefing · Ninja looting",2)
     for _,width in ipairs({341,300,290,270,200}) do
         local tag="sample "..width
         plain:SizeForWidth(width)
@@ -179,8 +181,9 @@ do
         local hm=counted:SizeForWidth(width)
         checkAlert(counted,tag.." growing")
         check(hm>hp and hm<hc,tag..": half way, the height is between ("..hp..","..hm..","..hc..")")
-        counted.groupProgress=0
-        check(near(counted:SizeForWidth(width),hp) or counted:SizeForWidth(width)>=hp,tag..": at the start the count has not grown the banner")
+        -- The same name and reasons with a count that has not started to grow: exactly the plain height.
+        twin.groupProgress=0
+        eq(twin:SizeForWidth(width),hp,tag..": at the start of its growth the count has not grown the banner")
         counted.groupProgress=1
         local small=(width*10/11)<270
         local _,size=plain.character:GetFont()
@@ -340,7 +343,9 @@ local function checkToast(f,kind,n,tag)
         end
     end
     for _,label in ipairs(f.labels) do
-        if label:IsShown() then check(label.shadowColor[4]==1,tag..": the shadow stays on") end
+        -- Hidden ones too: the next arrangement shows them with the same look.
+        eq(label:GetFont(),"SIMULATED_NATIVE_FONT",tag..": the client's font")
+        check(label.shadowColor[1]==0 and label.shadowColor[4]==1 and label.shadowOffset[1]==1 and label.shadowOffset[2]==-1,tag..": the shadow stays on")
     end
     readable(f.title,tag.." title"); readable(f.rule,tag.." rule"); readable(f.hint,tag.." hint"); readable(f.caption,tag.." caption")
 end
@@ -414,12 +419,17 @@ do
     local tb=box(f.title,f,{400,94})
     local rb=box(f.rule,f,{400,94})
     check(cb.l>tb.r and cb.l>rb.r,"the close button is clear of the title and the rule line ("..cb.l.." > "..tb.r..")")
-    check(cb.r<=400 and cb.t<=0 and close:GetFrameLevel()>f:GetFrameLevel(),"in the corner, above the banner")
+    check(cb.r<=400 and cb.t<=0,"in the corner")
+    eq(close:GetFrameLevel(),f:GetFrameLevel()+3,"the close button lies three levels above the banner")
     local well=box(f.skinWell.fill,f,{400,94})
     check(tb.l>=well.l+8 and rb.b>=well.b and tb.t<=well.t,"title and rule lie in the well")
     check(near(box(f.skinIcon,f,{400,94}).r,83),"the 72 px gold frame")
     check(colorIs(f.title.textColor,gold),"gold title")
     readable(f.title,"reminder title"); readable(f.rule,"reminder rule")
+    for _,label in ipairs(f.labels) do
+        eq(label:GetFont(),"SIMULATED_NATIVE_FONT","the reminder uses the client's font")
+        check(label.shadowColor[4]==1 and label.shadowOffset[1]==1 and label.shadowOffset[2]==-1,"the reminder's lettering keeps its shadow")
+    end
     -- The click reloads, the close button dismisses.
     f.scripts.OnClick(f,"LeftButton")
     eq(r.reloads,1,"a click reloads once")
