@@ -106,7 +106,7 @@ Count is the number of separate encounters with a player. A player who stays nea
 
 ### What happens when a blacklisted player invites or whispers me?
 
-The banner names the action and plays the alert sound. A whisper that chat mute already hides gives no warning, and whisper warnings repeat at most once every 30 seconds per player. Like other live alerts, the banner is not shown inside dungeons and raid instances, but a group invite is still declined there when the decline setting is on. A declined invite prints one line in chat. If the decline cannot be made, the invite window stays open so you can answer it. A Friend who is also on the Guild Blacklist is warned, never declined. A player found through the Guild Blacklist is matched by name.
+The banner names the action and plays the alert sound. A whisper that chat mute already hides gives no warning, and whisper warnings repeat at most once every 30 seconds per player. Like other live alerts, the banner is not shown inside dungeons and raid instances, but a group invite is still declined there when the decline setting is on. A declined invite prints one line in chat. If the decline cannot be made, the invite window stays open so you can answer it. If a Friend is also on the Guild Blacklist, WhoWho warns you but never declines their invite. A player found through the Guild Blacklist is matched by name.
 
 ### Do blacklist alerts work in dungeons or raids?
 
