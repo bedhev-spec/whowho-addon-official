@@ -132,8 +132,7 @@ local function brownStone(texture)
 end
 
 function painters.font(label,size)
-    label.wwBrand=nil
-    I.applyFont(label,label:GetFont(),size)
+    I.clientFont(label,size)
     label:SetShadowColor(0,0,0,1); label:SetShadowOffset(1,-1)
 end
 
@@ -170,6 +169,8 @@ function painters.material(texture,frame,name)
         setAtlas(menu,"common-dropdown-bg",{12,12,12,12})
     else return false end
 end
+
+function painters.fieldFont(box) I.fieldFont(box) end
 
 -- The menu's own inset is hidden: dressed, so the later SetPaletteFill leaves it alone.
 function painters.noteInset(edge,fill,parent)

@@ -46,7 +46,7 @@ function P.SetFieldEnabled(box,enabled)
 end
 function P.Field(parent,width,height,multiline)
     local box=CreateFrame("EditBox",nil,parent)
-    box:SetFontObject("GameFontHighlight"); P.Type(box,"body")
+    box:SetFontObject("GameFontHighlight"); P.Type(box,"body"); P.Dress("fieldFont",box)
     box:SetSize(width,height); box:SetAutoFocus(false)
     box:SetTextColor(unpack(C.text)); box:SetTextInsets(12,12,4,4)
     box.fieldSkin=P.Material(multiline and parent or box,"Field",{4,4,4,4})

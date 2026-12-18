@@ -23,6 +23,16 @@ local function gelasioCovers(text)
     end)
     if ok then return rest=="" end
 end
+-- The client's font surely has: ASCII, U+00A0..U+00FF, U+0152, U+0153, U+0178, U+2000..U+203F (and Cyrillic on a Russian client).
+-- Each valid sequence becomes "a" first, so removing ASCII last cannot join stray bytes into a covered one. nil when unscannable.
+local function clientCovers(text)
+    local ok,rest=pcall(function()
+        text=text:gsub("\194[\160-\191]","a"):gsub("\195[\128-\191]","a"):gsub("\197[\146\147\184]","a"):gsub("\226\128[\128-\191]","a")
+        if P.clientLocale=="ruRU" then text=text:gsub("[\208-\211][\128-\191]","a") end
+        return text:gsub("[%z\1-\127]","")
+    end)
+    if ok then return rest=="" end
+end
 local function brandFile(covers)
     return P.media..(covers==false and "NotoSans-SemiBold.ttf" or "Gelasio-Regular.ttf")
 end
@@ -42,31 +52,56 @@ local function applyFont(label,file,size)
     return true
 end
 P.ThemeInternal.applyFont=applyFont
--- Brand labels re-pick Gelasio or Noto SemiBold each time their text is set.
+-- A label with wwFonts={size,covers,yes,no} re-picks yes or no each time its text is set (Gelasio or Noto SemiBold; the client's font or Noto).
 local function followText(label)
     if label.wwFollow or type(label.SetText)~="function" then return end
     label.wwFollow=true
     local set=label.SetText
     label.SetText=function(self,...)
         set(self,...)
-        if not self.wwBrand or self.wwBusy then return end
+        local fonts=self.wwFonts
+        if not fonts or self.wwBusy then return end
         -- Cleared or unreadable text keeps the current font.
         local text=self:GetText()
-        local covers=gelasioCovers(text)
+        local covers=fonts.covers(text)
         if covers==nil or text=="" then return end
-        local file=brandFile(covers)
-        if file~=self.wwFile and applyFont(self,file,self.wwBrand) then self.wwFile=file end
+        local file=covers and fonts.yes or fonts.no
+        if file~=self.wwFile and applyFont(self,file,fonts.size) then self.wwFile=file end
     end
+end
+local function latinClient()
+    local locale=P.clientLocale or "enUS"
+    return locale=="enUS" or locale=="enGB" or locale=="frFR" or locale=="deDE" or locale=="esES" or locale=="esMX" or locale=="ptBR" or locale=="itIT"
+end
+-- Theme look: the client's font, Noto Sans Regular (the client font has one weight) where the text has letters it may lack. The first font seen is kept, so a later call starts from it.
+function P.ThemeInternal.clientFont(label,size)
+    local client=label.wwClient or label:GetFont()
+    label.wwClient,label.wwFonts=client,nil
+    local file=client
+    if latinClient() or P.clientLocale=="ruRU" then
+        local noto=P.media.."NotoSans-Regular.ttf"
+        label.wwFonts={size=size,covers=clientCovers,yes=client,no=noto}; followText(label)
+        if clientCovers(label:GetText())==false then file=noto end
+    end
+    if applyFont(label,file,size) then label.wwFile=file end
+end
+-- Theme look, edit boxes: typed text does not pass SetText, so they always take Noto Sans Regular.
+function P.ThemeInternal.fieldFont(box)
+    if not (latinClient() or P.clientLocale=="ruRU") then return end
+    local _,size=box:GetFont()
+    box.wwFonts=nil
+    local file=P.media.."NotoSans-Regular.ttf"
+    if applyFont(box,file,size) then box.wwFile=file end
 end
 function P.FontSize(label,size,weight)
     if P.Dress("font",label,size,weight) then return end
     local path=label:GetFont()
-    local locale=P.clientLocale or "enUS"
-    local latin=locale=="enUS" or locale=="enGB" or locale=="frFR" or locale=="deDE" or locale=="esES" or locale=="esMX" or locale=="ptBR" or locale=="itIT"
+    local latin=latinClient()
     local preferred=path
-    label.wwBrand=nil
+    label.wwFonts=nil
     if weight=="brand" and latin then
-        preferred=brandFile(gelasioCovers(label:GetText())); label.wwBrand=size; followText(label)
+        preferred=brandFile(gelasioCovers(label:GetText()))
+        label.wwFonts={size=size,covers=gelasioCovers,yes=brandFile(true),no=brandFile(false)}; followText(label)
     elseif latin then preferred=P.media..(weight=="semi" and "NotoSans-SemiBold.ttf" or "NotoSans-Regular.ttf") end
     if applyFont(label,preferred,size) then label.wwFile=preferred
     else

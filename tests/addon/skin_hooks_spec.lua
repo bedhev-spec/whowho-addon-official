@@ -9,7 +9,7 @@ local function check(cond,msg)
 end
 
 local parts={"material","paint","paneEdge","rowChrome","font","label","button","choice","choicePaint","chip",
-    "field","pageHeader","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
+    "field","fieldFont","pageHeader","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
     "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window","tabRule","rosterColumns","detailPane","detailHead","achievementPaint","achievementRow","bandHover",
     "filterChoice","alertBanner","alertSize","alertName","bannerOpacity","toast","toastArrange","toastMedals","rimLight"}
 
@@ -88,7 +88,7 @@ local shape={
     material={isTex,isFrame,isStr}, paint={isTex,isFrame,isColor}, paneEdge={isTex,isFrame,isStr},
     rowChrome={with(isFrame,"background","rule","leadingEdge")}, font={isObj,isNum,opt(isStr)}, label={isFont,isStr,isColor},
     button={isFrame}, choice={with(isFrame,"box","mark"),isBool}, choicePaint={with(isFrame,"label")},
-    chip={with(isFrame,"text"),isTex,isTex}, field={with(isFrame,"fieldSkin"),isBool}, pageHeader={isTex,isTex,isFrame},
+    chip={with(isFrame,"text"),isTex,isTex}, field={with(isFrame,"fieldSkin"),isBool}, fieldFont={isFrame}, pageHeader={isTex,isTex,isFrame},
     noteInset={isTex,isTex,isFrame}, dialog={with(isFrame,"fill","rim")}, sectionBand={with(isFrame,"caption","count","fill")},
     scrollThumb={with(isFrame,"thumb","rail")}, scrollBar={with(isFrame,"thumb","rail")},
     slider={function(x) return x.kind=="Slider" end,isTex,isBool}, settingRow={isFrame,isTex,isTex},
