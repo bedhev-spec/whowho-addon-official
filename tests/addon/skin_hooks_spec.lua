@@ -11,9 +11,10 @@ local parts={"material","paint","paneEdge","rowChrome","font","label","button","
     "field","pageHeader","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
     "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window"}
 
+local cur -- the booted namespace, for hooks that need today's state
 local function boot(vw,skin)
     local p,s,e=H.fresh(root,nil,{vw,800},{region=3,time=100})
-    p.skin=skin
+    cur=p; p.skin=skin
     s:event("ADDON_LOADED","WhoWho")
     assert(p.manual.save(nil,"friend","Frab Tester","note"))
     assert(p.manual.save(nil,"friend","Frcd Tester","note","TANK"))
@@ -93,6 +94,28 @@ local shape={
     nav={with(isFrame,"icon","label"),isBool},
     window={isFrame,with(function(x) return type(x)=="table" end,"case","rim","badge","brand","headerRule","footerBand","footerRule","closeButton")},
 }
+-- Facts that tell the arguments apart, not only their kind: layer, sublevel, texture name, size, parent, real state.
+local function has(tex,name) return type(tex.texture)=="string" and tex.texture:find(name,1,true)~=nil end
+local rowKinds={}
+local facts={
+    chip=function(frame,edge,inner) return edge.layer=="BACKGROUND" and edge.allPoints==frame and inner.layer=="BORDER" and inner.parent==frame end,
+    viewSwitch=function(switch,base,ring) return has(base,"FlatFill") and has(ring,"FlatEdge") and base.parent==switch and ring.parent==switch end,
+    noteInset=function(edge,fill,parent) return edge.sublevel==-2 and fill.sublevel==-1 and edge.parent==parent and fill.parent==parent end,
+    settingRow=function(control,edge,surface)
+        rowKinds[control.kind]=true
+        return edge.allPoints==control and edge.sublevel==nil and surface.sublevel==1 and surface.parent==control
+    end,
+    pageHeader=function(band,rule,parent) return band.sublevel==-2 and band.height>1 and rule.height==1 and rule.sublevel==nil and band.parent==parent end,
+    nav=function(button,compact) return compact==(button:GetParent():GetWidth()==cur.LayoutMetrics.compactNavWidth) end,
+    choice=function(button,radio) return radio==has(button.box.edge,"RoundEdge") end,
+    slider=function(control,_,enabled) return enabled==control:IsEnabled() end,
+    field=function(box,focused) return focused==box:HasFocus() end,
+    window=function(_,w)
+        return has(w.case,"LedgerCase") and has(w.rim,"LedgerRim") and has(w.badge,"MascotBadge")
+            and w.footerBand.layer=="BORDER" and w.footerRule.layer=="ARTWORK" and w.footerRule.height==1
+            and w.headerRule.width==1 and w.closeButton.iconOnly==true
+    end,
+}
 local asked,bad={},{}
 local recorder=setmetatable({},{__index=function(_,part)
     asked[part]=(asked[part] or 0)+1
@@ -104,6 +127,7 @@ local recorder=setmetatable({},{__index=function(_,part)
             if not test(args[i]) then bad[part]=bad[part] or ("argument "..i.." has the wrong kind") end
         end
         if #args>#spec and not bad[part] then bad[part]="extra arguments" end
+        if facts[part] and not bad[part] and not facts[part](...) then bad[part]="arguments are not the right objects or state" end
     end
 end})
 for _,vw in ipairs({1284,1054,724}) do
@@ -113,6 +137,7 @@ for _,part in ipairs(parts) do
     check(asked[part] and asked[part]>0,"hook fires: "..part)
     check(not bad[part],"hook arguments: "..part.." "..tostring(bad[part]))
 end
+check(rowKinds.CheckButton and rowKinds.Frame,"settingRow fires for both toggleRow and choiceRow")
 local expected={}
 for _,part in ipairs(parts) do expected[part]=true end
 for part in pairs(asked) do check(expected[part],"no stray hook: "..part) end
@@ -186,6 +211,27 @@ do
         check(t.color==mark and t.vertexColor==mark and t.desaturated=="skin","bound then dressed texture "..i.." stays as the skin left it")
     end
     check(ser(other.color,nil,0)~=before,"undressed bound texture still follows the palette")
+end
+
+-- A skin that dresses every texture it is handed: after the tour and a palette change, none of them moved.
+-- The skin also replaces the painters of buttons, fields, choices and scroll thumbs, as a real one does.
+do
+    local mark={7,7,7,1}
+    local dressed={}
+    local function take(tex) tex.dressed=true; tex.color,tex.vertexColor=mark,mark; dressed[#dressed+1]=tex end
+    local p,_,_,S=boot(1284,{material=take,paint=take,button=function() end,field=function() end,choicePaint=function() end,scrollThumb=function() end}); tour(S)
+    local skipped=0
+    p.SetInterfaceColor("beige")
+    check(#dressed>0,"end to end: the skin was handed textures")
+    for i,tex in ipairs(dressed) do
+        -- Left out: the interface colour swatches (SettingsControls interfaceSwatch) and the dim scrim (Shell) set their colours directly.
+        local swatch=tex.parent and tex.parent.parent and tex.parent.parent.ring~=nil
+        local scrim=tex.parent==S.scrim
+        if swatch or scrim then skipped=skipped+1
+        else check(tex.color==mark and tex.vertexColor==mark and not tex.desaturated,"end to end: dressed texture "..i.." ("..tostring(tex.texture)..") kept the skin's colour") end
+    end
+    -- Each swatch hands the skin a fill and a ring; the scrim hands it one dim texture.
+    check(skipped==2*#p.interfaceColors+1,"end to end: left out "..skipped.." textures, expected "..(2*#p.interfaceColors+1))
 end
 
 print(("RESULT skin hooks %d passed"):format(count))
