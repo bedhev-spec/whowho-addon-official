@@ -46,14 +46,16 @@ local function band(owner,panel,docked,tag)
     local head=assert(owner.skinHead,tag..": the owner has a band")
     local halves=head.view and head.moving or head.fixed
     local left,right=halves.left,halves.right
-    local l,t,r=unpack(docks[docked])
+    local l,t,r,b=unpack(docks[docked])
     check(left.atlas==ribbon and right.atlas==ribbon,tag..": the band is the blue ribbon")
     local one,two=left.points[1],left.points[2]
     local three,four=right.points[1],right.points[2]
     check(one[1]=="TOPLEFT" and two[1]=="TOPRIGHT" and two[3]=="TOP" and two[4]==0,tag..": the left half ends at the middle")
     check(three[1]=="TOPLEFT" and three[3]=="TOP" and three[4]==0 and four[1]=="TOPRIGHT",tag..": the right half starts at the middle")
     check(one[5]==two[5] and one[5]==three[5] and one[5]==four[5] and left:GetHeight()==right:GetHeight(),tag..": both halves have one top and one height")
-    check(left.texCoord and left.texCoord[1]==0 and left.texCoord[2]==.5 and right.texCoord and right.texCoord[1]==.5 and right.texCoord[2]==0,tag..": the right half is the left one mirrored")
+    local u,v=K.cut(ribbon)
+    local function cut(half,from,to) return half.texCoord and near(half.texCoord[1],from) and near(half.texCoord[2],to) and near(half.texCoord[3],v) and near(half.texCoord[4],1-v) end
+    check(cut(left,u,.5) and cut(right,.5,u),tag..": the halves are the art less 2 px on every side, the right one mirrored")
     -- On one frame level the draw layer decides: the ribbon must come after every card piece.
     local layers={BACKGROUND=1,BORDER=2,ARTWORK=3,OVERLAY=4}
     local function rank(t) return layers[t.layer]*100+(t.sublevel or 0) end
@@ -66,11 +68,14 @@ local function band(owner,panel,docked,tag)
     local fixed=not head.view
     local first=fixed and one[2]==panel or one[2]==head.inner
     check(first,tag..": the halves hang on the "..(fixed and "pane" or "clipping frame"))
-    -- Sides: 5 px inside the card; a clipping frame is already that wide.
+    -- Sides: on the card's 3 px bronze; a clipping frame is already that wide.
     if fixed then
-        eq(one[4],l+5,tag..": 5 px inside the card on the left"); eq(four[4],-(r+5),tag..": and on the right")
+        eq(one[4],l+3,tag..": 3 px inside the card on the left"); eq(four[4],-(r+3),tag..": and on the right")
+    else
+        local c1,c2=head.clip.points[1],head.clip.points[2]
+        check(c1[4]==l+3 and c1[5]==-(t+3) and c2[4]==-(r+3) and c2[5]==b+3,tag..": the clipping frame is 3 px inside the card on all four sides")
     end
-    return {top=-one[5]+(fixed and 0 or t+4),height=left:GetHeight(),head=head}
+    return {top=-one[5]+(fixed and 0 or t+3),height=left:GetHeight(),head=head}
 end
 -- The checks every pane shares. name: top and height of its text, line: its first line (all in pane coordinates).
 -- drop: how far the page's own controls push the band down (the compact Friends page, under Back).
@@ -81,6 +86,27 @@ local function covers(g,tag,docked,paneHeight,nameTop,nameHeight,line,drop)
     check(near(g.top+23,nameTop+line/2,.5),tag..": the first line is centred in the band ("..g.top.." "..nameTop.." "..line..")")
     check(g.top+g.height<=paneHeight-b,tag..": the band stays inside the card")
     return g.top+g.height
+end
+
+-- The stone: the list's rock in brown, tiled, 5 px inside the card (read from the card's own pieces), above them in draw order.
+local layers={BACKGROUND=1,BORDER=2,ARTWORK=3,OVERLAY=4}
+local function rank(t) return layers[t.layer]*100+(t.sublevel or 0) end
+local function stoneOf(panel,tag)
+    local card=panel.skinCard
+    local stone=assert(card.stone,tag..": the card has its stone")
+    check(stone.skinOwn and stone.texture=="Interface\\FrameGeneral\\UI-Background-Rock" and stone.horizTile==true and stone.vertTile==true,tag..": the stone is the list's rock, tiled both ways")
+    check(stone.wrap and stone.wrap[1]=="REPEAT" and stone.wrap[2]=="REPEAT",tag..": and set to repeat")
+    local c=stone.vertexColor
+    check(c and near(c[1],.92) and near(c[2],.70) and near(c[3],.55),tag..": in brown")
+    local top,bottom=card.top.points[1],card.bottom.points[1]
+    local l,t,r=top[4],-top[5],-card.top.points[2][4]
+    local b=bottom[5]
+    local one,two=stone.points[1],stone.points[2]
+    check(one[1]=="TOPLEFT" and one[2]==panel and one[4]==l+5 and one[5]==-(t+5) and two[1]=="BOTTOMRIGHT" and two[2]==panel and two[4]==-(r+5) and two[5]==b+5,tag..": the stone is 5 px inside the card on every side")
+    for _,name in ipairs({"top","bottom","vertical"}) do
+        check(rank(stone)>rank(card[name]) and stone.parent==card[name].parent,tag..": the stone is drawn over the card's "..name)
+    end
+    return stone
 end
 
 local function boot(width,language)
@@ -105,6 +131,7 @@ local function recordPane(p,S,width,language,section)
     eq(card.top:GetHeight(),34,tag..": the top piece keeps its height"); eq(card.bottom:GetHeight(),83,tag..": the bottom piece too")
     local top1,top2=card.top.points[1],card.top.points[2]
     check(top1[4]==l and top1[5]==-t and top2[4]==-r and top2[5]==-t,tag..": the card is inset "..l.." "..t.." "..r.." "..b)
+    stoneOf(panel,tag)
     local vert1,vert2=card.vertical.points[1],card.vertical.points[2]
     check(vert1[5]==-(t+10) and vert2[5]==b+10 and vert1[4]==l and vert2[4]==-r,tag..": the middle runs from 10 px under the top to 10 px above the bottom, once")
     -- No selection: the prompt stands in the band.
@@ -222,7 +249,7 @@ local function groupPanes(p,e,width,language)
                 local clip=g.head.clip
                 check(clip.skinOwn and clip.SetClipsChildrenArgs and clip.SetClipsChildrenArgs[1]==true and clip:GetFrameLevel()<view:GetFrameLevel(),label..": a clipping frame of ours below the text")
                 local one,two=clip.points[1],clip.points[2]
-                check(one[4]==l+5 and one[5]==-(t+4) and two[4]==-(r+5),label..": cut at the card's inner edge")
+                check(one[4]==l+3 and one[5]==-(t+3) and two[4]==-(r+3) and two[5]==b+3,label..": cut at the card's bronze, 3 px in on all four sides")
                 -- The halves hang on a frame inside it: the client clips child frames, not the clipping frame's own textures.
                 local inner=g.head.inner
                 check(inner.skinOwn and inner.parent==clip and inner.allPoints==clip and inner:GetFrameLevel()==clip:GetFrameLevel() and inner:GetFrameLevel()<view:GetFrameLevel(),label..": a frame of ours inside the clip, below the text")
@@ -368,7 +395,19 @@ do
         walk(e.UIParent)
         return n
     end
+    local function stones() return count(function(x) return x.skinOwn and x.texture=="Interface\\FrameGeneral\\UI-Background-Rock" and x.parent.skinCard~=nil end) end
+    -- Every card's stone, wherever the layout has put it.
+    local function stoneChecks(tag)
+        local function walk(frame)
+            for _,child in ipairs(frame.children or {}) do
+                if child.skinCard then stoneOf(child,tag) end
+                walk(child)
+            end
+        end
+        walk(e.UIParent)
+    end
     local startTops,startRibbons=tops(),ribbons()
+    eq(stones(),startTops,"one stone per card")
     eq(startTops,5,"one card per pane: Friends, Encounters, PvE, PvP, Settings")
     eq(ribbons(),2*heads(),"two ribbon halves for every band")
     local width=1284
@@ -381,6 +420,8 @@ do
         for _,w in ipairs({1054,724,1284}) do e.UIParent:SetSize(w,800); S.Layout() end
         p.Toggle(); p.Toggle()
         eq(tops(),startTops,"round "..round..": still one card per pane")
+        eq(stones(),startTops,"round "..round..": and one stone")
+        stoneChecks("round "..round)
         eq(ribbons(),2*heads(),"round "..round..": no ribbon without its band")
     end
     -- A band is never left over the other text: exactly one of the two sets shows.
@@ -403,8 +444,12 @@ do
     local function lin(v) return v<=.03928 and v/12.92 or ((v+.055)/1.055)^2.4 end
     local function lum(r,g,b) return .2126*lin(r)+.7152*lin(g)+.0722*lin(b) end
     local function hex(h) return lum(tonumber(h:sub(1,2),16)/255,tonumber(h:sub(3,4),16)/255,tonumber(h:sub(5,6),16)/255) end
-    local floor=math.max(hex("2E241D"),hex("16332F"))
     local p,_,e,S=boot(1284,"enUS")
+    -- The stone's lightest parts (37302E before the tint) as the card's own tint leaves them.
+    S.SetSection("friend")
+    local tint=S.details.skinCard.stone.vertexColor
+    local stoneLight=lum(tonumber("37",16)/255*tint[1],tonumber("30",16)/255*tint[2],tonumber("2E",16)/255*tint[3])
+    local floor=math.max(hex("2E241D"),hex("16332F"),stoneLight)
     local seen=0
     local function texts(frame,out)
         for _,child in ipairs(frame.children or {}) do

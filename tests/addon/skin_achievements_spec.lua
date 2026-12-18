@@ -59,7 +59,11 @@ for _,width in ipairs(width_of) do
                 eq(l.atlas,earned and "Legacy-Challenge-Cards-Ribbon-Blue" or "Legacy-Challenge-Cards-Ribbon-Blue-Disable",label..": the band")
                 eq(r.atlas,l.atlas,label..": both halves are one art")
                 check(l.points[1][5]==-4 and l:GetHeight()==30 and r:GetHeight()==30 and l.points[2][3]=="TOP" and r.points[1][3]=="TOP",label..": from 4 to 34, meeting in the middle")
-                check(l.texCoord[1]==0 and l.texCoord[2]==.5 and r.texCoord[1]==.5 and r.texCoord[2]==0,label..": the right half is mirrored")
+                -- The art's empty edge is cut (2 art px on every side) and the halves reach the card's 3 px bronze.
+                local u,v=K.cut(l.atlas)
+                local function cut(half,from,to) return half.texCoord and near(half.texCoord[1],from) and near(half.texCoord[2],to) and near(half.texCoord[3],v) and near(half.texCoord[4],1-v) end
+                check(cut(l,u,.5) and cut(r,.5,u),label..": the halves are cut by 2 art px, the right one mirrored")
+                check(l.points[1][1]=="TOPLEFT" and l.points[1][4]==3 and r.points[2][1]=="TOPRIGHT" and r.points[2][4]==-3,label..": the band starts 3 px inside the card on both sides")
                 -- Title and status centred in the band (centre 19); the title stops before the status.
                 local title=row.title.points[#row.title.points]
                 check(title[1]=="TOPLEFT" and title[4]==84 and title[5]==-8 and row.title:GetHeight()==22,label..": the title at its left, 22 high from 8")
@@ -146,6 +150,10 @@ for _,width in ipairs(width_of) do
                 p.Dress("achievementRow",row,row:GetWidth())
                 eq(piece.card.atlas,case[3],tag..": the card of state "..tostring(case[1])..tostring(case[2]))
                 eq(piece.band.left.atlas,case[4],tag..": the band of that state")
+                -- SetAtlas resets the coordinates: the cut follows the art.
+                local u,v=K.cut(case[4])
+                local tc=piece.band.left.texCoord; local rc=piece.band.right.texCoord
+                check(near(tc[1],u) and near(tc[2],.5) and near(tc[3],v) and near(tc[4],1-v) and near(rc[1],.5) and near(rc[2],u) and near(rc[3],v) and near(rc[4],1-v),tag..": the cut stays after the state changes")
                 eq(piece.bar:IsShown(),case[2],tag..": the bar of that state")
                 if case[2] then eq(piece.bar:GetWidth(),58,tag..": half a bar") end
                 eq(piece.light:IsShown(),case[2],tag..": the light follows the bar")

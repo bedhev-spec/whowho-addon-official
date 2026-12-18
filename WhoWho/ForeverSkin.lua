@@ -115,6 +115,12 @@ local function setAtlas(texture,name,margins)
     if not sliced[name] then texture:SetTextureSliceMargins(unpack(margins)) end
 end
 
+-- The window's stone, tiled both ways.
+local function tileStone(texture)
+    texture:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock","REPEAT","REPEAT")
+    texture:SetHorizTile(true); texture:SetVertTile(true)
+end
+
 function painters.font(label,size)
     label.wwBrand=nil
     I.applyFont(label,label:GetFont(),size)
@@ -132,8 +138,7 @@ function painters.material(texture,frame,name)
     local S=P.Shell
     if name=="Case" and S and frame==S.window then
         texture.dressed=true
-        texture:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock","REPEAT","REPEAT")
-        texture:SetHorizTile(true); texture:SetVertTile(true); texture:ClearTextureSlice()
+        tileStone(texture); texture:ClearTextureSlice()
         texture:ClearAllPoints()
         texture:SetPoint("TOPLEFT",frame,"TOPLEFT",2,-21); texture:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-2,2)
         local shade=ownTexture(frame,"BACKGROUND",1)
@@ -195,12 +200,15 @@ local function layoutCard(panel,docked)
     local top,bottom=sizes["Legacy-Challenge-Cards-tiled-top-Disable"][2],sizes["Legacy-Challenge-Cards-tiled-bottom-Disable"][2]
     card.top:ClearAllPoints(); card.top:SetPoint("TOPLEFT",panel,"TOPLEFT",l,-t); card.top:SetPoint("TOPRIGHT",panel,"TOPRIGHT",-r,-t); card.top:SetHeight(top)
     card.bottom:ClearAllPoints(); card.bottom:SetPoint("BOTTOMLEFT",panel,"BOTTOMLEFT",l,b); card.bottom:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-r,b); card.bottom:SetHeight(bottom)
+    -- The list's stone in brown over the card's grain, inside its bronze frame and its dark line.
+    card.stone:ClearAllPoints(); card.stone:SetPoint("TOPLEFT",panel,"TOPLEFT",l+5,-(t+5)); card.stone:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-(r+5),b+5)
     -- One stretched copy: repeated, the art shows a line every 62 px.
     card.vertical:ClearAllPoints(); card.vertical:SetPoint("TOPLEFT",panel,"TOPLEFT",l,-(t+10)); card.vertical:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-r,b+10)
 end
 function painters.detailPane(panel,fill)
     plain(fill,"0E0A08",1)
-    local card={vertical=ownTexture(panel,"BACKGROUND",1),top=ownTexture(panel,"BACKGROUND",2),bottom=ownTexture(panel,"BACKGROUND",2)}
+    local card={vertical=ownTexture(panel,"BACKGROUND",1),top=ownTexture(panel,"BACKGROUND",2),bottom=ownTexture(panel,"BACKGROUND",2),stone=ownTexture(panel,"BACKGROUND",3)}
+    tileStone(card.stone); card.stone:SetVertexColor(.92,.70,.55)
     card.vertical:SetAtlas("Legacy-Challenge-Cards-tiled-vertical-Disable")
     card.top:SetAtlas("Legacy-Challenge-Cards-tiled-top-Disable")
     card.bottom:SetAtlas("Legacy-Challenge-Cards-tiled-bottom-Disable")
@@ -212,7 +220,9 @@ end
 -- SetAtlas resets the coordinates, so they follow every change of art.
 local function ribbonArt(halves,name)
     for _,half in pairs(halves) do half:SetAtlas(name) end
-    halves.left:SetTexCoord(0,.5,0,1); halves.right:SetTexCoord(.5,0,0,1)
+    -- The art has about 1.5 empty px on every side: 2 art px cut, so the band reaches its frame.
+    local u,v=2/sizes[name][1],2/sizes[name][2]
+    halves.left:SetTexCoord(u,.5,v,1-v); halves.right:SetTexCoord(.5,u,v,1-v)
 end
 local function ribbon(parent,layer,sub)
     local halves={left=ownTexture(parent,layer,sub),right=ownTexture(parent,layer,sub)}
@@ -235,10 +245,10 @@ local function syncHead(head)
     for _,half in pairs(head.fixed) do half:SetShown(view==nil) end
     if view then
         head.clip:ClearAllPoints()
-        head.clip:SetPoint("TOPLEFT",panel,"TOPLEFT",l+5,-(t+4)); head.clip:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-(r+5),b+4)
-        placeRibbon(head.moving,head.inner,0,head.y-(t+4)-view:GetVerticalScroll(),head.height)
+        head.clip:SetPoint("TOPLEFT",panel,"TOPLEFT",l+3,-(t+3)); head.clip:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-(r+3),b+3)
+        placeRibbon(head.moving,head.inner,0,head.y-(t+3)-view:GetVerticalScroll(),head.height)
     else
-        placeRibbon(head.fixed,panel,l+5,head.y,head.height)
+        placeRibbon(head.fixed,panel,l+3,head.y,head.height)
     end
 end
 -- owner: the pane or the part of it that holds the text; top, lineHeight, height: its first line and all its lines (pane
@@ -248,7 +258,7 @@ function painters.detailHead(owner,top,lineHeight,height,docked,view)
     layoutCard(panel,docked)
     local head=owner.skinHead
     if not head then
-        head={panel=panel,fixed=ribbon(owner,"BACKGROUND",3)}
+        head={panel=panel,fixed=ribbon(owner,"BACKGROUND",4)}
         owner.skinHead=head
     end
     local zone=P.LayoutMetrics.headBand
@@ -324,7 +334,7 @@ function painters.achievementRow(row,width)
         if row.title then row.title:SetTextColor(unpack(textDim)) end
         return
     end
-    placeRibbon(p.band,row,4,4,30)
+    placeRibbon(p.band,row,3,4,30)
     row.title:ClearAllPoints(); row.title:SetPoint("TOPLEFT",row,"TOPLEFT",row.textLeft,-8)
     row.status:ClearAllPoints(); row.status:SetPoint("TOPRIGHT",-14,-11)
     -- The bar's frame lies 8 px outside the bar: the text ends 8 px before it.

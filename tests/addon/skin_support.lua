@@ -35,6 +35,8 @@ for _,piece in ipairs({"128-RedButton-Left","_128-RedButton-Center","128-RedButt
     sizes[piece.."-Pressed"]=sizes[piece]; sizes[piece.."-Disabled"]=sizes[piece]
 end
 K.sizes=sizes
+-- The ribbon's cut: 2 art px off every side, as fractions of the atlas.
+function K.cut(name) local size=sizes[name]; return 2/size[1],2/size[2] end
 local pieces={"TopLeftCorner","TopRightCorner","BottomLeftCorner","BottomRightCorner","TopEdge","BottomEdge","LeftEdge","RightEdge"}
 
 -- The tertiary plate carries its own slice data (Blizzard stretches it); the others need margins from the skin.
