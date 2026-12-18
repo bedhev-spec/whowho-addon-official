@@ -14,7 +14,7 @@ Retrouvez les joueurs avec qui vous avez aimé jouer dans **Amis**. Vous pouvez 
 
 Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez un ou plusieurs motifs. La prochaine fois que WhoWho repère ce joueur, la bannière affiche son nom et les motifs. Les joueurs de la liste repérés pendant les 8 premières secondes de la bannière s’y ajoutent sous la forme `+N autres à proximité`. Faites glisser la bannière pour la déplacer, cliquez dessus pour ouvrir la fiche du joueur dans votre liste noire (avec `+N autres à proximité`, cela ouvre **Rencontres**), ou faites un clic droit pour la fermer. Vous pouvez aussi la retrouver plus tard dans **Rencontres**.
 
-Quand un joueur de la liste noire vous invite dans un groupe ou vous chuchote, la même bannière s’affiche et précise ce qu’il a fait. Dans **Paramètres → Alertes**, **Avertir quand un joueur de la liste noire vous invite ou vous chuchote** est activé par défaut. **Refuser les invitations de groupe des joueurs de la liste noire** est désactivé par défaut ; activez-le et WhoWho refuse ces invitations à votre place.
+Quand un joueur de la liste noire vous invite dans un groupe ou vous chuchote, la même bannière s’affiche et vous indique s’il s’agit d’une invitation ou d’un chuchotement. Dans **Paramètres → Alertes**, **Avertir quand un joueur de la liste noire vous invite ou vous chuchote** est activé par défaut. **Refuser les invitations de groupe des joueurs de la liste noire** est désactivé par défaut ; activez-le et WhoWho refuse ces invitations à votre place.
 
 La **Liste noire de guilde** permet de partager les entrées de votre choix avec les membres de votre guilde qui utilisent WhoWho.
 
@@ -106,7 +106,7 @@ Total est le nombre de rencontres distinctes avec un joueur. Un joueur qui reste
 
 ### Que se passe-t-il quand un joueur de la liste noire m’invite ou me chuchote ?
 
-La bannière précise l’action et joue le son d’alerte. Un chuchotement que le masquage des messages cache déjà ne déclenche aucun avertissement, et les avertissements de chuchotement se répètent au plus une fois toutes les 30 secondes par joueur. Comme les autres alertes réelles, la bannière ne s’affiche pas dans les donjons et les raids instanciés, mais une invitation de groupe y est quand même refusée si le réglage de refus est activé. Une invitation refusée affiche une ligne dans le chat. Si le refus ne peut pas se faire, la fenêtre d’invitation reste ouverte pour que vous puissiez répondre. Un ami également présent sur la liste noire de guilde est averti, jamais refusé. Un joueur trouvé par la liste noire de guilde est reconnu par son nom.
+La bannière indique s’il s’agit d’une invitation ou d’un chuchotement, et le son d’alerte se déclenche. Si vous avez déjà masqué les messages de ce joueur, ses chuchotements ne déclenchent pas d’alerte. Pour un même joueur, vous recevez au plus une alerte de chuchotement toutes les 30 secondes. Comme les autres alertes, la bannière ne s’affiche pas dans les donjons et les raids instanciés, mais WhoWho y refuse quand même les invitations de groupe si vous avez activé cette option. À chaque refus, un message s’affiche dans le chat. Si WhoWho ne parvient pas à refuser, la fenêtre d’invitation reste ouverte pour que vous puissiez répondre. Si l’un de vos amis figure sur la liste noire de guilde, WhoWho vous prévient, mais ne refuse jamais son invitation. Les joueurs de la liste noire de guilde sont reconnus par leur nom.
 
 ### Les alertes fonctionnent-elles en donjon ou en raid ?
 
