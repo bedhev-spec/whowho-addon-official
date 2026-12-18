@@ -88,11 +88,17 @@ end
 
 function R.shown() return showing end
 
--- The banner click: reload the UI, from this click only and never in combat.
-function R.click()
-    if not showing or inCombat() then return end
+-- Reloads the UI, from the click that calls it and never in combat.
+function R.reload()
+    if inCombat() then return end
     local reload=ReloadUI
     if type(reload)=="function" then pcall(reload) end
+end
+
+-- The banner click.
+function R.click()
+    if not showing then return end
+    R.reload()
 end
 
 -- The close button: dismissed until the next period.

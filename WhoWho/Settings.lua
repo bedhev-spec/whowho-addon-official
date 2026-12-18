@@ -232,14 +232,44 @@ function P.CreateSettings(window,S)
             if pane.RefreshAlerts then pane:RefreshAlerts() end
             pane:RefreshSummary()
         end)
+        -- The theme is read at load: a click saves the choice, and a line asks for a reload when it differs from the running one.
+        local skin=P.ForeverSkin
+        local usable=skin.available()
+        local running=skin.active() and "forever" or "whowho"
+        ui.themeTitle=label("Theme","body",C.body,general)
+        ui.themeNote=label("Reload to apply the theme.","small",C.muted,general)
+        ui.themeNote:SetWordWrap(true)
+        ui.themeReload=P.Button(general,L("Reload now"),100,32,function() P.SaveReminder.reload() end)
+        P.RoundButton(ui.themeReload)
+        local function saved() return usable and P.db.theme=="forever" and "forever" or "whowho" end
+        local function showNote()
+            local differs=usable and saved()~=running
+            ui.themeNote:SetText(L(usable and "Reload to apply the theme." or "Not available in this game version."))
+            ui.themeNote:SetShown(differs or not usable)
+            ui.themeReload:SetShown(differs)
+        end
+        ui.themeSwitch=P.CreateViewSwitch(general,function(key)
+            if not usable then return end
+            P.db.theme=key=="forever" and "forever" or nil
+            ui.themeSwitch:Paint(key)
+            showNote()
+            if pane:GetWidth()>0 then pane:Arrange(pane:GetWidth()) end
+        end,{{"whowho","WhoWho"},{"forever","WoW Forever"}})
+        ui.themeSwitch:Paint(saved())
+        if not usable then
+            ui.themeSwitch:SetAlpha(.5)
+            for _,button in pairs(ui.themeSwitch.buttons) do P.SetEnabled(button,false) end
+        end
+        showNote()
+        S.themeTitle,S.themeSwitch,S.themeNote,S.themeReload=ui.themeTitle,ui.themeSwitch,ui.themeNote,ui.themeReload
         ui.colorsTitle=label("Colors","body",C.body,general)
+        S.colorsTitle=ui.colorsTitle
         S.interfaceColorChoices={}
         for _,preset in ipairs(P.interfaceColors) do
             S.interfaceColorChoices[preset.id]=interfaceSwatch(general,preset)
         end
-        S.colorsTitle=ui.colorsTitle
         -- The skin keeps its own palette: the choice is hidden and takes no room.
-        if P.ForeverSkin.active() then
+        if skin.active() then
             ui.colorsTitle:Hide()
             for _,swatch in pairs(S.interfaceColorChoices) do swatch:Hide() end
         end
@@ -492,7 +522,30 @@ function P.CreateSettings(window,S)
             layout=compactGeneralRow
         end
         placeBand(ui.windowTitle,x,windowY,content)
-        local colorsY=windowY+30
+        local themeY=windowY+30
+        position(ui.themeTitle,x,themeY)
+        ui.themeTitle:SetHeight(32); ui.themeTitle:SetJustifyV("MIDDLE")
+        position(ui.themeSwitch,x+math.ceil(ui.themeTitle:GetUnboundedStringWidth())+8,themeY+math.floor((32-ui.themeSwitch:GetHeight())/2))
+        local colorsY=themeY+34
+        if ui.themeNote:IsShown() then
+            -- Beside the button when both fit, else the button under the text.
+            local note,button=ui.themeNote,ui.themeReload
+            local textWidth=math.ceil(note:GetUnboundedStringWidth())+2
+            local buttonWidth=button:IsShown() and button:GetWidth() or 0
+            local sameLine=textWidth+(buttonWidth>0 and 12 or 0)+buttonWidth<=content
+            note:SetWidth(sameLine and textWidth or content); note:SetHeight(0)
+            local noteHeight=math.ceil(note:GetStringHeight())
+            note:SetHeight(noteHeight)
+            if sameLine then
+                position(note,x,colorsY+math.floor((32-noteHeight)/2))
+                position(button,x+textWidth+12,colorsY)
+                colorsY=colorsY+34
+            else
+                position(note,x,colorsY)
+                colorsY=colorsY+noteHeight+4
+                if buttonWidth>0 then position(button,x,colorsY); colorsY=colorsY+34 end
+            end
+        end
         local scaleY=colorsY
         if not P.ForeverSkin.active() then
             position(ui.colorsTitle,x,colorsY)
