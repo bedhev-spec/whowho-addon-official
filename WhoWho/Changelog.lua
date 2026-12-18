@@ -13,7 +13,7 @@ M.entries={
     {version="1.2.2",sections={
         {kind="new",
             en={
-                "When a blacklisted player invites you to a group or whispers you, the Blacklist banner warns you and names what they did. If chat mute already hides their whispers, you get no warning for them.",
+                "When a blacklisted player invites you to a group or whispers you, a banner tells you which it was, and why they are on your list. If you already mute their whispers, those don't trigger a warning.",
                 "WhoWho can decline group invites from blacklisted players for you, and says so in chat. This is off by default: turn it on in Settings > Alerts. If a Friend is also on the Guild Blacklist, WhoWho warns you but never declines their invite.",
             },
             fr={
@@ -22,7 +22,7 @@ M.entries={
             }},
         {kind="improved",
             en={
-                "Click a Blacklist banner to open the player's Blacklist entry. Before, it took Ctrl and opened the encounter. Right-click any Blacklist banner to close it, the Test banner included.",
+                "Click a Blacklist banner to open the player's entry. No need to hold Ctrl anymore. Right-click to close the banner, even the test one.",
                 "When the banner counts other players nearby, a click opens Encounters instead.",
             },
             fr={
@@ -33,7 +33,7 @@ M.entries={
             en={
                 "Muted blacklisted players stay muted after a name change, once WhoWho has seen them in game.",
                 "Encounters keeps one row per player, even when they are on both your Personal and Guild Blacklists.",
-                "Adding a blacklisted player again, or to your Personal Blacklist, while they are in view no longer counts the meeting twice.",
+                "Adding a player to your Personal Blacklist, or putting them back on it, while they are near you no longer counts the encounter twice.",
                 "An empty list no longer shows a stray line.",
             },
             fr={
