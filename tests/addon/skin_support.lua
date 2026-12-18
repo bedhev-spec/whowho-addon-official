@@ -13,6 +13,9 @@ local sizes={
     ["Legacy-Challenge-Left-Sub-Tab"]={267,33},["Legacy-Challenge-Left-Sub-Tab-selected"]={267,33},
     ["common-button-list-collapseExpand"]={64,28},["common-dropdown-bg"]={68,68},["Legacy-Tree-Frame-divider-Vertical"]={12,453},
     ["_UI-Frame-TopTileStreaks"]={256,43},
+    -- The grey card in three pieces and the blue ribbon: the probe's heights (34, 62, 83 and 46).
+    ["Legacy-Challenge-Cards-tiled-top-Disable"]={484,34},["Legacy-Challenge-Cards-tiled-vertical-Disable"]={484,62},
+    ["Legacy-Challenge-Cards-tiled-bottom-Disable"]={484,83},["Legacy-Challenge-Cards-Ribbon-Blue"]={479,46},
     -- Tab pieces were not measured: different plausible sizes, so a hard-coded size fails.
     ["Options_Tab_Left"]={10,22},["Options_Tab_Middle"]={32,22},["Options_Tab_Right"]={12,22},
     ["Options_Tab_Active_Left"]={11,26},["Options_Tab_Active_Middle"]={33,26},["Options_Tab_Active_Right"]={13,26},

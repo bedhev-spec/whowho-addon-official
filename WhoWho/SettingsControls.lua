@@ -394,7 +394,7 @@ end
 local rowPad=6
 local function sidePane(parent)
     local side=CreateFrame("Frame",nil,parent)
-    P.Paint(side,C.raised); P.PaneEdge(side,"LEFT")
+    P.Dress("detailPane",side,P.Paint(side,C.raised)); P.PaneEdge(side,"LEFT")
     side.sections={}
     function side:Section(key,title,meta,captions)
         local s=CreateFrame("Frame",nil,self)
@@ -412,11 +412,17 @@ local function sidePane(parent)
     end
     -- Sets s.bottom, the y under the last row, for content that follows.
     function side:Arrange(width,height)
+        local D=P.LayoutMetrics
         local inner=width-50
         for _,s in pairs(self.sections) do
             s:ClearAllPoints(); s:SetPoint("TOPLEFT"); s:SetSize(width,height)
-            s.title:SetWidth(inner); position(s.title,25,23)
-            local y=23+math.ceil(s.title:GetStringHeight())+8
+            -- With a band the title's first line centres in it.
+            s.title:SetWidth(0); local line=math.ceil(s.title:GetStringHeight()); s.title:SetWidth(inner)
+            local titleY=D.headAt(true,line,23)
+            position(s.title,25,titleY)
+            local titleHeight=math.ceil(s.title:GetStringHeight())
+            P.Dress("detailHead",s,titleY,line,titleHeight,true)
+            local y=titleY+titleHeight+8+D.headGap
             if s.meta then
                 s.meta:SetWidth(inner); position(s.meta,25,y)
                 y=y+math.ceil(s.meta:GetStringHeight())+10

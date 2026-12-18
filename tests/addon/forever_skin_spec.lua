@@ -229,8 +229,34 @@ for _,width in ipairs({1284,1054,724}) do
             end
             return true
         end
+        -- A card pane (Friends, Encounters, groups, Settings side) puts its name in a band: what stands under it moves down by
+        -- up to 20 px (only a point's y differs; it is negative), a view starts up to 14 px higher, and boxes get as much shorter.
+        local function inCard(twin)
+            while twin do
+                if twin.skinCard then return true end
+                twin=twin.parent
+            end
+        end
+        local function yMoved(list,other,low,high)
+            if type(list)~="table" or type(other)~="table" or #list~=#other then return false end
+            for i,point in ipairs(list) do
+                if #point~=#other[i] then return false end
+                for j,value in ipairs(point) do
+                    local twin=other[i][j]
+                    if j==#point and type(value)=="number" and type(twin)=="number" then
+                        if twin-value<low or twin-value>high then return false end
+                    -- The same kind of widget stands for the anchor: the twins are objects of two worlds.
+                    elseif value~=twin and not (type(value)=="table" and type(twin)=="table" and value.kind==twin.kind) then return false end
+                end
+            end
+            return true
+        end
         local function allowed(node,field,twin)
             local function note(reason) used[reason]=true; return true end
+            if inCard(twin) then
+                if field=="points" and yMoved(node.points,twin.points,-20,14) then return note("card pane: text under the band") end
+                if field=="height" and math.abs(node.height-twin.height)<=20 then return note("card pane: views and boxes under the band") end
+            end
             if inColors(node) then return note("Colors row: hidden under the skin") end
             if node.parent and node.parent.thumb==node and (field=="height" or field=="points") then return note("scroll thumb: follows the shorter content") end
             if field=="height" and node.height-twin.height==34 then return note("rows below Colors: 34 px higher") end
@@ -334,7 +360,8 @@ for _,width in ipairs({1284,1054,724}) do
     end
 end
 for _,reason in ipairs({"window: 50 px shorter","pane tops and footer: 50 px higher","menu: 12 px lower","column labels: 20 px, centred","brand: hidden, the title bar says it","close button: 24 px in the corner",
-    "Case: tiled inside the frame","row background: ends 3 px above the bottom","press edge: alpha 0 instead of hidden","tab label: at the bottom of the tab","Colors row: hidden under the skin","rows below Colors: 34 px higher","scroll thumb: follows the shorter content"}) do
+    "Case: tiled inside the frame","row background: ends 3 px above the bottom","press edge: alpha 0 instead of hidden","tab label: at the bottom of the tab","Colors row: hidden under the skin","rows below Colors: 34 px higher","scroll thumb: follows the shorter content",
+    "card pane: text under the band","card pane: views and boxes under the band"}) do
     check(used[reason],"exception still needed: "..reason)
 end
 

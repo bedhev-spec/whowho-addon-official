@@ -234,7 +234,7 @@ end
 local function arrangeManualDetail(d,width,nameY,nameHeight)
     local friends=S.section=="friend"
     local guild=S.section=="guildBlacklist"
-    local y=nameY+nameHeight+6
+    local y=nameY+nameHeight+6+D.headGap
     d.leaders.Begin(); d.boxDashes.Begin()
     d.emptyNote:Hide(); S.addNote:Hide(); d.noteCount:Hide()
     at(d.meta,25,y)
@@ -329,7 +329,8 @@ end
 function S.ArrangeRecordText()
     local d=S.detail
     local width=S.details:GetWidth()-50
-    local shift=S.layoutMode=="compact" and 53 or 0
+    local compact=S.layoutMode=="compact"
+    local shift=compact and 53 or 0
     -- Check status sits at the right edge of the name's first line; a name wraps before it.
     local nameWidth=S.checkStatus:IsShown() and width-32 or width
     d.name:SetWidth(nameWidth)
@@ -339,15 +340,26 @@ function S.ArrangeRecordText()
     -- The first line centres like the title, then drops by the baseline gap of the smaller font (about .3 em).
     local _,titleSize=S.pageTitle:GetFont(); local _,nameSize=d.name:GetFont()
     local nameY=headerTop+shift+math.max(0,(headerHeight-lineHeight)/2)+(titleSize-nameSize)*.3
+    -- In a band the first line centres in it, the prompt too.
+    nameY=D.headAt(not compact,lineHeight,nameY,shift)
+    local promptLine,promptY=lineHeight,23+shift
+    if S.selected==nil then
+        d.prompt:SetWidth(0); promptLine=math.ceil(d.prompt:GetStringHeight()); d.prompt:SetWidth(width)
+        promptY=D.headAt(not compact,promptLine,promptY,shift)
+        at(d.prompt,25,promptY)
+    end
     at(d.nameView,25,nameY); textViewport(d.nameView,d.name,nameWidth,nameHeight)
     at(S.checkStatus,25+width-S.checkStatus:GetWidth(),nameY+math.floor((lineHeight-S.checkStatus:GetHeight())/2))
     S.blacklistDetailsBackground:SetShown(true); S.detailsPaper:SetShown(false)
+    if S.selected then P.Dress("detailHead",S.details,nameY,lineHeight,nameHeight,not compact)
+    else P.Dress("detailHead",S.details,promptY,promptLine,math.ceil(d.prompt:GetStringHeight()),not compact) end
     arrangeManualDetail(d,width,nameY,nameHeight)
 end
 -- Builds the detail widgets inside the window `w`; ctx hands over the Shell helpers they use.
 function R.Create(w,ctx)
     placeLabel,rosterPointerBlocked,showFooter,fieldText=ctx.placeLabel,ctx.rosterPointerBlocked,ctx.showFooter,ctx.fieldText
     local details=CreateFrame("Frame",nil,w); S.details=details; details:SetPoint("TOPLEFT",D.windowWidth-D.frameInset-D.wideDetailWidth,-D.headerHeight); details:SetSize(D.wideDetailWidth,D.paneHeight); S.detailsPaper=P.Material(details,"Paper"); S.blacklistDetailsBackground=P.Paint(details,C.raised)
+    P.Dress("detailPane",details,S.blacklistDetailsBackground)
     S.blacklistDetailsBackground:Hide(); P.PaneEdge(details,"LEFT")
     S.backButton=P.Button(details,L("Back"),90,32,function() S.compactDetail=false; if S.savedOutside then S.revealSaved=false; S.savedOutside=false; S.Select(nil) else S.Refresh() end end)
     P.ButtonIcon(S.backButton,"back"); P.RoundButton(S.backButton); S.backButton:Hide()

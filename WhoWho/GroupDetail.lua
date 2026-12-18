@@ -2,7 +2,8 @@
 local P=WhowhoPreview
 local L=P.L
 local C=P.colors
-local label=P.EncounterDetail.label
+local label,firstLine=P.EncounterDetail.label,P.EncounterDetail.firstLine
+local LM=P.LayoutMetrics
 local D={}
 P.GroupDetail=D
 
@@ -24,7 +25,7 @@ end
 -- add(section) runs for a button press; the pane decides whether the entry may still be added.
 function D.Create(pane,add)
     local panel=CreateFrame("Frame",nil,pane)
-    P.Paint(panel,C.raised)
+    P.Dress("detailPane",panel,P.Paint(panel,C.raised))
     local paneEdge=P.PaneEdge(panel,"LEFT")
     local prompt=label(panel,"Select a player to see details","body",C.muted)
     prompt:SetWordWrap(true); prompt:SetJustifyV("TOP")
@@ -76,18 +77,29 @@ function D.Create(pane,add)
         if entry and entry.saved then return bottom+chipHeight+12 end
         return actions+12
     end
+    -- With a band the prompt's first line centres in it.
+    local function placePrompt()
+        local line=firstLine(prompt)
+        local top=LM.headAt(docked,line,23)
+        prompt:ClearAllPoints(); prompt:SetPoint("TOPLEFT",25,-top)
+        P.Dress("detailHead",panel,top,line,math.ceil(prompt:GetStringHeight()),docked==true)
+    end
     -- keep: the same player stays at the scroll position it had.
     local function layout(keep)
         local w=panel:GetWidth()
         local pad,top=docked and 25 or 18,docked and 20 or 18
+        if LM.headBand>0 then top=LM.headStart(docked) end
         local reserve=placeActions(pad,w-2*pad)
         view:ClearAllPoints(); view:SetPoint("TOPLEFT",pad,-top)
         view:SetSize(w-2*pad,math.max(1,panel:GetHeight()-top-reserve))
         prompt:SetWidth(w-50)
-        if not entry then return end
+        if not entry then placePrompt(); return end
         local cw=view:GetWidth()
-        local y=place(name,0,cw)+4
-        y=place(meta,y,cw)+12
+        local first=firstLine(name)
+        local shift=LM.headBand>0 and LM.headRoom(first) or 0
+        local y=place(name,shift,cw)
+        local nameHeight=y-shift
+        y=place(meta,y+4+LM.headGap,cw)+12
         for _,line in ipairs(lines) do
             if line:IsShown() then y=place(line,y,cw)+4 end
         end
@@ -95,6 +107,7 @@ function D.Create(pane,add)
         local limit=math.max(0,content:GetHeight()-view:GetHeight())
         view:SetVerticalScroll(keep and math.min(view:GetVerticalScroll(),limit) or 0)
         view:EnableMouseWheel(limit>0)
+        P.Dress("detailHead",panel,top+shift,first,nameHeight,docked==true,view)
     end
     -- docked: the full-height side pane with the Friends detail margins; otherwise the stacked card.
     function panel:Arrange(x,y,w,h,dock)
@@ -103,7 +116,7 @@ function D.Create(pane,add)
         paneEdge:SetShown(docked)
         layout(true)
     end
-    function panel:SetPrompt(text) prompt:SetText(L(text)) end
+    function panel:SetPrompt(text) prompt:SetText(L(text)); if not entry then placePrompt() end end
     -- e: key, name, class, color (r,g,b,a), meta (text), lines (texts), saved ("friend", "blacklist" or nil), guild (listed by the
     -- Guild Blacklist only: a chip beside the buttons), blocked (no add), canAdd.
     function panel:Display(e)
@@ -115,7 +128,7 @@ function D.Create(pane,add)
         local addable=e~=nil and not e.saved and not e.blocked
         friendButton:SetShown(addable); listButton:SetShown(addable)
         chip:SetShown(e~=nil and (e.saved~=nil or e.guild==true))
-        if not e then return end
+        if not e then placePrompt(); return end
         name:SetText(e.name); name:SetTextColor(unpack(e.color))
         meta:SetText(e.meta)
         for i,text in ipairs(e.lines) do

@@ -28,6 +28,8 @@ local atlases={
     "common-button-square-gray-up","common-button-square-gray-down","Legacy-Challenge-Left-Sub-Tab","Legacy-Challenge-Left-Sub-Tab-selected",
     "common-button-list-collapseExpand","common-dropdown-bg","Legacy-Tree-Frame-divider-Vertical",
     "Options_Tab_Left","Options_Tab_Middle","Options_Tab_Right","Options_Tab_Active_Left","Options_Tab_Active_Middle","Options_Tab_Active_Right",
+    "Legacy-Challenge-Cards-tiled-vertical-Disable","Legacy-Challenge-Cards-tiled-top-Disable","Legacy-Challenge-Cards-tiled-bottom-Disable",
+    "Legacy-Challenge-Cards-Ribbon-Blue",
 }
 for _,piece in ipairs({"128-RedButton-Left","_128-RedButton-Center","128-RedButton-Right"}) do
     atlases[#atlases+1]=piece.."-Pressed"; atlases[#atlases+1]=piece.."-Disabled"
@@ -81,6 +83,8 @@ function Skin.start()
     local D=P.LayoutMetrics
     D.windowHeight=D.windowHeight-(D.headerHeight-22)
     D.headerHeight,D.navTop=22,44
+    -- Detail names stand in a 46 px band 4 px under the card's top (6 more when docked); 14 px under the name clears the band by 6.
+    D.headBand,D.headTop,D.headTopDocked,D.headGap=46,4,10,14
     P.skin=painters
     started=true
     return true
@@ -165,6 +169,83 @@ end
 -- The client's font is lower than ours: centred in the sort button's row, not hung from its top.
 function painters.rosterColumns(labels)
     for _,label in ipairs(labels) do label:SetHeight(20); label:SetJustifyV("MIDDLE") end
+end
+
+-- Detail cards: the client's grey card behind a pane, with a ribbon band behind the name or prompt.
+local cardInset={9,6,9,5} -- left, top, right, bottom: a docked pane leaves its bronze divider free
+local noInset={0,0,0,0}
+local ribbonName="Legacy-Challenge-Cards-Ribbon-Blue"
+local function layoutCard(panel,docked)
+    local card=panel.skinCard
+    local l,t,r,b=unpack(docked and cardInset or noInset)
+    local top,bottom=sizes["Legacy-Challenge-Cards-tiled-top-Disable"][2],sizes["Legacy-Challenge-Cards-tiled-bottom-Disable"][2]
+    -- A card too low for both ends squeezes the bottom one.
+    bottom=math.min(bottom,math.max(0,panel:GetHeight()-t-b-top))
+    card.top:ClearAllPoints(); card.top:SetPoint("TOPLEFT",panel,"TOPLEFT",l,-t); card.top:SetPoint("TOPRIGHT",panel,"TOPRIGHT",-r,-t); card.top:SetHeight(top)
+    card.bottom:ClearAllPoints(); card.bottom:SetPoint("BOTTOMLEFT",panel,"BOTTOMLEFT",l,b); card.bottom:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-r,b); card.bottom:SetHeight(bottom)
+    -- One stretched copy: repeated, the art shows a line every 62 px.
+    card.vertical:ClearAllPoints(); card.vertical:SetPoint("TOPLEFT",panel,"TOPLEFT",l,-(t+10)); card.vertical:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-r,b+10)
+end
+function painters.detailPane(panel,fill)
+    plain(fill,"0E0A08",1)
+    local card={vertical=ownTexture(panel,"BACKGROUND",1),top=ownTexture(panel,"BACKGROUND",2),bottom=ownTexture(panel,"BACKGROUND",2)}
+    card.vertical:SetAtlas("Legacy-Challenge-Cards-tiled-vertical-Disable")
+    card.top:SetAtlas("Legacy-Challenge-Cards-tiled-top-Disable")
+    card.bottom:SetAtlas("Legacy-Challenge-Cards-tiled-bottom-Disable")
+    panel.skinCard=card
+    layoutCard(panel,false)
+end
+
+-- The ribbon fades out on its right: its left half over the left half of the band, the same half mirrored over the right.
+local function ribbon(parent,layer,sub)
+    local halves={left=ownTexture(parent,layer,sub),right=ownTexture(parent,layer,sub)}
+    for _,half in pairs(halves) do half:SetAtlas(ribbonName) end
+    halves.left:SetTexCoord(0,.5,0,1); halves.right:SetTexCoord(.5,0,0,1)
+    return halves
+end
+-- inset: how far the frame's sides lie outside the band; y: the band's top under the frame's top.
+local function placeRibbon(halves,frame,inset,y,height)
+    halves.left:ClearAllPoints()
+    halves.left:SetPoint("TOPLEFT",frame,"TOPLEFT",inset,-y); halves.left:SetPoint("TOPRIGHT",frame,"TOP",0,-y); halves.left:SetHeight(height)
+    halves.right:ClearAllPoints()
+    halves.right:SetPoint("TOPLEFT",frame,"TOP",0,-y); halves.right:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-inset,-y); halves.right:SetHeight(height)
+end
+-- A band behind text in a scroll view moves with it and is cut at the card's inner edge, so it lives in a clipping frame.
+local function syncHead(head)
+    local panel,view=head.panel,head.view
+    local l,t,r,b=unpack(head.docked and cardInset or noInset)
+    if head.clip then head.clip:SetShown(view~=nil) end
+    for _,half in pairs(head.fixed) do half:SetShown(view==nil) end
+    if view then
+        head.clip:ClearAllPoints()
+        head.clip:SetPoint("TOPLEFT",panel,"TOPLEFT",l+5,-(t+4)); head.clip:SetPoint("BOTTOMRIGHT",panel,"BOTTOMRIGHT",-(r+5),b+4)
+        placeRibbon(head.moving,head.clip,0,head.y-(t+4)-view:GetVerticalScroll(),head.height)
+    else
+        placeRibbon(head.fixed,panel,l+5,head.y,head.height)
+    end
+end
+-- owner: the pane or the part of it that holds the text; top, lineHeight, height: its first line and all its lines (pane
+-- coordinates, unscrolled); view: the scroll frame the text is in.
+function painters.detailHead(owner,top,lineHeight,height,docked,view)
+    local panel=owner.skinCard and owner or owner:GetParent()
+    layoutCard(panel,docked)
+    local head=owner.skinHead
+    if not head then
+        head={panel=panel,fixed=ribbon(owner,"BACKGROUND",3)}
+        owner.skinHead=head
+    end
+    local zone=P.LayoutMetrics.headBand
+    head.y,head.height,head.docked,head.view=top+lineHeight/2-zone/2,zone+math.max(0,height-lineHeight),docked,view
+    if view and not head.clip then
+        local clip=own(CreateFrame("Frame",nil,panel))
+        clip:SetClipsChildren(true)
+        -- Below the text, above the pane's own art.
+        clip:SetFrameLevel(math.max(0,view:GetFrameLevel()-1))
+        -- BORDER: the clip frame has the pane's level, so its ribbon is ordered against the card pieces (BACKGROUND) by layer.
+        head.clip,head.moving=clip,ribbon(clip,"BORDER")
+        view:HookScript("OnVerticalScroll",function() syncHead(head) end)
+    end
+    syncHead(head)
 end
 
 function painters.sectionBand(band)
