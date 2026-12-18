@@ -124,10 +124,11 @@ end
 local function number(v) return string.format("%.6g",v) end
 -- One line per widget the skin did not create, in creation order; a reference to another widget is its place in that list.
 local fields={"kind","parent","width","height","points","text","shown"}
-function K.dump(s)
+-- skip(node): a widget that has no twin in the other run, left out like our own.
+function K.dump(s,skip)
     local index,kept={},{}
     for _,node in ipairs(s.nodes) do
-        if not isOwn(node) then kept[#kept+1]=node; index[node]=#kept end
+        if not isOwn(node) and not (skip and skip(node)) then kept[#kept+1]=node; index[node]=#kept end
     end
     local function ref(v)
         if index[v] then return "#"..index[v] end

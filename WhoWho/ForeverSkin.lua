@@ -22,7 +22,7 @@ local palette={
 
 -- Every atlas the painters use: the trial asks for all of them.
 local atlases={
-    "UI-Frame-PortraitMetal-CornerTopLeft","RedButton-Exit","RedButton-exit-pressed","RedButton-Highlight","_UI-Frame-TopTileStreaks",
+    "UI-Frame-PortraitMetal-CornerTopLeft","RedButton-Exit","RedButton-exit-pressed","RedButton-Highlight",
     "128-RedButton-Left","_128-RedButton-Center","128-RedButton-Right","128-RedButton-Highlight",
     "common-button-tertiary-normal","common-button-tertiary-hover","common-button-tertiary-pressed","common-button-tertiary-disabled",
     "common-button-square-gray-up","common-button-square-gray-down","Legacy-Challenge-Left-Sub-Tab","Legacy-Challenge-Left-Sub-Tab-selected",
@@ -77,6 +77,10 @@ function Skin.start()
         local from,to=I.rgb(hex),C[role]
         if to then for i=1,4 do to[i]=from[i] end end
     end
+    -- No second title under the title bar: the panes start right below it, and the menu clears the mascot's ring.
+    local D=P.LayoutMetrics
+    D.windowHeight=D.windowHeight-(D.headerHeight-22)
+    D.headerHeight,D.navTop=22,44
     P.skin=painters
     started=true
     return true
@@ -156,6 +160,11 @@ end
 function painters.rosterRow(row)
     row.background:ClearAllPoints()
     row.background:SetPoint("TOPLEFT"); row.background:SetPoint("BOTTOMRIGHT",0,3)
+end
+
+-- The client's font is lower than ours: centred in the sort button's row, not hung from its top.
+function painters.rosterColumns(labels)
+    for _,label in ipairs(labels) do label:SetHeight(20); label:SetJustifyV("MIDDLE") end
 end
 
 function painters.sectionBand(band)
@@ -328,7 +337,8 @@ function painters.viewSwitch(switch,base,ring)
     for _,b in pairs(switch.buttons) do b.viewSwitch=true end
     hide(base); hide(ring)
     local track=ownTexture(switch,"BACKGROUND",1)
-    track:SetAllPoints(switch)
+    -- The art has an empty border: its frame must land on the switch's edges, not on the text.
+    track:SetPoint("TOPLEFT",switch,"TOPLEFT",-8,7); track:SetPoint("BOTTOMRIGHT",switch,"BOTTOMRIGHT",8,-7)
     setAtlas(track,"common-dropdown-bg",{12,12,12,12})
 end
 function painters.viewSwitchPaint(switch,view)
@@ -343,7 +353,7 @@ function painters.window(w,parts)
     local front=ownFrame(w,6)
     front:EnableMouse(false)
     NineSliceUtil.ApplyLayoutByName(front,frameLayout)
-    parts.badge:ClearAllPoints(); parts.badge:SetSize(60,60); parts.badge:SetPoint("CENTER",w,"TOPLEFT",25,-23)
+    parts.badge:SetParent(front); parts.badge:ClearAllPoints(); parts.badge:SetSize(60,60); parts.badge:SetPoint("CENTER",w,"TOPLEFT",25,-23)
     -- The client's title strip is a 128 px tile: one plain piece over it, so a wide window shows no repeats.
     local bar=ownFrame(front,1)
     bar:EnableMouse(false)
@@ -351,10 +361,7 @@ function painters.window(w,parts)
     strip:SetPoint("TOPLEFT",w,"TOPLEFT",56,-3); strip:SetPoint("BOTTOMRIGHT",w,"TOPRIGHT",-5,-18)
     local title=own(P.Label(bar,"WhoWho","body",heading))
     title:SetPoint("CENTER",w,"TOP",0,-12)
-    parts.brand:ClearAllPoints(); parts.brand:SetPoint("LEFT",w,"TOPLEFT",62,-45); P.FontSize(parts.brand,24)
-    local band=ownTexture(w,"BORDER",-3)
-    band:SetAtlas("_UI-Frame-TopTileStreaks"); band:SetHorizTile(true); band:SetHeight(43)
-    band:SetPoint("TOPLEFT",w,"TOPLEFT",2,-21); band:SetPoint("TOPRIGHT",w,"TOPRIGHT",-2,-21)
+    parts.brand:Hide()
     local button=parts.closeButton
     button.skinClose=true
     button:SetFrameLevel(w:GetFrameLevel()+8)

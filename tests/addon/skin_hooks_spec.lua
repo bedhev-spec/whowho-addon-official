@@ -9,7 +9,7 @@ end
 
 local parts={"material","paint","paneEdge","rowChrome","font","label","button","choice","choicePaint","chip",
     "field","pageHeader","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
-    "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window","tabRule"}
+    "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window","tabRule","rosterColumns"}
 
 local cur -- the booted namespace, for hooks that need today's state
 local function boot(vw,skin)
@@ -92,6 +92,7 @@ local shape={
     rosterRow={with(isFrame,"background","rule")}, rosterRowPaint={with(isFrame,"leadingEdge")},
     viewSwitch={with(isFrame,"buttons"),isTex,isTex}, viewSwitchPaint={with(isFrame,"buttons"),function(x) return isStr(x) or isNum(x) end},
     nav={with(isFrame,"icon","label"),isBool}, tabRule={isTex,isNum},
+    rosterColumns={function(x) return type(x)=="table" and #x==4 and isFont(x[1]) and isFont(x[2]) and isFont(x[3]) and isFont(x[4]) end},
     window={isFrame,with(function(x) return type(x)=="table" end,"case","rim","badge","brand","headerRule","footerBand","footerRule","closeButton")},
 }
 -- Facts that tell the arguments apart, not only their kind: layer, sublevel, texture name, size, parent, real state.
@@ -106,6 +107,14 @@ local facts={
         return edge.allPoints==control and edge.sublevel==nil and surface.sublevel==1 and surface.parent==control
     end,
     pageHeader=function(band,rule,parent) return band.sublevel==-2 and band.height>1 and rule.height==1 and rule.sublevel==nil and band.parent==parent end,
+    -- The four column labels of the Friends list, in the order Role, Status, Copy, Invite, on one frame.
+    rosterColumns=function(labels)
+        local want={"Role","Status","Copy","Invite"}
+        for i,text in ipairs(want) do
+            if labels[i].text~=cur.L(text) or labels[i].parent~=labels[1].parent or labels[i].layer~="OVERLAY" then return false end
+        end
+        return labels[1].parent==cur.Shell.list
+    end,
     -- A one pixel rule on a pane, with the overhang that lines it up with its tabs: 6 where the pane insets it, else 0.
     tabRule=function(rule,overhang) return rule.height==1 and rule.layer=="BORDER" and (overhang==0 or overhang==6) and rule.parent~=nil and rule.parent.kind=="Frame" end,
     nav=function(button,compact) return compact==(button:GetParent():GetWidth()==cur.LayoutMetrics.compactNavWidth) end,

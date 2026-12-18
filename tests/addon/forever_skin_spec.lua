@@ -51,6 +51,29 @@ do
     check(old.db.theme==nil and old.ForeverSkin.available()==true,"an old save without the key loads as before")
 end
 
+-- The window's numbers in the WhoWho look: 720 high, header 72, menu 32, footer and refresh status at -689.
+local function topLeft(frame)
+    local at=frame.points[#frame.points]
+    if at[1]=="TOPLEFT" then return at[#at-1],-at[#at] end
+    return at[#at-1],-at[#at]
+end
+local function whoLook(p,S,tag)
+    local D=p.LayoutMetrics
+    check(D.windowHeight==720 and D.headerHeight==72 and D.navTop==32 and D.paneHeight==608,tag..": the WhoWho metrics")
+    eq(S.window:GetHeight(),720,tag..": window height")
+    eq(select(2,topLeft(S.footer)),689,tag..": footer")
+    eq(select(2,topLeft(S.refreshStatus)),689,tag..": refresh status")
+    eq(select(2,topLeft(S.list)),72,tag..": pane top")
+    eq(select(2,topLeft(S.nav.friend)),32,tag..": menu offset")
+end
+do
+    local p,_,_,S=K.boot(1284,nil)
+    whoLook(p,S,"WhoWho look")
+    for _,label in ipairs({S.columnRole,S.columnPresence,S.columnCopy,S.columnInvite}) do
+        check(label.height==0 and label.justifyV==nil,"the column labels are untouched in the WhoWho look")
+    end
+end
+
 -- 2. Fallback: each failure gives exactly today's look, keeps the saved choice and leaves the skin off.
 local modes={"noTexture","noNine","noLayout","layoutString","infoThrows","applyThrows","oddString","noWidth","noHeight","noClear","clearThrows"}
 for _,name in ipairs(listed) do modes[#modes+1]="missing:"..name end
@@ -77,6 +100,7 @@ for _,mode in ipairs(modes) do
     end
     sameRows(baselines[key].rows,K.dump(sb2),mode..": same widgets as without the saved theme")
     check(p.colors.copper[1]==baselines[key].copper,mode..": the palette is today's")
+    whoLook(p,S,mode)
 end
 
 -- 3. Colours.
@@ -194,13 +218,13 @@ for _,width in ipairs({1284,1054,724}) do
                 node=node.parent
             end
         end
-        local function movedUp(list,other)
+        local function movedBy(list,other,delta)
             if type(list)~="table" or type(other)~="table" or #list~=#other then return false end
             for i,point in ipairs(list) do
                 if #point~=#other[i] then return false end
                 for j,value in ipairs(point) do
                     local twin=other[i][j]
-                    if value~=twin and not (j==#point and type(value)=="number" and type(twin)=="number" and twin-value==34) then return false end
+                    if value~=twin and not (j==#point and type(value)=="number" and type(twin)=="number" and twin-value==delta) then return false end
                 end
             end
             return true
@@ -210,9 +234,13 @@ for _,width in ipairs({1284,1054,724}) do
             if inColors(node) then return note("Colors row: hidden under the skin") end
             if node.parent and node.parent.thumb==node and (field=="height" or field=="points") then return note("scroll thumb: follows the shorter content") end
             if field=="height" and node.height-twin.height==34 then return note("rows below Colors: 34 px higher") end
-            if field=="points" and movedUp(node.points,twin.points) then return note("rows below Colors: 34 px higher") end
-            if node.kind=="Texture" and window(node) and tostring(node.texture):find("MascotBadge",1,true) then return note("badge: size and place in the ring") end
-            if node.kind=="FontString" and window(node) and node.text=="WhoWho" and field=="points" then return note("brand: 24 px label at the new place") end
+            if field=="points" and movedBy(node.points,twin.points,34) then return note("rows below Colors: 34 px higher") end
+            -- The title bar is the only title: the panes start 50 px higher, the footer too, the window is 50 px shorter, the menu 12 px lower.
+            if node==Sa.window and field=="height" and node.height-twin.height==50 then return note("window: 50 px shorter") end
+            if node.parent==Sa.window and field=="points" and movedBy(node.points,twin.points,50) then return note("pane tops and footer: 50 px higher") end
+            if node.parent==Sa.navFrame and field=="points" and movedBy(node.points,twin.points,-12) then return note("menu: 12 px lower") end
+            if field=="height" and twin.height==20 and node.height==0 and (node==Sa.columnRole or node==Sa.columnPresence or node==Sa.columnCopy or node==Sa.columnInvite) then return note("column labels: 20 px, centred") end
+            if node.kind=="FontString" and window(node) and node.text=="WhoWho" and field=="shown" then return note("brand: hidden, the title bar says it") end
             if node==Sa.closeButton and (field=="width" or field=="height" or field=="points") then return note("close button: 24 px in the corner") end
             if node.kind=="Texture" and field=="points" and tostring(node.texture):find("LedgerCase",1,true) and window(node) then return note("Case: tiled inside the frame") end
             if field=="points" and node.kind=="FontString" and node.parent and node.parent.underline and node.parent.label==node then return note("tab label: at the bottom of the tab") end
@@ -225,8 +253,45 @@ for _,width in ipairs({1284,1054,724}) do
             end
             return false
         end
-        sameRows(K.dump(sa),K.dump(sb),tag..": same layout",allowed)
+        sameRows(K.dump(sa,function(node) return node.kind=="Texture" and window(node) and tostring(node.texture):find("MascotBadge",1,true) end),K.dump(sb),tag..": same layout",allowed)
         atlasesListed(sb,tag)
+        -- Geometry: the menu clears the mascot's ring, the badge sits between menu and ring art, the footer lies under the panes.
+        do
+            local w=Sb.window
+            local D=pb.LayoutMetrics
+            local navX,navY=topLeft(Sb.navFrame)
+            for key,button in pairs(Sb.nav) do
+                local bx,by=topLeft(button)
+                local x0,y0=navX+bx,navY+by
+                local x1,y1=x0+button:GetWidth(),y0+button:GetHeight()
+                local dx,dy=math.max(x0-25,0,25-x1),math.max(y0-23,0,23-y1)
+                check(math.sqrt(dx*dx+dy*dy)>=31,tag..": the "..key.." menu button stays clear of the ring")
+            end
+            local front,badge
+            for _,child in ipairs(w.children) do if child.skinOwn and child.nineSlice then front=child end end
+            for _,child in ipairs(front.children) do if tostring(child.texture):find("MascotBadge",1,true) then badge=child end end
+            check(badge and badge.layer=="ARTWORK" and front.TopLeftCorner.layer=="OVERLAY","the badge is below the ring art on the same frame")
+            for _,button in pairs(Sb.nav) do check(front.level>button:GetFrameLevel(),tag..": the badge frame is above the menu") end
+            for _,label in ipairs({Sb.footer,Sb.refreshStatus}) do
+                local _,y=topLeft(label)
+                check(y>=D.headerHeight+D.paneHeight and y<D.windowHeight,tag..": footer line inside the window, under the panes ("..y..")")
+            end
+            -- "WhoWho" shows once in the frame: the title.
+            local bar
+            for _,child in ipairs(front.children) do if child.skinOwn and child.kind=="Frame" then bar=child end end
+            local seen=0
+            for _,frame in ipairs({w,front,bar}) do
+                for _,child in ipairs(frame.children) do if child.kind=="FontString" and child.text=="WhoWho" and child:IsVisible() then seen=seen+1 end end
+            end
+            eq(seen,1,tag..": WhoWho shows once in the window frame")
+            -- Friends list: the four column labels are centred on the sort button.
+            Sb.SetSection("friend")
+            local _,sortTop=topLeft(Sb.sortButton)
+            for _,label in ipairs({Sb.columnRole,Sb.columnPresence}) do
+                local _,top=topLeft(label)
+                check(label.height==20 and label.justifyV=="MIDDLE" and top+10==sortTop+Sb.sortButton:GetHeight()/2,tag..": a column label is centred on the sort button ("..top.."/"..sortTop..")")
+            end
+        end
         -- The title strip is one plain piece over the client's 128 px tile, under the title and the close button.
         do
             local w,front,bar=Sb.window
@@ -268,7 +333,7 @@ for _,width in ipairs({1284,1054,724}) do
         end
     end
 end
-for _,reason in ipairs({"badge: size and place in the ring","brand: 24 px label at the new place","close button: 24 px in the corner",
+for _,reason in ipairs({"window: 50 px shorter","pane tops and footer: 50 px higher","menu: 12 px lower","column labels: 20 px, centred","brand: hidden, the title bar says it","close button: 24 px in the corner",
     "Case: tiled inside the frame","row background: ends 3 px above the bottom","press edge: alpha 0 instead of hidden","tab label: at the bottom of the tab","Colors row: hidden under the skin","rows below Colors: 34 px higher","scroll thumb: follows the shorter content"}) do
     check(used[reason],"exception still needed: "..reason)
 end
@@ -432,7 +497,11 @@ do
     check(colorIs(b.label.textColor,"FFFFFF") and colorIs(a.label.textColor,"FFD100"),"and the text colours")
     local track
     for _,child in ipairs(sw.children) do if child.skinOwn and child.atlas=="common-dropdown-bg" then track=child end end
-    check(track and track.sliceMargins and track.sliceMargins[1]==12 and track.sliceMargins[4]==12 and track.allPoints==sw,"the track covers the switch with margins 12")
+    check(track and track.sliceMargins and track.sliceMargins[1]==12 and track.sliceMargins[4]==12,"the track has margins 12")
+    local one,two=track.points[1],track.points[2]
+    check(#track.points==2 and one[1]=="TOPLEFT" and one[2]==sw and one[3]=="TOPLEFT" and one[4]==-8 and one[5]==7
+        and two[1]=="BOTTOMRIGHT" and two[2]==sw and two[3]=="BOTTOMRIGHT" and two[4]==8 and two[5]==-7,"the track reaches 8 px past the sides and 7 past top and bottom")
+    check(track.sliceMargins[2]+track.sliceMargins[4]<=sw:GetHeight()+14,"and its margins fit its larger height")
     originalsHidden({background=nil})
     for _,child in ipairs(sw.children) do
         if child.kind=="Texture" and tostring(child.texture):find("Ledger",1,true) then check(hidden(child) or child.skinOwn,"switch base and ring are hidden") end
@@ -605,7 +674,7 @@ do
     for _,child in ipairs(w.children) do if child.skinOwn and child.nineSlice then front=child end end
     check(front and front.nineSlice=="PortraitFrameTemplate" and front.allPoints==w and front.level==w:GetFrameLevel()+6 and front.EnableMouseArgs[1]==false,"the metal frame is an own frame over the window, without the mouse")
     local badge
-    for _,child in ipairs(w.children) do if tostring(child.texture):find("MascotBadge",1,true) then badge=child end end
+    for _,child in ipairs(front.children) do if tostring(child.texture):find("MascotBadge",1,true) then badge=child end end
     local at=badge.points[#badge.points]
     check(badge.width==60 and badge.height==60 and at[1]=="CENTER" and at[3]=="TOPLEFT" and at[4]==25 and at[5]==-23,"the mascot sits in the ring")
     local title
@@ -615,12 +684,10 @@ do
     check(title and title.skinOwn and colorIs(title.textColor,"FFD100") and title.points[1][1]=="CENTER" and title.points[1][3]=="TOP" and title.points[1][5]==-12,"WhoWho in the title strip")
     local brand
     for _,child in ipairs(w.children) do if child.kind=="FontString" and child.text=="WhoWho" then brand=child end end
-    local b=brand.points[#brand.points]
-    check(b[1]=="LEFT" and b[3]=="TOPLEFT" and b[4]==62 and b[5]==-45 and brand.fontStyle[2]==24,"brand at 62,-45 in 24 px")
+    check(brand and brand.shown==false,"the brand label under the title bar is hidden")
     local band
     for _,child in ipairs(w.children) do if child.atlas=="_UI-Frame-TopTileStreaks" then band=child end end
-    check(band and band.skinOwn and band.horizTile and band.height==43 and band.layer=="BORDER" and band.sublevel==-3,"the header band is tiled")
-    check(band.points[1][1]=="TOPLEFT" and band.points[1][4]==2 and band.points[1][5]==-21 and band.points[2][1]=="TOPRIGHT" and band.points[2][4]==-2,"under the title strip")
+    check(band==nil,"and there is no band under it")
     check(colorIs(S.footerRule.color,"5E4D37"),"the footer rule is bronze")
     local headerRule
     for _,child in ipairs(w.children) do if child.width==1 and child.height==30 then headerRule=child end end
@@ -628,6 +695,33 @@ do
 end
 
 atlasesListed(s,"state checks")
+
+-- The window in the Forever look: 670 high, header 22, menu 44, the panes keep their size.
+do
+    local D=p.LayoutMetrics
+    check(D.windowHeight==670 and D.headerHeight==22 and D.navTop==44 and D.paneHeight==608,"the Forever metrics")
+    p.ForeverSkin.start()
+    check(D.windowHeight==670 and D.headerHeight==22 and D.navTop==44,"starting again does not shrink it again")
+    local fresh,_,_,T=K.boot(1284,{theme="forever"})
+    eq(T.window:GetHeight(),670,"window height")
+    eq(T.list:GetHeight(),608,"the list keeps its size"); eq(T.navFrame:GetHeight(),608,"and the menu pane")
+    eq(select(2,topLeft(T.list)),22,"panes start under the title bar")
+    eq(select(2,topLeft(T.footer)),639,"footer"); eq(select(2,topLeft(T.refreshStatus)),639,"refresh status")
+    eq(select(2,topLeft(T.nav.friend)),44,"the menu clears the ring")
+    -- The scale limit follows the window height; the dialogs fit it.
+    local _,top=fresh.ScaleLimits()
+    check(near(top,(800-24)/670),"the scale limit follows the shorter window ("..top..")")
+    local who=K.boot(1284,nil)
+    check(near(select(2,who.ScaleLimits()),(800-24)/720),"while the WhoWho look keeps its own limit")
+    for _,section in ipairs({"friend","blacklist","guildBlacklist"}) do
+        T.SetSection(section); T.addButton:Click()
+        local height=T.editor.controls.form:GetHeight()
+        check(height<=T.window:GetHeight(),"the editor fits the shorter window in "..section.." ("..height..")")
+        T.editor.Hide()
+    end
+    check(T.deleteDialog:GetHeight()<=T.window:GetHeight(),"the delete dialog fits")
+    check(e.WhowhoGroupClearDialog==nil or e.WhowhoGroupClearDialog:GetHeight()<=T.window:GetHeight(),"the clear dialog fits")
+end
 
 -- Group page: a header row has no plate of its own, also after it was a member row and the other way round.
 do
