@@ -66,14 +66,26 @@ local function fieldCheck(box,owner,tag)
     local host=f.host
     check(host.skinOwn and host.parent==owner and host.allPoints==owner,tag..": the pieces hang on an own frame that fills the owner")
     eq(host:GetScale(),.5,tag..": the frame's scale")
-    eq(host:GetFrameLevel(),owner:GetFrameLevel(),tag..": the frame's level is the owner's")
+    -- Below the box that holds the text, not below the page or dialog it stands on: the text is above the art.
+    eq(host:GetFrameLevel(),owner:GetFrameLevel()-1,tag..": the art's level is one below the box that holds the text")
+    check(owner:GetFrameLevel()>=1 and host:GetFrameLevel()>=0,tag..": and not below zero")
+    -- Its layer is above every background texture (ground, card, stone, fills) of the frames it stands on.
+    local up=owner.parent
+    while up do
+        for _,texture in ipairs(up.children) do
+            if texture.kind=="Texture" and texture.layer=="BACKGROUND" and not hidden(texture) then
+                for _,piece in ipairs(f.base) do check(above(piece,texture),tag..": the art is above a background texture of its page or dialog") end
+            end
+        end
+        up=up.parent
+    end
     check(host.EnableMouseArgs and host.EnableMouseArgs[1]==false,tag..": the frame takes no mouse")
     check(owner.EnableMouseArgs==nil or owner.EnableMouseArgs[1]~=false,tag..": and the box still does")
     stays(box.fieldSkin,tag.." original field texture")
     for i,name in ipairs(fieldArt) do
         local b,l=f.base[i],f.light[i]
         check(b.skinOwn and l.skinOwn and b.atlas==name and l.atlas==name and b.parent==host and l.parent==host,tag..": piece "..i.." is ours, "..name)
-        check(b.layer=="BACKGROUND" and l.layer=="BACKGROUND" and above(l,b),tag..": the light lies over its piece, both under the text")
+        check(b.layer=="BORDER" and l.layer=="BORDER" and above(l,b),tag..": the light lies over its piece, both under the text")
         check(sliceIs(b,0,12,0,12) and sliceIs(l,0,12,0,12),tag..": the 12 px corners of piece "..i.." stay whole")
         check(blend(l)=="ADD" and colorIs(l.vertexColor,"FFD100") and l.allPoints==b and blend(b)==nil,tag..": the light is the piece again, added, in gold")
     end

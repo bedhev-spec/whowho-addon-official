@@ -40,13 +40,14 @@ end
 local fieldMargins={0,12,0,12} -- the 12 px corners of the 40 px art stay whole on any height
 local function fieldPieces(owner)
     -- The client draws this art at half size (16x40 as 8x20): one half-scale frame over the owner halves the numbers below.
-    -- Its level is the owner's, not a new child's, so the box's text stays above it; it takes no mouse.
+    -- Its level is one below the owner's, so the box's text, hint and icon are above it whatever the order inside one level.
+    -- That is the level of the page or dialog, whose ground, card, stone and fills are BACKGROUND: the pieces are BORDER; no mouse.
     local host=own(CreateFrame("Frame",nil,owner))
-    host:SetAllPoints(owner); host:SetFrameLevel(owner:GetFrameLevel()); host:SetScale(.5); host:EnableMouse(false)
+    host:SetAllPoints(owner); host:SetFrameLevel(math.max(0,owner:GetFrameLevel()-1)); host:SetScale(.5); host:EnableMouse(false)
     local base,light={},{}
     for i,name in ipairs(fieldArt) do
-        base[i]=ownTexture(host,"BACKGROUND",1); setAtlas(base[i],name,fieldMargins)
-        light[i]=ownTexture(host,"BACKGROUND",2); setAtlas(light[i],name,fieldMargins)
+        base[i]=ownTexture(host,"BORDER",1); setAtlas(base[i],name,fieldMargins)
+        light[i]=ownTexture(host,"BORDER",2); setAtlas(light[i],name,fieldMargins)
         light[i]:SetAllPoints(base[i]); light[i]:SetBlendMode("ADD"); light[i]:SetVertexColor(unpack(gold))
     end
     base[1]:SetPoint("TOPLEFT",host,"TOPLEFT"); base[1]:SetPoint("BOTTOMLEFT",host,"BOTTOMLEFT"); base[1]:SetWidth(sizes[fieldArt[1]][1])
