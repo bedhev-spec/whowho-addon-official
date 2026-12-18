@@ -113,7 +113,7 @@ do
         "the group links to the re-added entry")
 end
 
--- Re-add inside the grace: the old episode still runs, so the count is not asserted (known limit).
+-- Re-add inside the grace: the old episode still runs, yet it is one meeting, counted once.
 do
     local _,s,e,A=fresh()
     local ledger=A.encounterLedger
@@ -124,10 +124,14 @@ do
     assert(A.delete(old))
     local new=s:add("First Person","first")
     s:tick(3)
+    local live=groupsOf(ledger,e.GetServerTime(),"first")
+    check(#live==1 and live[1].count==1,"during the grace the re-add shows one group, count 1")
     s:set("target",nil,nil,true)
     s:tick(10)
     local groups=groupsOf(ledger,e.GetServerTime(),"first")
-    check(#groups==1 and ledger.blacklistRecord(groups[1].row) and ledger.blacklistRecord(groups[1].row).id==new.id,
+    check(#groups==1 and groups[1].count==1 and #e.WhowhoEncounterDB.regions[3]==1,
+        "after the player leaves: one group, count 1, one stored row")
+    check(ledger.blacklistRecord(groups[1].row) and ledger.blacklistRecord(groups[1].row).id==new.id,
         "a re-add inside the grace leaves one group linked to the new entry")
 end
 
@@ -228,38 +232,33 @@ do
         "View from the merged row opens the re-added entry without a saved GUID")
 end
 
--- Guild rows keep their own identity; a Guild row and a Personal row of one GUID stay two groups.
+-- A player is its region and GUID: Guild rows under two displayed names, and a Personal entry added later, are one group.
 do
     local _,s,e,A,world=guildWorld()
     local ledger=A.encounterLedger
-    local function guildGroups()
-        local found={}
-        for _,g in ipairs(groupsOf(ledger,e.GetServerTime()+5100,"gp")) do
-            if g.row.playerId>=1e9 then found[#found+1]=g end
-        end
-        return found
-    end
+    local function all() return groupsOf(ledger,e.GetServerTime()+5100,"gp") end
     world.listed["Guild Other"]=true
     world.meet("Guild Person","gp")
     world.meet("Guild Other","gp")
-    check(#guildGroups()==2,"two Guild rows of one GUID under another displayed name stay two groups")
+    check(#all()==1 and all()[1].count==1 and #e.WhowhoEncounterDB.regions[3]==1,
+        "a Guild row of one GUID under another displayed name within ten minutes is the same meeting")
+    s:tick(700)
+    world.meet("Guild Other","gp")
+    s:tick(700)
     world.meet("Guild Person","gp")
-    local counts=0
-    for _,g in ipairs(guildGroups()) do counts=counts+g.count end
-    check(#guildGroups()==2 and counts==2,"a Guild repeat merges within its own name only")
+    check(#all()==1 and all()[1].count==3 and #e.WhowhoEncounterDB.regions[3]==3,"Guild repeats under two names count in one group")
+    check(ledger.blacklistRecord(all()[1].row)==nil,"a Guild row has no Personal entry before one is added")
     local personal=s:add("Guild Person","gp")
-    for _,g in ipairs(guildGroups()) do
-        check(ledger.blacklistRecord(g.row)==nil,"a Guild row never links to a Personal entry of its GUID")
-    end
-    check(ledger.latestBlacklistObservation(personal)==nil,"a Guild row of the same GUID is no observation of the Personal entry")
-    -- Within ten minutes of the Guild rows: it still must not merge into one.
+    check(ledger.blacklistRecord(all()[1].row) and ledger.blacklistRecord(all()[1].row).id==personal.id,
+        "once a Personal entry has the GUID, the group links to it")
+    check(ledger.latestBlacklistObservation(personal)~=nil,"a Guild row of the same GUID is an observation of the Personal entry")
+    -- Within ten minutes of the Guild rows its meeting joins the last row, now recorded under the Personal entry.
     meet(ledger,personal,e.GetServerTime()+30)
-    check(ledger.latestBlacklistObservation(personal)~=nil,"its own meeting is")
-    local all=groupsOf(ledger,e.GetServerTime()+5100,"gp")
-    local total=0
-    for _,g in ipairs(all) do total=total+g.count end
-    check(#all==3 and #guildGroups()==2 and total==3 and #e.WhowhoEncounterDB.regions[3]==3,
-        "a Personal row with the GUID of Guild rows stays a separate group and row")
+    local g=all()
+    check(#g==1 and g[1].count==3 and g[1].row.playerId==personal.id and #e.WhowhoEncounterDB.regions[3]==3,
+        "a Personal meeting inside the window joins the same group and row")
+    meet(ledger,personal,e.GetServerTime()+5000)
+    check(#all()==1 and all()[1].count==4 and #e.WhowhoEncounterDB.regions[3]==4,"a later Personal meeting counts as another encounter")
 end
 
 -- eachStored: the again fact is true across a re-add when the gap is at least 45 minutes.

@@ -4,7 +4,9 @@ local A=P.manual
 local E={}
 A.encounterLedger=E
 
-local active, updates, aliases, db={},{},{},nil
+local active, aliases, db={},{},nil
+-- Session only: open encounter id -> its meeting, shared by every open encounter of one player; counted is the stored row.
+local meetings={}
 local hour, day, limit=3600,86400,500
 local countInterval=600
 local againGap=45*60
@@ -32,18 +34,18 @@ end
 -- Guild players get local ids from this base up, clear of the Personal ids.
 local guildBase=1e9
 
--- A Personal player is its region and GUID, so a deleted then re-added entry (new id) keeps one history; a Guild player
--- has no record, so its id, GUID and displayed name tell its rows apart. A Guild row never joins a Personal one.
+-- A player is its region and GUID, whichever list recorded the row or under which name: a deleted then re-added entry
+-- (new id), a rename and a Guild then Personal listing keep one history. playerId only says which list recorded a row.
 local function samePlayer(a,b)
-    local guild=a.playerId>=guildBase
-    if guild~=(b.playerId>=guildBase) then return false end
-    if guild then return a.playerId==b.playerId and a.guid==b.guid and a.name==b.name end
-    return a.guid==b.guid
+    return a.region==b.region and a.guid==b.guid
+end
+
+local function sameList(a,b)
+    return (a.playerId>=guildBase)==(b.playerId>=guildBase)
 end
 
 local function groupKey(row)
-    if row.playerId<guildBase then return ("P:%.0f:%d:%s"):format(row.region,#row.guid,row.guid) end
-    return ("G:%.0f:%.0f:%d:%s%d:%s"):format(row.region,row.playerId,#row.guid,row.guid,#row.name,row.name)
+    return ("%.0f:%d:%s"):format(row.region,#row.guid,row.guid)
 end
 
 local function episodeKey(row)
@@ -199,7 +201,7 @@ local function savedForRow(row,anyList)
     local saved=E.findBlacklist(store,region,row.name,row.guid,anyList)
     if read(GetCurrentRegion)~=region or A.store~=store or A.region~=region then return end
     -- A Personal row belongs to the entry with its GUID (a re-add has a new id), else to its own id.
-    if saved and (saved.id==row.playerId or row.playerId<guildBase and savedGuid(saved)==row.guid) then return saved,true end
+    if saved and (saved.id==row.playerId or savedGuid(saved)==row.guid) then return saved,true end
     return nil,true
 end
 
@@ -433,7 +435,11 @@ function E.start(sighting,region,now)
         if samePlayer(row,saved) and (not latest or saved.startedAt>latest.startedAt
             or (saved.startedAt==latest.startedAt and saved.id>latest.id)) then latest=saved end
     end
-    if latest and now-latest.startedAt<countInterval then updates[id]=latest end
+    -- An open encounter of the same player is the same meeting, however long it has run.
+    for otherId,other in pairs(active) do
+        if otherId~=id and other.region==region and samePlayer(row,other) then meetings[id]=meetings[otherId]; break end
+    end
+    meetings[id]=meetings[id] or {counted=latest and now-latest.startedAt<countInterval and latest or nil}
     if latest then remember(row,latest.class,latest.faction) end
     fill(row)
     revision=revision+1
@@ -475,7 +481,7 @@ local function previousEnd(rows,row)
     local found
     for _,saved in ipairs(rows) do
         if found then
-            if samePlayer(saved,row) then return saved.endedAt,true end
+            if samePlayer(saved,row) and sameList(saved,row) then return saved.endedAt,true end
         elseif saved==row then found=true end
     end
     return nil,found
@@ -490,18 +496,26 @@ end
 function E.stop(id,elapsed)
     local row=active[id]
     if not row then return end
-    local counted=updates[id]
-    active[id],updates[id]=nil,nil
+    local meeting=meetings[id]
+    local counted=meeting.counted
+    active[id],meetings[id]=nil,nil
     revision=revision+1
     row.endedAt=math.max(row.lastObservedAt,row.startedAt+math.max(0,math.floor(elapsed)))
-    if not valid(row,row.region) or (counted and not seenLater(row,counted)) then return end
+    local ok=valid(row,row.region)
+    -- An overlapping encounter that began first moves the stored start back, even when it adds nothing else.
+    if ok and counted then counted.startedAt=math.min(counted.startedAt,row.startedAt) end
+    if not ok or (counted and not seenLater(row,counted)) then
+        -- Its id keeps answering for the stored row while the place matches.
+        if ok and counted then aliases[id%limit]={id=id,countedId=counted.id,key=episodeKey(row)} end
+        return
+    end
     fill(row)
     local rows=db.regions[row.region] or {}
     db.regions[row.region]=rows
     if counted then
         counted.lastObservedAt=row.lastObservedAt
         counted.zone,counted.groupContext=row.zone,row.groupContext
-        -- The entry shows the name seen last (a rename; a Guild row only merges with the same name).
+        -- The entry shows the name seen last (a rename, whichever list recorded the row).
         counted.name=row.name
         counted.playerId=row.playerId
         classKeys[counted]=nil
@@ -525,6 +539,7 @@ function E.stop(id,elapsed)
     -- Trim can drop the row just stored; only a kept row is credited.
     local kept=counted or row
     local prev,found=previousEnd(rows,kept)
+    meeting.counted=found and kept or nil
     if found then report(factOf(kept,not counted and prev or nil)) end
 end
 
@@ -535,7 +550,7 @@ function E.eachStored(region,fn)
     local ends={}
     for i=#rows,1,-1 do
         local row=rows[i]
-        local key=groupKey(row)
+        local key=groupKey(row)..(row.playerId>=guildBase and "G" or "P")
         fn(factOf(row,ends[key]))
         ends[key]=row.endedAt
     end
@@ -579,17 +594,26 @@ end
 function E.groups(region,now)
     local buckets,boundary=E.snapshot(region,now)
     local replacements, entries, groups, byId={},{},{},{}
+    -- One row per meeting: its latest seen open encounter stands for every open one and the stored row.
+    local lead,members,byCounted={},{},{}
     for id,row in pairs(active) do
-        local counted=updates[id]
-        if row.region==region and counted and hasObservation(row) then
-            local latest=replacements[counted.id] or counted
-            if seenLater(row,latest) then replacements[counted.id]=row end
+        local meeting=meetings[id]
+        if row.region==region then
+            members[meeting]=members[meeting] or {}
+            table.insert(members[meeting],id)
+            if meeting.counted then byCounted[meeting.counted]=meeting end
+            if hasObservation(row) and (not meeting.counted or seenLater(row,meeting.counted))
+                and (not lead[meeting] or seenLater(row,lead[meeting])) then lead[meeting]=row end
         end
+    end
+    for meeting,row in pairs(lead) do
+        if meeting.counted then replacements[meeting.counted.id]=row end
     end
     for _,section in ipairs({"Now","Recent","Earlier","Ended"}) do
         for _,row in ipairs(buckets[section]) do
-            local counted=updates[row.id]
-            local duplicate=(counted and replacements[counted.id]~=row) or replacements[row.id]
+            local open=meetings[row.id]
+            local meeting=open or byCounted[row]
+            local duplicate=(open and lead[open]~=row) or replacements[row.id]
             if not duplicate and hasObservation(row) then
                 local key=groupKey(row)
                 local group=groups[key]
@@ -611,9 +635,19 @@ function E.groups(region,now)
                 group.names[row.name]=true
                 byId[row.id]=group
                 group.episodeKeys[row.id]=episodeKey(row)
-                if counted then
-                    byId[counted.id]=group
-                    group.episodeKeys[counted.id]=group.episodeKeys[row.id]
+                if meeting then
+                    -- Behind the stored row, an open member is reachable only from its own place.
+                    for _,id in ipairs(members[meeting]) do
+                        if open or episodeKey(active[id])==episodeKey(row) then
+                            byId[id]=group
+                            group.episodeKeys[id]=episodeKey(active[id])
+                        end
+                    end
+                    local counted=meeting.counted
+                    if open and counted then
+                        byId[counted.id]=group
+                        group.episodeKeys[counted.id]=group.episodeKeys[row.id]
+                    end
                 end
             end
         end
@@ -651,7 +685,7 @@ end
 local function observedPlayer(row,record)
     return row.region==record.region and hasObservation(row)
         and (row.playerId==record.id and A.sameName(row.name,record.fullName)
-            or row.playerId<guildBase and savedGuid(record)==row.guid)
+            or savedGuid(record)==row.guid)
 end
 
 local function observedGuid(rows,record,guid,now)
@@ -743,15 +777,15 @@ function E.blacklistRecord(row)
     end
 end
 
--- Reason ids of the live Guild Blacklist row behind a guild-range encounter, else nil.
--- The row must carry the id minted for this region, folded name and GUID; the store has no GUID of its own.
+-- Reason ids of the live Guild Blacklist row behind an encounter, else nil. A Guild-range row must carry the id minted for
+-- this region, folded name and GUID (the store has no GUID of its own); a Personal-range one uses the entry of its name.
 function E.guildReasonIds(row)
     local G=P.GuildBlacklist
     if not db or not row or type(row.playerId)~="number" or row.region~=A.region
         or type(G)~="table" or type(G.bannerLookup)~="function" or type(row.name)~="string"
         or type(row.guid)~="string" or not P.CharacterName.IsComplete(row.name) then return end
     local key=guildKey(row.region,row.name,row.guid)
-    if not key or db.guildIds[key]~=row.playerId then return end
+    if not key or row.playerId>=guildBase and db.guildIds[key]~=row.playerId then return end
     local lookup=G.bannerLookup(row.region)
     if not lookup or read(GetCurrentRegion)~=row.region then return end
     local id,_,ids=lookup(row.name)

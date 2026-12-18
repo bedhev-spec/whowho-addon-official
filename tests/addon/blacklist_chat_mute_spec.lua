@@ -129,10 +129,8 @@ assert(discarded and replacement==nil)
 assert(incoming(filter,primaryName,primaryGuid,nil,unusedBody),"one whisper may surface in two chat frames")
 for _,case in ipairs({
     {"Élan",primaryGuid},
-    {"Elan North",primaryGuid},
     {"Élan  North",primaryGuid},
     {"Élan North-Realm",primaryGuid},
-    {adjacentName,primaryGuid},
     {primaryName,adjacentGuid},
     {primaryName,""},
     {primaryName,"Creature-0-0-0-0-1-1"},
@@ -154,6 +152,9 @@ for _,case in ipairs({
 end
 -- Names fold case: the same GUID under a differently cased spelling is still the saved player.
 assert(incoming(filter,"élan North",primaryGuid,nil,unusedBody))
+-- The GUID's record decides, whatever name is shown: unsaved, unaccented or another saved entry's name.
+assert(incoming(filter,"Elan North",primaryGuid,nil,unusedBody))
+assert(incoming(filter,adjacentName,primaryGuid,nil,unusedBody))
 assert(incoming(filter,primaryName,primaryGuid,SAY,unusedBody))
 assert(incoming(filter,primaryName,primaryGuid,YELL,unusedBody))
 for _,event in ipairs(groupEvents) do assert(not incoming(filter,primaryName,primaryGuid,event,unusedBody)) end
@@ -499,7 +500,7 @@ local withHistory,_,_,seen=fresh(env.WhowhoPreviewDB,env.WhowhoAddressBookDB,{hi
 assert(incoming(seen,inheritedName,inheritedGuid))
 local conflicting="Player-1234-000000AE"
 assert(not incoming(seen,inheritedName,conflicting))
-assert(not incoming(seen,inheritedName,primaryGuid),"GUID belongs to another indexed record")
+assert(incoming(seen,inheritedName,primaryGuid),"the GUID's record decides, not the name shown")
 local ledger=withHistory.manual.encounterLedger
 local episode=assert(ledger.start({id=inherited.id,name=inheritedName,guid=conflicting},3,110))
 ledger.observe(episode,true,false,0)

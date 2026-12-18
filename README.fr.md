@@ -82,7 +82,7 @@ Passez sur **Groupe JcE** pour voir les joueurs avec qui vous groupez. Par défa
 
 WhoWho peut repérer les joueurs que vous ciblez ou survolez avec la souris. Il vérifie aussi automatiquement si des joueurs sur liste noire figurent dans votre groupe ou votre raid quand sa composition change. Pour qu’il lise aussi les barres de nom que Forever rend accessibles, activez **Utiliser les barres de nom visibles des joueurs** dans **Paramètres → Général → Rencontres dans le monde**.
 
-Pour chaque bannière, WhoWho consulte d’abord votre **liste noire personnelle**. S’il n’y trouve pas le joueur, il consulte la **liste noire** de votre guilde actuelle. Un joueur trouvé dans l’une ou l’autre liste est enregistré dans **Rencontres**.
+Pour chaque bannière, WhoWho consulte d’abord votre **liste noire personnelle**. S’il n’y trouve pas le joueur, il consulte la **liste noire** de votre guilde actuelle. Un joueur trouvé dans l’une ou l’autre liste est enregistré dans **Rencontres**. Un joueur présent sur les deux listes garde une seule ligne, avec vos motifs personnels.
 
 Pour un ami déjà ajouté, **Vérifier l’état** peut aussi le retrouver dans votre groupe ou raid actuel.
 

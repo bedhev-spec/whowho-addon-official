@@ -233,7 +233,9 @@ do
     s:tick(700)
     world.meet("GUILD PERSON","gp")
     groups=world.groups("gp")
-    check(#groups==2 and groups[1].row.playerId==groups[2].row.playerId,"a name folded differently keeps the same id")
+    -- A player is its region and GUID, so a differently folded name is the same group.
+    check(#groups==1 and groups[1].count==3 and groups[1].row.playerId==active.playerId,
+        "a name folded differently keeps the same id and the same group")
 
     s:tick(700)
     s:event("PLAYER_LOGOUT")
@@ -252,13 +254,14 @@ do
     check(legacy and guildRows>=3 and legacy.guildIds and legacy.nextGuildId,
         "an older build loads the history with its guild rows and keeps the extra keys")
 
-    -- A Personal entry added later takes new encounters away from the guild group.
+    -- A Personal entry added later joins the same group; the newest encounter is recorded under it.
+    local before=world2.groups("gp")[1].count
     local personal=s2:add("Guild Person","gp")
-    s2:tick(700)
+    s2:tick(2000)
     world2.meet("Guild Person","gp")
     local both=world2.groups("gp")
-    check(#both==3 and both[1].row.playerId==personal.id and both[1].count==1 and both[2].row.playerId==gid,
-        "a player later added to the Personal list starts a separate group")
+    check(#both==1 and both[1].count==before+1 and both[1].row.playerId==personal.id,
+        "a player later added to the Personal list stays in the same group, recorded under the Personal entry")
 end
 
 do
@@ -397,19 +400,36 @@ do
     check(p.Shell.section=="guildBlacklist" and p.Shell.selected and p.Shell.selected.membership=="guildBlacklist"
         and p.Shell.selected.searchKey==key("Guild Person"),"View opens the Guild Blacklist page on that row "..tostring(p.Shell.section).."/"..tostring(p.Shell.selected and p.Shell.selected.membership))
 
-    -- A Personal entry with the same name does not take over the guild encounter.
+    -- A Personal entry with the row's GUID takes the row over (Personal first); View opens its page.
     p.Shell.SetSection("encounters")
     local personal=s:add("Guild Person","gp")
     select()
-    check(personal and view:IsEnabled() and ledger.blacklistRecord(row)==nil and reasonShown("Griefing") and reasonShown("Spam / advertising"),
-        "a Personal entry of the same name does not hijack a guild encounter")
+    check(ledger.blacklistRecord(row) and ledger.blacklistRecord(row).id==personal.id and view:IsEnabled()
+        and reasonShown(A.reasonLabel("other")) and not reasonShown("Griefing"),
+        "a Personal entry of the same GUID takes over the guild encounter's reasons")
+    s:fire(view,"OnMouseDown","LeftButton"); view:Click()
+    check(p.Shell.section=="blacklist" and p.Shell.selectedId==personal.id,"View opens the Personal page then")
+    -- Deleting it hands the row back to the Guild entry, and View opens that page again.
+    assert(A.delete(personal))
+    p.Shell.SetSection("encounters")
+    select()
+    check(ledger.blacklistRecord(row)==nil and view:IsEnabled() and reasonShown("Griefing") and reasonShown("Spam / advertising"),
+        "after the Personal entry is deleted the Guild reasons return")
+    s:fire(view,"OnMouseDown","LeftButton"); view:Click()
+    check(p.Shell.section=="guildBlacklist" and p.Shell.selected and p.Shell.selected.searchKey==key("Guild Person"),
+        "and View opens the Guild page again")
+    p.Shell.SetSection("encounters")
+    select()
 
     -- A different GUID is another encounter player: its id is not the one minted for the row.
     local other=ledger.guildReasonIds({playerId=row.playerId,region=3,name=row.name,guid="other"})
     check(other==nil,"a row id minted for another GUID does not match")
-    check(ledger.guildReasonIds({playerId=1,region=3,name=row.name,guid="gp"})==nil
-        and ledger.guildReasonIds({playerId=row.playerId,region=3,name="Person",guid="gp"})==nil,
-        "a Personal-range id or a one-part name never matches")
+    -- A Personal-range row may use the live Guild entry of its name; a one-part name never matches.
+    local ranged=ledger.guildReasonIds({playerId=1,region=3,name=row.name,guid="gp"})
+    check(ranged and ranged[1]==state.ids[1]
+        and ledger.guildReasonIds({playerId=row.playerId,region=3,name="Person",guid="gp"})==nil
+        and ledger.guildReasonIds({playerId=1,region=3,name="Person",guid="gp"})==nil,
+        "a Personal-range row uses the Guild entry of its name; a one-part name never matches")
 
     -- Unsettled membership: Unknown and disabled.
     state.status="unavailable"
