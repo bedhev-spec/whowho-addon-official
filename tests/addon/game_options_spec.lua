@@ -38,10 +38,9 @@ local function rig(opts)
     return r
 end
 
-local canvas
 local function display(r,frame)
-    canvas=canvas or r.e.CreateFrame("Frame",nil,r.e.UIParent)
-    frame:SetParent(canvas); frame:ClearAllPoints(); frame:SetAllPoints(); frame:Show()
+    r.canvas=r.canvas or r.e.CreateFrame("Frame",nil,r.e.UIParent)
+    frame:SetParent(r.canvas); frame:ClearAllPoints(); frame:SetAllPoints(); frame:Show()
     if frame.OnRefresh then frame:OnRefresh() end
 end
 local function leave(frame) frame:SetParent(nil); frame:ClearAllPoints(); frame:Hide() end
@@ -70,7 +69,7 @@ end
 -- A throw in Blizzard's function: reported once, boot continues, no registration, nothing visible.
 do
     local r=rig({registerThrows=true})
-    check(r.p.initialized and r.p.Launcher.button~=nil,"the boot continues past the throw")
+    check(r.p.initialized and r.p.Launcher.button~=nil and r.e.WhowhoAchievementDB~=nil and r.e.WhowhoGroupDB~=nil,"the boot continues past the throw: later steps ran")
     check(#r.reports==1 and r.reports[1]:find("register boom",1,true),"the error is reported once")
     check(#r.added==0,"no category is added")
     local frame=r.p.GameOptions.frame()
@@ -96,6 +95,11 @@ do
     display(r,frame)
     texts(r,frame,"en")
     check(frame.button:IsShown(),"button shown")
+    local anchor=frame.button.points[1]
+    check(anchor[1]=="TOPLEFT" and anchor[2]==frame.note and anchor[3]=="BOTTOMLEFT" and anchor[5]<0,"the button sits under the note")
+    local mascot
+    for _,child in ipairs(frame.children) do if child.kind=="Texture" then mascot=child end end
+    check(mascot and mascot.texture==r.p.media.."MascotMain.tga" and mascot.width==96 and mascot.height==96,"the mascot texture and size")
     check(frame.button.width>=frame.button.label:GetUnboundedStringWidth()+32,"button fits its text (en)")
     leave(frame)
     r.e.GetLocale=function() return "frFR" end
@@ -190,6 +194,26 @@ for _,case in ipairs({
     check(#r.reports==0,case.label..": nothing reported")
 end
 
+-- Unapplied settings: Blizzard's panel is left open; a method that is missing closes as before.
+for _,case in ipairs({
+    {label="unapplied",method=function() return true end,closes=0},
+    {label="nothing unapplied",method=function() return false end,closes=1},
+    {label="method missing",method=false,closes=1},
+    {label="method throwing",method=function() error("unapplied boom") end,closes=0},
+    {label="unreadable answer",method=function(r) return r.s.secret end,closes=0},
+    {label="no answer",method=function() return nil end,closes=0},
+}) do
+    local r=rig()
+    if case.method then r.e.SettingsPanel.HasUnappliedSettings=function() return case.method(r) end end
+    local frame=page(r)
+    display(r,frame)
+    local ok,err=pcall(frame.button.Click,frame.button)
+    check(ok,case.label..": no error "..tostring(err))
+    check(r.p.Shell.window:IsShown() and r.p.Shell.section=="settings",case.label..": our window on Settings")
+    check(#r.closes==case.closes and (case.closes==0)==r.panelShown,case.label..": Close calls "..case.closes)
+    check(#r.reports==0,case.label..": nothing reported")
+end
+
 -- A dialog scrim refuses the section change: no error, window still opens, panel closes.
 do
     local r=rig()
@@ -254,6 +278,12 @@ do
     r.e.C_InputInterfaceStyle.GetCurrentStyle=function() error("style boom") end
     display(r,frame)
     check(frame.button:IsShown(),"throwing style: button shown")
+    -- No C_InputInterfaceStyle at all: no error, button shown.
+    leave(frame)
+    r.e.C_InputInterfaceStyle=nil
+    check(pcall(display,r,frame),"missing style API: no error")
+    check(frame.button:IsShown(),"missing style API: button shown")
+    r.e.C_InputInterfaceStyle={GetCurrentStyle=function() return nil end}
     -- No Enum: not gamepad even when the style is nil.
     leave(frame)
     r.e.C_InputInterfaceStyle.GetCurrentStyle=function() return nil end

@@ -16,12 +16,14 @@ local function gamepad()
     return read(C_InputInterfaceStyle.GetCurrentStyle)==pad
 end
 
--- Closes Blizzard's options after our window opened; never in combat, and a refusing panel is left alone.
+-- Closes Blizzard's options after our window opened; never in combat, and never with unapplied settings (Close would only raise a discard popup whose buttons bring the game menu back).
 local function closeBlizzard()
     local panel=SettingsPanel
     if type(panel)~="table" or type(panel.Close)~="function" then return end
     local read=P.manual.nativeRead.read
     if read(InCombatLockdown)~=false or read(panel.IsShown,panel)~=true then return end
+    -- shortcut: a missing method closes as before; any answer but a readable false keeps the panel open.
+    if type(panel.HasUnappliedSettings)=="function" and read(panel.HasUnappliedSettings,panel)~=false then return end
     pcall(panel.Close,panel,true)
 end
 
