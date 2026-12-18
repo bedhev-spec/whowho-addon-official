@@ -41,6 +41,7 @@ local function applyFont(label,file,size)
     end
     return true
 end
+P.ThemeInternal.applyFont=applyFont
 -- Brand labels re-pick Gelasio or Noto SemiBold each time their text is set.
 local function followText(label)
     if label.wwFollow or type(label.SetText)~="function" then return end

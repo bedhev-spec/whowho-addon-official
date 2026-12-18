@@ -180,6 +180,8 @@ function P.Init()
     local automaticMouseover=P.db.automaticMouseover~=false
     local automaticNameplates=P.db.automaticNameplates~=false
     local relogRefresh=P.db.relogRefresh~=false
+    -- Before any widget exists. Without the art start changes nothing and the saved choice stays.
+    step(function() if P.db.theme=="forever" then P.ForeverSkin.start() end end)
     P.SetInterfaceColor(old.interfaceColor)
     P.InitLanguage()
     P.BlacklistBanner.setOpacity(old.bannerOpacity)

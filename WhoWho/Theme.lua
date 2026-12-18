@@ -92,13 +92,13 @@ for _,preset in ipairs(P.interfaceColors) do
 end
 presets[defaultPalette]=defaults
 
--- Optional painters by part name for a second look; nothing sets it yet. Dress runs one and tells the caller.
+-- Optional painters by part name for a second look, set by ForeverSkin.start. Dress runs one and tells the caller:
+-- a painter that returns false declines and today's drawing runs; one that returns nothing has drawn.
 P.skin=nil
 function P.Dress(part,...)
     local paint=P.skin and P.skin[part]
     if not paint then return false end
-    paint(...)
-    return true
+    return paint(...)~=false
 end
 local activePalette=defaultPalette
 local repaint=setmetatable({}, {__mode="k"})
@@ -106,10 +106,14 @@ function P.BindPalette(widget,apply)
     repaint[widget]=apply
     if apply then apply(widget,activePalette) end
 end
-function P.ApplyInterfaceColor(id)
+local function validColor(id)
     if type(id)~="string" then id=defaultPalette end
     id=retiredPresets[id] or id
     if not presets[id] then id=defaultPalette end
+    return id
+end
+function P.ApplyInterfaceColor(id)
+    id=validColor(id)
     if id~=activePalette then
         activePalette=id
         -- Preserve references already held by selection and pointer feedback.
@@ -121,7 +125,10 @@ function P.ApplyInterfaceColor(id)
     end
     return id
 end
+-- While a skin is on its own palette stays; the choice is only kept, for the WhoWho theme.
 function P.SetInterfaceColor(value)
+    local skin=P.ForeverSkin
+    if skin and skin.active() then P.db.interfaceColor=validColor(value); return end
     P.db.interfaceColor=P.ApplyInterfaceColor(value)
 end
 local function bindColor(widget,method,color)

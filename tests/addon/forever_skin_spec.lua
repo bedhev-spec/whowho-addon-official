@@ -1,0 +1,556 @@
+-- Forever skin: the choice at load, the fallback, the palette, the painters and the same layout in both themes. Simulated: no client proof.
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local K=dofile(root.."/tests/addon/skin_support.lua")(root,H)
+local count=0
+local function check(cond,msg)
+    count=count+1
+    if not cond then print("FAIL "..msg); os.exit(1) end
+end
+local function eq(a,b,msg) check(a==b,msg.." (got "..tostring(a)..", want "..tostring(b)..")") end
+local function near(a,b) return math.abs(a-b)<1e-6 end
+local function colorIs(color,hex)
+    if not color then return false end
+    for i=1,3 do if not near(color[i],tonumber(hex:sub(i*2-1,i*2),16)/255) then return false end end
+    return true
+end
+local function copy(value)
+    if type(value)~="table" then return value end
+    local out={}
+    for key,item in pairs(value) do out[key]=copy(item) end
+    return out
+end
+local function hidden(texture) return texture.dressed==true and texture.SetAlphaArgs and texture.SetAlphaArgs[1]==0 end
+
+-- 1. Load: only the saved value "forever", with the art, starts the skin.
+for _,case in ipairs({{"absent",nil},{"classic","classic"},{"number",42},{"true",true},{"empty text",""},{"capital","Forever"}}) do
+    local p=K.boot(1284,{theme=case[2]})
+    check(p.ForeverSkin.active()==false and p.skin==nil,case[1].." theme does not start the skin")
+    check(p.db.theme==nil,case[1].." theme loads as absent")
+end
+do
+    local p=K.boot(1284,{theme="forever"})
+    check(p.ForeverSkin.active() and p.skin~=nil and p.db.theme=="forever","forever starts the skin and stays saved")
+    local old=K.boot(1284,nil)
+    check(old.db.theme==nil and old.ForeverSkin.available()==true,"an old save without the key loads as before")
+end
+
+-- 2. Fallback: each failure gives exactly today's look, keeps the saved choice and leaves the skin off.
+local modes={"noTexture","noNine","noLayout","layoutString","infoThrows","applyThrows","oddString","noWidth","noHeight","noClear","clearThrows"}
+for _,name in ipairs(K.main) do modes[#modes+1]="missing:"..name end
+local function sameRows(a,b,msg,allowed)
+    eq(#a,#b,msg.." node count")
+    for i=1,#a do
+        for field,text in pairs(a[i].line) do
+            if text~=b[i].line[field] then
+                check(allowed and allowed(a[i].node,field,b[i].node),msg.." node "..i.." ("..a[i].node.kind.." "..tostring(a[i].node.text or a[i].node.texture or a[i].node.name)..", parent "..tostring(a[i].node.parent and (a[i].node.parent.name or a[i].node.parent.kind))..") "..field.." differs: "..text.." / "..b[i].line[field])
+            end
+        end
+    end
+end
+for _,mode in ipairs(modes) do
+    local p,sb2,_,S=K.boot(1284,{theme="forever"},mode); K.tour(S)
+    check(not p.ForeverSkin.active() and p.skin==nil and p.ForeverSkin.available()==false,mode..": the skin stays off")
+    eq(p.db.theme,"forever",mode..": the saved choice stays")
+    local pa,sa,_,Sa=K.boot(1284,nil,mode); K.tour(Sa)
+    sameRows(K.dump(sa),K.dump(sb2),mode..": same widgets as without the saved theme")
+    check(p.colors.copper[1]==pa.colors.copper[1],mode..": the palette is today's")
+end
+
+-- 3. Colours.
+do
+    local p,_,e=K.boot(1284,{theme="forever",interfaceColor="beige"})
+    eq(p.db.interfaceColor,"beige","the saved colour is kept under the skin")
+    check(colorIs(p.colors.background,"1C1A17") and colorIs(p.colors.copper,"FFD100"),"the skin palette is on, not the saved colour")
+    p.SetInterfaceColor("graphite")
+    eq(p.db.interfaceColor,"graphite","a click on a colour under the skin stores it")
+    check(colorIs(p.colors.background,"1C1A17") and colorIs(p.colors.selectedRule,"FFD100"),"and changes no palette role")
+    p.SetInterfaceColor("noSuchPreset")
+    eq(p.db.interfaceColor,"default","an unknown colour is stored as the default")
+    p.SetInterfaceColor("umber")
+    -- Back to the WhoWho theme: the same save, with the theme removed.
+    local saved=copy(e.WhowhoPreviewDB); saved.theme=nil
+    local q=K.boot(1284,saved)
+    eq(q.db.interfaceColor,"umber","the colour survives a round trip")
+    check(colorIs(q.colors.background,"1A1714") and not q.ForeverSkin.active(),"and is applied again without the skin")
+end
+-- A saved colour changes nothing under the skin, not even roles only the presets set (the skin starts before the colour is read).
+do
+    local plain,_,plainEnv=K.boot(1284,{theme="forever"})
+    local tinted,_,tintedEnv=K.boot(1284,{theme="forever",interfaceColor="beige"})
+    local roles=0
+    for role,color in pairs(plain.colors) do
+        roles=roles+1
+        for i=1,4 do check(near(color[i],tinted.colors[role][i]),"role "..role.." is the same with a saved colour") end
+    end
+    check(roles>40,"every role was compared ("..roles..")")
+    for _,world in ipairs({{plain,plainEnv},{tinted,tintedEnv}}) do
+        local texture=world[2].UIParent:CreateTexture(nil,"BACKGROUND")
+        world[1].TintMaterial(texture,{.5,.5,.5,1})
+        eq(texture.desaturated,false,"a preset-dependent texture gets the default variant")
+    end
+end
+do
+    local _,_,e=K.boot(1284,{theme="forever"})
+    local earned=e.WhowhoAchievementDB and e.WhowhoAchievementDB.regions[3].earned or {}
+    check(next(earned)~=nil and not earned["whowho.true-colors"],"the theme alone does not award True Colors")
+    local _,_,e2=K.boot(1284,{theme="forever",interfaceColor="cyanSlate"})
+    check(e2.WhowhoAchievementDB.regions[3].earned["whowho.true-colors"],"a saved colour still does")
+end
+-- Player tooltips look the same in both themes: the skin's online and delete colours stay out of them.
+local function tooltipColors(saved)
+    local prefs={newLookNoticeSeen=true}
+    for key,value in pairs(saved or {}) do prefs[key]=value end
+    local p,s,e=H.fresh(root,prefs,nil,{region=3,time=100})
+    K.install(e)
+    local guid,name="g1","Elodie Palemont"
+    local callback,primary
+    local lines={}
+    e.Enum={TooltipDataType={Unit=2}}
+    e.TooltipDataProcessor={AddTooltipPostCall=function(_,handler) callback=handler end}
+    e.UnitExists=function(token) return token=="mouseover" end
+    e.UnitIsPlayer=function() return true end
+    e.InCombatLockdown=function() return false end
+    e.C_Secrets={ShouldUnitIdentityBeSecret=function() return false end}
+    e.GetUnitName=function() return name end
+    e.UnitGUID=function() return guid end
+    local tooltip=e.GameTooltip
+    tooltip.IsForbidden=function() return false end
+    tooltip.GetPrimaryTooltipData=function() return primary end
+    tooltip.GetPrimaryTooltipInfo=function() end
+    tooltip.IsAnchoringRestricted=function() return false end
+    tooltip.IsAnchoringSecret=function() return false end
+    tooltip.HookScript=function() end
+    tooltip.AddLine=function(self,label,r,g,b) lines[#lines+1]={label,r,g,b}; callback(self,primary) end
+    e.hooksecurefunc=function() end
+    s:event("ADDON_LOADED","WhoWho")
+    p.manual.playerTooltip.install()
+    local store=p.manual.store
+    assert(store.add({fullName=name,membership="friend",identityState="resolved",region=3,guid="g1"},100))
+    assert(store.add({fullName="Alden Vale",membership="blacklist",identityState="resolved",region=3,guid="g2",reasonIds={"griefing"}},100))
+    local function line(who)
+        guid=who; lines={}; primary={guid=who}
+        callback(tooltip,primary)
+        return lines[1]
+    end
+    local friend,blacklist=line("g1"),line("g2")
+    assert(friend and blacklist and friend[1]=="Friend")
+    return p,{friend[2],friend[3],friend[4]},{blacklist[2],blacklist[3],blacklist[4]}
+end
+do
+    local _,friendA,blackA=tooltipColors(nil)
+    local p,friendB,blackB=tooltipColors({theme="forever"})
+    check(p.ForeverSkin.active(),"the tooltip run has the skin")
+    for i=1,3 do
+        check(near(friendA[i],friendB[i]) and near(blackA[i],blackB[i]),"tooltip colours are the same in both themes")
+    end
+    check(colorIs(friendB,"B7D58D") and colorIs(blackB,"C98279"),"and are the ones the tooltip always had")
+    check(colorIs(p.colors.online,"5FE04A") and colorIs(p.colors.deleteGlyph,"E06A52"),"while the skin's own online and delete colours differ")
+end
+
+-- 4. Same layout: both themes, every page, three widths, two languages. The written exceptions are the only differences.
+local used={}
+for _,width in ipairs({1284,1054,724}) do
+    for _,language in ipairs({"enUS","frFR"}) do
+        local tag=width.." "..language
+        local pa,sa,_,Sa=K.boot(width,nil,nil,language); K.tour(Sa)
+        local pb,sb,_,Sb=K.boot(width,{theme="forever"},nil,language); K.tour(Sb)
+        check(not pa.ForeverSkin.active() and pb.ForeverSkin.active(),tag..": one run per theme")
+        local function window(node) return node.parent and node.parent.name=="WhowhoPreviewWindow" end
+        -- Under the skin the Colors row takes no room: the rows below it sit 34 px higher, and the scroll content is 34 px shorter.
+        local colors={[Sa.colorsTitle]=true}
+        for _,swatch in pairs(Sa.interfaceColorChoices) do colors[swatch]=true end
+        local function inColors(node)
+            while node do
+                if colors[node] then return true end
+                node=node.parent
+            end
+        end
+        local function movedUp(list,other)
+            if type(list)~="table" or type(other)~="table" or #list~=#other then return false end
+            for i,point in ipairs(list) do
+                if #point~=#other[i] then return false end
+                for j,value in ipairs(point) do
+                    local twin=other[i][j]
+                    if value~=twin and not (j==#point and type(value)=="number" and type(twin)=="number" and twin-value==34) then return false end
+                end
+            end
+            return true
+        end
+        local function allowed(node,field,twin)
+            local function note(reason) used[reason]=true; return true end
+            if inColors(node) then return note("Colors row: hidden under the skin") end
+            if node.parent and node.parent.thumb==node and (field=="height" or field=="points") then return note("scroll thumb: follows the shorter content") end
+            if field=="height" and node.height-twin.height==34 then return note("rows below Colors: 34 px higher") end
+            if field=="points" and movedUp(node.points,twin.points) then return note("rows below Colors: 34 px higher") end
+            if node.kind=="Texture" and window(node) and tostring(node.texture):find("MascotBadge",1,true) then return note("badge: size and place in the ring") end
+            if node.kind=="FontString" and window(node) and node.text=="WhoWho" and field=="points" then return note("brand: 24 px label at the new place") end
+            if node==Sa.closeButton and (field=="width" or field=="height" or field=="points") then return note("close button: 24 px in the corner") end
+            if node.kind=="Texture" and field=="points" and tostring(node.texture):find("LedgerCase",1,true) and window(node) then return note("Case: tiled inside the frame") end
+            if field=="points" and node.kind=="FontString" and node.parent and node.parent.underline and node.parent.label==node then return note("tab label: at the bottom of the tab") end
+            -- Today's drawing hides the press edge with SetShown; the skin never draws it and leaves it at alpha 0.
+            if field=="shown" and node.kind=="Texture" and node.parent and node.parent.pressEdge==node then return note("press edge: alpha 0 instead of hidden") end
+            if field=="points" then
+                for _,row in ipairs(Sa.rows) do
+                    if row.background==node then return note("row background: ends 3 px above the bottom") end
+                end
+            end
+            return false
+        end
+        sameRows(K.dump(sa),K.dump(sb),tag..": same layout",allowed)
+        -- Every switch of the tour has a track whose margins fit its height.
+        local switches=0
+        for _,node in ipairs(sb.nodes) do
+            if node.kind=="Frame" and node.buttons then
+                for _,child in ipairs(node.children) do
+                    if child.skinOwn and child.atlas=="common-dropdown-bg" then
+                        switches=switches+1
+                        check(child.sliceMargins[2]+child.sliceMargins[4]<=node:GetHeight(),tag..": track margins fit a "..node:GetHeight().." px switch")
+                    end
+                end
+            end
+        end
+        check(switches>=2,tag..": the tour met the Encounters and Settings switches ("..switches..")")
+        -- 5. No text of ours: the client font on every label that has one, but the preload labels.
+        for _,node in ipairs(sb.nodes) do
+            if node.kind=="FontString" and node.fontStyle and node.parent~=pb.fontPreload then
+                check(not tostring(node.fontStyle[1]):find("NotoSans",1,true) and not tostring(node.fontStyle[1]):find("Gelasio",1,true),
+                    tag..": no label of ours uses our fonts ("..tostring(node.text)..")")
+            end
+        end
+    end
+end
+for _,reason in ipairs({"badge: size and place in the ring","brand: 24 px label at the new place","close button: 24 px in the corner",
+    "Case: tiled inside the frame","row background: ends 3 px above the bottom","press edge: alpha 0 instead of hidden","tab label: at the bottom of the tab","Colors row: hidden under the skin","rows below Colors: 34 px higher","scroll thumb: follows the shorter content"}) do
+    check(used[reason],"exception still needed: "..reason)
+end
+
+-- 6. Buttons and the other painters, in one skinned window.
+local p,s,e,S=K.boot(1284,{theme="forever"})
+local U=e.UIParent
+local C=p.colors
+local function piece(b,key) return b.skinArt and b.skinArt[key] end
+local function refresh(b,hovered,pressed) b.hovered,b.pressed=hovered,pressed; p.UpdateButton(b) end
+local function blend(t) return t.SetBlendModeArgs and t.SetBlendModeArgs[1] end
+local function originalsHidden(b)
+    for _,key in ipairs({"skin","pressEdge","flatFill","fill","background"}) do
+        if b[key] then check(hidden(b[key]),"original "..key.." is hidden") end
+    end
+    for _,list in ipairs({b.flatEdge or {},b.edges or {}}) do for _,t in ipairs(list) do check(hidden(t),"original edge is hidden") end end
+end
+-- Red: the main button, three slices.
+for _,destructive in ipairs({false,true}) do
+    local b=p.Button(U,"Save",120,32,nil,destructive and "Destructive" or nil); p.RoundButton(b,true)
+    local left,center,right=piece(b,"redLeft"),piece(b,"redCenter"),piece(b,"redRight")
+    eq(left.atlas,"128-RedButton-Left","red left"); eq(center.atlas,"_128-RedButton-Center","red center"); eq(right.atlas,"128-RedButton-Right","red right")
+    check(piece(b,"redLight")==nil or not piece(b,"redLight").shown,"no highlight at rest")
+    check(colorIs(b.label.textColor,"FFD100"),"red label is the heading colour")
+    originalsHidden(b)
+    refresh(b,true,false)
+    local light=piece(b,"redLight")
+    check(light.shown and light.atlas=="128-RedButton-Highlight" and blend(light)=="ADD","hover adds the highlight")
+    refresh(b,true,true)
+    eq(left.atlas,"128-RedButton-Left-Pressed","red pressed left"); eq(right.atlas,"128-RedButton-Right-Pressed","red pressed right")
+    p.SetEnabled(b,false)
+    eq(center.atlas,"_128-RedButton-Center-Disabled","red disabled center")
+    check(colorIs(b.label.textColor,"7F7262"),"disabled ink")
+    check(not piece(b,"redLight").shown,"no highlight when disabled")
+end
+do
+    local wide=p.Button(U,"Save",200,32); p.RoundButton(wide,true)
+    local left,right=piece(wide,"redLeft"),piece(wide,"redRight")
+    check(near(left:GetWidth(),28.5) and near(right:GetWidth(),73),"ends scale with the height (32/128)")
+    check(left.texCoord[2]==1 and right.texCoord[1]==0,"nothing is cropped on a wide button")
+    local narrow=p.Button(U,"x",40,32); p.RoundButton(narrow,true)
+    local nl,nr=piece(narrow,"redLeft"),piece(narrow,"redRight")
+    check(nl:GetWidth()+nr:GetWidth()<=narrow:GetWidth()+1e-6,"ends never exceed a narrow button ("..nl:GetWidth().."+"..nr:GetWidth().." in "..narrow:GetWidth()..")")
+    check(nl.texCoord[2]<1 or nr.texCoord[1]>0,"a narrow button crops an end")
+    narrow:SetWidth(60); narrow.scripts.OnSizeChanged(narrow,60,32)
+    check(near(nl:GetWidth(),28.5) and near(nr:GetWidth(),31.5),"after a width change the crop follows (right takes it all)")
+    check(near(nr.texCoord[1],1-31.5/73) and nr.texCoord[2]==1 and nl.texCoord[2]==1,"with the matching texture coordinates")
+    narrow:SetWidth(30); narrow.scripts.OnSizeChanged(narrow,30,32)
+    check(nl:GetWidth()+nr:GetWidth()<=30+1e-6 and nl:GetWidth()>=0 and nr:GetWidth()>=0,"a very narrow button still fits")
+    narrow:SetWidth(300); narrow.scripts.OnSizeChanged(narrow,300,32)
+    check(nl.texCoord[2]==1 and nr.texCoord[1]==0,"and a width that grows uncrops")
+end
+-- Tertiary plate: quiet rounded and the default style.
+for _,kind in ipairs({"quiet","default"}) do
+    local b=p.Button(U,"Cancel",100,32)
+    if kind=="quiet" then p.RoundButton(b) end
+    local plate=piece(b,"plate")
+    eq(plate.atlas,"common-button-tertiary-normal",kind.." plate")
+    check(plate.sliceMargins==nil and plate.shown,kind..": the atlas slices itself")
+    originalsHidden(b)
+    check(colorIs(b.label.textColor,"FFD100"),kind.." ink")
+    refresh(b,true,false); eq(plate.atlas,"common-button-tertiary-hover",kind.." hover")
+    refresh(b,true,true); eq(plate.atlas,"common-button-tertiary-pressed",kind.." pressed")
+    p.SetEnabled(b,false); eq(plate.atlas,"common-button-tertiary-disabled",kind.." disabled")
+    check(colorIs(b.label.textColor,"7F7262"),kind.." disabled ink")
+end
+-- Square plate: pager buttons and bordered icon buttons, with margins since the atlas has no slice data.
+do
+    local pager=p.Pager(U,function() end,function() return false end)
+    pager:SetPage(2,3)
+    for _,b in ipairs({pager.prev,p.BorderedIconButton(U,"Copy",30,"copy",16)}) do
+        local plate=piece(b,"plate")
+        eq(plate.atlas,"common-button-square-gray-up","square plate")
+        local function placed(texture)
+            local one,two=texture.points[1],texture.points[2]
+            return #texture.points==2 and one[1]=="TOPLEFT" and one[2]==b and one[3]=="TOPLEFT" and one[4]==-5 and one[5]==5
+                and two[1]=="BOTTOMRIGHT" and two[2]==b and two[3]=="BOTTOMRIGHT" and two[4]==5 and two[5]==-5
+        end
+        local width,height=b:GetWidth(),b:GetHeight()
+        check(plate.sliceMargins==nil and placed(plate),"square: unsliced, 5 px past the button on each side")
+        originalsHidden(b)
+        refresh(b,true,true); eq(plate.atlas,"common-button-square-gray-down","square pressed")
+        check(plate.sliceMargins==nil and placed(plate) and b:GetWidth()==width and b:GetHeight()==height,"square pressed: same place, button size unchanged")
+        refresh(b,false,false); check(plate.SetAlphaArgs[1]==1,"square at full strength")
+        p.SetEnabled(b,false); check(plate.SetAlphaArgs[1]==.5,"square disabled at half")
+        check(plate.sliceMargins==nil and placed(plate) and b:GetWidth()==width and b:GetHeight()==height,"square disabled: same place, button size unchanged")
+        check(colorIs(b.icon.vertexColor,"7F7262"),"square disabled icon ink")
+    end
+end
+-- Slice margins: a plate that became a square icon button keeps none, a sliced one keeps its own through repaints.
+do
+    local b=p.Button(U,"Row",120,34,nil,"row")
+    local plate=piece(b,"plate")
+    check(plate.sliceMargins and plate.sliceMargins[1]==14,"a row plate is sliced by margins")
+    for _=1,4 do refresh(b,true,false); refresh(b,false,false) end
+    check(plate.sliceMargins and plate.sliceMargins[1]==14 and plate.sliceMargins[2]==10 and plate.sliceMargins[3]==14 and plate.sliceMargins[4]==10,"and keeps them after several repaints")
+    b.edges={}
+    refresh(b,false,false)
+    eq(plate.atlas,"common-button-square-gray-up","the same button turned into a square icon button")
+    check(plate.sliceMargins==nil,"has no margins left from the first paint")
+end
+-- A switch: the chosen side has the selected plate, the track is one atlas.
+do
+    local sw=p.CreateViewSwitch(U,function() end,{{"a","A"},{"b","B"}})
+    local a,b=sw.buttons.a,sw.buttons.b
+    check(piece(a,"plate").shown and piece(a,"plate").atlas=="Legacy-Challenge-Left-Sub-Tab-selected","the first side is chosen")
+    check(not piece(b,"plate") or not piece(b,"plate").shown,"the other side has no plate")
+    check(colorIs(a.label.textColor,"FFFFFF") and colorIs(b.label.textColor,"FFD100"),"chosen text is white, the other heading")
+    sw:Paint("b")
+    check(piece(b,"plate").shown and not piece(a,"plate").shown,"choosing moves the plate")
+    check(colorIs(b.label.textColor,"FFFFFF") and colorIs(a.label.textColor,"FFD100"),"and the text colours")
+    local track
+    for _,child in ipairs(sw.children) do if child.skinOwn and child.atlas=="common-dropdown-bg" then track=child end end
+    check(track and track.sliceMargins and track.sliceMargins[1]==12 and track.sliceMargins[4]==12 and track.allPoints==sw,"the track covers the switch with margins 12")
+    originalsHidden({background=nil})
+    for _,child in ipairs(sw.children) do
+        if child.kind=="Texture" and tostring(child.texture):find("Ledger",1,true) then check(hidden(child) or child.skinOwn,"switch base and ring are hidden") end
+    end
+end
+-- Icon-only action buttons: no plate, a hover wash.
+do
+    local b=p.Button(U,"x",30,30,nil,"action")
+    check(piece(b,"plate")==nil,"no plate on an icon-only button")
+    check(piece(b,"wash").color[4]==0,"no wash at rest")
+    refresh(b,true,false)
+    check(near(piece(b,"wash").color[4],.12) and colorIs(piece(b,"wash").color,"FFD100")==false and piece(b,"wash").color[1]==1,"a gold wash on hover")
+    originalsHidden(b)
+end
+-- List rows and menu buttons: a plate over the background, a glow on hover.
+for _,style in ipairs({"row","nav"}) do
+    local b=p.Button(U,"Row",200,34,nil,style)
+    local plate=piece(b,"plate")
+    check(plate.atlas=="Legacy-Challenge-Left-Sub-Tab" and plate.allPoints==b.background,style.." plain plate over the background")
+    check(plate.sliceMargins and plate.sliceMargins[1]==14 and plate.sliceMargins[2]==10,style.." margins 14,10,14,10")
+    originalsHidden(b)
+    refresh(b,true,false)
+    local glow=piece(b,"over")
+    check(glow.shown and glow.atlas=="Legacy-Challenge-Left-Sub-Tab-selected" and blend(glow)=="ADD" and glow.SetAlphaArgs[1]==.35,style.." hover glow")
+    b.selected=true; refresh(b,true,false)
+    eq(plate.atlas,"Legacy-Challenge-Left-Sub-Tab-selected",style.." selected plate")
+    check(not glow.shown,style.." no glow on the selected one")
+    b.selected=false; p.SetEnabled(b,false)
+    check(plate.atlas=="Legacy-Challenge-Left-Sub-Tab" and not glow.shown,style.." disabled keeps the plain plate")
+end
+-- Tabs: the game's small outline pieces at the bottom of the unchanged button; no fill of ours.
+do
+    local b=p.TextTab(U,"Tab",40,function() end)
+    local width,height=b:GetWidth(),b:GetHeight()
+    local left,middle,right=piece(b,"tabLeft"),piece(b,"tabMiddle"),piece(b,"tabRight")
+    check(left.atlas=="Options_Tab_Left" and middle.atlas=="Options_Tab_Middle" and right.atlas=="Options_Tab_Right","an idle tab uses the plain outline")
+    check(left.useAtlasSize==true and middle.useAtlasSize==true and right.useAtlasSize==true and left.width==0 and right.width==0,"sized by the atlases, never by us")
+    check(left.points[1][1]=="BOTTOMLEFT" and left.points[1][2]==b and right.points[1][1]=="BOTTOMRIGHT" and right.points[1][2]==b,"ends at the bottom corners")
+    check(middle.points[1][2]==left and middle.points[1][3]=="TOPRIGHT" and middle.points[2][2]==right and middle.points[2][3]=="TOPLEFT","the middle stretches between them")
+    check(left.shown and middle.shown and right.shown and not (piece(b,"plate") and piece(b,"plate").shown),"drawn, with no plate")
+    check(hidden(b.background) and hidden(b.underline) and b.underline.shown==false and b.tabSelected==false,"our background and underline stay out")
+    local at=b.label.points[#b.label.points]
+    check(at[1]=="BOTTOM" and at[2]==b and at[3]=="BOTTOM" and at[4]==0 and at[5]==5,"label 5 above the bottom when idle")
+    check(b.label.fontStyle[2]==12 and b.label.fontStyle[3]=="","at size 12, one weight")
+    check(colorIs(b.label.textColor,"FFD100"),"heading when idle")
+    refresh(b,true,false)
+    check(left.atlas=="Options_Tab_Left" and colorIs(b.label.textColor,"FFFFFF"),"hover: same outline, white text")
+    b.selected=true; refresh(b,false,false)
+    check(left.atlas=="Options_Tab_Active_Left" and middle.atlas=="Options_Tab_Active_Middle" and right.atlas=="Options_Tab_Active_Right","a chosen tab uses the active outline")
+    check(b.underline.shown==true and b.tabSelected==true and colorIs(b.label.textColor,"FFFFFF"),"the underline flag and the white text")
+    at=b.label.points[#b.label.points]
+    check(at[5]==6 and #b.label.points==1,"label 6 above the bottom when chosen, one anchor")
+    check(b:GetWidth()==width and b:GetHeight()==height,"the click area is unchanged")
+    b.selected=false; refresh(b,false,false)
+    check(left.atlas=="Options_Tab_Left" and b.underline.shown==false,"and back")
+end
+-- The line under a tab strip, with the overhang each caller gives it.
+do
+    for _,overhang in ipairs({0,6}) do
+        local frame=e.CreateFrame("Frame",nil,U)
+        local rule=p.Rule(frame,6,100,6)
+        p.Dress("tabRule",rule,overhang)
+        check(hidden(rule),"the original rule is hidden")
+        local line
+        for _,child in ipairs(frame.children) do if child.skinOwn then line=child end end
+        check(line and line.height==2 and colorIs(line.color,"634C2F") and line.dressed,"a 2 px bronze line (overhang "..overhang..")")
+        check(line.points[1][1]=="TOPLEFT" and line.points[1][2]==rule and line.points[1][4]==-overhang and line.points[1][5]==0,"starts "..overhang.." before the rule")
+        check(line.points[2][1]=="TOPRIGHT" and line.points[2][2]==rule and line.points[2][4]==overhang,"ends "..overhang.." after it")
+    end
+    -- Every page's tabs go through it: Settings, Encounters and both group pages.
+    local seen={}
+    for _,section in ipairs({"settings","encounters"}) do
+        S.SetSection(section)
+        for _,child in ipairs(S.window.children) do end
+    end
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="Texture" and node.skinOwn and node.height==2 and node.color and colorIs(node.color,"634C2F") then seen[#seen+1]=node end
+    end
+    check(#seen>=3+2,"Settings, Encounters and the group pages each have their line ("..#seen..")")
+    -- Fit of the longest captions at size 12 with both caps (synthetic text metrics: the client has the last word).
+    local tight=nil
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="Button" and node.underline and node.label and node.label.text~="" then
+            local text=node.label:GetUnboundedStringWidth()
+            local caps=10+12
+            local room=node:GetWidth()-caps-text
+            if not tight or room<tight.room then tight={room=room,text=node.label.text} end
+        end
+    end
+    print(("NOTE tab fit: least room %.1f px for '%s' (synthetic metrics)"):format(tight.room,tight.text))
+end
+-- The window's close button.
+do
+    local close=S.closeButton
+    check(close:GetWidth()==24 and close:GetHeight()==24 and close.level==S.window:GetFrameLevel()+8,"close button is 24 px, above the frame")
+    local point=close.points[#close.points]
+    check(point[1]=="TOPRIGHT" and point[2]==S.window and point[3]=="TOPRIGHT" and point[4]==1 and point[5]==0,"in the corner")
+    check(hidden(close.icon),"its icon is hidden")
+    eq(piece(close,"face").atlas,"RedButton-Exit","close face")
+    check(not piece(close,"light") or not piece(close,"light").shown,"no highlight at rest")
+    refresh(close,true,false)
+    check(piece(close,"light").shown and piece(close,"light").atlas=="RedButton-Highlight" and blend(piece(close,"light"))=="ADD","close highlight on hover")
+    refresh(close,true,true); eq(piece(close,"face").atlas,"RedButton-exit-pressed","close pressed")
+    refresh(close,false,false)
+end
+-- Nav labels.
+do
+    S.SetSection("friend")
+    check(colorIs(S.nav.friend.label.textColor,"FFFFFF") and colorIs(S.nav.blacklist.label.textColor,"FFD100"),"the chosen nav label is white, the others heading")
+end
+-- Labels and fonts.
+do
+    local frame=e.CreateFrame("Frame",nil,U)
+    local page=p.Label(frame,"Title","page")
+    check(colorIs(page.textColor,"FFD100"),"page titles are heading")
+    check(colorIs(p.Label(frame,"x","section").textColor,"FFD100") and colorIs(p.Label(frame,"x","record").textColor,"FFD100") and colorIs(p.Label(frame,"x","brand").textColor,"FFD100"),"section, record and brand too")
+    check(colorIs(p.Label(frame,"x","section",C.teal).textColor,"B08850"),"another colour stays")
+    check(colorIs(p.Label(frame,"x","column",C.muted).textColor,"E8CFA5"),"muted column titles are caption")
+    check(colorIs(p.Label(frame,"x","column",C.text).textColor,"FFFFFF") and colorIs(p.Label(frame,"x","body").textColor,"FFFFFF"),"other roles keep their colour")
+    check(page.wwBrand==nil and page.fontStyle[1]=="SIMULATED_NATIVE_FONT" and page.fontStyle[2]==26 and page.fontStyle[3]=="","the client's font at the role's size, no flags")
+    check(page.shadowColor[4]==1 and page.shadowOffset[1]==1 and page.shadowOffset[2]==-1,"with the client's black shadow")
+    local label=p.Label(frame,"Same text","body")
+    local calls={}
+    local set=getmetatable(label).__index.SetText
+    label.SetText=function(self,...) calls[#calls+1]=(...); return set(self,...) end
+    p.FontSize(label,20)
+    check(#calls==2 and calls[1]=="" and calls[2]=="Same text" and label.text=="Same text","a font change redraws the text")
+end
+-- Surfaces.
+do
+    local w=S.window
+    local function find(parent,test) for _,child in ipairs(parent.children) do if test(child) then return child end end end
+    local rock=find(w,function(c) return c.texture=="Interface\\FrameGeneral\\UI-Background-Rock" end)
+    check(rock and rock.dressed and rock.horizTile==true and rock.vertTile==true and rock.sliceMargins==nil,"Case is the tiled rock without slices")
+    check(rock.points[1][1]=="TOPLEFT" and rock.points[1][4]==2 and rock.points[1][5]==-21 and rock.points[2][1]=="BOTTOMRIGHT" and rock.points[2][4]==-2 and rock.points[2][5]==2,"anchored inside the frame")
+    local shade=find(w,function(c) return c.skinOwn and c.kind=="Texture" and c.color and c.color[4]==.45 end)
+    check(shade and shade.layer=="BACKGROUND" and shade.color[1]==0 and shade.sublevel>0,"with a shade above it")
+    local dim=find(S.scrim,function(c) return c.kind=="Texture" end)
+    check(tostring(dim.texture):find("LedgerCase",1,true) and not dim.dressed,"the scrim keeps its own Case")
+    local rim=find(w.children[1]==nil and w or w,function(c) return c.kind=="Frame" and c.children[1] and tostring(c.children[1].texture):find("LedgerRim",1,true) end)
+    check(rim and hidden(rim.children[1]),"Rim is hidden")
+    local rail=find(S.navFrame,function(c) return c.kind=="Texture" and tostring(c.texture):find("LedgerRail",1,true) end)
+    check(rail and rail.dressed and colorIs(rail.color,"0E0A08") and rail.color[4]==.8,"Rail is a plain dark fill")
+    check(S.detailsPaper.dressed and colorIs(S.detailsPaper.color,"1C140F") and S.detailsPaper.color[4]==.92,"Paper is a plain dark fill")
+    local frame=e.CreateFrame("Frame",nil,U)
+    local panel=p.Paint(frame,C.panel)
+    check(panel.dressed and colorIs(panel.color,"120D0A") and panel.color[4]==.55,"a panel is a plain fill at .55")
+    local raised=p.Paint(frame,C.raised)
+    check(not raised.dressed and colorIs(raised.color,"201711") and raised.color[4]==1,"other fills stay as they are")
+    local line=p.PaneEdge(frame,"RIGHT")
+    check(hidden(line),"the pane edge line is hidden")
+    local host=find(frame,function(c) return c.skinOwn and c.kind=="Frame" end)
+    check(host and host.allPoints==frame and host.level==frame:GetFrameLevel()+2,"an own frame over the pane")
+    local divider=host.children[1]
+    check(divider.atlas=="Legacy-Tree-Frame-divider-Vertical" and divider.width==12 and divider.points[1][1]=="TOP" and divider.points[1][3]=="TOPRIGHT" and divider.points[2][1]=="BOTTOM" and divider.points[2][3]=="BOTTOMRIGHT","the divider is centred on the border")
+    local band=p.SectionBand(frame)
+    check(hidden(band.fill) and hidden(band.topEdge) and hidden(band.bottomEdge),"a section band hides its fill and edges")
+    local plate=find(band,function(c) return c.skinOwn end)
+    check(plate.atlas=="common-button-list-collapseExpand" and plate.allPoints==band and plate.sliceMargins[1]==12 and plate.sliceMargins[2]==10,"and has a plate")
+    check(colorIs(band.caption.textColor,"FFD100") and colorIs(band.count.textColor,"E8CFA5"),"heading caption, caption count")
+    local row=S.rows[1]
+    check(hidden(row.rule) and hidden(row.leadingEdge),"a roster row hides its rule and leading edge")
+    local last=row.background.points[#row.background.points]
+    check(last[1]=="BOTTOMRIGHT" and last[2]==0 and last[3]==3,"its background ends 3 px above the bottom")
+end
+-- The window's own pieces.
+do
+    local w=S.window
+    local front
+    for _,child in ipairs(w.children) do if child.skinOwn and child.nineSlice then front=child end end
+    check(front and front.nineSlice=="PortraitFrameTemplate" and front.allPoints==w and front.level==w:GetFrameLevel()+6 and front.EnableMouseArgs[1]==false,"the metal frame is an own frame over the window, without the mouse")
+    local badge
+    for _,child in ipairs(w.children) do if tostring(child.texture):find("MascotBadge",1,true) then badge=child end end
+    local at=badge.points[#badge.points]
+    check(badge.width==60 and badge.height==60 and at[1]=="CENTER" and at[3]=="TOPLEFT" and at[4]==25 and at[5]==-23,"the mascot sits in the ring")
+    local title
+    for _,child in ipairs(front.children) do if child.kind=="FontString" and child.text=="WhoWho" then title=child end end
+    check(title and title.skinOwn and colorIs(title.textColor,"FFD100") and title.points[1][1]=="CENTER" and title.points[1][3]=="TOP" and title.points[1][5]==-12,"WhoWho in the title strip")
+    local brand
+    for _,child in ipairs(w.children) do if child.kind=="FontString" and child.text=="WhoWho" then brand=child end end
+    local b=brand.points[#brand.points]
+    check(b[1]=="LEFT" and b[3]=="TOPLEFT" and b[4]==62 and b[5]==-45 and brand.fontStyle[2]==24,"brand at 62,-45 in 24 px")
+    local band
+    for _,child in ipairs(w.children) do if child.atlas=="_UI-Frame-TopTileStreaks" then band=child end end
+    check(band and band.skinOwn and band.horizTile and band.height==43 and band.layer=="BORDER" and band.sublevel==-3,"the header band is tiled")
+    check(band.points[1][1]=="TOPLEFT" and band.points[1][4]==2 and band.points[1][5]==-21 and band.points[2][1]=="TOPRIGHT" and band.points[2][4]==-2,"under the title strip")
+    check(colorIs(S.footerRule.color,"5E4D37"),"the footer rule is bronze")
+    local headerRule
+    for _,child in ipairs(w.children) do if child.width==1 and child.height==30 then headerRule=child end end
+    check(headerRule and hidden(headerRule),"the header rule is hidden")
+end
+
+-- 7. Contrast: class names keep 4.5:1 on every row surface of the skin's palette (the classes and colours of name_contrast_spec).
+do
+    local classes={
+        WARRIOR={.78,.61,.43}, PALADIN={.96,.55,.73}, HUNTER={.67,.83,.45}, ROGUE={1,.96,.41},
+        SHAMAN={0,.44,.87}, MAGE={.25,.78,.92}, WARLOCK={.53,.53,.93}, DRUID={1,.49,.04},
+    }
+    local function lum(r,g,b)
+        local function lin(v) return v<=.03928 and v/12.92 or ((v+.055)/1.055)^2.4 end
+        return .2126*lin(r)+.7152*lin(g)+.0722*lin(b)
+    end
+    e.C_ClassColor={GetClassColor=function(class)
+        local c=classes[class]
+        return c and {r=c[1],g=c[2],b=c[3]} or nil
+    end}
+    -- 473606: the colour measured on the client's Legacy-Challenge-Left-Sub-Tab-selected art, 18 December, at 75% of its
+    -- height (the lowest place a name reaches).
+    local floor=lum(.2784313725,.2117647059,.0235294118)
+    for _,role in ipairs({"panel","raised","hover","friendSelected","selectedHover"}) do
+        local c=C[role]; floor=math.max(floor,lum(c[1],c[2],c[3]))
+    end
+    for class in pairs(classes) do
+        local r,g,b=p.NameColor(nil,true,class)
+        check((lum(r,g,b)+.05)/(floor+.05)>=4.5,class.." keeps 4.5:1 under the skin ("..((lum(r,g,b)+.05)/(floor+.05))..")")
+    end
+end
+
+print(("RESULT forever skin %d passed"):format(count))

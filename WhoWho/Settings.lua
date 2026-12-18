@@ -38,6 +38,7 @@ function P.CreateSettings(window,S)
     title:SetHeight(36); title:SetJustifyV("MIDDLE")
     local tabRule=pane:CreateTexture(nil,"BORDER")
     tabRule:SetHeight(1); tabRule:SetColorTexture(unpack(C.line))
+    P.Dress("tabRule",tabRule,0)
     local onSelect -- set once the side pane exists
     local function selectPage(key)
         selected=key
@@ -235,6 +236,12 @@ function P.CreateSettings(window,S)
         S.interfaceColorChoices={}
         for _,preset in ipairs(P.interfaceColors) do
             S.interfaceColorChoices[preset.id]=interfaceSwatch(general,preset)
+        end
+        S.colorsTitle=ui.colorsTitle
+        -- The skin keeps its own palette: the choice is hidden and takes no room.
+        if P.ForeverSkin.active() then
+            ui.colorsTitle:Hide()
+            for _,swatch in pairs(S.interfaceColorChoices) do swatch:Hide() end
         end
         ui.worldSightingsTitle=band("World sightings",general)
         ui.nameplateRow=toggleRow(general,"Use visible player nameplates",
@@ -486,13 +493,16 @@ function P.CreateSettings(window,S)
         end
         placeBand(ui.windowTitle,x,windowY,content)
         local colorsY=windowY+30
-        position(ui.colorsTitle,x,colorsY)
-        ui.colorsTitle:SetHeight(32); ui.colorsTitle:SetJustifyV("MIDDLE")
-        local swatchX=x+math.ceil(ui.colorsTitle:GetUnboundedStringWidth())+8
-        for index,preset in ipairs(P.interfaceColors) do
-            position(S.interfaceColorChoices[preset.id],swatchX+(index-1)*(swatchHitSize+swatchGap),colorsY+1)
+        local scaleY=colorsY
+        if not P.ForeverSkin.active() then
+            position(ui.colorsTitle,x,colorsY)
+            ui.colorsTitle:SetHeight(32); ui.colorsTitle:SetJustifyV("MIDDLE")
+            local swatchX=x+math.ceil(ui.colorsTitle:GetUnboundedStringWidth())+8
+            for index,preset in ipairs(P.interfaceColors) do
+                position(S.interfaceColorChoices[preset.id],swatchX+(index-1)*(swatchHitSize+swatchGap),colorsY+1)
+            end
+            scaleY=colorsY+34
         end
-        local scaleY=colorsY+34
         arrangeSlider(x,ui.scaleTitle,S.scaleSlider,S.scaleLabel,scaleY,right,math.min(480,math.floor(content*.70)))
         local worldY=scaleY+layout.scaleGap
         placeBand(ui.worldSightingsTitle,x,worldY,content)

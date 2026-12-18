@@ -9,7 +9,7 @@ end
 
 local parts={"material","paint","paneEdge","rowChrome","font","label","button","choice","choicePaint","chip",
     "field","pageHeader","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
-    "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window"}
+    "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window","tabRule"}
 
 local cur -- the booted namespace, for hooks that need today's state
 local function boot(vw,skin)
@@ -91,7 +91,7 @@ local shape={
     slider={function(x) return x.kind=="Slider" end,isTex,isBool}, settingRow={isFrame,isTex,isTex},
     rosterRow={with(isFrame,"background","rule")}, rosterRowPaint={with(isFrame,"leadingEdge")},
     viewSwitch={with(isFrame,"buttons"),isTex,isTex}, viewSwitchPaint={with(isFrame,"buttons"),function(x) return isStr(x) or isNum(x) end},
-    nav={with(isFrame,"icon","label"),isBool},
+    nav={with(isFrame,"icon","label"),isBool}, tabRule={isTex,isNum},
     window={isFrame,with(function(x) return type(x)=="table" end,"case","rim","badge","brand","headerRule","footerBand","footerRule","closeButton")},
 }
 -- Facts that tell the arguments apart, not only their kind: layer, sublevel, texture name, size, parent, real state.
@@ -106,6 +106,8 @@ local facts={
         return edge.allPoints==control and edge.sublevel==nil and surface.sublevel==1 and surface.parent==control
     end,
     pageHeader=function(band,rule,parent) return band.sublevel==-2 and band.height>1 and rule.height==1 and rule.sublevel==nil and band.parent==parent end,
+    -- A one pixel rule on a pane, with the overhang that lines it up with its tabs: 6 where the pane insets it, else 0.
+    tabRule=function(rule,overhang) return rule.height==1 and rule.layer=="BORDER" and (overhang==0 or overhang==6) and rule.parent~=nil and rule.parent.kind=="Frame" end,
     nav=function(button,compact) return compact==(button:GetParent():GetWidth()==cur.LayoutMetrics.compactNavWidth) end,
     choice=function(button,radio) return radio==has(button.box.edge,"RoundEdge") end,
     slider=function(control,_,enabled) return enabled==control:IsEnabled() end,
@@ -158,6 +160,12 @@ do
     p.skin={button=function(b) b.seen=true end}
     local b=p.Button(e.UIParent,"x",80,30,nil,nil)
     check(b.seen and b.skin.vertexColor==nil,"button painter replaces updateButton")
+    -- A painter that returns false declines: today's drawing runs. Returning nothing or true has drawn.
+    p.skin={button=function() return false end}
+    local declined=p.Button(e.UIParent,"x",80,30,nil,nil)
+    check(declined.skin.vertexColor~=nil,"a painter that returns false declines")
+    p.skin={button=function() return true end}
+    check(p.Button(e.UIParent,"x",80,30,nil,nil).skin.vertexColor==nil,"a painter that returns true has drawn")
     p.skin={field=function(box) box.seen=true end}
     local f=p.Field(e.UIParent,100,30)
     check(f.seen and f.fieldSkin.vertexColor==nil,"field painter replaces setFieldSkin")

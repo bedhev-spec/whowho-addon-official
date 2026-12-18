@@ -137,6 +137,7 @@ function P.CreateGroupPane(parent,blocked,mode)
     local empty=label(pane,"","body",C.muted)
     empty:SetWordWrap(true)
     local tabRule=P.Rule(pane,inset,tabTop+tabHeight,inset)
+    P.Dress("tabRule",tabRule,6)
     local tabs,slots,folded={},{},{}
     local current,query,selectedKey,hasGroups=1,"",nil,false
     local lastRegion,lastNow,lastEnded

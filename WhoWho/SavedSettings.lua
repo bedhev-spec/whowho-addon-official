@@ -39,7 +39,9 @@ function SavedSettings.restore(old,scale,version)
         lfgHighlight=old.lfgHighlight~=false,
         guardWarn=old.guardWarn~=false,
         guardDeclineInvites=old.guardDeclineInvites==true,
-        groupDwell=SavedSettings.groupDwell(old.groupDwell)}
+        groupDwell=SavedSettings.groupDwell(old.groupDwell),
+        -- Only "forever" is a theme; any other value is the WhoWho look.
+        theme=old.theme=="forever" and "forever" or nil}
     -- On by default: only an explicit false is kept. Nameplates keeps either boolean.
     for _,key in ipairs({"automaticTarget","automaticMouseover","relogRefresh"}) do
         if old[key]==false then db[key]=false end

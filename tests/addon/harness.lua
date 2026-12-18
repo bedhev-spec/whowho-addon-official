@@ -179,6 +179,9 @@ function H.fresh(_, preferences, viewport, manual)
     function methods:SetDesaturated(value) self.desaturated=value end
     function methods:SetTexture(v) self.texture=v; self.color=nil end
     function methods:SetTextureSliceMargins(...) self.sliceMargins={...} end
+    function methods:ClearTextureSlice() self.sliceMargins=nil end
+    function methods:SetHorizTile(v) self.horizTile=v end
+    function methods:SetVertTile(v) self.vertTile=v end
     function methods:SetAtlas(v,useAtlasSize) self.atlas=v; self.useAtlasSize=useAtlasSize end
     function methods:GetAtlas() return self.atlas end
     function methods:SetTexCoord(...) self.texCoord={...} end
