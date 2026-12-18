@@ -17,7 +17,7 @@ M.entries={
                 "WhoWho now has a page in the game's Options > AddOns, with a button that opens its settings.",
             },
             fr={
-                "Nouveau thème : WoW Forever. Toute l’interface de WhoWho, bannières comprises, reprend les textures du jeu. Choisissez-le dans Paramètres > Général, puis rechargez. L’apparence actuelle reste celle par défaut.",
+                "Nouveau thème : WoW Forever. Toute l’interface de WhoWho, bannières comprises, reprend les textures du jeu. Choisissez-le dans Paramètres > Général, puis rechargez. L’apparence WhoWho reste celle par défaut.",
                 "WhoWho a maintenant sa page dans les Options du jeu, onglet AddOns, avec un bouton qui ouvre ses paramètres.",
             }},
     }},
