@@ -14,6 +14,7 @@ WhowhoPreview.localeFr = {
     ["Reload to apply the theme."] = "Rechargez l’interface pour appliquer le thème.",
     ["Reload now"] = "Recharger",
     ["Not available in this game version."] = "Indisponible dans cette version du jeu.",
+    ["Blacklisted player"] = "Joueur sur liste noire",
     ["Default"] = "Par défaut",
     ["Cyan Slate"] = "Ardoise cyan",
     ["Harbor Blue"] = "Bleu portuaire",

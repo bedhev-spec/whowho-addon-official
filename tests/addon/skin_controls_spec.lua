@@ -576,16 +576,9 @@ local function visible(node)
     end
     return true
 end
--- Left as they were, each by name: the icons, the star, the scrim, the dashed ring of a placeholder achievement and the banners (milestone 5).
+-- Left as they were, each by name: the icons, the star, the scrim, the dashed ring of a placeholder achievement. The banners are audited here (alert) and in skin_banners_spec (the rest).
 local exceptions={"LedgerGlyphs","LedgerActions","LedgerFavorite"}
-local used={scrim=0,ring=0,banner=0,icons=0}
-local function bannerArt(node)
-    local frame=node.parent
-    while frame do
-        if frame.interior==node or frame.rim==node then return true end
-        frame=frame.parent
-    end
-end
+local used={scrim=0,ring=0,icons=0}
 local function audit(world,sx,Sx,tag)
     for _,node in ipairs(sx.nodes) do
         -- The fake keeps the file name after a colour or an atlas replaced it, the client does not.
@@ -594,7 +587,7 @@ local function audit(world,sx,Sx,tag)
             for _,name in ipairs(exceptions) do if node.texture:find(name,1,true) then kept="icons" end end
             if node.parent==Sx.scrim then kept="scrim"
             elseif node.texture:find("LedgerRing",1,true) and node.parent.parent and node.parent.parent.circle==node.parent then kept="ring"
-            elseif bannerArt(node) then kept="banner" end
+            end
             check(kept,tag..": a visible texture still uses our art: "..node.texture.." on "..tostring(node.parent and (node.parent.name or node.parent.kind)).." layer "..tostring(node.layer))
             used[kept]=used[kept]+1
         elseif node.kind=="FontString" and node.fontStyle and node.parent~=world.fontPreload then
@@ -619,6 +612,7 @@ for _,width in ipairs({1284,1054,724}) do
         for _,view in ipairs({"group","pvp","blacklist"}) do Sx.SetEncountersView(view); step("encounters "..view) end
         Sx.SetSection("settings")
         for _,tab in ipairs({"alerts","friends","encounters","changelog","general"}) do Sx.settingsTabs[tab]:Click(); step("settings "..tab) end
+        w.BlacklistBanner.toggleTest(); step("test banner"); w.BlacklistBanner.hideTest()
         Sx.SetSection("friend")
         Sx.deleteDialog:Show(); step("delete dialog"); Sx.deleteDialog:Hide()
         Sx.copyBox:SetText("Frab Tester"); Sx.copyDialog:Show(); step("copy dialog"); Sx.copyDialog:Hide()

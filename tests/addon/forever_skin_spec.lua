@@ -261,6 +261,20 @@ for _,width in ipairs({1284,1054,724}) do
             end
             return n
         end
+        local function inAlert(twin)
+            while twin do
+                if twin.skinWell then return true end
+                twin=twin.parent
+            end
+        end
+        local holds={}
+        local function holdsAlert(twin)
+            if holds[twin]==nil then
+                holds[twin]=twin.skinWell~=nil
+                for _,child in ipairs(twin.children or {}) do if holdsAlert(child) then holds[twin]=true end end
+            end
+            return holds[twin]
+        end
         local function allowed(node,field,twin)
             local function note(reason) used[reason]=true; return true end
             local achievements=Sa.achievements
@@ -286,6 +300,10 @@ for _,width in ipairs({1284,1054,724}) do
                 if field=="height" and math.abs(node.height-twin.height)<=20 then return note("card pane: views and boxes under the band") end
             end
             if inColors(node) then return note("Colors row: hidden under the skin") end
+            -- The Blacklist alert has a new height, caption and text places (milestone 5); its samples in Settings follow.
+            if inAlert(twin) and (field=="points" or field=="width" or field=="height" or field=="justifyH") then return note("alert sample: new size and text places") end
+            -- What holds a sample grows or shrinks with it: the preview box and the scroll content of the Alerts page.
+            if field=="height" and node.kind=="Frame" and math.abs(twin.height-node.height)<=30 and holdsAlert(twin) then return note("alert sample: its box and page follow its height") end
             -- The game's diamond is 20x19; the WhoWho handle is 10x16.
             if node.kind=="Texture" and node.parent and node.parent.kind=="Slider" and node.parent.thumb==node and (field=="width" or field=="height") then
                 return note("slider thumb: the game's 20x19 diamond")

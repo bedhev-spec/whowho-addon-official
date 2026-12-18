@@ -10,7 +10,8 @@ end
 
 local parts={"material","paint","paneEdge","rowChrome","font","label","button","choice","choicePaint","chip",
     "field","pageHeader","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
-    "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window","tabRule","rosterColumns","detailPane","detailHead","achievementPaint","achievementRow","bandHover"}
+    "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window","tabRule","rosterColumns","detailPane","detailHead","achievementPaint","achievementRow","bandHover",
+    "alertBanner","alertSize","alertName","bannerOpacity"}
 
 local cur -- the booted namespace, for hooks that need today's state
 local function boot(vw,skin)
@@ -96,6 +97,9 @@ local shape={
     rosterColumns={function(x) return type(x)=="table" and #x==2 and isFont(x[1]) and isFont(x[2]) end},
     detailPane={isFrame,isTex}, detailHead={isFrame,isNum,isNum,isNum,isBool,opt(isFrame)},
     achievementPaint={with(isFrame,"entry","title","status","line","track","fill"),isBool,isBool}, achievementRow={with(isFrame,"textLeft","maxLine","line"),isNum}, bandHover={with(isFrame,"caption","count","hit"),isBool},
+    alertBanner={with(isFrame,"content","interior","rim","labels")}, alertName={with(isFrame,"character")},
+    alertSize={with(isFrame,"content","character","reasons"),isNum,opt(function(x) return type(x)=="function" end)},
+    bannerOpacity={with(isFrame,"interior","labels"),isNum},
     window={isFrame,with(function(x) return type(x)=="table" end,"case","rim","badge","brand","headerRule","footerBand","footerRule","closeButton")},
 }
 -- Facts that tell the arguments apart, not only their kind: layer, sublevel, texture name, size, parent, real state.
@@ -149,6 +153,8 @@ local recorder=setmetatable({},{__index=function(_,part)
         local spec=shape[part]
         local args={...}
         if not spec then bad[part]="unexpected part"; return end
+        -- The size painter hands the height back through the frame; a recorder that draws nothing gives the sample a plain one.
+        if part=="alertSize" and type(args[1])=="table" then args[1].skinHeight=88 end
         for i,test in ipairs(spec) do
             if not test(args[i]) then bad[part]=bad[part] or ("argument "..i.." has the wrong kind") end
         end
@@ -157,7 +163,9 @@ local recorder=setmetatable({},{__index=function(_,part)
     end
 end})
 for _,vw in ipairs({1284,1054,724}) do
-    local _,_,_,S=boot(vw,recorder); tour(S)
+    local p,_,_,S=boot(vw,recorder); tour(S)
+    -- The Test banner paints a name with no class.
+    p.BlacklistBanner.toggleTest(); p.BlacklistBanner.hideTest()
     -- The pointer goes over the folding bands of the achievements page and leaves again.
     S.SetSection("achievements")
     for _,child in ipairs(S.achievements.content.children) do

@@ -120,7 +120,7 @@ local topFraction=.03
 local card,broken
 
 local function build()
-    local f=CreateFrame("Button","WhowhoSaveReminder",UIParent)
+    local f=CreateFrame("Button","WhowhoSaveReminder",UIParent,P.skin and "BackdropTemplate" or nil)
     f:Hide()
     f:SetSize(width,height)
     -- Same layer as the Blacklist alert, below the achievement banner (which never shows over it).
@@ -159,6 +159,7 @@ local function build()
     -- Not registered with the Blacklist banner opacity setting: always 90 %, plain lettering.
     f.interior:SetAlpha(.9)
     for _,label in ipairs(f.labels) do label:SetShadowOffset(1,-1); label:SetShadowColor(0,0,0,0) end
+    P.Dress("toast",f)
     return f
 end
 

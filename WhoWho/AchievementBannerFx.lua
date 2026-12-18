@@ -36,7 +36,7 @@ local function groups(f)
     local all={}
     group(all,f,false,{{kind="Alpha",duration=.18,smooth="OUT",from=0,to=1},{kind="Scale",duration=.18,smooth="OUT",from=.96,to=1}})
     group(all,f,true,{{kind="Alpha",duration=.25,delay=7.70,from=1,to=0}})
-    for _,region in ipairs({f.medallion,f.medals[1],f.medals[2],f.medals[3],f.discs[1],f.discs[2],f.discs[3]}) do
+    for _,region in ipairs({f.medallion,f.medals[1],f.medals[2],f.medals[3],f.discs[1],f.discs[2],f.discs[3],f.skinIcon}) do
         group(all,region,false,{{kind="Alpha",duration=.20,smooth="OUT",from=0,to=1}})
     end
     group(all,f.glow,true,{
@@ -74,6 +74,7 @@ local function pieces(f)
     f.rimLight:SetBlendMode("ADD")
     f.rimLight:SetVertexColor(C.reward[1],C.reward[2],C.reward[3],1)
     f.rimLight:SetAlpha(restRim)
+    P.Dress("rimLight",f.rimLight)
     f.glints={}
     for i,spot in ipairs(glints) do
         local glint=CreateFrame("Frame",nil,f)
