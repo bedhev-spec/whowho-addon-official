@@ -200,13 +200,16 @@ do
     s:tick(1)
     check(reads>0 and world.classReads==reads and offered==0,
         "a complete read is not repeated and nothing from a guild match is offered for saving")
+    local key=p.GuildBlacklistName.Key
+    p.GuildBlacklistActions.records=function()
+        return {{id="g\0"..key("Guild Person"),scope="g",searchKey=key("Guild Person"),fullName="Guild Person",
+            membership="guildBlacklist",reasonIds={}}},"g","ready"
+    end
     s:routePointer({live},"OnMouseDown","LeftButton")
     s:routePointer({live},"OnMouseUp","LeftButton")
-    local selected
-    for _,row in ipairs(p.Shell.encounters.children) do
-        if row.entry and row.selected and row:IsShown() then selected=row.entry end
-    end
-    check(selected and selected.row==active,"Ctrl-click on a guild banner opens its encounter")
+    check(p.Shell.window:IsShown() and p.Shell.section=="guildBlacklist" and p.Shell.selected
+        and p.Shell.selected.fullName=="Guild Person","a click on a guild banner opens its Guild Blacklist entry")
+    check(ledger.snapshot(3,e.GetServerTime()).Now[1]==active and not active.endedAt,"the click leaves the encounter as recorded")
     s:set("target",nil,nil,true)
     s:tick(6)
     local rows=e.WhowhoEncounterDB.regions[3]

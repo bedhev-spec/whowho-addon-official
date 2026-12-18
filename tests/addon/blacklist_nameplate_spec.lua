@@ -253,8 +253,8 @@ do
     local reports={}
     d.errorHandler=function(err) reports[#reports+1]=err end
     local ledger=d.A.encounterLedger
-    local real,thrown=ledger.revision,false
-    ledger.revision=function(...)
+    local real,thrown=ledger.observe,false
+    ledger.observe=function(...)
         if not thrown then thrown=true; error("scan throw",0) end
         return real(...)
     end

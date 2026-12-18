@@ -58,10 +58,12 @@ function B.installSightings()
     local update
     -- An early hide (given the support test) frees each counted player still in view for their own banner.
     -- Each release needs a fresh join, so a player is named at most once per count.
+    -- retry.painted is the owner token of this module's own banner: another owner's banner is never hidden here.
     local function hide(stillIn)
         local display=visible
         visible=nil
-        B.hideLive()
+        if retry.painted and retry.painted==B.liveOwner() then B.hideLive() end
+        retry.painted=nil
         for id,join in pairs(display and stillIn and display.batched or {}) do
             local episode=episodes[id]
             if episode and episode.handled and stillIn(episode.sighting) then
@@ -71,18 +73,6 @@ function B.installSightings()
                 if join.set and names and names[key]==join.set then names[key]=join.prev end
                 episode.handled=false
             end
-        end
-    end
-    local function refreshNavigation()
-        local display=visible
-        local encounter=display and display.encounter
-        if not encounter or ledger.isActive(encounter.id) then return end
-        local version=ledger.revision()
-        if display.ledgerRevision==version then return end
-        display.ledgerRevision=version
-        if not ledger.matchesGroup(display.region,nil,encounter.id,encounter.key) and visible==display then
-            display.encounter=nil
-            B.clearLiveEncounter()
         end
     end
     local function stopEncounter(episode,at)
@@ -352,9 +342,6 @@ function B.installSightings()
                         encounter.key=ledger.observe(encounter.id,candidate.target,candidate.mouseover,
                             clock-episode.startedClock,zone,candidate.group,candidate.nameplate,candidate.roster,candidate.class or nil,
                             candidate.faction or nil) or encounter.key
-                        -- Keep this physical episode's ID through grace expiry.
-                        local entry=episode.queued
-                        if entry and entry.episode==episode and not entry.encounter then entry.encounter=encounter end
                     end
                 end
                 if sighting.reasons~="" and not episode.handled and not episode.queued
@@ -364,8 +351,7 @@ function B.installSightings()
                         if entry.sighting.id==sighting.id then duplicate=entry; break end
                     end
                     if not duplicate and #queue<limits.pendingLimit then
-                        local entry={sighting=sighting,episode=episode,region=region,at=clock,
-                            encounter=episode.encounter,needsCurrent=needsCurrent}
+                        local entry={sighting=sighting,episode=episode,region=region,at=clock,needsCurrent=needsCurrent}
                         queue[#queue+1]=entry
                         episode.queued=entry
                     elseif duplicate then
@@ -481,11 +467,10 @@ function B.installSightings()
                     return
                 end
                 if not parentVisible then deferHidden(); return end
-                local encounter=entry.encounter
-                local ledgerRevision=ledger.revision()
-                if encounter and not ledger.matchesGroup(region,nil,encounter.id,encounter.key) then encounter=nil end
-                local ownsAppearance=B.showLive(saved.name,saved.shown,encounter,saved.class or entry.sighting.class or saved.hint)
+                saved.encounter=entry.episode.encounter -- lets a "+N" click select this player on the Encounters page
+                local ownsAppearance=B.showLive(saved.name,saved.shown,saved,saved.class or entry.sighting.class or saved.hint)
                 if not ownsAppearance then break end
+                retry.painted=B.liveOwner()
                 if not allowsLiveBanner() then clearPlates(); suspend(); return end
                 advance()
                 local displayRegion=read(GetCurrentRegion)
@@ -519,7 +504,7 @@ function B.installSightings()
                 party.shown(entry.episode,clock,candidate and candidate.roster)
                 entry.episode.blocks=nil
                 discard(1,true)
-                saved.encounter,saved.region,saved.ledgerRevision=encounter,region,ledgerRevision
+                saved.region=region
                 saved.appearance,saved.openedAt,saved.batched=ownsAppearance,clock,{}
                 visible,shownAt=saved,clock
                 A.alertSound.playBanner(function()
@@ -780,7 +765,6 @@ function B.installSightings()
                 if type(memo)=="table" and memo.retry then pending,metadataRetry=true,"incomplete"; break end
             end
         end
-        refreshNavigation()
         scanning=false
         if not settled and #metadata.observations>0 and world and not pending and not retried then
             pending,metadataRetry=true,"cancelled"
@@ -822,6 +806,11 @@ function B.installSightings()
         retry.failRetried,failures=false,0
     end
     local function updateFrame(elapsed)
+        -- Another owner took the live frame: drop the shown state without touching the banner, and serve the queue.
+        if visible and retry.painted~=B.liveOwner() then
+            visible,retry.painted=nil,nil
+            if #queue>0 then pending=true end
+        end
         for i=#queue,1,-1 do
             local entry=queue[i]
             if clock-entry.at>limits.pendingLifetime then discard(i) end
@@ -857,7 +846,6 @@ function B.installSightings()
             if clock<failedUntil then pending=true else sample(resumeTest,nil,groupToPaint,elapsed) end
         end
         expireEpisodes()
-        refreshNavigation()
         if visible then
             local alpha=B.alphaAt(clock-shownAt)
             if alpha<1 then B.fade(alpha)
@@ -866,7 +854,7 @@ function B.installSightings()
             end
         end
     end
-    -- A throw outside sample() (expiry, navigation, fade) repeats every frame: the guard backs the frame work off.
+    -- A throw outside sample() (expiry, fade) repeats every frame: the guard backs the frame work off.
     local guardedFrame=P.Signals.guard(updateFrame)
     update=function(_,elapsed)
         if not world or not updating then return end

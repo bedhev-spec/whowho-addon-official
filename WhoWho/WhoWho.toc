@@ -71,6 +71,7 @@ WhoResult.lua
 WhoLookup.lua
 EncounterLedger.lua
 BlacklistChatMute.lua
+BlacklistGuard.lua
 EncounterModel.lua
 GroupModel.lua
 EncounterDetail.lua

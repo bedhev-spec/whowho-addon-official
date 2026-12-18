@@ -14,6 +14,10 @@ local restScale, maxWidth=1.1,341
 B.maxWidth=maxWidth
 local factionSample={Alliance="Warchief Thrall",Horde="Anduin Wrynn"}
 local live, livePaint, test, dragging, openingTest
+-- Who painted the live frame (kept through fades, unlike livePaint); nil once hidden.
+local liveOwner
+-- Counts the Test banner's openings: a right click acts on the opening it began on.
+local testPaint=0
 local banners=setmetatable({}, {__mode="k"})
 
 function B.alphaAt(age)
@@ -256,12 +260,39 @@ local function startTestTimer(frame)
     end
 end
 
--- The live banner takes the mouse while visible: left-drag moves it, Ctrl + left click opens the encounter.
+-- Right click: a press then release over the same paint of a banner hides it (live and Test share this).
+-- token() names the current paint and is nil while there is none; a repaint between press and release hides nothing.
+local function rightClick(frame,token,hide)
+    local armed
+    return {
+        reset=function() armed=nil end,
+        press=function(button)
+            if P.manual.text(button)=="RightButton" then armed=frame:IsVisible() and token() or nil end
+        end,
+        -- True for a right button, whether or not it hid the banner.
+        release=function(button)
+            if P.manual.text(button)~="RightButton" then return false end
+            local was=armed
+            armed=nil
+            if was and was==token() and frame:IsVisible() and P.manual.nativeRead.read(frame.IsMouseOver,frame)==true then hide() end
+            return true
+        end,
+    }
+end
+
+-- The live banner takes the mouse while visible: left-drag moves it, a left click opens the bound Blacklist entry
+-- (the Encounters page instead while the banner counts "+N others nearby"), and a right click hides it.
+-- A press in the first clickDelay seconds after a paint is ignored (it popped up under the cursor).
+local clickDelay=.5
 local function installLiveMouse(frame)
     local A=P.manual
     local read=A.nativeRead.read
-    local click=read(frame.RegisterEvent,frame,"MODIFIER_STATE_CHANGED")==true
-    local encounter, pressed, enabled, binding=nil,nil,false,0
+    local entry, pressed, enabled, binding, paintedAt=nil,nil,false,0,nil
+    local right=rightClick(frame,function() return liveOwner end,function() B.hideLive() end)
+    local function clock()
+        local now=read(GetTime)
+        if type(now)=="number" and now==now then return now end
+    end
     pcall(function()
         frame:SetMovable(true)
         frame:SetClampedToScreen(true)
@@ -270,38 +301,38 @@ local function installLiveMouse(frame)
     local function sync()
         local wanted=not not frame:IsVisible()
         if wanted~=enabled then enabled=wanted; frame:EnableMouse(wanted) end
-        if not wanted then pressed=nil end
+        if not wanted then pressed=nil; right.reset() end
     end
-    function frame:bindEncounter(owner)
+    -- A new paint: the saved entry to open and the time it appeared.
+    function frame:bindEntry(saved)
         binding=binding+1
         pressed=nil
-        encounter=owner
+        entry=saved
+        paintedAt=clock()
         sync()
     end
     frame:SetScript("OnShow",sync)
     frame:SetScript("OnHide",function(self) stopDrag(self,false); sync() end)
-    frame:SetScript("OnLeave",function() pressed=nil end)
+    frame:SetScript("OnLeave",function() pressed=nil; right.reset() end)
     frame:SetScript("OnDragStart",function(self) pressed=nil; startDrag(self) end)
     frame:SetScript("OnDragStop",function(self) stopDrag(self,true) end)
-    if not click then return end
-    -- Releasing Ctrl cancels a pending click.
-    frame:SetScript("OnEvent",function() if read(IsControlKeyDown)~=true then pressed=nil end end)
     frame:SetScript("OnMouseDown",function(self,button)
+        right.press(button)
         if A.text(button)=="LeftButton" then
-            pressed=enabled and encounter and read(IsControlKeyDown)==true and binding or nil
+            local now=clock()
+            pressed=enabled and entry and not (now and paintedAt and now-paintedAt<clickDelay) and binding or nil
         end
     end)
     frame:SetScript("OnMouseUp",function(self,button)
-        if A.text(button)~="LeftButton" then return end
-        local owner, episode=pressed, encounter
-        local key=episode and episode.key
+        if right.release(button) or A.text(button)~="LeftButton" then return end
+        local owner,saved=pressed,entry
         pressed=nil
         local function owns()
-            return self:IsVisible() and binding==owner and episode.key==key
+            return self:IsVisible() and binding==owner
         end
-        if owner and key and enabled and read(self.IsMouseOver,self)==true
-            and read(IsControlKeyDown)==true and owns() then
-            P.Shell.OpenEncounter(episode,owns)
+        if owner and enabled and read(self.IsMouseOver,self)==true and owns() then
+            -- groupProgress is set only while the "+N" line is painted; paint() clears it.
+            if self.groupProgress then P.Shell.OpenEncounters(saved,owns) else P.Shell.OpenBlacklistEntry(saved,owns) end
         end
     end)
 end
@@ -381,6 +412,10 @@ local function frameForTest(isTest)
         frame:SetScript("OnDragStart",startDrag)
         frame:SetScript("OnDragStop",function(self) stopDrag(self,true) end)
         frame:SetScript("OnHide",testHidden)
+        local right=rightClick(frame,function() return testPaint end,B.hideTest)
+        frame:SetScript("OnMouseDown",function(_,button) right.press(button) end)
+        frame:SetScript("OnMouseUp",function(_,button) right.release(button) end)
+        frame:SetScript("OnLeave",right.reset)
     else
         installLiveMouse(frame)
     end
@@ -423,6 +458,7 @@ local function openTest()
             test:EnableMouse(true)
         end)
     end
+    testPaint=testPaint+1
     B.hideLive()
     paint(test,name,P.L(sampleReasons))
     local ownsAppearance=startTestTimer(test)
@@ -444,13 +480,13 @@ function B.toggleTest()
     A.alertSound.playBanner(ownsAppearance)
 end
 
-function B.showLive(name,reasons,encounter,class)
+function B.showLive(name,reasons,entry,class)
     if B.testShown() then return false end
     if not live then live=frameForTest(false) end
     local owner={}
-    livePaint=owner
+    livePaint,liveOwner=owner,owner
     paint(live,name,reasons,class)
-    if live.bindEncounter then live:bindEncounter(encounter) end
+    live:bindEntry(entry)
     live:Show()
     stageTaken()
     return function()
@@ -477,14 +513,11 @@ function B.advanceLive(elapsed,justAdded,owns)
         and owner==livePaint and live.transition==change then return advanceTransition(live,elapsed,owns) end
 end
 
-function B.clearLiveEncounter()
-    if live and live.bindEncounter then live:bindEncounter(nil) end
-end
+function B.liveOwner() return liveOwner end
 
 function B.hideLive()
     if not live then return end
-    livePaint=nil
-    B.clearLiveEncounter()
+    livePaint,liveOwner=nil,nil
     resetTransition(live)
     live:Hide()
 end

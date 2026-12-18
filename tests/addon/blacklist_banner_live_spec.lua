@@ -116,6 +116,7 @@ do
     s:tick(.25)
     check(live.transition and not live.more:IsShown() and sounds==1,
         "a verified overlap stages one silent live transition")
+    s.advance(.05)
     s:routePointer({live},"OnMouseDown","LeftButton")
     s:tick(.18)
     check(live.character:GetText()==first.fullName and live.reasons:GetText()=="Griefing" and live.more:GetText()=="+1 other nearby"
@@ -130,19 +131,20 @@ do
     local displayed={}
     for _,episode in ipairs(episodes) do displayed[episode.playerId]=episode end
     local selected={}
-    p.Shell.OpenEncounter=function(encounter,owns)
+    p.Shell.OpenBlacklistEntry=function() error("a banner that counts others opens Encounters, not the entry") end
+    p.Shell.OpenEncounters=function(entry,owns)
         assert(owns())
-        selected[#selected+1]=encounter.id
+        selected[#selected+1]=entry.id
     end
     s:routePointer({live},"OnMouseUp","LeftButton")
-    check(#selected==1 and selected[1]==displayed[first.id].id and displayed[second.id],
-        "the existing Ctrl-click still opens the primary while the additional player has an independent encounter")
+    check(#selected==1 and selected[1]==first.id and displayed[first.id] and displayed[second.id],
+        "a click, a moment after a join, opens Encounters for the primary while the additional player has an independent encounter")
     control=false
     s:event("MODIFIER_STATE_CHANGED","LCTRL",0)
     s:routePointer({live},"OnMouseDown","LeftButton")
     s:routePointer({live},"OnMouseUp","LeftButton")
-    check(#selected==1 and live.EnableMouseArgs[1]==true,
-        "a grouped banner click without Ctrl opens nothing")
+    check(#selected==2 and selected[2]==first.id and live.EnableMouseArgs[1]==true,
+        "a grouped banner click opens Encounters for the primary without Ctrl too")
 
     s:set("mouseover",third.fullName,third.guid,true)
     s:tick(.25)

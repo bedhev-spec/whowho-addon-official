@@ -210,6 +210,7 @@ function P.Init()
     step(function() P.manual.playerMenu.install() end)
     step(function() P.manual.playerTooltip.install() end)
     step(function() P.manual.chatMute.install() end)
+    step(function() P.manual.blacklistGuard.install(register) end)
     step(function() P.GuildBlacklist.install() end)
     step(function()
         if P.manual.store then
@@ -302,7 +303,7 @@ SLASH_WHOWHOPREVIEW1="/wwpreview"
 SlashCmdList.WHOWHOPREVIEW=function() P.Toggle() end
 loader=CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
-loader:SetScript("OnEvent",function(self,event,addon,extra)
+loader:SetScript("OnEvent",function(self,event,addon,extra,...)
     if event=="PLAYER_LOGOUT" then
         pcall(P.manual.flushOnline)
         return
@@ -311,6 +312,7 @@ loader:SetScript("OnEvent",function(self,event,addon,extra)
         P.manual.whoLookup.cancel(event=="PLAYER_REGEN_DISABLED")
         return
     end
+    if event=="PARTY_INVITE_REQUEST" or event=="CHAT_MSG_WHISPER" then P.manual.blacklistGuard.onEvent(event,addon,extra,...); return end
     if event=="PLAYER_TARGET_CHANGED" then onTarget(event); return end
     if event=="UPDATE_MOUSEOVER_UNIT" then onMouseover(event); return end
     if event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" then onNameplate(event,addon); return end

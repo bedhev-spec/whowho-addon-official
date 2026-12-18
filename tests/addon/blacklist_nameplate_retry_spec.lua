@@ -386,8 +386,8 @@ end
 do
     -- A scan that throws loses the one-shot it consumed: one more scan is requested, once until a scan succeeds.
     local function throwing(s)
-        local real,armed=s.A.encounterLedger.revision,false
-        s.A.encounterLedger.revision=function(...)
+        local real,armed=s.A.encounterLedger.observe,false
+        s.A.encounterLedger.observe=function(...)
             if armed then
                 if armed==1 then armed=false end
                 error("scan throw",0)

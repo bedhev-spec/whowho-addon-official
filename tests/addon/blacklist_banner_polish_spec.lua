@@ -41,7 +41,6 @@ do
             if key(name)==key("Guild Person") then return "guild:1","Griefing · Gameplay sabotage · Ninja looting · Repeated camping",take(4) end
         end
     end
-    e.IsControlKeyDown=function() return true end
     s:set("target","Guild Person","gp",true)
     local live=e.WhowhoBlacklistLiveBanner
     check(shown(live) and live.reasons:GetText()=="Guild Blacklist · Griefing · Gameplay sabotage · +2",
@@ -56,7 +55,6 @@ do
     local p2,s,e2=fresh()
     local first=s:add("First Person","first",take(3))
     local second=s:add("Second Person","second",take(8))
-    e2.IsControlKeyDown=function() return true end
     s:set("target",first.fullName,first.guid,true)
     local live=e2.WhowhoBlacklistLiveBanner
     s:set("mouseover",second.fullName,second.guid,true)
@@ -120,7 +118,6 @@ do
             if key(name)==key("Guild Warlock") then return "guild:1","Griefing",take(1),"WARLOCK" end
         end
     end
-    e.IsControlKeyDown=function() return true end
     s:set("target","Guild Warlock","gw",true)
     check(same(e.WhowhoBlacklistLiveBanner.character,p.NameColor(nil,false,"WARLOCK")),"a Guild Blacklist class colours the live name")
 end
@@ -169,7 +166,6 @@ do
             if key(name)==key("Guild Warlock") then return "guild:1","Griefing",take(1),nil end
         end
     end
-    e.IsControlKeyDown=function() return true end
     s:set("target","Guild Warlock","gw",true)
     check(same(e.WhowhoBlacklistLiveBanner.character,p.NameColor(nil,false,"WARLOCK")),"a guild entry without a class takes the unit class")
 end
