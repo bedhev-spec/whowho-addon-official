@@ -34,7 +34,7 @@ You can also target a player and click **Add entry** in **Personal Blacklist** t
 
 ## Make it yours
 
-Choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber under **Settings → General**. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too. Turn off **Show Friend and Blacklist on tooltips** under **Alerts** to keep player tooltips unchanged, or **Highlight Friends and blacklisted players in the group browser** under **Encounters** to keep the group browser unchanged. **Settings → Change log** lists what each version changed. WhoWho also has a page in the game's **Options → AddOns**, with a button that opens its settings.
+Under **Settings → General**, **Theme** switches between WhoWho's own look and **WoW Forever**, a look made of the game's own textures. Click **Reload now** to apply it. With the WhoWho theme, choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber there too. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too. Turn off **Show Friend and Blacklist on tooltips** under **Alerts** to keep player tooltips unchanged, or **Highlight Friends and blacklisted players in the group browser** under **Encounters** to keep the group browser unchanged. **Settings → Change log** lists what each version changed. WhoWho also has a page in the game's **Options → AddOns**, with a button that opens its settings.
 
 ## Achievements
 
