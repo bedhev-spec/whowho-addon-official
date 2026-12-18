@@ -41,6 +41,7 @@ Shell.lua
 RecordDetail.lua
 Layout.lua
 Launcher.lua
+GameOptions.lua
 NewLookNotice.lua
 AddressBook.lua
 ManualAddressBook.lua
