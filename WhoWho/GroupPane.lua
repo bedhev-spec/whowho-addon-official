@@ -22,8 +22,10 @@ local pagerHeight,footerGap=P.PagerHeight,8
 function P.CreateViewSwitch(parent,pick,items,pad)
     local switch=CreateFrame("Frame",nil,parent)
     -- The flat skin's rounded 1 px ring; buttons sit 2 px inside so they never cover it.
-    P.SetPaletteTint(P.Material(switch,"FlatFill",{5,5,5,5}),C.noteInset)
-    P.SetPaletteTint(P.Material(switch,"FlatEdge",{5,5,5,5},"BORDER"),C.controlBorder)
+    local base=P.Material(switch,"FlatFill",{5,5,5,5})
+    P.SetPaletteTint(base,C.noteInset)
+    local ring=P.Material(switch,"FlatEdge",{5,5,5,5},"BORDER")
+    P.SetPaletteTint(ring,C.controlBorder)
     local buttons,x={},2
     items=items or {{"blacklist","Blacklist"},{"group","PvE group"},{"pvp","PvP group"}}
     for _,item in ipairs(items) do
@@ -44,6 +46,8 @@ function P.CreateViewSwitch(parent,pick,items,pad)
         buttons[view]=button
     end
     switch:SetSize(x+1,LM.switchHeight)
+    switch.buttons=buttons
+    P.Dress("viewSwitch",switch,base,ring)
     function switch:Paint(view)
         for key,button in pairs(buttons) do
             local on=key==view
@@ -51,6 +55,7 @@ function P.CreateViewSwitch(parent,pick,items,pad)
             P.SetPaletteText(button.label,on and C.ink or C.body)
             P.UpdateButton(button)
         end
+        P.Dress("viewSwitchPaint",self,view)
     end
     switch:Paint(items[1][1])
     return switch

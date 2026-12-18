@@ -11,6 +11,7 @@ function P.PageHeader(parent,height)
     rule:SetHeight(1); rule:SetColorTexture(unpack(C.line))
     rule:SetPoint("BOTTOMLEFT",band,"BOTTOMLEFT",0,0)
     rule:SetPoint("BOTTOMRIGHT",band,"BOTTOMRIGHT",0,0)
+    P.Dress("pageHeader",band,rule,parent)
     return band
 end
 -- Text and scroll frames stay with their owning pane. The two textures never receive input.
@@ -21,10 +22,12 @@ function P.NoteInset(parent)
     fill:SetPoint("TOPLEFT",edge,"TOPLEFT",1,-1)
     fill:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
     P.SetPaletteFill(fill,C.noteInset)
+    P.Dress("noteInset",edge,fill,parent)
     return edge,fill
 end
 local fieldReference,focusReference=rgb("718086"),rgb("9CDCE0")
 local function setFieldSkin(box,focused)
+    if P.Dress("field",box,focused) then return end
     local skin=box.fieldSkin
     local enabled=box:IsEnabled()
     skin:SetTexture(P.media..(not enabled and "LedgerDisabled.tga" or focused and "LedgerFocus.tga" or "LedgerField.tga"))
@@ -136,6 +139,7 @@ function P.CreateDialog(parent, name, backdrop)
     f.fill=P.Material(f,"DialogFill",{20,20,20,20}); P.SetPaletteTint(f.fill,C.raised)
     local rim=CreateFrame("Frame",nil,f); rim:SetAllPoints(f); rim:SetFrameLevel(f:GetFrameLevel()+3)
     f.rim=P.Material(rim,"RimThin",{20,20,20,20}); f:Hide()
+    P.Dress("dialog",f)
     table.insert(UISpecialFrames, name)
     return f
 end

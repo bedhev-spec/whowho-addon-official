@@ -15,6 +15,7 @@ local pageStep,pageDelay,pageRepeat=.95,.5,.1
 
 -- Brighter while the pointer is over the thumb or it is being dragged.
 local function paintThumb(bar)
+    if P.Dress("scrollThumb",bar) then return end
     local thumb=bar.thumb
     P.SetPaletteTint(thumb.fill,(thumb.hovered or bar.dragging) and C.text or C.muted)
 end
@@ -117,6 +118,7 @@ local function scrollBar(parent,view)
     thumb.fill=thumb:CreateTexture(nil,"ARTWORK"); thumb.fill:SetAllPoints()
     thumb.fill:SetTexture("Interface\\Buttons\\WHITE8X8")
     bar.thumb=thumb
+    P.Dress("scrollBar",bar)
     paintThumb(bar)
     bar:SetScript("OnMouseDown",pressTrack)
     bar:SetScript("OnMouseUp",function(self,button) if button=="LeftButton" then endPress(self) end end)
@@ -245,6 +247,7 @@ local function slider(parent,enabled)
     P.SetPaletteFill(control.fill,C.copper)
     control.fill:SetShown(enabled)
     if not enabled then control:Disable() end
+    P.Dress("slider",control,track,enabled)
     return control
 end
 
@@ -255,6 +258,7 @@ local function toggleRow(arrange,parent,caption,description,unavailable,get,set,
     surface:SetPoint("TOPLEFT",edge,"TOPLEFT",1,-1)
     surface:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
     P.SetPaletteFill(surface,C.raised)
+    P.Dress("settingRow",control,edge,surface)
     control:SetScript("OnEnter",function(self)
         if self:IsEnabled() then P.SetPaletteFill(surface,C.hover); self.hovered=true; P.PaintChoice(self) end
     end)
@@ -298,6 +302,7 @@ local function choiceRow(parent,caption,description,choices,get,set)
     surface:SetPoint("TOPLEFT",edge,"TOPLEFT",1,-1)
     surface:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
     P.SetPaletteFill(surface,C.raised)
+    P.Dress("settingRow",control,edge,surface)
     local row={control=control,heading=label(caption,"body",C.text,control),help=label(description,"small",C.muted,control)}
     local switch
     switch=P.CreateViewSwitch(control,function(key)

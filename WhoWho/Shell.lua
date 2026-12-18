@@ -187,11 +187,13 @@ local function emptyText(guild,status,scope,records,all)
     return S.section=="friend" and "No friends match" or "No entries match"
 end
 local function paintNav()
+    local compact=S.navFrame:GetWidth()==D.compactNavWidth
     for key,button in pairs(S.nav) do
         button.selected=key==S.section; P.UpdateButton(button)
-        P.Type(button.label,S.navFrame:GetWidth()==D.compactNavWidth and (button.selected and "compactSelected" or "compactNav") or (button.selected and "action" or "nav"))
+        P.Type(button.label,compact and (button.selected and "compactSelected" or "compactNav") or (button.selected and "action" or "nav"))
         button.label:SetTextColor(unpack(button.selected and C.text or C.body))
         P.SetPaletteTint(button.icon,button.selected and C.copper or C.muted)
+        P.Dress("nav",button,compact)
     end
 end
 function S.Refresh(resetSelectionScroll)
@@ -572,9 +574,10 @@ function S.Create()
         end)
     end
     w:SetScript("OnHide", function() P.ClearTooltip(); if S.editor then S.editor.Hide(); S.copyDialog:Hide(); if S.deleteDialog then S.deleteDialog:Hide() end; S.filterMenu:Hide(); S.settings:CancelScale() end end)
-    P.TintCaseMaterial(P.Material(w,"Case",caseMargins))
+    local caseArt=P.Material(w,"Case",caseMargins)
+    P.TintCaseMaterial(caseArt)
     local rim=CreateFrame("Frame",nil,w); rim:SetAllPoints(w); rim:SetFrameLevel(w:GetFrameLevel()+3)
-    P.Material(rim,"Rim",{20,20,20,20})
+    local rimArt=P.Material(rim,"Rim",{20,20,20,20})
     if P.db.position then local p=P.db.position; w:ClearAllPoints(); w:SetPoint(p.point, UIParent, p.relativePoint, p.x, p.y) end
     S.appliedScale=P.EffectiveScale(); w:SetScale(S.appliedScale); w:Hide()
     table.insert(UISpecialFrames, "WhowhoPreviewWindow")
@@ -587,6 +590,7 @@ function S.Create()
     S.footerRule:SetPoint("TOPLEFT",S.footerBand,"TOPLEFT"); S.footerRule:SetPoint("TOPRIGHT",S.footerBand,"TOPRIGHT")
     local headerRule=w:CreateTexture(nil,"BORDER"); headerRule:SetPoint("TOPRIGHT",-57,-21); headerRule:SetSize(1,30); headerRule:SetColorTexture(unpack(C.line))
     S.closeButton=P.Button(w,"",36,36,function() w:Hide() end,"action"); S.closeButton:SetPoint("TOPRIGHT",-12,-18); P.ButtonIcon(S.closeButton,"close",25)
+    P.Dress("window",w,{case=caseArt,rim=rimArt,badge=badge,brand=brand,headerRule=headerRule,footerBand=S.footerBand,footerRule=S.footerRule,closeButton=S.closeButton})
     local nav=CreateFrame("Frame",nil,w); S.navFrame=nav
     P.Material(nav,"Rail")
     local railTint=nav:CreateTexture(nil,"BACKGROUND",nil,1)

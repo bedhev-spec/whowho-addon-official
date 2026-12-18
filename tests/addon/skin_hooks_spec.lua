@@ -1,0 +1,191 @@
+-- Skin slot and hooks: no skin changes nothing, every hook fires, replace painters replace, dressed textures stay put. Simulated.
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local count=0
+local function check(cond,msg)
+    count=count+1
+    if not cond then print("FAIL "..msg); os.exit(1) end
+end
+
+local parts={"material","paint","paneEdge","rowChrome","font","label","button","choice","choicePaint","chip",
+    "field","pageHeader","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
+    "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window"}
+
+local function boot(vw,skin)
+    local p,s,e=H.fresh(root,nil,{vw,800},{region=3,time=100})
+    p.skin=skin
+    s:event("ADDON_LOADED","WhoWho")
+    assert(p.manual.save(nil,"friend","Frab Tester","note"))
+    assert(p.manual.save(nil,"friend","Frcd Tester","note","TANK"))
+    assert(p.manual.save(nil,"blacklist","Shared Stone","n",nil,{"other"}))
+    p.Toggle()
+    return p,s,e,p.Shell
+end
+
+-- Every section, both group views, every Settings tab and the add dialog.
+local function tour(S)
+    for _,section in ipairs({"friend","blacklist"}) do
+        S.SetSection(section)
+        if S.rows[1] and S.rows[1]:IsShown() then S.rows[1]:Click() end
+        S.addButton:Click(); S.editor.Hide()
+    end
+    for _,section in ipairs({"guildBlacklist","encounters","achievements"}) do S.SetSection(section) end
+    S.SetSection("encounters")
+    for _,view in ipairs({"group","pvp","blacklist"}) do S.SetEncountersView(view) end
+    S.SetSection("settings")
+    for _,tab in ipairs({"alerts","friends","encounters","changelog","general"}) do S.settingsTabs[tab]:Click() end
+end
+
+local function ser(v,seen,depth)
+    local t=type(v)
+    if t=="number" then return string.format("%.6g",v) end
+    if t~="table" then return tostring(v) end
+    if v.kind and v.id then return "#"..v.id end
+    if depth>3 then return "{...}" end
+    local keys={}
+    for k in pairs(v) do keys[#keys+1]=k end
+    table.sort(keys,function(a,b) return tostring(a)<tostring(b) end)
+    local out={}
+    for _,k in ipairs(keys) do out[#out+1]=tostring(k).."="..ser(v[k],seen,depth+1) end
+    return "{"..table.concat(out,",").."}"
+end
+local fields={"kind","shown","width","height","points","allPoints","texture","color","vertexColor","text","textColor","fontStyle","SetAlphaArgs","layer","sublevel","desaturated","texCoord"}
+local function dump(s)
+    local out={}
+    for i,node in ipairs(s.nodes) do
+        local line={}
+        for _,f in ipairs(fields) do line[#line+1]=f.."="..ser(node[f],nil,0) end
+        out[i]=table.concat(line,";")
+    end
+    return out
+end
+
+-- 1. No skin equals an empty skin.
+for _,vw in ipairs({1284,1054,724}) do
+    local _,sa,_,Sa=boot(vw,nil); tour(Sa)
+    local _,sb,_,Sb=boot(vw,{}); tour(Sb)
+    local a,b=dump(sa),dump(sb)
+    check(#a==#b and #a>200,vw.." same node count ("..#a..","..#b..")")
+    for i=1,#a do check(a[i]==b[i],vw.." node "..i.." differs:\n"..a[i].."\n"..b[i]) end
+end
+
+-- 2. Every hook fires, with the right kinds.
+local function isTex(x) return type(x)=="table" and x.kind=="Texture" end
+local function isFont(x) return type(x)=="table" and x.kind=="FontString" end
+local function isFrame(x) return type(x)=="table" and x.kind and x.kind~="Texture" and x.kind~="FontString" end
+local function isObj(x) return type(x)=="table" and x.kind~=nil end
+local function isStr(x) return type(x)=="string" end
+local function isNum(x) return type(x)=="number" end
+local function isBool(x) return type(x)=="boolean" end
+local function isColor(x) return type(x)=="table" and isNum(x[1]) end
+local function opt(f) return function(x) return x==nil or f(x) end end
+local function with(f,...) local keys={...}; return function(x) if not f(x) then return false end for _,k in ipairs(keys) do if x[k]==nil then return false end end return true end end
+local shape={
+    material={isTex,isFrame,isStr}, paint={isTex,isFrame,isColor}, paneEdge={isTex,isFrame,isStr},
+    rowChrome={with(isFrame,"background","rule","leadingEdge")}, font={isObj,isNum,opt(isStr)}, label={isFont,isStr,isColor},
+    button={isFrame}, choice={with(isFrame,"box","mark"),isBool}, choicePaint={with(isFrame,"label")},
+    chip={with(isFrame,"text"),isTex,isTex}, field={with(isFrame,"fieldSkin"),isBool}, pageHeader={isTex,isTex,isFrame},
+    noteInset={isTex,isTex,isFrame}, dialog={with(isFrame,"fill","rim")}, sectionBand={with(isFrame,"caption","count","fill")},
+    scrollThumb={with(isFrame,"thumb","rail")}, scrollBar={with(isFrame,"thumb","rail")},
+    slider={function(x) return x.kind=="Slider" end,isTex,isBool}, settingRow={isFrame,isTex,isTex},
+    rosterRow={with(isFrame,"background","rule")}, rosterRowPaint={with(isFrame,"leadingEdge")},
+    viewSwitch={with(isFrame,"buttons"),isTex,isTex}, viewSwitchPaint={with(isFrame,"buttons"),function(x) return isStr(x) or isNum(x) end},
+    nav={with(isFrame,"icon","label"),isBool},
+    window={isFrame,with(function(x) return type(x)=="table" end,"case","rim","badge","brand","headerRule","footerBand","footerRule","closeButton")},
+}
+local asked,bad={},{}
+local recorder=setmetatable({},{__index=function(_,part)
+    asked[part]=(asked[part] or 0)+1
+    return function(...)
+        local spec=shape[part]
+        local args={...}
+        if not spec then bad[part]="unexpected part"; return end
+        for i,test in ipairs(spec) do
+            if not test(args[i]) then bad[part]=bad[part] or ("argument "..i.." has the wrong kind") end
+        end
+        if #args>#spec and not bad[part] then bad[part]="extra arguments" end
+    end
+end})
+for _,vw in ipairs({1284,1054,724}) do
+    local _,_,_,S=boot(vw,recorder); tour(S)
+end
+for _,part in ipairs(parts) do
+    check(asked[part] and asked[part]>0,"hook fires: "..part)
+    check(not bad[part],"hook arguments: "..part.." "..tostring(bad[part]))
+end
+local expected={}
+for _,part in ipairs(parts) do expected[part]=true end
+for part in pairs(asked) do check(expected[part],"no stray hook: "..part) end
+check(shape.window~=nil and next(bad)==nil,"no bad hook arguments")
+
+-- 3. A replace painter replaces today's drawing.
+do
+    local p,_,e=boot(1284,nil)
+    local plainButton=p.Button(e.UIParent,"x",80,30,nil,nil)
+    check(plainButton.skin.vertexColor~=nil,"baseline button has its tint")
+    local plainField=p.Field(e.UIParent,100,30)
+    check(plainField.fieldSkin.vertexColor~=nil,"baseline field has its tint")
+    local plainRow=p.Button(e.UIParent,"y",80,30,nil,"row"); p.Choice(plainRow,"check")
+    check(plainRow.box.fill.vertexColor~=nil,"baseline choice has its fill")
+    local plainLabel=p.Label(e.UIParent,"z","body")
+    check(plainLabel.fontStyle~=nil,"baseline label has its font")
+
+    p.skin={button=function(b) b.seen=true end}
+    local b=p.Button(e.UIParent,"x",80,30,nil,nil)
+    check(b.seen and b.skin.vertexColor==nil,"button painter replaces updateButton")
+    p.skin={field=function(box) box.seen=true end}
+    local f=p.Field(e.UIParent,100,30)
+    check(f.seen and f.fieldSkin.vertexColor==nil,"field painter replaces setFieldSkin")
+    p.skin={choicePaint=function(btn) btn.seen=true end}
+    local r=p.Button(e.UIParent,"y",80,30,nil,"row"); p.Choice(r,"check")
+    check(r.seen and r.box.fill.vertexColor==nil,"choicePaint painter replaces PaintChoice")
+    p.skin={font=function(label) label.seen=true end}
+    local l=p.Label(e.UIParent,"z","body")
+    check(l.seen and l.fontStyle==nil,"font painter replaces FontSize")
+end
+do
+    -- scrollThumb: Settings builds its scroll bar once; the thumb stays unpainted with a painter.
+    local function thumbs(s)
+        local list={}
+        for _,node in ipairs(s.nodes) do
+            if node.kind=="Texture" and node.texture=="Interface\\Buttons\\WHITE8X8" and node.parent and node.parent.parent and node.parent.parent.rail then list[#list+1]=node end
+        end
+        return list
+    end
+    local _,sa,_,Sa=boot(1284,nil); Sa.SetSection("settings")
+    local _,sb,_,Sb=boot(1284,{scrollThumb=function(bar) bar.seen=true end}); Sb.SetSection("settings")
+    local a,b=thumbs(sa),thumbs(sb)
+    check(#a>0 and #a==#b,"scroll thumbs found ("..#a..","..#b..")")
+    for i=1,#a do check(a[i].vertexColor~=nil and b[i].vertexColor==nil and b[i].parent.parent.seen,"scrollThumb painter replaces paintThumb "..i) end
+end
+
+-- 4. A dressed texture belongs to the skin.
+do
+    local p,_,e=boot(1284,nil)
+    local C=p.colors
+    local function tex() return e.UIParent:CreateTexture(nil,"BACKGROUND") end
+    local mark={9,9,9,1}
+    local dressed,plain=tex(),tex()
+    dressed.dressed=true
+    p.SetPaletteFill(dressed,C.raised); p.SetPaletteTint(dressed,C.copper); p.TintMaterial(dressed,{.5,.5,.5,1}); p.TintCaseMaterial(dressed)
+    check(dressed.color==nil and dressed.vertexColor==nil and dressed.desaturated==nil,"dressed texture ignores palette setters")
+    p.SetPaletteFill(plain,C.raised)
+    check(plain.color~=nil,"undressed texture still takes a fill")
+    local m=tex(); p.TintMaterial(m,{.5,.5,.5,1})
+    check(m.desaturated==false,"undressed TintMaterial still tints")
+    local c=tex(); p.TintCaseMaterial(c)
+    check(c.vertexColor~=nil,"undressed TintCaseMaterial still tints")
+
+    -- Bound first, dressed later: a palette change leaves the skin's colour.
+    local fill,tint,mat,case,other=tex(),tex(),tex(),tex(),tex()
+    p.SetPaletteFill(fill,C.raised); p.SetPaletteTint(tint,C.copper); p.TintMaterial(mat,{.5,.5,.5,1}); p.TintCaseMaterial(case); p.SetPaletteFill(other,C.raised)
+    local before=ser(other.color,nil,0)
+    for _,t in ipairs({fill,tint,mat,case}) do t.dressed=true; t.color,t.vertexColor,t.desaturated=mark,mark,"skin" end
+    p.SetInterfaceColor("beige")
+    for i,t in ipairs({fill,tint,mat,case}) do
+        check(t.color==mark and t.vertexColor==mark and t.desaturated=="skin","bound then dressed texture "..i.." stays as the skin left it")
+    end
+    check(ser(other.color,nil,0)~=before,"undressed bound texture still follows the palette")
+end
+
+print(("RESULT skin hooks %d passed"):format(count))

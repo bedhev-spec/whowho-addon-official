@@ -92,6 +92,14 @@ for _,preset in ipairs(P.interfaceColors) do
 end
 presets[defaultPalette]=defaults
 
+-- Optional painters by part name for a second look; nothing sets it yet. Dress runs one and tells the caller.
+P.skin=nil
+function P.Dress(part,...)
+    local paint=P.skin and P.skin[part]
+    if not paint then return false end
+    paint(...)
+    return true
+end
 local activePalette=defaultPalette
 local repaint=setmetatable({}, {__mode="k"})
 function P.BindPalette(widget,apply)
@@ -109,7 +117,7 @@ function P.ApplyInterfaceColor(id)
             local color=presets[id][role] or default
             for channel,value in ipairs(color) do C[role][channel]=value end
         end
-        for widget,apply in pairs(repaint) do apply(widget,id) end
+        for widget,apply in pairs(repaint) do if not widget.dressed then apply(widget,id) end end
     end
     return id
 end
@@ -125,9 +133,11 @@ local function bindColor(widget,method,color)
     end
 end
 function P.SetPaletteFill(texture,color)
+    if texture.dressed then return end
     bindColor(texture,texture.SetColorTexture,color)
 end
 function P.SetPaletteTint(texture,color)
+    if texture.dressed then return end
     bindColor(texture,texture.SetVertexColor,color)
 end
 function P.SetPaletteText(label,color)
@@ -212,6 +222,7 @@ function P.Paint(frame, color)
     local texture = frame:CreateTexture(nil, "BACKGROUND")
     texture:SetAllPoints(frame)
     P.SetPaletteFill(texture,color)
+    P.Dress("paint",texture,frame,color)
     return texture
 end
 function P.Material(frame, name, slice, layer)
@@ -219,9 +230,11 @@ function P.Material(frame, name, slice, layer)
     texture:SetAllPoints(frame)
     texture:SetTexture(P.media.."Ledger"..name..".tga")
     if slice then texture:SetTextureSliceMargins(unpack(slice)) end
+    P.Dress("material",texture,frame,name)
     return texture
 end
 function P.TintMaterial(texture,alternateTint)
+    if texture.dressed then return end
     P.BindPalette(texture,function(self,id)
         local alternate=id~=defaultPalette and id~=cyanSlate
         self:SetDesaturated(alternate)
@@ -245,6 +258,7 @@ local function clearTint(texture)
 end
 local caseReference=rgb("1C2225")
 function P.TintCaseMaterial(texture)
+    if texture.dressed then return end
     P.BindPalette(texture,function(self,id)
         if id==defaultPalette then clearTint(self)
         else tintToReference(self,C.background,caseReference) end
@@ -268,6 +282,7 @@ function P.RosterRowChrome(row)
     edge:SetPoint("TOPLEFT",fill,"TOPLEFT"); edge:SetPoint("BOTTOMLEFT",fill,"BOTTOMLEFT")
     edge:SetWidth(3); P.SetPaletteFill(edge,C.copper); edge:Hide()
     row.leadingEdge=edge
+    P.Dress("rowChrome",row)
 end
 -- Pooled 1 px dashes along horizontal or vertical runs; Begin hides the last set, the pool only grows.
 function P.Dashes(parent,dash,gap,color)
@@ -292,6 +307,7 @@ function P.PaneEdge(frame,side)
     local line=frame:CreateTexture(nil,"BORDER")
     line:SetWidth(1); line:SetPoint("TOP"..side); line:SetPoint("BOTTOM"..side)
     line:SetColorTexture(unpack(C.line))
+    P.Dress("paneEdge",line,frame,side)
     return line
 end
 P.ThemeInternal={rgb=rgb,repaint=repaint,tintToReference=tintToReference,clearTint=clearTint}

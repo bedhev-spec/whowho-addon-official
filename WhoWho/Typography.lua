@@ -58,6 +58,7 @@ local function followText(label)
     end
 end
 function P.FontSize(label,size,weight)
+    if P.Dress("font",label,size,weight) then return end
     local path=label:GetFont()
     local locale=P.clientLocale or "enUS"
     local latin=locale=="enUS" or locale=="enGB" or locale=="frFR" or locale=="deDE" or locale=="esES" or locale=="esMX" or locale=="ptBR" or locale=="itIT"
@@ -95,6 +96,7 @@ function P.Label(parent,text,role,color)
     local label=parent:CreateFontString(nil,"OVERLAY","GameFontNormal")
     P.Type(label,role or "body")
     P.SetPaletteText(label,color or C.text); label:SetText(text or "")
+    P.Dress("label",label,role or "body",color or C.text)
     return label
 end
 -- Shared by EditorDialog, RosterRows and Shell. P.L is read at call time: Locale loads after Theme.

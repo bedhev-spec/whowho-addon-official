@@ -272,6 +272,7 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         row.selectedColor=C.friendSelected
         P.UpdateButton(row)
         row.leadingEdge:SetShown(row.selected)
+        P.Dress("rosterRowPaint",row)
         P.SetPaletteFill(row.rule,C.line)
         row.name:SetText(guild and displayText(record.fullName) or record.fullName)
         if blacklist then
@@ -319,6 +320,7 @@ local function createRow(parent,actions)
     -- Edge to edge, a bottom rule, unlike the inset Encounters rows.
     row.background:ClearAllPoints(); row.background:SetPoint("TOPLEFT"); row.background:SetPoint("BOTTOMRIGHT",0,1)
     row.rule:ClearAllPoints(); row.rule:SetPoint("BOTTOMLEFT"); row.rule:SetPoint("BOTTOMRIGHT")
+    P.Dress("rosterRow",row)
     row.name=placeLabel(row,"",22,-9,"name",C.text); row.name:SetHeight(22); row.name:SetJustifyV("MIDDLE"); row.name:SetWordWrap(false)
     row.classMarker=P.Label(row,"(?)","meta",C.muted)
     row.classMarker:SetPoint("LEFT",row.name,"RIGHT",classMarkerGap,0)
