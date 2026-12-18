@@ -21,6 +21,8 @@ globals:
     any: true
   C_Sound:
     any: true
+  C_Texture:
+    any: true
   ChatFrameUtil:
     any: true
   CreateFrame:

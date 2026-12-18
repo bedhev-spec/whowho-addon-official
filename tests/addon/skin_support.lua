@@ -7,7 +7,7 @@ local K={}
 local sizes={
     ["UI-Frame-PortraitMetal-CornerTopLeft"]={95,95},["RedButton-Exit"]={32,32},["RedButton-exit-pressed"]={32,32},["RedButton-Highlight"]={32,32},
     ["128-RedButton-Left"]={114,128},["_128-RedButton-Center"]={64,128},["128-RedButton-Right"]={292,128},
-    ["128-RedButton-Left-Pressed"]={114,128},["128-RedButton-Highlight"]={441,128},
+    ["128-RedButton-Highlight"]={441,128},
     ["common-button-tertiary-normal"]={46,34},["common-button-tertiary-hover"]={46,34},["common-button-tertiary-pressed"]={46,34},["common-button-tertiary-disabled"]={46,34},
     ["common-button-square-gray-up"]={42,42},["common-button-square-gray-down"]={42,42},
     ["Legacy-Challenge-Left-Sub-Tab"]={267,33},["Legacy-Challenge-Left-Sub-Tab-selected"]={267,33},
@@ -17,11 +17,11 @@ local sizes={
     ["Options_Tab_Left"]={10,22},["Options_Tab_Middle"]={32,22},["Options_Tab_Right"]={12,22},
     ["Options_Tab_Active_Left"]={11,26},["Options_Tab_Active_Middle"]={33,26},["Options_Tab_Active_Right"]={13,26},
 }
+-- The state variants of the red button share the size of their base piece.
+for _,piece in ipairs({"128-RedButton-Left","_128-RedButton-Center","128-RedButton-Right"}) do
+    sizes[piece.."-Pressed"]=sizes[piece]; sizes[piece.."-Disabled"]=sizes[piece]
+end
 K.sizes=sizes
--- The main atlases the skin's trial asks for.
-K.main={"UI-Frame-PortraitMetal-CornerTopLeft","RedButton-Exit","128-RedButton-Left","_128-RedButton-Center","128-RedButton-Right",
-    "common-button-tertiary-normal","common-button-square-gray-up","Legacy-Challenge-Left-Sub-Tab","Legacy-Challenge-Left-Sub-Tab-selected",
-    "common-button-list-collapseExpand","common-dropdown-bg","Legacy-Tree-Frame-divider-Vertical","Options_Tab_Left","Options_Tab_Active_Left"}
 local pieces={"TopLeftCorner","TopRightCorner","BottomLeftCorner","BottomRightCorner","TopEdge","BottomEdge","LeftEdge","RightEdge"}
 
 -- The tertiary plate carries its own slice data (Blizzard stretches it); the others need margins from the skin.
@@ -79,14 +79,19 @@ end
 
 local version
 -- A login. saved: extra saved settings; mode: a failure for install; language: "frFR" or nil. Settings, both groups and the add dialog get built by tour.
-function K.boot(width,saved,mode,language)
+-- beforeLoad(p): the namespace after the files loaded, before the addon starts.
+-- Saved settings of a returning player, with the notices already seen, plus the given ones.
+function K.prefs(saved)
     version=version or H.fresh(root).Changelog.entries[1].version
-    -- Never empty: a saved table makes every boot a returning player, with the notices already seen.
     local prefs={newLookNoticeSeen=true,changelogSeen=version}
     for key,value in pairs(saved or {}) do prefs[key]=value end
-    local p,s,e=H.fresh(root,prefs,{width,800},{region=3,time=100})
+    return prefs
+end
+function K.boot(width,saved,mode,language,beforeLoad)
+    local p,s,e=H.fresh(root,K.prefs(saved),{width,800},{region=3,time=100})
     K.install(e,mode)
     if language then e.GetLocale=function() return language end end
+    if beforeLoad then beforeLoad(p) end
     s:event("ADDON_LOADED","WhoWho")
     assert(p.manual.save(nil,"friend","Frab Tester","note"))
     assert(p.manual.save(nil,"friend","Frcd Tester","note","TANK"))

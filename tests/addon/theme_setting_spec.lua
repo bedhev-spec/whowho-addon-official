@@ -147,6 +147,8 @@ local function layout(width,language,saved,mode,click,narrow)
     if S.themeReload:IsShown() then
         local note,button=rect(S.themeNote,"label"),rect(S.themeReload)
         sides[button.y>=note.y+note.h and "under" or "beside"]=true
+        -- Beside the button, the line is centred on it.
+        if button.y<note.y+note.h then eq(note.y,button.y+math.floor((button.h-note.h)/2),tag..": the line is centred beside its button") end
     end
     for i=1,#parts do
         local r=parts[i][2]

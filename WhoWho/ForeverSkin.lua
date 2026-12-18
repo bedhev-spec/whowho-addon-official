@@ -20,12 +20,19 @@ local palette={
     selection="5A4711",teal="B08850",online="5FE04A",listedOffline="BCAA90",deleteGlyph="E06A52",reward="FFD100",
 }
 
+-- Every atlas the painters use: the trial asks for all of them.
 local atlases={
-    "UI-Frame-PortraitMetal-CornerTopLeft","RedButton-Exit","128-RedButton-Left","_128-RedButton-Center","128-RedButton-Right",
-    "common-button-tertiary-normal","common-button-square-gray-up","Legacy-Challenge-Left-Sub-Tab","Legacy-Challenge-Left-Sub-Tab-selected",
+    "UI-Frame-PortraitMetal-CornerTopLeft","RedButton-Exit","RedButton-exit-pressed","RedButton-Highlight","_UI-Frame-TopTileStreaks",
+    "128-RedButton-Left","_128-RedButton-Center","128-RedButton-Right","128-RedButton-Highlight",
+    "common-button-tertiary-normal","common-button-tertiary-hover","common-button-tertiary-pressed","common-button-tertiary-disabled",
+    "common-button-square-gray-up","common-button-square-gray-down","Legacy-Challenge-Left-Sub-Tab","Legacy-Challenge-Left-Sub-Tab-selected",
     "common-button-list-collapseExpand","common-dropdown-bg","Legacy-Tree-Frame-divider-Vertical",
-    "Options_Tab_Left","Options_Tab_Active_Left",
+    "Options_Tab_Left","Options_Tab_Middle","Options_Tab_Right","Options_Tab_Active_Left","Options_Tab_Active_Middle","Options_Tab_Active_Right",
 }
+for _,piece in ipairs({"128-RedButton-Left","_128-RedButton-Center","128-RedButton-Right"}) do
+    atlases[#atlases+1]=piece.."-Pressed"; atlases[#atlases+1]=piece.."-Disabled"
+end
+Skin.atlases=atlases
 local frameLayout="PortraitFrameTemplate"
 local sizes={} -- atlas name -> {width,height}, read by the trial
 local answer
@@ -167,6 +174,12 @@ function painters.tabRule(rule,overhang)
     line:SetPoint("TOPLEFT",rule,"TOPLEFT",-overhang,0); line:SetPoint("TOPRIGHT",rule,"TOPRIGHT",overhang,0)
 end
 
+-- The choice rows of the editor repaint through PaintChoice on leave and hide: the plates follow, then today's painter runs.
+function painters.choicePaint(button)
+    if button.skinArt then P.UpdateButton(button) end
+    return false
+end
+
 function painters.nav(button)
     button.label:SetTextColor(unpack(button.selected and C.text or heading))
 end
@@ -296,6 +309,9 @@ function painters.button(b)
         local wash=art(b,"wash","BACKGROUND",1)
         wash:SetAllPoints(b); wash:SetColorTexture(1,.82,0,hovered and .12 or 0); wash:Show()
         return
+    elseif b.band and b.band:IsShown() then
+        -- A group header row: its section band draws instead.
+        return
     else
         local chosen=enabled and b.selected
         plate(b,"plate",chosen and "Legacy-Challenge-Left-Sub-Tab-selected" or "Legacy-Challenge-Left-Sub-Tab",{14,10,14,10},b.background)
@@ -328,7 +344,12 @@ function painters.window(w,parts)
     front:EnableMouse(false)
     NineSliceUtil.ApplyLayoutByName(front,frameLayout)
     parts.badge:ClearAllPoints(); parts.badge:SetSize(60,60); parts.badge:SetPoint("CENTER",w,"TOPLEFT",25,-23)
-    local title=own(P.Label(front,"WhoWho","body",heading))
+    -- The client's title strip is a 128 px tile: one plain piece over it, so a wide window shows no repeats.
+    local bar=ownFrame(front,1)
+    bar:EnableMouse(false)
+    local strip=ownTexture(bar,"BACKGROUND"); plain(strip,"21130B",1)
+    strip:SetPoint("TOPLEFT",w,"TOPLEFT",56,-3); strip:SetPoint("BOTTOMRIGHT",w,"TOPRIGHT",-5,-18)
+    local title=own(P.Label(bar,"WhoWho","body",heading))
     title:SetPoint("CENTER",w,"TOP",0,-12)
     parts.brand:ClearAllPoints(); parts.brand:SetPoint("LEFT",w,"TOPLEFT",62,-45); P.FontSize(parts.brand,24)
     local band=ownTexture(w,"BORDER",-3)
