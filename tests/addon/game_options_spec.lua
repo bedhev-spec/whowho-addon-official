@@ -7,6 +7,14 @@ local function check(cond,msg)
     if not cond then print("FAIL "..msg); os.exit(1) end
 end
 
+-- A panel method raises unless it is called with the panel itself, as the client does for a method called with a dot.
+local function method(r,fn)
+    return function(self,...)
+        if self~=r.e.SettingsPanel then error("panel method called without the panel") end
+        return fn(...)
+    end
+end
+
 -- Fake Settings API and options panel; the panel follows Blizzard's show and leave sequence.
 local function rig(opts)
     opts=opts or {}
@@ -30,8 +38,8 @@ local function rig(opts)
     end
     r.panelShown=true
     e.SettingsPanel={
-        IsShown=function() return r.panelShown end,
-        Close=function(_,commit) r.closes[#r.closes+1]=commit; r.panelShown=false end,
+        IsShown=method(r,function() return r.panelShown end),
+        Close=method(r,function(commit) r.closes[#r.closes+1]=commit; r.panelShown=false end),
     }
     if opts.mutate then opts.mutate(r) end
     s:event("ADDON_LOADED","WhoWho")
@@ -180,8 +188,8 @@ end
 
 -- Close missing or throwing: no error, our window stays open.
 for _,case in ipairs({
-    {label="no Close",panel=function(r) return {IsShown=function() return r.panelShown end} end},
-    {label="throwing Close",panel=function(r) return {IsShown=function() return true end,Close=function() error("close boom") end} end},
+    {label="no Close",panel=function(r) return {IsShown=method(r,function() return r.panelShown end)} end},
+    {label="throwing Close",panel=function(r) return {IsShown=method(r,function() return true end),Close=method(r,function() error("close boom") end)} end},
     {label="no panel",panel=function() return nil end},
 }) do
     local r=rig()
@@ -204,7 +212,7 @@ for _,case in ipairs({
     {label="no answer",method=function() return nil end,closes=0},
 }) do
     local r=rig()
-    if case.method then r.e.SettingsPanel.HasUnappliedSettings=function() return case.method(r) end end
+    if case.method then r.e.SettingsPanel.HasUnappliedSettings=method(r,function() return case.method(r) end) end
     local frame=page(r)
     display(r,frame)
     local ok,err=pcall(frame.button.Click,frame.button)
