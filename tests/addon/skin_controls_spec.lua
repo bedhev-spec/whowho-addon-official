@@ -58,47 +58,74 @@ local function stays(texture,tag)
     hiddenList[#hiddenList+1]={texture=texture,tag=tag,color=texture.color,vertexColor=texture.vertexColor}
 end
 
--- 1. Fields.
+-- 1. Fields: nine cropped pieces, never sliced; column-major, index (column-1)*3+row.
+-- A piece's rectangle in an owner of this size: x and y from the owner's top-left, as the two points place it.
+local function rect(piece,width,height)
+    local function corner(at)
+        local point,_,relative,x,y=at[1],at[2],at[3],at[4] or 0,at[5] or 0
+        check(point:find("^TOP") or point:find("^BOTTOM"),"a piece point has a vertical part")
+        local px=relative:find("RIGHT$") and width or 0
+        local py=relative:find("^BOTTOM") and height or 0
+        return px+x,py-y
+    end
+    check(#piece.points==2 and piece.points[1][1]=="TOPLEFT" and piece.points[2][1]=="BOTTOMRIGHT","a piece has its two corners")
+    local x1,y1=corner(piece.points[1]); local x2,y2=corner(piece.points[2])
+    return {x1,y1,x2,y2}
+end
+local function rectIs(got,want,msg) for i=1,4 do eq(got[i],want[i],msg.." ["..i.."]") end end
+-- The nine rectangles of a field of this size: sides 8, top and bottom 6, the rest between.
+local function expected(width,height)
+    local xs,ys={0,8,width-8,width},{0,6,height-6,height}
+    local list={}
+    for column=1,3 do for row=1,3 do list[(column-1)*3+row]={xs[column],ys[row],xs[column+1],ys[row+1]} end end
+    return list
+end
 local function fieldCheck(box,owner,tag)
     local f=box.skinField
-    check(f and #f.base==3 and #f.light==3,tag..": three pieces and three lights")
-    -- One own frame over the owner, at half scale (the client draws this art at half size), at the owner's level, taking no mouse.
-    local host=f.host
-    check(host.skinOwn and host.parent==owner and host.allPoints==owner,tag..": the pieces hang on an own frame that fills the owner")
-    eq(host:GetScale(),.5,tag..": the frame's scale")
-    -- Below the box that holds the text, not below the page or dialog it stands on: the text is above the art.
-    eq(host:GetFrameLevel(),owner:GetFrameLevel()-1,tag..": the art's level is one below the box that holds the text")
-    check(owner:GetFrameLevel()>=1 and host:GetFrameLevel()>=0,tag..": and not below zero")
-    -- Its layer is above every background texture (ground, card, stone, fills) of the frames it stands on.
-    local up=owner.parent
-    while up do
-        for _,texture in ipairs(up.children) do
-            if texture.kind=="Texture" and texture.layer=="BACKGROUND" and not hidden(texture) then
-                for _,piece in ipairs(f.base) do check(above(piece,texture),tag..": the art is above a background texture of its page or dialog") end
-            end
-        end
-        up=up.parent
-    end
-    check(host.EnableMouseArgs and host.EnableMouseArgs[1]==false,tag..": the frame takes no mouse")
-    check(owner.EnableMouseArgs==nil or owner.EnableMouseArgs[1]~=false,tag..": and the box still does")
+    check(f and #f.base==9 and #f.light==9,tag..": nine pieces and nine lights")
+    -- Regions of the frame that owns the field's texture, on its layer: no frame of ours, no scale.
+    for _,child in ipairs(owner.children) do check(not (child.kind=="Frame" and child.skinOwn),tag..": no frame of ours between the field and its pieces") end
+    check(owner.EnableMouseArgs==nil or owner.EnableMouseArgs[1]~=false,tag..": the box still takes the mouse")
     stays(box.fieldSkin,tag.." original field texture")
-    for i,name in ipairs(fieldArt) do
-        local b,l=f.base[i],f.light[i]
-        check(b.skinOwn and l.skinOwn and b.atlas==name and l.atlas==name and b.parent==host and l.parent==host,tag..": piece "..i.." is ours, "..name)
-        check(b.layer=="BORDER" and l.layer=="BORDER" and above(l,b),tag..": the light lies over its piece, both under the text")
-        check(sliceIs(b,0,12,0,12) and sliceIs(l,0,12,0,12),tag..": the 12 px corners of piece "..i.." stay whole")
-        check(blend(l)=="ADD" and colorIs(l.vertexColor,"FFD100") and l.allPoints==b and blend(b)==nil,tag..": the light is the piece again, added, in gold")
+    local layer,sub=box.fieldSkin.layer,box.fieldSkin.sublevel or 0
+    local height=box:GetHeight()
+    if owner~=box then height=owner:GetHeight() end
+    for column,name in ipairs(fieldArt) do
+        local cut=12/K.sizes[name][2]
+        local crops={{0,cut},{cut,1-cut},{1-cut,1}}
+        for row=1,3 do
+            local at=tag..": piece "..column..","..row
+            local b,l=f.base[(column-1)*3+row],f.light[(column-1)*3+row]
+            check(b.skinOwn and l.skinOwn and b.atlas==name and l.atlas==name and b.parent==owner and l.parent==owner,at.." is ours, on the owner, "..name)
+            check(b.layer==layer and l.layer==layer and (b.sublevel or 0)>sub and (l.sublevel or 0)>(b.sublevel or 0),at..": on the field texture's layer, the light over its piece")
+            -- No slice at all: a slice with 0 side margins stretches the border with the width.
+            check(b.sliceMargins==nil and l.sliceMargins==nil,at..": not sliced")
+            check(b.texCoord and near(b.texCoord[1],0) and near(b.texCoord[2],1) and near(b.texCoord[3],crops[row][1]) and near(b.texCoord[4],crops[row][2]),at..": cropped to its row, whole across")
+            check(l.texCoord and near(l.texCoord[3],b.texCoord[3]) and near(l.texCoord[4],b.texCoord[4]) and near(l.texCoord[1],0) and near(l.texCoord[2],1),at..": the light has the same crop")
+            check(blend(l)=="ADD" and colorIs(l.vertexColor,"FFD100") and l.allPoints==b and blend(b)==nil,at..": the light is the piece again, added, in gold")
+        end
     end
-    local left,middle,right=f.base[1],f.base[2],f.base[3]
-    check(#left.points==2 and pointIs(left,1,"TOPLEFT",host) and pointIs(left,2,"BOTTOMLEFT",host) and left:GetWidth()==16,tag..": the left side is 16 px")
-    check(#right.points==2 and pointIs(right,1,"TOPRIGHT",host) and pointIs(right,2,"BOTTOMRIGHT",host) and right:GetWidth()==16,tag..": the right side is 16 px")
-    check(#middle.points==2 and pointIs(middle,1,"TOPLEFT",left,"TOPRIGHT") and pointIs(middle,2,"BOTTOMRIGHT",right,"BOTTOMLEFT") and middle:GetWidth()==0,tag..": the middle fills between them")
+    -- At several widths the nine rectangles are the ones the client draws, and tile the field.
+    for _,width in ipairs({30,120,438,900}) do
+        local want=expected(width,height)
+        local area=0
+        for index,piece in ipairs(f.base) do
+            local got=rect(piece,width,height)
+            rectIs(got,want[index],tag..": width "..width..", piece "..index)
+            area=area+(got[3]-got[1])*(got[4]-got[2])
+        end
+        eq(area,width*height,tag..": width "..width..": the pieces cover the field exactly")
+        for i=1,9 do for j=i+1,9 do
+            local a,b=want[i],want[j]
+            check(math.min(a[3],b[3])<=math.max(a[1],b[1]) or math.min(a[4],b[4])<=math.max(a[2],b[2]),tag..": pieces "..i.." and "..j.." do not overlap")
+        end end
+    end
     check(owner:GetHeight()>=24 or owner==box,tag..": the margins fit")
 end
 local function fieldState(box,tag)
     local f=box.skinField
     local enabled=box:IsEnabled()
-    for i=1,3 do
+    for i=1,#f.base do
         eq(alpha(f.base[i]),enabled and 1 or .5,tag..": piece "..i.." strength")
         eq(f.light[i]:IsShown(),enabled and box:HasFocus(),tag..": light "..i)
     end
@@ -107,7 +134,7 @@ do
     S.SetSection("friend")
     local box=S.searchBox
     fieldCheck(box,box,"search box")
-    local before,beforeKids=#ours(box.skinField.host),#box.children
+    local before,beforeKids=#ours(box),#box.children
     fieldState(box,"rest")
     for round=1,3 do
         box:SetFocus(); fieldState(box,"focus "..round)
@@ -117,7 +144,7 @@ do
         box.focused=true; p.SetFieldEnabled(box,false); fieldState(box,"disabled but flagged "..round); box.focused=false
         p.SetFieldEnabled(box,true); fieldState(box,"enabled again "..round)
     end
-    check(#ours(box.skinField.host)==before and #box.children==beforeKids and #ours(box)==0,"many paints leave no second set of pieces on the search box")
+    check(#ours(box)==before and before==18 and #box.children==beforeKids,"many paints leave no second set of pieces on the search box")
     -- The light is on only while the focus is: the real script path.
     box.scripts.OnEditFocusGained(box); check(box.skinField.light[1]:IsShown(),"the focus script lights it")
     box.scripts.OnEditFocusLost(box); check(not box.skinField.light[1]:IsShown(),"the blur script puts it out")
@@ -130,6 +157,7 @@ do
     -- The note field is multiline: its pieces belong to the scroll view that owns its texture.
     fieldCheck(form.formNote,form.noteView,"note field")
     eq(#ours(form.formNote),0,"the note box itself owns no piece")
+    eq(#ours(form.noteView),18,"the scroll view owns the nine pieces and the nine lights")
     form.formNote:SetFocus(); fieldState(form.formNote,"note focus")
     form.noteView:SetHeight(196); check(form.noteView:GetHeight()>=24,"a tall note keeps its corners")
     form.formNote:ClearFocus(); fieldState(form.formNote,"note blur")
@@ -579,8 +607,15 @@ end
 -- Left as they were, each by name: the icons, the star, the scrim, the dashed ring of a placeholder achievement. The banners are audited here (alert) and in skin_banners_spec (the rest).
 local exceptions={"LedgerGlyphs","LedgerActions","LedgerFavorite"}
 local used={scrim=0,ring=0,icons=0}
+local sliced=0
 local function audit(world,sx,Sx,tag)
     for _,node in ipairs(sx.nodes) do
+        -- Proven in the game: a margin of 0 on the left or right stretches the top and bottom border with the width.
+        if node.kind=="Texture" and node.skinOwn and node.sliceMargins then
+            sliced=sliced+1
+            check(#node.sliceMargins==4,tag..": a texture of ours has four slice margins ("..tostring(node.atlas)..")")
+            for i=1,4 do check(node.sliceMargins[i]>0,tag..": a texture of ours has a slice margin of 0 ("..tostring(node.atlas)..", margin "..i..")") end
+        end
         -- The fake keeps the file name after a colour or an atlas replaced it, the client does not.
         if node.kind=="Texture" and type(node.texture)=="string" and node.texture:find("Ledger",1,true) and not node.color and not node.atlas and visible(node) then
             local kept
@@ -620,5 +655,6 @@ for _,width in ipairs({1284,1054,724}) do
     end
 end
 for name,seen in pairs(used) do check(seen>0,"exception still needed: "..name) end
+check(sliced>100,"the slice guard saw many sliced textures of ours ("..sliced..")")
 
 print(("RESULT skin controls %d passed"):format(count))

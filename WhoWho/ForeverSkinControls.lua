@@ -5,7 +5,6 @@ local C=P.colors
 local I=P.ThemeInternal
 local K=P.ForeverSkin.kit
 local painters,sizes,ownTexture,hide,plain,setAtlas=K.painters,K.sizes,K.ownTexture,K.hide,K.plain,K.setAtlas
-local function own(object) object.skinOwn=true; return object end
 
 local fieldArt={"common-search-border-left","common-search-border-middle","common-search-border-right"}
 local grooveArt={"Minimal_SliderBar_Left","_Minimal_SliderBar_Middle","Minimal_SliderBar_Right"}
@@ -36,24 +35,36 @@ local function strip(frame,names,layer,sub,vertical)
     return pieces
 end
 
--- Text fields: the search border over the field's rectangle, a second copy as gold light while it has the focus.
-local fieldMargins={0,12,0,12} -- the 12 px corners of the 40 px art stay whole on any height
+-- Text fields: the search border as nine hand-cropped pieces over the field's rectangle, a second copy as gold light while it has
+-- the focus. Never sliced: a slice with 0 side margins stretches the top and bottom border with the width (seen in the game).
+-- The client draws this art at half size: sides 8 wide, top and bottom 6 high (12 art px of 40), the rest stretched. The pieces
+-- are regions of the frame that owns the field's texture, on its layer, so the text above them stays readable.
+local fieldEdge,fieldScale=12,.5
 local function fieldPieces(owner)
-    -- The client draws this art at half size (16x40 as 8x20): one half-scale frame over the owner halves the numbers below.
-    -- Its level is one below the owner's, so the box's text, hint and icon are above it whatever the order inside one level.
-    -- That is the level of the page or dialog, whose ground, card, stone and fills are BACKGROUND: the pieces are BORDER; no mouse.
-    local host=own(CreateFrame("Frame",nil,owner))
-    host:SetAllPoints(owner); host:SetFrameLevel(math.max(0,owner:GetFrameLevel()-1)); host:SetScale(.5); host:EnableMouse(false)
+    local side={sizes[fieldArt[1]][1]*fieldScale,0,sizes[fieldArt[3]][1]*fieldScale}
+    local edge=fieldEdge*fieldScale
+    -- Per column: its left and right sides as (anchor, offset); per row: its top and bottom.
+    local across={{"LEFT",0,"LEFT",side[1]},{"LEFT",side[1],"RIGHT",-side[3]},{"RIGHT",-side[3],"RIGHT",0}}
+    local down={{"TOP",0,"TOP",-edge},{"TOP",-edge,"BOTTOM",edge},{"BOTTOM",edge,"BOTTOM",0}}
     local base,light={},{}
-    for i,name in ipairs(fieldArt) do
-        base[i]=ownTexture(host,"BORDER",1); setAtlas(base[i],name,fieldMargins)
-        light[i]=ownTexture(host,"BORDER",2); setAtlas(light[i],name,fieldMargins)
-        light[i]:SetAllPoints(base[i]); light[i]:SetBlendMode("ADD"); light[i]:SetVertexColor(unpack(gold))
+    for column,name in ipairs(fieldArt) do
+        local cut=fieldEdge/sizes[name][2]
+        local crops={{0,cut},{cut,1-cut},{1-cut,1}}
+        for row=1,3 do
+            local x,y=across[column],down[row]
+            local function piece(sub)
+                local texture=ownTexture(owner,"BACKGROUND",sub)
+                texture:SetAtlas(name); texture:SetTexCoord(0,1,crops[row][1],crops[row][2])
+                return texture
+            end
+            local one=piece(1)
+            one:SetPoint("TOPLEFT",owner,y[1]..x[1],x[2],y[2]); one:SetPoint("BOTTOMRIGHT",owner,y[3]..x[3],x[4],y[4])
+            local glow=piece(2)
+            glow:SetAllPoints(one); glow:SetBlendMode("ADD"); glow:SetVertexColor(unpack(gold))
+            base[#base+1],light[#light+1]=one,glow
+        end
     end
-    base[1]:SetPoint("TOPLEFT",host,"TOPLEFT"); base[1]:SetPoint("BOTTOMLEFT",host,"BOTTOMLEFT"); base[1]:SetWidth(sizes[fieldArt[1]][1])
-    base[3]:SetPoint("TOPRIGHT",host,"TOPRIGHT"); base[3]:SetPoint("BOTTOMRIGHT",host,"BOTTOMRIGHT"); base[3]:SetWidth(sizes[fieldArt[3]][1])
-    base[2]:SetPoint("TOPLEFT",base[1],"TOPRIGHT"); base[2]:SetPoint("BOTTOMRIGHT",base[3],"BOTTOMLEFT")
-    return {host=host,base=base,light=light}
+    return {base=base,light=light}
 end
 function painters.field(box,focused)
     local skin=box.fieldSkin
@@ -62,7 +73,7 @@ function painters.field(box,focused)
     local pieces=box.skinField or fieldPieces(skin:GetParent())
     box.skinField=pieces
     local enabled=box:IsEnabled()
-    for i=1,3 do
+    for i=1,#pieces.base do
         pieces.base[i]:SetAlpha(enabled and 1 or .5)
         pieces.light[i]:SetShown(enabled and focused==true)
     end
