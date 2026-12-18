@@ -627,6 +627,7 @@ do
                     if pieces.dot:IsShown() then shownCount=shownCount+1; eq(value,wanted,tag..": the dot is on the chosen choice") end
                     eq(pieces.dot:IsShown(),value==wanted,tag..": "..value.." dot")
                     eq(pieces.light:IsShown(),button==lit,tag..": "..value.." ring lit only while hovered")
+                    check(pieces.light.atlas==pieces.ring.atlas and blend(pieces.light)=="ADD" and alpha(pieces.light)==.35,tag..": "..value.." the ring's light is its own art, added at .35")
                     -- No plate, no glow, no box, no check mark.
                     for name,art in pairs(button.skinArt or {}) do check(not art:IsShown(),tag..": "..value.." shows no "..name) end
                     check(hidden(button.indicator),tag..": "..value.." check mark is invisible")
