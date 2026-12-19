@@ -1,6 +1,6 @@
 -- WoW Forever look, third part: the Blacklist alert and its samples, the achievement and update banner, the save reminder.
 -- The painters join ForeverSkin's. The ground is the banner's own interior with new art, so the opacity code keeps working on it.
--- Art and text share one frame: ground BACKGROUND, edge and well BORDER, icon ARTWORK, lettering OVERLAY.
+-- Art and text share one frame: ground, shade and well BACKGROUND, edge BORDER, icon ARTWORK, lettering OVERLAY.
 -- The frame (edge file) and the well are our own art in Media; the ground is the window's rock.
 local P=WhowhoPreview
 local C=P.colors
@@ -46,17 +46,18 @@ local function groundAndEdge(host,interior,rim)
 end
 
 -- The well behind title and text: one nine-slice picture, black at .62 with a 1 px line, moved by the opacity.
+-- Under the frame (BORDER), above ground and shade.
 local function well(host)
-    local texture=ownTexture(host,"BORDER",1)
+    local texture=ownTexture(host,"BACKGROUND",2)
     texture.dressed=true
     texture:SetTexture(P.media.."ForeverToastWell.tga")
     texture:SetTextureSliceMargins(8,8,8,8)
     return texture
 end
--- left, top: from the host's top left; right, bottom: from its bottom right.
-local function placeWell(texture,host,left,top,right,bottom)
+-- left, top: from the host's top left; right: from its right. The bottom is 1 px up: the frame's opaque line (1 to 4.6 px) hides the well's own edge.
+local function placeWell(texture,host,left,top,right)
     texture:ClearAllPoints()
-    texture:SetPoint("TOPLEFT",host,"TOPLEFT",left,-top); texture:SetPoint("BOTTOMRIGHT",host,"BOTTOMRIGHT",-right,bottom)
+    texture:SetPoint("TOPLEFT",host,"TOPLEFT",left,-top); texture:SetPoint("BOTTOMRIGHT",host,"BOTTOMRIGHT",-right,1)
 end
 
 -- The gold frame with its picture inside, on two sublevels of the artwork layer.
@@ -140,7 +141,7 @@ function painters.alertSize(frame,width,owns)
     local content=frame.content
     frame.skinCaption:SetWidth(textWidth)
     frame.skinCaption:ClearAllPoints(); frame.skinCaption:SetPoint("TOPLEFT",content,"TOPLEFT",17,-9)
-    placeWell(frame.skinWell,content,9,26,9,9)
+    placeWell(frame.skinWell,content,9,26,9)
     frame.character:ClearAllPoints(); frame.character:SetPoint("TOPLEFT",frame.skinWell,"TOPLEFT",8,-6)
     frame.reasons:ClearAllPoints(); frame.reasons:SetPoint("TOPLEFT",frame.character,"BOTTOMLEFT",0,-2)
     if frame.more then frame.more:ClearAllPoints(); frame.more:SetPoint("TOPLEFT",frame.reasons,"BOTTOMLEFT",0,-3) end
@@ -156,15 +157,15 @@ function painters.toastArrange(f,summary)
     if summary then
         f.title:SetPoint("TOPLEFT",f,"TOPLEFT",146,-21); f.title:SetWidth(228)
         f.hint:SetWidth(228)
-        placeWell(f.skinWell,f,136,11,10,9)
+        placeWell(f.skinWell,f,136,11,10)
     elseif f.caption then
         f.caption:ClearAllPoints(); f.caption:SetPoint("TOPLEFT",f,"TOPLEFT",95,-10)
         f.title:SetPoint("TOPLEFT",f,"TOPLEFT",100,-30)
         f.title:SetWidth(278); f.rule:SetWidth(278)
-        placeWell(f.skinWell,f,91,28,10,9)
+        placeWell(f.skinWell,f,91,28,10)
     else
         f.title:SetPoint("TOPLEFT",f,"TOPLEFT",100,-16)
-        placeWell(f.skinWell,f,91,11,10,9)
+        placeWell(f.skinWell,f,91,11,10)
     end
 end
 

@@ -91,7 +91,7 @@ local function clearOfCorners(frame,size,tag)
     end
     check(box(frame.skinCaption,frame.content,size).l==17 and box(frame.character,frame.content,size).l==17,tag..": caption and name start at 17")
 end
--- The darkening over the ground: our picture, same rectangle, one sublevel above the ground, under the edge and the well (BORDER).
+-- The darkening over the ground: our picture, same rectangle, one sublevel above the ground, under the well and the edge (BORDER).
 local function checkShade(frame,size,host,tag)
     local shade=frame.skinShade
     check(shade and shade.skinOwn and shade.dressed and type(shade.texture)=="string" and shade.texture:find("Media\\ForeverToastShade.tga",1,true),tag..": our shade picture")
@@ -99,6 +99,11 @@ local function checkShade(frame,size,host,tag)
     check(shade:IsShown() and shade.sliceMargins==nil and not shade.horizTile and not shade.vertTile,tag..": stretched, not sliced or tiled")
     local a,b=box(shade,host,size),box(frame.interior,host,size)
     check(near(a.l,b.l) and near(a.r,b.r) and near(a.t,b.t) and near(a.b,b.b),tag..": the shade has the ground's rectangle")
+    -- The well: one sublevel above the shade, so under the edge; its bottom inside the edge's opaque line (1 to 4 px up), never below the banner.
+    local well=frame.skinWell
+    check(well.layer=="BACKGROUND" and well.sublevel==shade.sublevel+1,tag..": the well lies one sublevel above the shade, under the edge")
+    local up=size[2]+box(well,host,size).b
+    check(up>=1-1e-6 and up<=4+1e-6,tag..": the well ends between 1 and 4 px above the bottom ("..up..")")
 end
 local function checkAlert(frame,tag,s)
     local content=frame.content
@@ -112,7 +117,7 @@ local function checkAlert(frame,tag,s)
     check(near(Hh,want) and near(frame:GetHeight(),want*1.1),tag..": the height fits the text (got "..Hh..", want "..want..")")
     check(near(W,frame:GetWidth()*10/11),tag..": the content keeps its 10/11 of the width")
     local well=box(frame.skinWell,content,size)
-    check(well.l==9 and near(well.r,W-9) and well.t==-26 and near(well.b,-(Hh-9)),tag..": the well lies 9 px from the left and right and below, 26 from the top")
+    check(well.l==9 and near(well.r,W-9) and well.t==-26 and near(well.b,-(Hh-1)),tag..": the well lies 9 px from the left and right, 1 px above the bottom, 26 from the top")
     check(well.l>=0 and well.r<=W and well.t<=0 and well.b>=-Hh,tag..": the well stays in the banner")
     local cb=box(frame.skinCaption,content,size)
     local capH=lineHeight(frame.skinCaption)
@@ -129,6 +134,7 @@ local function checkAlert(frame,tag,s)
         last=mb
     end
     check(last.b-well.b>=7-1e-6,tag..": 7 px of well under the last line ("..(last.b-well.b)..")")
+    check(last.b>=-(Hh-16)-1e-6,tag..": the last line stays 16 px above the banner's bottom ("..(last.b+Hh)..")")
     check(frame.skinWell.points[1][2]==content,tag..": the well hangs on the content")
     local ground=box(frame.interior,content,size)
     check(near(ground.l,4) and near(ground.t,-4) and near(ground.r,W-4) and near(ground.b,-(Hh-4)),tag..": the ground lies 4 px inside on all sides")
@@ -163,7 +169,7 @@ for _,language in ipairs({"enUS","frFR"}) do
     end
     check(colorIs(f.character.textColor,gold) and colorIs(f.reasons.textColor,"EFE6D6"),tag..": gold name without a class, body reasons")
     local well=f.skinWell
-    check(f.rim.layer=="BORDER" and well.layer=="BORDER" and well.sublevel==1,tag..": well layer")
+    check(f.rim.layer=="BORDER" and well.layer=="BACKGROUND" and well.sublevel==2,tag..": well layer")
     check(well.texture==p.media.."ForeverToastWell.tga" and well.skinOwn and well.dressed and well.color==nil,tag..": our well picture")
     local m=well.sliceMargins
     check(m and m[1]==8 and m[2]==8 and m[3]==8 and m[4]==8,tag..": sliced 8, 8, 8, 8")
@@ -353,7 +359,7 @@ local function checkToast(f,kind,n,tag)
     eq(#f.caption.points,single and 1 or #f.caption.points,tag..": the caption has one anchor")
     local pic=f.medallion.texCoord
     check(pic and pic[1]==.2 and pic[4]==.8,tag..": the picture is cropped")
-    check(well.t<=-11 and near(well.b,-f.height+9) and near(well.r,390),tag..": the well stays 10 px from the right and 9 px from the bottom")
+    check(well.t<=-11 and near(well.b,-f.height+1) and near(well.r,390),tag..": the well stays 10 px from the right and 1 px from the bottom")
     check(f.rimLight.texture==nil and f.rim.SetAlphaArgs[1]==0,tag..": the rim and its flash have no art")
     check(near(alpha(f.interior),.9) and alpha(f.skinWell)==nil,tag..": a fixed 90 % ground, a plain well")
     local box_=function(node) return box(node,f,{400,f.height}) end
@@ -485,7 +491,7 @@ do
     eq(close:GetFrameLevel(),f:GetFrameLevel()+3,"the close button lies three levels above the banner")
     local well=box(f.skinWell,f,{400,94})
     check(tb.l>=well.l+8 and rb.b>=well.b and tb.t<=well.t,"title and rule lie in the well")
-    check(near(well.l,91) and near(well.t,-11) and near(well.r,390) and near(well.b,-85),"the reminder well: 91 from the left, 11 from the top, 10 from the right, 9 from the bottom")
+    check(near(well.l,91) and near(well.t,-11) and near(well.r,390) and near(well.b,-93),"the reminder well: 91 from the left, 11 from the top, 10 from the right, 1 from the bottom")
     check(near(tb.l,100) and near(tb.t,-16) and tb.r<=well.r,"the title starts at 100, 16 from the top, inside the well")
     local ground=box(f.interior,f,{400,94})
     check(near(ground.l,4) and near(ground.t,-4) and near(ground.r,396) and near(ground.b,-90) and near(f.interior.vertexColor[2],.84),"the reminder ground lies 4 px inside, tinted")
@@ -494,7 +500,7 @@ do
         check(not ((b.l<11 or b.r>389) and (b.t>-11 or b.b<-83)),"the reminder text is clear of the corner squares")
     end
     check(near(box(f.skinIcon,f,{400,94}).r,83),"the 72 px gold frame")
-    check(f.skinIcon.layer=="ARTWORK" and f.skinIcon.sublevel==0 and f.skinWell.layer=="BORDER" and f.title.layer=="OVERLAY","the gold frame lies on ARTWORK, above the well on BORDER and under the lettering on OVERLAY")
+    check(f.skinIcon.layer=="ARTWORK" and f.skinIcon.sublevel==0 and f.skinWell.layer=="BACKGROUND" and f.title.layer=="OVERLAY","the gold frame lies on ARTWORK, above the well on BACKGROUND and under the lettering on OVERLAY")
     check(colorIs(f.title.textColor,gold),"gold title")
     readable(f.title,"reminder title",.9,1); readable(f.rule,"reminder rule",.9,1)
     for _,label in ipairs(f.labels) do
