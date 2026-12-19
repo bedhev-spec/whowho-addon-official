@@ -16,9 +16,9 @@ If someone earns a spot on your **Personal Blacklist**, pick one or more reasons
 
 When a blacklisted player invites you to a group or whispers you, the same banner appears and names what they did. Under **Settings → Alerts**, **Warn when a blacklisted player invites or whispers you** is on by default. **Decline group invites from blacklisted players** is off by default; turn it on and WhoWho declines those invites for you.
 
-To copy your Personal Blacklist to another account or share it with a friend, open **Settings → Import/Export**. **Export** turns it into a text to copy: each player's name and reasons, plus your notes if **Include my notes** is ticked. Anyone who has the text can read it.
+To copy your Personal Blacklist to another account or share it with a friend, open **Settings → Import/Export**. **Export** turns it into text you can copy: each player's name and reasons, plus your notes if **Include my notes** is ticked. Anyone who has the text can read it.
 
-To import a list, paste its text and click **Import**. WhoWho shows how many players it will add or update before you confirm. A player already on your list gets the missing reasons, your own notes never change, and your Friends are skipped. The list must come from the same region. Tick **Import notes** to bring in the notes too: they appear under **From import**. WhoWho does not check what they say, and **Delete imported notes** removes them when you edit the entry. Added and changed rows stay highlighted until you hover them.
+To import a list, paste its text and click **Import**. WhoWho shows how many players it will add or update before you confirm. A player already on your list gets the missing reasons, your own notes never change, and your Friends are skipped. The list must come from the same region. Tick **Import notes** to bring in the notes too: they appear under **From import**. WhoWho does not check what they say. To remove them, edit the entry, tick **Delete imported notes** and save. Added and changed rows stay highlighted until you hover them.
 
 Use the **Guild Blacklist** to share selected entries with guildmates who use WhoWho.
 
