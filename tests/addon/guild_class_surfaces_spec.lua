@@ -199,7 +199,7 @@ do
     local c=W.world()
     local key=c.p.GuildBlacklistName.Key
     c.e.C_ClassColor={GetClassColor=function(class)
-        return class=="WARRIOR" and {r=.78,g=.61,b=.43} or class=="MAGE" and {r=.4,g=.8,b=1} or nil
+        return class=="WARRIOR" and {r=.78,g=.81,b=.93} or class=="MAGE" and {r=.4,g=.8,b=1} or nil
     end}
     c.p.GuildBlacklist.bannerLookup=function()
         return function(name)

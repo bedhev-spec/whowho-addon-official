@@ -543,7 +543,7 @@ do
         if token=="MAGE" then return {r=.4,g=.8,b=1} end
         if token=="WARLOCK" then return {r=.8,g=.6,b=1} end
         if token=="ROGUE" then return {r=1,g=.9,b=.1} end
-        if token=="PALADIN" then return {r=.9,g=.5,b=.7} end
+        if token=="PALADIN" then return {r=.9,g=.9,b=.95} end
     end}
     local shared={}
     local lookup=p.GuildBlacklist.bannerLookup
