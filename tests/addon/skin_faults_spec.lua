@@ -31,6 +31,7 @@ local function world(o)
     local made=e.CreateFrame
     e.CreateFrame=function(...)
         local frame=made(...)
+        if w.noBackdrop and frame.SetBackdrop then frame.SetBackdrop=function() error("no backdrop",0) end end
         local create=frame.CreateTexture
         frame.CreateTexture=function(self,...)
             if w.armed then
@@ -62,6 +63,7 @@ local function world(o)
                 w.armed,w.made=true,0
                 local ok,err=pcall(good,...)
                 w.armed=false
+                check(w.made>=(w.stop or 3),part.." third: the armed fault fired ("..w.made.." of "..(w.stop or 3)..")")
                 error(ok and "late "..part or err,0)
             end
             error("boom "..part,0)
@@ -157,6 +159,32 @@ for _,how in ipairs({"boom","late","third"}) do
     end
 end
 
+-- A SetBackdrop that throws: the banner still shows with its texts, ground and well, only without the edge; nothing reaches the caller.
+do
+    local w=world()
+    w.noBackdrop=true
+
+    local B=w.p.BlacklistBanner
+    B.toggleTest()
+    local test=w.e.WhowhoBlacklistTestBanner
+    holds(test,"Chromie","Griefing · Ninja looting","alert without an edge")
+    check(test.content.backdrop==nil,"alert: no edge when SetBackdrop throws")
+    check(test.interior.texture==w.p.ForeverSkin.kit.rock and test.skinWell and test.skinWell:IsShown() and test.skinShade,"alert: the ground, shade and well stay")
+    eq(#w.errors,0,"alert: the failed edge is not reported as a painter error")
+end
+do
+    local w=world()
+    w.noBackdrop=true
+    w.enter()
+    local AB=w.p.AchievementBanner
+    local list=ids(w.p,1)
+    AB.enqueue(list[1]); w.advance(1.01)
+    local f=w.e.WhowhoAchievementBanner
+    check(f and f:IsShown() and f.title:GetText()==w.p.L(w.p.AchievementCatalog.byId[list[1]].title),"toast: shows with its title")
+    check(f.backdrop==nil and f.skinWell and f.skinWell:IsShown() and f.skinShade and f.interior.texture==w.p.ForeverSkin.kit.rock,"toast: no edge, ground and well stay")
+    eq(#w.errors,0,"toast: no error reported")
+end
+
 -- The reminder: still shows, text above, the close button works.
 for _,how in ipairs({"boom","late","third"}) do
     for _,part in ipairs({"toast","toastArrange"}) do
@@ -168,14 +196,14 @@ for _,how in ipairs({"boom","late","third"}) do
             end}
             local p=r.p
             local good=p.skin[part]
-            local armed,made=false,0
+            local armed,made,fired=false,0,false
             local e=r.e
             local createFrame=e.CreateFrame
             e.CreateFrame=function(...)
                 local frame=createFrame(...)
                 local create=frame.CreateTexture
                 frame.CreateTexture=function(self,...)
-                    if armed then made=made+1; if made==3 then error("third texture",0) end end
+                    if armed then made=made+1; if made==3 then fired=true; error("third texture",0) end end
                     return create(self,...)
                 end
                 return frame
@@ -186,6 +214,7 @@ for _,how in ipairs({"boom","late","third"}) do
                 armed,made=true,0
                 local ok,err=pcall(good,...)
                 armed=false
+                check(fired,tag..": the armed fault fired ("..made.." textures)")
                 error(ok and "late "..part or err,0)
             end
             r.enter(); r.advance(180); r.change(); r.advance(45*60)

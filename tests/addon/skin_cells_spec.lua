@@ -166,7 +166,7 @@ local function measure(cell)
     -- A switch stacked under the text (anchored at the left) ends the cell's content.
     local at=cell.box.points[#cell.box.points]
     if at[1]=="TOPLEFT" then bottom=topOf(cell.box)+cell.box:GetHeight() end
-    return {y=topOf(cell),height=cell:GetHeight(),above=topOf(heading),below=cell:GetHeight()-bottom,boxTop=topOf(cell.box),boxHeight=cell.box:GetHeight(),stacked=at[1]=="TOPLEFT",
+    return {y=topOf(cell),height=cell:GetHeight(),above=topOf(heading),below=cell:GetHeight()-bottom,boxTop=topOf(cell.box),boxHeight=cell.box:GetHeight(),stacked=at[1]=="TOPLEFT",gap=topOf(cell.box)-(topOf(last)+math.ceil(last:GetStringHeight())),
         textHeights=math.ceil(heading:GetStringHeight())..","..(help and math.ceil(help:GetStringHeight()) or "-")}
 end
 local pageCells,grown,stackedSeen=0,0,0
@@ -204,6 +204,7 @@ for _,width in ipairs({1284,1054,724,480}) do
                 eq(n.below-m.below,1,ctag..": 1 more below the last line")
                 eq(n.height-m.height,2,ctag..": 2 higher")
                 eq(n.stacked,m.stacked,ctag..": stacked in both looks")
+                if m.stacked then eq(m.gap,8,ctag..": 8 between the text and the switch (plain)"); eq(n.gap,8,ctag..": 8 between the text and the switch (skin)") end
                 if not n.stacked then
                     eq(n.boxTop-m.boxTop,1,ctag..": the box or switch is 1 lower")
                     check(math.abs(n.boxTop+n.boxHeight/2-n.height/2)<=.5,ctag..": the box is centred in its cell")

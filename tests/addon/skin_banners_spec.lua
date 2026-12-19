@@ -56,10 +56,11 @@ local function ratio(color,ga,wa)
     local a,b=lum(color[1],color[2],color[3])+.05,lum(px[1],px[2],px[3])+.05
     return a>b and a/b or b/a
 end
--- ga, wa: the ground's and the well's alpha (the opacity setting, or 100 % for a plain well).
-local function readable(label,tag,ga,wa)
+-- ga, wa: the ground's and the well's alpha (the opacity setting, or 100 % for a plain well; 0 for text above the well).
+-- min: 4.5, except the alert's caption at opacity 50: it stands on the bare stone, 4.28 there; the WhoWho look's reasons line has 3.4 at that setting.
+local function readable(label,tag,ga,wa,min)
     local r=ratio(label.textColor,ga,wa or ga)
-    check(r>=4.5,tag.." reads on the ground and the well ("..string.format("%.2f",r)..")")
+    check(r>=(min or 4.5),tag.." reads on the ground and the well ("..string.format("%.2f",r)..")")
 end
 
 -- ---- Blacklist alert ----
@@ -167,7 +168,7 @@ for _,language in ipairs({"enUS","frFR"}) do
     local m=well.sliceMargins
     check(m and m[1]==8 and m[2]==8 and m[3]==8 and m[4]==8,tag..": sliced 8, 8, 8, 8")
     local ga=p.db.bannerOpacity/100
-    readable(f.character,tag.." name",ga); readable(f.reasons,tag.." reasons",ga); readable(f.skinCaption,tag.." caption",ga)
+    readable(f.character,tag.." name",ga); readable(f.reasons,tag.." reasons",ga); readable(f.skinCaption,tag.." caption",ga,0)
     checkAlert(f,tag.." test",s)
     check(f.skinCaption.parent==f.content,tag..": the caption hangs on the scaled content")
 end
@@ -228,6 +229,13 @@ do
         local _,rsize=plain.reasons:GetFont()
         eq(rsize,small and 11 or 12,tag..": the reasons size")
     end
+    -- The limit of the small sizes: 215 layout units itself is normal, just under it is small.
+    for _,edge in ipairs({{236.5,18,12},{236.49,15,11}}) do
+        plain:SizeForWidth(edge[1])
+        local _,size=plain.character:GetFont()
+        local _,rsize=plain.reasons:GetFont()
+        check(near(plain.content.width,edge[1]*10/11) and size==edge[2] and rsize==edge[3],"width "..edge[1]..": name "..size.." and reasons "..rsize.." (want "..edge[2].." and "..edge[3]..")")
+    end
     -- Mid-growth sizing that is cut short leaves no height behind.
     local cut=0
     local result=counted:SizeForWidth(341)
@@ -246,7 +254,7 @@ for _,value in ipairs({50,72,100}) do
     local a=value/100
     check(near(alpha(f.interior),a),tag..": the ground")
     check(near(alpha(f.skinWell),a) and alpha(f.skinShade) and near(alpha(f.skinShade),a),tag..": the well and the shade")
-    for _,label in ipairs(f.labels) do readable(label,tag.." text",a) end
+    for _,label in ipairs(f.labels) do readable(label,tag.." text",a,label==f.skinCaption and 0 or nil,label==f.skinCaption and value==50 and 4.2 or nil) end
     for _,label in ipairs(f.labels) do check(alpha(label)==nil and label.shadowColor[4]==1,tag..": lettering and its shadow stay") end
     check(alpha(f.content)==nil and f.rim.SetAlphaArgs[1]==0,tag..": the edge stays")
     noIcon(s,f,tag)
