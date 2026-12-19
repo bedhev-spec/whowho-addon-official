@@ -138,6 +138,56 @@ for _,french in ipairs({false,true}) do
         for _,r in ipairs(decoded and decoded.rows or {}) do blob=blob..tostring(r.note)..tostring(r.name) end
         check(decoded and #decoded.rows>0 and not blob:find("theirs",1,true) and not blob:find("first",1,true) and not blob:find("kept",1,true),tag.."an export never holds imported text")
     end
+
+    -- A tick on a box that then hides is dropped: guild ready during a move, then back and forth.
+    local lost=put(A,{fullName="Ivo North",membership="friend",importedNotes={"kept"}})
+    S.nav.friend:Click(); show(S,A,lost.id)
+    setReady(false); S.moveButton:Click()
+    form.importChoice:Click(); check(form.importChoice.selected,tag.."ticked while the box shows")
+    setReady(true); S.editor.RefreshGuildShare()
+    check(form.guildShare:IsShown() and not form.importChoice:IsShown() and not form.importChoice.selected,tag.."the guild box took over: the tick is dropped")
+    local context=p.GuildBlacklist.context
+    p.GuildBlacklist.context=function() return nil,"none",nil end
+    S.editor.RefreshGuildShare()
+    check(form.importChoice:IsShown() and not form.importChoice.selected,tag.."the box comes back unticked")
+    p.GuildBlacklist.context=context
+    S.editor.RefreshGuildShare()
+    form.reasonOptions.spam:Click(); form.formSave:Click()
+    local kept=A.store.find(3,"Ivo North")
+    check(kept and kept.membership=="blacklist" and kept.importedNotes and kept.importedNotes[1]=="kept",tag.."a tick hidden by the guild box deletes nothing")
+
+    -- Tick and save on a move without the guild box: the notes go, the rest stays.
+    local gone=put(A,{fullName="Jon North",membership="friend",note="friend note",importedNotes={"bye"}})
+    S.nav.friend:Click(); show(S,A,gone.id)
+    setReady(false); S.moveButton:Click()
+    form.importChoice:Click(); form.reasonOptions.fraud:Click(); form.formSave:Click()
+    local after=A.store.find(3,"Jon North")
+    check(after and after.membership=="blacklist" and after.importedNotes==nil and after.note=="friend note" and after.reasonIds[1]=="fraud",tag.."a ticked move deletes the notes and keeps the rest")
+
+    -- Form height: the box adds one row.
+    S.nav.blacklist:Click(); show(S,A,own.id)
+    S.editButton:Click(); local plainHeight=form.form:GetHeight(); form.formCancel:Click()
+    show(S,A,only.id); S.editButton:Click()
+    check(form.form:GetHeight()==plainHeight+34 and form.formError.points[1][3]==-(453+16)-34,tag.."the form and its error line make room for the box")
+    form.formCancel:Click()
+
+    -- A.save deletes only for exactly true: edit and move.
+    for _,value in ipairs({false,"yes",1}) do
+        local rec=item(S,only.id)
+        assert(A.save(rec,"blacklist",rec.fullName,"",nil,{"spam"},nil,nil,nil,value))
+        check(A.store.get(only.id).importedNotes[1]=="first",tag.."edit keeps the notes for "..tostring(value))
+        local f=put(A,{fullName="Kai "..tostring(value=="yes" and "North" or value==1 and "South" or "East"),membership="friend",importedNotes={"x"}})
+        A.refresh(); S.Refresh()
+        assert(A.save(item(S,f.id),"blacklist",f.fullName,"",nil,{"spam"},true,nil,nil,value))
+        check(A.store.get(f.id).importedNotes[1]=="x",tag.."move keeps the notes for "..tostring(value))
+    end
+    assert(A.save(item(S,only.id),"blacklist","Cy North","",nil,{"spam"},nil,nil,nil,true))
+    check(A.store.get(only.id).importedNotes==nil,tag.."true deletes on edit")
+
+    -- A Guild row never shows an importedNotes field.
+    S.nav.guildBlacklist:Click()
+    S.RenderRecord({fullName="Guild One",note="shared",importedNotes={"leak"},reasonIds={"spam"},scope="read:guild-a",id="g1"},false)
+    check(d.note:GetText()=="shared" and not d.note:GetText():find("leak",1,true),tag.."a Guild row ignores imported notes")
 end
 
 print("RESULT import-notes "..count.." passed; simulated, client look not checked")

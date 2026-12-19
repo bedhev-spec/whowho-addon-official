@@ -85,6 +85,14 @@ a.pointerOver=false; s:fire(a,"OnLeave")
 check(filled(a,C.clear),"leaving the row shows the normal fill")
 S.Refresh()
 check(not rowOf("Ari North").marked and p.db.importMarks==nil,"the mark stays gone after a repaint")
+-- The cleared mark is gone from the saved table itself: a reload from it shows no highlight.
+check(e.WhowhoPreviewDB==p.db and e.WhowhoPreviewDB.importMarks==nil,"the saved table holds no mark after the hover")
+do
+    local p3,s3=H.fresh(root,nil,nil,{region=3,time=100})
+    s3.env.WhowhoPreviewDB=e.WhowhoPreviewDB
+    s3:event("ADDON_LOADED","WhoWho")
+    check(not p3.SavedSettings.importMarked(one.id),"a reload from that table shows no highlight")
+end
 
 -- Each button of the row clears it too; a neighbour keeps its own.
 for _,name in ipairs({"favoriteButton","statusHover","copyButton","inviteButton","deleteButton"}) do

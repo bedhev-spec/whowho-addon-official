@@ -259,6 +259,8 @@ function P.EditorDialog.Create(parent, options)
         guildChoice:SetChecked(selected)
         updateReason(guildChoice,selected)
         importChoice:SetShown(draft.hasImported==true and not guildChoice:IsShown())
+        -- A hidden box never acts: its tick is dropped, and it comes back unticked.
+        if not importChoice:IsShown() then draft.dropImported=false; P.SetChoice(importChoice,false) end
         arrangeGuildChoice()
     end
     do
