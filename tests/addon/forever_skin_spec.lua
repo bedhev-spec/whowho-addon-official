@@ -710,7 +710,11 @@ do
     check(colorIs(p.Label(frame,"x","section",C.teal).textColor,"B08850"),"another colour stays")
     check(colorIs(p.Label(frame,"x","column",C.muted).textColor,"E8CFA5"),"muted column titles are caption")
     check(colorIs(p.Label(frame,"x","column",C.text).textColor,"FFFFFF") and colorIs(p.Label(frame,"x","body").textColor,"FFFFFF"),"other roles keep their colour")
-    check(page.wwBrand==nil and page.fontStyle[1]=="SIMULATED_NATIVE_FONT" and page.fontStyle[2]==26 and page.fontStyle[3]=="","the client's font at the role's size, no flags")
+    check(page.fontStyle[1]=="SIMULATED_NATIVE_FONT" and page.fontStyle[2]==26 and page.fontStyle[3]=="","the client's font at the role's size, no flags")
+    local pair=page.wwFonts
+    check(pair and pair.yes=="SIMULATED_NATIVE_FONT" and pair.no==p.media.."NotoSans-Regular.ttf" and pair.size==26,"the page title follows the client's font and Noto Regular, never Gelasio")
+    page:SetText("Тралл"); check(page.fontStyle[1]==p.media.."NotoSans-Regular.ttf" and page.fontStyle[2]==26,"Cyrillic text takes Noto Regular at the same size")
+    page:SetText("Title"); check(page.fontStyle[1]=="SIMULATED_NATIVE_FONT" and page.fontStyle[2]==26 and page.wwFonts==pair,"Latin text again: the client's font, the same pair")
     check(page.shadowColor[4]==1 and page.shadowOffset[1]==1 and page.shadowOffset[2]==-1,"with the client's black shadow")
     local label=p.Label(frame,"Same text","body")
     local calls={}

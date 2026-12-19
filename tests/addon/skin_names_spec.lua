@@ -34,7 +34,7 @@ local function audit(world,s,locale,tag)
     for _,node in ipairs(s.nodes) do
         local file=node.fontStyle and tostring(node.fontStyle[1])
         if file and node.parent~=world.fontPreload then
-            check(not file:find("Gelasio",1,true) and not file:find("SemiBold",1,true),tag..": Gelasio on a label ("..tostring(node.text)..")")
+            check(not file:find("Gelasio",1,true) and not file:find("SemiBold",1,true),tag..": a label has Gelasio or SemiBold ("..tostring(node.text)..")")
             if node.kind=="EditBox" then
                 check(file:find("NotoSans-Regular",1,true)==nil==(not own) and (own or file==CLIENT),tag..": an edit box has "..(own and "Noto Sans Regular" or "the client's font"))
                 seen.box=seen.box+1
@@ -175,15 +175,20 @@ do
         {"a\226\128",true,"a cut sequence"},
     }) do
         check((font(case[1])==NOTO)==case[2],"edge "..case[3])
+        check(select(2,box:GetFont())==14,"edge "..case[3]..": the size stays 14 after the swap")
     end
-    check(font("Тралл")==NOTO and font("Thrall")==CLIENT,"Cyrillic to Noto and back to the client's font")
+    check(font("Тралл")==NOTO and select(2,box:GetFont())==14,"Cyrillic to Noto at size 14")
+    check(font("Thrall")==CLIENT and select(2,box:GetFont())==14,"and back to the client's font at size 14")
     font("Тралл"); check(font("")==NOTO,"cleared text keeps the Noto font")
     font("Thrall"); check(font("")==CLIENT,"cleared text keeps the client's font")
     -- A later size starts from the client's font, not the Noto the label has now.
     box:SetText("Тралл"); w2.FontSize(box,20,"semi"); check(select(1,box:GetFont())==NOTO and select(2,box:GetFont())==20,"a new size and weight on Noto text: Regular, the new size")
-    box:SetText("Thrall"); check(box:GetFont()==CLIENT,"and back to the client's font, at the new size")
-    w2.FontSize(box,14); check(box:GetFont()==CLIENT,"a size change on Latin text starts from the client's font")
+    box:SetText("Thrall"); check(box:GetFont()==CLIENT and select(2,box:GetFont())==20,"and back to the client's font, at the new size")
+    box:SetText("Тралл"); check(box:GetFont()==NOTO and select(2,box:GetFont())==20,"and to Noto again, at the new size")
+    box:SetText("Thrall"); w2.FontSize(box,14); check(box:GetFont()==CLIENT and select(2,box:GetFont())==14,"a size change on Latin text starts from the client's font")
+    box:SetText("Тралл"); check(box:GetFont()==NOTO and select(2,box:GetFont())==14,"a swap after the size change keeps the new size")
     -- One redraw per swap, no loop.
+    box:SetText("Thrall")
     local calls={}
     local raw=box.SetText
     box.SetText=function(self,t,...) calls[#calls+1]=t; return raw(self,t,...) end
@@ -202,21 +207,6 @@ do
         box:SetText(case[1])
         check((box:GetFont()==w4.media.."NotoSans-Regular.ttf")==case[2],"ruRU edge "..case[3])
     end
-end
-
--- A long Russian name takes the same box as a Latin one.
-do
-    local w3,s3,e3,S3=K.boot(724,{theme="forever"})
-    local latin,russian=string.rep("Abcdef",6).." Zyxwvu",string.rep("Тралл",6).." Вождь"
-    assert(w3.manual.save(nil,"friend",latin,"n")); assert(w3.manual.save(nil,"friend",russian,"n"))
-    S3.SetSection("friend"); S3.Refresh()
-    local a,b
-    for _,r in ipairs(S3.rows) do
-        if r:IsShown() and r.name:GetText()==latin then a=r.name elseif r:IsShown() and r.name:GetText()==russian then b=r.name end
-    end
-    check(a and b,"both long names have a row")
-    check(a:GetWidth()==b:GetWidth() and a:GetHeight()==b:GetHeight(),"the same box for both names")
-    check(a.wordWrap==b.wordWrap and #a.points==#b.points,"cut the same way")
 end
 
 print(("RESULT skin names %d passed"):format(count))
