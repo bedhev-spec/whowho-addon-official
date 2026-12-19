@@ -1,0 +1,104 @@
+-- WoW Forever look, Delete and Clear list: Cancel's dark plate with red text and icon, never the red art of Save. Simulated.
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local K=dofile(root.."/tests/addon/skin_support.lua")(root,H)
+local count=0
+local function check(cond,msg)
+    count=count+1
+    if not cond then print("FAIL "..msg); os.exit(1) end
+end
+local function eq(a,b,msg) check(a==b,msg.." (got "..tostring(a)..", want "..tostring(b)..")") end
+local function rgb(hex) return {tonumber(hex:sub(1,2),16)/255,tonumber(hex:sub(3,4),16)/255,tonumber(hex:sub(5,6),16)/255} end
+local function same(a,b)
+    for i=1,3 do if math.abs(a[i]-b[i])>1e-6 then return false end end
+    return true
+end
+local function lin(v) return v<=.03928 and v/12.92 or ((v+.055)/1.055)^2.4 end
+local function lum(c) return .2126*lin(c[1])+.7152*lin(c[2])+.0722*lin(c[3]) end
+
+local danger,gold,grey=rgb("FF6B57"),rgb("FFD100"),rgb("7F7262")
+-- The lightest part of the plate between its margins, measured on the client's art.
+local ground={normal=rgb("1D1D1D"),hover=rgb("282828"),pressed=rgb("1C1C1C")}
+local redKeys={"redLeft","redCenter","redRight","redLight"}
+local function shown(b,key) local t=b.skinArt and b.skinArt[key]; return t~=nil and t.shown end
+
+-- Both dialogs as the player opens them, with their two buttons.
+local function dialogs(width,saved,language)
+    local p,s,e,S=K.boot(width,saved,nil,language)
+    S.SetSection("friend"); S.rows[1].deleteButton:Click()
+    check(S.deleteDialog:IsShown(),"the delete dialog opens")
+    p.GroupClear.Open(S.groups)
+    local box=e.WhowhoGroupClearDialog
+    local function button(caption)
+        for _,child in ipairs(box.children) do if child.kind=="Button" and child.label:GetText()==p.L(caption) then return child end end
+    end
+    return p,s,S,{Delete={S.deleteConfirm,S.deleteCancel},["Clear list"]={assert(button("Clear list")),assert(button("Cancel"))}}
+end
+local function place(b)
+    local at=b.points[1]
+    return ("%s x %s, %s %s %s, %d anchor"):format(b:GetWidth(),b:GetHeight(),tostring(at[1]),tostring(at[2]),tostring(at[3]),#b.points)
+end
+
+for _,width in ipairs({1284,1054,724}) do
+    for _,language in ipairs({"enUS","frFR"}) do
+        local p,s,S,themed=dialogs(width,{theme="forever"},language)
+        check(p.ForeverSkin.active(),"the theme runs")
+        local plain,ps,PS,plainPairs=dialogs(width,nil,language)
+        check(not plain.ForeverSkin.active(),"and the other window has the WhoWho look")
+        for name,pair in pairs(themed) do
+            local b,cancel=pair[1],pair[2]
+            local tag=width.." "..language.." "..name
+            local home=place(b)
+            local function state(kind,how)
+                local at=tag.." "..how
+                eq(b.skinArt.plate.atlas,"common-button-tertiary-"..kind,at..": the plate")
+                check(b.skinArt.plate.shown and b.skinArt.plate.sliceMargins==nil,at..": shown, sliced by the art itself")
+                for _,key in ipairs(redKeys) do check(not shown(b,key),at..": no red art, "..key) end
+                check(b.flatFill.SetAlphaArgs[1]==0 and b.flatEdge[1].SetAlphaArgs[1]==0,at..": the WhoWho fill and edge are hidden")
+                local ink=kind=="disabled" and grey or danger
+                check(same(b.label.textColor,ink),at..": the text colour")
+                check(same(b.icon.vertexColor,ink),at..": the trash icon has the text's colour")
+                if ground[kind] then
+                    local ratio=(lum(b.label.textColor)+.05)/(lum(ground[kind])+.05)
+                    check(ratio>=4.5,at..": the text keeps 4.5:1 ("..string.format("%.2f",ratio)..")")
+                end
+                eq(place(b),home,at..": same size and place")
+                check(cancel.skinArt.plate.atlas=="common-button-tertiary-normal" and same(cancel.label.textColor,gold),at..": Cancel keeps its plate and gold text")
+            end
+            state("normal","at rest")
+            s:fire(b,"OnEnter"); state("hover","hovered")
+            s:fire(b,"OnMouseDown","LeftButton"); state("pressed","pressed")
+            s:fire(b,"OnMouseUp","LeftButton"); state("hover","released")
+            s:fire(b,"OnLeave"); state("normal","left")
+            s:fire(b,"OnEnter"); p.SetEnabled(b,false); state("disabled","disabled under the mouse")
+            s:fire(b,"OnEnter"); state("disabled","hovered while disabled")
+            p.SetEnabled(b,true); state("normal","enabled again")
+            -- The WhoWho look: the danger fill with the normal text, as before.
+            local old,C=plainPairs[name][1],plain.colors
+            local function flat(fill,how)
+                check(old.skinArt==nil and same(old.flatFill.vertexColor,fill) and same(old.label.textColor,C.text) and same(old.icon.vertexColor,C.text),tag.." WhoWho look "..how)
+            end
+            flat(C.danger,"at rest")
+            ps:fire(old,"OnEnter"); flat(C.dangerHover,"hovered")
+            ps:fire(old,"OnMouseDown","LeftButton"); flat(C.dangerPressed,"pressed")
+            ps:fire(old,"OnLeave"); flat(C.danger,"left")
+            eq(home,place(old),tag..": same size and place in both looks")
+        end
+        -- Save and Add keep the red art and the gold text.
+        S.deleteDialog:Hide(); S.scrim:Hide()
+        S.addButton:Click()
+        for name,b in pairs({Add=assert(S.addButton),Save=assert(S.editor.controls.formSave)}) do
+            local tag=width.." "..language.." "..name
+            p.SetEnabled(b,true)
+            for _,key in ipairs({"redLeft","redCenter","redRight"}) do check(shown(b,key),tag..": "..key) end
+            check(not shown(b,"plate"),tag..": no dark plate")
+            check(same(b.label.textColor,gold),tag..": gold text")
+        end
+        S.editor.Hide()
+        -- Delete still deletes.
+        local before=#S.filtered
+        S.rows[1].deleteButton:Click(); S.deleteConfirm:Click()
+        check(not S.deleteDialog:IsShown() and #S.filtered==before-1,width.." "..language..": a click on Delete deletes the entry")
+    end
+end
+print(("RESULT skin danger %d passed"):format(count))

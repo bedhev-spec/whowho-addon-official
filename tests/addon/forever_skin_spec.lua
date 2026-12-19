@@ -474,9 +474,9 @@ local function originalsHidden(b)
     end
     for _,list in ipairs({b.flatEdge or {},b.edges or {}}) do for _,t in ipairs(list) do check(hidden(t),"original edge is hidden") end end
 end
--- Red: the main button, three slices.
-for _,destructive in ipairs({false,true}) do
-    local b=p.Button(U,"Save",120,32,nil,destructive and "Destructive" or nil); p.RoundButton(b,true)
+-- Red: the main button, three slices (Delete and Clear list: skin_danger_spec).
+do
+    local b=p.Button(U,"Save",120,32); p.RoundButton(b,true)
     local left,center,right=piece(b,"redLeft"),piece(b,"redCenter"),piece(b,"redRight")
     eq(left.atlas,"128-RedButton-Left","red left"); eq(center.atlas,"_128-RedButton-Center","red center"); eq(right.atlas,"128-RedButton-Right","red right")
     check(piece(b,"redLight")==nil or not piece(b,"redLight").shown,"no highlight at rest")

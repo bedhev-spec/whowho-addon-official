@@ -8,7 +8,7 @@ P.ForeverSkin=Skin
 local painters={}
 local started
 
-local heading,caption=I.rgb("FFD100"),I.rgb("E8CFA5")
+local heading,caption,danger=I.rgb("FFD100"),I.rgb("E8CFA5"),I.rgb("FF6B57")
 -- Written into P.colors in place at start, so references held by widgets follow.
 local palette={
     background="1C1A17",panel="120D0A",header="25201C",raised="201711",railTint="0E0A08",noteInset="0B0705",
@@ -415,9 +415,9 @@ end
 local function hideArt(b)
     for _,texture in pairs(b.skinArt or {}) do texture:Hide() end
 end
--- A bordered icon button has a cream icon, as the detail pane sets it; the others take the gold.
+-- A bordered icon button has a cream icon, as the detail pane sets it; Delete and Clear list are red; the others take the gold.
 local function ink(b,enabled)
-    local color=enabled and (b.edges and C.body or heading) or C.disabled
+    local color=enabled and (b.destructive and danger or b.edges and C.body or heading) or C.disabled
     b.label:SetTextColor(unpack(color))
     if b.icon then b.icon:SetVertexColor(unpack(color)) end
 end
@@ -520,7 +520,8 @@ function painters.button(b)
     if b.skinChoice then return end
     if b.underline then tab(b,hovered); return end
     if b.skinClose then close(b,hovered,pressed); return end
-    if b.rounded=="primary" then
+    -- A destructive button takes the dark plate below, or it would look like Save.
+    if b.rounded=="primary" and not b.destructive then
         red(b,enabled,hovered,pressed)
     elseif b.rounded and b.iconOnly or b.edges then
         -- The art has a soft empty border: unsliced and 5 px past the button, or only that border would show.
