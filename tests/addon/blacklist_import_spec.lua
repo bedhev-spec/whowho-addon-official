@@ -14,8 +14,8 @@ local function row(name,reasons,note) return {name=name,reasons=reasons or {"spa
 local function rows(...) return {rows={...},bad=0} end
 
 -- A world with entries: "Old One" (own note), "Same One", "Old Mark" and a Friend.
-local function world(options)
-    local s=T.fresh(options)
+local function world(options,maker)
+    local s=(maker or T.fresh)(options)
     local P,A=s.e.WhowhoPreview,s.A
     local function put(fields)
         local record={membership="blacklist",identityState="resolved",region=3}
@@ -232,6 +232,59 @@ do
     check(s.sounds()==1,"a silenced player stays quiet")
 end
 
+-- The bulk silence: the 90 seconds start at the import, a pending group join of the name is cleared, and a change during its reads refuses.
+do
+    local function grouped()
+        local s,P,A,w=world(nil,T.party)
+        s:members(T.ally)
+        s:wait(1)
+        -- Bram Valley is in the group but no scan has seen them: the silence itself reads the roster.
+        s.e.GetNumSubgroupMembers=function() return 2 end
+        s.units.party2={name=T.hostile,guid=T.hostileGuid,faction="Horde"}
+        return s,P,A,w
+    end
+    local s,P,A=world()
+    A.importBlacklist(rows(row("Bram Valley")),false)
+    s:tick(100)
+    s:unit("target","Bram Valley","Player-701-00000012","Horde")
+    check(s.sounds()==1,"the 90 seconds start at the import: 100 seconds with no scan, then the first sighting sounds")
+    local g,_,GA=grouped()
+    check(GA.importBlacklist(rows(row("Bram Valley")),false).added==1,"the grouped player is imported")
+    g:event("GROUP_ROSTER_UPDATE")
+    g:wait(2)
+    check(g.sounds()==0,"a pending group join of an imported name is cleared, so it does not break the silence")
+    -- A nested event in the silence's reads replaces the book: nothing is marked or saved.
+    local h,HP,HA,hw=grouped()
+    local db,before=h.e.WhowhoAddressBookDB,snapshot(h)
+    local fired=0
+    local read=h.e.GetUnitName
+    h.e.GetUnitName=function(unit)
+        if unit=="party2" and fired==0 then fired=1; HA.store=h.namespace.AddressBook.open(HA.store.export()) end
+        return read(unit)
+    end
+    local result,why=HA.importBlacklist(rows(row("Bram Valley")),false)
+    check(fired==1,"the silence read the group member")
+    check(result==nil and why=="Address book changed; try again.","a book replaced during the silence refuses: "..tostring(why))
+    check(snapshot(h)==before and h.e.WhowhoAddressBookDB==db and HP.db.importMarks==nil and hw.seen.book==0 and hw.seen.user==0,"nothing marked, saved or signalled")
+end
+
+-- A sixth identical note changes nothing: unchanged, no mark, no save.
+do
+    local s,P,A,w=world()
+    local data=A.store.export()
+    local same={}
+    for i=1,5 do same[i]="same note" end
+    data.regions[3][w.old.id].importedNotes=same
+    A.store=s.namespace.AddressBook.open(data)
+    A.refresh()
+    w.seen.book=0
+    local result=A.importBlacklist(rows(row("Old One",{"spam"},"same note")),true)
+    check(result.updated==0 and result.unchanged==1 and w.seen.book==0 and w.seen.user==0 and P.db.importMarks==nil,"a note that leaves the list as it was is unchanged")
+    check(A.store.get(w.old.id).updatedAt==100,"and the entry is not touched")
+    local other=A.importBlacklist(rows(row("Old One",{"spam"},"new note")),true)
+    check(other.updated==1 and list(A.store.get(w.old.id).importedNotes)=="same note,same note,same note,same note,new note","a different note is an update")
+end
+
 -- Silence work is linear: one pass per import, never one prune per player.
 do
     local s,P,A,w=world()
@@ -344,9 +397,18 @@ end
 
 -- Cost grows in line: 5,000 players into a book of 500 against 500 players into a book of 500.
 do
-    local function timed(count)
+    local function timed(count,tombstones)
         local s,P,A,w=world()
         for i=1,500 do w.put({fullName=pname(100000+i),reasonIds={"other"}}) end
+        if tombstones then
+            local data=A.store.export()
+            data.archived=data.archived or {}
+            for i=1,tombstones do
+                data.archived[data.nextId]={id=data.nextId,region=3,fullName=pname(200000+i),entered={blacklist=1}}
+                data.nextId=data.nextId+1
+            end
+            A.store=s.namespace.AddressBook.open(data)
+        end
         A.refresh()
         local many={}
         for i=1,count do many[i]=row(pname(i),{"spam"},"n") end
@@ -361,6 +423,12 @@ do
     local ratio=large/math.max(small,1e-6)
     print(("import 500: %.2fs, 5000: %.2fs, ratio %.1f (linear is 10)"):format(small,large,ratio))
     check(ratio<30,"5000 players cost about 10 times 500, not 100 times: "..ratio)
+    local smallTomb=timed(500,1500)
+    local largeTomb=timed(5000,1500)
+    local tombRatio=largeTomb/math.max(smallTomb,1e-6)
+    print(("with 1500 tombstones: 500: %.2fs, 5000: %.2fs, ratio %.1f; 500 without: %.2fs"):format(smallTomb,largeTomb,tombRatio,small))
+    check(tombRatio<30,"with 1500 tombstones the cost still grows in line: "..tombRatio)
+    check(smallTomb<small*3,"1500 tombstones barely slow an import: "..smallTomb.." against "..small)
 end
 
 print(("RESULT blacklist-import %d passed 0 failed"):format(T.count()))

@@ -411,6 +411,12 @@ do
     check(#mended.update==1 and list(mended.update[1].reasons)=="fraud,spam" and mended.unchanged==0,"bad saved reasons are mended even when the import adds nothing")
     local fine=BT.plan(rowsOf(row("Odd Entry",{"spam"})),{find=function() return {id=9,fullName="Odd Entry",membership="blacklist",reasonIds={"spam"}} end},3,ME,false)
     check(fine.unchanged==1,"a valid entry with nothing new is unchanged")
+    local five={"n","n","n","n","n"}
+    local held={find=function() return {id=9,fullName="Odd Entry",membership="blacklist",reasonIds={"spam"},importedNotes=five} end}
+    local sixth=BT.plan(rowsOf(row("Odd Entry",{"spam"},"n")),held,3,ME,true)
+    check(sixth.unchanged==1 and #sixth.update==0,"a sixth identical note leaves the list as it was: unchanged")
+    local fresh=BT.plan(rowsOf(row("Odd Entry",{"spam"},"m")),held,3,ME,true)
+    check(#fresh.update==1 and list(fresh.update[1].notes)=="n,n,n,n,m","an update carries the resulting list, the oldest gone")
     local failed=BT.plan(rowsOf(row("Odd Entry",{"spam"})),{find=function() return nil,"conflict" end},3,ME,false)
     check(failed.skipped==1 and #failed.add==0,"a name the book cannot place is skipped, not added")
 end

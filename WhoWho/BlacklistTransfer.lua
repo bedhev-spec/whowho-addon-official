@@ -169,8 +169,8 @@ function T.keepNotes(existing, added)
     return out
 end
 
--- What an import would do, without changing anything: add, update (id, resulting reasons, notes to append),
--- unchanged and skipped counts, Friend names met. A player repeated in the text is merged into one.
+-- What an import would do, without changing anything: add, update (id, resulting reasons, resulting imported notes
+-- when the import brings notes), unchanged and skipped counts, Friend names met. A player repeated in the text is merged into one.
 function T.plan(list, store, region, ownName, withNotes)
     if type(ownName) ~= "string" then return nil, "self_unavailable" end
     local N, C = P.GuildBlacklistName, P.CharacterName
@@ -218,12 +218,19 @@ function T.plan(list, store, region, ownName, withNotes)
             for _, id in ipairs(imported) do
                 if not merged[id] then merged[id], grew = true, true end
             end
-            if grew or #group.notes > 0 then
+            local notes, same = {}, true
+            if #group.notes > 0 then
+                local before = type(existing.importedNotes) == "table" and existing.importedNotes or {}
+                notes = T.keepNotes(before, group.notes)
+                same = #notes == #before
+                for i = 1, #notes do same = same and notes[i] == before[i] end
+            end
+            if grew or not same then
                 local reasons = {}
                 for _, reason in ipairs(book.reasons) do
                     if merged[reason.id] then reasons[#reasons + 1] = reason.id end
                 end
-                plan.update[#plan.update + 1] = {id = existing.id, name = existing.fullName, reasons = reasons, notes = group.notes}
+                plan.update[#plan.update + 1] = {id = existing.id, name = existing.fullName, reasons = reasons, notes = notes}
             else
                 plan.unchanged = plan.unchanged + 1
             end

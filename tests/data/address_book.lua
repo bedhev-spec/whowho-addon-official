@@ -349,4 +349,47 @@ do
     check(old.get(1).importedNotes == nil, "an older book loads with no importedNotes")
 end
 
+-- A returning player takes over the history of its one matching tombstone (indexed by region and folded name).
+do
+    local function fresh(tombstones)
+        local data = {schemaVersion = 1, nextId = 1, regions = {}, drafts = {}, archived = {}}
+        for _, t in ipairs(tombstones or {}) do
+            t.id = data.nextId; data.nextId = data.nextId + 1
+            t.region = t.region or 3
+            data.archived[t.id] = t
+        end
+        return assert(book.open(data))
+    end
+    local function back(s, name, guid)
+        return assert(s.add({fullName = name, region = 3, identityState = "resolved", membership = "blacklist", reasonIds = {"spam"}, guid = guid}, 100))
+    end
+    local function count(record) return record.entered and record.entered.blacklist end
+    local s = fresh({{fullName = "Back One", entered = {blacklist = 4}}, {fullName = "Other Region", region = 4, entered = {blacklist = 9}},
+        {fullName = "No History"}, {fullName = "Guided One", guid = "g1", entered = {blacklist = 6}}})
+    check(count(back(s, "Back One")) == 5, "a returning player takes over the history")
+    check(count(back(s, "Other Region")) == 1, "a tombstone of another region does not match")
+    check(count(back(s, "No History")) == 1, "a tombstone with no history does not match")
+    check(count(back(s, "Guided One", "g2")) == 1, "a different guid does not match")
+    check(count(back(s, "Guided One 2", "g1")) == 1, "another name does not match")
+    -- Deleted and added again in the same store: before and after the index was built.
+    local once = back(s, "Again One")
+    assert(s.delete(once.id, 3, "Again One"))
+    check(count(back(s, "Again One")) == 1 + 1, "deleted and added again: the history continues (index already built)")
+    local lazy = fresh({})
+    local first = back(lazy, "Lazy One")
+    assert(lazy.delete(first.id, 3, "Lazy One"))
+    check(count(back(lazy, "Lazy One")) == 2, "deleted and added again before any index existed")
+    -- A history already taken does not count: the new tombstone is the only match.
+    local round = back(lazy, "Lazy One 2")
+    assert(lazy.delete(round.id, 3, "Lazy One 2"))
+    local third = back(lazy, "Lazy One 2")
+    assert(lazy.delete(third.id, 3, "Lazy One 2"))
+    check(count(back(lazy, "Lazy One 2")) == 3, "a taken history is skipped; the newest one is handed over")
+    -- Two matching tombstones hand over nothing.
+    local twins = fresh({{fullName = "Twin One", entered = {blacklist = 3}}, {fullName = "Twin One", entered = {blacklist = 5}}})
+    check(count(back(twins, "Twin One")) == 1, "two matching tombstones hand over nothing")
+    local tail = fresh({{fullName = "Twin Two", guid = "a", entered = {blacklist = 3}}, {fullName = "Twin Two", guid = "b", entered = {blacklist = 5}}})
+    check(count(back(tail, "Twin Two")) == 1, "a player with no guid matches two guided tombstones: nothing is handed over")
+end
+
 print("address book: " .. checks .. " checks passed")

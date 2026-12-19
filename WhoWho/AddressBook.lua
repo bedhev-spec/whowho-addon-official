@@ -276,6 +276,26 @@ function AddressBook.open(input)
             return "duplicate"
         end
     end
+    -- Tombstones that hold a history, by region and folded name: built when an add first needs it, kept by delete.
+    -- A taken history (entered set to nil) is skipped at lookup, so nothing is removed here.
+    local tombs
+    local function track(old)
+        local named = tombs[old.region]
+        if not named then named = {}; tombs[old.region] = named end
+        local key = fold(old.fullName)
+        named[key] = named[key] or {}
+        table.insert(named[key], old)
+    end
+    local function tombstones(scope, name)
+        if not tombs then
+            tombs = {}
+            for _, old in pairs(data.archived or {}) do
+                if type(old.entered) == "table" then track(old) end
+            end
+        end
+        local named = tombs[scope]
+        return named and named[fold(name)] or {}
+    end
     function store.export() return clone(data) end
     function store.activeRecords(scope)
         if not region(scope) then return nil, "invalid_region" end
@@ -359,9 +379,8 @@ function AddressBook.open(input)
         if record.identityState == "resolved" then
             -- A re-added player continues the history of its single matching tombstone, which hands it over.
             local found, matches = nil, 0
-            for _, old in pairs(data.archived or {}) do
-                if type(old.entered) == "table" and old.region == record.region and fold(old.fullName) == fold(record.fullName)
-                    and (old.guid == nil or record.guid == nil or old.guid == record.guid) then
+            for _, old in ipairs(tombstones(record.region, record.fullName)) do
+                if type(old.entered) == "table" and (old.guid == nil or record.guid == nil or old.guid == record.guid) then
                     found, matches = old, matches + 1
                 end
             end
@@ -607,6 +626,7 @@ function AddressBook.open(input)
             entered=record.entered }
         data.archived = data.archived or {}
         data.archived[id] = archived
+        if tombs and type(archived.entered) == "table" then track(archived) end
         data.regions[scope][id] = nil
         byId[id], byName[scope][name] = nil, nil
         local key = fold(name)

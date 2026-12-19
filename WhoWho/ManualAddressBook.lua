@@ -673,7 +673,7 @@ function A.importBlacklist(list, withNotes)
     for _, item in ipairs(plan.update) do
         local current = candidate.get(item.id)
         local changes = {reasonIds=item.reasons}
-        if current and #item.notes > 0 then changes.importedNotes = P.BlacklistTransfer.keepNotes(current.importedNotes, item.notes) end
+        if #item.notes > 0 then changes.importedNotes = item.notes end
         local record, issue = candidate.edit(item.id, changes, math.max(at, current and current.updatedAt or 0))
         if not record then return nil, P.L("Not saved (%s).", issue) end
         ids[#ids + 1] = item.id
@@ -684,7 +684,8 @@ function A.importBlacklist(list, withNotes)
     local defer = P.BlacklistBanner.deferNewBlacklists
     local ready
     if #fresh > 0 and defer then ready = defer(fresh, store, owned) else ready = owned() end
-    if not ready then return nil, "Address book changed; try again." end
+    -- The silence reads the client (pending group joins): a nested event may have replaced the book.
+    if not ready or not owned() then return nil, "Address book changed; try again." end
     -- An edit bumps updatedAt, which ends any Who answer kept for the entry (as a Blacklist edit does).
     for _, item in ipairs(plan.update) do A.whoLookup.forget(item.id) end
     -- Marked before publish so the repaint it signals already shows them; nothing can refuse the save from here.
