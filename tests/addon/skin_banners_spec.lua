@@ -358,8 +358,10 @@ local function checkToast(f,kind,n,tag)
     eq(#f.caption.points,single and 1 or #f.caption.points,tag..": the caption has one anchor")
     local pic=f.medallion.texCoord
     check(pic and pic[1]==.2 and pic[4]==.8,tag..": the picture is cropped")
-    check(well.t<=-11 and near(well.b,-f.height+1) and near(well.r,390),tag..": the well stays 10 px from the right and 1 px from the bottom")
-    eq(well.l,kind=="summary" and 136 or 91,tag..": the well starts 136 px from the left in the summary, 91 elsewhere")
+    -- The achievement banner always has its caption: the summary takes the first branch of toastArrange, single and update the caption branch.
+    local wantL,wantT=91,-28
+    if kind=="summary" then wantL,wantT=136,-11 end
+    check(near(well.l,wantL) and near(well.t,wantT) and near(well.r,390) and near(well.b,-f.height+1),tag..": the well lies "..wantL.." from the left, "..-wantT.." from the top, 10 from the right and 1 from the bottom")
     check(f.rimLight.texture==nil and f.rim.SetAlphaArgs[1]==0,tag..": the rim and its flash have no art")
     check(near(alpha(f.interior),.9) and alpha(f.skinWell)==nil,tag..": a fixed 90 % ground, a plain well")
     local box_=function(node) return box(node,f,{400,f.height}) end
