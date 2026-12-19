@@ -10,14 +10,21 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.3.0",sections={
+        {kind="new",
+            en={
+                "We heard you like vanilla? New theme: WoW Forever. It dresses the whole addon, banners included, in the game's own textures. Choose it in Settings > General, then reload. The WhoWho look stays the default.",
+            },
+            fr={
+                "Il paraît que vous aimez la vanille ? Nouveau thème : WoW Forever. Toute l’interface de WhoWho, bannières comprises, reprend les textures du jeu. Choisissez-le dans Paramètres > Général, puis rechargez. L’apparence WhoWho reste celle par défaut.",
+            }},
+    }},
     {version="1.2.3",sections={
         {kind="new",
             en={
-                "New theme: WoW Forever. It dresses the whole addon, banners included, in the game's own textures. Choose it in Settings > General, then reload. The WhoWho look stays the default.",
                 "WhoWho now has a page in the game's Options > AddOns, with a button that opens its settings.",
             },
             fr={
-                "Nouveau thème : WoW Forever. Toute l’interface de WhoWho, bannières comprises, reprend les textures du jeu. Choisissez-le dans Paramètres > Général, puis rechargez. L’apparence WhoWho reste celle par défaut.",
                 "WhoWho a maintenant sa page dans les Options du jeu, onglet AddOns, avec un bouton qui ouvre ses paramètres.",
             }},
     }},
