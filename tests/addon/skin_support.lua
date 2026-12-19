@@ -29,8 +29,6 @@ local sizes={
     -- Tab pieces were not measured: different plausible sizes, so a hard-coded size fails.
     ["Options_Tab_Left"]={10,22},["Options_Tab_Middle"]={32,22},["Options_Tab_Right"]={12,22},
     ["Options_Tab_Active_Left"]={11,26},["Options_Tab_Active_Middle"]={33,26},["Options_Tab_Active_Right"]={13,26},
-    -- The banners' gold icon frame, from the probe report.
-    ["loottoast-itemborder-gold"]={58,58},
 }
 -- The state variants of the red button share the size of their base piece.
 for _,piece in ipairs({"128-RedButton-Left","_128-RedButton-Center","128-RedButton-Right"}) do

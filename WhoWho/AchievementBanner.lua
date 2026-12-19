@@ -161,7 +161,6 @@ local function paint(rows)
             frame.medals[i]:Show()
             frame.discs[i]:Show()
         end
-        P.Dress("toastMedals",frame,n)
     else
         local row=rows[1]
         frame.medallion:SetTexture(artPath(row))

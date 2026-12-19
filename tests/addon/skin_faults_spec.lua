@@ -88,7 +88,7 @@ for _,how in ipairs({"boom","late","third"}) do
         if how~="third" or part=="alertBanner" then
             local tag=part.." "..how
             local w=world()
-            w.stop=2  -- the alert makes two own textures: the shade and the well
+            w.stop=3  -- the alert makes three own textures: the shade, the body and its line
             w.fail(part,how)
             local B=w.p.BlacklistBanner
             B.toggleTest()
@@ -125,7 +125,7 @@ local function ids(p,n)
     end
     return list
 end
-local toastParts={"toast","toastArrange","toastMedals","rimLight"}
+local toastParts={"toast","toastArrange","rimLight"}
 for _,how in ipairs({"boom","late","third"}) do
     for _,part in ipairs(toastParts) do
         if how~="third" or part=="toast" then
@@ -159,17 +159,19 @@ for _,how in ipairs({"boom","late","third"}) do
     end
 end
 
--- A SetBackdrop that throws: the banner still shows with its texts, ground and well, only without the edge; nothing reaches the caller.
+-- A SetBackdrop that throws: the banner still shows with its texts, ground and body, only without the edge; nothing reaches the caller.
+-- The body keeps the ground's sides and bottom, below the strip: inside the ground without an edge.
+local function inside(body,top) local a,z=body.points[1],body.points[2]; return a[4]==4 and a[5]==-top and z[4]==-4 and z[5]==4 end
 do
     local w=world()
     w.noBackdrop=true
-
     local B=w.p.BlacklistBanner
     B.toggleTest()
     local test=w.e.WhowhoBlacklistTestBanner
     holds(test,"Chromie","Griefing · Ninja looting","alert without an edge")
     check(test.content.backdrop==nil,"alert: no edge when SetBackdrop throws")
-    check(test.interior.texture==w.p.ForeverSkin.kit.rock and test.skinWell and test.skinWell:IsShown() and test.skinShade,"alert: the ground, shade and well stay")
+    check(test.interior.texture==w.p.ForeverSkin.kit.rock and test.skinBody and test.skinBody:IsShown() and test.skinShade,"alert: the ground, shade and body stay")
+    check(inside(test.skinBody,27),"alert: the body stays inside the ground")
     eq(#w.errors,0,"alert: the failed edge is not reported as a painter error")
 end
 do
@@ -181,7 +183,8 @@ do
     AB.enqueue(list[1]); w.advance(1.01)
     local f=w.e.WhowhoAchievementBanner
     check(f and f:IsShown() and f.title:GetText()==w.p.L(w.p.AchievementCatalog.byId[list[1]].title),"toast: shows with its title")
-    check(f.backdrop==nil and f.skinWell and f.skinWell:IsShown() and f.skinShade and f.interior.texture==w.p.ForeverSkin.kit.rock,"toast: no edge, ground and well stay")
+    check(f.backdrop==nil and f.skinBody and f.skinBody:IsShown() and f.skinShade and f.interior.texture==w.p.ForeverSkin.kit.rock,"toast: no edge, ground and body stay")
+    check(inside(f.skinBody,27),"toast: the body stays inside the ground")
     eq(#w.errors,0,"toast: no error reported")
 end
 

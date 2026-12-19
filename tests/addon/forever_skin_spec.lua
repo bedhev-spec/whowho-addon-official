@@ -263,14 +263,14 @@ for _,width in ipairs({1284,1054,724}) do
         end
         local function inAlert(twin)
             while twin do
-                if twin.skinWell then return true end
+                if twin.skinBody then return true end
                 twin=twin.parent
             end
         end
         local holds={}
         local function holdsAlert(twin)
             if holds[twin]==nil then
-                holds[twin]=twin.skinWell~=nil
+                holds[twin]=twin.skinBody~=nil
                 for _,child in ipairs(twin.children or {}) do if holdsAlert(child) then holds[twin]=true end end
             end
             return holds[twin]

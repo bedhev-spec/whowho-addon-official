@@ -25,7 +25,7 @@ for art in re.findall(r'^\s*\{"[a-z-]+\.[a-z-]+", "([a-z]+/[a-z0-9-]+)"', expect
     assert f'WhoWho/Media/Achievement-{art.replace("/", "-")}.tga' in expected, art
 
 # The banner frame's files: 32-bit uncompressed, sides powers of two.
-for name, size in (('ForeverToastEdge', (512, 64)), ('ForeverToastWell', (32, 32)), ('ForeverToastShade', (8, 64))):
+for name, size in (('ForeverToastEdge', (512, 64)), ('ForeverToastShade', (8, 64))):
     head = expected[f'WhoWho/Media/{name}.tga']
     width, height, bits = int.from_bytes(head[12:14], 'little'), int.from_bytes(head[14:16], 'little'), head[16]
     assert head[2] == 2 and bits == 32 and (width, height) == size, name

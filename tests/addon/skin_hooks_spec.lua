@@ -11,7 +11,7 @@ end
 local parts={"material","paint","paneEdge","rowChrome","font","label","button","choice","choicePaint","chip",
     "field","fieldFont","pageHeader","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
     "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window","tabRule","rosterColumns","detailPane","detailHead","achievementPaint","achievementRow","bandHover",
-    "filterChoice","alertBanner","alertSize","alertName","bannerOpacity","toast","toastArrange","toastMedals","rimLight"}
+    "filterChoice","alertBanner","alertSize","alertName","bannerOpacity","toast","toastArrange","rimLight"}
 
 local cur -- the booted namespace, for hooks that need today's state
 local function boot(vw,skin,prepare)
@@ -103,14 +103,14 @@ local shape={
     alertSize={with(isFrame,"content","character","reasons"),isNum,opt(function(x) return type(x)=="function" end)},
     bannerOpacity={with(isFrame,"interior","labels"),isNum},
     toast={with(isFrame,"interior","rim","medallion","title","rule","labels")}, toastArrange={with(isFrame,"title","rule","hint","labels"),isBool},
-    toastMedals={with(isFrame,"medals","discs"),isNum}, rimLight={isTex},
+    rimLight={isTex},
     window={isFrame,with(function(x) return type(x)=="table" end,"case","rim","badge","brand","headerRule","footerBand","footerRule","closeButton")},
 }
 -- Facts that tell the arguments apart, not only their kind: layer, sublevel, texture name, size, parent, real state.
 local function has(tex,name) return type(tex.texture)=="string" and tex.texture:find(name,1,true)~=nil end
 local rowKinds,headOwners,bandLit={},{},false
 local filterChoices=0
-local toastFacts={summary=false,single=false,medals={}}
+local toastFacts={summary=false,single=false}
 local facts={
     chip=function(frame,edge,inner) return edge.layer=="BACKGROUND" and edge.allPoints==frame and inner.layer=="BORDER" and inner.parent==frame end,
     viewSwitch=function(switch,base,ring) return has(base,"FlatFill") and has(ring,"FlatEdge") and base.parent==switch and ring.parent==switch end,
@@ -138,8 +138,7 @@ local facts={
     -- A band with a hit button, lit exactly while the pointer is on that button.
     bandHover=function(band,lit) return band.hit~=nil and band.hit:GetParent()==band and band.chevron~=nil and (function() if lit then bandLit=true end return lit==(band.fill.color[1]==cur.colors.hover[1] and band.fill.color[2]==cur.colors.hover[2]) end)() end,
     -- A row of an achievement is painted with its state (never earned and in progress at once), and laid out at its own width.
-    -- The medals of a summary are 2 or 3; the arrangement says which frame shape it is for.
-    toastMedals=function(f,n) toastFacts.medals[n]=true; return n>=2 and n<=3 and f.medals[n]~=nil end,
+    -- The arrangement says which frame shape it is for.
     toastArrange=function(f,summary) if summary then toastFacts.summary=true else toastFacts.single=true end return f.title~=nil end,
     rimLight=function(texture) return texture.layer=="BORDER" and texture.parent.glow~=nil end,
     toast=function(f) return f.medallion.layer=="ARTWORK" and f.interior.parent==f end,
@@ -240,7 +239,7 @@ for _,part in ipairs(parts) do
     check(not bad[part],"hook arguments: "..part.." "..tostring(bad[part]))
 end
 check(bandLit,"the pointer lights a folding band")
-check(toastFacts.summary and toastFacts.single and (toastFacts.medals[2] or toastFacts.medals[3]),"the toast hooks fire for one and several")
+check(toastFacts.summary and toastFacts.single,"the toast hooks fire for one and several")
 check(rowKinds.CheckButton and rowKinds.Frame,"settingRow fires for both toggleRow and choiceRow")
 -- One call per choice of the filter menu (5 Role, 11 Class, 1 + the Presence captions), not for headings or links, in each boot.
 eq(asked.filterChoice,3*(5+11+1+#cur.RosterModel.presenceChoices),"filterChoice fires once for each choice of the menu")
