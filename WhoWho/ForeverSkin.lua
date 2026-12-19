@@ -20,12 +20,14 @@ local palette={
     selection="5A4711",teal="B08850",online="5FE04A",listedOffline="BCAA90",deleteGlyph="E06A52",reward="FFD100",
 }
 
+-- The plate of a list row, its selected art (also the glow of a hover) and the margins of both.
+local rowPlate,rowGlow,rowMargins="Legacy-Challenge-Left-Sub-Tab","Legacy-Challenge-Left-Sub-Tab-selected",{14,10,14,10}
 -- Every atlas the painters use: the trial asks for all of them.
 local atlases={
     "UI-Frame-PortraitMetal-CornerTopLeft","RedButton-Exit","RedButton-exit-pressed","RedButton-Highlight",
     "128-RedButton-Left","_128-RedButton-Center","128-RedButton-Right","128-RedButton-Highlight",
     "common-button-tertiary-normal","common-button-tertiary-hover","common-button-tertiary-pressed","common-button-tertiary-disabled",
-    "common-button-square-gray-up","common-button-square-gray-down","Legacy-Challenge-Left-Sub-Tab","Legacy-Challenge-Left-Sub-Tab-selected",
+    "common-button-square-gray-up","common-button-square-gray-down",rowPlate,rowGlow,
     "common-button-list-collapseExpand","common-dropdown-bg","Legacy-Tree-Frame-divider-Vertical",
     "Options_Tab_Left","Options_Tab_Middle","Options_Tab_Right","Options_Tab_Active_Left","Options_Tab_Active_Middle","Options_Tab_Active_Right",
     "Legacy-Challenge-Cards-tiled-vertical-Disable","Legacy-Challenge-Cards-tiled-top-Disable","Legacy-Challenge-Cards-tiled-bottom-Disable",
@@ -145,19 +147,8 @@ function painters.label(label,role,color)
     elseif role=="column" and color==C.muted then label:SetTextColor(unpack(caption)) end
 end
 
--- Only the window's own pieces; the scrim and the notice use "Case" too and keep their look.
 function painters.material(texture,frame,name)
-    local S=P.Shell
-    if name=="Case" and S and frame==S.window then
-        texture.dressed=true
-        tileStone(texture); texture:ClearTextureSlice()
-        texture:ClearAllPoints()
-        texture:SetPoint("TOPLEFT",frame,"TOPLEFT",2,-21); texture:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-2,2)
-        local shade=ownTexture(frame,"BACKGROUND",1)
-        shade:SetColorTexture(0,0,0,.45)
-        shade:SetPoint("TOPLEFT",frame,"TOPLEFT",2,-21); shade:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",-2,2)
-    elseif name=="Rim" then hide(texture)
-    elseif name=="Rail" then plain(texture,"0E0A08",.8)
+    if name=="Rail" then plain(texture,"0E0A08",.8)
     elseif name=="Paper" then plain(texture,"1C140F",.92)
     elseif name=="Sheet" then
         -- Only the filter menu has one; the game's menu art: its frame lies 7 px past the sides and 4 past the top, 7 below (measured).
@@ -402,6 +393,12 @@ function painters.nav(button)
     button.label:SetTextColor(unpack(button.selected and C.text or heading))
 end
 
+-- The size only changes when it is not already that size: the client rebuilds the font on every call.
+local function fontSize(label,size)
+    local _,now=label:GetFont()
+    if now~=size then P.FontSize(label,size) end
+end
+
 -- Buttons. Each call looks at the fields again: the first one comes before the icon, the skin and the rounding exist.
 local originals={"skin","pressEdge","flatFill","fill","background"}
 local function art(b,key,layer,sub)
@@ -494,8 +491,7 @@ local function tab(b,hovered)
     left:ClearAllPoints(); left:SetPoint("BOTTOMLEFT",b,"BOTTOMLEFT")
     right:ClearAllPoints(); right:SetPoint("BOTTOMRIGHT",b,"BOTTOMRIGHT")
     middle:ClearAllPoints(); middle:SetPoint("TOPLEFT",left,"TOPRIGHT"); middle:SetPoint("TOPRIGHT",right,"TOPLEFT")
-    local _,size=b.label:GetFont()
-    if size~=12 then P.FontSize(b.label,12) end
+    fontSize(b.label,12)
     -- P.TextTab anchors the label at the centre after the first paint.
     b.label:ClearAllPoints(); b.label:SetPoint("BOTTOM",b,"BOTTOM",0,selected and 6 or 5)
     b.label:SetTextColor(unpack((selected or hovered) and C.text or heading))
@@ -532,7 +528,7 @@ function painters.button(b)
     elseif b.viewSwitch then
         if b.chosen then
             -- The art has an empty edge of 3: the plate reaches 3 past the button and covers the divider beside it.
-            local chosen=plate(b,"plate","Legacy-Challenge-Left-Sub-Tab-selected",{14,10,14,10})
+            local chosen=plate(b,"plate",rowGlow,rowMargins)
             chosen:ClearAllPoints(); chosen:SetPoint("TOPLEFT",b,"TOPLEFT",-3,3); chosen:SetPoint("BOTTOMRIGHT",b,"BOTTOMRIGHT",3,-3)
         end
         return
@@ -548,9 +544,9 @@ function painters.button(b)
         return
     else
         local chosen=enabled and b.selected
-        plate(b,"plate",chosen and "Legacy-Challenge-Left-Sub-Tab-selected" or "Legacy-Challenge-Left-Sub-Tab",{14,10,14,10},b.background)
+        plate(b,"plate",chosen and rowGlow or rowPlate,rowMargins,b.background)
         if hovered and not chosen then
-            local glow=plate(b,"over","Legacy-Challenge-Left-Sub-Tab-selected",{14,10,14,10},b.background)
+            local glow=plate(b,"over",rowGlow,rowMargins,b.background)
             glow:SetBlendMode("ADD"); glow:SetAlpha(.35)
         end
         return
@@ -582,6 +578,15 @@ function painters.viewSwitchPaint(switch,view)
 end
 
 function painters.window(w,parts)
+    local case=parts.case
+    case.dressed=true
+    tileStone(case); case:ClearTextureSlice()
+    case:ClearAllPoints()
+    case:SetPoint("TOPLEFT",w,"TOPLEFT",2,-21); case:SetPoint("BOTTOMRIGHT",w,"BOTTOMRIGHT",-2,2)
+    local shade=ownTexture(w,"BACKGROUND",1)
+    shade:SetColorTexture(0,0,0,.45)
+    shade:SetPoint("TOPLEFT",w,"TOPLEFT",2,-21); shade:SetPoint("BOTTOMRIGHT",w,"BOTTOMRIGHT",-2,2)
+    hide(parts.rim)
     local front=ownFrame(w,6)
     front:EnableMouse(false)
     NineSliceUtil.ApplyLayoutByName(front,frameLayout)
@@ -604,5 +609,6 @@ function painters.window(w,parts)
     plain(parts.footerRule,"5E4D37",1)
 end
 
--- What ForeverSkinControls needs from this file.
-Skin.kit={rock=rock,brownStone=brownStone,painters=painters,sizes=sizes,ownTexture=ownTexture,hide=hide,plain=plain,setAtlas=setAtlas,hideArt=hideArt}
+-- What ForeverSkinControls and ForeverSkinBanners need from this file.
+Skin.kit={rock=rock,brownStone=brownStone,painters=painters,sizes=sizes,own=own,ownTexture=ownTexture,hide=hide,plain=plain,setAtlas=setAtlas,hideArt=hideArt,
+    heading=heading,caption=caption,fontSize=fontSize,rowPlate=rowPlate,rowGlow=rowGlow,rowMargins=rowMargins}

@@ -106,7 +106,7 @@ local shape={
     bannerOpacity={with(isFrame,"interior","labels"),isNum},
     toast={with(isFrame,"interior","rim","medallion","title","rule","labels")}, toastArrange={with(isFrame,"title","rule","hint","labels"),isBool},
     rimLight={isTex},
-    window={isFrame,with(function(x) return type(x)=="table" end,"case","rim","badge","brand","headerRule","footerBand","footerRule","closeButton")},
+    window={isFrame,with(function(x) return type(x)=="table" end,"case","rim","badge","brand","headerRule","footerRule","closeButton")},
 }
 -- Facts that tell the arguments apart, not only their kind: layer, sublevel, texture name, size, parent, real state.
 local function has(tex,name) return type(tex.texture)=="string" and tex.texture:find(name,1,true)~=nil end
@@ -158,7 +158,7 @@ local facts={
     field=function(box,focused) return focused==box:HasFocus() end,
     window=function(_,w)
         return has(w.case,"LedgerCase") and has(w.rim,"LedgerRim") and has(w.badge,"MascotBadge")
-            and w.footerBand.layer=="BORDER" and w.footerRule.layer=="ARTWORK" and w.footerRule.height==1
+            and w.footerRule.layer=="ARTWORK" and w.footerRule.height==1
             and w.headerRule.width==1 and w.closeButton.iconOnly==true
     end,
 }
@@ -336,7 +336,7 @@ do
     local function take(tex) tex.dressed=true; tex.color,tex.vertexColor=mark,mark; dressed[#dressed+1]=tex end
     local p,_,_,S=boot(1284,{material=take,paint=take,button=function() end,field=function() end,choicePaint=function() end,scrollThumb=function() end}); tour(S)
     local skipped=0
-    p.SetInterfaceColor("beige")
+    p.ApplyInterfaceColor("beige")
     check(#dressed>0,"end to end: the skin was handed textures")
     for i,tex in ipairs(dressed) do
         -- Left out: the interface colour swatches (SettingsControls interfaceSwatch) and the dim scrim (Shell) set their colours directly.

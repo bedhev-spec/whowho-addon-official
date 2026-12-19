@@ -4,18 +4,15 @@
 -- The frame (edge file) is our own art in Media; the ground is the window's rock.
 local P=WhowhoPreview
 local C=P.colors
-local I=P.ThemeInternal
 local Skin=P.ForeverSkin
 local K=Skin.kit
-local painters,ownTexture,hide,plain=K.painters,K.ownTexture,K.hide,K.plain
+local painters,own,ownTexture,hide,plain,fontSize=K.painters,K.own,K.ownTexture,K.hide,K.plain,K.fontSize
 
-local gold,caption=I.rgb("FFD100"),I.rgb("E8CFA5")
+local gold,caption=K.heading,K.caption
 local ground=K.rock
 -- A backdrop edge file, no ground. The ground starts at 4 px, under the frame (1 to 4.6 px): its square corner stays hidden behind the cut corner.
 local edge={edgeFile=P.media.."ForeverToastEdge.tga",tileEdge=true,edgeSize=26}
 local inset=4
-
-local function own(object) object.skinOwn=true; return object end
 
 local function shadow(labels) for _,label in ipairs(labels) do label:SetShadowColor(0,0,0,1) end end
 
@@ -56,12 +53,6 @@ local function placeBody(texture,host,cut)
     texture:SetPoint("TOPLEFT",host,"TOPLEFT",inset,-(cut or inset)); texture:SetPoint("BOTTOMRIGHT",host,"BOTTOMRIGHT",-inset,inset)
     line:ClearAllPoints(); line:SetShown(cut~=nil)
     if cut then line:SetPoint("TOPLEFT",host,"TOPLEFT",inset,-cut); line:SetPoint("BOTTOMRIGHT",host,"TOPRIGHT",-inset,-cut-1) end
-end
-
--- The size only changes when it is not already that size: the client rebuilds the font on every call.
-local function fontSize(label,size)
-    local _,now=label:GetFont()
-    if now~=size then P.FontSize(label,size) end
 end
 
 -- ---- Blacklist alert and its samples ----

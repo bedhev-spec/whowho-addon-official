@@ -2,7 +2,6 @@
 -- The painters join ForeverSkin's; every piece we draw carries skinOwn and our own textures stay hidden, not removed.
 local P=WhowhoPreview
 local C=P.colors
-local I=P.ThemeInternal
 local K=P.ForeverSkin.kit
 local painters,sizes,ownTexture,hide,plain,setAtlas=K.painters,K.sizes,K.ownTexture,K.hide,K.plain,K.setAtlas
 
@@ -14,14 +13,14 @@ local knob="Minimal_SliderBar_Button"
 -- The art is centred on the 17 or 18 px box; the mark has the same rectangle.
 local checkArt={box="checkbox-minimal",mark="checkmark-minimal",off="checkmark-minimal-disabled",width=21,height=20}
 local radioArt={box="common-radiobutton-circle",mark="common-radiobutton-dot",width=20,height=20}
-local rowPlate,rowGlow,rowMargins="Legacy-Challenge-Left-Sub-Tab","Legacy-Challenge-Left-Sub-Tab-selected",{14,10,14,10}
+local rowPlate,rowGlow,rowMargins=K.rowPlate,K.rowGlow,K.rowMargins
 local cardArt,cardMargins="Legacy-Challenge-Cards-Disable",{12,12,12,12}
 -- The trial asks for every one of them.
 for _,list in ipairs({fieldArt,grooveArt,trackArt,thumbArt,{knob,checkArt.box,checkArt.mark,checkArt.off,radioArt.box,radioArt.mark}}) do
     for _,name in ipairs(list) do P.ForeverSkin.atlases[#P.ForeverSkin.atlases+1]=name end
 end
 
-local gold=I.rgb("FFD100")
+local gold=K.heading
 
 -- Three pieces along one axis: the ends at their art's size, the middle between them.
 local function strip(frame,names,layer,sub,vertical)

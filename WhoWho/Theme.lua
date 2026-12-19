@@ -134,8 +134,7 @@ function P.ApplyInterfaceColor(id)
 end
 -- While a skin is on its own palette stays; the choice is only kept, for the WhoWho theme.
 function P.SetInterfaceColor(value)
-    local skin=P.ForeverSkin
-    if skin and skin.active() then P.db.interfaceColor=validColor(value); return end
+    if P.skin then P.db.interfaceColor=validColor(value); return end
     P.db.interfaceColor=P.ApplyInterfaceColor(value)
 end
 local function bindColor(widget,method,color)

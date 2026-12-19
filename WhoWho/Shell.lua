@@ -590,7 +590,7 @@ function S.Create()
     S.footerRule:SetPoint("TOPLEFT",S.footerBand,"TOPLEFT"); S.footerRule:SetPoint("TOPRIGHT",S.footerBand,"TOPRIGHT")
     local headerRule=w:CreateTexture(nil,"BORDER"); headerRule:SetPoint("TOPRIGHT",-57,-21); headerRule:SetSize(1,30); headerRule:SetColorTexture(unpack(C.line))
     S.closeButton=P.Button(w,"",36,36,function() w:Hide() end,"action"); S.closeButton:SetPoint("TOPRIGHT",-12,-18); P.ButtonIcon(S.closeButton,"close",25)
-    P.Dress("window",w,{case=caseArt,rim=rimArt,badge=badge,brand=brand,headerRule=headerRule,footerBand=S.footerBand,footerRule=S.footerRule,closeButton=S.closeButton})
+    P.Dress("window",w,{case=caseArt,rim=rimArt,badge=badge,brand=brand,headerRule=headerRule,footerRule=S.footerRule,closeButton=S.closeButton})
     local nav=CreateFrame("Frame",nil,w); S.navFrame=nav
     P.Material(nav,"Rail")
     local railTint=nav:CreateTexture(nil,"BACKGROUND",nil,1)
