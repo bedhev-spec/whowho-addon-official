@@ -253,7 +253,7 @@ function P.CreateSettings(window,S)
         function showNote(refused)
             local differs=usable and saved()~=running
             ui.themeNote:SetText(L(not usable and "Not available in this game version."
-                or refused and "Not during combat. Try again after combat." or "Reload to apply the theme."))
+                or refused and "Try again after combat." or "Reload to apply the theme."))
             ui.themeNote:SetShown(differs or not usable)
             ui.themeReload:SetShown(differs)
         end

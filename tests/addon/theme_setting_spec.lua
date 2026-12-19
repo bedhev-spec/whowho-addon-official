@@ -69,7 +69,7 @@ do
 end
 
 -- A click in combat is answered on the line; a pick and a reopened page bring the usual line back.
-local lines={enUS={"Reload to apply the theme.","Not during combat. Try again after combat."},
+local lines={enUS={"Reload to apply the theme.","Try again after combat."},
     frFR={"Rechargez l’interface pour appliquer le thème.","Impossible en combat. Réessayez après le combat."}}
 local themes={whowho="forever",forever="whowho"}
 for running,other in pairs(themes) do
@@ -175,8 +175,14 @@ local function layout(width,language,saved,mode,click,narrow,refused)
     local p,e,S,state=open(width,saved,mode,language)
     if click then S.themeSwitch.buttons[click]:Click() end
     if refused then
+        local before=rect(S.themeReload)
         state.combat=true; S.themeReload:Click()
         eq(S.themeNote.text,lines[language][2],width.." "..language..": the layout under test shows the combat line")
+        -- The other text moves the button; a second click at the same spot must still meet it.
+        local after=rect(S.themeReload)
+        local x,y=before.x+before.w/2,before.y+before.h/2
+        check(x>after.x and x<after.x+after.w and y>after.y and y<after.y+after.h,
+            width.." "..language.." to "..click..": the mouse stays on the button after a refused click (from "..before.x..","..before.y.." to "..after.x..","..after.y..")")
     end
     -- A pane narrower than the line and the button together puts the button under the text.
     if narrow then S.settings:SetWidth(narrow); S.settings:Arrange(narrow) end
