@@ -203,6 +203,7 @@ function P.EditorDialog.Create(parent, options)
     controls.formNote,controls.noteView=noteField(controls.form,392,196)
     controls.formError=placeLabel(controls.form,"",24,-(453+D),"action",C.warning); controls.formError:SetWidth(392); controls.formError:SetWordWrap(true)
     local guildChoice,guildHelp,guildNoteHelp
+    local importChoice -- "Delete imported notes": takes the guild checkbox's place while that one is hidden
     -- Identifies the guild across sharing pauses, which replace the write token.
     local function guildReadScope()
         if not P.GuildBlacklist then return end
@@ -222,9 +223,10 @@ function P.EditorDialog.Create(parent, options)
     local function arrangeGuildChoice()
         if not guildChoice then return end
         local note=draft.noteAccepted or ""
-        local visible=guildChoice:IsShown()
+        local shown=guildChoice:IsShown()
+        local visible=shown or importChoice:IsShown()
         local unavailable=draft.shareGuild and note:find("%S")~=nil and not noteShareable(note)
-        local helpHeight=visible and math.ceil(guildHelp:GetStringHeight()) or 0
+        local helpHeight=shown and math.ceil(guildHelp:GetStringHeight()) or 0
         guildNoteHelp:ClearAllPoints()
         guildNoteHelp:SetPoint("TOPLEFT",47,-(483+D+helpHeight))
         guildNoteHelp:SetShown(unavailable==true)
@@ -256,6 +258,7 @@ function P.EditorDialog.Create(parent, options)
         guildHelp:SetShown(visible)
         guildChoice:SetChecked(selected)
         updateReason(guildChoice,selected)
+        importChoice:SetShown(draft.hasImported==true and not guildChoice:IsShown())
         arrangeGuildChoice()
     end
     do
@@ -271,6 +274,14 @@ function P.EditorDialog.Create(parent, options)
             return choice
         end
         guildChoice=checkbox("Also add to Guild Blacklist",24,-(453+D),392)
+        importChoice=checkbox("Delete imported notes",24,-(453+D),392)
+        importChoice:Hide(); controls.importChoice=importChoice
+        importChoice:SetScript("OnClick",function(self)
+            if not self:IsVisible() then return end
+            formRevision=formRevision+1
+            draft.dropImported=not draft.dropImported
+            P.SetChoice(self,draft.dropImported)
+        end)
         controls.guildShare=guildChoice
         guildHelp=placeLabel(controls.form,"",47,-(480+D),"small",C.muted)
         guildNoteHelp=placeLabel(controls.form,"This note can only be saved privately.",47,-(498+D),"small",C.muted)
@@ -323,6 +334,7 @@ function P.EditorDialog.Create(parent, options)
         draft.addEvidence=nil
         draft.canShareGuild=nil
         draft.directGuildScope,draft.alsoPersonal=nil,nil
+        draft.hasImported,draft.dropImported=nil,nil
         P.HideTooltip(guildChoice)
         setGuildShare(nil)
         controls.formName:ClearFocus(); controls.formNote:ClearFocus(); clearDuplicate(); options.onHide()
@@ -394,6 +406,7 @@ function P.EditorDialog.Create(parent, options)
         local section,role,moving,formRegion=draft.formSection,draft.formRoleValue,draft.moving,draft.region
         local guildScope=draft.shareGuild and draft.guildScope or nil
         local directScope,alsoPersonal=draft.directGuildScope,draft.alsoPersonal
+        local dropImported=draft.hasImported and draft.dropImported or nil
         local function ownsSave()
             if not controls.form:IsShown() or formRevision~=inputRevision or draft.addEvidence~=evidence
                 or draft.region~=formRegion or P.manual.region~=formRegion or draft.formSection~=section
@@ -435,7 +448,7 @@ function P.EditorDialog.Create(parent, options)
                 for i,id in ipairs(reasons) do approval.reasonIds[i]=id end
                 if noteShareable(note) then approval.note=note end
             end
-            local saved, issue, statusCheck=options.save(original,section,name,note,role,reasons,moving,saveEvidence,ownsSave)
+            local saved, issue, statusCheck=options.save(original,section,name,note,role,reasons,moving,saveEvidence,ownsSave,dropImported)
             -- A saved entry is looked up while it is still current, even if the form was closed or changed meanwhile.
             -- A form changed or closed during the save shares nothing (approval is dropped), by design.
             if saved and not ownsSave() then options.startLookup(saved,statusCheck,not controls.form:IsShown()); return end
@@ -475,6 +488,8 @@ function P.EditorDialog.Create(parent, options)
         draft.addEvidence=evidence
         local blacklist=section=="blacklist"
         draft.directGuildScope,draft.alsoPersonal=directGuildScope,false
+        draft.hasImported=record~=nil and type(record.importedNotes)=="table" and #record.importedNotes>0
+        draft.dropImported=false; P.SetChoice(importChoice,false)
         draft.canShareGuild=blacklist and not directGuildScope and (not record or moving)
         roleGroup:SetShown(not blacklist)
         updateRoles()

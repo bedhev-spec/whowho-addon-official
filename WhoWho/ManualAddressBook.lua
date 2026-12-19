@@ -537,7 +537,8 @@ local function addNameError(name)
     if type(comparison) ~= "number" or comparison ~= comparison then return unavailable end
     if comparison == 0 then return "You can't add your current character." end
 end
-function A.save(old, section, name, note, role, reasons, moving, evidence, ownsSave)
+-- dropImported removes the imported notes in the same save.
+function A.save(old, section, name, note, role, reasons, moving, evidence, ownsSave, dropImported)
     local store, region = A.store, A.region
     if not A.text(name) or not A.text(note) then return nil, "Text unavailable; no changes saved." end
     local draft = old and old.identityState == "unresolved"
@@ -558,7 +559,7 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     local picked = quickAdd and A.sameName(evidence.name, name) and evidence.region == region
     if moving then
         record, issue = candidate.move(old.id, "blacklist", at, reasons)
-        if record then record, issue = candidate.edit(old.id, { note=note, reasonIds=reasons }, at) end
+        if record then record, issue = candidate.edit(old.id, { note=note, reasonIds=reasons, importedNotes=dropImported and false }, at) end
     elseif draft then
         if partial then
             record, issue = candidate.edit(old.id, {fullName=name,note=note,role=role or false}, at)
@@ -567,7 +568,7 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
             if record then record, issue = candidate.edit(old.id, {note=note,role=role or false}, at) end
         end
     elseif old then
-        local changes = { note=note }
+        local changes = { note=note, importedNotes=dropImported and false }
         if section == "blacklist" then changes.reasonIds=reasons else changes.role=role or false end
         record, issue = candidate.edit(old.id, changes, at)
     else

@@ -66,6 +66,24 @@ function S.PaintPrompt()
     local guild,blacklist=guildPage(),blacklistPage()
     S.detail.prompt:SetText(L(S.listEmpty and "No entries yet" or guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details"))
 end
+-- Imported notes, each under a muted "From import" caption (a colour escape rebuilt on a theme change); escaped, so they draw as text.
+local function importedText(record)
+    local list=record and record.importedNotes
+    if type(list)~="table" or #list==0 then return end
+    local m=C.muted
+    local caption=string.format("|cff%02x%02x%02x%s|r\n",math.floor(m[1]*255+.5),math.floor(m[2]*255+.5),math.floor(m[3]*255+.5),L("From import"))
+    local parts={}
+    for i,text in ipairs(list) do parts[i]=caption..displayText(text) end
+    return table.concat(parts,"\n\n")
+end
+-- The note box text: own note, then the imported ones. Imported only: no "No note" line above them. Also tells if the own note is real.
+local function boxText(record,guild)
+    local real=record.note and record.note~=""
+    local extra=not guild and importedText(record) or nil
+    if extra then return real and record.note.."\n\n"..extra or extra,real,true end
+    local text=real and record.note or L(guild and "No shared note." or "No note")
+    return guild and displayText(text) or text,real,false
+end
 local function renderRecord(record, resetScroll)
     local d=S.detail
     if resetScroll then
@@ -137,9 +155,8 @@ local function renderRecord(record, resetScroll)
         d.metaLine=not blacklist and L("%s  ·  Level %s",rows.ClassName(class),tostring(record.level or "?")) or nil
         d.meta:SetText(blacklist and meta or d.metaLine.."  ·")
         d.role:SetText(blacklist and "" or L(roleNames[record.role] or "No role"))
-        local real=record.note and record.note~=""
-        local note=real and record.note or L(guild and "No shared note." or "No note")
-        d.note:SetText(guild and displayText(note) or note)
+        local text,real,imported=boxText(record,guild)
+        d.note:SetText(text); d.noteImported=imported
         P.SetPaletteText(d.note,guild and not real and C.muted or C.body) -- the placeholder must not read as a note
         if blacklist then
             local reasons=P.manual.reasonText(record.reasonIds)
@@ -297,7 +314,7 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
     local noteY,height,boxTop,boxHeight
     do
         -- Caption (and the Friends count) above a box that runs to the footer. A Guild note always fills the box: it holds the "No shared note." line.
-        local has=guild or (S.selected.note and S.selected.note~="")
+        local has=guild or (S.selected.note and S.selected.note~="") or d.noteImported
         at(d.noteLabel,25,y)
         if has and friends then
             d.noteCount:ClearAllPoints(); d.noteCount:SetPoint("TOPRIGHT",S.details,"TOPLEFT",25+width,-y); d.noteCount:Show()
@@ -369,6 +386,11 @@ function R.Create(w,ctx)
     d.reasonView,d.reasons=readable(details,"body",C.body)
     d.noteView,d.note=readable(details,"body",C.body)
     P.SettingsControls.scrollBar(details,d.noteView)
+    -- The caption colour is an escape inside the text, so a theme change rebuilds it.
+    P.BindPalette(d.noteView,function()
+        local record=S.selected
+        if record and d.noteImported then d.note:SetText((boxText(record,guildPage()))) end
+    end)
     d.heading=placeLabel(details,"Status",25,-177,"small",C.muted)
     do
         d.statusHover=CreateFrame("Frame",nil,details); d.statusHover:EnableMouse(true)
