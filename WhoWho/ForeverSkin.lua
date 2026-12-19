@@ -415,8 +415,9 @@ end
 local function hideArt(b)
     for _,texture in pairs(b.skinArt or {}) do texture:Hide() end
 end
+-- A bordered icon button keeps the cream icon its caller sets; the others take the gold.
 local function ink(b,enabled)
-    local color=enabled and heading or C.disabled
+    local color=enabled and (b.edges and C.body or heading) or C.disabled
     b.label:SetTextColor(unpack(color))
     if b.icon then b.icon:SetVertexColor(unpack(color)) end
 end
@@ -557,6 +558,12 @@ function painters.button(b)
         return
     end
     ink(b,enabled)
+end
+
+-- A reason chip: lighter parchment edge and fill to stand out on the detail card, white text.
+function painters.chip(frame,edge,inner)
+    plain(edge,"A98C63",1); plain(inner,"7D664A",1)
+    P.SetPaletteText(frame.text,C.text)
 end
 
 function painters.viewSwitch(switch,base,ring)
