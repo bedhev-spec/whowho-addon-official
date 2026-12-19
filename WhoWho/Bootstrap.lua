@@ -269,7 +269,8 @@ function P.Init()
             now=function() return read(GetServerTime) end}
         local facts={{kind="load",region=region}}
         local color=P.db.interfaceColor
-        if color~=P.defaultInterfaceColor then facts[#facts+1]={kind="palette",region=region} end
+        -- The WoW Forever theme counts as other colors, but only while it runs.
+        if color~=P.defaultInterfaceColor or P.skin then facts[#facts+1]={kind="palette",region=region} end
         if A.store then facts[#facts+1]={kind="roster",region=region,store=A.store} end
         local ledger=A.encounterLedger
         if ledger and ledger.available() then

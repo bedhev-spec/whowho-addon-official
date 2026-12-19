@@ -66,7 +66,9 @@ end
 
 -- 1. No skin equals an empty skin.
 for _,vw in ipairs({1284,1054,724}) do
-    local _,sa,_,Sa=boot(vw,nil); tour(Sa)
+    local pa,sa,_,Sa=boot(vw,nil)
+    pa.Achievements.report({kind="palette",region=3}) -- a skin earns True Colors at load: both pages show it
+    tour(Sa)
     local _,sb,_,Sb=boot(vw,{}); tour(Sb)
     local a,b=dump(sa),dump(sb)
     check(#a==#b and #a>200,vw.." same node count ("..#a..","..#b..")")

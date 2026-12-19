@@ -296,7 +296,8 @@ local function login(plain)
     end}
     e.C_Sound={PlaySoundWithOptions=function() end}
     if not plain then K.install(e) end
-    e.WhowhoAchievementDB={version=1,veteran=true,regions={[3]={earned={["whowho.new-chapter"]={at=1,announced=true},["whowho.thanks"]={at=1,announced=true}},keys={}}}}
+    -- True Colors is already seen: the theme earns it, and its banner would come first.
+    e.WhowhoAchievementDB={version=1,veteran=true,regions={[3]={earned={["whowho.new-chapter"]={at=1,announced=true},["whowho.thanks"]={at=1,announced=true},["whowho.true-colors"]={at=1,announced=true}},keys={}}}}
     s:event("ADDON_LOADED","WhoWho")
     function r.advance(dt)
         local target=r.now+dt

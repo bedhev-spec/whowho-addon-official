@@ -144,7 +144,7 @@ end
 do
     local _,_,e=K.boot(1284,{theme="forever"})
     local earned=e.WhowhoAchievementDB and e.WhowhoAchievementDB.regions[3].earned or {}
-    check(next(earned)~=nil and not earned["whowho.true-colors"],"the theme alone does not award True Colors")
+    check(earned["whowho.true-colors"],"the running theme alone awards True Colors")
     local _,_,e2=K.boot(1284,{theme="forever",interfaceColor="cyanSlate"})
     check(e2.WhowhoAchievementDB.regions[3].earned["whowho.true-colors"],"a saved colour still does")
 end
@@ -204,7 +204,9 @@ local used={}
 for _,width in ipairs({1284,1054,724}) do
     for _,language in ipairs({"enUS","frFR"}) do
         local tag=width.." "..language
-        local pa,sa,_,Sa=K.boot(width,nil,nil,language); K.tour(Sa)
+        local pa,sa,_,Sa=K.boot(width,nil,nil,language)
+        pa.Achievements.report({kind="palette",region=3}) -- the theme earns True Colors at load: both pages show it
+        K.tour(Sa)
         local pb,sb,_,Sb=K.boot(width,{theme="forever"},nil,language); K.tour(Sb)
         check(not pa.ForeverSkin.active() and pb.ForeverSkin.active(),tag..": one run per theme")
         local function window(node) return node.parent and node.parent.name=="WhowhoPreviewWindow" end
