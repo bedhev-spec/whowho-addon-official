@@ -65,6 +65,7 @@ do
     local data=raw(text)
     check(data.v==1 and data.region==3 and #data.list==2,"text holds version, region and list")
     check(data.list[1].n=="Étéa Deux" and data.list[1].t=="line one\nline two","exported fields n and t")
+    check(list(data.list[1].r)=="griefing,spam","r is written in catalog order")
     local none=BT.decode(BT.encode(store,3,false),3)
     check(none.rows[1].note==nil and raw((BT.encode(store,3,false))).list[1].t==nil,"notes left out when not ticked")
     local other=BT.decode(BT.encode(store,4,true),4)
@@ -120,7 +121,9 @@ do
     refused(make({v=0,region=3,list={}}),"damaged","v below 1")
     refused(make({v=0.5,region=3,list={}}),"damaged","fractional v below 1")
     refused(make({v=1.5,region=3,list={}}),"newer","fractional v above 1")
-    refused(make({v=0/0,region=3,list={}}),"damaged","v is not a number")
+    back=swap("DeserializeCBOR",function() return {v=0/0,region=3,list={}} end)
+    refused(good,"damaged","v is NaN (reaches the check)")
+    back()
     refused(make({v="1",region=3,list={}}),"damaged","v as text")
     refused(make({region=3,list={}}),"damaged","no v")
     refused(make({v=1,region="3",list={}}),"region","region as text")
@@ -138,6 +141,22 @@ do
     check(#decoded({v=1,region=3,list=rows}).rows==5000,"5000 players pass")
     rows[5001]={n="Extra",r={"spam"}}
     refused(make({v=1,region=3,list=rows}),"damaged","5001 players")
+    -- Exactly 500000 characters are read, whatever the body (the decoder calls are swapped).
+    do
+        local sample=BT.encode(store,3,true)
+        local packed=U.CompressString(U.SerializeCBOR({v=1,region=3,list={{n="A B",r={"spam"}}}}))
+        local b=swap("DecodeBase64",function() return packed end)
+        check(BT.decode("WhoWho1:"..string.rep("A",500000-8),3)~=nil,"exactly 500000 characters are read")
+        refused("WhoWho1:"..string.rep("A",500000-7),"damaged","500001 characters")
+        b()
+        check(sample~=nil,"sample text")
+    end
+    -- Invisible and no-break characters added by a chat app are dropped; the text itself is ASCII.
+    do
+        local nb=good:sub(1,12).."\194\160"..good:sub(13,30).."\226\128\139\239\187\191\226\128\168"..good:sub(31)
+        check(BT.decode(nb,3)~=nil,"no-break space, zero-width and line separator are removed")
+        check(BT.decode("\9"..good.."\11\12\127",3)~=nil,"tabs and other control characters are removed")
+    end
     -- Decoder results.
     local back=swap("DecompressString",function() return string.rep("x",8*1024*1024+1) end)
     refused(good,"damaged","over 8 MB after decompression")
@@ -166,11 +185,14 @@ do
         back=swap(name,function() error("boom") end); refused(good,"damaged",name.." throws"); back()
         back=swap(name,function() return 5 end); refused(good,"damaged",name.." returns a number"); back()
     end
-    back=swap("DeserializeCBOR",function() return setmetatable({v=1,region=3,list={}},{__index=function() error("trap") end}) end)
-    refused(good,"damaged","data with a metatable")
-    back()
-    back=swap("DeserializeCBOR",function() return {v=1,region=3,list=setmetatable({{n="A B",r={"spam"}}},{__index=function() error("trap") end})} end)
-    refused(good,"damaged","list with a metatable")
+    -- The real decoder was never checked for metatables: reads are raw, so metamethods are never called and the data still decodes.
+    local trapped=0
+    local function trap() trapped=trapped+1; error("metamethod called") end
+    local function wild(t) return setmetatable(t,{__index=trap,__newindex=trap,__len=trap,__pairs=trap,__call=trap,__eq=trap,__tostring=trap,__lt=trap,__le=trap,__concat=trap}) end
+    back=swap("DeserializeCBOR",function() return wild({v=1,region=3,list=wild({wild({n="A B",r=wild({"spam","fraud"}),t="hi"}),wild({})})}) end)
+    local meta=BT.decode(good,3)
+    check(meta and #meta.rows==1 and meta.bad==1 and meta.rows[1].name=="A B" and list(meta.rows[1].reasons)=="fraud,spam" and meta.rows[1].note=="hi" and trapped==0,
+        "data, list, row and reasons with metatables decode and no metamethod runs")
     back()
     -- A lying encoder keeps the module safe: Base64 and CBOR calls that return the wrong type for encode.
     for _,name in ipairs({"SerializeCBOR","CompressString","EncodeBase64"}) do
@@ -227,6 +249,101 @@ do
     check(saved~=nil,"a cleaned note is accepted by the address book")
 end
 
+-- Export order, limits and names a receiver would skip.
+do
+    local function entry(id,name,reasons) return {id=id,membership="blacklist",identityState="resolved",region=3,fullName=name,reasonIds=reasons or {"spam"}} end
+    local function names(text) local out={}; for i,r in ipairs(raw(text).list) do out[i]=r.n end; return list(out) end
+    local unordered={export=function() return {regions={[3]={[9]=entry(9,"Nine Nine"),[2]=entry(2,"Two Two"),[7]=entry(7,"Seven Seven"),
+        [4]=entry(4,"Four Four"),[1]=entry(1,"One One"),[8]=entry(8,"Eight Eight"),[3]=entry(3,"Three Three"),[6]=entry(6,"Six Six"),[5]=entry(5,"Five Five")}}} end}
+    check(names((BT.encode(unordered,3,true)))=="One One,Two Two,Three Three,Four Four,Five Five,Six Six,Seven Seven,Eight Eight,Nine Nine","players are written in id order")
+    local mixed={export=function() return {regions={[3]={[1]=entry(1,"Pipe|Name Two"),[2]=entry(2,string.rep("a",161).." b"),[3]=entry(3,'Quo"te Name'),
+        [4]=entry(4,"Solo"),[5]=entry(5,"Fine Name")}}} end}
+    local text,n=BT.encode(mixed,3,true)
+    check(n==1 and names(text)=="Fine Name","names the plan would skip are not exported")
+    -- Count limit: 5000 pass and decode, 5001 are refused.
+    local function many(count)
+        local records={}
+        for i=1,count do records[i]=entry(i,"P"..i.." Q") end
+        return {export=function() return {regions={[3]={}}} end,rows=records}
+    end
+    local function bookOf(count)
+        local records={}
+        for i=1,count do records[i]=entry(i,"Pl"..string.char(97+i%26).." Q"..i) end
+        return {export=function() return {regions={[3]=records}} end}
+    end
+    local atLimit,atCount=BT.encode(bookOf(5000),3,false)
+    check(atLimit and atCount==5000 and #BT.decode(atLimit,3).rows==5000,"5000 players export and decode")
+    local over,why=BT.encode(bookOf(5001),3,false)
+    check(over==nil and why=="too_big","5001 players: too_big")
+    -- Size limit: a finished text of 500000 characters passes, one more is refused.
+    local keep=U.EncodeBase64
+    U.EncodeBase64=function() return string.rep("A",500000-8) end
+    local fit=BT.encode(store,3,true)
+    check(fit and #fit==500000,"a text of exactly 500000 characters is written")
+    U.EncodeBase64=function() return string.rep("A",500000-7) end
+    local big,reason=BT.encode(store,3,true)
+    check(big==nil and reason=="too_big","a text of 500001 characters: too_big")
+    U.EncodeBase64=keep
+    -- Long notes: whatever encode returns, decode reads.
+    local fat={}
+    for i=1,2000 do fat[i]=entry(i,"Fat"..string.char(97+i%26).." N"..i); fat[i].note=string.rep(string.char(33+(i*7)%90),255)..i end
+    local fatText,fatWhy=BT.encode({export=function() return {regions={[3]=fat}} end},3,true)
+    check((fatText and BT.decode(fatText,3)~=nil) or fatWhy=="too_big","what encode returns, decode reads (or encode says too_big)")
+end
+
+-- Work per row is bounded.
+do
+    local sample=BT.encode(store,3,true)
+    -- Hostile data too big for a text is fed straight to the decoder.
+    local function one(row)
+        local back=swap("DeserializeCBOR",function() return {v=1,region=3,list={row}} end)
+        local out=BT.decode(sample,3)
+        back()
+        return out
+    end
+    local bytes,real=0,string.byte
+    string.byte=function(...) bytes=bytes+1; return real(...) end
+    local out=one({n="A B",r={"spam"},t="ok"..string.rep("\1",3000000)})
+    local used=bytes
+    bytes=0
+    string.byte=real
+    check(out and out.rows[1].note=="ok","3 MB of control characters after 'ok': the note is 'ok'")
+    check(used<30000,"the note scan reads a bounded number of bytes: "..used)
+    check(one({n="A B",r={"spam"},t="ok"..string.rep("\1",4093).."é"}).rows[1].note=="ok","a character cut by the 4096-byte limit ends the note before it")
+    check(one({n="A B",r={"spam"},t="ok"..string.rep("\1",4092).."é"}).rows[1].note=="oké","a whole character at the limit is kept")
+    check(one({n="A B",r={"spam"},t="ok"..string.rep("\1",4094).."\255"}).rows[1].note=="ok","bytes past 4096 are not read")
+    check(one({n="A B",r={"spam"},t="ok"..string.rep("\1",4095).."\226\130"}).rows[1].note=="ok","a character cut by the limit with a bad tail: still 'ok'")
+    -- Reasons: only the first 64 entries are looked at.
+    local calls,realNext=0,e.next or next
+    local function crafted(r)
+        local back=swap("DeserializeCBOR",function() return {v=1,region=3,list={{n="A B",r=r}}} end)
+        calls=0
+        e.next=function(...) calls=calls+1; return realNext(...) end
+        local result=BT.decode(sample,3)
+        e.next=realNext
+        back()
+        return result.rows[1].reasons
+    end
+    local late,early={},{}
+    for i=1,100000 do late[i]=i; early[i]=i end
+    late[65]="spam"; early[64]="spam"
+    check(#crafted(late)==0 and calls<=64+4,"a reason after the 64th entry is not looked at, and next runs a bounded number of times: "..calls)
+    check(list(crafted(early))=="spam","a reason at the 64th entry is read")
+    check(list(crafted({"spam","spam","fraud",5,{}}))=="fraud,spam","small lists are read whole")
+end
+
+-- Note boundaries agree with the address book.
+do
+    local function noteOf(t) return decoded({v=1,region=3,list={{n="A B",r={"spam"},t=t}}}).rows[1].note end
+    check(noteOf("\224\159\128")==nil and noteOf("\224\160\128")=="\224\160\128","E0 needs a second byte of A0 or more")
+    check(noteOf("\237\159\191")=="\237\159\191" and noteOf("\237\160\128")==nil,"ED stops before the surrogates")
+    check(noteOf("\240\143\191\191")==nil and noteOf("\240\144\128\128")=="\240\144\128\128","F0 needs a second byte of 90 or more")
+    check(noteOf("\244\143\191\191")=="\244\143\191\191" and noteOf("\244\144\128\128")==nil,"F4 stops at 10FFFF")
+    check(noteOf("\193\128")==nil and noteOf("\194\128")==nil and noteOf("\194\160")=="\194\160","C1 never starts a character; C2 80 is a control, C2 A0 is not")
+    check(noteOf("\223\191")=="\223\191" and noteOf("\239\191\191")=="\239\191\191" and noteOf("\245\128\128\128")==nil and noteOf("\128")==nil,
+        "the first byte decides the size: DF and EF full, F5 and a bare continuation refused")
+end
+
 -- The plan.
 local ME="Current Character"
 local function rowsOf(...) return {rows={...},bad=0} end
@@ -259,6 +376,10 @@ do
     check(#twice.update==1 and list(twice.update[1].notes)=="theirs","the same import again adds the note again")
     check(select(2,BT.plan(rowsOf(),store,3,nil,true))=="self_unavailable" and select(2,BT.plan(rowsOf(),store,3,5,true))=="self_unavailable",
         "own name unreadable: no plan")
+    local skipTwo=BT.plan(rowsOf(row("Pipe|Name Two",{"spam"}),row('Quo"te Name',{"spam"}),row(string.rep("a",161).." b",{"spam"}),row("new player",{"spam"})),store,3,ME,false)
+    check(skipTwo.skipped==3 and #skipTwo.add==1,"two-part names with | or a quote, and one of 161 bytes, are skipped")
+    check(skipTwo.add[1].name=="New Player","a new player gets the capitals of a typed name")
+    check(#BT.plan(rowsOf(row("old one",{"spam"},nil)),store,3,ME,false).add==0,"the capitals do not change matching")
     local nothing=BT.plan(rowsOf(),store,3,ME,true)
     check(#nothing.add==0 and #nothing.update==0 and nothing.unchanged==0 and nothing.skipped==0,"empty list: empty plan")
     check(BT.plan({rows={},bad=3},store,3,ME,true).skipped==3,"unusable rows count as skipped")
