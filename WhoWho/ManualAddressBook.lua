@@ -657,17 +657,28 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     end
     return saved, nil, statusCheck
 end
--- Merges decoded import rows into the Personal Blacklist with one save, one bookChanged and one userDataChanged.
--- Returns the plan's counts and the Friend names met, or nil and a message with nothing saved.
-function A.importBlacklist(list, withNotes)
-    local store, region = A.store, A.region
+-- The plan on a fresh copy of the book, with its counts; nothing is saved.
+local function planImport(list, withNotes)
     local candidate, at = prepare()
     if not candidate then return nil, at end
     local ownName = A.currentCharacterName()
     if not ownName then return nil, NAME_UNAVAILABLE end
-    local plan = P.BlacklistTransfer.plan(list, candidate, region, ownName, withNotes)
+    local plan = P.BlacklistTransfer.plan(list, candidate, A.region, ownName, withNotes)
     if not plan then return nil, NAME_UNAVAILABLE end
-    local result = {added=#plan.add, updated=#plan.update, unchanged=plan.unchanged, skipped=plan.skipped, friends=plan.friends}
+    return candidate, at, plan, {added=#plan.add, updated=#plan.update, unchanged=plan.unchanged, skipped=plan.skipped, friends=plan.friends}
+end
+-- The counts an import would give now, or nil and a message; saves nothing.
+function A.importPreview(list, withNotes)
+    local candidate, at, _, result = planImport(list, withNotes)
+    if not candidate then return nil, at end
+    return result
+end
+-- Merges decoded import rows into the Personal Blacklist with one save, one bookChanged and one userDataChanged.
+-- Returns the plan's counts and the Friend names met, or nil and a message with nothing saved.
+function A.importBlacklist(list, withNotes)
+    local store, region = A.store, A.region
+    local candidate, at, plan, result = planImport(list, withNotes)
+    if not candidate then return nil, at end
     if #plan.add + #plan.update == 0 then return result end
     local fresh, ids = {}, {}
     for _, item in ipairs(plan.add) do

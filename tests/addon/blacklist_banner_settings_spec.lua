@@ -16,7 +16,7 @@ do
         and -y+button:GetHeight()<S.settings:GetHeight(),"Settings exposes the test button within compact layout bounds")
     local function verifyScaleRow(minTrackWidth)
         S.settingsTabs.general:Click()
-        checkTabs(p,S.settings,{"Alerts","Friends","Encounters","General","Change log"},4,2)
+        checkTabs(p,S.settings,{"Alerts","Friends","Encounters","General","Import/Export","Change log"},4,2)
         local _,sliderX,sliderY=S.scaleSlider:GetPoint()
         local _,percentX,percentY=S.scaleLabel:GetPoint()
         check(S.scaleSlider:IsVisible() and not button:IsVisible()
@@ -455,7 +455,7 @@ do
     local _,sliderX=S.bannerOpacitySlider:GetPoint()
     check(sliderX>=captionX+caption:GetUnboundedStringWidth()+8 and S.bannerOpacitySlider:GetWidth()>=48
         and S.bannerOpacityLabel:GetText()=="72%","compact French Alerts keeps a usable localized opacity row")
-    local settingsTabs={"Alertes","Amis","Rencontres","Général","Nouveautés"}
+    local settingsTabs={"Alertes","Amis","Rencontres","Général","Import/Export","Nouveautés"}
     checkTabs(p,S.settings,settingsTabs,1,2)
     S.settingsTabs.general:Click()
     checkTabs(p,S.settings,settingsTabs,4,2)

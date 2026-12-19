@@ -164,6 +164,15 @@ for _,french in ipairs({false,true}) do
     local after=A.store.find(3,"Jon North")
     check(after and after.membership=="blacklist" and after.importedNotes==nil and after.note=="friend note" and after.reasonIds[1]=="fraud",tag.."a ticked move deletes the notes and keeps the rest")
 
+    -- A refresh while the box shows and is ticked keeps the tick, and Save then deletes the notes.
+    local ticked=put(A,{fullName="Lou North",membership="friend",importedNotes={"bye"}})
+    S.nav.friend:Click(); show(S,A,ticked.id)
+    setReady(false); S.moveButton:Click()
+    form.importChoice:Click(); S.editor.RefreshGuildShare()
+    check(form.importChoice:IsShown() and form.importChoice.selected,tag.."a refresh keeps the tick while the box shows")
+    form.reasonOptions.spam:Click(); form.formSave:Click()
+    check(A.store.find(3,"Lou North").importedNotes==nil,tag.."Save after the refresh deletes the notes")
+
     -- Form height: the box adds one row.
     S.nav.blacklist:Click(); show(S,A,own.id)
     S.editButton:Click(); local plainHeight=form.form:GetHeight(); form.formCancel:Click()

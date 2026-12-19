@@ -12,6 +12,7 @@ end
 
 local generalRow={padding=6,lineGap=3,minHeight=52,singleLineHeight=44,center=true,
     scaleGap=42,titleGap=26,sectionGap=16,rowGap=5}
+local tabTrimLimit,tabRowHeight=12,40 -- the most padding a tab can give up (16 down to 4), and one strip line
 local compactGeneralRow={padding=3,lineGap=1,minHeight=44,center=true,compact=true,
     scaleGap=34,titleGap=26,sectionGap=10,rowGap=2}
 
@@ -19,7 +20,7 @@ function P.CreateSettings(window,S)
     local pane=CreateFrame("Frame",nil,window)
     P.Paint(pane,C.panel)
     local selected="alerts"
-    local tabs={{"alerts","Alerts"},{"friends","Friends"},{"encounters","Encounters"},{"general","General"},{"changelog","Change log"}}
+    local tabs={{"alerts","Alerts"},{"friends","Friends"},{"encounters","Encounters"},{"general","General"},{"transfer","Import/Export"},{"changelog","Change log"}}
     local pages={}
     S.settingsTabs={}
     local function label(text,role,color,parent) return K.label(text,role,color,parent or pane) end
@@ -359,6 +360,10 @@ function P.CreateSettings(window,S)
     end
 
     local alertsUi,friendsUi,encountersUi,generalUi,changelogUi=buildAlerts(),buildFriends(),buildEncounters(),buildGeneral(),buildChangelog()
+    local transferUi
+    transferUi=P.SettingsTransfer.Build(pages.transfer,S,function()
+        if transferUi and pane:GetWidth()>0 then pane:Arrange(pane:GetWidth()) end
+    end)
 
     -- Right-hand pane, as wide as the roster detail pane; none in compact.
     local side=sidePane(pane)
@@ -395,8 +400,8 @@ function P.CreateSettings(window,S)
     -- Shows the pane and the tab's section; the banner sample lives in the pane when there is one.
     local function syncSide()
         local on=S.DetailWidth()>0
-        -- The change log has no side pane: its box and the tab rule take the whole width.
-        local paneWidth=on and selected~="changelog" and S.DetailWidth() or 0
+        -- The change log and Import/Export have no side pane: they and the tab rule take the whole width.
+        local paneWidth=on and selected~="changelog" and selected~="transfer" and S.DetailWidth() or 0
         side:SetShown(paneWidth>0)
         tabRule:SetWidth(math.max(1,pane:GetWidth()-paneWidth-48))
         for key,section in pairs(side.sections) do section:SetShown(key==selected) end
@@ -566,26 +571,43 @@ function P.CreateSettings(window,S)
         local right=x+content
         syncSide()
         position(title,x,15)
-        -- Five tabs can be wider than the compact column: every tab gives up the same padding, down to the strip's fit.
+        -- The tabs can be wider than the compact column: every tab gives up the same padding, down to a floor.
+        -- Past it the strip takes two lines and the pages start tabRowHeight lower.
         local tabGap,strip=6,-6
         for _,tab in ipairs(tabs) do strip=strip+S.settingsTabs[tab[1]].fullWidth+tabGap end
-        local trim=math.max(0,math.ceil((strip-(column-2*x))/#tabs))
-        local tabX=x
-        for _,tab in ipairs(tabs) do
-            local button=S.settingsTabs[tab[1]]
-            button:SetWidth(button.fullWidth-trim)
-            position(button,tabX,71)
-            tabX=tabX+button:GetWidth()+tabGap
+        local room=column-2*x
+        local trim=math.max(0,math.ceil((strip-room)/#tabs))
+        local drop,tabX,tabY=0,x,71
+        if trim>tabTrimLimit then
+            trim=0
+            for _,tab in ipairs(tabs) do
+                local button=S.settingsTabs[tab[1]]
+                if tabX>x and tabX+button.fullWidth>x+room then tabX,tabY,drop=x,tabY+tabRowHeight,tabRowHeight end
+                button:SetWidth(button.fullWidth)
+                position(button,tabX,tabY)
+                tabX=tabX+button.fullWidth+tabGap
+            end
+        else
+            for _,tab in ipairs(tabs) do
+                local button=S.settingsTabs[tab[1]]
+                button:SetWidth(button.fullWidth-trim)
+                position(button,tabX,tabY)
+                tabX=tabX+button:GetWidth()+tabGap
+            end
         end
-        position(tabRule,x,110)
+        position(tabRule,x,110+drop)
 
-        local groupY,rowY=135,165
-        local viewHeight=math.max(1,self:GetHeight()-contentTop-6)
+        local groupY,rowY=135+drop,165+drop
+        local viewHeight=math.max(1,self:GetHeight()-contentTop-drop-6)
+        for _,ui in ipairs({alertsUi,generalUi,transferUi}) do
+            ui.view:ClearAllPoints(); ui.view:SetPoint("TOPLEFT",0,-(contentTop+drop))
+        end
         local inPane=paneWidth>0
-        arrangeAlerts(alertsUi,x,content,right,column,groupY,rowY,viewHeight,inPane)
+        arrangeAlerts(alertsUi,x,content,right,column,groupY-drop,rowY-drop,viewHeight,inPane)
         arrangeFriends(friendsUi,x,content,groupY,rowY)
         arrangeEncounters(encountersUi,x,content,groupY,rowY)
-        arrangeGeneral(generalUi,x,content,right,column,groupY,viewHeight,inPane)
+        arrangeGeneral(generalUi,x,content,right,column,groupY-drop,viewHeight,inPane)
+        P.SettingsTransfer.Arrange(transferUi,x,math.min(width-2*x,640),width,viewHeight)
         arrangeChangelog(changelogUi,x,math.max(1,width-2*x),groupY,math.max(1,self:GetHeight()-groupY-x))
         if not inPane then return end
         side:ClearAllPoints(); side:SetPoint("TOPRIGHT"); side:SetSize(paneWidth,self:GetHeight()); side:Arrange(paneWidth,self:GetHeight())

@@ -1,0 +1,313 @@
+-- Settings Import/Export tab: export, import with its confirmation, the dialog's closing paths, the six-tab strip. Simulated widgets, not client-verified.
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local count=0
+local function check(value,label) count=count+1; if not value then print("FAIL "..label); os.exit(1) end end
+
+local function boot(viewport,locale)
+    local p,s,e=H.fresh(root,nil,viewport,{region=3,time=100})
+    if locale then e.GetLocale=function() return locale end end
+    s:event("ADDON_LOADED","WhoWho")
+    p.Toggle()
+    local S=p.Shell
+    S.SetSection("settings")
+    S.settingsTabs.transfer:Click()
+    return p,s,e,S,p.manual,S.transfer
+end
+local function put(A,fields)
+    local record={membership="blacklist",identityState="resolved",region=3,reasonIds={"spam"}}
+    for k,v in pairs(fields) do record[k]=v end
+    return assert(A.store.add(record,100))
+end
+-- A text made by a sender: rows {name,reasons,note}.
+local function text(p,rows,region)
+    local records={}
+    for i,row in ipairs(rows) do
+        records["r"..string.format("%03d",i)]={membership="blacklist",identityState="resolved",fullName=row[1],reasonIds=row[2] or {"spam"},note=row[3]}
+    end
+    local out=assert(p.BlacklistTransfer.encode({export=function() return {regions={[region or 3]=records}} end},region or 3,true))
+    return out
+end
+local function shown(frame,wanted)
+    for _,child in ipairs(frame.children or {}) do
+        if child.kind=="FontString" and child:IsVisible() and child:GetText()==wanted then return child end
+        local found=shown(child,wanted)
+        if found then return found end
+    end
+end
+local function names(A) local out={}; for _,r in ipairs(A.records) do out[#out+1]=r.fullName end; table.sort(out); return table.concat(out,",") end
+
+-- Captions, texts and the five states of the page, both languages.
+for _,locale in ipairs({"enUS","frFR"}) do
+    local tag=locale..": "
+    local p,s,e,S,A,ui=boot({1284,800},locale)
+    local L=p.L
+    check(S.settingsTabs.transfer.label:GetText()=="Import/Export","tab caption")
+    check(shown(S.settings,L("Export")) and shown(S.settings,L("Import")),tag.."both bands show")
+    check(shown(S.settings,L("Copies your Personal Blacklist. Anyone who has the text can read it.")),tag.."the warning shows")
+    check(ui.exportButton.label:GetText()==L("Export") and ui.importButton.label:GetText()==L("Import"),tag.."button captions")
+    check(ui.exportNotes.label:GetText()==L("Include my notes") and ui.importNotes.label:GetText()==L("Import notes"),tag.."checkbox captions")
+    check(ui.exportNotes.selected and not ui.importNotes.selected,tag.."Include my notes is ticked, Import notes is not")
+    check(ui.importHint:GetText()==L("Paste a WhoWho text here") and ui.importHint:IsShown(),tag.."the placeholder shows while the field is empty")
+    check(ui.exportField.SetMaxLettersArgs[1]==0 and ui.importField.SetMaxLettersArgs[1]==0,tag.."both fields take any length")
+    check(ui.exportField:GetText()=="" and not ui.exportInfo:IsShown(),tag.."nothing is exported before the click")
+    check(not S.settings.side:IsShown(),tag.."the tab has no side pane")
+    ui.importField:SetFocus()
+    check(not ui.importHint:IsShown(),tag.."the placeholder hides on focus")
+    ui.importField:ClearFocus()
+    -- The tooltip holds the warning.
+    ui.importNotes.scripts.OnEnter(ui.importNotes)
+    check(e.GameTooltip.text==L("Be careful: you don't know what people wrote. WhoWho does not check these notes, is not responsible for them and does not endorse them."),tag.."the Import notes tooltip")
+    ui.importNotes.scripts.OnLeave(ui.importNotes)
+end
+
+-- Export: only on the click; notes choice; empty list; too long.
+do
+    local p,s,e,S,A,ui=boot({1284,800})
+    local L=p.L
+    put(A,{fullName="Aldor Test",note="mine"}); put(A,{fullName="Bolvar Test",reasonIds={"fraud","spam"}})
+    put(A,{fullName="Cairne Friend",membership="friend"})
+    A.refresh()
+    ui.exportButton:Click()
+    local with=assert(p.BlacklistTransfer.encode(A.store,3,true))
+    check(ui.exportField:GetText()==with and ui.exportField:HasFocus() and ui.exportField.highlight and ui.exportField.highlight[1]==0,"the click fills the field, focuses and selects all")
+    check(ui.exportInfo:GetText()=="2 players. Press Ctrl+C to copy.","the count line: "..tostring(ui.exportInfo:GetText()))
+    check(p.BlacklistTransfer.decode(with,3).rows[1].note=="mine","notes are in by default")
+    ui.exportNotes:Click()
+    check(ui.exportField:GetText()=="" and not ui.exportInfo:IsShown() and not ui.exportNotes.selected,"changing the box empties the field and the line")
+    ui.exportButton:Click()
+    check(ui.exportField:GetText()==assert(p.BlacklistTransfer.encode(A.store,3,false)) and ui.exportField:GetText()~=with,"unticked: the text holds no notes")
+    check(not p.BlacklistTransfer.decode(ui.exportField:GetText(),3).rows[1].note,"no note decodes")
+    ui.exportField:SetText("typed over")
+    ui.exportButton:Click()
+    check(ui.exportField:GetText():find("^WhoWho1:")~=nil,"a later edit of the field is harmless: the next click fills it again")
+    check(A.store.find(3,"Aldor Test").note=="mine" and not A.store.find(3,"Aldor Test").importedNotes,"the typed text was never saved")
+    -- Too long: with the notes, then at all.
+    local encode=p.BlacklistTransfer.encode
+    p.BlacklistTransfer.encode=function(store,region,notes) if notes then return nil,"too_big" end return encode(store,region,notes) end
+    ui.exportNotes:Click() -- ticked again
+    ui.exportButton:Click()
+    check(ui.exportField:GetText()=="" and ui.exportInfo:GetText()=="This list is too long to export with your notes. Untick them and try again.","too long with notes, fits without: "..tostring(ui.exportInfo:GetText()).." / "..tostring(ui.exportNotes.selected))
+    p.BlacklistTransfer.encode=function() return nil,"too_big" end
+    ui.exportButton:Click()
+    check(ui.exportInfo:GetText()=="This list is too long to export.","too long for good")
+    p.BlacklistTransfer.encode=function() return nil,"invalid_data" end
+    ui.exportButton:Click()
+    check(ui.exportInfo:GetText()=="Address book unavailable.","an unreadable book says so")
+    p.BlacklistTransfer.encode=encode
+    -- An empty list.
+    local doomed={}
+    for _,r in ipairs(A.records) do if r.membership=="blacklist" then doomed[#doomed+1]=r end end
+    for _,r in ipairs(doomed) do assert(A.delete(r)) end
+    ui.exportButton:Click()
+    check(ui.exportField:GetText()=="" and ui.exportInfo:GetText()=="No players to export.","an empty list leaves the field empty and says so")
+    check(ui.exportButton:IsEnabled(),"the button stays enabled")
+end
+
+-- Import: confirmation, cancel, save, refusals.
+for _,locale in ipairs({"enUS","frFR"}) do
+    local tag=locale..": "
+    local p,s,e,S,A,ui=boot({1284,800},locale)
+    local L=p.L
+    put(A,{fullName="Old One",note="mine"}); put(A,{fullName="Jaina Proudmoore",membership="friend"})
+    A.refresh()
+    local signals=0
+    p.Signals.on("bookChanged",function() signals=signals+1 end)
+    local incoming=text(p,{{"New Player",{"fraud"},"hello"},{"Other Person",{"spam"}},{"Old One",{"griefing"},"theirs"},{"Jaina Proudmoore"},{"Current Character"}})
+    ui.importField:SetText(incoming)
+    ui.importButton:Click()
+    check(ui.dialog and ui.dialog:IsShown() and S.scrim:IsShown(),tag.."the confirmation opens over the scrim")
+    check(ui.dialog.message:GetText()==L("Add %d players and update %d?",2,1),tag.."it shows the counts: "..tostring(ui.dialog.message:GetText()))
+    check(names(A)=="Jaina Proudmoore,Old One" and signals==0,tag.."nothing is saved before the click")
+    check(not ui.importButton:IsEnabled() and not ui.exportButton:IsEnabled() and not ui.importField:IsEnabled() and not ui.importNotes:IsEnabled(),tag.."the page is frozen behind the dialog")
+    -- Cancel.
+    ui.dialog.cancel:Click()
+    check(not ui.dialog:IsShown() and not S.scrim:IsShown() and names(A)=="Jaina Proudmoore,Old One" and ui.importField:GetText()==incoming,tag.."Cancel saves nothing, keeps the text and drops the scrim")
+    check(ui.importButton:IsEnabled() and ui.importField:IsEnabled() and ui.importNotes:IsEnabled() and ui.dialog.target==nil,tag.."the page is live again, the decoded list dropped")
+    -- Confirm, notes off: the tick taken at the click.
+    ui.importButton:Click()
+    ui.dialog.confirm:Click()
+    check(names(A)=="Jaina Proudmoore,New Player,Old One,Other Person" and signals==1,tag.."Import saves the plan once")
+    check(not A.store.find(3,"Old One").importedNotes and not A.store.find(3,"New Player").importedNotes,tag.."notes were not imported")
+    check(ui.result:GetText()==L("%d added, %d updated, %d unchanged, %d skipped.",2,1,0,2),tag.."the result line: "..tostring(ui.result:GetText()))
+    check(ui.friends:GetText()==L("In your Friends, not changed: %s","Jaina Proudmoore"),tag.."the Friends line")
+    check(ui.importField:GetText()=="" and not ui.dialog:IsShown() and not S.scrim:IsShown(),tag.."a save empties the paste field")
+    -- Nothing to add or update: result line only, text kept.
+    ui.importField:SetText(incoming)
+    ui.importButton:Click()
+    check(not (ui.dialog:IsShown()) and ui.result:GetText()==L("%d added, %d updated, %d unchanged, %d skipped.",0,0,3,2) and signals==1 and ui.importField:GetText()==incoming,tag.."no confirmation when nothing changes")
+    -- Notes on: a tick counted at the open is what saves.
+    ui.importNotes:Click()
+    ui.importButton:Click()
+    check(ui.dialog:IsShown() and ui.dialog.message:GetText()==L("Add %d players and update %d?",0,2),tag.."with notes the same text updates two players")
+    ui.dialog.confirm:Click()
+    check(A.store.find(3,"Old One").importedNotes[1]=="theirs" and A.store.find(3,"New Player").importedNotes[1]=="hello",tag.."notes imported on the tick")
+    -- Refusals keep the text and show their line.
+    local refusals={
+        {"garbage","This text is incomplete or damaged. Copy it again."},
+        {"","This text is incomplete or damaged. Copy it again."},
+        {"WhoWho2:AAAA","This text was made by a newer WhoWho. Update to import it."},
+    }
+    for _,case in ipairs(refusals) do
+        ui.importField:SetText(case[1]); ui.importButton:Click()
+        check(ui.result:GetText()==L(case[2]) and not ui.dialog:IsShown() and ui.importField:GetText()==case[1],tag.."refused: "..case[1])
+    end
+    local foreign=text(p,{{"Zed Foreign"}},4)
+    ui.importField:SetText(foreign); ui.importButton:Click()
+    check(ui.result:GetText()==L("This list comes from another region.") and ui.importField:GetText()==foreign and not ui.dialog:IsShown(),tag.."another region is refused and the text kept")
+    -- Lines and spaces added by a chat app.
+    ui.importField:SetText("  "..incoming:sub(1,20).."\n "..incoming:sub(21)); ui.importNotes:Click()
+    ui.importButton:Click()
+    check(ui.result:GetText()==L("%d added, %d updated, %d unchanged, %d skipped.",0,0,3,2),tag.."a text with spaces and line breaks reads")
+end
+
+-- The Friends line is cut with "+N" and escaped.
+do
+    local p,s,e,S,A,ui=boot({1284,800})
+    local rows={}
+    for i=1,8 do
+        local name="Friend"..string.char(96+i).." Test"
+        rows[#rows+1]={name}
+        put(A,{fullName=name,membership="friend"})
+    end
+    A.refresh()
+    ui.importField:SetText(text(p,rows)); ui.importButton:Click()
+    check(ui.friends:GetText()=="In your Friends, not changed: Frienda Test, Friendb Test, Friendc Test, Friendd Test, Friende Test, +3","eight Friends show five names and +3: "..tostring(ui.friends:GetText()))
+    check(select(2,ui.friends:GetText():gsub("Test",""))==5,"five names are listed")
+end
+
+-- Closing paths: Escape, the scrim, the window, the tab; a second dialog cannot strand the scrim.
+do
+    local p,s,e,S,A,ui=boot({1284,800})
+    local incoming=text(p,{{"New Player"}})
+    local function open()
+        ui.importField:SetText(incoming); ui.importButton:Click()
+        check(ui.dialog:IsShown() and S.scrim:IsShown(),"the dialog is open")
+    end
+    open()
+    local special=false
+    for _,name in ipairs(e.UISpecialFrames) do if name=="WhowhoImportDialog" then special=true end end
+    check(special,"Escape closes it")
+    ui.dialog:Hide()
+    check(not S.scrim:IsShown() and names(A)=="","closed by Escape: nothing saved")
+    open(); S.scrim.scripts.OnMouseDown(S.scrim)
+    check(not ui.dialog:IsShown() and not S.scrim:IsShown() and names(A)=="","a click outside closes it")
+    open(); S.window:Hide()
+    check(not ui.dialog:IsShown() and ui.dialog.target==nil,"hiding the window closes it")
+    S.window:Show(); S.SetSection("settings")
+    open(); S.settingsTabs.general:Click()
+    check(not ui.dialog:IsShown() and not S.scrim:IsShown() and ui.dialog.target==nil and names(A)=="","leaving the tab closes it and drops the list")
+    S.settingsTabs.transfer:Click()
+    open(); S.settings:Hide()
+    check(not ui.dialog:IsShown() and not S.scrim:IsShown(),"leaving Settings closes it")
+    S.settings:Show(); S.settingsTabs.transfer:Click()
+    -- A second dialog opened meanwhile keeps the scrim when this one closes.
+    open(); S.copyDialog:Show()
+    ui.dialog:Hide()
+    check(S.scrim:IsShown(),"the scrim stays for the other dialog")
+    S.copyDialog:Hide()
+    check(not S.scrim:IsShown(),"and goes with the last one")
+end
+
+-- A confirmation holds its list: typing, ticking or a new book cannot change what it saves.
+do
+    local p,s,e,S,A,ui=boot({1284,800})
+    put(A,{fullName="Old One",note="mine"}); A.refresh()
+    local incoming=text(p,{{"New Player",{"fraud"},"hello"},{"Old One",{"griefing"},"theirs"}})
+    ui.importField:SetText(incoming); ui.importButton:Click()
+    ui.importField:SetText(text(p,{{"Other Person"},{"Third Person"},{"Fourth Person"}}))
+    ui.importNotes:Click()
+    check(not ui.importNotes.selected,"a tick behind the dialog does nothing")
+    ui.dialog.confirm:Click()
+    check(names(A)=="New Player,Old One" and not A.store.find(3,"Old One").importedNotes,"the confirmed import is the one that was counted, notes off")
+    -- A changed book: refused, nothing saved, text kept.
+    ui.importField:SetText(incoming); ui.importNotes:Click(); ui.importButton:Click()
+    A.region=4
+    ui.dialog.confirm:Click()
+    A.region=3
+    check(ui.result:GetText()=="Region or address book changed; no changes saved." and not A.store.find(3,"Old One").importedNotes and ui.importField:GetText()==incoming,"a region change before the click saves nothing and keeps the text")
+    ui.importButton:Click()
+    e.GetCurrentRegion=function() return 5 end
+    ui.dialog.confirm:Click()
+    e.GetCurrentRegion=function() return 3 end
+    check(not A.store.find(3,"Old One").importedNotes and ui.importField:GetText()==incoming and ui.result:IsShown(),"a client region change saves nothing and shows the refusal")
+    -- The own name unreadable: the refusal the Add form uses.
+    e.UnitNameUnmodified=function() return nil end
+    ui.importButton:Click()
+    check(not ui.dialog:IsShown() and ui.result:GetText()=="Your character's name is unavailable. Try again shortly." and ui.importField:GetText()==incoming,"an unreadable own name refuses before any dialog")
+end
+
+-- Without the address book or the encoder: both buttons off, the reason under them.
+do
+    local p,s,e,S,A,ui=boot({1284,800})
+    local encoder=e.C_EncodingUtil
+    e.C_EncodingUtil=nil
+    S.settingsTabs.general:Click(); S.settingsTabs.transfer:Click()
+    check(not ui.exportButton:IsEnabled() and not ui.importButton:IsEnabled() and ui.result:GetText()=="Export and import are unavailable." and ui.exportInfo:GetText()=="Export and import are unavailable.","no encoder: both buttons disabled with the reason")
+    e.C_EncodingUtil=encoder
+    S.settingsTabs.general:Click(); S.settingsTabs.transfer:Click()
+    check(ui.exportButton:IsEnabled() and ui.importButton:IsEnabled() and not ui.result:IsShown() and not ui.exportInfo:IsShown(),"the encoder is back: buttons live, reason gone")
+    local store=A.store
+    A.store=nil
+    S.settingsTabs.general:Click(); S.settingsTabs.transfer:Click()
+    check(not ui.exportButton:IsEnabled() and not ui.importButton:IsEnabled() and ui.exportInfo:GetText()=="Address book unavailable.","no address book: both buttons disabled with the reason")
+    ui.exportButton:Click(); ui.importButton:Click()
+    check(ui.exportField:GetText()=="" and not (ui.dialog and ui.dialog:IsShown()),"a disabled button does nothing")
+    A.store=store
+end
+
+-- A 500,000 character paste fits and is refused as damaged, not cut.
+do
+    local p,s,e,S,A,ui=boot({1284,800})
+    local big=("A"):rep(500000)
+    ui.importField:SetText(big)
+    check(#ui.importField:GetText()==500000,"the field holds 500,000 characters")
+    ui.importButton:Click()
+    check(ui.result:GetText()=="This text is incomplete or damaged. Copy it again." and #ui.importField:GetText()==500000,"a text without the prefix is refused and kept")
+end
+
+-- The tab strip: six captions in both languages, no overlap, two lines when the trimmed strip does not fit, pages 40 px lower then.
+local widths={}
+for _,locale in ipairs({"enUS","frFR"}) do
+    for _,viewport in ipairs({484,640,724,1064,1284}) do
+        local p,s,e,S,A,ui=boot({viewport,800},locale)
+        local tag=locale.." "..viewport..": "
+        local pane=S.settings
+        local keys={"alerts","friends","encounters","general","transfer","changelog"}
+        local rows,line,lastRight,lastY={}, {},0,nil
+        local caption={}
+        for _,key in ipairs(keys) do
+            local tab=S.settingsTabs[key]
+            local _,x,y=tab:GetPoint()
+            check(tab:GetWidth()>=math.ceil(tab.label:GetUnboundedStringWidth()) and x>=24 and x+tab:GetWidth()<=pane:GetWidth()-24,tag..key.." fits its caption and the pane")
+            if lastY and y~=lastY then check(y<lastY and x<lastRight,tag..key.." starts the second line at the left") ; lastRight=0 end
+            check(x>=lastRight or lastRight==0,tag..key.." does not overlap the previous tab")
+            lastRight,lastY=x+tab:GetWidth()+6,y
+            rows[y]=true
+            caption[#caption+1]=tab:GetWidth()
+        end
+        local lines=0; for _ in pairs(rows) do lines=lines+1 end
+        local drop=lines==2 and 40 or 0
+        check(lines==(viewport==484 and 2 or 1),tag.."the strip takes "..lines.." line(s)")
+        widths[#widths+1]=tag..lines.." line(s), tab widths "..table.concat(caption,"/")
+        local view=ui.view
+        check(select(3,view:GetPoint())==-(123+drop),tag.."the Import/Export page starts "..drop.." px lower")
+        local rule
+        for _,child in ipairs(pane.children) do
+            if child.kind=="Texture" and child:GetHeight()==1 and child.points[1] and child.points[1][3]==-(110+drop) then rule=child end
+        end
+        check(rule,tag.."the rule sits under the last line")
+        S.settingsTabs.changelog:Click()
+        local heading=shown(pane,p.L("Version %s",p.Changelog.entries[1].version))
+        check(heading and select(3,heading:GetParent():GetParent():GetPoint())==-(135+drop+7),tag.."the change log box starts "..drop.." px lower")
+        S.settingsTabs.transfer:Click()
+        -- Contents stay inside the page.
+        for _,frame in ipairs({ui.exportBand,ui.exportField,ui.importField,ui.exportButton,ui.importButton,ui.importBand}) do
+            local _,x=frame:GetPoint()
+            check(x>=24 and x+frame:GetWidth()<=pane:GetWidth()-24+0.01,tag.."a control stays inside the page")
+        end
+    end
+end
+for _,line in ipairs(widths) do print("TABS "..line) end
+
+print(("RESULT settings-transfer %d passed; simulated, client look not checked"):format(count))

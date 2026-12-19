@@ -431,4 +431,21 @@ do
     check(smallTomb<small*3,"1500 tombstones barely slow an import: "..smallTomb.." against "..small)
 end
 
+-- The preview gives the counts of the save and saves nothing.
+do
+    local s,P,A,w=world()
+    local before=snapshot(s)
+    local input=rows(row("new player",{"fraud"},"n"),row("Old One",{"griefing"}),row("Jaina Proudmoore"),row("Solo"))
+    local preview=A.importPreview(input,true)
+    check(preview.added==1 and preview.updated==1 and preview.skipped==2 and #preview.friends==1,"the preview counts the plan")
+    check(w.seen.book==0 and w.seen.user==0 and snapshot(s)==before and P.db.importMarks==nil,"the preview saves, signals and marks nothing")
+    local saved=A.importBlacklist(input,true)
+    check(saved.added==preview.added and saved.updated==preview.updated and saved.unchanged==preview.unchanged and saved.skipped==preview.skipped,"the save gives the previewed counts")
+    local noName=s.e.UnitNameUnmodified
+    s.e.UnitNameUnmodified=function() return nil end
+    local none,why=A.importPreview(input,true)
+    check(none==nil and why=="Your character's name is unavailable. Try again shortly.","the preview refuses when the own name is unreadable")
+    s.e.UnitNameUnmodified=noName
+end
+
 print(("RESULT blacklist-import %d passed 0 failed"):format(T.count()))

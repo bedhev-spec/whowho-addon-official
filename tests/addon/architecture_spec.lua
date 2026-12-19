@@ -10,7 +10,7 @@ for layer,names in ipairs({
     "Signals SavedSettings Locale LocaleFr CharacterName GuildBlacklistName LfgMatch SavedStanding AddressBook GuildBlacklistDetails AchievementCatalog AchievementRules AchievementStore GroupStore EncounterModel GroupModel RosterModel WhoResult Changelog LayoutMetrics",
     "NativeRead BlacklistTransfer UnitReader LfgRead GuildRosterRead",
     "ManualAddressBook TargetCheck NameplateCheck PlayerEvidence RosterRefresh RelogCycle BatchRefresh WhoLookup EncounterLedger GuildBlacklist GuildBlacklistActions BlacklistSightingRead BlacklistParty BlacklistPlates BlacklistSightings BlacklistChatMute BlacklistGuard AutomaticChecks Achievements FriendGroup GroupRecorder FriendZones FriendInvite AlertSound",
-    "Theme Typography Buttons Fields ListWidgets RosterRows RosterFilters BlacklistBanner SettingsControls Settings AchievementBannerFx AchievementBanner SaveReminder EditorDialog RosterDelete RosterActions BatchRefreshControls Shell RecordDetail Layout Launcher GameOptions NewLookNotice EncounterDetail EncounterPane GroupDetail GroupClear GroupPane AchievementPane PlayerMenu PlayerTooltip LfgPanel LfgHighlight",
+    "Theme Typography Buttons Fields ListWidgets RosterRows RosterFilters BlacklistBanner SettingsControls SettingsTransfer Settings AchievementBannerFx AchievementBanner SaveReminder EditorDialog RosterDelete RosterActions BatchRefreshControls Shell RecordDetail Layout Launcher GameOptions NewLookNotice EncounterDetail EncounterPane GroupDetail GroupClear GroupPane AchievementPane PlayerMenu PlayerTooltip LfgPanel LfgHighlight",
     "Bootstrap",
 }) do for name in names:gmatch("%S+") do layers[name]=layer end end
 
