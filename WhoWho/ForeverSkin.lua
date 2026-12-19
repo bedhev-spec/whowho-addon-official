@@ -415,7 +415,7 @@ end
 local function hideArt(b)
     for _,texture in pairs(b.skinArt or {}) do texture:Hide() end
 end
--- A bordered icon button keeps the cream icon its caller sets; the others take the gold.
+-- A bordered icon button has a cream icon, as the detail pane sets it; the others take the gold.
 local function ink(b,enabled)
     local color=enabled and (b.edges and C.body or heading) or C.disabled
     b.label:SetTextColor(unpack(color))

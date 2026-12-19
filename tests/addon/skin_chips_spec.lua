@@ -82,6 +82,26 @@ for _,section in ipairs({"friend","blacklist"}) do
     S.SetSection(section); S.Select(S.filtered[1])
     audit(section,3)
 end
+-- The editor, the filter menu and the delete dialog, opened over each list and closed again.
+-- Not covered: the add dialog's inner pickers and the tooltips.
+for _,section in ipairs({"friend","blacklist"}) do
+    S.SetSection(section); S.Select(S.filtered[1])
+    S.filterMenu:Show(); check(S.filterMenu:IsShown(),section..": the filter menu opens"); audit(section.." filter menu",3); S.filterMenu:Hide()
+    S.editor.Open(S.selected,section,"",false); audit(section.." editor",3); S.editor.Hide()
+    S.rows[1].deleteButton:Click(); check(S.deleteDialog:IsShown(),section..": the delete dialog opens"); audit(section.." delete dialog",3)
+    S.deleteDialog:Hide()
+    check(not S.deleteDialog:IsShown() and not S.filterMenu:IsShown() and not S.editor.IsShown(),section..": all closed again")
+end
+-- A pager's arrows are gold, not the cream of the bordered icons.
+do
+    local pager=p.Pager(e.UIParent,function() end,function() return false end)
+    pager:SetPage(2,3)
+    for name,b in pairs({prev=pager.prev,next=pager.next}) do
+        check(b:IsEnabled() and hexIs(b.icon.vertexColor,"FFD100"),"pager "..name..": gold at rest")
+        fire(b,"OnEnter"); check(hexIs(b.icon.vertexColor,"FFD100"),"pager "..name..": gold under the pointer")
+        fire(b,"OnLeave"); check(hexIs(b.icon.vertexColor,"FFD100"),"pager "..name..": gold after leaving")
+    end
+end
 for _,section in ipairs({"guildBlacklist","achievements"}) do S.SetSection(section); audit(section) end
 S.SetSection("encounters")
 for _,view in ipairs({"group","pvp","blacklist"}) do S.SetEncountersView(view); audit("encounters "..view) end
