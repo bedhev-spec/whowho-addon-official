@@ -70,7 +70,7 @@ do
     A.refresh()
     ui.exportButton:Click()
     local with=assert(p.BlacklistTransfer.encode(A.store,3,true))
-    check(ui.exportField:GetText()==with and ui.exportField:HasFocus() and ui.exportField.highlight and ui.exportField.highlight[1]==0,"the click fills the field, focuses and selects all")
+    check(ui.exportField:GetText()==with and ui.exportField:HasFocus() and ui.exportField.highlight and ui.exportField.highlight[1]==0 and ui.exportField.cursor==0,"the click fills the field, focuses and selects all")
     check(ui.exportInfo:GetText()=="2 players. Press Ctrl+C to copy.","the count line: "..tostring(ui.exportInfo:GetText()))
     check(p.BlacklistTransfer.decode(with,3).rows[1].note=="mine","notes are in by default")
     ui.exportNotes:Click()
@@ -117,7 +117,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     ui.importField:SetText(incoming)
     ui.importButton:Click()
     check(ui.dialog and ui.dialog:IsShown() and S.scrim:IsShown(),tag.."the confirmation opens over the scrim")
-    check(ui.dialog.message:GetText()==L("Add %d players and update %d?",2,1),tag.."it shows the counts: "..tostring(ui.dialog.message:GetText()))
+    check(ui.dialog.message:GetText()==L("Add %s and update %d?",L("%d players",2),1),tag.."it shows the counts: "..tostring(ui.dialog.message:GetText()))
     check(names(A)=="Jaina Proudmoore,Old One" and signals==0,tag.."nothing is saved before the click")
     check(not ui.importButton:IsEnabled() and not ui.exportButton:IsEnabled() and not ui.importField:IsEnabled() and not ui.importNotes:IsEnabled(),tag.."the page is frozen behind the dialog")
     -- Cancel.
@@ -139,7 +139,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     -- Notes on: a tick counted at the open is what saves.
     ui.importNotes:Click()
     ui.importButton:Click()
-    check(ui.dialog:IsShown() and ui.dialog.message:GetText()==L("Add %d players and update %d?",0,2),tag.."with notes the same text updates two players")
+    check(ui.dialog:IsShown() and ui.dialog.message:GetText()==L("Add %s and update %d?",L(p.Plural(0,"%d player","%d players"),0),2),tag.."with notes the same text updates two players")
     ui.dialog.confirm:Click()
     check(A.store.find(3,"Old One").importedNotes[1]=="theirs" and A.store.find(3,"New Player").importedNotes[1]=="hello",tag.."notes imported on the tick")
     -- Refusals keep the text and show their line.
@@ -256,6 +256,90 @@ do
     A.store=store
 end
 
+-- Singular and plural, 0 / 1 / 2, both languages; the cursor starts at the left; an old export goes when the page is shown again.
+for _,locale in ipairs({"enUS","frFR"}) do
+    local tag=locale..": "
+    local p,s,e,S,A,ui=boot({1284,800},locale)
+    local L=p.L
+    local function players(n) return L(p.Plural(n,"%d player","%d players"),n) end
+    for _,n in ipairs({1,2}) do
+        local doomed={}
+        for _,r in ipairs(A.records) do doomed[#doomed+1]=r end
+        for _,r in ipairs(doomed) do assert(A.delete(r)) end
+        for i=1,n do put(A,{fullName="Exp"..string.char(96+i).." Test"}) end
+        A.refresh()
+        ui.exportButton:Click()
+        check(ui.exportInfo:GetText()==L("%s. Press Ctrl+C to copy.",players(n)) and ui.exportInfo:GetText():find(n==1 and (locale=="enUS" and "^1 player%." or "^1 joueur%.") or "^2 ")~=nil,tag..n.." exported: "..tostring(ui.exportInfo:GetText()))
+        check(ui.exportField.cursor==0 and ui.exportField.highlight[1]==0 and ui.exportField.highlight[2]==-1 and ui.exportField:HasFocus(),tag.."the cursor starts at the left and everything is selected")
+    end
+    -- The dialog's first count: 0, 1 and 2 added.
+    for _,n in ipairs({0,1,2}) do
+        local rows={{"Zz Seed"}}
+        for i=1,n do rows[#rows+1]={"Imp"..string.char(96+i).." Qux"} end
+        if n==0 then put(A,{fullName="Zz Seed"}); A.refresh() end
+        ui.importField:SetText(text(p,rows)); ui.importButton:Click()
+        if n==0 then
+            check(not ui.dialog or not ui.dialog:IsShown(),tag.."0 to add and 0 to update: no dialog")
+            ui.importField:SetText(text(p,{{"Zz Seed",{"fraud"}}})); ui.importButton:Click()
+            check(ui.dialog:IsShown() and ui.dialog.message:GetText()==L("Add %s and update %d?",players(0),1),tag.."0 added, 1 updated: "..ui.dialog.message:GetText())
+        else
+            check(ui.dialog:IsShown() and ui.dialog.message:GetText()==L("Add %s and update %d?",players(n),0),tag..n.." added: "..ui.dialog.message:GetText())
+        end
+        ui.dialog:Hide()
+    end
+end
+do
+    local p,s,e,S,A,ui=boot({1284,800},"frFR")
+    put(A,{fullName="Cc Dd"}); A.refresh()
+    ui.exportButton:Click()
+    check(ui.exportInfo:GetText()=="1 joueur. Appuyez sur Ctrl+C pour copier.","French singular reads in full")
+    ui.importField:SetText("kept"); ui.importButton:Click()
+    check(ui.result:GetText()=="Ce texte est incomplet ou abîmé. Copiez-le à nouveau.","French damaged line")
+    local own=p.manual
+    local res=p.L("%d added, %d updated, %d unchanged, %d skipped.",1,2,3,4)
+    check(res=="Ajoutés : 1, mis à jour : 2, inchangés : 3, ignorés : 4.","the French result line is neutral")
+    -- Shown again: the old export and its line are gone, the paste stays.
+    S.settingsTabs.general:Click(); S.settingsTabs.transfer:Click()
+    check(ui.exportField:GetText()=="" and not ui.exportInfo:IsShown() and ui.importField:GetText()=="kept","a tab change clears the export, not the paste")
+    ui.exportButton:Click()
+    check(ui.exportField:GetText()~="","exported again")
+    S.window:Hide(); S.window:Show()
+    check(ui.exportField:GetText()=="" and not ui.exportInfo:IsShown() and ui.importField:GetText()=="kept","closing the window clears the export, not the paste")
+end
+
+-- Guards that a real path reaches: a swapped book, another dialog, focus, tooltip, direct calls while the dialog is open.
+do
+    local p,s,e,S,A,ui=boot({1284,800})
+    put(A,{fullName="Old One"}); A.refresh()
+    ui.importField:SetText(text(p,{{"New Player"}}))
+    ui.importField:SetFocus()
+    ui.importButton:Click()
+    check(not ui.importField:HasFocus(),"the paste field loses focus when the dialog opens")
+    local target=ui.dialog.target
+    ui.export(); ui.start()
+    check(ui.exportField:GetText()=="" and ui.dialog.target==target,"export and import do nothing while the dialog is open")
+    local store=A.store
+    local copy={}
+    for k,v in pairs(store) do copy[k]=v end
+    A.store=copy
+    ui.dialog.confirm:Click()
+    A.store=store
+    check(A.store.find(3,"New Player")==nil and ui.result:GetText()=="Region or address book changed; no changes saved.","a replaced address book saves nothing and says so")
+    -- Another dialog open: the scrim stays when this one closes.
+    ui.importButton:Click()
+    S.deleteDialog:Show()
+    ui.dialog:Hide()
+    check(S.scrim:IsShown(),"the scrim stays under the delete dialog")
+    S.deleteDialog:Hide()
+    check(not S.scrim:IsShown(),"and goes with it")
+    -- The tooltip goes when the box hides.
+    ui.importNotes.scripts.OnEnter(ui.importNotes)
+    check(e.GameTooltip:IsShown(),"the tooltip shows")
+    ui.importNotes:Hide()
+    check(not e.GameTooltip:IsShown(),"hiding the box hides the tooltip")
+    ui.importNotes:Show()
+end
+
 -- A 500,000 character paste fits and is refused as damaged, not cut.
 do
     local p,s,e,S,A,ui=boot({1284,800})
@@ -291,6 +375,12 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(lines==(viewport==484 and 2 or 1),tag.."the strip takes "..lines.." line(s)")
         widths[#widths+1]=tag..lines.." line(s), tab widths "..table.concat(caption,"/")
         local view=ui.view
+        check(view:GetHeight()==pane:GetHeight()-123-drop-6,tag.."the view is "..drop.." px shorter on two lines: "..view:GetHeight())
+        if lines==2 then
+            local ys={}
+            for _,key in ipairs(keys) do ys[select(3,S.settingsTabs[key]:GetPoint())]=true end
+            check(ys[-71] and ys[-111],tag.."the two rows are 40 px apart")
+        end
         check(select(3,view:GetPoint())==-(123+drop),tag.."the Import/Export page starts "..drop.." px lower")
         local rule
         for _,child in ipairs(pane.children) do
@@ -307,6 +397,27 @@ for _,locale in ipairs({"enUS","frFR"}) do
             check(x>=24 and x+frame:GetWidth()<=pane:GetWidth()-24+0.01,tag.."a control stays inside the page")
         end
     end
+end
+-- One width on each side of the flip: the most a tab gives up is 12 px.
+for _,locale in ipairs({"enUS","frFR"}) do
+    local p,s,e,S=boot({1284,800},locale)
+    local strip=-6
+    for _,tab in pairs(S.settingsTabs) do strip=strip+tab.fullWidth+6 end
+    local flip=164+strip-72 -- (pane = viewport - 116, room = pane - 48) viewport where the room is the strip less 12 px on each of six tabs
+    local function tabs(viewport)
+        e.UIParent:SetSize(viewport,800); S.Layout()
+        local rows,trimmed={},0
+        for _,key in ipairs({"alerts","friends","encounters","general","transfer","changelog"}) do
+            rows[select(3,S.settingsTabs[key]:GetPoint())]=true
+            trimmed=math.max(trimmed,S.settingsTabs[key].fullWidth-S.settingsTabs[key]:GetWidth())
+        end
+        local n=0; for _ in pairs(rows) do n=n+1 end
+        return n,trimmed
+    end
+    local n,trimmed=tabs(flip)
+    check(n==1 and trimmed==12,locale..": at the flip width the strip is one line, trimmed 12 px: "..n.."/"..trimmed)
+    n,trimmed=tabs(flip-1)
+    check(n==2 and trimmed==0,locale..": one px narrower it takes two lines, untrimmed: "..n.."/"..trimmed)
 end
 for _,line in ipairs(widths) do print("TABS "..line) end
 

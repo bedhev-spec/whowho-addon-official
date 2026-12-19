@@ -52,6 +52,8 @@ local function friendsText(names)
     return L("In your Friends, not changed: %s",table.concat(shown,", "))
 end
 
+local function playersText(n) return L(P.Plural(n,"%d player","%d players"),n) end
+
 local function resultText(result)
     return L("%d added, %d updated, %d unchanged, %d skipped.",result.added,result.updated,result.unchanged,result.skipped)
 end
@@ -177,8 +179,8 @@ function X.Build(page,S,arrange)
         elseif count==0 then
             setNote(ui.exportInfo,L("No players to export."))
         else
-            ui.exportField:SetText(text); ui.exportField:SetFocus(); ui.exportField:HighlightText()
-            setNote(ui.exportInfo,L("%d players. Press Ctrl+C to copy.",count))
+            ui.exportField:SetText(text); ui.exportField:SetFocus(); ui.exportField:SetCursorPosition(0); ui.exportField:HighlightText(0,-1)
+            setNote(ui.exportInfo,L("%s. Press Ctrl+C to copy.",playersText(count)))
         end
         arrange()
     end
@@ -195,7 +197,7 @@ function X.Build(page,S,arrange)
         setNote(ui.result,nil); setNote(ui.friends,nil)
         local dialog=confirmation(ui,S)
         dialog.target={list=list,notes=withNotes,store=A.store,region=A.region}
-        dialog.message:SetText(L("Add %d players and update %d?",counts.added,counts.updated))
+        dialog.message:SetText(L("Add %s and update %d?",playersText(counts.added),counts.updated))
         dialog:Show(); dialog:Raise()
         ui.refresh()
     end
@@ -211,7 +213,10 @@ function X.Build(page,S,arrange)
         showResult(resultText(result),friendsText(result.friends))
     end
 
-    page:HookScript("OnShow",ui.refresh)
+    -- An old export must not be copied later: the field and its line go when the page is shown again or the window closes.
+    local function clearExport() ui.exportField:SetText(""); setNote(ui.exportInfo,nil) end
+    page:HookScript("OnShow",function() clearExport(); ui.refresh() end)
+    page:GetParent():GetParent():HookScript("OnHide",clearExport)
     ui.refresh()
     return ui
 end
@@ -232,11 +237,9 @@ function X.Arrange(ui,x,content,width,viewHeight)
     ui.exportHelp:SetHeight(helpHeight); position(ui.exportHelp,x,y); y=y+helpHeight+8
     position(ui.exportNotes,x,y); y=y+36
     local buttonWidth=ui.exportButton:GetWidth()
-    local beside=content-buttonWidth-12>=120
     position(ui.exportButton,x,y)
-    ui.exportField:SetWidth(beside and content-buttonWidth-12 or content)
-    if beside then position(ui.exportField,x+buttonWidth+12,y); y=y+34+10
-    else y=y+34+8; position(ui.exportField,x,y); y=y+34+10 end
+    ui.exportField:SetWidth(content-buttonWidth-12)
+    position(ui.exportField,x+buttonWidth+12,y); y=y+34+10
     y=flow(ui.exportInfo,y,content)
     y=y+16
     position(ui.importBand,x,y); ui.importBand:SetWidth(content); y=y+30

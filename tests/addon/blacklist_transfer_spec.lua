@@ -421,4 +421,12 @@ do
     check(failed.skipped==1 and #failed.add==0,"a name the book cannot place is skipped, not added")
 end
 
+-- A paste over 2,000,000 characters is refused before anything is stripped.
+do
+    local base=make({v=1,region=3,list={}})
+    check(BT.decode(base..(" "):rep(1000000),3),"a long run of spaces is stripped and the text reads")
+    local out,why=BT.decode(base..(" "):rep(2000000),3)
+    check(out==nil and why=="damaged","over 2,000,000 characters is damaged")
+end
+
 print(("RESULT blacklist-transfer %d passed 0 failed"):format(count))

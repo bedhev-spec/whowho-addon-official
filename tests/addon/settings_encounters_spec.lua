@@ -197,4 +197,16 @@ do
     check(band["Recherche de groupe"] and band["Groupes"],"French bands")
 end
 
+-- From two lines to one and back in one session: the positions of the first time return.
+do
+    local p,_,S,e=boot({484,800})
+    local function layout() local out={} for i,key in ipairs(ORDER) do local _,x,y=S.settingsTabs[key]:GetPoint(); out[i]=x.."/"..y.."/"..S.settingsTabs[key]:GetWidth() end return table.concat(out," ") end
+    local first=layout()
+    check(select(3,S.settingsTabs.changelog:GetPoint())==-111,"484: the last tab is on the second line")
+    e.UIParent:SetSize(1284,800); S.Layout()
+    check(select(3,S.settingsTabs.changelog:GetPoint())==-71,"1284: one line")
+    e.UIParent:SetSize(484,800); S.Layout()
+    check(layout()==first,"484 again: the same positions and widths as the first time")
+end
+
 print(("RESULT settings-encounters %d passed"):format(count))

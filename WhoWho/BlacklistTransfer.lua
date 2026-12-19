@@ -7,6 +7,7 @@ local book = namespace.AddressBook
 
 local PREFIX, VERSION = "WhoWho", 1
 local MAX_TEXT, MAX_RAW, MAX_PLAYERS, MAX_NOTE, KEEP_NOTES = 500000, 8 * 1024 * 1024, 5000, 256, 5
+local MAX_PASTE = 2000000 -- pasted text, before the spaces a chat app adds are stripped
 local MAX_NOTE_BYTES, MAX_REASON_SCAN = 4096, 64
 local CALLS = {"CompressString", "DecompressString", "EncodeBase64", "DecodeBase64", "SerializeCBOR", "DeserializeCBOR"}
 
@@ -129,7 +130,7 @@ end
 -- Checked rows {name, reasons, note} and the count of unusable rows; nil and "damaged", "region", "newer" or "unavailable".
 function T.decode(text, region)
     if not T.available() then return nil, "unavailable" end
-    if type(text) ~= "string" then return nil, "damaged" end
+    if type(text) ~= "string" or #text > MAX_PASTE then return nil, "damaged" end
     text = text:gsub("[^!-~]", "") -- the text is ASCII: drop spaces, line breaks and any invisible or no-break character
     if #text > MAX_TEXT then return nil, "damaged" end
     local number, body = text:match("^" .. PREFIX .. "(%d+):(.*)$")
