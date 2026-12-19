@@ -87,11 +87,17 @@ end
 for _,section in ipairs({"friend","blacklist"}) do
     S.SetSection(section); S.Select(S.filtered[1])
     S.filterMenu:Show(); check(S.filterMenu:IsShown(),section..": the filter menu opens"); audit(section.." filter menu",3); S.filterMenu:Hide()
-    S.editor.Open(S.selected,section,"",false); audit(section.." editor",3); S.editor.Hide()
+    S.editor.Open(S.selected,section,"",false); check(S.editor.IsShown(),section..": the editor opens"); audit(section.." editor",3); S.editor.Hide()
     S.rows[1].deleteButton:Click(); check(S.deleteDialog:IsShown(),section..": the delete dialog opens"); audit(section.." delete dialog",3)
     S.deleteDialog:Hide()
     check(not S.deleteDialog:IsShown() and not S.filterMenu:IsShown() and not S.editor.IsShown(),section..": all closed again")
 end
+for _,section in ipairs({"guildBlacklist","achievements"}) do S.SetSection(section); audit(section) end
+S.SetSection("encounters")
+for _,view in ipairs({"group","pvp","blacklist"}) do S.SetEncountersView(view); audit("encounters "..view) end
+S.SetSection("settings")
+for _,tab in ipairs({"alerts","friends","encounters","changelog","general"}) do S.settingsTabs[tab]:Click(); audit("settings "..tab) end
+
 -- A pager's arrows are gold, not the cream of the bordered icons.
 do
     local pager=p.Pager(e.UIParent,function() end,function() return false end)
@@ -102,11 +108,6 @@ do
         fire(b,"OnLeave"); check(hexIs(b.icon.vertexColor,"FFD100"),"pager "..name..": gold after leaving")
     end
 end
-for _,section in ipairs({"guildBlacklist","achievements"}) do S.SetSection(section); audit(section) end
-S.SetSection("encounters")
-for _,view in ipairs({"group","pvp","blacklist"}) do S.SetEncountersView(view); audit("encounters "..view) end
-S.SetSection("settings")
-for _,tab in ipairs({"alerts","friends","encounters","changelog","general"}) do S.settingsTabs[tab]:Click(); audit("settings "..tab) end
 
 -- Chips: Forever edge, fill and white text, readable.
 local function chipsIn(frame)
