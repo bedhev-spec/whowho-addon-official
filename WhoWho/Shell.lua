@@ -193,7 +193,7 @@ local function paintNav()
         P.Type(button.label,compact and (button.selected and "compactSelected" or "compactNav") or (button.selected and "action" or "nav"))
         button.label:SetTextColor(unpack(button.selected and C.text or C.body))
         P.SetPaletteTint(button.icon,button.selected and C.copper or C.muted)
-        P.Dress("nav",button,compact)
+        P.Dress("nav",button)
     end
 end
 function S.Refresh(resetSelectionScroll)

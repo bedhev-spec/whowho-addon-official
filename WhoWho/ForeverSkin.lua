@@ -181,7 +181,7 @@ function painters.noteInset(edge,fill,parent)
     hide(edge); hide(fill)
 end
 
-function painters.paint(texture,_,color)
+function painters.paint(texture,color)
     if color~=C.panel then return false end
     plain(texture,"120D0A",.55)
 end
@@ -300,7 +300,7 @@ function painters.detailHead(owner,top,lineHeight,height,docked,view)
     syncHead(head)
 end
 
--- Achievement rows. The bar's fill is the art's green desaturated and tinted gold; nil here keeps the art's green.
+-- Achievement rows. The bar's fill is the art's green desaturated and tinted gold.
 local barTint={1,.78,.2}
 local barWidth=117
 local textLit,textDim=I.rgb("FFFFFF"),I.rgb("A8997F")
@@ -336,13 +336,10 @@ function painters.achievementPaint(row,earned,progress)
     for _,text in ipairs({row.title,row.line}) do text:SetTextColor(unpack(ink)) end
     p.ground:SetAtlas("Legacy-Progressbar-BG"); p.bar:SetAtlas("Legacy-Progressbar-Fill"); p.frame:SetAtlas("Legacy-Progressbar-Frame")
     p.light:SetAtlas("Legacy-Progressbar-Fill"); p.light:SetBlendMode("ADD")
-    for _,piece in ipairs({p.bar,p.light}) do
-        piece:SetDesaturated(barTint~=nil)
-        if barTint then piece:SetVertexColor(unpack(barTint)) else piece:SetVertexColor(1,1,1,1) end
-    end
+    for _,piece in ipairs({p.bar,p.light}) do piece:SetDesaturated(true); piece:SetVertexColor(unpack(barTint)) end
     for _,piece in ipairs({p.ground,p.bar,p.frame}) do piece:SetShown(progress==true) end
     -- A desaturated green is dark and a tint only darkens it: the same fill added once more brings the gold up.
-    p.light:SetShown(progress==true and barTint~=nil)
+    p.light:SetShown(progress==true)
 end
 -- Places the pieces and the text of a row of this width: title and status in the band, the rule line beside the bar.
 function painters.achievementRow(row,width)

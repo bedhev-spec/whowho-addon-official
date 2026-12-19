@@ -236,7 +236,7 @@ function P.Paint(frame, color)
     local texture = frame:CreateTexture(nil, "BACKGROUND")
     texture:SetAllPoints(frame)
     P.SetPaletteFill(texture,color)
-    P.Dress("paint",texture,frame,color)
+    P.Dress("paint",texture,color)
     return texture
 end
 function P.Material(frame, name, slice, layer)

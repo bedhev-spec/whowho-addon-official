@@ -9,8 +9,8 @@ local function check(cond,msg)
 end
 
 local parts={"material","paint","paneEdge","rowChrome","font","label","button","choice","choicePaint","chip",
-    "field","fieldFont","pageHeader","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
-    "rosterRow","rosterRowPaint","viewSwitch","viewSwitchPaint","nav","window","tabRule","rosterColumns","detailPane","detailHead","achievementPaint","achievementRow","bandHover",
+    "field","fieldFont","noteInset","dialog","sectionBand","scrollThumb","scrollBar","slider","settingRow",
+    "rosterRow","viewSwitch","viewSwitchPaint","nav","window","tabRule","rosterColumns","detailPane","detailHead","achievementPaint","achievementRow","bandHover",
     "filterChoice","alertBanner","alertSize","alertName","bannerOpacity","toast","toastArrange","rimLight"}
 
 local cur -- the booted namespace, for hooks that need today's state
@@ -87,17 +87,17 @@ local function isColor(x) return type(x)=="table" and isNum(x[1]) end
 local function opt(f) return function(x) return x==nil or f(x) end end
 local function with(f,...) local keys={...}; return function(x) if not f(x) then return false end for _,k in ipairs(keys) do if x[k]==nil then return false end end return true end end
 local shape={
-    material={isTex,isFrame,isStr}, paint={isTex,isFrame,isColor}, paneEdge={isTex,isFrame,isStr},
-    rowChrome={with(isFrame,"background","rule","leadingEdge")}, font={isObj,isNum,opt(isStr)}, label={isFont,isStr,isColor},
+    material={isTex,isFrame,isStr}, paint={isTex,isColor}, paneEdge={isTex,isFrame,isStr},
+    rowChrome={with(isFrame,"background","rule","leadingEdge")}, font={isObj,isNum}, label={isFont,isStr,isColor},
     button={isFrame}, choice={with(isFrame,"box","mark"),isBool}, choicePaint={with(isFrame,"label")},
-    chip={with(isFrame,"text"),isTex,isTex}, field={with(isFrame,"fieldSkin"),isBool}, fieldFont={isFrame}, pageHeader={isTex,isTex,isFrame},
+    chip={with(isFrame,"text"),isTex,isTex}, field={with(isFrame,"fieldSkin"),isBool}, fieldFont={isFrame},
     noteInset={isTex,isTex,isFrame}, dialog={with(isFrame,"fill","rim")}, sectionBand={with(isFrame,"caption","count","fill")},
     scrollThumb={with(isFrame,"thumb","rail")}, scrollBar={with(isFrame,"thumb","rail")},
     slider={function(x) return x.kind=="Slider" end,isTex,isBool}, settingRow={isFrame,isTex,isTex},
-    rosterRow={with(isFrame,"background","rule")}, rosterRowPaint={with(isFrame,"leadingEdge")},
+    rosterRow={with(isFrame,"background","rule")},
     viewSwitch={with(isFrame,"buttons"),isTex,isTex}, viewSwitchPaint={with(isFrame,"buttons"),function(x) return isStr(x) or isNum(x) end},
     filterChoice={with(isFrame,"label","indicator")},
-    nav={with(isFrame,"icon","label"),isBool}, tabRule={isTex,isNum},
+    nav={with(isFrame,"icon","label")}, tabRule={isTex,isNum},
     rosterColumns={function(x) return type(x)=="table" and #x==2 and isFont(x[1]) and isFont(x[2]) end},
     detailPane={isFrame,isTex}, detailHead={isFrame,isNum,isNum,isNum,isBool,opt(isFrame)},
     achievementPaint={with(isFrame,"entry","title","status","line","track","fill"),isBool,isBool}, achievementRow={with(isFrame,"textLeft","maxLine","line"),isNum}, bandHover={with(isFrame,"caption","count","hit"),isBool},
@@ -121,7 +121,6 @@ local facts={
         rowKinds[control.kind]=true
         return edge.allPoints==control and edge.sublevel==nil and surface.sublevel==1 and surface.parent==control
     end,
-    pageHeader=function(band,rule,parent) return band.sublevel==-2 and band.height>1 and rule.height==1 and rule.sublevel==nil and band.parent==parent end,
     -- The two column labels of the Friends list that are shown, in the order Role, Status, on one frame.
     rosterColumns=function(labels)
         local want={"Role","Status"}
@@ -148,7 +147,7 @@ local facts={
     achievementRow=function(row,width) return width==row:GetWidth() and row.line.parent==row end,
     -- A one pixel rule on a pane, with the overhang that lines it up with its tabs: 6 where the pane insets it, else 0.
     tabRule=function(rule,overhang) return rule.height==1 and rule.layer=="BORDER" and (overhang==0 or overhang==6) and rule.parent~=nil and rule.parent.kind=="Frame" end,
-    nav=function(button,compact) return compact==(button:GetParent():GetWidth()==cur.LayoutMetrics.compactNavWidth) end,
+    nav=function(button) return button:GetParent()==cur.Shell.navFrame end,
     -- A row button of the filter menu with its own check mark: not a facet heading (an action button), not the menu's other buttons.
     filterChoice=function(button)
         filterChoices=filterChoices+1

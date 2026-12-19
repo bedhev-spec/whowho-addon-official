@@ -272,7 +272,6 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         row.selectedColor=C.friendSelected
         P.UpdateButton(row)
         row.leadingEdge:SetShown(row.selected)
-        P.Dress("rosterRowPaint",row)
         P.SetPaletteFill(row.rule,C.line)
         row.name:SetText(guild and displayText(record.fullName) or record.fullName)
         if blacklist then

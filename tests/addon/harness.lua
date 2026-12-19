@@ -185,7 +185,6 @@ function H.fresh(_, preferences, viewport, manual)
     function methods:SetAtlas(v,useAtlasSize) self.atlas=v; self.useAtlasSize=useAtlasSize; self.texCoord=nil end
     function methods:GetAtlas() return self.atlas end
     function methods:SetTexCoord(...) self.texCoord={...} end
-    function methods:SetDrawLayer(layer,sublevel) self.layer=layer; self.sublevel=sublevel end
     function methods:SetRotation(v) self.rotation=v end
     function methods:SetOrientation(v) self.orientation=v end
     function methods:SetShadowColor(...) self.shadowColor={...} end

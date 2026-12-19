@@ -51,7 +51,6 @@ local function applyFont(label,file,size)
     end
     return true
 end
-P.ThemeInternal.applyFont=applyFont
 -- A label with wwFonts={size,covers,yes,no} re-picks yes or no each time its text is set (Gelasio or Noto SemiBold; the client's font or Noto).
 local function followText(label)
     if label.wwFollow or type(label.SetText)~="function" then return end
@@ -94,7 +93,7 @@ function P.ThemeInternal.fieldFont(box)
     if applyFont(box,file,size) then box.wwFile=file end
 end
 function P.FontSize(label,size,weight)
-    if P.Dress("font",label,size,weight) then return end
+    if P.Dress("font",label,size) then return end
     local path=label:GetFont()
     local latin=latinClient()
     local preferred=path

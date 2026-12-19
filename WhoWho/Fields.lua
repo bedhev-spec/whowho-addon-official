@@ -11,7 +11,6 @@ function P.PageHeader(parent,height)
     rule:SetHeight(1); rule:SetColorTexture(unpack(C.line))
     rule:SetPoint("BOTTOMLEFT",band,"BOTTOMLEFT",0,0)
     rule:SetPoint("BOTTOMRIGHT",band,"BOTTOMRIGHT",0,0)
-    P.Dress("pageHeader",band,rule,parent)
     return band
 end
 -- Text and scroll frames stay with their owning pane. The two textures never receive input.
