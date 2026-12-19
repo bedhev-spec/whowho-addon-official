@@ -700,7 +700,7 @@ function S.Create()
         S.Refresh()
     end,rosterPointerBlocked)
     list:EnableMouseWheel(true); list:SetScript("OnMouseWheel",function(_, delta) if not rosterPointerBlocked() then S.offset=S.offset-delta; S.Refresh() end end)
-    S.footer=placeLabel(w,"",24,31-D.windowHeight,"meta",C.muted)
+    S.footer=placeLabel(w,"",24,-D.footerTop(),"meta",C.muted)
     P.BatchRefreshControls.Create(w,list,rosterPointerBlocked,watchMidnight,function() return friendsChangedWhileHidden end)
     P.RecordDetail.Create(w,{placeLabel=placeLabel,rosterPointerBlocked=rosterPointerBlocked,showFooter=showFooter,fieldText=fieldText})
     do

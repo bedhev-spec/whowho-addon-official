@@ -418,7 +418,7 @@ local function sidePane(parent)
         for _,s in pairs(self.sections) do
             s:ClearAllPoints(); s:SetPoint("TOPLEFT"); s:SetSize(width,height)
             -- With a band the title's first line centres in it.
-            s.title:SetWidth(0); local line=math.ceil(s.title:GetStringHeight()); s.title:SetWidth(inner)
+            s.title:SetWidth(inner); local line=P.FirstLine(s.title)
             local titleY=D.headAt(true,line,23)
             position(s.title,25,titleY)
             local titleHeight=math.ceil(s.title:GetStringHeight())

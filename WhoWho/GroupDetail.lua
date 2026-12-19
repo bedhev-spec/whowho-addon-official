@@ -2,7 +2,7 @@
 local P=WhowhoPreview
 local L=P.L
 local C=P.colors
-local label,firstLine=P.EncounterDetail.label,P.EncounterDetail.firstLine
+local label,placePrompt=P.EncounterDetail.label,P.EncounterDetail.placePrompt
 local LM=P.LayoutMetrics
 local D={}
 P.GroupDetail=D
@@ -77,13 +77,6 @@ function D.Create(pane,add)
         if entry and entry.saved then return bottom+chipHeight+12 end
         return actions+12
     end
-    -- With a band the prompt's first line centres in it. Display(nil) runs it: every Arrange and SetPrompt is followed by a Display.
-    local function placePrompt()
-        local line=firstLine(prompt)
-        local top=LM.headAt(docked,line,23)
-        prompt:ClearAllPoints(); prompt:SetPoint("TOPLEFT",25,-top)
-        P.Dress("detailHead",panel,top,line,math.ceil(prompt:GetStringHeight()),docked==true)
-    end
     -- keep: the same player stays at the scroll position it had.
     local function layout(keep)
         local w=panel:GetWidth()
@@ -95,7 +88,7 @@ function D.Create(pane,add)
         prompt:SetWidth(w-50)
         if not entry then return end
         local cw=view:GetWidth()
-        local first=firstLine(name)
+        local first=P.FirstLine(name)
         local shift=LM.headBand>0 and LM.headRoom(first) or 0
         local y=place(name,shift,cw)
         local nameHeight=y-shift
@@ -128,7 +121,7 @@ function D.Create(pane,add)
         local addable=e~=nil and not e.saved and not e.blocked
         friendButton:SetShown(addable); listButton:SetShown(addable)
         chip:SetShown(e~=nil and (e.saved~=nil or e.guild==true))
-        if not e then placePrompt(); return end
+        if not e then placePrompt(panel,prompt,docked); return end
         name:SetText(e.name); name:SetTextColor(unpack(e.color))
         meta:SetText(e.meta)
         for i,text in ipairs(e.lines) do

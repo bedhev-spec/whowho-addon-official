@@ -14,6 +14,8 @@ local D = {
     rowNameTop=9, rowNoteTop=32, joinedNameTop=7, joinedLateTop=29,
 }
 WhowhoPreview.LayoutMetrics = D
+-- Top of the footer line and of the refresh status that takes its place.
+function D.footerTop() return D.windowHeight-31 end
 function D.headStart(docked) return docked and D.headTopDocked or D.headTop end
 -- Space above a first line of this height, so that it centres in the band.
 function D.headRoom(lineHeight) return (D.headBand-lineHeight)/2 end

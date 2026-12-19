@@ -141,6 +141,14 @@ function P.PlaceLabel(parent,text,x,y,font,color)
     label:SetJustifyH("LEFT")
     return label
 end
+-- Height of a label's first line: its text measured unwrapped.
+function P.FirstLine(label)
+    local width=label:GetWidth()
+    label:SetWidth(0)
+    local height=math.ceil(label:GetStringHeight())
+    label:SetWidth(width)
+    return height
+end
 function P.DisplayText(text) return (text:gsub("|","||")) end
 local glyphIndices={friends=0,blacklist=1,encounters=2,settings=3,search=4,filter=5,online=6,unknown=7,copy=14,trash=16,guildBlacklist=17,refreshAll=18,trophy=20,lock=21,chevronLeft=22,chevronUp=9,chevronDown=10,chevronRight=23}
 function P.Glyph(parent, name, size, color)

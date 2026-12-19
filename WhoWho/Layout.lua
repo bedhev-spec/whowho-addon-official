@@ -213,7 +213,7 @@ function S.Layout()
     S.window:SetSize(width,D.windowHeight); at(S.navFrame,inset,D.headerHeight); S.navFrame:SetSize(navWidth,D.paneHeight)
     S.ResetFooter()
     S.footer:SetWidth(width-48); S.footer:SetWordWrap(false)
-    at(S.footer,24,D.windowHeight-31)
+    at(S.footer,24,D.footerTop())
     if S.refreshStatus then S.refreshStatus:SetWidth(width-48) end
     local narrow=navWidth==D.compactNavWidth
     local defaultHeight=narrow and 48 or 40

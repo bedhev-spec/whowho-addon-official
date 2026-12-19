@@ -336,7 +336,7 @@ function S.ArrangeRecordText()
     d.name:SetWidth(nameWidth)
     d.prompt:SetWidth(width); at(d.prompt,25,23+shift) -- its first line centres on the title
     local nameHeight=math.max(1,math.min(57,math.ceil(d.name:GetStringHeight())))
-    d.name:SetWidth(0); local lineHeight=math.ceil(d.name:GetStringHeight()); d.name:SetWidth(nameWidth)
+    local lineHeight=P.FirstLine(d.name)
     -- The first line centres like the title, then drops by the baseline gap of the smaller font (about .3 em).
     local _,titleSize=S.pageTitle:GetFont(); local _,nameSize=d.name:GetFont()
     local nameY=headerTop+shift+math.max(0,(headerHeight-lineHeight)/2)+(titleSize-nameSize)*.3
@@ -344,7 +344,7 @@ function S.ArrangeRecordText()
     nameY=D.headAt(not compact,lineHeight,nameY,shift)
     local promptLine,promptY=lineHeight,23+shift
     if S.selected==nil then
-        d.prompt:SetWidth(0); promptLine=math.ceil(d.prompt:GetStringHeight()); d.prompt:SetWidth(width)
+        promptLine=P.FirstLine(d.prompt)
         promptY=D.headAt(not compact,promptLine,promptY,shift)
         at(d.prompt,25,promptY)
     end

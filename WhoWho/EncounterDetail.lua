@@ -25,13 +25,12 @@ local function clipped(field,singleLine)
     return field:GetStringHeight()>field:GetHeight()
 end
 
--- Height of a field's first line: its text measured unwrapped.
-local function firstLine(field)
-    local width=field:GetWidth()
-    field:SetWidth(0)
-    local height=math.ceil(field:GetStringHeight())
-    field:SetWidth(width)
-    return height
+-- With a band the prompt's first line centres in it. Display(nil) runs it: every Arrange and SetPrompt is followed by a Display.
+local function placePrompt(panel,prompt,docked)
+    local line=P.FirstLine(prompt)
+    local top=LM.headAt(docked,line,23)
+    prompt:ClearAllPoints(); prompt:SetPoint("TOPLEFT",25,-top)
+    P.Dress("detailHead",panel,top,line,math.ceil(prompt:GetStringHeight()),docked==true)
 end
 
 -- The scroll area owns its text; the record action remains accessible below it.
@@ -65,13 +64,6 @@ function D.Create(pane,copyRecord)
     P.Tooltip(copy,L("Copy name"))
     local bound,paintedGroup,paintedKey,docked
     local viewTop=0 -- the view's top in the panel, set by Arrange
-    -- With a band the prompt's first line centres in it. Display(nil) runs it: every Arrange and SetPrompt is followed by a Display.
-    local function placePrompt()
-        local line=firstLine(prompt)
-        local top=LM.headAt(docked,line,23)
-        prompt:ClearAllPoints(); prompt:SetPoint("TOPLEFT",25,-top)
-        P.Dress("detailHead",panel,top,line,math.ceil(prompt:GetStringHeight()),docked==true)
-    end
     local function place(field,x,y,w)
         field:ClearAllPoints(); field:SetPoint("TOPLEFT",x,-y)
         field:SetWidth(w); field:SetWordWrap(true); field:SetNonSpaceWrap(true)
@@ -107,7 +99,7 @@ function D.Create(pane,copyRecord)
         prompt:SetShown(group==nil); view:SetShown(group~=nil)
         if not group then
             bound,paintedGroup=nil,nil
-            placePrompt()
+            placePrompt(panel,prompt,docked)
             return
         end
         local key=table.concat(reasons,"\31").."\30"..affiliation.."\30"..(className or "")
@@ -124,7 +116,7 @@ function D.Create(pane,copyRecord)
         local copyY=math.floor(fontSize*0.77+0.5)-(copy:GetHeight()-4)
         local shift=math.max(0,-copyY)
         local copyTop=copyY+shift
-        local line=firstLine(name)
+        local line=P.FirstLine(name)
         -- In a band the name and the button centre on its first line.
         if LM.headBand>0 then shift=LM.headRoom(line); copyTop=shift+(line-copy:GetHeight())/2 end
         local y=place(name,0,shift,nameWidth)
@@ -191,4 +183,4 @@ function D.Create(pane,copyRecord)
     return panel,copy
 end
 
-D.label,D.clipped,D.firstLine=label,clipped,firstLine
+D.label,D.clipped,D.placePrompt=label,clipped,placePrompt
