@@ -13,6 +13,7 @@ WhowhoPreview.localeFr = {
     ["Theme"] = "Thème",
     ["Reload to apply the theme."] = "Rechargez l’interface pour appliquer le thème.",
     ["Reload now"] = "Recharger",
+    ["Not during combat. Try again after combat."] = "Impossible en combat. Réessayez après le combat.",
     ["Not available in this game version."] = "Indisponible dans cette version du jeu.",
     ["Blacklisted player"] = "Joueur sur liste noire",
     ["Default"] = "Par défaut",

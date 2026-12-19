@@ -1,4 +1,4 @@
--- Settings > General theme switch: the saved choice, the reload line, the unavailable state, the hidden Colors row and the layout. Simulated.
+-- Settings > General theme switch: the saved choice, the reload line, the answer in combat, the unavailable state, the hidden Colors row and the layout. Simulated.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local K=dofile(root.."/tests/addon/skin_support.lua")(root,H)
@@ -68,6 +68,45 @@ do
     state.combat=false; p.SaveReminder.click(); eq(state.reloads,1,"the banner click does nothing while no banner shows")
 end
 
+-- A click in combat is answered on the line; a pick and a reopened page bring the usual line back.
+local lines={enUS={"Reload to apply the theme.","Not during combat. Try again after combat."},
+    frFR={"Rechargez l’interface pour appliquer le thème.","Impossible en combat. Réessayez après le combat."}}
+local themes={whowho="forever",forever="whowho"}
+for running,other in pairs(themes) do
+    for language,text in pairs(lines) do
+        local tag=running.." "..language
+        local p,e,S,state=open(1284,{theme=running=="forever" and "forever" or nil},nil,language)
+        local function refuse(how)
+            state.combat=true; S.themeReload:Click()
+            eq(S.themeNote.text,text[2],tag..": a click in combat says so "..how)
+            check(lineShown(S) and S.themeReload:IsShown(),tag..": the line and the button stay "..how)
+        end
+        local function usual(how)
+            eq(S.themeNote.text,text[1],tag..": the usual line is back "..how)
+            check(lineShown(S) and S.themeReload:IsShown(),tag..": with its button "..how)
+            eq(S.themeNote:GetWidth(),math.ceil(S.themeNote:GetUnboundedStringWidth())+2,tag..": at its own width "..how)
+        end
+        S.themeSwitch.buttons[other]:Click()
+        refuse("at first"); refuse("again")
+        eq(state.reloads,0,tag..": and does not reload")
+        S.themeSwitch.buttons[other]:Click()
+        usual("after the same pick")
+        refuse("after a pick")
+        S.themeSwitch.buttons[running]:Click()
+        check(not lineShown(S) and not S.themeReload:IsShown(),tag..": the running theme removes the line")
+        S.themeSwitch.buttons[other]:Click()
+        usual("after both picks")
+        refuse("before the page closes")
+        S.SetSection("friend"); S.SetSection("settings")
+        usual("on a reopened page")
+        eq(state.reloads,0,tag..": still no reload")
+        refuse("before the fight ends")
+        state.combat=false; S.themeReload:Click()
+        eq(state.reloads,1,tag..": a click after combat reloads once")
+        eq(S.themeNote.text,text[1],tag..": and no longer speaks of combat")
+    end
+end
+
 -- Not available: the switch shows WhoWho, takes no clicks and says why; the saved choice stays.
 for _,saved in ipairs({{},{theme="forever"}}) do
     local p,e,S=open(1284,saved,"noTexture")
@@ -131,12 +170,17 @@ local function rect(f,kind)
 end
 local function disjoint(a,b) return a.x+a.w<=b.x+1e-6 or b.x+b.w<=a.x+1e-6 or a.y+a.h<=b.y+1e-6 or b.y+b.h<=a.y+1e-6 end
 local sides={}
-local function layout(width,language,saved,mode,click,narrow)
-    local p,e,S=open(width,saved,mode,language)
-    if click then S.themeSwitch.buttons.forever:Click() end
+-- click: the theme to pick; refused: then a reload click in combat.
+local function layout(width,language,saved,mode,click,narrow,refused)
+    local p,e,S,state=open(width,saved,mode,language)
+    if click then S.themeSwitch.buttons[click]:Click() end
+    if refused then
+        state.combat=true; S.themeReload:Click()
+        eq(S.themeNote.text,lines[language][2],width.." "..language..": the layout under test shows the combat line")
+    end
     -- A pane narrower than the line and the button together puts the button under the text.
     if narrow then S.settings:SetWidth(narrow); S.settings:Arrange(narrow) end
-    local tag=width.." "..tostring(language).." "..tostring(mode or (click and "line" or "plain"))
+    local tag=width.." "..tostring(language).." "..tostring(mode or (refused and "combat line" or click and "line" or "plain"))
     local parts={{"title",rect(S.themeTitle,"label")},{"switch",rect(S.themeSwitch)},{"slider",rect(S.scaleSlider)}}
     if S.themeNote:IsShown() then parts[#parts+1]={"note",rect(S.themeNote,"label")} end
     if S.themeReload:IsShown() then parts[#parts+1]={"button",rect(S.themeReload)} end
@@ -160,13 +204,16 @@ end
 for _,width in ipairs({1284,1054,724}) do
     for _,language in ipairs({"enUS","frFR"}) do
         layout(width,language,nil)
-        layout(width,language,nil,nil,true)
+        layout(width,language,nil,nil,"forever")
+        layout(width,language,nil,nil,"forever",nil,true)
         layout(width,language,{theme="forever"})
         layout(width,language,{theme="forever"},nil,false)
+        layout(width,language,{theme="forever"},nil,"whowho",nil,true)
         layout(width,language,nil,"noTexture")
     end
 end
 
-layout(724,"frFR",nil,nil,true,420)
+layout(724,"frFR",nil,nil,"forever",420)
+layout(724,"frFR",nil,nil,"forever",420,true)
 check(sides.under and sides.beside,"the button sits beside the line when it fits and under it when not")
 print(("RESULT theme setting %d passed"):format(count))

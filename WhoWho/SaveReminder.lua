@@ -88,9 +88,9 @@ end
 
 function R.shown() return showing end
 
--- Reloads the UI, from the click that calls it and never in combat.
+-- Reloads the UI, from the click that calls it and never in combat: false then.
 function R.reload()
-    if inCombat() then return end
+    if inCombat() then return false end
     local reload=ReloadUI
     if type(reload)=="function" then pcall(reload) end
 end

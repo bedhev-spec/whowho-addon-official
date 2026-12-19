@@ -225,9 +225,11 @@ function P.CreateSettings(window,S)
             if dragging then display(value) else P.SetScale(value) end
         end)
         pane:SetScript("OnHide",function(self) self:CancelScale() end)
+        local showNote
         pane:SetScript("OnShow",function()
             cancelled=false
             syncBannerButton()
+            showNote() -- before RefreshAlerts, which arranges the pane
             if pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
             if pane.RefreshAlerts then pane:RefreshAlerts() end
             pane:RefreshSummary()
@@ -239,12 +241,19 @@ function P.CreateSettings(window,S)
         ui.themeTitle=label("Theme","body",C.body,general)
         ui.themeNote=label("Reload to apply the theme.","small",C.muted,general)
         ui.themeNote:SetWordWrap(true)
-        ui.themeReload=P.Button(general,L("Reload now"),100,32,function() P.SaveReminder.reload() end)
+        local function arrangePane()
+            if pane:GetWidth()>0 then pane:Arrange(pane:GetWidth()) end
+        end
+        ui.themeReload=P.Button(general,L("Reload now"),100,32,function()
+            showNote(P.SaveReminder.reload()==false)
+            arrangePane()
+        end)
         P.RoundButton(ui.themeReload)
         local function saved() return usable and P.db.theme=="forever" and "forever" or "whowho" end
-        local function showNote()
+        function showNote(refused)
             local differs=usable and saved()~=running
-            ui.themeNote:SetText(L(usable and "Reload to apply the theme." or "Not available in this game version."))
+            ui.themeNote:SetText(L(not usable and "Not available in this game version."
+                or refused and "Not during combat. Try again after combat." or "Reload to apply the theme."))
             ui.themeNote:SetShown(differs or not usable)
             ui.themeReload:SetShown(differs)
         end
@@ -253,7 +262,7 @@ function P.CreateSettings(window,S)
             P.db.theme=key=="forever" and "forever" or nil
             ui.themeSwitch:Paint(key)
             showNote()
-            if pane:GetWidth()>0 then pane:Arrange(pane:GetWidth()) end
+            arrangePane()
         end,{{"whowho","WhoWho"},{"forever","WoW Forever"}})
         ui.themeSwitch:Paint(saved())
         if not usable then
