@@ -129,9 +129,9 @@ end
 local function chipLook(chip,tag)
     local edge,fill,ink=paintOf(chip)
     check(hexIs(edge,"A98C63") and edge[4]==1,tag..": edge A98C63, opaque")
-    check(hexIs(fill,"7D664A") and fill[4]==1,tag..": fill 7D664A, opaque")
+    check(hexIs(fill,"4A3826") and fill[4]==1,tag..": fill 4A3826, opaque")
     check(same(ink,p.colors.text) and hexIs(ink,"FFFFFF"),tag..": white text")
-    check(contrast(ink,fill)>=4.5,tag..": the text reads on the fill ("..string.format("%.2f",contrast(ink,fill))..")")
+    check(contrast(ink,fill)>=7,tag..": the text reads on the fill, 7 or more: small letters, 5.4 was not readable in the game ("..string.format("%.2f",contrast(ink,fill))..")")
 end
 S.SetSection("blacklist"); S.Select(S.filtered[1])
 local shown=chipsIn(S.details)

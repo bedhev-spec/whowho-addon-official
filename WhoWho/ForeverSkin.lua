@@ -560,9 +560,9 @@ function painters.button(b)
     ink(b,enabled)
 end
 
--- A reason chip: lighter parchment edge and fill to stand out on the detail card, white text.
+-- A reason chip: a light edge round a dark beige fill, set off from the detail card; white text.
 function painters.chip(frame,edge,inner)
-    plain(edge,"A98C63",1); plain(inner,"7D664A",1)
+    plain(edge,"A98C63",1); plain(inner,"4A3826",1)
     P.SetPaletteText(frame.text,C.text)
 end
 
