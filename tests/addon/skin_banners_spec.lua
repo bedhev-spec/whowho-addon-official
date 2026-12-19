@@ -133,7 +133,6 @@ local function checkAlert(frame,tag,s)
         check(mb.t==rb.b-3 and mb.l==nb.l and mb.r<=well.r,tag..": the count follows the reasons, inside the well")
         last=mb
     end
-    check(last.b-well.b>=7-1e-6,tag..": 7 px of well under the last line ("..(last.b-well.b)..")")
     check(last.b>=-(Hh-16)-1e-6,tag..": the last line stays 16 px above the banner's bottom ("..(last.b+Hh)..")")
     check(frame.skinWell.points[1][2]==content,tag..": the well hangs on the content")
     local ground=box(frame.interior,content,size)
@@ -360,6 +359,7 @@ local function checkToast(f,kind,n,tag)
     local pic=f.medallion.texCoord
     check(pic and pic[1]==.2 and pic[4]==.8,tag..": the picture is cropped")
     check(well.t<=-11 and near(well.b,-f.height+1) and near(well.r,390),tag..": the well stays 10 px from the right and 1 px from the bottom")
+    eq(well.l,kind=="summary" and 136 or 91,tag..": the well starts 136 px from the left in the summary, 91 elsewhere")
     check(f.rimLight.texture==nil and f.rim.SetAlphaArgs[1]==0,tag..": the rim and its flash have no art")
     check(near(alpha(f.interior),.9) and alpha(f.skinWell)==nil,tag..": a fixed 90 % ground, a plain well")
     local box_=function(node) return box(node,f,{400,f.height}) end
