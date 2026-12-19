@@ -170,6 +170,7 @@ local function measure(cell)
         textHeights=math.ceil(heading:GetStringHeight())..","..(help and math.ceil(help:GetStringHeight()) or "-")}
 end
 local pageCells,grown,stackedSeen=0,0,0
+local narrow={}
 local heights={}
 for _,width in ipairs({1284,1054,724,480}) do
     for _,language in ipairs({"enUS","frFR"}) do
@@ -212,6 +213,7 @@ for _,width in ipairs({1284,1054,724,480}) do
                 -- The WhoWho look's heights, pinned at 1284 enUS (minimum height, text decides, single line, compact).
                 if width==1284 and language=="enUS" then heights[page]=heights[page] or {}; heights[page][i]=m.height end
                 if b[i].box.points[#b[i].box.points][1]=="TOPLEFT" then stackedSeen=stackedSeen+1 end
+                if width==480 and language=="enUS" and m.stacked then narrow[#narrow+1]=page.." "..i.." "..m.height end
                 pageCells=pageCells+1
             end
             -- The pages end below their last cell with the same room, so a page scrolls to its end as before.
@@ -254,5 +256,7 @@ for page,want in pairs({alerts={56,56,56,56,56},friends={56,56,56},encounters={5
     for i,h in ipairs(want) do eq(heights[page][i],h,"the WhoWho look at 1284 enUS: "..page.." cell "..i.." height") end
 end
 check(pageCells>=60,"the cells were met ("..pageCells..")")
+-- The Groups choice stacks its switch under the text at 480: text, 8 and the switch decide, in the WhoWho look.
+eq(table.concat(narrow,"; "),"encounters 2 145","the stacked cell at 480 enUS keeps its WhoWho height")
 check(stackedSeen>=1,"a cell with its switch stacked under the text was met ("..stackedSeen..")")
 print(string.format("RESULT skin cells %d passed",count))
