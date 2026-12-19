@@ -326,6 +326,7 @@ function H.fresh(_, preferences, viewport, manual)
     e.GameTooltip=node("GameTooltip","GameTooltip",e.UIParent); e.GameTooltip:Hide()
     s.env=e
     local namespace={}
+    s.namespace=namespace
     -- Load the runnable package's real entry order, including future small modules.
     -- Fengari intentionally has no io.open; the Python/scene caller provides the TOC text.
     local addon=assert(os.getenv("WHOWHO_ADDON_ROOT"),"set WHOWHO_ADDON_ROOT to the addon directory")

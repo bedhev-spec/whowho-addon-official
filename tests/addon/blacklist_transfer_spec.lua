@@ -261,11 +261,6 @@ do
     local text,n=BT.encode(mixed,3,true)
     check(n==1 and names(text)=="Fine Name","names the plan would skip are not exported")
     -- Count limit: 5000 pass and decode, 5001 are refused.
-    local function many(count)
-        local records={}
-        for i=1,count do records[i]=entry(i,"P"..i.." Q") end
-        return {export=function() return {regions={[3]={}}} end,rows=records}
-    end
     local function bookOf(count)
         local records={}
         for i=1,count do records[i]=entry(i,"Pl"..string.char(97+i%26).." Q"..i) end
@@ -312,7 +307,7 @@ do
     check(one({n="A B",r={"spam"},t="ok"..string.rep("\1",4093).."é"}).rows[1].note=="ok","a character cut by the 4096-byte limit ends the note before it")
     check(one({n="A B",r={"spam"},t="ok"..string.rep("\1",4092).."é"}).rows[1].note=="oké","a whole character at the limit is kept")
     check(one({n="A B",r={"spam"},t="ok"..string.rep("\1",4094).."\255"}).rows[1].note=="ok","bytes past 4096 are not read")
-    check(one({n="A B",r={"spam"},t="ok"..string.rep("\1",4095).."\226\130"}).rows[1].note=="ok","a character cut by the limit with a bad tail: still 'ok'")
+    check(one({n="A B",r={"spam"},t="ok"..string.rep("\1",4093).."\226\130"}).rows[1].note=="ok","a 3-byte character cut by the limit ends the note before it")
     -- Reasons: only the first 64 entries are looked at.
     local calls,realNext=0,e.next or next
     local function crafted(r)

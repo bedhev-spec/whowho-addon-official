@@ -159,6 +159,16 @@ function T.decode(text, region)
     return {rows = rows, bad = bad}
 end
 
+-- An entry's imported notes with new ones appended, the 5 newest kept.
+function T.keepNotes(existing, added)
+    local out = {}
+    for _, list in ipairs({existing or {}, added}) do
+        for _, item in ipairs(list) do out[#out + 1] = item end
+    end
+    while #out > KEEP_NOTES do table.remove(out, 1) end
+    return out
+end
+
 -- What an import would do, without changing anything: add, update (id, resulting reasons, notes to append),
 -- unchanged and skipped counts, Friend names met. A player repeated in the text is merged into one.
 function T.plan(list, store, region, ownName, withNotes)

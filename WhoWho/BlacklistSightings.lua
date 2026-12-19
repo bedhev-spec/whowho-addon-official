@@ -167,6 +167,24 @@ function B.installSightings()
         if record.guid then party.joins[record.guid]=nil elseif not keepJoins then party.forget(record.fullName) end
         return true
     end
+    -- Silences a whole import at once: the checks and the pruning run once, not per player (an import adds thousands).
+    -- Nothing is silenced unless every check passes.
+    function B.deferNewBlacklists(records,store,beforeCommit)
+        local stamped=advance()
+        if world and roster then party.track(clock,function() return world end) end
+        local region=read(GetCurrentRegion)
+        if A.store~=store or region~=A.region then return false end
+        for _,record in ipairs(records) do
+            if A.region~=record.region then return false end
+        end
+        if beforeCommit and not beforeCommit() then return false end
+        if stamped then pruneCooldowns(false) end
+        for _,record in ipairs(records) do
+            startCooldown(record.region,record.fullName,stamped and newEntryCooldown,true,false)
+            if record.guid then party.joins[record.guid]=nil else party.forget(record.fullName) end
+        end
+        return true
+    end
     local function trackingPlate()
         for token in pairs(plates) do
             if previous[token] then return true end
