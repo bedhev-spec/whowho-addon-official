@@ -69,6 +69,21 @@ local function spacing(p,S,buttons,tag)
     both("after a wider caption")
 end
 
+-- The very first open already places them, from the PvE page (no mode) and from the PvP page: a new login each.
+for look,saved in pairs({["WoW Forever"]={theme="forever"},WhoWho={}}) do
+    for _,language in ipairs({"enUS","frFR"}) do
+        for _,mode in ipairs({"pve","pvp"}) do
+            local tag=look.." "..language.." first open "..mode
+            local p,_,e,S=K.boot(1054,saved,nil,language)
+            check(p.ForeverSkin.active()==(look=="WoW Forever") and e.WhowhoGroupClearDialog==nil,tag..": a new login, no dialog yet")
+            p.GroupClear.Open(S.window,mode=="pvp" and mode or nil)
+            local box=e.WhowhoGroupClearDialog
+            check(box:IsShown(),tag..": the dialog opens")
+            apart(box,{box.confirm,box.cancel},tag)
+        end
+    end
+end
+
 for _,width in ipairs({1284,1054,724}) do
     for _,language in ipairs({"enUS","frFR"}) do
         local p,s,S,themed=dialogs(width,{theme="forever"},language)
