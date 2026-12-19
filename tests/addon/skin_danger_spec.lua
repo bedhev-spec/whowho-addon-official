@@ -1,4 +1,5 @@
--- WoW Forever look, Delete and Clear list: Cancel's dark plate with red text and icon, never the red art of Save. Simulated.
+-- WoW Forever look, Delete and Clear list: Cancel's dark plate with red text and icon, never the red art of Save.
+-- In both looks: the two buttons of each dialog stand 12 px apart, centred. Simulated.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local K=dofile(root.."/tests/addon/skin_support.lua")(root,H)
@@ -37,6 +38,35 @@ end
 local function place(b)
     local at=b.points[1]
     return ("%s x %s, %s %s %s, %d anchor"):format(b:GetWidth(),b:GetHeight(),tostring(at[1]),tostring(at[2]),tostring(at[3]),#b.points)
+end
+
+-- Both buttons on one line, 12 px apart, as far from the left as from the right, inside the dialog.
+local function apart(box,pair,tag)
+    local confirm,cancel=pair[1],pair[2]
+    local a,b=cancel.points[1],confirm.points[1]
+    check(#cancel.points==1 and #confirm.points==1 and a[1]=="BOTTOM" and b[1]=="BOTTOM" and a[3]==24 and b[3]==24,tag..": both 24 px above the bottom")
+    local left,right=a[2]-cancel:GetWidth()/2,b[2]+confirm:GetWidth()/2
+    eq(b[2]-confirm:GetWidth()/2-(a[2]+cancel:GetWidth()/2),12,tag..": the space between them")
+    eq(left,-right,tag..": the pair is centred")
+    check(right<=box:GetWidth()/2-24,tag..": inside the dialog's margins ("..right.." of "..box:GetWidth()/2 ..")")
+end
+local function spacing(p,S,buttons,tag)
+    local clear=buttons["Clear list"]
+    local box=clear[1]:GetParent()
+    local function both(how)
+        S.deleteDialog:Hide(); box:Hide(); S.scrim:Hide()
+        S.rows[1].deleteButton:Click(); check(S.deleteDialog:IsShown(),tag..": the delete dialog opens "..how)
+        apart(S.deleteDialog,buttons.Delete,tag.." Delete "..how)
+        eq(buttons.Delete[1].points[1][2],56,tag.." Delete "..how..": Delete stays at its place")
+        for _,mode in ipairs({"pve","pvp"}) do
+            p.GroupClear.Open(S.groups,mode); check(box:IsShown(),tag..": the clear dialog opens "..how)
+            apart(box,clear,tag.." Clear "..mode.." "..how)
+        end
+    end
+    both("as built")
+    -- A width that changes after the build counts from the next time the dialog opens.
+    for _,pair in pairs(buttons) do pair[1]:SetWidth(pair[1]:GetWidth()+21) end
+    both("after a wider caption")
 end
 
 for _,width in ipairs({1284,1054,724}) do
@@ -101,6 +131,8 @@ for _,width in ipairs({1284,1054,724}) do
             ps:fire(old,"OnLeave"); flat(C.danger,"left")
             eq(home,place(old),tag..": same size and place in both looks")
         end
+        spacing(p,S,themed,width.." "..language.." WoW Forever")
+        spacing(plain,PS,plainPairs,width.." "..language.." WhoWho")
         -- Save and Add keep the red art and the gold text.
         S.deleteDialog:Hide(); S.scrim:Hide()
         S.addButton:Click()
