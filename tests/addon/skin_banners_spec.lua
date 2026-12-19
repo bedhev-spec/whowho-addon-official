@@ -284,8 +284,9 @@ for _,value in ipairs({50,72,100}) do
 end
 
 -- ---- Achievement, update and save banners ----
-local function login(plain)
+local function login(plain,language)
     local p,s,e=H.fresh(root,K.prefs({theme=not plain and "forever" or nil}),{1284,800},{region=3,time=1000})
+    if language then e.GetLocale=function() return language end end
     local r={now=0,timers={},p=p,s=s,e=e}
     e.InCombatLockdown=function() return false end
     e.C_Timer={NewTimer=function(delay,cb)
@@ -383,6 +384,7 @@ local function checkToast(f,kind,n,tag)
         check(cb.l==100 and cb.t==-10 and cb.t-16>=-27 and cb.l>pb.r,tag..": the caption is 100 from the left, 10 down, in the strip above the line")
         local rb=box_(f.rule)
         check(rb.l==tb.l and rb.r<=body.r and rb.b>=body.b,tag..": the rule line lies in the body")
+        check(rb.t-f.rule:GetStringHeight()>=body.b,tag..": and so does its last line")
         eq(f.title.width,278,tag..": the title width")
         eq(f.rule.width,278,tag..": the rule width")
     else
@@ -473,6 +475,15 @@ do
     f.pointerOver=true
     f.scripts.OnMouseUp(f,"RightButton")
     check(not f:IsShown(),"a right click dismisses the banner")
+end
+
+-- A rule of two lines makes the banner of one achievement taller; both lines stay in the body.
+for _,language in ipairs({"enUS","frFR"}) do
+    local r=login(nil,language)
+    local f=showIds(r,{"whowho.true-colors"})
+    eq(f.rule:GetText(),r.p.L(r.p.AchievementCatalog.byId["whowho.true-colors"].line),language..": the True Colors line")
+    eq(f.height,112,language..": two lines make it 112 tall")
+    checkToast(f,"single",1,language.." True Colors")
 end
 
 -- The summary shows no leftover of the single arrangement, and the update after it shows none of the summary.

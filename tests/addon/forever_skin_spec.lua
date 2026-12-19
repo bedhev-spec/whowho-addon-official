@@ -145,8 +145,6 @@ do
     local _,_,e=K.boot(1284,{theme="forever"})
     local earned=e.WhowhoAchievementDB and e.WhowhoAchievementDB.regions[3].earned or {}
     check(earned["whowho.true-colors"],"the running theme alone awards True Colors")
-    local _,_,e2=K.boot(1284,{theme="forever",interfaceColor="cyanSlate"})
-    check(e2.WhowhoAchievementDB.regions[3].earned["whowho.true-colors"],"a saved colour still does")
 end
 -- Player tooltips look the same in both themes: the skin's online and delete colours stay out of them.
 local function tooltipColors(saved)

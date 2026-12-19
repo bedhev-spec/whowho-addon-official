@@ -73,6 +73,23 @@ for _,width in ipairs({1284,1054,724}) do
             s:fire(b,"OnEnter"); p.SetEnabled(b,false); state("disabled","disabled under the mouse")
             s:fire(b,"OnEnter"); state("disabled","hovered while disabled")
             p.SetEnabled(b,true); state("normal","enabled again")
+            if name=="Delete" then
+                -- A write that fails: the dialog stays with its error and Delete stays off until it is opened again.
+                local delete,writes=p.manual.delete,0
+                p.manual.delete=function() writes=writes+1; state("disabled","during the write"); return false,"Deleting is unavailable." end
+                s:fire(b,"OnEnter"); s:fire(b,"OnMouseDown","LeftButton"); state("pressed","pressed to delete")
+                b:Click()
+                check(writes==1 and S.deleteDialog:IsShown() and S.deleteError:GetText()==p.L("Deleting is unavailable."),tag..": the failed write is tried once and shown")
+                state("disabled","with the error shown")
+                s:fire(b,"OnMouseUp","LeftButton"); state("disabled","after the late mouse up")
+                b:Click(); check(writes==1,tag..": a second click writes nothing")
+                cancel:Click(); check(not S.deleteDialog:IsShown(),tag..": Cancel closes it")
+                state("disabled","closed")
+                S.rows[1].deleteButton:Click()
+                check(S.deleteDialog:IsShown() and S.deleteError:GetText()=="" and b:IsEnabled(),tag..": it opens again without the error")
+                state("normal","opened again")
+                p.manual.delete=delete
+            end
             -- The WhoWho look: the danger fill with the normal text, as before.
             local old,C=plainPairs[name][1],plain.colors
             local function flat(fill,how)
