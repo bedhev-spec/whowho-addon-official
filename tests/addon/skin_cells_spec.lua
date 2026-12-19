@@ -166,10 +166,11 @@ local function measure(cell)
     -- A switch stacked under the text (anchored at the left) ends the cell's content.
     local at=cell.box.points[#cell.box.points]
     if at[1]=="TOPLEFT" then bottom=topOf(cell.box)+cell.box:GetHeight() end
-    return {y=topOf(cell),height=cell:GetHeight(),above=topOf(heading),below=cell:GetHeight()-bottom,
+    return {y=topOf(cell),height=cell:GetHeight(),above=topOf(heading),below=cell:GetHeight()-bottom,boxTop=topOf(cell.box),boxHeight=cell.box:GetHeight(),stacked=at[1]=="TOPLEFT",
         textHeights=math.ceil(heading:GetStringHeight())..","..(help and math.ceil(help:GetStringHeight()) or "-")}
 end
 local pageCells,grown,stackedSeen=0,0,0
+local heights={}
 for _,width in ipairs({1284,1054,724,480}) do
     for _,language in ipairs({"enUS","frFR"}) do
         local tag=width.." "..language
@@ -202,6 +203,13 @@ for _,width in ipairs({1284,1054,724,480}) do
                 eq(n.above-m.above,1,ctag..": 1 more above the caption")
                 eq(n.below-m.below,1,ctag..": 1 more below the last line")
                 eq(n.height-m.height,2,ctag..": 2 higher")
+                eq(n.stacked,m.stacked,ctag..": stacked in both looks")
+                if not n.stacked then
+                    eq(n.boxTop-m.boxTop,1,ctag..": the box or switch is 1 lower")
+                    check(math.abs(n.boxTop+n.boxHeight/2-n.height/2)<=.5,ctag..": the box is centred in its cell")
+                end
+                -- The WhoWho look's heights, pinned at 1284 enUS (minimum height, text decides, single line, compact).
+                if width==1284 and language=="enUS" then heights[page]=heights[page] or {}; heights[page][i]=m.height end
                 if b[i].box.points[#b[i].box.points][1]=="TOPLEFT" then stackedSeen=stackedSeen+1 end
                 pageCells=pageCells+1
             end
@@ -239,6 +247,11 @@ for _,width in ipairs({1284,1054,724,480}) do
     end
 end
 check(noticeSeen==16,"the notice was met in every run")
+-- minimum height (default 56, general 52), text decides (68, and the Groups choice 102), compact guild cell (44).
+for page,want in pairs({alerts={56,56,56,56,56},friends={56,56,56},encounters={56,102},general={52,68,44,68,52,52,52,52}}) do
+    eq(#heights[page],#want,"pinned "..page..": the cells")
+    for i,h in ipairs(want) do eq(heights[page][i],h,"the WhoWho look at 1284 enUS: "..page.." cell "..i.." height") end
+end
 check(pageCells>=60,"the cells were met ("..pageCells..")")
 check(stackedSeen>=1,"a cell with its switch stacked under the text was met ("..stackedSeen..")")
 print(string.format("RESULT skin cells %d passed",count))

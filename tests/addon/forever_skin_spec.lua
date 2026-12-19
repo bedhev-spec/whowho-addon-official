@@ -282,7 +282,10 @@ for _,width in ipairs({1284,1054,724}) do
         -- (34 less where Colors is hidden), the text and the box 1 lower in their cell (skin_cells_spec measures every page).
         local cells,containers,cellList={},{},{}
         for _,node in ipairs(sa.nodes) do
-            if node.box and node.parent and (node.kind=="CheckButton" or node.kind=="Frame") and not node.skinOwn then
+            local up=node.parent
+            while up and up~=Sa.settings do up=up.parent end
+            -- Only the Settings pane: the editor's checkbox has a box too.
+            if up and node.box and node.parent and (node.kind=="CheckButton" or node.kind=="Frame") and not node.skinOwn then
                 cells[node]=true; containers[node.parent]=true; cellList[#cellList+1]=node
             end
         end
