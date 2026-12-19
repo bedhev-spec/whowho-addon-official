@@ -16,6 +16,10 @@ Quand vous ajoutez quelqu’un à votre **Liste noire personnelle**, choisissez 
 
 Quand un joueur de la liste noire vous invite dans un groupe ou vous chuchote, la même bannière s’affiche et vous indique s’il s’agit d’une invitation ou d’un chuchotement. Dans **Paramètres → Alertes**, **Avertir quand un joueur de la liste noire vous invite ou vous chuchote** est activé par défaut. **Refuser les invitations de groupe des joueurs de la liste noire** est désactivé par défaut ; activez-le et WhoWho refuse ces invitations à votre place.
 
+Pour copier votre liste noire personnelle sur un autre compte ou la partager avec un ami, ouvrez **Paramètres → Import/Export**. **Exporter** la transforme en un texte à copier : le nom et les motifs de chaque joueur, ainsi que vos notes si **Inclure mes notes** est coché. Toute personne qui a ce texte peut le lire.
+
+Pour importer une liste, collez son texte et cliquez sur **Importer**. WhoWho indique combien de joueurs seront ajoutés ou mis à jour avant que vous confirmiez. Un joueur déjà sur votre liste reçoit les motifs manquants, vos propres notes ne changent jamais et vos amis sont ignorés. La liste doit venir de la même région. Cochez **Importer les notes** pour récupérer aussi les notes : elles apparaissent sous **Importé**. WhoWho ne vérifie pas leur contenu, et **Supprimer les notes importées** les retire quand vous modifiez la fiche. Les lignes ajoutées ou modifiées restent surlignées jusqu’à ce que vous les survoliez.
+
 La **Liste noire de guilde** permet de partager les entrées de votre choix avec les membres de votre guilde qui utilisent WhoWho.
 
 Tout membre de la guilde disposant d’une version à jour de WhoWho peut supprimer une entrée de la liste noire de guilde, et la suppression vaut pour toute la guilde. WhoWho demande toujours une confirmation. Les autres membres sont mis à jour quand ils se synchronisent avec un membre qui a la suppression, mais les anciennes versions de WhoWho conservent l’entrée. Seul un nouvel ajout depuis la page **Liste noire de guilde** la rétablit ; partager une entrée de votre liste noire personnelle ne le fait pas.
