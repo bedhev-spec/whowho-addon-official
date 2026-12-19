@@ -18,6 +18,20 @@ M.entries={
             fr={
                 "Il paraît que vous aimez la vanille ? Nouveau thème : WoW Forever. Toute l’interface de WhoWho, bannières comprises, reprend les textures du jeu. Choisissez-le dans Paramètres > Général, puis rechargez. L’apparence WhoWho reste celle par défaut.",
             }},
+        {kind="improved",
+            en={
+                "The True Colors achievement can also be earned with the WoW Forever theme.",
+            },
+            fr={
+                "Le succès « Haut en couleur » s’obtient aussi avec le thème WoW Forever.",
+            }},
+        {kind="fixed",
+            en={
+                "The two buttons of the Clear list dialog no longer touch each other.",
+            },
+            fr={
+                "Les deux boutons de la fenêtre « Vider la liste » ne se touchent plus.",
+            }},
     }},
     {version="1.2.3",sections={
         {kind="new",
