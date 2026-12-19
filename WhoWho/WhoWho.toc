@@ -46,6 +46,7 @@ NewLookNotice.lua
 AddressBook.lua
 ManualAddressBook.lua
 NativeRead.lua
+BlacklistTransfer.lua
 GuildBlacklistDetails.lua
 GuildBlacklist.lua
 GuildBlacklistActions.lua
