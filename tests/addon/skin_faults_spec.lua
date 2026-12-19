@@ -35,7 +35,7 @@ local function world(o)
         frame.CreateTexture=function(self,...)
             if w.armed then
                 w.made=w.made+1
-                if w.made==3 then error("third texture",0) end
+                if w.made==(w.stop or 3) then error("third texture",0) end
             end
             return create(self,...)
         end
@@ -86,6 +86,7 @@ for _,how in ipairs({"boom","late","third"}) do
         if how~="third" or part=="alertBanner" then
             local tag=part.." "..how
             local w=world()
+            w.stop=2  -- the alert makes two own textures: the shade and the well
             w.fail(part,how)
             local B=w.p.BlacklistBanner
             B.toggleTest()

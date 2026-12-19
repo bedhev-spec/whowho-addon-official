@@ -124,8 +124,9 @@ local function setAtlas(texture,name,margins)
 end
 
 -- The window's stone, tiled both ways.
+local rock="Interface\\FrameGeneral\\UI-Background-Rock"
 local function tileStone(texture)
-    texture:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock","REPEAT","REPEAT")
+    texture:SetTexture(rock,"REPEAT","REPEAT")
     texture:SetHorizTile(true); texture:SetVertTile(true)
 end
 -- The list's stone in brown: laid over a card's grain by the detail panes and the dialogs.
@@ -599,4 +600,4 @@ function painters.window(w,parts)
 end
 
 -- What ForeverSkinControls needs from this file.
-Skin.kit={brownStone=brownStone,painters=painters,sizes=sizes,ownTexture=ownTexture,hide=hide,plain=plain,setAtlas=setAtlas,hideArt=hideArt}
+Skin.kit={rock=rock,brownStone=brownStone,painters=painters,sizes=sizes,ownTexture=ownTexture,hide=hide,plain=plain,setAtlas=setAtlas,hideArt=hideArt}

@@ -46,45 +46,80 @@ end
 local function lineHeight(label) local _,size=label:GetFont(); return math.ceil(size*1.3) end
 local gold="FFD100"
 
--- Contrast of a text colour on the ground plus the well. The ground art is not known: the lightest plausible grey of the dark plate.
+-- Contrast of a text colour on the ground plus the well. Assumed: the rock is 18 % grey (its picture runs 13 to 18 %), tinted 1, .84, .72;
+-- behind the banner a bright world at 60 % grey; the ground (alpha ga) and the well (black at .62 times alpha wa) lie over it.
 local function lin(v) return v<=.03928 and v/12.92 or ((v+.055)/1.055)^2.4 end
 local function lum(r,g,b) return .2126*lin(r)+.7152*lin(g)+.0722*lin(b) end
-local function ratio(color)
-    local ground=.19
-    local shade=ground*(1-.62)
-    local a,b=lum(color[1],color[2],color[3])+.05,lum(shade,shade,shade)+.05
+local function ratio(color,ga,wa)
+    local tint,world,px={1,.84,.72},.6,{}
+    for i=1,3 do px[i]=(.18*tint[i]*ga+world*(1-ga))*(1-.62*wa) end
+    local a,b=lum(color[1],color[2],color[3])+.05,lum(px[1],px[2],px[3])+.05
     return a>b and a/b or b/a
 end
-local function readable(label,tag) check(ratio(label.textColor)>=4.5,tag.." reads on the ground and the well ("..string.format("%.2f",ratio(label.textColor))..")") end
+-- ga, wa: the ground's and the well's alpha (the opacity setting, or 100 % for a plain well).
+local function readable(label,tag,ga,wa)
+    local r=ratio(label.textColor,ga,wa or ga)
+    check(r>=4.5,tag.." reads on the ground and the well ("..string.format("%.2f",r)..")")
+end
 
 -- ---- Blacklist alert ----
-local function wells(frame) local list={} for _,part in pairs(frame.skinWell) do list[#list+1]=part end return list end
-local function checkAlert(frame,tag,expect)
+local goldAtlas="loottoast-itemborder-gold"
+local function under(node,frame)
+    while node do if node==frame then return true end node=node.parent end
+    return false
+end
+-- No texture of the gold frame or of the alert picture under the alert, shown or hidden, in any state.
+local function noIcon(s,frame,tag)
+    check(frame.skinIcon==nil and frame.skinPicture==nil,tag..": no icon fields")
+    for _,node in ipairs(s.nodes) do
+        if node.kind=="Texture" and under(node,frame) then
+            check(node.atlas~=goldAtlas,tag..": no gold frame texture")
+            check(not (type(node.texture)=="string" and node.texture:lower():find("test-alert",1,true)),tag..": no alert picture texture")
+        end
+    end
+end
+-- Text starts right of the frame's corner art: no label box reaches into the square from 0 to 11 at a corner.
+local function clearOfCorners(frame,size,tag)
+    local W,Hh=size[1],size[2]
+    local labels={frame.skinCaption,frame.character,frame.reasons,frame.more}
+    for _,label in ipairs(labels) do
+        local b=box(label,frame.content,size)
+        local right,bottom=b.r>W-11,b.b<-(Hh-11)
+        local left,top=b.l<11,b.t>-11
+        check(not (left and top) and not (right and top) and not (left and bottom) and not (right and bottom),tag..": text clear of the corner squares")
+    end
+    check(box(frame.skinCaption,frame.content,size).l==17 and box(frame.character,frame.content,size).l==17,tag..": caption and name start at 17")
+end
+-- The darkening over the ground: our picture, same rectangle, one sublevel above the ground, under the edge and the well (BORDER).
+local function checkShade(frame,size,host,tag)
+    local shade=frame.skinShade
+    check(shade and shade.skinOwn and shade.dressed and type(shade.texture)=="string" and shade.texture:find("Media\\ForeverToastShade.tga",1,true),tag..": our shade picture")
+    check(shade.layer=="BACKGROUND" and shade.sublevel==(frame.interior.sublevel or 0)+1,tag..": the shade lies one sublevel above the ground, under the edge and well")
+    check(shade:IsShown() and shade.sliceMargins==nil and not shade.horizTile and not shade.vertTile,tag..": stretched, not sliced or tiled")
+    local a,b=box(shade,host,size),box(frame.interior,host,size)
+    check(near(a.l,b.l) and near(a.r,b.r) and near(a.t,b.t) and near(a.b,b.b),tag..": the shade has the ground's rectangle")
+end
+local function checkAlert(frame,tag,s)
     local content=frame.content
     local W,Hh=content.width,content.height
     local size={W,Hh}
-    local small=W<270
-    local icon=small and 50 or 62
-    local left=small and 64 or 78
-    -- Height: the text with the prototype's margins, never under the icon's own.
+    -- Height: the text with the prototype's margins; no icon sets a minimum.
     local n,r=frame.character.height,frame.reasons.height
     local more=frame.more
     local m=frame.groupProgress and math.ceil(more:GetStringHeight()) or 0
-    local want=math.max(icon+20,26+6+n+2+r+7+(frame.groupProgress and frame.groupProgress*(3+m) or 0)+9)
+    local want=26+6+n+2+r+7+(frame.groupProgress and frame.groupProgress*(3+m) or 0)+9
     check(near(Hh,want) and near(frame:GetHeight(),want*1.1),tag..": the height fits the text (got "..Hh..", want "..want..")")
     check(near(W,frame:GetWidth()*10/11),tag..": the content keeps its 10/11 of the width")
-    local well=box(frame.skinWell.fill,content,size)
-    check(well.l==left and near(well.r,W-9) and well.t==-26 and near(well.b,-(Hh-9)),tag..": the well lies right of the icon with 9 px right and below")
+    local well=box(frame.skinWell,content,size)
+    check(well.l==9 and near(well.r,W-9) and well.t==-26 and near(well.b,-(Hh-9)),tag..": the well lies 9 px from the left and right and below, 26 from the top")
     check(well.l>=0 and well.r<=W and well.t<=0 and well.b>=-Hh,tag..": the well stays in the banner")
-    local ib=box(frame.skinIcon,content,size)
-    check(ib.r<well.l and ib.l>=0 and ib.t<=0 and ib.b>=-Hh and near(ib.r-ib.l,icon),tag..": the icon stands left of the well, whole, "..icon.." px")
-    local pb=box(frame.skinPicture,content,size)
-    check(pb.l>ib.l and pb.r<ib.r and pb.t<ib.t and pb.b>ib.b,tag..": the picture stays inside its gold frame")
     local cb=box(frame.skinCaption,content,size)
     local capH=lineHeight(frame.skinCaption)
-    check(cb.l>ib.r and cb.t<=0 and cb.t-capH>well.t and cb.r<=W,tag..": the caption stands above the well, clear of the icon")
+    check(cb.t==-9 and cb.t-capH>well.t and cb.r<=W,tag..": the caption stands 9 px under the top, above the well")
+    check(near(cb.r-cb.l,W-9-8-13),tag..": the caption has the text width")
     local nb,rb=box(frame.character,content,size),box(frame.reasons,content,size)
     check(nb.l==well.l+8 and nb.t==well.t-6 and nb.r<=well.r,tag..": the name starts 8 px in and 6 px under the top, inside the well")
+    check(near(nb.r-nb.l,W-9-8-13) and near(rb.r-rb.l,W-9-8-13),tag..": name and reasons have the text width")
     check(rb.t==nb.b-2 and rb.l==nb.l and rb.r<=well.r,tag..": the reasons follow the name")
     local last=rb
     if frame.groupProgress then
@@ -93,8 +128,12 @@ local function checkAlert(frame,tag,expect)
         last=mb
     end
     check(last.b-well.b>=7-1e-6,tag..": 7 px of well under the last line ("..(last.b-well.b)..")")
-    check(frame.skinWell.fill.points[1][2]==content,tag..": the well hangs on the content")
-    if expect then expect(frame) end
+    check(frame.skinWell.points[1][2]==content,tag..": the well hangs on the content")
+    local ground=box(frame.interior,content,size)
+    check(near(ground.l,4) and near(ground.t,-4) and near(ground.r,W-4) and near(ground.b,-(Hh-4)),tag..": the ground lies 4 px inside on all sides")
+    clearOfCorners(frame,size,tag)
+    checkShade(frame,size,content,tag)
+    noIcon(s,frame,tag)
 end
 
 local function alertFrame(width,saved,language)
@@ -104,40 +143,38 @@ local function alertFrame(width,saved,language)
 end
 
 for _,language in ipairs({"enUS","frFR"}) do
-    local p,f,e=alertFrame(1284,{theme="forever"},language)
+    local p,f,e,s=alertFrame(1284,{theme="forever"},language)
     local B=p.BlacklistBanner
     local tag="alert "..language
     check(f:IsShown() and f.content.template=="BackdropTemplate","the Test banner shows, its content made for a backdrop")
-    check(f.content.backdrop and f.content.backdrop.edgeFile=="Interface\\FriendsFrame\\UI-Toast-Border" and f.content.backdrop.edgeSize==12 and f.content.backdrop.bgFile==nil,tag..": the toast edge, 12 px, no backdrop ground")
+    local backdrop=f.content.backdrop
+    check(backdrop and backdrop.edgeFile==p.media.."ForeverToastEdge.tga" and backdrop.edgeSize==26 and backdrop.tileEdge and backdrop.bgFile==nil,tag..": our frame edge, 26 px, no backdrop ground")
     eq(f.skinCaption:GetText(),language=="frFR" and "Joueur sur liste noire" or "Blacklisted player",tag..": the caption")
     check(f.skinCaption.skinOwn and colorIs(f.skinCaption.textColor,gold),tag..": the caption is gold")
     local ground=f.interior
-    check(ground.texture=="Interface\\FriendsFrame\\UI-Toast-Background" and ground.horizTile and ground.vertTile and ground.dressed,tag..": the interior is the tiled toast ground")
-    check(ground.vertexColor[1]==1 and ground.desaturated==false and ground.sliceMargins==nil,tag..": untinted, unsliced")
-    check(near(box(ground,f.content,{f.content.width,f.content.height}).l,5) and box(ground,f.content,{f.content.width,f.content.height}).t==-5,tag..": the ground lies 5 px inside the edge")
+    check(ground.texture==p.ForeverSkin.kit.rock and ground.horizTile and ground.vertTile and ground.dressed,tag..": the interior is the tiled rock")
+    check(near(ground.vertexColor[1],1) and near(ground.vertexColor[2],.84) and near(ground.vertexColor[3],.72) and ground.desaturated==false and ground.sliceMargins==nil,tag..": tinted 1, .84, .72, unsliced")
     check(f.rim.dressed and alpha(f.rim)==0,tag..": the bronze rim is gone")
-    check(f.skinIcon.atlas=="loottoast-itemborder-gold" and f.skinIcon.layer=="ARTWORK" and f.skinIcon.sublevel==0,tag..": the gold frame")
-    check(f.skinPicture.layer=="ARTWORK" and f.skinPicture.sublevel==1 and f.skinPicture.texture==p.media.."Achievement-general-test-alert.tga",tag..": our picture above the frame")
-    local c=f.skinPicture.texCoord
-    check(c and c[1]==.2 and c[2]==.8 and c[3]==.2 and c[4]==.8,tag..": the picture is cropped square")
     for _,label in ipairs(f.labels) do
         check(label.justifyH=="LEFT" and label.shadowColor[4]==1 and label.shadowOffset[1]==1 and label.shadowOffset[2]==-1,tag..": left-aligned lettering with its shadow")
         eq(label:GetFont(),"SIMULATED_NATIVE_FONT",tag..": the client's font")
         check(label.layer=="OVERLAY",tag..": above the art")
     end
     check(colorIs(f.character.textColor,gold) and colorIs(f.reasons.textColor,"EFE6D6"),tag..": gold name without a class, body reasons")
-    check(f.rim.layer=="BORDER" and f.skinWell.fill.layer=="BORDER" and f.skinWell.fill.sublevel==1 and f.skinWell.top.sublevel==2,tag..": well layers")
-    check(f.skinWell.fill.color[4]==.62 and f.skinWell.fill.color[1]==0 and colorIs(f.skinWell.top.color,"5E4D37"),tag..": black at .62 with a 5E4D37 line")
-    for _,part in ipairs(wells(f)) do check(part.skinOwn and part.dressed,tag..": every well piece is ours and dressed") end
-    check(f.skinWell.top.height==1 and f.skinWell.left.width==1 and f.skinWell.bottom.height==1 and f.skinWell.right.width==1,tag..": 1 px lines")
-    readable(f.character,tag.." name"); readable(f.reasons,tag.." reasons"); readable(f.skinCaption,tag.." caption")
-    checkAlert(f,tag.." test")
-    check(f.skinIcon.parent==f.content and f.skinCaption.parent==f.content,tag..": the pieces hang on the scaled content")
+    local well=f.skinWell
+    check(f.rim.layer=="BORDER" and well.layer=="BORDER" and well.sublevel==1,tag..": well layer")
+    check(well.texture==p.media.."ForeverToastWell.tga" and well.skinOwn and well.dressed and well.color==nil,tag..": our well picture")
+    local m=well.sliceMargins
+    check(m and m[1]==8 and m[2]==8 and m[3]==8 and m[4]==8,tag..": sliced 8, 8, 8, 8")
+    local ga=p.db.bannerOpacity/100
+    readable(f.character,tag.." name",ga); readable(f.reasons,tag.." reasons",ga); readable(f.skinCaption,tag.." caption",ga)
+    checkAlert(f,tag.." test",s)
+    check(f.skinCaption.parent==f.content,tag..": the caption hangs on the scaled content")
 end
 
 -- Reasons on two lines in French, with and without a class, then a second alert on the same frame.
 do
-    local p,f=alertFrame(1284,{theme="forever"},"frFR")
+    local p,f,_,s=alertFrame(1284,{theme="forever"},"frFR")
     local B=p.BlacklistBanner
     B.hideTest()
     local long="Spam, publicité, harcèlement, comportement toxique, triche, vente de comptes, insultes répétées en groupe"
@@ -146,12 +183,12 @@ do
     local frame=_G and nil
     for _,node in ipairs(f.parent.children) do if node.name=="WhowhoBlacklistLiveBanner" then frame=node end end
     check(frame and frame:IsShown(),"a live alert shows")
-    checkAlert(frame,"live long French")
+    checkAlert(frame,"live long French",s)
     check(frame.reasons.height>=2*lineHeight(frame.reasons) and frame.reasons.height==2*lineHeight(frame.reasons) or frame.reasons.height>2*lineHeight(frame.reasons),"the reasons take several lines")
     local tall=frame:GetHeight()
     check(colorIs(frame.character.textColor,gold),"no class: gold")
     B.showLive("Bob","Spam",nil,"PRIEST")
-    checkAlert(frame,"second alert, short")
+    checkAlert(frame,"second alert, short",s)
     check(frame:GetHeight()<tall and frame.reasons:GetText()=="Spam","the second alert is sized to its own text, not the first's")
     check(not colorIs(frame.character.textColor,gold),"a priest keeps the class colour (white), not gold")
     B.showLive("Cat","Spam",nil,"MAGE")
@@ -162,35 +199,34 @@ end
 
 -- "+N others nearby": at rest, in the middle of its growth, and the samples at three widths.
 do
-    local p,_,e=alertFrame(1284,{theme="forever"},"enUS")
+    local p,_,e,s=alertFrame(1284,{theme="forever"},"enUS")
     local B=p.BlacklistBanner
     B.hideTest()
     local plain=B.createPreview(e.UIParent,"Chromie","Griefing · Ninja looting")
     local counted=B.createPreview(e.UIParent,"Rexxar","Harassment / toxicity",2,"HUNTER")
     local twin=B.createPreview(e.UIParent,"Chromie","Griefing · Ninja looting",2)
-    for _,width in ipairs({341,300,290,270,200}) do
+    for _,width in ipairs({341,300,290,270,237,236,200}) do
         local tag="sample "..width
         plain:SizeForWidth(width)
         check(plain:GetFrameLevel()>=e.UIParent:GetFrameLevel()+5,tag..": above its parent's own art by level")
         local hp=plain:SizeForWidth(width)
-        checkAlert(plain,tag.." plain")
+        checkAlert(plain,tag.." plain",s)
         local hc=counted:SizeForWidth(width)
-        checkAlert(counted,tag.." with a count")
+        checkAlert(counted,tag.." with a count",s)
         check(hc>hp and hp==plain:GetHeight(),tag..": the count adds a line")
         counted.groupProgress=.5
         local hm=counted:SizeForWidth(width)
-        checkAlert(counted,tag.." growing")
+        checkAlert(counted,tag.." growing",s)
         check(hm>hp and hm<hc,tag..": half way, the height is between ("..hp..","..hm..","..hc..")")
         -- The same name and reasons with a count that has not started to grow: exactly the plain height.
         twin.groupProgress=0
         eq(twin:SizeForWidth(width),hp,tag..": at the start of its growth the count has not grown the banner")
         counted.groupProgress=1
-        local small=(width*10/11)<270
+        local small=(width*10/11)<215
         local _,size=plain.character:GetFont()
         eq(size,small and 15 or 18,tag..": the name size")
         local _,rsize=plain.reasons:GetFont()
         eq(rsize,small and 11 or 12,tag..": the reasons size")
-        eq(plain.skinIcon.width,small and 50 or 62,tag..": the icon size")
     end
     -- Mid-growth sizing that is cut short leaves no height behind.
     local cut=0
@@ -203,22 +239,24 @@ do
     check(counted.skinHeight==nil,"and leaves none in the frame")
 end
 
--- Opacity: the ground and the well move; text, icon, edge and shadow do not.
+-- Opacity: the ground and the well move; text and edge do not.
 for _,value in ipairs({50,72,100}) do
-    local p,f=alertFrame(1284,{theme="forever",bannerOpacity=value},"enUS")
+    local p,f,_,s=alertFrame(1284,{theme="forever",bannerOpacity=value},"enUS")
     local tag="opacity "..value
     local a=value/100
     check(near(alpha(f.interior),a),tag..": the ground")
-    for _,part in pairs(f.skinWell) do check(near(alpha(part),a),tag..": every well piece") end
+    check(near(alpha(f.skinWell),a) and alpha(f.skinShade) and near(alpha(f.skinShade),a),tag..": the well and the shade")
+    for _,label in ipairs(f.labels) do readable(label,tag.." text",a) end
     for _,label in ipairs(f.labels) do check(alpha(label)==nil and label.shadowColor[4]==1,tag..": lettering and its shadow stay") end
-    check(alpha(f.skinIcon)==nil and alpha(f.skinPicture)==nil and alpha(f.content)==nil and f.rim.SetAlphaArgs[1]==0,tag..": icon, picture and edge stay")
+    check(alpha(f.content)==nil and f.rim.SetAlphaArgs[1]==0,tag..": the edge stays")
+    noIcon(s,f,tag)
     -- Changed while shown, in both directions, also on a sample.
     local B=p.BlacklistBanner
     local sample=B.createPreview(f.parent,"Chromie","Spam")
     for _,next in ipairs({50,100,72}) do
         B.setOpacity(next)
         for _,frame in ipairs({f,sample}) do
-            check(near(alpha(frame.interior),next/100) and near(alpha(frame.skinWell.fill),next/100) and near(alpha(frame.skinWell.right),next/100),tag.." -> "..next..": ground and well follow")
+            check(near(alpha(frame.interior),next/100) and near(alpha(frame.skinWell),next/100) and alpha(frame.skinShade) and near(alpha(frame.skinShade),next/100),tag.." -> "..next..": ground and well follow")
             check(frame.labels[1].shadowColor[4]==1 and frame.shadowed==nil,tag.." -> "..next..": the shadow stays on")
         end
     end
@@ -289,7 +327,7 @@ local function noOurArt(s,tag)
 end
 
 local function checkToast(f,kind,n,tag)
-    local well=box(f.skinWell.fill,f,{400,f.height})
+    local well=box(f.skinWell,f,{400,f.height})
     local single=kind~="summary"
     eq(f.skinIcon:IsShown(),single,tag..": the single gold frame")
     eq(f.medallion:IsShown(),single,tag..": the medallion")
@@ -309,7 +347,7 @@ local function checkToast(f,kind,n,tag)
     check(pic and pic[1]==.2 and pic[4]==.8,tag..": the picture is cropped")
     check(well.t<=-11 and near(well.b,-f.height+9) and near(well.r,390),tag..": the well stays 10 px from the right and 9 px from the bottom")
     check(f.rimLight.texture==nil and f.rim.SetAlphaArgs[1]==0,tag..": the rim and its flash have no art")
-    check(near(alpha(f.interior),.9) and alpha(f.skinWell.fill)==nil,tag..": a fixed 90 % ground, a plain well")
+    check(near(alpha(f.interior),.9) and alpha(f.skinWell)==nil,tag..": a fixed 90 % ground, a plain well")
     local box_=function(node) return box(node,f,{400,f.height}) end
     if single then
         local ib=box_(f.skinIcon)
@@ -347,19 +385,32 @@ local function checkToast(f,kind,n,tag)
         eq(label:GetFont(),"SIMULATED_NATIVE_FONT",tag..": the client's font")
         check(label.shadowColor[1]==0 and label.shadowColor[4]==1 and label.shadowOffset[1]==1 and label.shadowOffset[2]==-1,tag..": the shadow stays on")
     end
-    readable(f.title,tag.." title"); readable(f.rule,tag.." rule"); readable(f.hint,tag.." hint"); readable(f.caption,tag.." caption")
+    readable(f.title,tag.." title",.9,1); readable(f.rule,tag.." rule",.9,1); readable(f.hint,tag.." hint",.9,1); readable(f.caption,tag.." caption",.9,1)
+    -- The corner art: no shown text reaches into the square from 0 to 11 at a corner.
+    for _,label in ipairs(f.labels) do
+        if label:IsShown() and #label.points>0 then
+            local b=box_(label)
+            local right,bottom,left,top=b.r>389,b.b<-(f.height-11),b.l<11,b.t>-11
+            check(not ((left or right) and (top or bottom)),tag..": text clear of the corner squares")
+        end
+    end
+    checkShade(f,{400,f.height},f,tag)
+    check(alpha(f.skinShade) and near(alpha(f.skinShade),.9),tag..": the shade has the ground's fixed .9")
+    local ground=box_(f.interior)
+    check(near(ground.l,4) and near(ground.t,-4) and near(ground.r,396) and near(ground.b,-(f.height-4)),tag..": the ground lies 4 px inside on all sides")
+    check(near(f.interior.vertexColor[2],.84) and f.skinWell.texture:find("ForeverToastWell.tga",1,true) and f.skinWell.sliceMargins[1]==8,tag..": tinted ground, sliced well")
 end
 
 do
     local r=login()
     local p=r.p
     local f=showIds(r,idsOf(p,1))
-    check(f and f:IsShown() and f.template=="BackdropTemplate" and f.backdrop and f.backdrop.edgeSize==12,"the banner frame draws the toast edge itself")
+    check(f and f:IsShown() and f.template=="BackdropTemplate" and f.backdrop and f.backdrop.edgeSize==26 and f.backdrop.edgeFile==p.media.."ForeverToastEdge.tga","the banner frame draws our frame edge itself")
     checkToast(f,"single",1,"one achievement")
     noOurArt(r.s,"one achievement")
     check(colorIs(f.title.textColor,gold) and colorIs(f.caption.textColor,gold),"gold title and caption")
     check(f.skinIcon.animationGroups and #f.skinIcon.animationGroups>=1,"the gold frame fades in with the picture")
-    check(f.interior.dressed and f.interior.texture:find("UI-Toast-Background",1,true),"the ground")
+    check(f.interior.dressed and f.interior.texture==p.ForeverSkin.kit.rock,"the ground is the rock")
     finish(r)
     for _,n in ipairs({2,3,5}) do
         f=showIds(r,idsOf(p,n))
@@ -395,7 +446,7 @@ do
     local ok=true
     for i=1,3 do ok=ok and not f.discs[i]:IsShown() and not f.medals[i]:IsShown() end
     check(ok and f.skinIcon:IsShown() and not f.hint:IsShown(),"nothing of the summary stays")
-    local well=f.skinWell.fill.points
+    local well=f.skinWell.points
     eq(#well,2,"the well has its two corners only")
     eq(well[1][4],91,"the well starts where the single arrangement puts it")
 end
@@ -409,7 +460,7 @@ end
 do
     local r,f=reminder()
     check(f and f:IsShown() and r.shown(),"the reminder shows")
-    check(f.template=="BackdropTemplate" and f.backdrop and f.backdrop.edgeSize==12,"the reminder frame draws the toast edge")
+    check(f.template=="BackdropTemplate" and f.backdrop and f.backdrop.edgeSize==26 and f.backdrop.edgeFile==r.p.media.."ForeverToastEdge.tga","the reminder frame draws our frame edge")
     check(f.interior.dressed and near(alpha(f.interior),.9),"a fixed 90 % ground")
     noOurArt(r.s,"save reminder")
     local close=f.close
@@ -419,14 +470,25 @@ do
     local tb=box(f.title,f,{400,94})
     local rb=box(f.rule,f,{400,94})
     check(cb.l>tb.r and cb.l>rb.r,"the close button is clear of the title and the rule line ("..cb.l.." > "..tb.r..")")
-    check(cb.r<=400 and cb.t<=0,"in the corner")
+    check(near(cb.r,390) and near(cb.t,-9) and near(cb.l,366) and near(cb.b,-33),"the close button: TOPRIGHT at -10, -9 (centre 22 from the right, 21 from the top)")
+    check(cb.r<=400 and cb.t<=0 and cb.b>=-94 and cb.l>=0,"the close button lies inside the frame")
+    check(cb.l>366-1e-6 and tb.r<=362+1e-6,"the title ends at 362, clear of the button")
+    check(cb.l+12<389 and -(cb.t-12)>11,"the button's centre is outside the corner square")
     eq(close:GetFrameLevel(),f:GetFrameLevel()+3,"the close button lies three levels above the banner")
-    local well=box(f.skinWell.fill,f,{400,94})
+    local well=box(f.skinWell,f,{400,94})
     check(tb.l>=well.l+8 and rb.b>=well.b and tb.t<=well.t,"title and rule lie in the well")
+    check(near(well.l,91) and near(well.t,-11) and near(well.r,390) and near(well.b,-85),"the reminder well: 91 from the left, 11 from the top, 10 from the right, 9 from the bottom")
+    check(near(tb.l,100) and near(tb.t,-16) and tb.r<=well.r,"the title starts at 100, 16 from the top, inside the well")
+    local ground=box(f.interior,f,{400,94})
+    check(near(ground.l,4) and near(ground.t,-4) and near(ground.r,396) and near(ground.b,-90) and near(f.interior.vertexColor[2],.84),"the reminder ground lies 4 px inside, tinted")
+    for _,label in ipairs({f.title,f.rule}) do
+        local b=box(label,f,{400,94})
+        check(not ((b.l<11 or b.r>389) and (b.t>-11 or b.b<-83)),"the reminder text is clear of the corner squares")
+    end
     check(near(box(f.skinIcon,f,{400,94}).r,83),"the 72 px gold frame")
-    check(f.skinIcon.layer=="ARTWORK" and f.skinIcon.sublevel==0 and f.skinWell.fill.layer=="BORDER" and f.title.layer=="OVERLAY","the gold frame lies on ARTWORK, above the well on BORDER and under the lettering on OVERLAY")
+    check(f.skinIcon.layer=="ARTWORK" and f.skinIcon.sublevel==0 and f.skinWell.layer=="BORDER" and f.title.layer=="OVERLAY","the gold frame lies on ARTWORK, above the well on BORDER and under the lettering on OVERLAY")
     check(colorIs(f.title.textColor,gold),"gold title")
-    readable(f.title,"reminder title"); readable(f.rule,"reminder rule")
+    readable(f.title,"reminder title",.9,1); readable(f.rule,"reminder rule",.9,1)
     for _,label in ipairs(f.labels) do
         eq(label:GetFont(),"SIMULATED_NATIVE_FONT","the reminder uses the client's font")
         check(label.shadowColor[4]==1 and label.shadowOffset[1]==1 and label.shadowOffset[2]==-1,"the reminder's lettering keeps its shadow")

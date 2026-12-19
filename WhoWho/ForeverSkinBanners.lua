@@ -1,26 +1,24 @@
 -- WoW Forever look, third part: the Blacklist alert and its samples, the achievement and update banner, the save reminder.
 -- The painters join ForeverSkin's. The ground is the banner's own interior with new art, so the opacity code keeps working on it.
 -- Art and text share one frame: ground BACKGROUND, edge and well BORDER, icon ARTWORK, lettering OVERLAY.
+-- The frame (edge file) and the well are our own art in Media; the ground is the window's rock.
 local P=WhowhoPreview
 local C=P.colors
 local I=P.ThemeInternal
 local Skin=P.ForeverSkin
 local K=Skin.kit
-local painters,ownTexture,hide,plain=K.painters,K.ownTexture,K.hide,K.plain
+local painters,ownTexture,hide=K.painters,K.ownTexture,K.hide
 
 local gold,caption=I.rgb("FFD100"),I.rgb("E8CFA5")
 local iconFrame="loottoast-itemborder-gold"
 Skin.atlases[#Skin.atlases+1]=iconFrame
-local ground="Interface\\FriendsFrame\\UI-Toast-Background"
--- Blizzard's BACKDROP_TOAST_12_12 without the ground: 12 px, tiled along the sides. The art's 5 px inset is the ground's.
-local edge={edgeFile="Interface\\FriendsFrame\\UI-Toast-Border",tileEdge=true,edgeSize=12}
-local inset=5
+local ground=K.rock
+-- A backdrop edge file, no ground. The ground starts at 4 px, under the frame (1 to 4.6 px): its square corner stays hidden behind the cut corner.
+local edge={edgeFile=P.media.."ForeverToastEdge.tga",tileEdge=true,edgeSize=26}
+local inset=4
 -- Round pictures cropped square, inside the gold frame.
 local crop={.2,.8,.2,.8}
 local frameMargin=15
-
--- The alert's own picture, as the Test banner shows it.
-local alertPicture="Achievement-general-test-alert.tga"
 
 local function own(object) object.skinOwn=true; return object end
 
@@ -33,33 +31,32 @@ local function groundAndEdge(host,interior,rim)
     interior:ClearTextureSlice()
     interior:SetTexture(ground,"REPEAT","REPEAT")
     interior:SetHorizTile(true); interior:SetVertTile(true)
-    interior:SetDesaturated(false); interior:SetVertexColor(1,1,1,1)
+    interior:SetDesaturated(false); interior:SetVertexColor(1,.84,.72,1)
     interior:ClearAllPoints()
     interior:SetPoint("TOPLEFT",host,"TOPLEFT",inset,-inset); interior:SetPoint("BOTTOMRIGHT",host,"BOTTOMRIGHT",-inset,inset)
     hide(rim)
+    -- Black from clear at the top to .76 at the bottom, over the ground: the approved look darkens downwards.
+    local shade=ownTexture(host,"BACKGROUND",1)
+    shade.dressed=true
+    shade:SetTexture(P.media.."ForeverToastShade.tga")
+    shade:SetPoint("TOPLEFT",host,"TOPLEFT",inset,-inset); shade:SetPoint("BOTTOMRIGHT",host,"BOTTOMRIGHT",-inset,inset)
     -- Only a frame made with BackdropTemplate has it; without, the ground stays without an edge.
     if type(host.SetBackdrop)=="function" then pcall(host.SetBackdrop,host,edge) end
+    return shade
 end
 
--- The well behind title and text: black at .62 and a 1 px line, from plain colour. One piece of five, all moved by the opacity.
+-- The well behind title and text: one nine-slice picture, black at .62 with a 1 px line, moved by the opacity.
 local function well(host)
-    local parts={fill=ownTexture(host,"BORDER",1)}
-    plain(parts.fill,"000000",.62)
-    for _,side in ipairs({"top","bottom","left","right"}) do
-        parts[side]=ownTexture(host,"BORDER",2)
-        plain(parts[side],"5E4D37",1)
-    end
-    local fill=parts.fill
-    parts.top:SetPoint("TOPLEFT",fill,"TOPLEFT"); parts.top:SetPoint("TOPRIGHT",fill,"TOPRIGHT"); parts.top:SetHeight(1)
-    parts.bottom:SetPoint("BOTTOMLEFT",fill,"BOTTOMLEFT"); parts.bottom:SetPoint("BOTTOMRIGHT",fill,"BOTTOMRIGHT"); parts.bottom:SetHeight(1)
-    parts.left:SetPoint("TOPLEFT",fill,"TOPLEFT"); parts.left:SetPoint("BOTTOMLEFT",fill,"BOTTOMLEFT"); parts.left:SetWidth(1)
-    parts.right:SetPoint("TOPRIGHT",fill,"TOPRIGHT"); parts.right:SetPoint("BOTTOMRIGHT",fill,"BOTTOMRIGHT"); parts.right:SetWidth(1)
-    return parts
+    local texture=ownTexture(host,"BORDER",1)
+    texture.dressed=true
+    texture:SetTexture(P.media.."ForeverToastWell.tga")
+    texture:SetTextureSliceMargins(8,8,8,8)
+    return texture
 end
 -- left, top: from the host's top left; right, bottom: from its bottom right.
-local function placeWell(parts,host,left,top,right,bottom)
-    parts.fill:ClearAllPoints()
-    parts.fill:SetPoint("TOPLEFT",host,"TOPLEFT",left,-top); parts.fill:SetPoint("BOTTOMRIGHT",host,"BOTTOMRIGHT",-right,bottom)
+local function placeWell(texture,host,left,top,right,bottom)
+    texture:ClearAllPoints()
+    texture:SetPoint("TOPLEFT",host,"TOPLEFT",left,-top); texture:SetPoint("BOTTOMRIGHT",host,"BOTTOMRIGHT",-right,bottom)
 end
 
 -- The gold frame with its picture inside, on two sublevels of the artwork layer.
@@ -80,15 +77,11 @@ end
 
 -- ---- Blacklist alert and its samples ----
 
--- Built with the banner: the ground, well, icon and caption exist from the first paint and follow sizeBanner.
+-- Built with the banner: the ground, well and caption exist from the first paint and follow sizeBanner.
 function painters.alertBanner(frame)
     local content=frame.content
-    groundAndEdge(content,frame.interior,frame.rim)
+    frame.skinShade=groundAndEdge(content,frame.interior,frame.rim)
     frame.skinWell=well(content)
-    frame.skinIcon=ownTexture(content,"ARTWORK",0)
-    frame.skinPicture=ownTexture(content,"ARTWORK",1)
-    frame.skinPicture:SetTexture(P.media..alertPicture)
-    goldFrame(frame.skinIcon,frame.skinPicture,62)
     frame.skinCaption=own(P.Label(content,P.L("Blacklisted player"),"column",gold))
     frame.skinCaption:SetWordWrap(false)
     frame.labels[#frame.labels+1]=frame.skinCaption
@@ -103,9 +96,10 @@ function painters.alertName(frame)
     frame.character:SetTextColor(unpack(gold))
 end
 
--- The opacity moves the ground (the caller) and the well, never text, icon or edge; the lettering keeps its shadow at every value.
+-- The opacity moves the ground (the caller), its shade and the well, never text, icons or edge; the lettering keeps its shadow at every value.
 function painters.bannerOpacity(frame,alpha)
-    for _,piece in pairs(frame.skinWell or {}) do piece:SetAlpha(alpha) end
+    if frame.skinWell then frame.skinWell:SetAlpha(alpha) end
+    if frame.skinShade then frame.skinShade:SetAlpha(alpha) end
 end
 
 local function measure(label,width)
@@ -115,18 +109,17 @@ local function measure(label,width)
     return height
 end
 -- Same contract as sizeBanner: sets frame.skinHeight to the on-screen height, or leaves it nil when owns() turned false on the way.
--- Below 270 layout units (a sample in a narrow pane) the small sizes of the approved look apply.
+-- Below 215 layout units (a sample in a narrow pane) the small sizes of the approved look apply.
 function painters.alertSize(frame,width,owns)
     frame.skinHeight=nil
     local layout=width*10/11
-    local small=layout<270
-    local icon,left=small and 50 or 62,small and 64 or 78
+    local small=layout<215
     fontSize(frame.character,small and 15 or 18)
     fontSize(frame.reasons,small and 11 or 12)
     fontSize(frame.skinCaption,small and 11 or 12)
     if frame.more then fontSize(frame.more,small and 11 or 12) end
-    -- 8 px inside the well on the left, 13 on the right.
-    local textWidth=math.max(1,layout-left-8-13)
+    -- Well 9 px from the left and right, text 8 px inside it on the left, 13 from the right.
+    local textWidth=math.max(1,layout-9-8-13)
     local name,reasons=measure(frame.character,textWidth),measure(frame.reasons,textWidth)
     local inner=6+name+2+reasons+7
     if frame.groupProgress then
@@ -135,7 +128,7 @@ function painters.alertSize(frame,width,owns)
         -- Mid-growth only the part that has room shows: a pinned height clips the line, so it never leaves the well.
         frame.more:SetHeight(math.max(1,math.min(more,frame.groupProgress*(3+more)-3)))
     end
-    local height=math.max(icon+20,26+inner+9)
+    local height=26+inner+9
     local shown=height*11/10
     -- A sample is moved between parents: above its siblings' art by level, as the client orders equal levels by layer across frames.
     local parent=frame:GetParent()
@@ -145,12 +138,10 @@ function painters.alertSize(frame,width,owns)
     frame.content:SetSize(layout,height)
     if owns and not owns() then return end
     local content=frame.content
-    frame.skinIcon:SetSize(icon,icon); frame.skinPicture:SetSize(icon-frameMargin,icon-frameMargin)
-    frame.skinIcon:ClearAllPoints(); frame.skinIcon:SetPoint("LEFT",content,"LEFT",10,0)
-    frame.skinCaption:SetWidth(textWidth+8)
-    frame.skinCaption:ClearAllPoints(); frame.skinCaption:SetPoint("TOPLEFT",content,"TOPLEFT",left+3,-9)
-    placeWell(frame.skinWell,content,left,26,9,9)
-    frame.character:ClearAllPoints(); frame.character:SetPoint("TOPLEFT",frame.skinWell.fill,"TOPLEFT",8,-6)
+    frame.skinCaption:SetWidth(textWidth)
+    frame.skinCaption:ClearAllPoints(); frame.skinCaption:SetPoint("TOPLEFT",content,"TOPLEFT",17,-9)
+    placeWell(frame.skinWell,content,9,26,9,9)
+    frame.character:ClearAllPoints(); frame.character:SetPoint("TOPLEFT",frame.skinWell,"TOPLEFT",8,-6)
     frame.reasons:ClearAllPoints(); frame.reasons:SetPoint("TOPLEFT",frame.character,"BOTTOMLEFT",0,-2)
     if frame.more then frame.more:ClearAllPoints(); frame.more:SetPoint("TOPLEFT",frame.reasons,"BOTTOMLEFT",0,-3) end
     frame.skinHeight=shown
@@ -178,7 +169,8 @@ function painters.toastArrange(f,summary)
 end
 
 function painters.toast(f)
-    groundAndEdge(f,f.interior,f.rim)
+    f.skinShade=groundAndEdge(f,f.interior,f.rim)
+    f.skinShade:SetAlpha(.9)  -- the ground's fixed opacity
     f.skinWell=well(f)
     f.skinIcon=ownTexture(f,"ARTWORK",0)
     f.skinIcon:SetPoint("LEFT",f,"LEFT",11,0)
@@ -201,7 +193,7 @@ function painters.toast(f)
         close.skinClose=true
         hide(close.icon)
         close:SetFrameLevel(f:GetFrameLevel()+3)
-        close:SetSize(24,24); close:ClearAllPoints(); close:SetPoint("TOPRIGHT",f,"TOPRIGHT",-6,-6)
+        close:SetSize(24,24); close:ClearAllPoints(); close:SetPoint("TOPRIGHT",f,"TOPRIGHT",-10,-9)
         P.UpdateButton(close)
     end
     painters.toastArrange(f,false)
