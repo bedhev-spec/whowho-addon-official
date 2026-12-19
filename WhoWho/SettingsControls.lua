@@ -341,8 +341,9 @@ local function arrangeToggle(x,content,row,y,layout)
     local textHeight=hasHelp and helpOffset+math.ceil(row.help:GetStringHeight()) or headingHeight
     local minHeight=hasHelp and layout.minHeight or layout.singleLineHeight or layout.minHeight
     local stack=stacked and row.control.box:GetHeight()+8 or 0
-    local height=math.max(minHeight,textHeight+stack+2*layout.padding)
-    local headingY=(layout.center or not hasHelp) and math.floor((height-textHeight-stack)/2) or layout.padding
+    local pad=P.LayoutMetrics.cellPad
+    local height=math.max(minHeight+2*pad,textHeight+stack+2*(layout.padding+pad))
+    local headingY=(layout.center or not hasHelp) and math.floor((height-textHeight-stack)/2) or layout.padding+pad
     position(row.control,x,y); row.control:SetSize(content,height)
     -- Floor removes the half-unit offset of odd-height rows; the box border is in its .tga, so it cannot vanish.
     row.control.box:ClearAllPoints()

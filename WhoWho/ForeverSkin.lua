@@ -90,6 +90,8 @@ function Skin.start()
     D.headBand,D.headTop,D.headTopDocked,D.headGap=46,4,10,14
     -- Two more units between the achievement cards.
     D.rowGap=2
+    -- One more unit above and below the text of a Settings cell.
+    D.cellPad=1
     -- Two-line cells: the lines stand centred in the full plate (roster rows 56 high; group rows with a "joined in" line 50).
     D.rowNameTop,D.rowNoteTop,D.joinedNameTop,D.joinedLateTop=8,29,5,27
     P.skin=painters

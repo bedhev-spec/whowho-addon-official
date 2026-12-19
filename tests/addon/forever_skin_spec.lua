@@ -278,8 +278,40 @@ for _,width in ipairs({1284,1054,724}) do
         local function isChoice(button)
             for _,options in pairs(Sa.filterChoices) do for _,choice in pairs(options) do if choice==button then return true end end end
         end
+        -- Settings cells (toggle and choice rows): 1 unit more above and below the text, so 2 higher; the rows under a cell sit 2 lower
+        -- (34 less where Colors is hidden), the text and the box 1 lower in their cell (skin_cells_spec measures every page).
+        local cells,containers,cellList={},{},{}
+        for _,node in ipairs(sa.nodes) do
+            if node.box and node.parent and (node.kind=="CheckButton" or node.kind=="Frame") and not node.skinOwn then
+                cells[node]=true; containers[node.parent]=true; cellList[#cellList+1]=node
+            end
+        end
+        local colorsBox=Sa.colorsTitle.parent
+        local function cellsAbove(box,y)
+            local n=0
+            for _,cell in ipairs(cellList) do if cell.parent==box and -cell.points[#cell.points][#cell.points[#cell.points]]<y then n=n+1 end end
+            return n
+        end
+        local function cellCount(box)
+            local n=0
+            for _,cell in ipairs(cellList) do if cell.parent==box then n=n+1 end end
+            return n
+        end
+        local function cellShift(node,twin,field)
+            if field=="height" and cells[node] then return twin.height-node.height==2 end
+            if field=="height" and containers[node] then return twin.height-node.height==2*cellCount(node)-(node==colorsBox and 34 or 0) end
+            if field~="points" or type(node.points)~="table" or #node.points~=1 or #twin.points~=1 then return false end
+            local box=node.parent
+            if cells[box] then return (node.kind=="FontString" or box.box==node) and yMoved(node.points,twin.points,-1,-1) end
+            if not containers[box] then return false end
+            local y=-node.points[1][#node.points[1]]
+            local n=cellsAbove(box,y)
+            local d=(box==colorsBox and y>-Sa.colorsTitle.points[1][#Sa.colorsTitle.points[1]] and 34 or 0)-2*n
+            return n>0 and yMoved(node.points,twin.points,d,d)
+        end
         local function allowed(node,field,twin)
             local function note(reason) used[reason]=true; return true end
+            if cellShift(node,twin,field) then return note("settings cells: 1 unit more above and below the text") end
             local achievements=Sa.achievements
             if node==achievements.content and field=="height" then
                 local last=0
@@ -420,7 +452,7 @@ end
 for _,reason in ipairs({"window: 50 px shorter","pane tops and footer: 50 px higher","menu: 12 px lower","column labels: 20 px, centred","brand: hidden, the title bar says it","close button: 24 px in the corner",
     "Case: tiled inside the frame","row background: reaches the row's bottom","roster row: name 1 px higher","roster row: second line 3 px higher","press edge: alpha 0 instead of hidden","tab label: at the bottom of the tab","filter choice: text after the radio","Colors row: hidden under the skin","rows below Colors: 34 px higher","scroll thumb: follows the shorter content","slider thumb: the game's 20x19 diamond",
     "card pane: text under the band","card pane: views and boxes under the band","achievement row: text in the band and beside the bar",
-    "achievements: 2 px under each card"}) do
+    "achievements: 2 px under each card","settings cells: 1 unit more above and below the text"}) do
     check(used[reason],"exception still needed: "..reason)
 end
 

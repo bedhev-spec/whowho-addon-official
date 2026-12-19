@@ -566,7 +566,7 @@ function P.CreateSettings(window,S)
         if ui.guildStatusNotice:IsShown() then
             ui.guildStatusNotice:SetWidth(content-28)
             local statusHeight=math.ceil(ui.guildStatusNotice:GetStringHeight())
-            guildBottom=guildY+math.max(layout.singleLineHeight or layout.minHeight,statusHeight+8)
+            guildBottom=guildY+math.max(layout.singleLineHeight or layout.minHeight,statusHeight+8)+2*P.LayoutMetrics.cellPad
             position(ui.guildStatusNotice,x+14,guildY+math.floor((guildBottom-guildY-statusHeight)/2))
         else
             guildBottom=arrangeToggle(x,content,ui.guildBlacklistRow,guildY,compactGeneralRow)

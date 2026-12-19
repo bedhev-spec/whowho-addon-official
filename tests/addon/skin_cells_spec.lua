@@ -146,4 +146,99 @@ for _,width in ipairs({1280,724,480}) do
 end
 
 check(joinedSeen>=1 and plainSeen>=3,"group rows with and without a joined line were met ("..joinedSeen..", "..plainSeen..")")
+-- Settings cells (toggle and choice rows), five pages, two languages: in the skin each has 1 unit more above the caption and
+-- below the last line, so it is 2 higher; the WhoWho look keeps its numbers. Simulated, not client-verified.
+local function visibleCells(node,out)
+    for _,child in ipairs(node.children or {}) do
+        if child.box and child:IsVisible() and (child.kind=="CheckButton" or child.kind=="Frame") then out[#out+1]=child end
+        visibleCells(child,out)
+    end
+    return out
+end
+local function topOf(widget) return -widget.points[#widget.points][#widget.points[#widget.points]] end
+-- One cell measured: its top and height, the space above its caption and below its last line.
+local function measure(cell)
+    local texts={}
+    for _,child in ipairs(cell.children) do if child.kind=="FontString" and child:IsShown() then texts[#texts+1]=child end end
+    local heading,help=texts[1],texts[2]
+    local last=help or heading
+    local bottom=topOf(last)+math.ceil(last:GetStringHeight())
+    -- A switch stacked under the text (anchored at the left) ends the cell's content.
+    local at=cell.box.points[#cell.box.points]
+    if at[1]=="TOPLEFT" then bottom=topOf(cell.box)+cell.box:GetHeight() end
+    return {y=topOf(cell),height=cell:GetHeight(),above=topOf(heading),below=cell:GetHeight()-bottom,
+        textHeights=math.ceil(heading:GetStringHeight())..","..(help and math.ceil(help:GetStringHeight()) or "-")}
+end
+local pageCells,grown,stackedSeen=0,0,0
+for _,width in ipairs({1284,1054,724,480}) do
+    for _,language in ipairs({"enUS","frFR"}) do
+        local tag=width.." "..language
+        local pa,_,_,Sa=K.boot(width,nil,nil,language)
+        local pb,_,_,Sb=K.boot(width,{theme="forever"},nil,language)
+        eq(pa.LayoutMetrics.cellPad,0,tag..": the WhoWho look has no cell padding"); eq(pb.LayoutMetrics.cellPad,1,tag..": the skin adds 1")
+        Sa.SetSection("settings"); Sb.SetSection("settings")
+        for _,page in ipairs({"alerts","friends","encounters","general","changelog"}) do
+            Sa.settingsTabs[page]:Click(); Sb.settingsTabs[page]:Click()
+            local a,b=visibleCells(Sa.settings,{}),visibleCells(Sb.settings,{})
+            local ptag=tag.." "..page
+            eq(#a,#b,ptag..": the same cells")
+            if page=="changelog" then eq(#a,0,ptag..": no cells") end
+            for _,pair in ipairs({{a,"plain"},{b,"skin"}}) do
+                local list=pair[1]
+                table.sort(list,function(x,y) return x.parent==y.parent and topOf(x)<topOf(y) or tostring(x.parent)<tostring(y.parent) end)
+                for i,cell in ipairs(list) do
+                    local nextCell=list[i+1]
+                    check(not nextCell or nextCell.parent~=cell.parent or topOf(cell)+cell:GetHeight()<=topOf(nextCell),ptag..": "..pair[2].." cell "..i.." does not overlap the next")
+                    local box=cell.parent
+                    -- A scrolled page's content is as high as its last row; a fixed page has the pane's height.
+                    local room=box:GetHeight()>0 and box:GetHeight() or (pair[2]=="plain" and Sa or Sb).settings:GetHeight()
+                    check(room>=topOf(cell)+cell:GetHeight(),ptag..": "..pair[2].." cell "..i.." ends inside its page ("..room..")")
+                end
+            end
+            for i=1,#a do
+                local m,n=measure(a[i]),measure(b[i])
+                local ctag=ptag.." cell "..i
+                eq(n.textHeights,m.textHeights,ctag..": the same text heights in both themes")
+                eq(n.above-m.above,1,ctag..": 1 more above the caption")
+                eq(n.below-m.below,1,ctag..": 1 more below the last line")
+                eq(n.height-m.height,2,ctag..": 2 higher")
+                if b[i].box.points[#b[i].box.points][1]=="TOPLEFT" then stackedSeen=stackedSeen+1 end
+                pageCells=pageCells+1
+            end
+            -- The pages end below their last cell with the same room, so a page scrolls to its end as before.
+            if #a>0 then
+                local function endRoom(list) local last=list[#list]; return (last.parent:GetHeight()>0 and last.parent:GetHeight() or Sb.settings:GetHeight())-(topOf(last)+last:GetHeight()) end
+                check(endRoom(b)>=0 and endRoom(a)>=0,ptag..": the page holds its last cell")
+            end
+        end
+    end
+end
+-- The notice that stands in the Guild cell's place keeps the cell's height: the rows under it do not move, in both themes.
+local noticeSeen=0
+for _,width in ipairs({1284,1054,724,480}) do
+    for _,language in ipairs({"enUS","frFR"}) do
+        for _,themed in ipairs({false,true}) do
+            local tag=width.." "..language..(themed and " skin" or " plain").." guild notice"
+            local p,_,_,S=K.boot(width,themed and {theme="forever"} or nil,nil,language)
+            S.SetSection("settings"); S.settingsTabs.general:Click()
+            local before=visibleCells(S.settings,{})
+            local tops,at={},nil
+            for i,cell in ipairs(before) do tops[i]=topOf(cell); if cell==S.guildBlacklistDefault then at=i end end
+            check(at,tag..": the Guild cell is on the page")
+            p.GuildBlacklist.context=function() return nil,"no_guild" end
+            S.settingsTabs.alerts:Click(); S.settingsTabs.general:Click()
+            local after=visibleCells(S.settings,{})
+            eq(#after,#before-1,tag..": the Guild cell gives way to the notice")
+            local moved=0
+            for i=at+1,#before do
+                eq(topOf(after[i-1]),tops[i],tag..": the cell under it keeps its place"); moved=moved+1
+            end
+            check(moved>=1,tag..": a cell stands under it")
+            noticeSeen=noticeSeen+1
+        end
+    end
+end
+check(noticeSeen==16,"the notice was met in every run")
+check(pageCells>=60,"the cells were met ("..pageCells..")")
+check(stackedSeen>=1,"a cell with its switch stacked under the text was met ("..stackedSeen..")")
 print(string.format("RESULT skin cells %d passed",count))
