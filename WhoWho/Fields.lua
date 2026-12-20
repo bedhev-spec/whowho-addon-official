@@ -93,13 +93,13 @@ end
 local roleSuffix = {TANK="tank", HEALER="heal", DAMAGER="dps"}
 local roleAtlasPrefixes = {"groupfinder-icon-role-micro-", "groupfinder-icon-role-large-"}
 P.roleNames = { TANK="Tank", HEALER="Healer", DAMAGER="DPS" }
-function P.RoleIcon(parent, label, size, gap, role)
+function P.RoleIcon(parent, label, size, gap)
     local icon = parent:CreateTexture(nil, "ARTWORK")
     icon:SetSize(size, size)
     icon:SetVertexColor(1,1,1,1)
     label:SetJustifyV("MIDDLE")
     icon:SetPoint("RIGHT", label, "LEFT", -gap, 0)
-    P.ShowRoleIcon(icon, role)
+    icon:Hide()
     return icon
 end
 local function bindRoleAtlas(icon, atlas)
