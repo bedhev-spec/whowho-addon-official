@@ -226,6 +226,12 @@ local function bindClick(row,button,action)
     end)
 end
 
+-- Import highlight on or off: the flag and its texture move together.
+local function setMarked(row,on)
+    row.marked=on==true
+    row.mark:SetShown(row.marked)
+end
+
 function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMuted)
     local guild=section=="guildBlacklist"
     local personal=section=="blacklist"
@@ -270,7 +276,7 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         row.copyButton:SetEnabled(record.identityState~="unresolved")
         row.selected=record.id==selectedId
         row.selectedColor=C.friendSelected
-        row.marked=personal and P.SavedSettings.importMarked(record.id)
+        setMarked(row,personal and P.SavedSettings.importMarked(record.id))
         P.UpdateButton(row)
         row.leadingEdge:SetShown(row.selected)
         P.SetPaletteFill(row.rule,C.line)
@@ -298,7 +304,7 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         row.inviteIcon:SetShown(section=="friend"); row.muteIcon:SetShown(section=="blacklist")
         row:Show()
     else
-        row.selected,row.marked=false,false
+        row.selected=false; setMarked(row,false)
         row.copyButton:Disable()
         row.name:SetText("")
         row.role:SetText("")
@@ -319,6 +325,10 @@ local function createRow(parent,actions)
     P.RosterRowChrome(row)
     -- Edge to edge, a bottom rule, unlike the inset Encounters rows.
     row.background:ClearAllPoints(); row.background:SetPoint("TOPLEFT"); row.background:SetPoint("BOTTOMRIGHT",0,1)
+    -- Import highlight: inset like the Encounters rows, below the fills that cover it.
+    row.mark=row:CreateTexture(nil,"BACKGROUND",nil,-1)
+    row.mark:SetPoint("TOPLEFT",6,-4); row.mark:SetPoint("BOTTOMRIGHT",-6,4)
+    P.SetPaletteFill(row.mark,C.importMark); row.mark:Hide()
     row.rule:ClearAllPoints(); row.rule:SetPoint("BOTTOMLEFT"); row.rule:SetPoint("BOTTOMRIGHT")
     row.name=placeLabel(row,"",22,-9,"name",C.text); row.name:SetHeight(22); row.name:SetJustifyV("MIDDLE"); row.name:SetWordWrap(false)
     row.classMarker=P.Label(row,"(?)","meta",C.muted)
@@ -402,7 +412,7 @@ local function createRow(parent,actions)
     -- Hovering a Personal row or its buttons ends its import highlight for good; nothing clears behind a dialog.
     local function seen()
         if row.marked and row.record and row.section=="blacklist" then
-            row.marked=false; P.SavedSettings.clearImportMark(row.record.id)
+            setMarked(row,false); P.SavedSettings.clearImportMark(row.record.id)
         end
     end
     row:HookScript("OnEnter",function(self) if actions.blocked() then R.ClearHover(self) else seen(); row.paintFeedback(row) end end)
