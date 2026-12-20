@@ -51,7 +51,7 @@ do
 end
 do
     local p,e,S,state=open(1284,{theme="forever"})
-    eq(chosen(S),"forever","a saved forever shows WoW Forever")
+    eq(chosen(S),"forever","a saved forever shows Forever")
     check(not lineShown(S) and p.ForeverSkin.active(),"running it: no line")
     S.themeSwitch.buttons.whowho:Click()
     check(p.db.theme==nil and lineShown(S) and S.themeReload:IsShown(),"leaving it saves nothing and asks for a reload")
@@ -59,6 +59,15 @@ do
     check(p.db.theme=="forever" and not lineShown(S),"choosing it again removes the line")
     check(p.ForeverSkin.active() and p.skin~=nil,"the running skin is untouched")
     eq(state.reloads,0,"no reload without the button")
+end
+-- The two names the player reads, exactly, in both languages and with each theme running.
+for _,language in ipairs({"enUS","frFR"}) do
+    for _,saved in ipairs({{},{theme="forever"}}) do
+        local _,_,S=open(1284,saved,nil,language)
+        local tag=language.." "..(saved.theme or "whowho").." running"
+        eq(S.themeSwitch.buttons.whowho.label:GetText(),"WhoWho",tag..": the first name")
+        eq(S.themeSwitch.buttons.forever.label:GetText(),"Forever",tag..": the second name")
+    end
 end
 -- The reload from the banner still works and the button uses the same path.
 do

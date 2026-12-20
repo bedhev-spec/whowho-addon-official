@@ -264,7 +264,7 @@ function P.CreateSettings(window,S)
             ui.themeSwitch:Paint(key)
             showNote()
             arrangePane()
-        end,{{"whowho","WhoWho"},{"forever","WoW Forever"}})
+        end,{{"whowho","WhoWho"},{"forever","Forever"}})
         ui.themeSwitch:Paint(saved())
         if not usable then
             ui.themeSwitch:SetAlpha(.5)

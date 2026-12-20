@@ -13,17 +13,17 @@ M.entries={
     {version="1.3.0",sections={
         {kind="new",
             en={
-                "We heard you like vanilla? New theme: WoW Forever. It dresses the whole addon, banners included, in the game's own textures. Choose it in Settings > General, then reload. The WhoWho look stays the default.",
+                "We heard you like vanilla? New theme: Forever. It dresses the whole addon, banners included, in the game's own textures. Choose it in Settings > General, then reload. The WhoWho look stays the default.",
             },
             fr={
-                "Il paraît que vous aimez la vanille ? Nouveau thème : WoW Forever. Toute l’interface de WhoWho, bannières comprises, reprend les textures du jeu. Choisissez-le dans Paramètres > Général, puis rechargez. L’apparence WhoWho reste celle par défaut.",
+                "Il paraît que vous aimez la vanille ? Nouveau thème : Forever. Toute l’interface de WhoWho, bannières comprises, reprend les textures du jeu. Choisissez-le dans Paramètres > Général, puis rechargez. L’apparence WhoWho reste celle par défaut.",
             }},
         {kind="improved",
             en={
-                "The True Colors achievement can also be earned with the WoW Forever theme.",
+                "The True Colors achievement can also be earned with the Forever theme.",
             },
             fr={
-                "Le succès « Haut en couleur » s’obtient aussi avec le thème WoW Forever.",
+                "Le succès « Haut en couleur » s’obtient aussi avec le thème Forever.",
             }},
         {kind="fixed",
             en={
