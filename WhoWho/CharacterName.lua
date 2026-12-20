@@ -27,7 +27,7 @@ local function hiddenCp(cp)
         or cp==0xE0001 or (cp>=0xE0020 and cp<=0xE007F) or (cp>=0xE0100 and cp<=0xE01EF)
 end
 -- One whole UTF-8 character that a note loses: invisible and direction-changing ones. Control characters stay: a note holding
--- one is refused (not shareable), which tells the player.
+-- one cannot be shared with the guild.
 function Name.HiddenChar(char)
     local a=char:byte(1)
     local n=a<128 and 1 or a<224 and 2 or a<240 and 3 or 4
