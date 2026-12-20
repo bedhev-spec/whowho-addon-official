@@ -33,8 +33,8 @@ local function checkbox(parent,caption,on)
     return choice
 end
 
-local function note(parent)
-    local text=label("","small",C.muted,parent)
+local function note(parent,role,color)
+    local text=label("",role or "small",color or C.muted,parent)
     text:SetWordWrap(true); text:Hide()
     return text
 end
@@ -114,7 +114,7 @@ function X.Build(page,S,arrange)
     ui.exportHelp=label("Copies your Personal Blacklist. Anyone who has the text can read it.","small",C.muted,content)
     ui.exportHelp:SetWordWrap(true)
     ui.exportNotes=checkbox(content,"Include my notes",true)
-    ui.exportButton=button("Export",function() ui.export() end)
+    ui.exportButton=button("Generate",function() ui.export() end)
     ui.exportField=P.Field(content,100,34)
     ui.exportField:SetMaxLetters(0)
     ui.exportInfo=note(content)
@@ -128,25 +128,38 @@ function X.Build(page,S,arrange)
     ui.importField:HookScript("OnTextChanged",syncHint)
     ui.importField:HookScript("OnEditFocusGained",syncHint)
     ui.importField:HookScript("OnEditFocusLost",syncHint)
+    -- Typing makes the old answer stale, so the next click shows a new one; an addon SetText keeps it.
+    ui.importField:HookScript("OnTextChanged",function(_,userInput)
+        if userInput and not ui.reasonShown then setNote(ui.result,nil); setNote(ui.friends,nil); arrange() end
+    end)
     ui.importNotes=checkbox(content,"Import notes",false)
     P.Tooltip(ui.importNotes,L("Be careful: you don't know what people wrote. WhoWho does not check these notes, is not responsible for them and does not endorse them."))
     ui.importNotes:HookScript("OnHide",P.HideTooltip)
     ui.importButton=button("Import",function() ui.start() end)
-    ui.result=note(content)
+    ui.result=note(content,"body",C.text)
     ui.friends=note(content)
 
     local function showResult(text,friends)
         setNote(ui.result,text); setNote(ui.friends,friends)
         arrange()
     end
-    local function busy() return ui.dialog and ui.dialog:IsShown() end
+    -- The dialog's OnHide runs refresh, so busy reads the target it clears first, not the frame's shown state.
+    local function busy() return ui.dialog~=nil and ui.dialog.target~=nil end
+    -- The export field is live only while it holds a generated text.
+    local function syncExport()
+        local f=ui.exportField
+        local on=unavailableReason()==nil and not busy() and f:GetText()~=""
+        P.SetFieldEnabled(f,on)
+        if not on then f:ClearFocus() end
+    end
+    local function setExport(text) ui.exportField:SetText(text); syncExport() end
 
     -- Enables the controls when the tab can work and no confirmation is open; says why when it cannot.
     function ui.refresh()
         local reason=unavailableReason()
         local on=reason==nil and not busy()
         for _,b in ipairs({ui.exportButton,ui.importButton}) do P.SetEnabled(b,on) end
-        for _,f in ipairs({ui.exportField,ui.importField}) do P.SetFieldEnabled(f,on) end
+        P.SetFieldEnabled(ui.importField,on); syncExport()
         for _,c in ipairs({ui.exportNotes,ui.importNotes}) do c:SetEnabled(on); P.PaintChoice(c) end
         if not on then ui.importField:ClearFocus(); ui.exportField:ClearFocus() end
         if reason then
@@ -160,7 +173,7 @@ function X.Build(page,S,arrange)
     end
 
     ui.exportNotes:HookScript("OnClick",function()
-        ui.exportField:SetText(""); setNote(ui.exportInfo,nil); arrange()
+        setExport(""); setNote(ui.exportInfo,nil); arrange()
     end)
     function ui.export()
         if unavailableReason() or busy() then return end
@@ -168,7 +181,7 @@ function X.Build(page,S,arrange)
         local withNotes=ui.exportNotes.selected==true
         local T=P.BlacklistTransfer
         local text,count=T.encode(A.store,A.region,withNotes)
-        ui.exportField:SetText("")
+        setExport("")
         if not text then
             local message=UNAVAILABLE
             if count=="too_big" then
@@ -179,7 +192,7 @@ function X.Build(page,S,arrange)
         elseif count==0 then
             setNote(ui.exportInfo,L("No players to export."))
         else
-            ui.exportField:SetText(text); ui.exportField:SetFocus(); ui.exportField:SetCursorPosition(0); ui.exportField:HighlightText(0,-1)
+            setExport(text); ui.exportField:SetFocus(); ui.exportField:SetCursorPosition(0); ui.exportField:HighlightText(0,-1)
             setNote(ui.exportInfo,L("%s. Press Ctrl+C to copy.",playersText(count)))
         end
         arrange()
@@ -189,11 +202,13 @@ function X.Build(page,S,arrange)
         if unavailableReason() or busy() then return end
         local A=P.manual
         local withNotes=ui.importNotes.selected==true
-        local list,why=P.BlacklistTransfer.decode(ui.importField:GetText(),A.region)
+        local pasted=ui.importField:GetText()
+        if pasted:find("^%s*$") then return showResult(L("Paste a WhoWho text first.")) end
+        local list,why=P.BlacklistTransfer.decode(pasted,A.region)
         if not list then return showResult(L(DECODE[why] or DECODE.damaged)) end
         local counts,message=A.importPreview(list,withNotes)
         if not counts then return showResult(L(message)) end
-        if counts.added+counts.updated==0 then return showResult(resultText(counts),friendsText(counts.friends)) end
+        if counts.added+counts.updated==0 then return showResult(L("Nothing new to import.").." "..resultText(counts),friendsText(counts.friends)) end
         setNote(ui.result,nil); setNote(ui.friends,nil)
         local dialog=confirmation(ui,S)
         dialog.target={list=list,notes=withNotes,store=A.store,region=A.region}
@@ -214,7 +229,7 @@ function X.Build(page,S,arrange)
     end
 
     -- An old export must not be copied later: the field and its line go when the page is shown again or the window closes.
-    local function clearExport() ui.exportField:SetText(""); setNote(ui.exportInfo,nil) end
+    local function clearExport() setExport(""); setNote(ui.exportInfo,nil) end
     page:HookScript("OnShow",function() clearExport(); ui.refresh() end)
     page:GetParent():GetParent():HookScript("OnHide",clearExport)
     ui.refresh()

@@ -45,12 +45,16 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(S.settingsTabs.transfer.label:GetText()=="Import/Export","tab caption")
     check(shown(S.settings,L("Export")) and shown(S.settings,L("Import")),tag.."both bands show")
     check(shown(S.settings,L("Copies your Personal Blacklist. Anyone who has the text can read it.")),tag.."the warning shows")
-    check(ui.exportButton.label:GetText()==L("Export") and ui.importButton.label:GetText()==L("Import"),tag.."button captions")
+    check(ui.exportButton.label:GetText()==L("Generate") and ui.importButton.label:GetText()==L("Import"),tag.."button captions")
     check(ui.exportNotes.label:GetText()==L("Include my notes") and ui.importNotes.label:GetText()==L("Import notes"),tag.."checkbox captions")
     check(ui.exportNotes.selected and not ui.importNotes.selected,tag.."Include my notes is ticked, Import notes is not")
     check(ui.importHint:GetText()==L("Paste a WhoWho text here") and ui.importHint:IsShown(),tag.."the placeholder shows while the field is empty")
     check(ui.exportField.SetMaxLettersArgs[1]==0 and ui.importField.SetMaxLettersArgs[1]==0,tag.."both fields take any length")
     check(ui.exportField:GetText()=="" and not ui.exportInfo:IsShown(),tag.."nothing is exported before the click")
+    check(ui.exportButton.label:GetText()==(locale=="frFR" and "Générer" or "Generate"),tag.."the button reads Generate")
+    check(not ui.exportField:IsEnabled() and ui.exportButton:IsEnabled(),tag.."the export field is off while empty")
+    check(ui.result.fontStyle[2]==14 and ui.friends.fontStyle[2]==13,tag.."the result is body size, the Friends line small")
+    check(ui.result.textColor[1]==p.colors.text[1] and ui.result.textColor[1]~=p.colors.muted[1] and ui.friends.textColor[1]==p.colors.muted[1],tag.."result in text colour, Friends muted")
     check(not S.settings.side:IsShown(),tag.."the tab has no side pane")
     ui.importField:SetFocus()
     check(not ui.importHint:IsShown(),tag.."the placeholder hides on focus")
@@ -72,9 +76,15 @@ do
     local with=assert(p.BlacklistTransfer.encode(A.store,3,true))
     check(ui.exportField:GetText()==with and ui.exportField:HasFocus() and ui.exportField.highlight and ui.exportField.highlight[1]==0 and ui.exportField.cursor==0,"the click fills the field, focuses and selects all")
     check(ui.exportInfo:GetText()=="2 players. Press Ctrl+C to copy.","the count line: "..tostring(ui.exportInfo:GetText()))
+    check(ui.exportField:IsEnabled(),"a generated text enables the field")
+    ui.refresh()
+    check(ui.exportField:IsEnabled(),"refresh keeps a filled field on")
     check(p.BlacklistTransfer.decode(with,3).rows[1].note=="mine","notes are in by default")
     ui.exportNotes:Click()
     check(ui.exportField:GetText()=="" and not ui.exportInfo:IsShown() and not ui.exportNotes.selected,"changing the box empties the field and the line")
+    check(not ui.exportField:IsEnabled() and not ui.exportField:HasFocus(),"an emptied field is off and unfocused")
+    ui.refresh()
+    check(not ui.exportField:IsEnabled(),"refresh does not enable an empty field")
     ui.exportButton:Click()
     check(ui.exportField:GetText()==assert(p.BlacklistTransfer.encode(A.store,3,false)) and ui.exportField:GetText()~=with,"unticked: the text holds no notes")
     check(not p.BlacklistTransfer.decode(ui.exportField:GetText(),3).rows[1].note,"no note decodes")
@@ -88,6 +98,7 @@ do
     ui.exportNotes:Click() -- ticked again
     ui.exportButton:Click()
     check(ui.exportField:GetText()=="" and ui.exportInfo:GetText()=="This list is too long to export with your notes. Untick them and try again.","too long with notes, fits without: "..tostring(ui.exportInfo:GetText()).." / "..tostring(ui.exportNotes.selected))
+    check(not ui.exportField:IsEnabled(),"a failed export leaves the field off")
     p.BlacklistTransfer.encode=function() return nil,"too_big" end
     ui.exportButton:Click()
     check(ui.exportInfo:GetText()=="This list is too long to export.","too long for good")
@@ -101,6 +112,7 @@ do
     for _,r in ipairs(doomed) do assert(A.delete(r)) end
     ui.exportButton:Click()
     check(ui.exportField:GetText()=="" and ui.exportInfo:GetText()=="No players to export.","an empty list leaves the field empty and says so")
+    check(not ui.exportField:IsEnabled(),"no player: field off")
     check(ui.exportButton:IsEnabled(),"the button stays enabled")
 end
 
@@ -135,7 +147,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     -- Nothing to add or update: result line only, text kept.
     ui.importField:SetText(incoming)
     ui.importButton:Click()
-    check(not (ui.dialog:IsShown()) and ui.result:GetText()==L("%d added, %d updated, %d unchanged, %d skipped.",0,0,3,2) and signals==1 and ui.importField:GetText()==incoming,tag.."no confirmation when nothing changes")
+    check(not (ui.dialog:IsShown()) and ui.result:GetText()==L("Nothing new to import.").." "..L("%d added, %d updated, %d unchanged, %d skipped.",0,0,3,2) and signals==1 and ui.importField:GetText()==incoming,tag.."no confirmation when nothing changes")
     -- Notes on: a tick counted at the open is what saves.
     ui.importNotes:Click()
     ui.importButton:Click()
@@ -145,7 +157,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
     -- Refusals keep the text and show their line.
     local refusals={
         {"garbage","This text is incomplete or damaged. Copy it again."},
-        {"","This text is incomplete or damaged. Copy it again."},
+        {"","Paste a WhoWho text first."},
+        {" \n  ","Paste a WhoWho text first."},
         {"WhoWho2:AAAA","This text was made by a newer WhoWho. Update to import it."},
     }
     for _,case in ipairs(refusals) do
@@ -158,7 +171,65 @@ for _,locale in ipairs({"enUS","frFR"}) do
     -- Lines and spaces added by a chat app.
     ui.importField:SetText("  "..incoming:sub(1,20).."\n "..incoming:sub(21)); ui.importNotes:Click()
     ui.importButton:Click()
-    check(ui.result:GetText()==L("%d added, %d updated, %d unchanged, %d skipped.",0,0,3,2),tag.."a text with spaces and line breaks reads")
+    check(ui.result:GetText()==L("Nothing new to import.").." "..L("%d added, %d updated, %d unchanged, %d skipped.",0,0,3,2),tag.."a text with spaces and line breaks reads")
+end
+
+-- Three imports in a row: each answers visibly and the button stays live; typing drops the old answer, an addon SetText does not.
+for _,locale in ipairs({"enUS","frFR"}) do
+    for _,notes in ipairs({false,true}) do
+        local tag=locale.." notes="..tostring(notes)..": "
+        local p,s,e,S,A,ui=boot({1284,800},locale)
+        local L=p.L
+        put(A,{fullName="Jaina Proudmoore",membership="friend"}); A.refresh()
+        local incoming=text(p,{{"New Player",{"fraud"},"hello"},{"Jaina Proudmoore"}})
+        if notes then ui.importNotes:Click() end
+        local same=L("Nothing new to import.").." "..L("%d added, %d updated, %d unchanged, %d skipped.",0,0,1,1)
+        -- With notes on, a repeated text still adds its notes (up to five), so it asks again: confirm it.
+        local function click()
+            ui.importButton:Click()
+            if ui.dialog and ui.dialog:IsShown() then ui.dialog.confirm:Click() end
+        end
+        for round=1,3 do
+            ui.importField:SetText(incoming); click()
+            check(not ui.dialog:IsShown() and ui.result:IsShown() and ui.result:GetText()~="",tag.."round "..round..": visible answer "..tostring(ui.result:GetText()))
+            if round==1 then check(ui.result:GetText()==L("%d added, %d updated, %d unchanged, %d skipped.",1,0,0,1),tag.."first: counts shown")
+            elseif not notes then check(ui.result:GetText()==same,tag.."round "..round..": nothing-new line") end
+            check(ui.friends:IsShown() and ui.importButton:IsEnabled() and ui.importField:IsEnabled(),tag.."round "..round..": Friends line, page live")
+            -- The user edits the paste: the stale answer goes, then the click answers anew.
+            ui.importField:SetFocus(); ui.importField:Insert("x")
+            check(not ui.result:IsShown() and not ui.friends:IsShown(),tag.."round "..round..": typing drops the old answer")
+            ui.importField:SetText(incoming); click()
+            check(ui.result:IsShown(),tag.."round "..round..": a fresh answer")
+        end
+        -- An addon SetText keeps the answer.
+        ui.importField:SetText(incoming); click()
+        ui.importField:SetText("another")
+        check(ui.result:IsShown() and ui.friends:IsShown(),tag.."SetText keeps the answer")
+    end
+end
+
+-- A reason stays when the user types.
+do
+    local p,s,e,S,A,ui=boot({1284,800})
+    e.C_EncodingUtil=nil
+    S.settingsTabs.general:Click(); S.settingsTabs.transfer:Click()
+    ui.importField:Insert("x")
+    check(ui.result:IsShown() and ui.result:GetText()=="Export and import are unavailable.","the unavailable reason survives typing")
+end
+
+-- OnHide must not depend on IsShown: a client that still says shown inside OnHide leaves the page live.
+do
+    local p,s,e,S,A,ui=boot({1284,800})
+    local incoming=text(p,{{"New Player"}})
+    ui.importField:SetText(incoming); ui.importButton:Click()
+    ui.dialog.IsShown=function() return true end
+    ui.dialog.cancel:Click()
+    check(ui.importButton:IsEnabled() and ui.importField:IsEnabled() and ui.importNotes:IsEnabled(),"the page is live though IsShown lies")
+    ui.importButton:Click()
+    ui.dialog.confirm:Click()
+    check(names(A)=="New Player" and ui.result:IsShown(),"and an import then works")
+    ui.importField:SetText(incoming); ui.importButton:Click()
+    check(ui.result:GetText():find("^"..p.L("Nothing new to import."))~=nil,"and the next one answers")
 end
 
 -- The Friends line is cut with "+N" and escaped.
