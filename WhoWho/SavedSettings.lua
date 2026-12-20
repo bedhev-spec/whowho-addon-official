@@ -18,15 +18,14 @@ function SavedSettings.groupDwell(value)
     return SavedSettings.defaultDwell
 end
 
--- Builds P.db from the old saved table. scale and version come from the caller: they need the client.
+-- Builds P.db from the old saved table. scale comes from the caller: it needs the client.
 -- A scale that is not a finite number becomes 1; boot then bounds it to the slider range, never to the viewport.
 -- Keys other modules restore (colour, banner, sounds, refresh cooldown) are not set here.
-function SavedSettings.restore(old,scale,version)
+function SavedSettings.restore(old,scale)
     local angle=finite(old.minimapAngle) and old.minimapAngle % 360 or 225
     local position=old.position
     if type(position)~="table" or not points[position.point] or not points[position.relativePoint] or not finite(position.x) or not finite(position.y) then position=nil end
-    -- lastVersion: for upgrade detection later; nothing reads it yet.
-    local db={scale=finite(scale) and scale or 1,minimapAngle=angle,position=position,lastVersion=version,
+    local db={scale=finite(scale) and scale or 1,minimapAngle=angle,position=position,
         skipDeleteConfirmation=old.skipDeleteConfirmation==true,
         guildBlacklistDefaultWithNote=old.guildBlacklistDefaultWithNote==true,
         -- Retain the R48 key for saves that already have a default mute preference.

@@ -175,7 +175,7 @@ function P.Init()
     local veteran=used(old) or used(WhowhoAddressBookDB) or used(WhowhoGuildBlacklistDB) or used(WhowhoEncounterDB)
     -- The saved global keeps the loaded table until the restores finish: a retry or logout after a throw still sees it.
     -- The scale is clamped by a step below: the clamp lives in Layout, which may have failed to load.
-    P.SavedSettings.restore(old,old.scale,P.version)
+    P.SavedSettings.restore(old,old.scale)
     local automaticTarget=P.db.automaticTarget~=false
     local automaticMouseover=P.db.automaticMouseover~=false
     local automaticNameplates=P.db.automaticNameplates~=false

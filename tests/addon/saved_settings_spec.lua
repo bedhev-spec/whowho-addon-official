@@ -25,22 +25,22 @@ local nan,inf=0/0,math.huge
 
 local p=H.fresh(root,nil,nil,{region=3,time=100})
 local R=p.SavedSettings
-local function restore(old,scale,version)
-    local db=R.restore(old,scale or 1,version or "v1")
+local function restore(old,scale)
+    local db=R.restore(old,scale or 1)
     check(p.db==db,"restore returns the table it assigns to P.db")
     return db
 end
 
 -- Every key the module owns, with the value an empty save gives it.
-local owned={scale=1,minimapAngle=225,lastVersion="v1",skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,
+local owned={scale=1,minimapAngle=225,skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,
     muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,muteBlacklistGuild=false,
     tooltipMembership=true,saveReminder=true,lfgHighlight=true,guardWarn=true,guardDeclineInvites=false,groupDwell=300}
 check(same(restore({}),owned),"an empty save gives "..show(owned))
-check(same(restore({},0.75,"0.9.1"),{scale=0.75,minimapAngle=225,lastVersion="0.9.1",skipDeleteConfirmation=false,
+check(same(restore({},0.75),{scale=0.75,minimapAngle=225,skipDeleteConfirmation=false,
     guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,
-    muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,lfgHighlight=true,guardWarn=true,guardDeclineInvites=false,groupDwell=300}),"scale and version are taken as given")
+    muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,lfgHighlight=true,guardWarn=true,guardDeclineInvites=false,groupDwell=300}),"the scale is taken as given")
 check(restore({scale=3}).scale==1,"the old scale is ignored: the caller computes it")
-for _,junk in ipairs({"abc",0/0,math.huge,-math.huge}) do check(R.restore({},junk,"v1").scale==1,"a non-finite scale becomes 1: "..tostring(junk)) end
+for _,junk in ipairs({"abc",0/0,math.huge,-math.huge}) do check(R.restore({},junk).scale==1,"a non-finite scale becomes 1: "..tostring(junk)) end
 
 -- Keys other modules restore, and unknown keys, are never copied.
 local foreign={bannerOpacity=60,bannerPosition={x=1,y=2},interfaceColor="midnight",alertSoundVolume=10,alertSoundEnabled=false,
@@ -150,12 +150,11 @@ local function expect(prefs,expected,what)
 end
 
 -- Fresh install: no saved table.
-local q=expect(nil,{scale=1,minimapAngle=225,lastVersion=p.version,skipDeleteConfirmation=false,
+local q=expect(nil,{scale=1,minimapAngle=225,skipDeleteConfirmation=false,
     guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,
     muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,lfgHighlight=true,guardWarn=true,guardDeclineInvites=false,newLookNoticeSeen=true,automaticTarget=true,
     automaticMouseover=true,relogRefresh=true,interfaceColor="default",bannerOpacity=72,alertSoundVolume=100,
     alertSoundEnabled=true,achievementSoundVolume=100,achievementSoundEnabled=true,groupDwell=300,changelogSeen=p.Changelog.entries[1].version},"fresh install")
-check(type(q.version)=="string" and q.db.lastVersion==q.version,"a fresh install records the running version")
 check(q.manual.automaticTargetEnabled() and q.manual.automaticMouseoverEnabled() and q.manual.relogRefreshEnabled(),
     "a fresh install turns the automatic checks and the relog refresh on")
 
@@ -166,7 +165,7 @@ local saved={scale=0.9,minimapAngle=100,position={point="TOP",relativePoint="TOP
     muteBlacklistGuild=true,tooltipMembership=false,saveReminder=false,lfgHighlight=false,guardWarn=false,guardDeclineInvites=true,newLookNoticeSeen=true,bannerOpacity=70,
     bannerPosition={x=3,y=4},interfaceColor="graphite",alertSoundVolume=40,alertSoundEnabled=false,achievementSoundVolume=20,
     achievementSoundEnabled=true,refreshReadyAt=250,language="frFR",unknownKey=7}
-q=expect(saved,{scale=0.9,minimapAngle=100,position={point="TOP",relativePoint="TOP",x=10,y=-20},lastVersion=p.version,
+q=expect(saved,{scale=0.9,minimapAngle=100,position={point="TOP",relativePoint="TOP",x=10,y=-20},
     automaticTarget=false,automaticMouseover=true,automaticNameplates=false,relogRefresh=false,skipDeleteConfirmation=true,
     guildBlacklistDefaultWithNote=true,muteBlacklistWhispers=true,muteBlacklistPartyRaid=true,muteBlacklistCityTrade=true,
     muteBlacklistGuild=true,tooltipMembership=false,saveReminder=false,lfgHighlight=false,guardWarn=false,guardDeclineInvites=true,newLookNoticeSeen=true,bannerOpacity=70,
@@ -179,14 +178,14 @@ check(not q.manual.automaticTargetEnabled() and q.manual.automaticMouseoverEnabl
 -- Every key of the wrong type: defaults, and the sounds fall back as their own setters decide.
 local junk={}
 for key in pairs(saved) do junk[key]="wrong" end
-expect(junk,{scale=1,minimapAngle=225,lastVersion=p.version,skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,
+expect(junk,{scale=1,minimapAngle=225,skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,
     muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,muteBlacklistCityTrade=false,muteBlacklistGuild=false,
     tooltipMembership=true,saveReminder=true,lfgHighlight=true,guardWarn=true,guardDeclineInvites=false,automaticTarget=true,automaticMouseover=true,relogRefresh=true,
     interfaceColor="default",bannerOpacity=72,alertSoundVolume=0,alertSoundEnabled=false,achievementSoundVolume=0,
     achievementSoundEnabled=false,groupDwell=300},"every key of the wrong type")
 
 -- A legacy save with only the first keys: the rest take their defaults. The notice stays unseen for an older save.
-expect({scale=0.9,minimapAngle=300,language="enUS"},{scale=0.9,minimapAngle=300,lastVersion=p.version,
+expect({scale=0.9,minimapAngle=300,language="enUS"},{scale=0.9,minimapAngle=300,
     skipDeleteConfirmation=false,guildBlacklistDefaultWithNote=false,muteBlacklistWhispers=false,muteBlacklistPartyRaid=false,
     muteBlacklistCityTrade=false,muteBlacklistGuild=false,tooltipMembership=true,saveReminder=true,lfgHighlight=true,guardWarn=true,guardDeclineInvites=false,automaticTarget=true,
     automaticMouseover=true,relogRefresh=true,interfaceColor="default",bannerOpacity=72,alertSoundVolume=100,
