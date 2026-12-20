@@ -38,6 +38,8 @@ for _,width in ipairs({1284,1054,724}) do
     p.manual.refresh()
     S.SetSection("blacklist"); S.Refresh()
     local function rowOf(name) for _,row in ipairs(S.rows) do if row.record and row.record.fullName==name then return row end end end
+    -- The row's own square highlight stays invisible: only the rounded fill shows.
+    local function square(row) return row.mark.dressed and row.mark.SetAlphaArgs and row.mark.SetAlphaArgs[1]==0 end
     local function fill(row) local m=row.skinArt and row.skinArt.mark; return m and m:IsShown() and m or nil end
 
     check(not fill(rowOf("Ari North")),tag..": an unmarked row has no fill")
@@ -45,6 +47,7 @@ for _,width in ipairs({1284,1054,724}) do
     S.Refresh()
     local a,b=rowOf("Ari North"),rowOf("Bo North")
     local mark=fill(a)
+    check(a.marked and square(a),tag..": a marked row hides the square highlight")
     check(mark and mark.vertexColor and same(mark.vertexColor,C.importMark) and mark.vertexColor[4]==1,tag..": a marked row has an opaque fill in the mark colour")
     check(mark.color==nil and mark.texture==p.media.."LedgerFlatFill.tga",tag..": the fill is the rounded picture, tinted, not a flat colour")
     check(table.concat(mark.sliceMargins or {},",")=="5,5,5,5",tag..": its corners are sliced")
@@ -57,11 +60,14 @@ for _,width in ipairs({1284,1054,724}) do
 
     -- Selected, then hover, then mark.
     a.selected=true; p.UpdateButton(a)
-    check(not fill(a) and a.skinArt.plate.atlas~=nil,tag..": a selected row shows the gold art, no fill")
+    check(not fill(a) and square(a) and a.skinArt.plate.atlas~=nil,tag..": a selected row shows the gold art, no fill")
     a.selected=false; a.hovered=true; p.UpdateButton(a)
-    check(not fill(a) and a.skinArt.over and a.skinArt.over:IsShown(),tag..": a hovered row shows the glow, no fill")
+    check(not fill(a) and square(a) and a.skinArt.over and a.skinArt.over:IsShown(),tag..": a hovered row shows the glow, no fill")
     a.hovered=false; p.UpdateButton(a)
-    check(fill(a),tag..": the fill returns when the pointer is gone")
+    check(fill(a) and square(a),tag..": the fill returns when the pointer is gone")
+    a.hovered,a.pressed=true,true; p.UpdateButton(a)
+    check(square(a),tag..": a pressed row hides the square highlight")
+    a.hovered,a.pressed=false,false; p.UpdateButton(a)
 
     -- The pointer clears it at once, on the row or on one of its buttons, and a repaint keeps it gone.
     a.pointerOver=true; s:fire(a,"OnEnter")
@@ -93,6 +99,7 @@ for _,width in ipairs({1284,1054,724}) do
     check(not fill(row),tag..": a Friend row has none")
     p.RosterRows.Bind(row,nil,"blacklist")
     check(not fill(row),tag..": an empty row has none")
+    check(square(row),tag..": a recycled row keeps the square highlight hidden")
 
     -- Contrast on the mark: reasons and names; the mark does not lift the names' floor above the theme's own surfaces.
     check(contrast(C.muted,C.importMark)>=4.5 and contrast(C.body,C.importMark)>=4.5,tag..": texts reach 4.5:1 on the mark")
@@ -109,6 +116,24 @@ for _,width in ipairs({1284,1054,724}) do
         check(r==c[1] and g==c[2] and bl==c[3],tag..": "..class.." keeps its colour with the mark in play")
     end
     C.importMark=saved
+
+    -- A palette change repaints the rows; the square highlight stays hidden.
+    local keep=row
+    p.ApplyInterfaceColor("umber")
+    check(square(keep),tag..": a palette repaint keeps the square highlight hidden")
+end
+
+-- A row marked at its first bind: painted once, before and after its mark exists.
+do
+    local p,s,e,S=K.boot(1284,{theme="forever"})
+    local record=assert(p.manual.store.add({membership="blacklist",identityState="resolved",region=3,reasonIds={"spam"},fullName="Dee North"},100))
+    p.manual.refresh()
+    p.SavedSettings.markImported({record.id},function() return true end)
+    S.SetSection("blacklist"); S.Refresh()
+    local row
+    for _,r in ipairs(S.rows) do if r.record and r.record.fullName=="Dee North" then row=r end end
+    check(row and row.marked and row.skinArt.mark:IsShown(),"first bind: the rounded fill shows")
+    check(row.mark.dressed and row.mark.SetAlphaArgs[1]==0,"first bind: the square highlight is hidden")
 end
 
 print("RESULT skin marks "..count.." passed; simulated, client look not checked")

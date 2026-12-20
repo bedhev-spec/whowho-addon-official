@@ -401,7 +401,8 @@ local function fontSize(label,size)
 end
 
 -- Buttons. Each call looks at the fields again: the first one comes before the icon, the skin and the rounding exist.
-local originals={"skin","pressEdge","flatFill","fill","background"}
+-- "mark": a roster row's square import highlight; our rounded fill replaces it.
+local originals={"skin","pressEdge","flatFill","fill","background","mark"}
 local function art(b,key,layer,sub)
     b.skinArt=b.skinArt or {}
     if not b.skinArt[key] then b.skinArt[key]=ownTexture(b,layer,sub) end
