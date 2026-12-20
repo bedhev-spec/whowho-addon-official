@@ -182,6 +182,31 @@ do
     check(q.L(LOST)=="Classe trouvée, mais non enregistrée.","the French text")
 end
 
+-- The footer through the real window: a Who class that could not be saved shows as a warning, in English and in French.
+do
+    local W=dofile(root.."/tests/addon/who_click_support.lua")(root)
+    local p,S,A,form=W.p,W.S,W.A,W.form
+    collect(W.s)
+    local function addAndAnswer(name)
+        W.tick(); W.target=nil
+        S.SetSection("blacklist"); S.addButton:Click()
+        form.formName:SetText(name); form.reasonOptions.other:Click(); form.formSave:Click()
+        W.answer(name)
+    end
+    local real=A.observeWho
+    A.observeWho=function() error("save down",0) end
+    addAndAnswer("Bo Footer")
+    check(S.footer:GetText()=="Class found, but not saved." and S.footer.textColor[1]==p.colors.warning[1]
+        and S.footer.textColor[2]==p.colors.warning[2],"a failed save shows the notice in the warning color: "..tostring(S.footer:GetText()))
+    W.e.GetLocale=function() return "frFR" end
+    p.InitLanguage()
+    addAndAnswer("Cy Footer")
+    check(S.footer:GetText()=="Classe trouvée, mais non enregistrée." and S.footer.textColor[1]==p.colors.warning[1],"in French too: "..tostring(S.footer:GetText()))
+    A.observeWho=real
+    addAndAnswer("Di Footer")
+    check(S.footer:GetText()=="Classe trouvée via Who." and S.footer.textColor[1]==p.colors.muted[1],"a kept class stays a muted progress notice")
+end
+
 -- Guild Blacklist share and add: the backend throws; the caller keeps its fallback.
 do
     local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
