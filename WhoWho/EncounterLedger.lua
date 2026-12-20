@@ -185,10 +185,6 @@ function E.revision()
     return revision
 end
 
-function E.isActive(id)
-    return active[id]~=nil
-end
-
 local function savedGuid(record)
     return record.guid or (record.lastKnown and record.lastKnown.guid)
 end
@@ -393,6 +389,7 @@ end
 -- guid is the one read now (banner) or saved (Personal, Encounters). Without one the name's best known GUID stands in:
 -- the newer (by last sighting) of the cache's and the newest encounter's, so a Guild row decides as the banner would
 -- for that player. Encounters older than 30 days are pruned and then stop counting; with no GUID known, by name.
+-- Last of all, a Personal Blacklist entry's importedClass (a class an imported text named): shown, never saved or shared.
 -- own: a Personal entry's own live record (read only); a record found under another id is another player's and is ignored.
 -- ownWho: given by a Personal Blacklist row (a class string, or "" for none): the player's own Who answers (this one, the
 -- Who cache, the saved note) then rank above the guild's shared class. Guild rows leave it nil: shared above Who.
@@ -413,8 +410,10 @@ function E.guildRowClass(region,name,shared,guid,own,ownWho)
     local who=found and found.whoSeen
     local savedWho=who and validClass(who.class) and who.class or nil
     local first=known and validClass(known.value) and known.value or cached
-    if ownWho~=nil then return first or validClass(ownWho) and ownWho or whoCached or savedWho or shared end
-    return first or shared or whoCached or savedWho
+    -- A class an imported Blacklist text named: last, shown only, never saved or shared.
+    local imported=found and found.membership=="blacklist" and validClass(found.importedClass) and found.importedClass or nil
+    if ownWho~=nil then return first or validClass(ownWho) and ownWho or whoCached or savedWho or shared or imported end
+    return first or shared or whoCached or savedWho or imported
 end
 
 function E.start(sighting,region,now)
@@ -667,12 +666,6 @@ function E.groups(region,now)
         return seenLater(x,y)
     end)
     return entries,boundary,byId,groups
-end
-
-function E.matchesGroup(region,now,id,key)
-    local _,_,byId=E.groups(region,now)
-    local group=byId[id]
-    return group and group.episodeKeys[id]==key
 end
 
 -- Name lookup for identity checks of writes (a GUID match under another name is never this record's name).

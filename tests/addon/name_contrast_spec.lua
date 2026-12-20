@@ -23,7 +23,7 @@ local function lum(r,g,b)
 end
 local function lightestRow()
     local top=0
-    for _,role in ipairs({"panel","raised","hover","friendSelected","selectedHover"}) do
+    for _,role in ipairs({"panel","raised","hover","friendSelected","selectedHover","importMark"}) do
         local c=p.colors[role]
         top=math.max(top,lum(c[1],c[2],c[3]))
     end
@@ -69,7 +69,7 @@ check(rLighter>rDefault,"a lighter row surface lifts the name further")
 p.ApplyInterfaceColor("slateBlue"); p.ApplyInterfaceColor("default")
 
 -- Each row surface counts alone: the lightest one, whichever role it is, sets the floor.
-local roles={"panel","raised","hover","friendSelected","selectedHover"}
+local roles={"panel","raised","hover","friendSelected","selectedHover","importMark"}
 local function reset() p.ApplyInterfaceColor("slateBlue"); p.ApplyInterfaceColor("default") end
 local function setSurfaces(dark,role,light)
     for _,name in ipairs(roles) do
@@ -101,7 +101,7 @@ for _,v in ipairs({0,.5}) do
     check(gr==gr and gg==gg and gb==gb,"gray "..v.." has no NaN channel")
     check(gr==gg and gg==gb,"gray "..v.." stays gray")
     check((lum(gr,gg,gb)+.05)/(lightestRow()+.05)>=4.5,"gray "..v.." reaches 4.5:1")
-    if v==0 then check(math.abs(gr-.61)<.01,"black lifts to about .61") end
+    if v==0 then check(math.abs(gr-.668)<.01,"black lifts to about .668 (the mark is the lightest surface)") end
 end
 
 -- When no color can reach 4.5:1 (surface too light) the lift stops at white without an error.

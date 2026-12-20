@@ -25,20 +25,21 @@ local function captions(frame,out)
     end
     return out
 end
-local ORDER={"alerts","friends","encounters","general","changelog"}
+local ORDER={"alerts","friends","encounters","general","transfer","changelog"}
 
 -- Tab order and captions, both languages; the strip fits the pane at every width.
-for _,case in ipairs({{"enUS",{"Alerts","Friends","Encounters","General","Change log"}},
-        {"frFR",{"Alertes","Amis","Rencontres","Général","Nouveautés"}}}) do
+for _,case in ipairs({{"enUS",{"Alerts","Friends","Encounters","General","Import/Export","Change log"}},
+        {"frFR",{"Alertes","Amis","Rencontres","Général","Import/Export","Nouveautés"}}}) do
     for _,width in ipairs({484,724,1064,1284}) do
         local p,_,S=boot({width,800},case[1])
         local pane=S.settings
-        local last=0
+        local last,lastY=0,nil
         for i,key in ipairs(ORDER) do
             local tab=S.settingsTabs[key]
-            local _,x=tab:GetPoint()
+            local _,x,y=tab:GetPoint()
             check(tab.label:GetText()==case[2][i],case[1].." "..width..": tab "..key.." reads "..case[2][i])
-            check(x>=last,case[1].." "..width..": tab "..key.." follows the previous one")
+            check(not lastY or (x>=last and y==lastY) or (x<last and y<lastY),case[1].." "..width..": tab "..key.." follows the previous one, on its line or the next")
+            lastY=y
             check(tab:GetWidth()>=math.ceil(tab.label:GetUnboundedStringWidth()),case[1].." "..width..": the caption fits its tab")
             last=x+tab:GetWidth()+6
         end
@@ -53,7 +54,7 @@ end
 
 -- Resize in one session: the trim is recomputed from fullWidth, never compounded.
 do
-    local p,_,S,e=boot({484,800})
+    local p,_,S,e=boot({640,800}) -- the strip is trimmed here; narrower, it takes two lines
     local function widths() local w={} for i,key in ipairs(ORDER) do w[i]=S.settingsTabs[key]:GetWidth() end return w end
     local function trims() local t={} for i,key in ipairs(ORDER) do t[i]=S.settingsTabs[key].fullWidth-S.settingsTabs[key]:GetWidth() end return t end
     local function fits()
@@ -70,7 +71,7 @@ do
     for _,key in ipairs(ORDER) do
         check(S.settingsTabs[key]:GetWidth()==S.settingsTabs[key].fullWidth,"widened: "..key.." is back to its full width")
     end
-    e.UIParent:SetSize(484,800)
+    e.UIParent:SetSize(640,800)
     S.Layout()
     local again=trims()
     for i=1,#ORDER do check(again[i]==first[i],"narrowed again: tab "..ORDER[i].." gives up the same amount, "..again[i].." vs "..first[i]) end
@@ -194,6 +195,18 @@ do
     check(text["Rencontres"] and text["Conservés 30 jours"] and text["Groupes JcE"] and text["Joueurs"] and text["Groupes JcJ"],"French pane text")
     local band=captions(S.settings)
     check(band["Recherche de groupe"] and band["Groupes"],"French bands")
+end
+
+-- From two lines to one and back in one session: the positions of the first time return.
+do
+    local p,_,S,e=boot({484,800})
+    local function layout() local out={} for i,key in ipairs(ORDER) do local _,x,y=S.settingsTabs[key]:GetPoint(); out[i]=x.."/"..y.."/"..S.settingsTabs[key]:GetWidth() end return table.concat(out," ") end
+    local first=layout()
+    check(select(3,S.settingsTabs.changelog:GetPoint())==-111,"484: the last tab is on the second line")
+    e.UIParent:SetSize(1284,800); S.Layout()
+    check(select(3,S.settingsTabs.changelog:GetPoint())==-71,"1284: one line")
+    e.UIParent:SetSize(484,800); S.Layout()
+    check(layout()==first,"484 again: the same positions and widths as the first time")
 end
 
 print(("RESULT settings-encounters %d passed"):format(count))

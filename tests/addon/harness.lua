@@ -27,6 +27,67 @@ function H.fresh(_, preferences, viewport, manual)
         GetSearchResultPlayerInfo=function(id,index) s.lfgPlayerReads=s.lfgPlayerReads+1; local item=s.listings[id]; return item and item.players and item.players[index] end,
         GetFilteredSearchResults=function() local ids={}; for id in pairs(s.listings) do ids[#ids+1]=id end; table.sort(ids); return #ids,ids end,
     }
+    -- Reversible stand-in for the six C_EncodingUtil calls (not real CBOR or Deflate). Damaged input returns nothing or throws, as the client's may.
+    local b64="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local function cbor(value,out)
+        local kind=type(value)
+        if kind=="nil" then out[#out+1]="N" elseif kind=="boolean" then out[#out+1]=value and "T" or "F"
+        elseif kind=="number" then out[#out+1]=string.format("n%.17g;",value)
+        elseif kind=="string" then out[#out+1]="s"..#value..":"..value
+        elseif kind=="table" then
+            local n=0; for _ in pairs(value) do n=n+1 end
+            out[#out+1]="t"..n..":"
+            for k,v in pairs(value) do cbor(k,out); cbor(v,out) end
+        else error("cannot serialize "..kind) end
+    end
+    local function uncbor(text,at,depth)
+        local tag=text:sub(at,at)
+        if depth>64 then error("too deep") end
+        if tag=="N" then return nil,at+1 elseif tag=="T" then return true,at+1 elseif tag=="F" then return false,at+1
+        elseif tag=="n" then local num,stop=text:match("^n(.-);()",at); if not tonumber(num) then error("bad number") end; return tonumber(num),stop
+        elseif tag=="s" then
+            local len,stop=text:match("^s(%d+):()",at); len=tonumber(len); if not len or stop+len-1>#text then error("short string") end
+            return text:sub(stop,stop+len-1),stop+len
+        elseif tag=="t" then
+            local count,stop=text:match("^t(%d+):()",at); if not count then error("bad table") end
+            local t={}
+            for _=1,tonumber(count) do local k,v; k,stop=uncbor(text,stop,depth+1); v,stop=uncbor(text,stop,depth+1); if k==nil then error("nil key") end; t[k]=v end
+            return t,stop
+        end
+        error("bad tag")
+    end
+    e.C_EncodingUtil={
+        SerializeCBOR=function(value) local out={}; cbor(value,out); return table.concat(out) end,
+        DeserializeCBOR=function(text) local value,stop=uncbor(text,1,0); if stop~=#text+1 then error("trailing bytes") end; return value end,
+        CompressString=function(text) return "DF"..#text..":"..text end,
+        DecompressString=function(text) local len,stop=text:match("^DF(%d+):()"); if len and #text-stop+1==tonumber(len) then return text:sub(stop) end end,
+        EncodeBase64=function(text)
+            local out={}
+            for i=1,#text,3 do
+                local a,b,c=text:byte(i,i+2); local n=a*65536+(b or 0)*256+(c or 0)
+                local q={math.floor(n/262144)%64,math.floor(n/4096)%64,math.floor(n/64)%64,n%64}
+                local piece=""
+                for j=1,4 do piece=piece..b64:sub(q[j]+1,q[j]+1) end
+                if not b then piece=piece:sub(1,2).."==" elseif not c then piece=piece:sub(1,3).."=" end
+                out[#out+1]=piece
+            end
+            return table.concat(out)
+        end,
+        DecodeBase64=function(text)
+            if #text%4~=0 or text:find("[^%w%+/=]") or text:find("=[^=]") or text:find("===") then return nil end
+            local out={}
+            for i=1,#text,4 do
+                local n,pad=0,0
+                for j=0,3 do
+                    local ch=text:sub(i+j,i+j)
+                    if ch=="=" then pad=pad+1; n=n*64 else n=n*64+(b64:find(ch,1,true)-1) end
+                end
+                local bytes=string.char(math.floor(n/65536)%256,math.floor(n/256)%256,n%256)
+                out[#out+1]=bytes:sub(1,3-pad)
+            end
+            return table.concat(out)
+        end,
+    }
     e.IsInInstance=function() return false,"none" end
     -- A reported signal error fails the suite unless the spec installs its own handler in s.errorHandler.
     s.errorHandler=function(err) print("FAIL unexpected reported error: "..tostring(err)) end
@@ -268,6 +329,7 @@ function H.fresh(_, preferences, viewport, manual)
     e.GameTooltip=node("GameTooltip","GameTooltip",e.UIParent); e.GameTooltip:Hide()
     s.env=e
     local namespace={}
+    s.namespace=namespace
     -- Load the runnable package's real entry order, including future small modules.
     -- Fengari intentionally has no io.open; the Python/scene caller provides the TOC text.
     local addon=assert(os.getenv("WHOWHO_ADDON_ROOT"),"set WHOWHO_ADDON_ROOT to the addon directory")

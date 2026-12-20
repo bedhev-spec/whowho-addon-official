@@ -37,9 +37,18 @@ M.entries={
         {kind="new",
             en={
                 "WhoWho now has a page in the game's Options > AddOns, with a button that opens its settings.",
+                "You can now copy your Personal Blacklist as text and import one from someone else, in Settings > Import/Export. Imported notes are optional and marked as imported.",
             },
             fr={
                 "WhoWho a maintenant sa page dans les Options du jeu, onglet AddOns, avec un bouton qui ouvre ses paramètres.",
+                "Vous pouvez maintenant copier votre liste noire personnelle sous forme de texte et en importer une reçue d’un autre joueur, dans Paramètres > Import/Export. Les notes importées sont facultatives et signalées comme importées.",
+            }},
+        {kind="fixed",
+            en={
+                "In rare cases, a click on a banner that counts other players nearby opened Encounters on the wrong player. This no longer happens.",
+            },
+            fr={
+                "Dans de rares cas, un clic sur une bannière signalant plusieurs joueurs ouvrait la page Rencontres sur le mauvais joueur. C’est corrigé.",
             }},
     }},
     {version="1.2.2",sections={

@@ -148,6 +148,7 @@ do
 
     -- A token now holding a different readable player (same name, other GUID) is not the pending member.
     local pt=s.e.WhowhoPreview.BlacklistParty.new({absenceGrace=5})
+    local function keys(name) return {[s.e.WhowhoPreview.GuildBlacklistName.Key(name)]=true} end
     local function track() pt.track(0,function() return true end) end
     roster(ari)
     track()
@@ -155,10 +156,10 @@ do
     track()
     check(pt.joins[caraGuid]==true,"setup: the new member has a pending join")
     roster(ari,{"Cara Dune","Player-701-00000010"})
-    pt.forget("Cara Dune")
+    pt.forget(keys("Cara Dune"))
     check(pt.joins[caraGuid]==true,"a token held by a different GUID keeps the pending join")
     roster(ari,{"Cara Dune",caraGuid})
-    pt.forget("cara dune")
+    pt.forget(keys("cara dune"))
     check(pt.joins[caraGuid]==nil,"the added name matches regardless of case")
 
     -- A token whose identity is momentarily hidden may be the added member: the join is dropped.
@@ -167,8 +168,53 @@ do
     track()
     check(pt.joins[hiddenGuid]==true,"setup: the member has a pending join again")
     s.units.party2.restricted=true
-    pt.forget("Cara Dune")
+    pt.forget(keys("Cara Dune"))
     check(pt.joins[hiddenGuid]==nil,"a hidden identity drops the pending join of an added name")
+end
+
+-- An import silences its players in one walk: identity reads do not grow with the players listed.
+do
+    local function run(players)
+        local s=party()
+        s:add(hostile,hostileGuid)
+        s:members()
+        s:wait(2)
+        assert(s.B.deferNewBlacklists({},s.A.store))
+        local event=s.event
+        s.event=function() end
+        s:members(ally,hostile)
+        s.event=event
+        local reader=s.e.WhowhoPreview.manual.unitReader
+        local read,reads=reader.playerIdentity,0
+        reader.playerIdentity=function(...) reads=reads+1; return read(...) end
+        local records={{region=3,fullName=ally,membership="blacklist"}}
+        for i=1,players-1 do records[#records+1]={region=3,fullName="Filler Number"..string.char(96+i%26+1)..math.floor(i/26),membership="blacklist"} end
+        assert(s.B.deferNewBlacklists(records,s.A.store))
+        reader.playerIdentity=read
+        s:event("GROUP_ROSTER_UPDATE")
+        s:wait(2)
+        local b=s.e.WhowhoBlacklistLiveBanner
+        check(s.sounds()==1 and b:IsShown() and b.character:GetText()==hostile,players.." players: the listed joiner is silent, the unlisted one alerts")
+        return reads
+    end
+    local few,many=run(10),run(100)
+    check(few==many and few>0 and few<=2,"identity reads stay the same for 10 and 100 players: "..few.." and "..many)
+end
+
+-- A listed record with a GUID drops that member's join and nobody else's.
+do
+    local s=party()
+    assert(s.B.deferNewBlacklist(s:add(hostile,hostileGuid),s.A.store))
+    s:members()
+    s:wait(2)
+    local event=s.event
+    s.event=function() end
+    s:members(ally,hostile)
+    s.event=event
+    assert(s.B.deferNewBlacklists({{region=3,fullName="Other Name",guid=hostileGuid,membership="blacklist"}},s.A.store))
+    s:event("GROUP_ROSTER_UPDATE")
+    s:wait(2)
+    check(s.sounds()==0,"the member listed by GUID has no join alert: "..s.sounds())
 end
 
 print(("RESULT simulated Blacklist party joins %d checks passed"):format(T.count()))

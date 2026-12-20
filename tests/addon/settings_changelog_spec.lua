@@ -44,7 +44,7 @@ end
 -- The 1 px rule under the tabs.
 local function tabRule(pane)
     for _,child in ipairs(pane.children) do
-        if child.kind=="Texture" and child:GetHeight()==1 and child.points[1] and child.points[1][3]==-110 then return child end
+        if child.kind=="Texture" and child:GetHeight()==1 and child.points[1] and (child.points[1][3]==-110 or child.points[1][3]==-150) then return child end
     end
 end
 local function many(n)
@@ -115,8 +115,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
         -- The tab: last in the strip, localized, inside the pane padding.
         check(tab and tab.label:GetText()==CAPTION[locale],tag.."tab caption")
         local _,tabX=tab:GetPoint()
-        local _,generalX=S.settingsTabs.general:GetPoint()
-        check(tabX>=generalX+S.settingsTabs.general:GetWidth() and tabX+tab:GetWidth()<=width-24,tag.."tab follows General and fits")
+        local _,transferX,transferY=S.settingsTabs.transfer:GetPoint()
+        local _,_,tabY=tab:GetPoint()
+        check((tabX>=transferX+S.settingsTabs.transfer:GetWidth() and tabY==transferY or tabX<transferX and tabY<transferY) and tabX+tab:GetWidth()<=width-24,tag.."tab follows Import/Export and fits")
         check(not tab.selected and field(pane,p.L("Version %s",M.entries[1].version))==nil,tag.."Alerts opens first; the change log is hidden")
         check(side:IsShown()==(sideWidth>0),tag.."Alerts keeps the side pane")
         local rule=tabRule(pane)
@@ -141,7 +142,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(edge and fill and fill.points[1][2]==edge and fill.points[2][2]==edge,tag.."note border and fill")
         local x,y,w,h=rect(edge)
         check(x==24 and w==width-48,tag.."the box takes the whole Settings width inside the 24 px padding")
-        check(y==135 and y+h==height-24,tag.."the box runs from under the tabs to the bottom padding")
+        local drop=-rule.points[1][3]-110 -- 40 when the tab strip takes two lines
+        check(y==135+drop and y+h==height-24,tag.."the box runs from under the tabs to the bottom padding")
         local vx,vy,vw,vh=rect(view)
         check(vx==x+13 and vy==y+7 and vh==h-14 and vw==w-14,tag.."the text sits inside the note insets")
         check(view.SetClipsChildrenArgs[1]==true,tag.."the view clips its text")

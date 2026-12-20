@@ -129,7 +129,7 @@ end
 do
     local p,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
     -- Inspect the cache directly because a sighting would prune it before checking eligibility.
-    local cooldowns=upvalue(upvalue(p.BlacklistBanner.deferNewBlacklist,"startCooldown"),"cooldowns")
+    local cooldowns=upvalue(upvalue(upvalue(p.BlacklistBanner.deferNewBlacklist,"silence"),"startCooldown"),"cooldowns")
     for i=1,40 do
         local name="Churn "..string.char(65+math.floor(i/26),65+i%26)
         local saved=assert(A.save(nil,"blacklist",name,"",nil,{"other"}))
@@ -156,7 +156,7 @@ end
 -- A new-entry deadline is armed only for the current book and region.
 do
     local p,s,_,A=fresh({automaticTarget=false,automaticMouseover=false})
-    local cooldowns=upvalue(upvalue(p.BlacklistBanner.deferNewBlacklist,"startCooldown"),"cooldowns")
+    local cooldowns=upvalue(upvalue(upvalue(p.BlacklistBanner.deferNewBlacklist,"silence"),"startCooldown"),"cooldowns")
     local defer=p.BlacklistBanner.deferNewBlacklist
     local record=s:add("Fresh Person","fresh")
     local function armed() return next(cooldowns[3] or {})~=nil or next(cooldowns[4] or {})~=nil end
@@ -304,6 +304,36 @@ do
     s:set("target","Veyra Ashfall","veyra",true)
     live=e.WhowhoBlacklistLiveBanner
     check(shown(live) and live.character:GetText()=="Veyra Ashfall","a lowercase add alerts once the cooldown ends")
+end
+
+-- A sighting of a Personal entry that has only an imported class: the alert shows, the class stays a display hint and is saved nowhere;
+-- a readable class then replaces it.
+do
+    local p,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
+    local entry=s:add("Imp Person","imp")
+    assert(A.store.edit(entry.id,{importedClass="MAGE"},200))
+    A.refresh()
+    e.UnitClass=function() return nil end
+    s:set("mouseover","Imp Person","imp",true)
+    local live=e.WhowhoBlacklistLiveBanner
+    check(shown(live) and live.character:GetText()=="Imp Person","the alert shows with the unit's class unreadable")
+    local function holds(value,node,seen)
+        if node==value then return true end
+        if type(node)~="table" or seen[node] then return false end
+        seen[node]=true
+        for _,item in pairs(node) do if holds(value,item,seen) then return true end end
+        return false
+    end
+    local saved=A.store.get(entry.id)
+    check(saved.lastKnown==nil and saved.whoSeen==nil and saved.importedClass=="MAGE","the record keeps the class only as imported")
+    check(A.encounterLedger.guildClass(3,"Imp Person")==nil,"the class cache holds nothing")
+    check(type(e.WhowhoEncounterDB)=="table" and not holds("MAGE",e.WhowhoEncounterDB,{}),"no encounter row carries the class")
+    local now=A.encounterLedger.snapshot(3,100).Now
+    check(#now==1 and now[1].class==nil,"the active encounter row exists and has no class")
+    e.UnitClass=function() return "Warlock","WARLOCK" end
+    s:set("mouseover",nil,nil,true)
+    s:set("mouseover","Imp Person","imp",true)
+    check(knownClass(A,entry)=="WARLOCK" and A.encounterLedger.guildRowClass(3,"Imp Person",nil,"imp",A.store.get(entry.id))=="WARLOCK","a readable class replaces the shown one")
 end
 
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")

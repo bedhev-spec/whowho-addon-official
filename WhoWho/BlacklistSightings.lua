@@ -78,7 +78,7 @@ function B.installSightings()
     local function stopEncounter(episode,at)
         if episode.encounter then
             ledger.stop(episode.encounter.id,(episode.encounterAbsentSince or at)-episode.startedClock)
-            episode.encounter,episode.encounterAbsentSince=nil,nil
+            episode.lastEncounter,episode.encounter,episode.encounterAbsentSince=episode.encounter,nil,nil
         end
     end
     local function resetSightings()
@@ -153,20 +153,32 @@ function B.installSightings()
         end
         return before,after
     end
-    function B.deferNewBlacklist(record,store,beforeCommit,keepJoins)
+    -- Silences new entries at once: the checks and the pruning run once and the party is walked once, not per player
+    -- (an import adds thousands). Nothing is silenced unless every check passes.
+    local function silence(records,store,beforeCommit,keepJoins)
         local stamped=advance()
         -- Whoever is already grouped when listed has not joined, even if no scan has seen them yet.
         if world and roster then party.track(clock,function() return world end) end
         local region=read(GetCurrentRegion)
-        if A.store~=store or A.region~=record.region or region~=record.region then return false end
+        if A.store~=store or region~=A.region then return false end
+        for _,record in ipairs(records) do
+            if A.region~=record.region then return false end
+        end
         if beforeCommit and not beforeCommit() then return false end
         if stamped then pruneCooldowns(false) end
-        -- A missing timestamp must not let an idle clock jump expire this entry.
-        -- A Guild add is the only caller without a saved record's membership.
-        startCooldown(record.region,record.fullName,stamped and newEntryCooldown,true,record.membership==nil)
-        if record.guid then party.joins[record.guid]=nil elseif not keepJoins then party.forget(record.fullName) end
+        local names
+        for _,record in ipairs(records) do
+            -- A missing timestamp must not let an idle clock jump expire this entry.
+            -- A Guild add is the only caller without a saved record's membership.
+            startCooldown(record.region,record.fullName,stamped and newEntryCooldown,true,record.membership==nil)
+            if record.guid then party.joins[record.guid]=nil
+            elseif not keepJoins then names=names or {}; names[P.GuildBlacklistName.Key(record.fullName)]=true end
+        end
+        if names then party.forget(names) end
         return true
     end
+    function B.deferNewBlacklist(record,store,beforeCommit,keepJoins) return silence({record},store,beforeCommit,keepJoins) end
+    function B.deferNewBlacklists(records,store,beforeCommit) return silence(records,store,beforeCommit) end
     local function trackingPlate()
         for token in pairs(plates) do
             if previous[token] then return true end
@@ -467,7 +479,7 @@ function B.installSightings()
                     return
                 end
                 if not parentVisible then deferHidden(); return end
-                saved.encounter=entry.episode.encounter -- lets a "+N" click select this player on the Encounters page
+                saved.encounter=entry.episode.encounter or entry.episode.lastEncounter -- for a "+N" click; the last one when the meeting ended while the alert waited
                 local ownsAppearance=B.showLive(saved.name,saved.shown,saved,saved.class or entry.sighting.class or saved.hint)
                 if not ownsAppearance then break end
                 retry.painted=B.liveOwner()

@@ -5,6 +5,8 @@ globals:
     any: true
   C_Club:
     any: true
+  C_EncodingUtil:
+    any: true
   C_InputInterfaceStyle:
     any: true
   C_LFGList:
