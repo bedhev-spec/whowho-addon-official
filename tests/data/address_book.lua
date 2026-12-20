@@ -265,4 +265,131 @@ local lone = assert(online.add({fullName="Lone North",region=3,identityState="re
 check(online.markOnline(lone.id,3,lone.fullName,"lone-guid",200), "time-only evidence saved")
 check(online.move(lone.id,"blacklist",300,{"spam"}) and not assert(online.get(lone.id)).lastKnown, "a record left with only a guid drops its evidence")
 check(online.add({fullName="Next North",region=3,identityState="resolved",membership="friend",guid="lone-guid"},500), "the dropped guid no longer indexes the record")
+
+-- importedNotes: optional list of 1 to 5 notes an import appended.
+do
+    local nb = assert(book.open())
+    local function entry(name, extra)
+        local input = extra or {}
+        input.fullName, input.region, input.identityState, input.membership, input.reasonIds = name, 3, "resolved", "blacklist", {"spam"}
+        return input
+    end
+    local long = string.rep("a", 256)
+    local five = {long, "two", "three", "four", "five"}
+    local plain = assert(nb.add(entry("Plain Note"), 100))
+    check(plain.importedNotes == nil, "no importedNotes by default")
+    local kept = assert(nb.add(entry("Kept Note", {importedNotes = {"one", "é"}}), 100))
+    check(#kept.importedNotes == 2 and kept.importedNotes[2] == "é", "add keeps a valid list")
+    local source = {"x"}
+    local isolated = assert(nb.add(entry("Isolated Note", {importedNotes = source}), 100))
+    source[1] = "changed"
+    check(nb.get(isolated.id).importedNotes[1] == "x", "add copies the list")
+    check(#assert(nb.add(entry("Five Note", {importedNotes = five}), 100)).importedNotes == 5, "five notes of 256 characters are valid")
+    local cycle = {}; cycle[1] = cycle
+    local sparse, mixed = {[1] = "a", [3] = "c"}, {"a", extra = "b"}
+    for label, bad in pairs({six = {"1", "2", "3", "4", "5", "6"}, empty = {}, blank = {""}, long = {string.rep("a", 257)}, number = {5},
+        nan = {0/0}, inf = {math.huge}, text = "note", flag = true, number_value = 7, cycle = cycle, sparse = sparse, mixed = mixed, zero = {[0] = "a"},
+        fraction = {[1.5] = "a"}, nested = {{"a"}}, badutf = {"\255"}, nul = {false}}) do
+        local value, issue = nb.add(entry("Bad " .. label, {importedNotes = bad}), 100)
+        check(value == nil and issue == "invalid_record", "add refuses importedNotes: " .. label)
+    end
+    check(nb.find(3, "Bad six") == nil, "a refused add leaves nothing behind")
+    -- edit: a valid list replaces, false removes, anything else is refused and changes nothing.
+    local edited = assert(nb.edit(plain.id, {importedNotes = {"fresh"}}, 200))
+    check(edited.importedNotes[1] == "fresh" and edited.updatedAt == 200, "edit sets importedNotes and updatedAt")
+    local other = assert(nb.edit(plain.id, {note = "mine", reasonIds = {"fraud"}}, 210))
+    check(other.importedNotes[1] == "fresh" and other.note == "mine", "an edit of other fields keeps importedNotes")
+    for label, bad in pairs({six = {"1", "2", "3", "4", "5", "6"}, empty = {}, text = "x", cycle = cycle, nan = {0/0}, number_value = 3, sparse = sparse}) do
+        local value, issue = nb.edit(plain.id, {importedNotes = bad}, 300)
+        check(value == nil and issue == "invalid_edit" and nb.get(plain.id).importedNotes[1] == "fresh" and nb.get(plain.id).updatedAt == 210,
+            "edit refuses importedNotes: " .. label)
+    end
+    check(assert(nb.edit(plain.id, {importedNotes = false}, 400)).importedNotes == nil, "false removes importedNotes")
+    check(assert(nb.edit(plain.id, {importedNotes = five}, 500)).importedNotes[5] == "five", "edit sets five notes")
+    -- move keeps, delete drops (the tombstone has no field).
+    local back = assert(nb.move(plain.id, "friend", 600))
+    check(back.importedNotes[1] == long and #back.importedNotes == 5, "a move to Friends keeps the notes")
+    assert(nb.move(plain.id, "blacklist", 700, {"spam"}))
+    check(nb.get(plain.id).importedNotes[1] == long, "and back to the Blacklist")
+    assert(nb.delete(plain.id, 3, "Plain Note"))
+    local gone = nb.export()
+    check(gone.archived[plain.id].importedNotes == nil and gone.archived[plain.id].note == nil, "delete drops importedNotes from the tombstone")
+    local again = assert(nb.add(entry("Plain Note"), 800))
+    check(again.importedNotes == nil, "a deleted player comes back without the notes")
+    -- load: a bad value is dropped and the book still opens; good ones survive.
+    local saved = nb.export()
+    local kept_id, five_id = kept.id, nb.find(3, "Five Note").id
+    local function load(value)
+        local data = nb.export()
+        data.regions[3][kept_id].importedNotes = value
+        local reopened, why = book.open(data)
+        return reopened, why
+    end
+    for label, bad in pairs({six = {"1", "2", "3", "4", "5", "6"}, empty = {}, blank = {""}, long = {string.rep("a", 257)}, number = 5, text = "x",
+        flag = true, sparse = sparse, mixed = mixed, zero = {[0] = "a"}, nested = {{"a"}}, nan = {0/0}, inf = {math.huge}, badutf = {"\255"}, cycle = cycle,
+        hole = {[1] = "a", [2] = nil, [3] = "c"}}) do
+        local reopened, why = load(bad)
+        check(reopened, "a book with bad importedNotes still loads: " .. label .. " " .. tostring(why))
+        check(reopened.get(kept_id).importedNotes == nil and reopened.get(kept_id).fullName == "Kept Note", "the bad list is dropped, the entry kept: " .. label)
+        check(reopened.get(five_id) and #reopened.get(five_id).importedNotes == 5, "other entries keep theirs: " .. label)
+    end
+    local ok = assert(load({"a", "b"}))
+    check(#ok.get(kept_id).importedNotes == 2, "a valid saved list loads")
+    check(assert(book.open(saved)).get(kept_id).importedNotes[1] == "one", "a book with no change loads")
+    -- A draft never keeps one.
+    local data = nb.export()
+    data.drafts[data.nextId] = {id = data.nextId, schemaVersion = 1, membership = "friend", identityState = "unresolved", fullName = "Draft",
+        createdAt = 1, updatedAt = 1, importedNotes = {"x"}}
+    data.nextId = data.nextId + 1
+    local draftBook = assert(book.open(data))
+    check(draftBook.get(data.nextId - 1).importedNotes == nil, "a draft drops importedNotes at load")
+    -- A book from before the field loads and has none.
+    local old = assert(book.open({schemaVersion = 1, nextId = 2, regions = {[3] = {[1] = {id = 1, schemaVersion = 1, membership = "blacklist",
+        identityState = "resolved", region = 3, fullName = "Old Entry", reasonIds = {"spam"}, createdAt = 1, updatedAt = 1}}}, drafts = {}}))
+    check(old.get(1).importedNotes == nil, "an older book loads with no importedNotes")
+end
+
+-- A returning player takes over the history of its one matching tombstone (indexed by region and folded name).
+do
+    local function fresh(tombstones)
+        local data = {schemaVersion = 1, nextId = 1, regions = {}, drafts = {}, archived = {}}
+        for _, t in ipairs(tombstones or {}) do
+            t.id = data.nextId; data.nextId = data.nextId + 1
+            t.region = t.region or 3
+            data.archived[t.id] = t
+        end
+        return assert(book.open(data))
+    end
+    local function back(s, name, guid)
+        return assert(s.add({fullName = name, region = 3, identityState = "resolved", membership = "blacklist", reasonIds = {"spam"}, guid = guid}, 100))
+    end
+    local function count(record) return record.entered and record.entered.blacklist end
+    local s = fresh({{fullName = "Back One", entered = {blacklist = 4}}, {fullName = "Other Region", region = 4, entered = {blacklist = 9}},
+        {fullName = "No History"}, {fullName = "Guided One", guid = "g1", entered = {blacklist = 6}}})
+    check(count(back(s, "Back One")) == 5, "a returning player takes over the history")
+    check(count(back(s, "Other Region")) == 1, "a tombstone of another region does not match")
+    check(count(back(s, "No History")) == 1, "a tombstone with no history does not match")
+    check(count(back(s, "Guided One", "g2")) == 1, "a different guid does not match")
+    check(count(back(s, "Guided One 2", "g1")) == 1, "another name does not match")
+    -- Deleted and added again in the same store: before and after the index was built.
+    local once = back(s, "Again One")
+    assert(s.delete(once.id, 3, "Again One"))
+    check(count(back(s, "Again One")) == 1 + 1, "deleted and added again: the history continues (index already built)")
+    local lazy = fresh({})
+    local first = back(lazy, "Lazy One")
+    assert(lazy.delete(first.id, 3, "Lazy One"))
+    check(count(back(lazy, "Lazy One")) == 2, "deleted and added again before any index existed")
+    -- A history already taken does not count: the new tombstone is the only match.
+    local round = back(lazy, "Lazy One 2")
+    assert(lazy.delete(round.id, 3, "Lazy One 2"))
+    local third = back(lazy, "Lazy One 2")
+    assert(lazy.delete(third.id, 3, "Lazy One 2"))
+    check(count(back(lazy, "Lazy One 2")) == 3, "a taken history is skipped; the newest one is handed over")
+    -- Two matching tombstones hand over nothing.
+    local twins = fresh({{fullName = "Twin One", entered = {blacklist = 3}}, {fullName = "Twin One", entered = {blacklist = 5}}})
+    check(count(back(twins, "Twin One")) == 1, "two matching tombstones hand over nothing")
+    local tail = fresh({{fullName = "Twin Two", guid = "a", entered = {blacklist = 3}}, {fullName = "Twin Two", guid = "b", entered = {blacklist = 5}}})
+    check(count(back(tail, "Twin Two")) == 1, "a player with no guid matches two guided tombstones: nothing is handed over")
+end
+
 print("address book: " .. checks .. " checks passed")

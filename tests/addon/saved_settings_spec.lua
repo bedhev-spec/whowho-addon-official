@@ -376,4 +376,32 @@ do
     check(pcall(q.Toggle) and q.Shell.window:IsShown(),"the window opens after a throwing install")
 end
 
+-- importMarks: only positive whole ids with true are kept; absent when empty; hover and import helpers.
+do
+    check(restore({}).importMarks==nil and restore({importMarks={}}).importMarks==nil,"no marks: the key is absent")
+    check(same(restore({importMarks={[3]=true,[7]=true}}).importMarks,{[3]=true,[7]=true}),"valid marks are kept")
+    local junk={[1]=true,[2]=false,[3]="yes",[4]=1,[0]=true,[-5]=true,[1.5]=true,[9007199254740991]=true,[1e300]=true,abc=true,[5]={}}
+    check(same(restore({importMarks=junk}).importMarks,{[1]=true}),"only positive whole ids with true survive")
+    check(restore({importMarks="x"}).importMarks==nil and restore({importMarks=5}).importMarks==nil and restore({importMarks={[2]=false}}).importMarks==nil,
+        "not a table, or no valid mark: absent")
+    local saved={[4]=true}
+    check(restore({importMarks=saved}).importMarks~=saved,"the saved table is copied, not shared")
+    restore({importMarks={[3]=true,[7]=true}})
+    check(R.importMarked(3) and R.importMarked(7) and not R.importMarked(4) and not R.importMarked(nil),"importMarked reads the marks")
+    R.clearImportMark(3)
+    check(not R.importMarked(3) and R.importMarked(7),"clearImportMark drops one mark")
+    R.clearImportMark(99)
+    R.clearImportMark(7)
+    check(p.db.importMarks==nil and not R.importMarked(7),"the last mark takes the table with it")
+    R.markImported({5,6},function() return true end)
+    check(same(p.db.importMarks,{[5]=true,[6]=true}),"markImported adds marks")
+    R.markImported({8},function(id) return id~=5 end)
+    check(same(p.db.importMarks,{[6]=true,[8]=true}),"markImported drops marks of entries that are gone")
+    R.markImported({},function() return false end)
+    check(p.db.importMarks==nil,"no mark is left: the key is absent")
+    p.db=nil
+    check(not R.importMarked(1) and pcall(R.clearImportMark,1) and pcall(R.markImported,{1},function() return true end),"no settings table: nothing to read, nothing to throw")
+    restore({})
+end
+
 print(("RESULT saved settings %d checks passed"):format(count))

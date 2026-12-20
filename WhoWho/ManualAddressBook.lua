@@ -55,7 +55,7 @@ local function refresh(at, metadataOnly)
         local item = { id=record.id, region=record.region, guid=record.guid, fullName=record.fullName, membership=record.membership,
             note=record.note, role=record.role, reasonIds=book.copy(record.reasonIds), createdAt=record.createdAt, updatedAt=record.updatedAt,
             favorite=record.membership=="friend" and record.favorite==true, identityState=record.identityState,
-            whisperMuted=record.whisperMuted }
+            whisperMuted=record.whisperMuted, importedNotes=book.copy(record.importedNotes) }
         if record.lastKnown then
             local class = record.lastKnown.class and record.lastKnown.class.value
             if record.membership == "friend" then
@@ -528,15 +528,17 @@ function A.currentCharacterName()
     local playerName = first .. " " .. surname
     if P.CharacterName.IsComplete(playerName) then return playerName end
 end
+local NAME_UNAVAILABLE = "Your character's name is unavailable. Try again shortly."
 local function addNameError(name)
-    local unavailable = "Your character's name is unavailable. Try again shortly."
+    local unavailable = NAME_UNAVAILABLE
     local playerName = A.currentCharacterName()
     if not playerName then return unavailable end
     local comparison = A.nativeRead.read(strcmputf8i, name, playerName)
     if type(comparison) ~= "number" or comparison ~= comparison then return unavailable end
     if comparison == 0 then return "You can't add your current character." end
 end
-function A.save(old, section, name, note, role, reasons, moving, evidence, ownsSave)
+-- dropImported==true removes the imported notes in the same save; any other value keeps them.
+function A.save(old, section, name, note, role, reasons, moving, evidence, ownsSave, dropImported)
     local store, region = A.store, A.region
     if not A.text(name) or not A.text(note) then return nil, "Text unavailable; no changes saved." end
     local draft = old and old.identityState == "unresolved"
@@ -557,7 +559,11 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
     local picked = quickAdd and A.sameName(evidence.name, name) and evidence.region == region
     if moving then
         record, issue = candidate.move(old.id, "blacklist", at, reasons)
-        if record then record, issue = candidate.edit(old.id, { note=note, reasonIds=reasons }, at) end
+        if record then
+            local changes = { note=note, reasonIds=reasons }
+            if dropImported == true then changes.importedNotes=false end
+            record, issue = candidate.edit(old.id, changes, at)
+        end
     elseif draft then
         if partial then
             record, issue = candidate.edit(old.id, {fullName=name,note=note,role=role or false}, at)
@@ -567,6 +573,7 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
         end
     elseif old then
         local changes = { note=note }
+        if dropImported == true then changes.importedNotes=false end
         if section == "blacklist" then changes.reasonIds=reasons else changes.role=role or false end
         record, issue = candidate.edit(old.id, changes, at)
     else
@@ -649,6 +656,61 @@ function A.save(old, section, name, note, role, reasons, moving, evidence, ownsS
         statusCheck = quickAdd and "menu" or "friend"
     end
     return saved, nil, statusCheck
+end
+-- The plan on a fresh copy of the book, with its counts; nothing is saved.
+local function planImport(list, withNotes)
+    local candidate, at = prepare()
+    if not candidate then return nil, at end
+    local ownName = A.currentCharacterName()
+    if not ownName then return nil, NAME_UNAVAILABLE end
+    local plan = P.BlacklistTransfer.plan(list, candidate, A.region, ownName, withNotes)
+    if not plan then return nil, NAME_UNAVAILABLE end
+    return candidate, at, plan, {added=#plan.add, updated=#plan.update, unchanged=plan.unchanged, skipped=plan.skipped, friends=plan.friends}
+end
+-- The counts an import would give now, or nil and a message; saves nothing.
+function A.importPreview(list, withNotes)
+    local candidate, at, _, result = planImport(list, withNotes)
+    if not candidate then return nil, at end
+    return result
+end
+-- Merges decoded import rows into the Personal Blacklist with one save, one bookChanged and one userDataChanged.
+-- Returns the plan's counts and the Friend names met, or nil and a message with nothing saved.
+function A.importBlacklist(list, withNotes)
+    local store, region = A.store, A.region
+    local candidate, at, plan, result = planImport(list, withNotes)
+    if not candidate then return nil, at end
+    if #plan.add + #plan.update == 0 then return result end
+    local fresh, ids = {}, {}
+    for _, item in ipairs(plan.add) do
+        local record, issue = candidate.add({fullName=item.name, identityState="resolved", region=region, membership="blacklist",
+            reasonIds=item.reasons, importedNotes=#item.notes > 0 and item.notes or nil, importedClass=item.class}, at)
+        if not record then return nil, P.L("Not saved (%s).", issue) end
+        fresh[#fresh + 1], ids[#ids + 1] = record, record.id
+    end
+    for _, item in ipairs(plan.update) do
+        local current = candidate.get(item.id)
+        local changes = {reasonIds=item.reasons}
+        if #item.notes > 0 then changes.importedNotes = item.notes end
+        if item.class then changes.importedClass = item.class end
+        local record, issue = candidate.edit(item.id, changes, math.max(at, current and current.updatedAt or 0))
+        if not record then return nil, P.L("Not saved (%s).", issue) end
+        ids[#ids + 1] = item.id
+    end
+    -- The saved export must load again: a bulk save may not leave a book that older or newer loads refuse.
+    if not book.open(candidate.export()) then return nil, "Address book unavailable; no changes saved." end
+    local function owned() return currentRegion() == region and A.store == store and A.region == region end
+    local defer = P.BlacklistBanner.deferNewBlacklists
+    local ready
+    if #fresh > 0 and defer then ready = defer(fresh, store, owned) else ready = owned() end
+    -- The silence reads the client (pending group joins): a nested event may have replaced the book.
+    if not ready or not owned() then return nil, "Address book changed; try again." end
+    -- An edit bumps updatedAt, which ends any Who answer kept for the entry (as a Blacklist edit does).
+    for _, item in ipairs(plan.update) do A.whoLookup.forget(item.id) end
+    -- Marked before publish so the repaint it signals already shows them; nothing can refuse the save from here.
+    P.SavedSettings.markImported(ids, function(id) return candidate.get(id) ~= nil end)
+    publish(candidate)
+    P.Signals.emit("userDataChanged")
+    return result
 end
 -- With a limit, labels past it collapse into a language-neutral "+N".
 function A.reasonText(ids, separator, limit)

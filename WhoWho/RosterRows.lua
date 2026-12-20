@@ -270,6 +270,7 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         row.copyButton:SetEnabled(record.identityState~="unresolved")
         row.selected=record.id==selectedId
         row.selectedColor=C.friendSelected
+        row.marked=personal and P.SavedSettings.importMarked(record.id)
         P.UpdateButton(row)
         row.leadingEdge:SetShown(row.selected)
         P.SetPaletteFill(row.rule,C.line)
@@ -297,7 +298,7 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         row.inviteIcon:SetShown(section=="friend"); row.muteIcon:SetShown(section=="blacklist")
         row:Show()
     else
-        row.selected=false
+        row.selected,row.marked=false,false
         row.copyButton:Disable()
         row.name:SetText("")
         row.role:SetText("")
@@ -398,11 +399,17 @@ local function createRow(parent,actions)
         end
     end)
     row.inviteButton:HookScript("OnLeave",function(self) P.HideTooltip(self) end)
-    row:HookScript("OnEnter",function(self) if actions.blocked() then R.ClearHover(self) end end)
+    -- Hovering a Personal row or its buttons ends its import highlight for good; nothing clears behind a dialog.
+    local function seen()
+        if row.marked and row.record and row.section=="blacklist" then
+            row.marked=false; P.SavedSettings.clearImportMark(row.record.id)
+        end
+    end
+    row:HookScript("OnEnter",function(self) if actions.blocked() then R.ClearHover(self) else seen(); row.paintFeedback(row) end end)
     -- Focus is per frame: a child takes it from the row, so the row fill follows the pointer rectangle instead.
     local function syncHover() row.hovered=row:IsEnabled() and row:IsMouseOver() and not actions.blocked(); row.paintFeedback(row) end
     for _,child in ipairs({row.favoriteButton,row.statusHover,row.copyButton,row.inviteButton,row.deleteButton}) do
-        child:HookScript("OnEnter",function() if not actions.blocked() then row.hovered=row:IsEnabled(); row.paintFeedback(row) end end)
+        child:HookScript("OnEnter",function() if not actions.blocked() then seen(); row.hovered=row:IsEnabled(); row.paintFeedback(row) end end)
         child:HookScript("OnLeave",syncHover)
     end
     row:HookScript("OnLeave",syncHover)

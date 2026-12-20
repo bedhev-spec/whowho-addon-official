@@ -67,6 +67,10 @@ P.interfaceColors = {
 }
 local retiredPresets={copper=cyanSlate,copperTheme=cyanSlate}
 local defaults,presets,themeColors={},{},{}
+-- A row an import changed: 20 % warning over the list background (panel), derived once per theme.
+local function marked(panel) local w=C.warning; return {panel[1]*.8+w[1]*.2,panel[2]*.8+w[2]*.2,panel[3]*.8+w[3]*.2,1} end
+C.importMark=marked(C.panel)
+defaults.importMark={unpack(C.importMark)}; themeColors[C.importMark]=true
 -- Button roles a preset does not set follow its own surfaces; the primary edge is a shade of its accent.
 local buttonRoles={secondary="raised",secondaryHover="hover",secondaryPressed="pressed",secondaryEdge="controlBorder"}
 for _,preset in ipairs(P.interfaceColors) do
@@ -80,6 +84,7 @@ for _,preset in ipairs(P.interfaceColors) do
         local copper=colors.copper
         local derived={copperEdge={copper[1]*.79,copper[2]*.79,copper[3]*.79,1},actionPressed={copper[1],copper[2],copper[3],.24}}
         for role,from in pairs(buttonRoles) do derived[role]=colors[from] end
+        derived.importMark=marked(colors.panel)
         for role,color in pairs(derived) do
             colors[role]=color
             defaults[role]={unpack(C[role])}
@@ -135,7 +140,7 @@ function P.SetPaletteText(label,color)
 end
 local white={1,1,1,1}
 -- Row fills a name can sit on; the lightest one sets the contrast floor.
-local nameSurfaces={"panel","raised","hover","friendSelected","selectedHover"}
+local nameSurfaces={"panel","raised","hover","friendSelected","selectedHover","importMark"}
 local function luminance(r,g,b)
     local function lin(v) return v<=.03928 and v/12.92 or ((v+.055)/1.055)^2.4 end
     return .2126*lin(r)+.7152*lin(g)+.0722*lin(b)

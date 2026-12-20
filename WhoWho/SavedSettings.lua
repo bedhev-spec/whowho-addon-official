@@ -48,6 +48,40 @@ function SavedSettings.restore(old,scale,version)
     if old.newLookNoticeSeen==true then db.newLookNoticeSeen=true end
     -- The newest change log version the update banner has shown.
     if type(old.changelogSeen)=="string" then db.changelogSeen=old.changelogSeen end
+    -- Entries an import added or changed, highlighted until hovered: { [id]=true }, absent when empty.
+    if type(old.importMarks)=="table" then
+        local marks
+        for id,mark in pairs(old.importMarks) do
+            if mark==true and type(id)=="number" and id>0 and id%1==0 and id<9007199254740991 then marks=marks or {}; marks[id]=true end
+        end
+        db.importMarks=marks
+    end
     P.db=db
     return db
+end
+
+-- Whether an import marked the entry.
+function SavedSettings.importMarked(id)
+    local marks=P.db and P.db.importMarks
+    return marks~=nil and marks[id]==true
+end
+
+-- Drops one mark; the table goes away with its last mark.
+function SavedSettings.clearImportMark(id)
+    local marks=P.db and P.db.importMarks
+    if not marks or marks[id]==nil then return end
+    marks[id]=nil
+    if next(marks)==nil then P.db.importMarks=nil end
+end
+
+-- Marks the given entry ids, and drops marks of entries that no longer exist (exists(id) is false).
+function SavedSettings.markImported(ids,exists)
+    local db=P.db
+    if not db then return end
+    local marks=db.importMarks or {}
+    for id in pairs(marks) do
+        if not exists(id) then marks[id]=nil end
+    end
+    for _,id in ipairs(ids) do marks[id]=true end
+    db.importMarks=next(marks)~=nil and marks or nil
 end

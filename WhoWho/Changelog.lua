@@ -14,9 +14,11 @@ M.entries={
         {kind="new",
             en={
                 "WhoWho now has a page in the game's Options > AddOns, with a button that opens its settings.",
+                "You can now copy your Personal Blacklist as text and import one from someone else, in Settings > Import/Export. Imported notes are optional and marked as imported.",
             },
             fr={
                 "WhoWho a maintenant sa page dans les Options du jeu, onglet AddOns, avec un bouton qui ouvre ses paramètres.",
+                "Vous pouvez maintenant copier votre liste noire personnelle sous forme de texte et en importer une reçue d’un autre joueur, dans Paramètres > Import/Export. Les notes importées sont facultatives et signalées comme importées.",
             }},
         {kind="fixed",
             en={

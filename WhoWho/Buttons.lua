@@ -38,7 +38,7 @@ local function updateButton(b)
         elseif b.selected then
             color=pressed and C.selectedPressed or hovered and C.selectedHover or b.selectedColor or C.selected
         else
-            color=pressed and C.pressed or hovered and C.hover or color
+            color=pressed and C.pressed or hovered and C.hover or b.marked and C.importMark or color
         end
         if b.edges then
             local edge=not enabled and C.rowRule or pressed and C.copper or C.line

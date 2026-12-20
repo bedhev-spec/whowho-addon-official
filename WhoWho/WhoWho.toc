@@ -20,6 +20,7 @@ RosterFilters.lua
 BlacklistBanner.lua
 Changelog.lua
 SettingsControls.lua
+SettingsTransfer.lua
 Settings.lua
 CharacterName.lua
 AchievementCatalog.lua
@@ -46,6 +47,7 @@ NewLookNotice.lua
 AddressBook.lua
 ManualAddressBook.lua
 NativeRead.lua
+BlacklistTransfer.lua
 GuildBlacklistDetails.lua
 GuildBlacklist.lua
 GuildBlacklistActions.lua

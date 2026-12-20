@@ -15,25 +15,29 @@ local function visibleField(parent,match)
     end
 end
 
--- pad: the least width a tab adds to its caption; Settings tabs give padding up in compact (see Settings.lua).
-local function checkTabs(p,pane,captions,selected,pad)
+-- pad: the least width a tab adds to its caption; Settings tabs give padding up in compact (see Settings.lua). A strip on two lines restarts at the left, lower.
+local function checkTabs(p,pane,captions,selected,pad,lines)
     pad=pad or 16
-    local right=0
+    lines=lines or 1
+    local right,rowTop,firstLeft,rows=0,nil,nil,0
     for i,caption in ipairs(captions) do
         local field=assert(visibleField(pane,function(text) return text==caption end))
         local button=field:GetParent()
         local point,anchor,relative=field:GetPoint()
-        local _,left=button:GetPoint()
+        local _,left,top=button:GetPoint()
         local weight=i==selected and "SemiBold" or "Regular"
         check(point=="CENTER" and anchor==button and relative=="CENTER" and not field:GetPoint(2)
             and field:GetWidth()==0 and field:GetHeight()==0 and field.SetWordWrapArgs[1]==false,
             caption.." uses a natural single-line label without a box that can clip its glyphs")
-        check(button:GetWidth()>=math.ceil(field:GetUnboundedStringWidth())+pad and left>=right
+        check(button:GetWidth()>=math.ceil(field:GetUnboundedStringWidth())+pad and (left>=right and top==(rowTop or top) or left<right and top==(rowTop or 0)-40 and left==firstLeft)
             and left+button:GetWidth()<=pane:GetWidth()-24
             and field:GetFont()==p.media.."NotoSans-"..weight..".ttf"
             and button.underline:IsShown()==(i==selected),caption.." fits and reflects tab selection")
-        right=left+button:GetWidth()
+        if top~=rowTop then rows=rows+1 end
+        firstLeft=firstLeft or left
+        right,rowTop=left+button:GetWidth(),top
     end
+    check(rows==lines,"the tab strip takes "..lines.." line(s), not "..rows)
 end
 
 local function upvalue(fn,key)
