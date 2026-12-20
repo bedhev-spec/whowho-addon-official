@@ -228,10 +228,8 @@ do
     local namespace=upvalue(A.init,"namespace")
     local calls={open=0,export=0}
     local function wrap(target)
-        for _,key in ipairs({"export"}) do
-            local original=target[key]
-            target[key]=function(...) calls[key]=calls[key]+1; return original(...) end
-        end
+        local original=target.export
+        target.export=function(...) calls.export=calls.export+1; return original(...) end
         return target
     end
     local open=namespace.AddressBook.open
