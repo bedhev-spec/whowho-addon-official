@@ -13,6 +13,12 @@ local function groups(ledger,now,guid)
     for _,g in ipairs(ledger.groups(3,now)) do if g.row.guid==(guid or "first") then found[#found+1]=g end end
     return found
 end
+-- Whether the id, also a stale or second one, still finds its group with that key.
+local function matchesGroup(ledger,now,id,key)
+    local _,_,byId=ledger.groups(3,now)
+    local group=byId[id]
+    return group and group.episodeKeys[id]==key
+end
 local function rowsOf(e) return e.WhowhoEncounterDB.regions[3] or {} end
 local function one(ledger,now,count,msg,guid)
     local g=groups(ledger,now,guid)
@@ -31,10 +37,10 @@ do
     local b=begin(ledger,rec.id,nil,1020)
     local g=one(ledger,1030,1,"both open: one group, count 1")
     local ka,kb=g.episodeKeys[a],g.episodeKeys[b]
-    check(ledger.matchesGroup(3,1030,a,ka) and ledger.matchesGroup(3,1030,b,kb),"both open: matchesGroup holds for both ids")
+    check(matchesGroup(ledger,1030,a,ka) and matchesGroup(ledger,1030,b,kb),"both open: matchesGroup holds for both ids")
     ledger.stop(a,40)
     one(ledger,1045,1,"first closed: still count 1")
-    check(#rowsOf(e)==1 and ledger.matchesGroup(3,1045,b,kb),"first closed: one row, second id still found")
+    check(#rowsOf(e)==1 and matchesGroup(ledger,1045,b,kb),"first closed: one row, second id still found")
     ledger.stop(b,50)
     one(ledger,1100,1,"both closed: count 1")
     check(#rowsOf(e)==1 and rowsOf(e)[1].startedAt==1000,"one stored row, earliest start kept")
@@ -73,7 +79,7 @@ do
         local ledger,e,rec=setup()
         local ids={begin(ledger,rec.id,nil,1000),begin(ledger,rec.id,nil,1010),begin(ledger,rec.id,nil,1020)}
         local g=one(ledger,1030,1,"chain open")
-        for _,id in ipairs(ids) do check(ledger.matchesGroup(3,1030,id,g.episodeKeys[id]),"chain: matchesGroup for each id") end
+        for _,id in ipairs(ids) do check(matchesGroup(ledger,1030,id,g.episodeKeys[id]),"chain: matchesGroup for each id") end
         for n,i in ipairs(order) do
             ledger.stop(ids[i],70-n)
             check(#groups(ledger,1100)==1,"chain "..table.concat(order).." step "..n.." keeps one group")
@@ -119,10 +125,10 @@ do
     local b=begin(ledger,rec.id,nil,1026)
     ledger.stop(b,4)
     local g=one(ledger,1031,1,"stale open member: one group")
-    check(g.row.id==b and ledger.matchesGroup(3,1031,a,ka),"the stale open member still opens the group")
+    check(g.row.id==b and matchesGroup(ledger,1031,a,ka),"the stale open member still opens the group")
     ledger.stop(a,40)
     one(ledger,1060,1,"stale member stopped: count 1")
-    check(#rowsOf(e)==1 and ledger.matchesGroup(3,1060,a,ka),"the stopped stale member keeps its alias")
+    check(#rowsOf(e)==1 and matchesGroup(ledger,1060,a,ka),"the stopped stale member keeps its alias")
 end
 
 -- The displayed row is the latest seen open encounter, whichever started or came first.
@@ -178,8 +184,8 @@ do
     local ka=ledger.observe(a,true,false,0,"Mulgore")
     local b=assert(ledger.start({id=rec.id,name="First Person",guid="first"},3,1010))
     local kb=ledger.observe(b,true,false,0,"Durotar")
-    check(ka~=kb and ledger.matchesGroup(3,1020,a,ka) and ledger.matchesGroup(3,1020,b,kb)
-        and not ledger.matchesGroup(3,1020,a,kb) and not ledger.matchesGroup(3,1020,b,ka),
+    check(ka~=kb and matchesGroup(ledger,1020,a,ka) and matchesGroup(ledger,1020,b,kb)
+        and not matchesGroup(ledger,1020,a,kb) and not matchesGroup(ledger,1020,b,ka),
         "each member answers to its own place only")
 end
 
@@ -191,7 +197,7 @@ do
     local ka=ledger.observe(a,true,false,0,nil)
     ledger.stop(a,20)
     ledger.stop(u,40)
-    check(#rowsOf(e)==1 and not ledger.matchesGroup(3,1060,u,ka),"an unobserved encounter keeps no alias after it stops")
+    check(#rowsOf(e)==1 and not matchesGroup(ledger,1060,u,ka),"an unobserved encounter keeps no alias after it stops")
 end
 
 -- Achievement facts: one fact for the new row, and the merge adds no again.
