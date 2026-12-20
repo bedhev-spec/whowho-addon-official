@@ -266,6 +266,12 @@ do
         "a lost owner selects nothing in a hidden pane")
     p.Shell.SetSection("encounters")
     pane:Refresh(oldest,{id=oldest,key=byId[oldest].episodeKeys[oldest]},function() return true end)
+    check(visibleId(oldest).selected,"fixture: a row is selected")
+    check(pane:Refresh(oldest,{id=oldest,key=byId[oldest].episodeKeys[oldest]},function() return false end)==nil
+        and visibleId(oldest).selected,"a lost owner leaves the selection alone")
+    check(pane:Refresh(oldest,{id=oldest,key=byId[hourId].episodeKeys[hourId]},function() return true end)==false
+        and not visibleId(oldest).selected and not action:IsVisible(),"a mismatched place clears the selection")
+    pane:Refresh(oldest,{id=oldest,key=byId[oldest].episodeKeys[oldest]},function() return true end)
     check(recent.selected and visibleId(oldest).selected and prev:IsEnabled(),
         "exact navigation opens a hidden pane on the requested tab and later page")
     s:routePointer({recent,pane},"OnMouseWheel",1)

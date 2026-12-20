@@ -685,6 +685,78 @@ do
 end
 
 do
+    -- An alert whose meeting has no row (never recorded, or gone by the click) clears an earlier pick and shows no one's details.
+    local function pick(p,s,name)
+        p.Shell.Open(); p.Shell.SetEncountersView("blacklist"); p.Shell.SetSection("encounters")
+        for _,row in ipairs(paneRows(p)) do
+            if row.entry.row.name==name then s:fire(row,"OnMouseDown","LeftButton"); row:Click(); return row end
+        end
+        error("no row "..name)
+    end
+    local function viewButton(p)
+        for _,child in ipairs(p.Shell.encounters.children) do
+            if child.kind=="Button" and child.label and child.label:GetText()=="View Blacklist entry" then return child end
+        end
+    end
+    local function cleared(p,label)
+        check(p.Shell.window:IsShown() and p.Shell.section=="encounters" and p.Shell.encountersView=="blacklist",
+            label..": Encounters opens on the Blacklist view")
+        check(selectedRow(p)==nil,label..": no row is selected")
+        local view=viewButton(p)
+        check(view and not view:IsVisible(),label..": the other player's details are gone")
+    end
+    local function earlierPick(w,s,p)
+        s:add("Third Person","gp3")
+        w.meet("Third Person","gp3")
+        local row=pick(p,s,"Third Person")
+        check(row.selected and viewButton(p):IsVisible(),"fixture: another player's row is picked")
+        p.Shell.window:Hide()
+        s:tick(8.5) -- the earlier player's own alert fades out
+    end
+
+    do
+        local p,s,e,_,w,first,second=plusWorld()
+        earlierPick(w,s,p)
+        local clock=e.GetServerTime
+        e.GetServerTime=function() return nil end
+        plusAlert(w,s,first,second)
+        e.GetServerTime=clock
+        w.click("LeftButton")
+        cleared(p,"a meeting never recorded")
+    end
+
+    do
+        local p,s,e,_,w,first,second=plusWorld()
+        earlierPick(w,s,p)
+        plusAlert(w,s,first,second)
+        w.meet(first.fullName,first.guid)
+        local rows=e.WhowhoEncounterDB.regions[3]
+        for i=#rows,1,-1 do if rows[i].playerId==first.id then table.remove(rows,i) end end
+        w.click("LeftButton")
+        cleared(p,"a meeting whose row is gone")
+    end
+
+    -- A typed filter and its list stay; only the pick goes (typing alone clears the pick, so pick again after it).
+    do
+        local p,s,e,_,w,first,second=plusWorld()
+        earlierPick(w,s,p)
+        p.Shell.Open(); p.Shell.SetSection("encounters")
+        local box
+        for _,child in ipairs(p.Shell.encounters.children) do if child.kind=="EditBox" then box=child end end
+        box:SetText("Third")
+        check(#paneRows(p)==1 and pick(p,s,"Third Person").selected,"fixture: the one listed row is picked under the filter")
+        p.Shell.window:Hide()
+        local clock=e.GetServerTime
+        e.GetServerTime=function() return nil end
+        plusAlert(w,s,first,second)
+        e.GetServerTime=clock
+        w.click("LeftButton")
+        check(box:GetText()=="Third" and #paneRows(p)==1 and selectedRow(p)==nil,
+            "a click with no row keeps the typed filter and the list and selects nothing")
+    end
+end
+
+do
     -- A renamed player and a Guild player: the shown name is not the saved name, the row is still the player's.
     local p,s,e,A,w=world()
     local rex=s:add("Rex Hunter","gp1")

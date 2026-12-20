@@ -344,7 +344,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         if paintPass==pass and colorPass==priorColorPass then renderMetadata() end
     end
 
-    -- Rebuilds groups and tabs when the ledger, region or clock moved, else only recolors; false if id is gone.
+    -- Rebuilds groups and tabs when the ledger, region or clock moved, else only recolors; false (nothing selected) if id is gone.
     function pane:Refresh(id,episode,owns)
         local now=E.now()
         if owns and not owns() then return end
@@ -361,7 +361,7 @@ function P.CreateEncounterPane(parent,openBlacklist,blocked)
         end
         local groups,boundary,byId,byKey=E.groups(region,now)
         local group=byId[id]
-        if id and (not group or (episode and group.episodeKeys[id]~=episode.key)) then return false end
+        if group and episode and group.episodeKeys[id]~=episode.key then group=nil end
 
         if group and not M.matches(group,query) then
             query=""
