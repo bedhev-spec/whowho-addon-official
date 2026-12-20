@@ -14,7 +14,8 @@ local listener, emitting
 -- Last swallowed error and where it happened (/dump WhowhoPreview.Achievements.lastError); the error itself also goes to the error handler.
 -- It never raises, so a failure inside flush or a guard cannot leave emitting set.
 function E.fail(where, err)
-    E.lastError = where .. ": " .. string.sub(tostring(err), 1, 200)
+    local ok, text = pcall(tostring, err) -- a value whose tostring throws must not raise out of here
+    E.lastError = where .. ": " .. string.sub(ok and type(text) == "string" and text or "(unreadable error)", 1, 200)
     P.Signals.try(error, err, 0)
 end
 

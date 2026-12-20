@@ -31,13 +31,12 @@ local function hear(s)
     s.errorHandler=function(err) heard[#heard+1]=err end
     return heard,function() s.errorHandler=standard; return heard end
 end
--- True when every error in heard contains one of the texts, and there is at least one.
-local function onlyKnown(heard,texts)
-    if #heard==0 then return false end
-    for _,err in ipairs(heard) do
-        local known=false
-        for _,text in ipairs(texts) do known=known or tostring(err):find(text,1,true)~=nil end
-        if not known then return false end
+-- True when heard holds exactly the errors whose texts end with the given suffixes, in that order.
+local function exactly(heard,suffixes)
+    if #heard~=#suffixes then return false end
+    for i,err in ipairs(heard) do
+        local text,suffix=tostring(err),suffixes[i]
+        if text:sub(-#suffix)~=suffix then return false end
     end
     return true
 end
@@ -387,7 +386,7 @@ do
     quiet(Ex.report,fact("palette")); check(not saved2.regions[3].earned["whowho.true-colors"],"throwing now drops the fact")
     failNow=false; quiet(Ex.report,fact("palette")); check(saved2.regions[3].earned["whowho.true-colors"].at==6,"engine works after a throwing now")
     stop2()
-    check(#heard2==2 and tostring(heard2[1]):find("region",1,true) and tostring(heard2[2]):find("now",1,true),"the throwing clock and region reads are each reported once")
+    check(exactly(heard2,{": region",": now"}),"the throwing clock and region reads are each reported once")
     -- A throwing matcher skips its row only.
     local R=p.AchievementRules
     local onceKey=R.rules.once.key
@@ -418,7 +417,12 @@ do
     quiet(E.report,fact("palette"))
     check(list(seen)=="whowho.test-banner,blacklist.forgive,whowho.true-colors","the emit loop survives a throwing listener")
     stop()
-    check(onlyKnown(heard,{"attempt to index","region","now","matcher","measure","listener "}),"every failure of the block was reported, and nothing else ("..#heard..")")
+    local ids={"whowho.new-chapter","whowho.thanks","whowho.test-sound","friend.hello-stranger","friend.tank","blacklist.guild-remembers",
+        "blacklist.everywhere","whowho.test-banner","blacklist.forgive","whowho.true-colors"}
+    local expected={"attempt to index a number value (local 'fact')","attempt to index a boolean value (local 'fact')","attempt to index a nil value (local 'rule')",
+        ": matcher",": matcher",": matcher",": measure",": measure"}
+    for _,id in ipairs(ids) do expected[#expected+1]=": listener "..id end
+    check(exactly(heard,expected),"the block reported exactly its 18 deliberate failures, in order ("..#heard..")")
     local replayed=0
     E.listen(function() replayed=replayed+1 end)
     check(replayed>=3,"a new listener works after a throwing one")
@@ -670,6 +674,22 @@ do
     check(#E.lastError==#"x: "+200,"lastError is capped to the site plus 200 characters")
     check(#heard==1 and heard[1]==string.rep("a",500),"the error handler gets the error itself, not the shortened text")
     stop()
+end
+
+-- A failing listener whose error cannot be turned into text: the engine does not raise, keeps working, and the handler gets the value as it is.
+do
+    local p,E,_,_,_,got,s=boot()
+    local seen={}
+    s.errorHandler=function(err) seen[#seen+1]=err end
+    local trap=setmetatable({},{__tostring=function() error("no text",0) end})
+    local armed=true
+    E.listen(function(id) got[#got+1]=id; if armed then error(trap,0) end end)
+    check(pcall(E.report,fact("testSound")),"a listener error with no text is not raised out of the engine")
+    check(#seen==1 and rawequal(seen[1],trap),"the handler gets the value unchanged, once")
+    check(E.lastError=="listener: (unreadable error)","lastError says so")
+    armed=false
+    E.report(fact("palette"))
+    check(got[#got]=="whowho.true-colors","the next fact is delivered: the engine is not left emitting")
 end
 
 print(string.format("RESULT achievement-engine %d passed 0 failed",count))
