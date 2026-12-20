@@ -549,8 +549,10 @@ function painters.button(b)
         -- An import's row keeps its plate with a flat fill inside the frame; selected and hovered keep the gold art.
         if b.marked and not chosen and not hovered then
             local mark=art(b,"mark","BACKGROUND",2)
-            mark:ClearAllPoints(); mark:SetPoint("TOPLEFT",b.background,"TOPLEFT",3,-3); mark:SetPoint("BOTTOMRIGHT",b.background,"BOTTOMRIGHT",-3,3)
-            mark:SetColorTexture(unpack(C.importMark)); mark:Show()
+            mark:ClearAllPoints(); mark:SetPoint("TOPLEFT",b.background,"TOPLEFT",4,-4); mark:SetPoint("BOTTOMRIGHT",b.background,"BOTTOMRIGHT",-4,4)
+            -- Rounded like the plate's line, which lies 4 in from the background.
+            mark:SetTexture(P.media.."LedgerFlatFill.tga"); mark:SetTextureSliceMargins(5,5,5,5)
+            mark:SetVertexColor(unpack(C.importMark)); mark:Show()
         end
         if hovered and not chosen then
             local glow=plate(b,"over",rowGlow,rowMargins,b.background)
