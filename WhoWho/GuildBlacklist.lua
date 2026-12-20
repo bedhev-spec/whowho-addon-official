@@ -675,8 +675,9 @@ local function shareable(saved, current)
     return saved and saved.membership == "blacklist" and saved.identityState == "resolved" and saved.region == current.region
 end
 
+-- A note with nothing visible left once hidden characters are gone cannot be shared.
 function G.canShareNote(note)
-    return readable(note) and D.validNote(note)
+    return readable(note) and D.validNote(note) and D.validNote(P.CharacterName.StripHidden(note))
 end
 
 local function approvedDetails(consent)
@@ -783,7 +784,7 @@ function G.add(name, reasonIds, note, expectedScope, ownsSave)
     if not readable(name) or not validName(name) then return "invalid_name" end
     if not validReasons(reasonIds) then return "invalid_reasons" end
     local reasons=D.mergeReasons(nil,reasonIds)
-    if not readable(note) or note ~= nil and note ~= "" and not D.validNote(note) then return "invalid_note" end
+    if not readable(note) or note ~= nil and note ~= "" and not G.canShareNote(note) then return "invalid_note" end
     local current=observe()
     if not current or not readable(expectedScope) or expectedScope ~= current.token then return "unavailable" end
     local playerName=A.currentCharacterName()

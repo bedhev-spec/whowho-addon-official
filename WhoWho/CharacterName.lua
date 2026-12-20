@@ -18,6 +18,28 @@ function Name.CountScalars(text)
     end
     return count
 end
+-- Control, invisible and direction-changing characters: names refuse them, notes lose them.
+local function hiddenCp(cp)
+    return cp<0x20 or (cp>=0x7F and cp<=0x9F) or cp==0xAD or cp==0x34F
+        or cp==0x61C or cp==0x180E or (cp>=0x200B and cp<=0x200F)
+        or (cp>=0x2028 and cp<=0x202E) or (cp>=0x2060 and cp<=0x206F)
+        or (cp>=0xFE00 and cp<=0xFE0F) or cp==0xFEFF or (cp>=0xFFF9 and cp<=0xFFFB)
+        or cp==0xE0001 or (cp>=0xE0020 and cp<=0xE007F) or (cp>=0xE0100 and cp<=0xE01EF)
+end
+-- One whole UTF-8 character that a note loses: invisible and direction-changing ones. Control characters stay: a note holding
+-- one is refused (not shareable), which tells the player.
+function Name.HiddenChar(char)
+    local a=char:byte(1)
+    local n=a<128 and 1 or a<224 and 2 or a<240 and 3 or 4
+    local cp=a%(n==1 and 128 or n==2 and 32 or n==3 and 16 or 8)
+    for j=2,n do cp=cp*64+((char:byte(j) or 128)-128) end
+    return hiddenCp(cp) and cp>=0xA0
+end
+-- A text without its hidden characters. Invalid UTF-8 comes back unchanged (callers refuse it on their own).
+function Name.StripHidden(text)
+    if not Name.CountScalars(text) then return text end
+    return (text:gsub("[\192-\247][\128-\191]*",function(char) if Name.HiddenChar(char) then return "" end end))
+end
 -- Only manual input is normalized: preserve token bytes, canonicalize separators.
 local function normalize(text, allowDraft)
     if not Name.CountScalars(text) then return nil end
@@ -28,11 +50,7 @@ local function normalize(text, allowDraft)
         for j=1,n-1 do cp=cp*64+(text:byte(i+j)-128) end
         local space=cp==0x20 or cp==0xA0 or cp==0x1680 or (cp>=0x2000 and cp<=0x200A)
             or cp==0x202F or cp==0x205F or cp==0x3000
-        local hidden=cp<0x20 or (cp>=0x7F and cp<=0x9F) or cp==0xAD or cp==0x34F
-            or cp==0x61C or cp==0x180E or (cp>=0x200B and cp<=0x200F)
-            or (cp>=0x2028 and cp<=0x202E) or (cp>=0x2060 and cp<=0x206F)
-            or (cp>=0xFE00 and cp<=0xFE0F) or cp==0xFEFF or (cp>=0xFFF9 and cp<=0xFFFB)
-            or cp==0xE0001 or (cp>=0xE0020 and cp<=0xE007F) or (cp>=0xE0100 and cp<=0xE01EF)
+        local hidden=hiddenCp(cp)
         local outerControl=cp>=9 and cp<=13
         if outerControl then
             if #token>0 then parts[#parts+1]=table.concat(token); token={} end

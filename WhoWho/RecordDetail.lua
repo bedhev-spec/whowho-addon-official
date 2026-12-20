@@ -67,21 +67,30 @@ function S.PaintPrompt()
     S.detail.prompt:SetText(L(S.listEmpty and "No entries yet" or guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details"))
 end
 -- Imported notes, each under a muted "From import" caption (a colour escape rebuilt on a theme change); escaped, so they draw as text.
+-- A note as shown: without hidden characters; nil when nothing visible is left.
+local function shownNote(note)
+    local text=type(note)=="string" and P.CharacterName.StripHidden(note) or nil
+    return text~="" and text or nil
+end
 local function importedText(record)
     local list=record and record.importedNotes
     if type(list)~="table" or #list==0 then return end
     local m=C.muted
     local caption=string.format("|cff%02x%02x%02x%s|r\n",math.floor(m[1]*255+.5),math.floor(m[2]*255+.5),math.floor(m[3]*255+.5),L("From import"))
     local parts={}
-    for i,text in ipairs(list) do parts[i]=caption..displayText(text) end
-    return table.concat(parts,"\n\n")
+    for _,text in ipairs(list) do
+        local shown=shownNote(text)
+        if shown then parts[#parts+1]=caption..displayText(shown) end
+    end
+    if #parts>0 then return table.concat(parts,"\n\n") end
 end
 -- The note box text: own note, then the imported ones. Imported only: no "No note" line above them. Also tells if the own note is real.
 local function boxText(record,guild)
-    local real=record.note and record.note~=""
+    local own=shownNote(record.note)
+    local real=own~=nil
     local extra=not guild and importedText(record) or nil
-    if extra then return real and record.note.."\n\n"..extra or extra,real,true end
-    local text=real and record.note or L(guild and "No shared note." or "No note")
+    if extra then return real and own.."\n\n"..extra or extra,real,true end
+    local text=own or L(guild and "No shared note." or "No note")
     return guild and displayText(text) or text,real,false
 end
 local function renderRecord(record, resetScroll)
@@ -126,8 +135,8 @@ local function renderRecord(record, resetScroll)
     d.noteLabel:SetShown(not blacklist or record~=nil)
     d.noteView:SetShown(not blacklist or record~=nil)
     d.noteLabel:SetText(L(guild and "Shared note" or blacklist and "Personal note" or "Note"))
-    local hasNote=record and record.note and record.note~=""
-    d.noteCount:SetText(hasNote and not blacklist and (P.CharacterName.CountScalars(record.note) or #record.note).." / 256" or "")
+    local shown=record and shownNote(record.note)
+    d.noteCount:SetText(shown and not blacklist and (P.CharacterName.CountScalars(shown) or #shown).." / 256" or "")
     P.SetEnabled(S.addNote,S.editButton:IsEnabled())
     d.reasons:SetText(""); d.reasonLabels=nil
     if d.affiliation then
@@ -314,7 +323,7 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
     local noteY,height,boxTop,boxHeight
     do
         -- Caption (and the Friends count) above a box that runs to the footer. A Guild note always fills the box: it holds the "No shared note." line.
-        local has=guild or (S.selected.note and S.selected.note~="") or d.noteImported
+        local has=guild or shownNote(S.selected.note) or d.noteImported
         at(d.noteLabel,25,y)
         if has and friends then
             d.noteCount:ClearAllPoints(); d.noteCount:SetPoint("TOPRIGHT",S.details,"TOPLEFT",25+width,-y); d.noteCount:Show()

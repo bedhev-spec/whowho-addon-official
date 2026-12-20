@@ -41,7 +41,7 @@ local function plainList(value, limit)
     return n
 end
 
--- A received note as AddressBook note() accepts it: control characters out, line breaks as \n, cut to 256 whole characters.
+-- A received note as AddressBook note() accepts it: control and hidden characters out, line breaks as \n, cut to 256 whole characters.
 -- At most 4096 bytes are read (the note ends on a whole character there); invalid UTF-8 before the end means no note.
 local function cleanNote(value)
     if type(value) ~= "string" then return nil end
@@ -68,7 +68,8 @@ local function cleanNote(value)
         if first == 13 then
             if value:byte(i) == 10 then i = i + 1 end
             char = "\n"
-        elseif (size == 1 and first ~= 10 and (first < 32 or first == 127)) or (first == 194 and second <= 159) then
+        elseif (size == 1 and first ~= 10 and (first < 32 or first == 127)) or (first == 194 and second <= 159)
+            or size > 1 and P.CharacterName.HiddenChar(char) then
             char = nil
         end
         if char then kept, out[#out + 1] = kept + 1, char end
