@@ -33,7 +33,7 @@ function G.share(saved,scope,approval)
     -- scope is the guild's read scope; a paused transport resumes with a new write token.
     local token,status,readScope=backend.context()
     if status~="ready" or not token or readScope~=scope then return "unavailable" end
-    local ok,result=pcall(backend.share,record,token,approval)
+    local ok,result=P.Signals.try(backend.share,record,token,approval)
     return ok and result or "unavailable"
 end
 local guildAddErrors={
@@ -94,7 +94,7 @@ function G.save(name,reasons,sharedNote,scope,alsoPersonal,note,ownsSave,ownsVie
     end
     local ok,result
     -- A paused transport resumes with a new write token; scope still identifies the same guild.
-    if ownsGuild() then ok,result=pcall(backend.add,name,reasons,sharedNote,(backend.context()),ownsGuild) end
+    if ownsGuild() then ok,result=P.Signals.try(backend.add,name,reasons,sharedNote,(backend.context()),ownsGuild) end
     if ok and (result=="shared" or result=="unchanged") then return true end
     if personalSaved and ownsPersonal() then
         return nil,personalSaveMessage(result)

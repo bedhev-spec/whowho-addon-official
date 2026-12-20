@@ -315,7 +315,7 @@ loader:SetScript("OnEvent",function(self,event,addon,extra,...)
         return
     end
     if event=="PLAYER_LOGOUT" then
-        pcall(P.manual.flushOnline)
+        P.Signals.try(P.manual.flushOnline)
         return
     end
     if event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_REGEN_DISABLED" then

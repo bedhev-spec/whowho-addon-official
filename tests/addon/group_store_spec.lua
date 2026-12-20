@@ -21,7 +21,7 @@ end
 local function size(set) local n=0; for _ in pairs(set) do n=n+1 end; return n end
 
 local DAY=86400
-local p=H.fresh(root,nil,nil,{region=3,time=100})
+local p,sim=H.fresh(root,nil,nil,{region=3,time=100})
 local Store=p.GroupStore
 check(Store~=nil,"the module loads")
 
@@ -454,15 +454,20 @@ do
     check(store.beginGroup(3,{kind="party",place="Westfall"},now)>1,"a group id is not reused after clear")
     check(store.clear(9)==false,"clear on an unknown region does nothing")
 
+    local told,standard={},sim.errorHandler
+    sim.errorHandler=function(err) told[#told+1]=err end
     local boom,bs=Store.open({version=1,regions={[3]={players={a={name="A Test",lastAt=1}},groups={}}}},{isFriend=function() error("boom") end,now=function() return now end})
     check(boom.regions[3].players.a~=nil,"a throwing predicate keeps the row on open")
     bs.noteMember(3,member("b"),now,"2026-12-01")
     bs.clear(3)
     check(boom.regions[3].players.a~=nil and boom.regions[3].players.b~=nil,"and on clear")
+    check(#told>=1 and #told<=2 and tostring(told[1]):find("boom",1,true),"the throwing predicate is reported, within its wait")
     local plain,ps=Store.open({version=1,regions={[3]={players={a={name="A Test",lastAt=1}},groups={}}}},{now=function() return now end})
     check(plain.regions[3].players.a==nil,"without a predicate nothing is a Friend")
     local _,ns=Store.open({version=1,regions={[3]={players={a={name="A Test",lastAt=1}},groups={}}}},{now=function() error("no clock") end})
     check(ns~=nil,"a throwing clock does not stop the open")
+    check(#told>=2 and tostring(told[#told]):find("no clock",1,true),"the throwing clock is reported")
+    sim.errorHandler=standard
 end
 
 -- PvP groups: a separate list per region bucket, next to the PvE one. Old saves have no such list and stay as they are.

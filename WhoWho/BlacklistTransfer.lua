@@ -106,7 +106,7 @@ T.classes = CLASSES
 -- classes: the class the sender's list shows, by record id; a row carries it as "c" and a missing one carries none.
 function T.encode(store, region, withNotes, classes)
     if not T.available() then return nil, "unavailable" end
-    local ok, data = pcall(store.export)
+    local ok, data = P.Signals.try(store.export)
     if not ok or type(data) ~= "table" or type(data.regions) ~= "table" then return nil, "invalid_data" end
     local records = data.regions[region] or {}
     if type(records) ~= "table" then return nil, "invalid_data" end
