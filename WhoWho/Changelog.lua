@@ -10,6 +10,15 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.2.4",sections={
+        {kind="fixed",
+            en={
+                "Errors inside WhoWho are no longer hidden: they now reach the game's error window, so they can be found and fixed. A class found through Who that could not be saved now says so.",
+            },
+            fr={
+                "Les erreurs internes de WhoWho ne sont plus cachées : elles arrivent maintenant à la fenêtre d’erreurs du jeu, pour pouvoir être trouvées et corrigées. Une classe trouvée par Who qui n’a pas pu être enregistrée le dit maintenant.",
+            }},
+    }},
     {version="1.2.3",sections={
         {kind="new",
             en={
