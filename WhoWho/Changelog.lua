@@ -13,10 +13,12 @@ M.entries={
     {version="1.2.4",sections={
         {kind="fixed",
             en={
-                "Errors inside WhoWho are no longer hidden: they now reach the game's error window, so they can be found and fixed. A class found through Who that could not be saved now says so.",
+                "Errors that WhoWho still hid are now reported too, and two different errors at the same moment are both reported.",
+                "When a class found through Who could not be saved, the message now says \"Class found, but not saved.\"",
             },
             fr={
-                "Les erreurs internes de WhoWho ne sont plus cachées : elles arrivent maintenant à la fenêtre d’erreurs du jeu, pour pouvoir être trouvées et corrigées. Une classe trouvée par Who qui n’a pas pu être enregistrée le dit maintenant.",
+                "Les erreurs que WhoWho cachait encore sont maintenant signalées elles aussi, et deux erreurs différentes au même moment sont toutes les deux signalées.",
+                "Quand une classe trouvée via Who n’a pas pu être enregistrée, le message indique maintenant « Classe trouvée, mais non enregistrée. »",
             }},
     }},
     {version="1.2.3",sections={
