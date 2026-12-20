@@ -20,10 +20,10 @@ M.entries={
             }},
         {kind="fixed",
             en={
-                "When a banner counts other players nearby, a click no longer opens Encounters on the wrong player.",
+                "In rare cases, a click on a banner that counts other players nearby opened Encounters on the wrong player. This no longer happens.",
             },
             fr={
-                "Si la bannière signale plusieurs joueurs, un clic n’ouvre plus la page Rencontres sur le mauvais joueur.",
+                "Dans de rares cas, un clic sur une bannière signalant plusieurs joueurs ouvrait la page Rencontres sur le mauvais joueur. C’est corrigé.",
             }},
     }},
     {version="1.2.2",sections={
