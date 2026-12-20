@@ -294,6 +294,8 @@ function P.Init()
         if type(version)~="string" or P.db.changelogSeen==version then return end
         if existing then P.AchievementBanner.enqueueUpdate(version) else P.db.changelogSeen=version end
     end)
+    -- ADDON_LOADED comes before PLAYER_LOGIN, so the greeting registers in time; it fires once per login or reload.
+    step(function() register("PLAYER_LOGIN") end)
     local listenOk,listenErr=pcall(function() P.AchievementBanner.listen(P.Achievements.listen) end)
     if not listenOk then pcall(function() P.Achievements.fail("listen",listenErr) end) end
 end
@@ -308,6 +310,13 @@ SlashCmdList.WHOWHOPREVIEW=function() P.Toggle() end
 loader=CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent",function(self,event,addon,extra,...)
+    if event=="PLAYER_LOGIN" then
+        unregister(event)
+        step(function()
+            print(P.L("%s %s by %s. Type %s to open the addon.","|cff9CDCE0WhoWho|r",P.version,"|cffF48CBAFozzy|r","|cffffff00"..SLASH_WHOWHOPREVIEW1.."|r"))
+        end)
+        return
+    end
     if event=="PLAYER_LOGOUT" then
         pcall(P.manual.flushOnline)
         return
