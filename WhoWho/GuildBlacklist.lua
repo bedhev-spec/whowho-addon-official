@@ -1345,7 +1345,8 @@ end
 -- A start that stopped early never settles: bannerLookup then answers "not listed" instead of waiting.
 local function failStart(reason)
     startFailed=true
-    P.Signals.report("Guild Blacklist did not start: "..reason)
+    -- Signals.report raises when no error handler exists; a failed start must not stop the boot.
+    pcall(P.Signals.report,"Guild Blacklist did not start: "..reason)
 end
 
 function G.install()

@@ -42,11 +42,35 @@ for _,fault in ipairs({"api","rejected","event"}) do
         local g,reports,e,saved=boot(fault,inGuild)
         local label=fault.." / "..(inGuild and "guild" or "no guild")
         check(select("#",g.bannerLookup(3))==0,label..": a failed start answers not listed")
-        check(#reports==1 and tostring(reports[1]):find("Guild Blacklist did not start",1,true),label..": one report")
+        local reason={api="guild API missing",rejected="saved list rejected",event="event PLAYER_GUILD_UPDATE not registered"}
+        check(#reports==1 and reports[1]=="Guild Blacklist did not start: "..reason[fault],label..": one report with its reason")
         check(g.context()==nil,label..": the transport stays unavailable")
         if fault=="rejected" then check(e.WhowhoGuildBlacklistDB==saved and saved.version==2 and next(saved.scopes)==nil,
             "a rejected save is kept untouched") end
     end
+end
+
+-- With no error handler a failed start raises nothing and the later boot steps still run.
+for _,fault in ipairs({"api","rejected","event"}) do
+    local ran=0
+    local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
+    e.geterrorhandler=nil
+    e.WhowhoGuildBlacklistDB=fault=="rejected" and {version=2,scopes={}} or nil
+    e.IsInGuild=function() return true end
+    e.C_Club=fault~="api" and {GetGuildClubId=function() return 101 end} or nil
+    e.C_ChatInfo={RegisterAddonMessagePrefix=function() return 0 end}
+    if fault=="event" then
+        local create=e.CreateFrame
+        e.CreateFrame=function(kind,name,parent,template)
+            local frame=create(kind,name,parent,template)
+            if kind=="Frame" and not name and not parent then frame.RegisterEvent=function() return false end end
+            return frame
+        end
+    end
+    local install=p.manual.whoLookup.install
+    p.manual.whoLookup.install=function(...) ran=ran+1; return install(...) end
+    local ok=pcall(s.event,s,"ADDON_LOADED","WhoWho")
+    check(ok and ran==1,fault..": no error handler, the boot goes on past the failed start")
 end
 
 -- A client without IsInGuild answers not listed and has nothing to report.
