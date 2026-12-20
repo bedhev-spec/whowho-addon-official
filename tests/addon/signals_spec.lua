@@ -268,4 +268,21 @@ do
     S.setClock(function() return now end)
 end
 
+-- Errors that share one wait: flagged strings (hidden values) and tables take none of the 50 places of their own.
+for _,kind in ipairs({"hidden","table"}) do
+    local q,qh,qe=H.fresh(root)
+    local list={}
+    qh.errorHandler=function(err) list[#list+1]=err end
+    q.Signals.setClock(function() return 0 end)
+    if kind=="hidden" then qe.issecretvalue=function(v) return type(v)=="string" and v:find("^hidden")~=nil end end
+    local sent={}
+    for i=1,5 do
+        sent[i]=kind=="hidden" and "hidden "..i or {}
+        q.Signals.try(function() error(sent[i],0) end)
+    end
+    check(#list==2 and rawequal(list[1],sent[1]) and rawequal(list[2],sent[2]),kind..": five different errors at one instant reach the handler twice, unchanged")
+    for i=1,50 do q.Signals.try(function() error("plain "..i,0) end) end
+    check(#list==52,kind..": afterwards 50 normal texts each still have their own wait ("..#list..")")
+end
+
 print(("RESULT signals %d checks passed"):format(count))

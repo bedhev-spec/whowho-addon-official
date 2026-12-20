@@ -151,6 +151,18 @@ do
     print("guard steady fault, 600 s in 0.05 s steps: "..steady.errors.." raised errors")
 end
 
+-- A throw exactly one quiet spell (60 s) after the last one is a first one again.
+do
+    now=0
+    local r=rig()
+    r.broken=true
+    r.call(); r.call()
+    now=60
+    local runs=r.runs
+    r.call(); r.call()
+    check(r.runs==runs+2,"a throw exactly 60 s after the last starts a new count: the next call runs at once")
+end
+
 -- Each guard has its own state.
 do
     now=0
