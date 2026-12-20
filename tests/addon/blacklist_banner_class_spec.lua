@@ -328,6 +328,8 @@ do
     check(saved.lastKnown==nil and saved.whoSeen==nil and saved.importedClass=="MAGE","the record keeps the class only as imported")
     check(A.encounterLedger.guildClass(3,"Imp Person")==nil,"the class cache holds nothing")
     check(type(e.WhowhoEncounterDB)=="table" and not holds("MAGE",e.WhowhoEncounterDB,{}),"no encounter row carries the class")
+    local now=A.encounterLedger.snapshot(3,100).Now
+    check(#now==1 and now[1].class==nil,"the active encounter row exists and has no class")
     e.UnitClass=function() return "Warlock","WARLOCK" end
     s:set("mouseover",nil,nil,true)
     s:set("mouseover","Imp Person","imp",true)
