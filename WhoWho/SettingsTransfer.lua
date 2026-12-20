@@ -58,6 +58,13 @@ local function resultText(result)
     return L("%d added, %d updated, %d unchanged, %d skipped.",result.added,result.updated,result.unchanged,result.skipped)
 end
 
+-- The result line and Friends line; an import that adds and updates nothing says so.
+local function outcomeText(result)
+    local line=resultText(result)
+    if result.added+result.updated==0 then line=L("Nothing new to import.").." "..line end
+    return line,friendsText(result.friends)
+end
+
 -- Confirmation, built on first use. It holds the decoded list and the notes choice as they were when it opened.
 local function confirmation(ui,S)
     if ui.dialog then return ui.dialog end
@@ -216,24 +223,24 @@ function X.Build(page,S,arrange)
         if not list then return showResult(L(DECODE[why] or DECODE.damaged)) end
         local counts,message=A.importPreview(list,withNotes)
         if not counts then return showResult(L(message)) end
-        if counts.added+counts.updated==0 then return showResult(L("Nothing new to import.").." "..resultText(counts),friendsText(counts.friends)) end
+        if counts.added+counts.updated==0 then return showResult(outcomeText(counts)) end
         setNote(ui.result,nil); setNote(ui.friends,nil)
         local dialog=confirmation(ui,S)
-        dialog.target={list=list,notes=withNotes,store=A.store,region=A.region}
+        dialog.target={list=list,notes=withNotes,region=A.region}
         dialog.message:SetText(L("Add %s and update %d?",playersText(counts.added),counts.updated))
         dialog:Show(); dialog:Raise()
         ui.refresh()
     end
 
-    -- Saves what the confirmation held; the plan is worked out again here, and the book and region must be the same.
+    -- Saves what the confirmation held; the plan is worked out again on the current book (saved since, maybe), and the region must be the same.
     function ui.finish(target)
         local A=P.manual
         local result,message
-        if A.store==target.store and A.region==target.region then result,message=A.importBlacklist(target.list,target.notes)
+        if A.region==target.region then result,message=A.importBlacklist(target.list,target.notes)
         else message="Region or address book changed; no changes saved." end
         if not result then return showResult(L(message)) end
         ui.importField:SetText("")
-        showResult(resultText(result),friendsText(result.friends))
+        showResult(outcomeText(result))
     end
 
     -- An old export must not be copied later: the field and its line go when the page is shown again or the window closes.

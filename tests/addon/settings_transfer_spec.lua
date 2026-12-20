@@ -446,7 +446,7 @@ do
     check(ui.exportField:GetText()=="" and not ui.exportInfo:IsShown() and ui.importField:GetText()=="kept","closing the window clears the export, not the paste")
 end
 
--- Guards that a real path reaches: a swapped book, another dialog, focus, tooltip, direct calls while the dialog is open.
+-- Guards that a real path reaches: another dialog, another dialog, focus, tooltip, direct calls while the dialog is open.
 do
     local p,s,e,S,A,ui=boot({1284,800})
     put(A,{fullName="Old One"}); A.refresh()
@@ -457,13 +457,6 @@ do
     local target=ui.dialog.target
     ui.export(); ui.start()
     check(ui.exportField:GetText()=="" and ui.dialog.target==target,"export and import do nothing while the dialog is open")
-    local store=A.store
-    local copy={}
-    for k,v in pairs(store) do copy[k]=v end
-    A.store=copy
-    ui.dialog.confirm:Click()
-    A.store=store
-    check(A.store.find(3,"New Player")==nil and ui.result:GetText()=="Region or address book changed; no changes saved.","a replaced address book saves nothing and says so")
     -- Another dialog open: the scrim stays when this one closes.
     ui.importButton:Click()
     S.deleteDialog:Show()
@@ -477,6 +470,39 @@ do
     ui.importNotes:Hide()
     check(not e.GameTooltip:IsShown(),"hiding the box hides the tooltip")
     ui.importNotes:Show()
+end
+
+-- A save behind the open dialog makes a new book; the import still goes, on the current book.
+do
+    local function open(rows)
+        local p,s,e,S,A,ui=boot({1284,800})
+        put(A,{fullName="Old One",reasonIds={"spam"}}); A.refresh()
+        ui.importField:SetText(text(p,rows)); ui.importButton:Click()
+        return A,ui,A.store
+    end
+    local function yes() return true end
+    local rows={{"New Player",{"fraud"}},{"Old One",{"griefing"}}}
+    local A,ui,store=open(rows)
+    assert(A.observeWho(A.store.find(3,"Old One"),"MAGE",60,150,yes))
+    assert(A.save(nil,"blacklist","Saved Behind","",nil,{"spam"}))
+    check(A.store~=store,"the saves made a new book")
+    ui.dialog.confirm:Click()
+    check(A.store.find(3,"New Player") and A.store.find(3,"Saved Behind") and (A.store.find(3,"Old One").whoSeen or {}).class=="MAGE","the import went and kept both saves")
+    check(ui.result:GetText()=="1 added, 1 updated, 0 unchanged, 0 skipped.","the line gives the new plan: "..tostring(ui.result:GetText()))
+    A,ui=open({{"New Player",{"fraud"}}})
+    assert(A.save(nil,"blacklist","New Player","",nil,{"fraud"}))
+    ui.dialog.confirm:Click()
+    check(ui.result:GetText():find("^Nothing new to import%. 0 added, 0 updated, 1 unchanged")~=nil,"a save that made it pointless: "..tostring(ui.result:GetText()))
+    A,ui=open(rows)
+    A.region=4
+    ui.dialog.confirm:Click()
+    A.region=3
+    check(A.store.find(3,"New Player")==nil and ui.result:GetText()=="Region or address book changed; no changes saved.","a region change saves nothing and says so")
+    A,ui,store=open(rows)
+    A.store=nil
+    ui.dialog.confirm:Click()
+    A.store=store
+    check(A.store.find(3,"New Player")==nil and ui.result:GetText()=="Address book unavailable.","no address book saves nothing and says so: "..tostring(ui.result:GetText()))
 end
 
 -- A 500,000 character paste fits and is refused as damaged, not cut.
