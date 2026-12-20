@@ -118,13 +118,13 @@ end
 
 local function clear(row) show(row, false, false) end
 
--- A post-hook runs inside Blizzard's chain: a failure is reported, never raised, and undo leaves nothing painted.
+-- A post-hook runs inside Blizzard's chain: a failure, and one of undo itself, is reported and never raised; undo leaves nothing painted.
 local function shielded(work, undo)
     local guarded = P.Signals.guard(work, undo)
     return function(...)
         local ok, err = pcall(guarded, ...)
         if ok then return end
-        pcall(undo, ...)
+        P.Signals.try(undo, ...)
         -- Signals.report raises only when no error handler exists.
         pcall(P.Signals.report, err)
     end
@@ -169,7 +169,7 @@ local function refreshTooltips()
             local ok, err = pcall(lines, tooltip, id, true)
             -- The tooltip still carries our size: showing no lines hides ours and restores Blizzard's.
             if not ok then
-                pcall(P.LfgPanel.show, tooltip, {}, true)
+                P.Signals.try(P.LfgPanel.show, tooltip, {}, true)
                 pcall(P.Signals.report, err)
             end
         end

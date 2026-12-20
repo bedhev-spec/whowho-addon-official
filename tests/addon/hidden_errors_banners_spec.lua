@@ -4,7 +4,7 @@
 -- achievement facts the modules report.
 local root=arg[1] or "."
 local K=dofile(root.."/tests/addon/hidden_errors_support.lua")()
-local check,collect,thrower=K.check,K.collect,K.thrower
+local check,collect,thrower,heard=K.check,K.collect,K.thrower,K.heard
 local H=dofile(root.."/tests/addon/harness.lua")
 local R=dofile(root.."/tests/addon/save_reminder_support.lua")(root)
 local Bn=dofile(root.."/tests/addon/banner_support.lua")(root)
@@ -20,13 +20,14 @@ do
             return create(kind,name,...)
         end
     end}
-    collect(r.s)
+    local reports=collect(r.s)
     r.enter(); r.advance(15)
     check(pcall(r.report,"testBanner"),"a banner earned while the frame cannot be built is not raised")
     r.advance(15)
     check(built==1 and r.title()==nil,"the build ran and threw; no achievement banner shows")
+    heard(reports,"build down",1)
     r.report("testBanner"); r.advance(15)
-    check(built==1,"the failed build is not retried")
+    check(built==1 and #reports==0,"the failed build is not retried, and not reported again")
     r.change(); r.advance(45*MIN)
     check(r.shown(),"another banner, the save reminder, still shows")
 end
@@ -40,7 +41,7 @@ local STEPS={
 for _,step in ipairs(STEPS) do
     local name,set,restore,get=step[1],step[2],step[3],step[4]
     local r=R.login{timers=true,settled=true}
-    collect(r.s)
+    local reports=collect(r.s)
     local p=r.p
     local seen={mark=0,sound=0,refresh=0}
     local mark,sound,refresh=p.Achievements.markAnnounced,p.manual.achievementSound.playUnlock,p.Shell.RefreshAchievements
@@ -54,6 +55,7 @@ for _,step in ipairs(STEPS) do
     check(pcall(r.enter),name..": the banner is not raised")
     r.advance(15)
     check(fail.calls>=1,name..": the step ran and threw")
+    heard(reports,name.." down",fail.calls)
     check(r.title()=="False Alarm",name..": the banner is on screen: "..tostring(r.title()))
     check(seen.mark==(name=="markAnnounced" and 0 or 1) and seen.sound==(name=="playUnlock" and 0 or 1) and seen.refresh==(name=="RefreshAchievements" and 0 or 1),
         name..": the other steps still ran ("..seen.mark..","..seen.sound..","..seen.refresh..")")
@@ -75,11 +77,12 @@ do
             return create(kind,name,...)
         end
     end}
-    collect(r.s)
+    local reports=collect(r.s)
     r.enter(); r.advance(15)
     r.change()
     check(pcall(r.advance,45*MIN),"a due reminder that cannot be built is not raised")
     check(built==1 and not r.shown(),"the build ran and threw; no reminder shows")
+    heard(reports,"build down",1)
     r.advance(45*MIN)
     check(built==1,"the failed build is not retried")
     r.report("testBanner"); r.advance(1)
@@ -89,7 +92,7 @@ end
 -- Settings toggle: a throwing reminder refresh keeps the new setting; the next toggle works.
 do
     local r=R.login{timers=true,settled=true}
-    collect(r.s)
+    local reports=collect(r.s)
     local p=r.p
     p.Toggle(); p.Shell.nav.settings:Click(); p.Shell.settingsTabs.general:Click()
     local toggle=p.Shell.saveReminder
@@ -99,6 +102,7 @@ do
     p.SaveReminder.refresh=fail.fn
     check(pcall(toggle.Click,toggle),"a throwing refresh is not raised out of the click")
     check(fail.calls==1 and p.db.saveReminder==false and not toggle:GetChecked(),"the refresh ran and threw; the setting is off")
+    heard(reports,"refresh down",1)
     p.SaveReminder.refresh=real
     toggle:Click()
     check(p.db.saveReminder==true and toggle:GetChecked(),"the next toggle turns it on")
@@ -110,12 +114,17 @@ do
     local plays=0
     e.C_Sound={PlaySoundWithOptions=function() plays=plays+1; return true end}
     s:event("ADDON_LOADED","WhoWho")
-    collect(s)
+    local reports=collect(s)
     local sound=p.manual.alertSound
     check(sound.enabled() and sound.volume()>0,"fixture: the alert sound is on")
     local fail=thrower("owner down")
+    -- The handler asks for a sound itself while the play lock is held: it plays nothing and the lock is not left behind.
+    local inner
+    s.errorHandler=function(err) reports[#reports+1]=err; inner=sound.preview() end
     check(pcall(sound.playBanner,fail.fn),"a throwing ownership check is not raised")
     check(fail.calls==1 and plays==0,"the check ran and threw; nothing was played")
+    check(inner==false,"a sound asked for inside the report is refused by the lock")
+    heard(reports,"owner down",1)
     sound.playBanner(function() return true end)
     check(plays==1,"the next play is heard")
 end
@@ -123,7 +132,7 @@ end
 -- Blacklist banner: a throwing stage hook skips only itself; the banner shows and the next hook runs.
 do
     local p,s,e,A=Bn.fresh()
-    collect(s)
+    local reports=collect(s)
     e.C_Sound={PlaySoundWithOptions=function() return true end}
     local fail=thrower("stage down")
     local after=0
@@ -132,17 +141,19 @@ do
     local entry=s:add("Bad Person","g1")
     check(pcall(s.set,s,"target",entry.fullName,entry.guid,true),"a throwing hook is not raised out of the target event")
     check(fail.calls==1 and after==1,"the failing hook ran and threw; the next one ran")
+    heard(reports,"stage down",1)
     check(e.WhowhoBlacklistLiveBanner and e.WhowhoBlacklistLiveBanner:IsShown(),"the alert shows")
     s:set("target",nil,nil,true); s:tick(10)
     local other=s:add("Worse Person","g2")
     s:set("target",other.fullName,other.guid,true)
     check(fail.calls==2 and after==2 and e.WhowhoBlacklistLiveBanner:IsShown(),"the next alert shows too")
+    heard(reports,"stage down",1)
 end
 
 -- Blacklist scan that fails: the repaint flushes after the failure throw too; the scan's error is the one raised, and the next scan works.
 do
     local p,s,e,A=Bn.fresh()
-    collect(s)
+    local reports=collect(s)
     e.C_Sound={PlaySoundWithOptions=function() return true end}
     local entry=s:add("Bad Person","g1")
     local ledger=A.encounterLedger
@@ -155,6 +166,8 @@ do
     local ok,err=pcall(s.set,s,"target",entry.fullName,entry.guid,true)
     check(not ok and err=="lookup down","the scan's own error is the one raised out of the event")
     p.GuildBlacklist.bannerLookup,ledger.classRevision,ledger.revision=realLookup,realClass,realRevision
+    check(#reports==2 and reports[1]=="class flush down" and reports[2]=="seen flush down","each secondary error is reported once, the scan's own error is raised")
+    for i=#reports,1,-1 do reports[i]=nil end
     check(lookup.calls>=1 and classFlush.calls>=1 and seenFlush.calls>=1,"the scan and both flushes ran and threw")
     s:set("target",nil,nil,true)
     s:tick(70)
@@ -204,7 +217,10 @@ do
     check(pcall(e[TIP],panel,1),"a failing hover and undo are not raised into Blizzard's chain")
     p.LfgRead.listing,p.LfgPanel.hide=read,hide
     check(work.calls>=1 and undo.calls==1,"the hover and its undo ran and threw")
-    check(#reports>=1,"fixture: the hover failure reached the handler")
+    check(#reports==2,"the hover failure and the undo failure are each reported once ("..#reports..")")
+    local both=(reports[1]=="undo down" and reports[2]=="hover down") or (reports[1]=="hover down" and reports[2]=="undo down")
+    check(both,"with their own texts")
+    for i=#reports,1,-1 do reports[i]=nil end
     p.Signals.setClock(function() return 3000 end)
     e[TIP](panel,1)
     check(lines()~=nil,"the next hover shows the lines")
@@ -214,11 +230,11 @@ do
     local reset=thrower("reset down")
     p.LfgRead.listing=work.fn
     p.LfgPanel.show=reset.fn
-    local before=#reports
     check(pcall(p.Signals.emit,"bookChanged"),"a failing refresh and reset are not raised out of the signal")
-    local told=false
-    for i=before+1,#reports do if reports[i]=="hover down" then told=true end end
-    check(told,"the refresh failure is reported")
+    check(#reports==2,"the refresh failure and the reset failure are each reported once ("..#reports..")")
+    local both2=(reports[1]=="reset down" and reports[2]=="hover down") or (reports[1]=="hover down" and reports[2]=="reset down")
+    check(both2,"with their own texts")
+    for i=#reports,1,-1 do reports[i]=nil end
     p.LfgRead.listing,p.LfgPanel.show=read,show
     check(reset.calls==1,"the reset ran and threw")
     p.Signals.setClock(function() return 3100 end)
@@ -255,12 +271,13 @@ end
 do
     local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
     s:event("ADDON_LOADED","WhoWho")
-    collect(s)
+    local reports=collect(s)
     local A=p.manual
     local fail=failing(p,"roster")
     local saved=A.save(nil,"friend","Ari North","",nil)
     fail.restore()
     check(fail.calls>=1,"the roster fact reached the engine call and threw")
+    heard(reports,"report down",fail.calls)
     check(saved and A.store.get(saved.id) and e.WhowhoAddressBookDB.regions[3][saved.id],"the Friend is saved and published")
     local ok=counting(p,"roster")
     local second=A.save(nil,"friend","Bea North","",nil)
@@ -273,7 +290,7 @@ do
     local cfg={region=3,time=1000}
     local p,s=H.fresh(root,nil,nil,cfg)
     s:event("ADDON_LOADED","WhoWho")
-    collect(s)
+    local reports=collect(s)
     local L=p.manual.encounterLedger
     local function meet(n,start)
         local id=assert(L.start({id=n,name="Person"..string.char(64+n).." Name",guid="g"..n},3,start))
@@ -285,6 +302,7 @@ do
     local ok=pcall(meet,1,1000)
     fail.restore()
     check(ok and fail.calls==1,"the encounter fact threw and the stop was not raised")
+    heard(reports,"report down",1)
     local rows=0
     L.eachStored(3,function() rows=rows+1 end)
     check(rows==1,"the encounter is stored")
@@ -311,7 +329,7 @@ do
     e.UnitGUID=function(unit) return w.units[unit].guid end
     e.C_Timer={NewTimer=function() return {} end}
     s:event("ADDON_LOADED","WhoWho")
-    collect(s)
+    local reports=collect(s)
     local A=p.manual
     local names={"Ari North","Bea North","Cia North","Dax North"}
     for i,name in ipairs(names) do
@@ -323,6 +341,7 @@ do
     check(pcall(s.event,s,"GROUP_ROSTER_UPDATE"),"a throwing fact is not raised out of the roster event")
     fail.restore()
     check(fail.calls>=1 and p.Achievements.state("friend.fellowship")~="earned","the fact threw; nothing is earned")
+    heard(reports,"report down",fail.calls)
     s:event("GROUP_ROSTER_UPDATE")
     check(p.Achievements.state("friend.fellowship")=="earned","the next roster event earns it")
 end
@@ -347,7 +366,7 @@ do
     e.date=function() return w.day.." 12:30" end
     e.C_CreatureInfo={GetClassInfo=function() return {classFile="MAGE"} end}
     s:event("ADDON_LOADED","WhoWho")
-    collect(s)
+    local reports=collect(s)
     local A=p.manual
     assert(A.save(nil,"friend","Ari North","note",nil))
     assert(A.save(nil,"friend","Bea North","note",nil))
@@ -359,6 +378,7 @@ do
     local message=meet("Ari","Player-1-0000000A")
     fail.restore()
     check(fail.calls==1 and message=="Target observed.","the zone fact threw and the check is observed")
+    heard(reports,"report down",1)
     check(e.WhowhoAchievementDB.regions[3].seen==nil or e.WhowhoAchievementDB.regions[3].seen["Player-1-0000000A"]==nil,"the sighting is not stored")
     -- Called directly: the check's own guard no longer stands between the call and the report.
     w.target={name="Ari North",guid="Player-1-0000000A"}
@@ -366,6 +386,7 @@ do
     check(pcall(A.friendZones.seen,3,"Player-1-0000000A","2026-11-20 12:30","target"),"a throwing fact is not raised out of the zone report")
     direct.restore()
     check(direct.calls==1,"the zone fact ran and threw")
+    heard(reports,"report down",1)
     local count=counting(p,"friendSeen")
     message=meet("Bea","Player-1-0000000B")
     count.restore()
@@ -377,7 +398,7 @@ do
     local p,s,e=H.fresh(root,nil,nil,{region=3,time=1000})
     e.C_Sound={PlaySoundWithOptions=function() return true end}
     s:event("ADDON_LOADED","WhoWho")
-    collect(s)
+    local reports=collect(s)
     p.Toggle()
     local S=p.Shell
     S.nav.settings:Click()
@@ -385,10 +406,33 @@ do
     check(pcall(S.interfaceColorChoices.umber.Click,S.interfaceColorChoices.umber),"a throwing fact is not raised out of the click")
     fail.restore()
     check(fail.calls==1 and p.db.interfaceColor=="umber","the fact threw and the color changed")
+    heard(reports,"report down",1)
     local count=counting(p,"palette")
     S.interfaceColorChoices.beige:Click()
     count.restore()
     check(p.db.interfaceColor=="beige" and count.calls==1,"the next change takes effect and reports")
+end
+
+-- Achievements.fail: the error is reported as it is; a handler that reports a fact from inside neither loops nor loses the queue.
+do
+    local p,s=H.fresh(root,nil,nil,{region=3,time=1000})
+    s:event("ADDON_LOADED","WhoWho")
+    local E=p.Achievements
+    local delivered,boom={},{}
+    local reports={}
+    local nested=false
+    s.errorHandler=function(err)
+        reports[#reports+1]=err
+        if not nested then nested=true; E.report({kind="testSound",region=3}) end
+    end
+    E.listen(function(id) delivered[#delivered+1]=id; if id=="whowho.test-banner" then error(boom,0) end end)
+    E.reportAll({{kind="testBanner",region=3}})
+    check(#reports==1 and rawequal(reports[1],boom),"the listener's error reaches the handler as the original value, once")
+    check(E.lastError:find("^listener: ")~=nil,"lastError keeps its text")
+    local function at(id) for i,v in ipairs(delivered) do if v==id then return i end end end
+    check(at("whowho.test-banner") and at("whowho.test-sound") and at("whowho.test-banner")<at("whowho.test-sound"),"the fact reported from the handler is delivered, after the failing one: "..table.concat(delivered,","))
+    E.report({kind="palette",region=3})
+    check(at("whowho.true-colors"),"the engine is not left emitting: the next fact is delivered")
 end
 
 K.finish("hidden-errors-banners")

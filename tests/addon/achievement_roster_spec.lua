@@ -233,12 +233,16 @@ end
 
 -- No engine, or one that throws: saves still work.
 do
-    local told={}
-    local _,A=login(nil,function(p,s) p.Achievements=nil; s.errorHandler=function(err) told[#told+1]=err end end)
+    local told,std,sess={}
+    local _,A=login(nil,function(p,s) p.Achievements=nil; sess,std=s,s.errorHandler; s.errorHandler=function(err) told[#told+1]=err end end)
     check(save(A,"friend") and #A.records==1,"no engine: the save works")
     check(#told>=1 and tostring(told[1]):find("Achievements",1,true),"no engine: the Fellowship re-read reports it")
-    local _,B=login(nil,function(p) p.Achievements.report=function() error("boom") end end)
+    sess.errorHandler=std
+    local toldB,stdB,sessB={}
+    local _,B=login(nil,function(p,s) p.Achievements.report=function() error("boom") end; sessB,stdB=s,s.errorHandler; s.errorHandler=function(err) toldB[#toldB+1]=err end end)
     check(save(B,"friend") and #B.records==1,"a throwing engine does not break the save")
+    check(#toldB>=1 and tostring(toldB[1]):find("boom",1,true),"the throwing engine is reported")
+    sessB.errorHandler=stdB
 end
 
 print(string.format("RESULT achievement-roster %d passed 0 failed",count))

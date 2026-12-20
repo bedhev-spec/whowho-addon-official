@@ -314,8 +314,13 @@ do
         end
         return function()
             armed=true
+            -- The failed scan's flush throws the same error: it is reported, the scan's error is the one raised.
+            local told,standard={},s.errorHandler
+            s.errorHandler=function(err) told[#told+1]=err end
             local ok=pcall(s.event,s,"PLAYER_TARGET_CHANGED")
+            s.errorHandler=standard
             armed=false
+            assert(#told>=1 and told[1]=="scan throw","the flush after the failed scan reports its failure")
             return not ok
         end
     end
@@ -366,6 +371,9 @@ do
     end
     for _=1,52 do s:tick(.05) end
     armed=true
+    -- Each failed scan's flush throws the same error and is reported.
+    local told,standard={},s.errorHandler
+    s.errorHandler=function(err) told[#told+1]=err end
     -- The first failure at 2.6 s waits until 2.85 s; the retry scan then fails too and waits until 3.35 s; the plate retry falls at 3 s.
     check(not pcall(s.event,s,"PLAYER_TARGET_CHANGED"),"the first scan fails before the plate retry")
     local errors=0
@@ -374,6 +382,8 @@ do
     end
     check(errors==1,"the retry scan fails too, with its wait covering the plate retry")
     armed=false
+    s.errorHandler=standard
+    check(#told>=1 and told[1]=="scan throw","the flush after the failed scans reports its failure")
     s.units.nameplate1.restricted=false
     for _=1,4 do s:tick(.05) end
     check(s.sounds()==0,"the plate retry tick inside that wait does not scan yet")

@@ -3,15 +3,8 @@
 -- the group recorder on leaving the world, the group store's helpers and the Blacklist export.
 local root=arg[1] or "."
 local K=dofile(root.."/tests/addon/hidden_errors_support.lua")()
-local check,collect,thrower=K.check,K.collect,K.thrower
+local check,collect,thrower,heard=K.check,K.collect,K.thrower,K.heard
 local H=dofile(root.."/tests/addon/harness.lua")
--- The error handler heard text n times (any number from 1 when n is nil), and nothing else; the list is emptied.
-local function heard(reports,text,n,msg)
-    local all=#reports>=1 and (n==nil or #reports==n)
-    for _,err in ipairs(reports) do all=all and err==text end
-    check(all,msg or ("the error is reported: "..text.." ("..#reports..")"))
-    for i=#reports,1,-1 do reports[i]=nil end
-end
 
 -- Who answers: one Who world (who_click_support), a Friend or Personal Blacklist entry and its answer.
 do

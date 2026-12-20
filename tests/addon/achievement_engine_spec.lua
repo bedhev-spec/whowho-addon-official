@@ -23,7 +23,23 @@ local function boot(savedTable,region,veteran)
     local E=p.Achievements
     local out=E.init{saved=savedTable,veteran=veteran~=false,region=region==nil and 3 or region,
         regionNow=function() return ctl.region end,now=function() return ctl.time end}
-    return p,E,out,ctl,p.manual.store,{}
+    return p,E,out,ctl,p.manual.store,{},s
+end
+-- Collects what the engine hands to the error handler of session s; stop() restores the standard handler and returns the list.
+local function hear(s)
+    local heard,standard={},s.errorHandler
+    s.errorHandler=function(err) heard[#heard+1]=err end
+    return heard,function() s.errorHandler=standard; return heard end
+end
+-- True when every error in heard contains one of the texts, and there is at least one.
+local function onlyKnown(heard,texts)
+    if #heard==0 then return false end
+    for _,err in ipairs(heard) do
+        local known=false
+        for _,text in ipairs(texts) do known=known or tostring(err):find(text,1,true)~=nil end
+        if not known then return false end
+    end
+    return true
 end
 local function listen(E,got) E.listen(function(id) got[#got+1]=id end) end
 local function fact(kind,extra)
@@ -83,7 +99,7 @@ end
 
 -- Roster rules through report, with the real address book store.
 do
-    local _,E,saved,_,store,got=boot()
+    local _,E,saved,_,store,got,s=boot()
     listen(E,got)
     E.report(fact("roster",{store=store}))
     check(#got==0,"empty book earns nothing")
@@ -119,7 +135,10 @@ do
     -- Facts of another kind and unreadable stores change nothing.
     local n=#got
     E.report(fact("roster")); E.report(fact("roster",{store={}})); E.report(fact("roster",{store=store,region=4}))
+    local heard,stop=hear(s)
     E.report(fact("roster",{store={eachActive=function() error("boom") end}}))
+    stop()
+    check(#heard==1 and tostring(heard[1]):find("boom",1,true),"a throwing store read is reported once")
     check(#got==n,"unreadable roster facts change nothing")
     local p2,E2=boot()
     local R=p2.AchievementRules
@@ -320,8 +339,10 @@ end
 
 -- Errors never reach the caller and never stop later reports.
 do
-    local p,E,saved,ctl,store,got=boot()
+    local p,E,saved,ctl,store,got,s=boot()
     listen(E,got)
+    -- Every failure below is deliberate and reported; the handler is the standard one again after the block.
+    local heard,stop=hear(s)
     local function quiet(f,...) check(pcall(f,...),"report threw") end
     ctl.time=nil; quiet(E.report,fact("load"))
     ctl.time=0/0; quiet(E.report,fact("load"))
@@ -353,7 +374,8 @@ do
     once.key=onceKey
     check(calls==1,"an earned row is not matched again")
     -- A throwing clock or region read.
-    local p2,Ex,saved2,_,_,got2=boot()
+    local p2,Ex,saved2,_,_,got2,s2=boot()
+    local heard2,stop2=hear(s2)
     local fail=true
     Ex.init{saved=saved2,region=3,regionNow=function() if fail then error("region") end return 3 end,now=function() return 5 end}
     listen(Ex,got2)
@@ -364,6 +386,8 @@ do
     listen(Ex,got2)
     quiet(Ex.report,fact("palette")); check(not saved2.regions[3].earned["whowho.true-colors"],"throwing now drops the fact")
     failNow=false; quiet(Ex.report,fact("palette")); check(saved2.regions[3].earned["whowho.true-colors"].at==6,"engine works after a throwing now")
+    stop2()
+    check(#heard2==2 and tostring(heard2[1]):find("region",1,true) and tostring(heard2[2]):find("now",1,true),"the throwing clock and region reads are each reported once")
     -- A throwing matcher skips its row only.
     local R=p.AchievementRules
     local onceKey=R.rules.once.key
@@ -393,6 +417,8 @@ do
     check(list(seen)=="whowho.test-banner,blacklist.forgive","each id still reaches a throwing listener")
     quiet(E.report,fact("palette"))
     check(list(seen)=="whowho.test-banner,blacklist.forgive,whowho.true-colors","the emit loop survives a throwing listener")
+    stop()
+    check(onlyKnown(heard,{"attempt to index","region","now","matcher","measure","listener "}),"every failure of the block was reported, and nothing else ("..#heard..")")
     local replayed=0
     E.listen(function() replayed=replayed+1 end)
     check(replayed>=3,"a new listener works after a throwing one")
@@ -592,10 +618,18 @@ do
     check(s5.veteran==true and not E5.hidden("whowho.thanks"),"a non-boolean flag is replaced")
 end
 
--- Swallowed failures leave lastError with their site; the other facts still apply.
+-- Swallowed failures leave lastError with their site and report the error itself; the other facts still apply.
 do
-    local p,E,_,ctl,store,got=boot()
+    local p,E,_,ctl,store,got,s=boot()
     listen(E,got)
+    -- The errors heard since the last call all contain text (n of them when n is given); the list is emptied.
+    local heard,stop=hear(s)
+    local function told(text,n,msg)
+        local all=#heard>=1 and (n==nil or #heard==n)
+        for _,err in ipairs(heard) do all=all and tostring(err):find(text,1,true)~=nil end
+        check(all,msg or ("the failure is reported: "..text.." ("..#heard..")"))
+        for i=#heard,1,-1 do heard[i]=nil end
+    end
     check(E.lastError==nil,"no error, no lastError")
     E.report(fact("testBanner"))
     check(E.lastError==nil and #got==1,"a clean report leaves lastError nil")
@@ -603,32 +637,39 @@ do
     rules.rules.metAgain.key=function() error("key boom") end
     E.reportAll({fact("encounter",{again=true}),fact("testSound")})
     check(E.lastError and E.lastError:find("^key: ") and E.lastError:find("key boom"),"key site, got "..tostring(E.lastError))
+    told("key boom")
     check(#got==2 and got[2]=="whowho.test-sound","a throwing rule skips only its row")
     rules.rules.friendCount.measure=function() error("measure boom") end
     E.reportAll({fact("roster",{store=store}),fact("palette")})
     check(E.lastError:find("^measure: ") and E.lastError:find("measure boom"),"measure site, got "..tostring(E.lastError))
+    told("measure boom")
     check(#got==3 and got[3]=="whowho.true-colors","a throwing measure skips only its row")
     local summarize=rules.summarize
     rules.summarize=function() error("apply boom") end
     E.reportAll({fact("roster",{store=store}),fact("blacklistRemoved")})
     check(E.lastError:find("^apply: ") and E.lastError:find("apply boom"),"apply site, got "..tostring(E.lastError))
+    told("apply boom")
     check(#got==4 and got[4]=="blacklist.forgive","a throwing apply skips only its fact")
     rules.summarize=summarize
     E.listen(function(id) got[#got+1]=id; error("listener boom") end)
     local before=#got
     E.reportAll({fact("load")})
     check(E.lastError:find("^listener: ") and E.lastError:find("listener boom"),"listener site, got "..tostring(E.lastError))
+    told("listener boom")
     check(#got>=before+2,"a throwing listener does not stop the queue")
     local validTime=p.AchievementStore.validTime
     p.AchievementStore.validTime=function() error("report boom") end
     E.reportAll({fact("load")})
     check(E.lastError:find("^report: ") and E.lastError:find("report boom"),"report site, got "..tostring(E.lastError))
+    told("report boom",1)
     p.AchievementStore.validTime=validTime
     ctl.time=ctl.time+1
     E.report(fact("friendGroup"))
     check(got[#got]=="friend.fellowship","engine keeps working after a report failure")
     E.fail("x",string.rep("a",500))
     check(#E.lastError==#"x: "+200,"lastError is capped to the site plus 200 characters")
+    check(#heard==1 and heard[1]==string.rep("a",500),"the error handler gets the error itself, not the shortened text")
+    stop()
 end
 
 print(string.format("RESULT achievement-engine %d passed 0 failed",count))

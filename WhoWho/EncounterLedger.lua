@@ -486,10 +486,10 @@ local function previousEnd(rows,row)
     return nil,found
 end
 
--- Reports to the engine when present; it never throws into the ledger.
+-- Reports to the engine when present; a failure is reported and never throws into the ledger.
 local function report(fact)
     local engine=P.Achievements
-    if engine then pcall(engine.report,fact) end
+    if engine then P.Signals.try(engine.report,fact) end
 end
 
 function E.stop(id,elapsed)

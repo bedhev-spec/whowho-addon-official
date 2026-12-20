@@ -27,7 +27,7 @@ local function boot(seed,time,book)
     local cfg={region=3,time=time or 1000,db=book}
     local p,s,e=H.fresh(root,nil,nil,cfg)
     e.WhowhoEncounterDB=seed
-    local w={p=p,e=e,facts={},lists={}}
+    local w={p=p,e=e,s=s,facts={},lists={}}
     local A=p.Achievements
     local reportAll,report=A.reportAll,A.report
     A.reportAll=function(list) w.lists[#w.lists+1]=list; return reportAll(list) end
@@ -213,15 +213,19 @@ do
     for _,mode in ipairs({"missing","throws","notFunction"}) do
         local w=boot()
         local A=w.p.Achievements
+        local told,standard={},w.s.errorHandler
+        w.s.errorHandler=function(err) told[#told+1]=err end
         if mode=="missing" then w.p.Achievements=nil
         elseif mode=="throws" then A.report=function() error("report boom") end
         else A.report=5 end
         local ok=pcall(meet,w,who(1),100,10,"target","ZoneA")
         check(ok,"E.stop does not throw when the engine is "..mode)
         check(stored(w)==1,"the row is stored when the engine is "..mode)
+        check((#told>=1)==(mode~="missing"),"the engine failure is reported unless the engine is missing: "..mode)
         local ok2=pcall(meet,w,who(1),300,10,"target","ZoneB")
         check(ok2 and stored(w)==1,"a merged stop still merges when the engine is "..mode)
         check(w.ledger.snapshot(3,400).Now[1]~=nil,"the stored row is listed when the engine is "..mode)
+        w.s.errorHandler=standard
     end
 end
 

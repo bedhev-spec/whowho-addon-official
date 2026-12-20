@@ -13,5 +13,5 @@ function zones.seen(region, guid, observed, unit)
     local zone = A.text(read(GetRealZoneText))
     local day = observed:match("^(%d%d%d%d%-%d%d%-%d%d) ")
     if not zone or zone == "" or not day then return end
-    pcall(engine.report, {kind="friendSeen", region=region, guid=guid, zone=zone, day=day})
+    WhowhoPreview.Signals.try(engine.report, {kind="friendSeen", region=region, guid=guid, zone=zone, day=day})
 end

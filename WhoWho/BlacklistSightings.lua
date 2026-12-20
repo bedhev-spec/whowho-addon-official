@@ -810,9 +810,9 @@ function B.installSightings()
         if not ok then
             failures=failures+1
             scanning,failedUntil=false,clock+math.min(limits.pollInterval*2^(failures-1),limits.failWaitMax)
-            pcall(flushClassChanges)
+            P.Signals.try(flushClassChanges)
             if not retry.failRetried then retry.failRetried,pending=true,true; refreshUpdates() end
-            pcall(flushLastSeen)
+            P.Signals.try(flushLastSeen)
             error(err,0)
         end
         retry.failRetried,failures=false,0

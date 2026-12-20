@@ -411,6 +411,8 @@ for _,case in ipairs({"hidden","hidden-parent","replaced","fade","muted","zero",
     local p,s,e,A=fresh()
     local calls, lookups=0,0
     local B=p.BlacklistBanner
+    local told,standard={},s.errorHandler
+    if case=="owner-error" then s.errorHandler=function(err) told[#told+1]=err end end
     local api=setmetatable({}, {__index=function()
         lookups=lookups+1
         local banner=e.WhowhoBlacklistTestBanner
@@ -444,6 +446,9 @@ for _,case in ipairs({"hidden","hidden-parent","replaced","fade","muted","zero",
     check(calls==(case=="error" and 1 or 0)
         and (case~="protected-table" or protectedChecks==1 and lookups==0),
         "test banner sound fails closed or attempts playback once: "..case)
+    check(case~="owner-error" or #told==1 and tostring(told[1]):find("simulated appearance check failure",1,true),
+        "a failing ownership check is reported once: "..case)
+    s.errorHandler=standard
     if case=="error" or case=="owner-error" then
         B.hideTest(); B.toggleTest()
         check(calls==(case=="error" and 2 or 1),"a failed sound attempt leaves the next appearance able to play: "..case)
@@ -729,6 +734,8 @@ do
     local p,s,e=fresh()
     local B=p.BlacklistBanner
     local calls=0
+    local told={}
+    s.errorHandler=function(err) told[#told+1]=err end
     B.onStage(function() error("stage hook") end)
     B.onStage(function() calls=calls+1 end)
     local owns=B.showLive("Hook Person","Griefing")
@@ -737,6 +744,7 @@ do
     B.hideLive()
     B.toggleTest()
     check(B.testShown() and calls==2,"a throwing stage hook leaves the Test banner shown and the next hook called")
+    check(#told==2 and tostring(told[1]):find("stage hook",1,true) and tostring(told[2]):find("stage hook",1,true),"each failing hook run is reported")
 end
 
 do
@@ -770,6 +778,8 @@ do
     for _,site in ipairs(sites) do
         local p,s,e,A=fresh()
         local sounds=0
+        local told,standard={},s.errorHandler
+        s.errorHandler=function(err) told[#told+1]=err end
         e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
         local alpha,beta=s:add("Alpha One","a1"),s:add("Beta Two","b2")
         local owner,key=site[2](p,A)
@@ -789,6 +799,9 @@ do
         end
         check(not ok and err=="frame throw" and T.upvalue(update,"inUpdate")==false,
             site[1].." reaches the frame caller with its own message and releases inUpdate")
+        check(site[1]~="a failing scan" or #told>=1 and told[1]=="frame throw","the flush after a failed scan reports its failure")
+        check(site[1]=="a failing scan" or #told==0,"a failing fade is raised to the frame caller, not reported")
+        s.errorHandler=standard
         armed=false
         local before=throws
         check(pcall(s.tick,s,1/60) and throws==before,site[1].." leaves the next frame running normally")

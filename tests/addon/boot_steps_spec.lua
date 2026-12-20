@@ -167,6 +167,8 @@ local function absent(missing,label)
     local n=0
     for _ in pairs(missing) do n=n+1 end
     check(rig.ok,label..": a missing module does not fail the boot event")
+    -- Without the banner module the achievement listen hookup fails too; the engine reports that failure as well.
+    if missing["AchievementBanner.install"] then n=n+1 end
     check(#rig.reports==n,label..": reported once per missing module (got "..#rig.reports..")")
     for _,other in ipairs(steps) do
         check(rig.ran[other[1]]==(not missing[other[1]] and 1 or nil),label..": "..other[1].." ran as expected")

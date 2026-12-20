@@ -41,7 +41,7 @@ local function channel(kit,volumeKey,enabledKey,gain)
     end
 
     local function bannerReady(ownsBanner)
-        local ok,owns=pcall(ownsBanner)
+        local ok,owns=P.Signals.try(ownsBanner)
         return ok and owns==true and S.enabled()
     end
 

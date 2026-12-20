@@ -180,6 +180,9 @@ do
     w.s:set("target",w.alpha.fullName,w.alpha.guid,true)
     w.s:set("mouseover",w.beta.fullName,w.beta.guid,true)
     w.armed.scan=true
+    -- The failed scan's own flush throws the same error: it is reported, the scan's error is the one raised.
+    local told,standard={},w.s.errorHandler
+    w.s.errorHandler=function(err) told[#told+1]=err end
     w.try(w.s.set,w.s,"mouseover",w.gamma.fullName,w.gamma.guid,true)
     w.try(w.s.set,w.s,"mouseover",w.beta.fullName,w.beta.guid,true)
     check(w.errors==2,"fixture: two scan throws in a row start the wait")
@@ -190,6 +193,8 @@ do
     check(w.try(w.s.set,w.s,"mouseover",w.gamma.fullName,w.gamma.guid,true),"an event during the wait raises nothing")
     check(upvalue(sightingsTestChanged,"resumeTest")==true,"a gated event keeps the resume for the scan that follows")
     w.armed.scan=false
+    w.s.errorHandler=standard
+    check(#told>=1 and told[1]=="scan throw","the flush after each failed scan reports its own failure")
     w.run(2*CAP)
     check(upvalue(sightingsTestChanged,"resumeTest")==false,"the scan after the wait spends it")
 end

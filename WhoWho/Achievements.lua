@@ -11,9 +11,11 @@ local store, region, regionNow, clock
 local index, ids, progress, queue = {}, {}, {}, {}
 local listener, emitting
 
--- Last swallowed error and where it happened; read with /dump WhowhoPreview.Achievements.lastError.
+-- Last swallowed error and where it happened (/dump WhowhoPreview.Achievements.lastError); the error itself also goes to the error handler.
+-- It never raises, so a failure inside flush or a guard cannot leave emitting set.
 function E.fail(where, err)
     E.lastError = where .. ": " .. string.sub(tostring(err), 1, 200)
+    P.Signals.try(error, err, 0)
 end
 
 -- pcall that records a failure instead of dropping it.
