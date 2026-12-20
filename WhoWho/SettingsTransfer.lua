@@ -130,7 +130,7 @@ function X.Build(page,S,arrange)
     ui.importField:HookScript("OnEditFocusLost",syncHint)
     -- Typing makes the old answer stale, so the next click shows a new one; an addon SetText keeps it.
     ui.importField:HookScript("OnTextChanged",function(_,userInput)
-        if userInput and not ui.reasonShown then setNote(ui.result,nil); setNote(ui.friends,nil); arrange() end
+        if userInput and not ui.reasonShown and (ui.result:IsShown() or ui.friends:IsShown()) then setNote(ui.result,nil); setNote(ui.friends,nil); arrange() end
     end)
     ui.importNotes=checkbox(content,"Import notes",false)
     P.Tooltip(ui.importNotes,L("Be careful: you don't know what people wrote. WhoWho does not check these notes, is not responsible for them and does not endorse them."))
@@ -174,6 +174,10 @@ function X.Build(page,S,arrange)
 
     ui.exportNotes:HookScript("OnClick",function()
         setExport(""); setNote(ui.exportInfo,nil); arrange()
+    end)
+    -- A hand-emptied field goes off with its line; only user edits count, the addon's own SetText never reaches this.
+    ui.exportField:HookScript("OnTextChanged",function(box,userInput)
+        if userInput and box:GetText()=="" then syncExport(); setNote(ui.exportInfo,nil); arrange() end
     end)
     function ui.export()
         if unavailableReason() or busy() then return end
@@ -230,7 +234,8 @@ function X.Build(page,S,arrange)
 
     -- An old export must not be copied later: the field and its line go when the page is shown again or the window closes.
     local function clearExport() setExport(""); setNote(ui.exportInfo,nil) end
-    page:HookScript("OnShow",function() clearExport(); ui.refresh() end)
+    -- A missed OnHide must not leave the page frozen: no dialog is open when the page shows.
+    page:HookScript("OnShow",function() if ui.dialog then ui.dialog.target=nil end; clearExport(); ui.refresh() end)
     page:GetParent():GetParent():HookScript("OnHide",clearExport)
     ui.refresh()
     return ui

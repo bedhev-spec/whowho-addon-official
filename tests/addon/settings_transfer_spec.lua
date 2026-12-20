@@ -106,6 +106,36 @@ do
     ui.exportButton:Click()
     check(ui.exportInfo:GetText()=="Address book unavailable.","an unreadable book says so")
     p.BlacklistTransfer.encode=encode
+    -- A success then a failure without touching the box: the field goes off with the line.
+    ui.exportButton:Click()
+    check(ui.exportField:IsEnabled(),"generated again")
+    local doomedAll={}
+    for _,r in ipairs(A.records) do if r.membership=="blacklist" then doomedAll[#doomedAll+1]=r end end
+    for _,r in ipairs(doomedAll) do assert(A.delete(r)) end
+    ui.exportButton:Click()
+    check(ui.exportInfo:GetText()=="No players to export." and ui.exportField:GetText()=="" and not ui.exportField:IsEnabled(),"success then no player: line shown, field off")
+    -- A failed encode after a success.
+    put(A,{fullName="Aldor Test"}); A.refresh()
+    ui.exportButton:Click()
+    p.BlacklistTransfer.encode=function() return nil,"invalid_data" end
+    ui.exportButton:Click()
+    p.BlacklistTransfer.encode=encode
+    check(ui.exportField:GetText()=="" and not ui.exportField:IsEnabled(),"success then a failed export: field off")
+    -- Window close and tab change with a text held.
+    ui.exportButton:Click()
+    S.window:Hide(); S.window:Show()
+    check(ui.exportField:GetText()=="" and not ui.exportField:IsEnabled(),"closing the window turns the field off")
+    ui.exportButton:Click()
+    S.settingsTabs.general:Click(); S.settingsTabs.transfer:Click()
+    check(ui.exportField:GetText()=="" and not ui.exportField:IsEnabled(),"leaving the tab turns the field off")
+    -- A hand-emptied field: off, line gone; a later late event on a filled field changes nothing.
+    ui.exportButton:Click()
+    ui.exportField:SetText(""); ui.exportField.scripts.OnTextChanged(ui.exportField,true)
+    check(not ui.exportField:IsEnabled() and not ui.exportInfo:IsShown(),"emptying the field by hand turns it off and drops the line")
+    ui.exportButton:Click()
+    ui.exportField.scripts.OnTextChanged(ui.exportField,true)
+    check(ui.exportField:IsEnabled() and ui.exportField:HasFocus() and ui.exportInfo:IsShown(),"a user event on a filled field keeps focus and the line")
+    ui.exportField.scripts.OnTextChanged(ui.exportField,false)
     -- An empty list.
     local doomed={}
     for _,r in ipairs(A.records) do if r.membership=="blacklist" then doomed[#doomed+1]=r end end
@@ -215,6 +245,18 @@ do
     S.settingsTabs.general:Click(); S.settingsTabs.transfer:Click()
     ui.importField:Insert("x")
     check(ui.result:IsShown() and ui.result:GetText()=="Export and import are unavailable.","the unavailable reason survives typing")
+end
+
+-- A missed OnHide cannot freeze the page: showing it again frees it.
+do
+    local p,s,e,S,A,ui=boot({1284,800})
+    ui.importField:SetText(text(p,{{"New Player"}})); ui.importButton:Click()
+    ui.dialog:Hide()
+    ui.dialog.target={}
+    ui.refresh()
+    check(not ui.importButton:IsEnabled(),"a stale target freezes the page")
+    S.settingsTabs.general:Click(); S.settingsTabs.transfer:Click()
+    check(ui.importButton:IsEnabled() and ui.importField:IsEnabled() and ui.dialog.target==nil,"showing the page frees it")
 end
 
 -- OnHide must not depend on IsShown: a client that still says shown inside OnHide leaves the page live.
