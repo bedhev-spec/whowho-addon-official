@@ -1,6 +1,8 @@
 local P = WhowhoPreview
 local L = {}
 P.Launcher = L
+-- Own copy: another theme may rewrite the palette, the minimap tooltip looks the same in both.
+local muted = {unpack(P.colors.muted)}
 local function position()
     local angle = math.rad(P.db.minimapAngle or 225)
     L.button:ClearAllPoints()
@@ -16,7 +18,7 @@ function L.Create()
         icon:SetVertexColor(tint,tint,tint,1)
     end)
     b:SetScript("OnClick",function() P.Init(); P.Shell.Open() end)
-    b:SetScript("OnEnter",function(self) P.ShowTooltip(self,"WhoWho","ANCHOR_LEFT"); local m=P.colors.muted; GameTooltip:AddLine(P.L("Click to open or show"),m[1],m[2],m[3]); GameTooltip:AddLine(P.L("Drag to move"),m[1],m[2],m[3]); GameTooltip:Show() end)
+    b:SetScript("OnEnter",function(self) P.ShowTooltip(self,"WhoWho","ANCHOR_LEFT"); local m=muted; GameTooltip:AddLine(P.L("Click to open or show"),m[1],m[2],m[3]); GameTooltip:AddLine(P.L("Drag to move"),m[1],m[2],m[3]); GameTooltip:Show() end)
     b:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     b:SetScript("OnDragStart",function(self)
         P.ResetButtonFeedback(self)

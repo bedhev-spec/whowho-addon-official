@@ -1082,7 +1082,7 @@ do
     check(r.title()=="True Colors" and f.caption:IsShown() and f.rule:IsShown() and f.medallion:IsShown() and not f.hint:IsShown(),"single pieces back")
     check(not f.medals[1]:IsShown() and not f.discs[1]:IsShown() and not f.medals[2]:IsShown(),"summary pieces hidden")
     check(f.title.width==280 and f.title.points[1][2]==f.caption and f.title.points[1][3]=="BOTTOMLEFT" and f.title.points[1][5]==-2,"title back under the caption, 280 wide")
-    check(f.caption.points[1][4]==96 and f.caption.points[1][5]==-14 and f.height==94,"caption back at its slot")
+    check(f.caption.points[1][4]==96 and f.caption.points[1][5]==-14 and f.height==112,"caption back at its slot, the height its own again (two rule lines)")
 end
 
 -- Summary text is laid out after Show (clear, then set), like the single banner.

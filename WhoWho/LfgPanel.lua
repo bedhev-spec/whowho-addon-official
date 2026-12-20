@@ -36,10 +36,16 @@ local function setText(label, text)
     label:SetText(text)
 end
 
+-- Inside Blizzard's tooltip: today's font and colour in every theme, so no skin while the label is made.
+local ink = {unpack(C.text)}
 local function build(tooltip)
     local frame = CreateFrame("Frame", nil, tooltip)
     frame:SetAllPoints(tooltip)
-    local label = P.Label(frame, "", "small", C.text)
+    local skin = P.skin
+    P.skin = nil
+    local made, label = pcall(P.Label, frame, "", "small", ink)
+    P.skin = skin
+    if not made then error(label, 0) end
     label:SetPoint("BOTTOMLEFT", tooltip, "BOTTOMLEFT", SIDE, BOTTOM)
     label:SetJustifyH("LEFT")
     return {frame = frame, label = label}

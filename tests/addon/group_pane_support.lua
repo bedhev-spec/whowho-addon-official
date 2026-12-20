@@ -34,8 +34,8 @@ function W.seed(c)
     c.s:add("Tovin Marlowe",guid(4),nil,"friend")
 end
 
-function W.world(book)
-    local c=S.world({},{},nil,book)
+function W.world(book,preferences,prepare)
+    local c=S.world({},{},nil,book,preferences,prepare)
     local store=assert(c.p.GroupStore.active,"the group store is open")
     c.store=store
     -- spec: kind, place, ago (seconds before now), played ({id,name}), members (see W.member).

@@ -22,8 +22,10 @@ local pagerHeight,footerGap=P.PagerHeight,8
 function P.CreateViewSwitch(parent,pick,items,pad)
     local switch=CreateFrame("Frame",nil,parent)
     -- The flat skin's rounded 1 px ring; buttons sit 2 px inside so they never cover it.
-    P.SetPaletteTint(P.Material(switch,"FlatFill",{5,5,5,5}),C.noteInset)
-    P.SetPaletteTint(P.Material(switch,"FlatEdge",{5,5,5,5},"BORDER"),C.controlBorder)
+    local base=P.Material(switch,"FlatFill",{5,5,5,5})
+    P.SetPaletteTint(base,C.noteInset)
+    local ring=P.Material(switch,"FlatEdge",{5,5,5,5},"BORDER")
+    P.SetPaletteTint(ring,C.controlBorder)
     local buttons,x={},2
     items=items or {{"blacklist","Blacklist"},{"group","PvE group"},{"pvp","PvP group"}}
     for _,item in ipairs(items) do
@@ -44,6 +46,8 @@ function P.CreateViewSwitch(parent,pick,items,pad)
         buttons[view]=button
     end
     switch:SetSize(x+1,LM.switchHeight)
+    switch.buttons=buttons
+    P.Dress("viewSwitch",switch,base,ring)
     function switch:Paint(view)
         for key,button in pairs(buttons) do
             local on=key==view
@@ -51,6 +55,7 @@ function P.CreateViewSwitch(parent,pick,items,pad)
             P.SetPaletteText(button.label,on and C.ink or C.body)
             P.UpdateButton(button)
         end
+        P.Dress("viewSwitchPaint",self,view)
     end
     switch:Paint(items[1][1])
     return switch
@@ -132,6 +137,7 @@ function P.CreateGroupPane(parent,blocked,mode)
     local empty=label(pane,"","body",C.muted)
     empty:SetWordWrap(true)
     local tabRule=P.Rule(pane,inset,tabTop+tabHeight,inset)
+    P.Dress("tabRule",tabRule,6)
     local tabs,slots,folded={},{},{}
     local current,query,selectedKey,hasGroups=1,"",nil,false
     local lastRegion,lastNow,lastEnded
@@ -288,7 +294,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         slot:SetSize(width,slotHeight)
         local nameWidth=math.max(0,width-indent-edgePad-chipWidth-actionGap)
         slot.name:SetSize(nameWidth,22)
-        slot.late:ClearAllPoints(); slot.late:SetPoint("TOPLEFT",indent,-29); slot.late:SetSize(nameWidth,14)
+        slot.late:ClearAllPoints(); slot.late:SetPoint("TOPLEFT",indent,-LM.joinedLateTop); slot.late:SetSize(nameWidth,14)
         slot.chip:ClearAllPoints(); slot.chip:SetPoint("RIGHT",-edgePad,0)
         slot.nameWidth=nameWidth
         slot.chip:SetWidth(chipWidth)
@@ -315,7 +321,7 @@ function P.CreateGroupPane(parent,blocked,mode)
         local joined=not pvp and text(member.joinedIn) or nil
         slot.late:SetText(joined and L("joined in %s",joined) or "")
         slot.late:SetShown(joined~=nil)
-        slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -7 or -14)
+        slot.name:ClearAllPoints(); slot.name:SetPoint("TOPLEFT",indent,joined and -LM.joinedNameTop or -14)
         slot.chip:SetShown(saved~=nil or guildListed)
         slot.chip.caption:SetText(saved and L(saved=="friend" and "Friend" or "Blacklist") or guildListed and L("Guild Blacklist") or "")
         -- A Guild chip leaves the buttons beside it: as wide as its text, or as the short "Guild" when the full caption would

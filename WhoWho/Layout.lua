@@ -153,8 +153,8 @@ function S.ArrangeRoster(countWidth)
     for _,row in ipairs(S.rows) do
         row:SetSize(rowWidth,rowPitch)
         row.name:SetWidth(nameWidth); row.note:SetWidth(nameWidth); row.subWidth=nameWidth
-        at(row.name,nameX,9)
-        at(row.note,nameX,32)
+        at(row.name,nameX,D.rowNameTop)
+        at(row.note,nameX,D.rowNoteTop)
         local columns=not blacklist and not compact
         row.role:SetShown(columns); row.status:SetShown(not blacklist)
         -- Role text leaves 20 px on its left for the role icon.
@@ -213,7 +213,7 @@ function S.Layout()
     S.window:SetSize(width,D.windowHeight); at(S.navFrame,inset,D.headerHeight); S.navFrame:SetSize(navWidth,D.paneHeight)
     S.ResetFooter()
     S.footer:SetWidth(width-48); S.footer:SetWordWrap(false)
-    at(S.footer,24,689)
+    at(S.footer,24,D.footerTop())
     if S.refreshStatus then S.refreshStatus:SetWidth(width-48) end
     local narrow=navWidth==D.compactNavWidth
     local defaultHeight=narrow and 48 or 40
@@ -242,7 +242,7 @@ function S.Layout()
             if o.index<button.index then extraSpace=extraSpace+heights[other]-defaultHeight end
         end
         button:SetSize(narrow and 72 or 160,heights[key])
-        at(button,narrow and 4 or 12,32+(button.index-1)*(narrow and 52 or 50)+extraSpace)
+        at(button,narrow and 4 or 12,D.navTop+(button.index-1)*(narrow and 52 or 50)+extraSpace)
         if not button.compactCaption then
             button.label:SetWidth(narrow and navWidth or 105)
             button.label:SetWordWrap(true)

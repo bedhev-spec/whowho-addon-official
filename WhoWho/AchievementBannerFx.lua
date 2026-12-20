@@ -74,6 +74,7 @@ local function pieces(f)
     f.rimLight:SetBlendMode("ADD")
     f.rimLight:SetVertexColor(C.reward[1],C.reward[2],C.reward[3],1)
     f.rimLight:SetAlpha(restRim)
+    P.Dress("rimLight",f.rimLight)
     f.glints={}
     for i,spot in ipairs(glints) do
         local glint=CreateFrame("Frame",nil,f)

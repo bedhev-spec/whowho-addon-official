@@ -55,7 +55,8 @@ end
 
 -- The Blacklist banner frame (teal field, bronze rim); the reward shows in the medallion, its gold glow, the caption and a rim flash.
 local function build()
-    local f=CreateFrame("Frame","WhowhoAchievementBanner",UIParent)
+    -- BackdropTemplate only under the WoW Forever theme: its edge is drawn by the frame itself.
+    local f=CreateFrame("Frame","WhowhoAchievementBanner",UIParent,P.skin and "BackdropTemplate" or nil)
     f:Hide()
     f:SetSize(width,baseHeight+2*lineHeight)
     f:SetFrameStrata(strata)
@@ -107,6 +108,7 @@ local function build()
     -- Not registered with the Blacklist banner opacity setting: always 90 %, plain lettering.
     f.interior:SetAlpha(.9)
     for _,label in ipairs(f.labels) do label:SetShadowOffset(1,-1); label:SetShadowColor(0,0,0,0) end
+    P.Dress("toast",f)
     P.AchievementBannerFx.build(f)
     return f
 end
@@ -140,6 +142,7 @@ local function arrange(summary)
         frame.caption:SetPoint("TOPLEFT",frame,"TOPLEFT",textLeft,-14)
         frame.title:SetPoint("TOPLEFT",frame.caption,"BOTTOMLEFT",0,-2)
     end
+    P.Dress("toastArrange",frame,summary)
 end
 
 -- rows: the achievements of one banner; 2 or more make the summary.

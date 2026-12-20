@@ -14,6 +14,9 @@ Locale.lua
 LocaleFr.lua
 LayoutMetrics.lua
 ListWidgets.lua
+ForeverSkin.lua
+ForeverSkinControls.lua
+ForeverSkinBanners.lua
 RosterModel.lua
 RosterRows.lua
 RosterFilters.lua

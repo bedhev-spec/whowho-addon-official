@@ -15,6 +15,7 @@ local pageStep,pageDelay,pageRepeat=.95,.5,.1
 
 -- Brighter while the pointer is over the thumb or it is being dragged.
 local function paintThumb(bar)
+    if P.Dress("scrollThumb",bar) then return end
     local thumb=bar.thumb
     P.SetPaletteTint(thumb.fill,(thumb.hovered or bar.dragging) and C.text or C.muted)
 end
@@ -117,6 +118,7 @@ local function scrollBar(parent,view)
     thumb.fill=thumb:CreateTexture(nil,"ARTWORK"); thumb.fill:SetAllPoints()
     thumb.fill:SetTexture("Interface\\Buttons\\WHITE8X8")
     bar.thumb=thumb
+    P.Dress("scrollBar",bar)
     paintThumb(bar)
     bar:SetScript("OnMouseDown",pressTrack)
     bar:SetScript("OnMouseUp",function(self,button) if button=="LeftButton" then endPress(self) end end)
@@ -245,6 +247,7 @@ local function slider(parent,enabled)
     P.SetPaletteFill(control.fill,C.copper)
     control.fill:SetShown(enabled)
     if not enabled then control:Disable() end
+    P.Dress("slider",control,track,enabled)
     return control
 end
 
@@ -255,6 +258,7 @@ local function toggleRow(arrange,parent,caption,description,unavailable,get,set,
     surface:SetPoint("TOPLEFT",edge,"TOPLEFT",1,-1)
     surface:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
     P.SetPaletteFill(surface,C.raised)
+    P.Dress("settingRow",control,edge,surface)
     control:SetScript("OnEnter",function(self)
         if self:IsEnabled() then P.SetPaletteFill(surface,C.hover); self.hovered=true; P.PaintChoice(self) end
     end)
@@ -298,6 +302,7 @@ local function choiceRow(parent,caption,description,choices,get,set)
     surface:SetPoint("TOPLEFT",edge,"TOPLEFT",1,-1)
     surface:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
     P.SetPaletteFill(surface,C.raised)
+    P.Dress("settingRow",control,edge,surface)
     local row={control=control,heading=label(caption,"body",C.text,control),help=label(description,"small",C.muted,control)}
     local switch
     switch=P.CreateViewSwitch(control,function(key)
@@ -336,8 +341,9 @@ local function arrangeToggle(x,content,row,y,layout)
     local textHeight=hasHelp and helpOffset+math.ceil(row.help:GetStringHeight()) or headingHeight
     local minHeight=hasHelp and layout.minHeight or layout.singleLineHeight or layout.minHeight
     local stack=stacked and row.control.box:GetHeight()+8 or 0
-    local height=math.max(minHeight,textHeight+stack+2*layout.padding)
-    local headingY=(layout.center or not hasHelp) and math.floor((height-textHeight-stack)/2) or layout.padding
+    local pad=P.LayoutMetrics.cellPad
+    local height=math.max(minHeight+2*pad,textHeight+stack+2*(layout.padding+pad))
+    local headingY=(layout.center or not hasHelp) and math.floor((height-textHeight-stack)/2) or layout.padding+pad
     position(row.control,x,y); row.control:SetSize(content,height)
     -- Floor removes the half-unit offset of odd-height rows; the box border is in its .tga, so it cannot vanish.
     row.control.box:ClearAllPoints()
@@ -389,7 +395,7 @@ end
 local rowPad=6
 local function sidePane(parent)
     local side=CreateFrame("Frame",nil,parent)
-    P.Paint(side,C.raised); P.PaneEdge(side,"LEFT")
+    P.Dress("detailPane",side,P.Paint(side,C.raised)); P.PaneEdge(side,"LEFT")
     side.sections={}
     function side:Section(key,title,meta,captions)
         local s=CreateFrame("Frame",nil,self)
@@ -407,11 +413,17 @@ local function sidePane(parent)
     end
     -- Sets s.bottom, the y under the last row, for content that follows.
     function side:Arrange(width,height)
+        local D=P.LayoutMetrics
         local inner=width-50
         for _,s in pairs(self.sections) do
             s:ClearAllPoints(); s:SetPoint("TOPLEFT"); s:SetSize(width,height)
-            s.title:SetWidth(inner); position(s.title,25,23)
-            local y=23+math.ceil(s.title:GetStringHeight())+8
+            -- With a band the title's first line centres in it.
+            s.title:SetWidth(inner); local line=P.FirstLine(s.title)
+            local titleY=D.headAt(true,line,23)
+            position(s.title,25,titleY)
+            local titleHeight=math.ceil(s.title:GetStringHeight())
+            P.Dress("detailHead",s,titleY,line,titleHeight,true)
+            local y=titleY+titleHeight+8+D.headGap
             if s.meta then
                 s.meta:SetWidth(inner); position(s.meta,25,y)
                 y=y+math.ceil(s.meta:GetStringHeight())+10

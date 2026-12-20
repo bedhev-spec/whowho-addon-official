@@ -92,12 +92,13 @@ local function paintRow(row)
     row.status:SetText(text); P.SetPaletteText(row.status,color)
     row.fraction=progress and math.max(0,math.min(1,a/b)) or nil
     row.track:SetShown(progress); row.fill:SetShown(progress)
+    P.Dress("achievementPaint",row,earned,progress)
     return earned
 end
 
 -- Title and rule line, centred as one block beside the medallion.
 local function layoutText(row,textWidth)
-    row.textWidth=textWidth
+    row.textWidth,row.textLeft=textWidth,textLeft
     row.line:SetWidth(textWidth)
     row.line:SetHeight(0) -- a pinned height would clip the measure when the row relays out
     local lineHeight=math.min(row.maxLine,math.ceil(row.line:GetStringHeight()))
@@ -122,11 +123,13 @@ local function layoutRow(row,width)
     row.track:ClearAllPoints(); row.track:SetPoint("TOPRIGHT",-12,-27); row.track:SetWidth(statusWidth)
     row.fill:ClearAllPoints(); row.fill:SetPoint("TOPLEFT",row.track,"TOPLEFT",0,0)
     row.fill:SetWidth(math.max(1,math.floor(statusWidth*(row.fraction or 0))))
+    P.Dress("achievementRow",row,width)
 end
 
 local function layoutNote(row,width)
     row:SetSize(width,rowHeight)
     layoutText(row,math.max(1,width-textLeft-12))
+    P.Dress("achievementRow",row,width)
 end
 
 -- Chevron and caption of a foldable band; the count stays visible while folded.
@@ -139,9 +142,9 @@ local function createBand(parent,name,toggle)
         local hit=CreateFrame("Button",nil,band)
         hit:SetAllPoints(); hit:SetScript("OnClick",toggle)
         local lit=false
-        hit:SetScript("OnEnter",function() lit=true; P.SetPaletteFill(band.fill,C.hover) end)
+        hit:SetScript("OnEnter",function() lit=true; P.SetPaletteFill(band.fill,C.hover); P.Dress("bandHover",band,true) end)
         -- OnLeave is not always delivered when the window hides under the pointer.
-        local function unlight() if lit then lit=false; P.SetPaletteFill(band.fill,C.noteInset) end end
+        local function unlight() if lit then lit=false; P.SetPaletteFill(band.fill,C.noteInset); P.Dress("bandHover",band,false) end end
         hit:SetScript("OnLeave",unlight)
         hit:SetScript("OnHide",unlight)
         band.hit=hit
@@ -211,16 +214,16 @@ function P.CreateAchievementPane(parent)
             for _,row in ipairs(group.rows) do
                 local shown=open and not row.skipped
                 row:SetShown(shown)
-                if shown then K.position(row,inset,y); layoutRow(row,contentWidth); y=y+rowHeight end
+                if shown then K.position(row,inset,y); layoutRow(row,contentWidth); y=y+rowHeight+P.LayoutMetrics.rowGap end
             end
             group.note:SetShown(open)
-            if open then K.position(group.note,inset,y); layoutNote(group.note,contentWidth); y=y+rowHeight end
+            if open then K.position(group.note,inset,y); layoutNote(group.note,contentWidth); y=y+rowHeight+P.LayoutMetrics.rowGap end
             y=y+bandGap
         end
         K.position(soon,inset,y); soon:SetWidth(contentWidth)
         y=y+P.SectionBandHeight
         K.position(soonRow,inset,y); layoutNote(soonRow,contentWidth)
-        K.arrangeScroll(view,content,width,math.max(1,pane:GetHeight()-listTop-6),y+rowHeight+bandGap)
+        K.arrangeScroll(view,content,width,math.max(1,pane:GetHeight()-listTop-6),y+rowHeight+P.LayoutMetrics.rowGap+bandGap)
     end
 
     -- Repaints from the engine; step 16 calls it on an unlock.

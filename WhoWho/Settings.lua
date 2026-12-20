@@ -39,6 +39,7 @@ function P.CreateSettings(window,S)
     title:SetHeight(36); title:SetJustifyV("MIDDLE")
     local tabRule=pane:CreateTexture(nil,"BORDER")
     tabRule:SetHeight(1); tabRule:SetColorTexture(unpack(C.line))
+    P.Dress("tabRule",tabRule,0)
     local onSelect -- set once the side pane exists
     local function selectPage(key)
         selected=key
@@ -225,17 +226,62 @@ function P.CreateSettings(window,S)
             if dragging then display(value) else P.SetScale(value) end
         end)
         pane:SetScript("OnHide",function(self) self:CancelScale() end)
+        local showNote
         pane:SetScript("OnShow",function()
             cancelled=false
             syncBannerButton()
+            showNote() -- before RefreshAlerts, which arranges the pane
             if pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
             if pane.RefreshAlerts then pane:RefreshAlerts() end
             pane:RefreshSummary()
         end)
+        -- The theme is read at load: a click saves the choice, and a line asks for a reload when it differs from the running one.
+        local skin=P.ForeverSkin
+        local usable=skin.available()
+        local running=skin.active() and "forever" or "whowho"
+        ui.themeTitle=label("Theme","body",C.body,general)
+        ui.themeNote=label("Reload to apply the theme.","small",C.muted,general)
+        ui.themeNote:SetWordWrap(true)
+        local function arrangePane()
+            if pane:GetWidth()>0 then pane:Arrange(pane:GetWidth()) end
+        end
+        ui.themeReload=P.Button(general,L("Reload now"),100,32,function()
+            showNote(P.SaveReminder.reload()==false)
+            arrangePane()
+        end)
+        P.RoundButton(ui.themeReload)
+        local function saved() return usable and P.db.theme=="forever" and "forever" or "whowho" end
+        function showNote(refused)
+            local differs=usable and saved()~=running
+            ui.themeNote:SetText(L(not usable and "Not available in this game version."
+                or refused and "Try again after combat." or "Reload to apply the theme."))
+            ui.themeNote:SetShown(differs or not usable)
+            ui.themeReload:SetShown(differs)
+        end
+        ui.themeSwitch=P.CreateViewSwitch(general,function(key)
+            if not usable then return end
+            P.db.theme=key=="forever" and "forever" or nil
+            ui.themeSwitch:Paint(key)
+            showNote()
+            arrangePane()
+        end,{{"whowho","WhoWho"},{"forever","Forever"}})
+        ui.themeSwitch:Paint(saved())
+        if not usable then
+            ui.themeSwitch:SetAlpha(.5)
+            for _,button in pairs(ui.themeSwitch.buttons) do P.SetEnabled(button,false) end
+        end
+        showNote()
+        S.themeTitle,S.themeSwitch,S.themeNote,S.themeReload=ui.themeTitle,ui.themeSwitch,ui.themeNote,ui.themeReload
         ui.colorsTitle=label("Colors","body",C.body,general)
+        S.colorsTitle=ui.colorsTitle
         S.interfaceColorChoices={}
         for _,preset in ipairs(P.interfaceColors) do
             S.interfaceColorChoices[preset.id]=interfaceSwatch(general,preset)
+        end
+        -- The skin keeps its own palette: the choice is hidden and takes no room.
+        if skin.active() then
+            ui.colorsTitle:Hide()
+            for _,swatch in pairs(S.interfaceColorChoices) do swatch:Hide() end
         end
         ui.worldSightingsTitle=band("World sightings",general)
         ui.nameplateRow=toggleRow(general,"Use visible player nameplates",
@@ -490,14 +536,40 @@ function P.CreateSettings(window,S)
             layout=compactGeneralRow
         end
         placeBand(ui.windowTitle,x,windowY,content)
-        local colorsY=windowY+30
-        position(ui.colorsTitle,x,colorsY)
-        ui.colorsTitle:SetHeight(32); ui.colorsTitle:SetJustifyV("MIDDLE")
-        local swatchX=x+math.ceil(ui.colorsTitle:GetUnboundedStringWidth())+8
-        for index,preset in ipairs(P.interfaceColors) do
-            position(S.interfaceColorChoices[preset.id],swatchX+(index-1)*(swatchHitSize+swatchGap),colorsY+1)
+        local themeY=windowY+30
+        position(ui.themeTitle,x,themeY)
+        ui.themeTitle:SetHeight(32); ui.themeTitle:SetJustifyV("MIDDLE")
+        position(ui.themeSwitch,x+math.ceil(ui.themeTitle:GetUnboundedStringWidth())+8,themeY+math.floor((32-ui.themeSwitch:GetHeight())/2))
+        local colorsY=themeY+34
+        if ui.themeNote:IsShown() then
+            -- Beside the button when both fit, else the button under the text.
+            local note,button=ui.themeNote,ui.themeReload
+            local textWidth=math.ceil(note:GetUnboundedStringWidth())+2
+            local buttonWidth=button:IsShown() and button:GetWidth() or 0
+            local sameLine=textWidth+(buttonWidth>0 and 12 or 0)+buttonWidth<=content
+            note:SetWidth(sameLine and textWidth or content); note:SetHeight(0)
+            local noteHeight=math.ceil(note:GetStringHeight())
+            note:SetHeight(noteHeight)
+            if sameLine then
+                position(note,x,colorsY+math.floor((32-noteHeight)/2))
+                position(button,x+textWidth+12,colorsY)
+                colorsY=colorsY+34
+            else
+                position(note,x,colorsY)
+                colorsY=colorsY+noteHeight+4
+                if buttonWidth>0 then position(button,x,colorsY); colorsY=colorsY+34 end
+            end
         end
-        local scaleY=colorsY+34
+        local scaleY=colorsY
+        if not P.ForeverSkin.active() then
+            position(ui.colorsTitle,x,colorsY)
+            ui.colorsTitle:SetHeight(32); ui.colorsTitle:SetJustifyV("MIDDLE")
+            local swatchX=x+math.ceil(ui.colorsTitle:GetUnboundedStringWidth())+8
+            for index,preset in ipairs(P.interfaceColors) do
+                position(S.interfaceColorChoices[preset.id],swatchX+(index-1)*(swatchHitSize+swatchGap),colorsY+1)
+            end
+            scaleY=colorsY+34
+        end
         arrangeSlider(x,ui.scaleTitle,S.scaleSlider,S.scaleLabel,scaleY,right,math.min(480,math.floor(content*.70)))
         local worldY=scaleY+layout.scaleGap
         placeBand(ui.worldSightingsTitle,x,worldY,content)
@@ -508,7 +580,7 @@ function P.CreateSettings(window,S)
         if ui.guildStatusNotice:IsShown() then
             ui.guildStatusNotice:SetWidth(content-28)
             local statusHeight=math.ceil(ui.guildStatusNotice:GetStringHeight())
-            guildBottom=guildY+math.max(layout.singleLineHeight or layout.minHeight,statusHeight+8)
+            guildBottom=guildY+math.max(layout.singleLineHeight or layout.minHeight,statusHeight+8)+2*P.LayoutMetrics.cellPad
             position(ui.guildStatusNotice,x+14,guildY+math.floor((guildBottom-guildY-statusHeight)/2))
         else
             guildBottom=arrangeToggle(x,content,ui.guildBlacklistRow,guildY,compactGeneralRow)

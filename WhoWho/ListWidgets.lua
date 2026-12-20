@@ -19,6 +19,7 @@ function P.SectionBand(parent)
     band.count=P.Label(band,"","small",C.muted)
     band.count:SetPoint("RIGHT",-8,0); band.count:SetJustifyH("RIGHT")
     band.count:Hide()
+    P.Dress("sectionBand",band)
     function band:SetCaption(text) self.caption:SetText(text) end
     -- nil hides the count; a shown count bounds the caption so a long one cannot run under it.
     function band:SetCount(text)
