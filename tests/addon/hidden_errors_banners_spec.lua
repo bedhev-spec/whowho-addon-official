@@ -214,7 +214,11 @@ do
     local reset=thrower("reset down")
     p.LfgRead.listing=work.fn
     p.LfgPanel.show=reset.fn
+    local before=#reports
     check(pcall(p.Signals.emit,"bookChanged"),"a failing refresh and reset are not raised out of the signal")
+    local told=false
+    for i=before+1,#reports do if reports[i]=="hover down" then told=true end end
+    check(told,"the refresh failure is reported")
     p.LfgRead.listing,p.LfgPanel.show=read,show
     check(reset.calls==1,"the reset ran and threw")
     p.Signals.setClock(function() return 3100 end)
@@ -356,6 +360,12 @@ do
     fail.restore()
     check(fail.calls==1 and message=="Target observed.","the zone fact threw and the check is observed")
     check(e.WhowhoAchievementDB.regions[3].seen==nil or e.WhowhoAchievementDB.regions[3].seen["Player-1-0000000A"]==nil,"the sighting is not stored")
+    -- Called directly: the check's own guard no longer stands between the call and the report.
+    w.target={name="Ari North",guid="Player-1-0000000A"}
+    local direct=failing(p,"friendSeen")
+    check(pcall(A.friendZones.seen,3,"Player-1-0000000A","2026-11-20 12:30","target"),"a throwing fact is not raised out of the zone report")
+    direct.restore()
+    check(direct.calls==1,"the zone fact ran and threw")
     local count=counting(p,"friendSeen")
     message=meet("Bea","Player-1-0000000B")
     count.restore()
