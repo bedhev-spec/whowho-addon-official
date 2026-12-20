@@ -92,12 +92,15 @@ local blank=assert(A.save(nil,"friend","Fay North",ZW..BOM))
 S.Refresh()
 local function rowOf(name) for _,r in ipairs(S.rows) do if r.record and r.record.fullName==name then return r end end end
 check(rowOf("Eve North").note:GetText():find("visible",1,true) and not rowOf("Eve North").note:GetText():find(ZW,1,true),"the Friends row shows the note without hidden characters")
-check(not rowOf("Fay North").note:GetText():find("·",1,true) or not rowOf("Fay North").note:GetText():find(ZW,1,true),"a note of hidden characters shows no note on its row")
+check(not rowOf("Fay North").note:GetText():find(ZW,1,true) and not rowOf("Fay North").note:GetText():find(BOM,1,true),"a note of hidden characters shows no note on its row")
 local function select(name) for _,r in ipairs(S.records) do if r.fullName==name then S.Select(r) end end S.ArrangeRecordText() end
 select("Eve North")
 check(S.detail.note:GetText()=="visibletail" and S.detail.noteCount:GetText()=="11 / 256","the detail shows the cleaned note and counts it: "..tostring(S.detail.note:GetText()))
 select("Fay North")
 check(S.detail.note:GetText()==p.L("No note") and S.detail.noteCount:GetText()=="","a note of hidden characters reads No note")
+check(S.addNote:IsShown() and S.detail.emptyNote:IsShown(),"a note of hidden characters offers Add note, as an empty note does")
+select("Eve North")
+check(not S.addNote:IsShown() and not S.detail.emptyNote:IsShown(),"a note with visible text offers no Add note")
 
 -- Imported notes on a Blacklist entry.
 p.GuildBlacklist={canShareNote=function() return true end,context=function() return "guild-a","ready","read:guild-a" end,

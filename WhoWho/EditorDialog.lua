@@ -347,16 +347,7 @@ function P.EditorDialog.Create(parent, options)
         local name=controls.formName:GetText(); local note=controls.formNote:GetText()
         name=P.manual.text(name); note=P.manual.text(note)
         if not name or not note then controls.formError:SetText(L("Text unavailable; no changes saved.")); return end
-        local typed=note
         note=Name.StripHidden(note)
-        if note~=typed then
-            -- Showing the cleaned text must not look like an edit made during this save.
-            local revision=formRevision
-            draft.noteLoading=true; controls.formNote:SetText(note); draft.noteLoading=false
-            formRevision=revision
-            draft.noteAccepted=note; draft.noteCursor=controls.formNote:GetCursorPosition()
-            controls.formCounter:SetText(tostring(Name.CountScalars(note) or 0) .. " / 256")
-        end
         local enteredName=name
         local count=Name.CountScalars(note)
         local mayDraft=draft.formSection=="friend" and not draft.moving
