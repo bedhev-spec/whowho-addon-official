@@ -52,5 +52,48 @@ do
     check(sentBy(b,peer,start,"^[DE]|")==0 and sentBy(b,a,start,"^[DE]|")==0,"two clients with the same note do not send it again")
 end
 
+-- Through the real editor: a Blacklist entry shared with the guild gets the cleaned note, and the personal entry saves.
+do
+    local b=bus()
+    local a=b:client("Editor Author")
+    b:advance(5)
+    a.p.Toggle()
+    local S=a.p.Shell
+    S.nav.blacklist:Click(); S.addButton:Click()
+    local c=S.editor.controls
+    check(c.guildShare:IsVisible(),"the guild share choice is offered")
+    c.formName:SetText("Hidden Share"); c.formNote:SetText("se"..ZW.."en "..RLO.."note")
+    c.reasonOptions.other:Click(); c.guildShare:Click()
+    c.formSave:Click()
+    local personal=a.a.store.find(3,"Hidden Share")
+    check(not c.form:IsShown() and personal and personal.note=="seen note","the personal entry saves with the cleaned note")
+    local row=rows(a)["Hidden Share"]
+    check(row and row.note=="seen note","the guild row gets the cleaned note, as the approval matched the saved note")
+end
+
+-- A received note with nothing visible: no guild note in the records, and "No shared note." in the detail pane.
+do
+    local saved={version=1,scopes={["3:101"]={["Blank Row"]={rev=0,reasonIds={"spam"},note=ZW..RLO,noteRev=12801},
+        ["Seen Row"]={rev=0,reasonIds={"spam"},note="a"..ZW.."b",noteRev=12801}}}}
+    local b=bus()
+    local a=b:client("Blank Reader",{shared=saved})
+    b:advance(5)
+    a.p.Toggle()
+    local S=a.p.Shell
+    S.nav.guildBlacklist:Click()
+    local records=a.p.GuildBlacklistActions.records()
+    local byName={}
+    for _,record in ipairs(records) do byName[record.fullName]=record end
+    check(byName["Blank Row"] and byName["Blank Row"].note==nil,"a note with nothing visible is no note in the guild records")
+    check(byName["Seen Row"] and byName["Seen Row"].note=="a"..ZW.."b","a note with visible text stays as received")
+    local function show(name)
+        for _,record in ipairs(S.filtered) do if record.fullName==name then S.Select(record) end end
+        S.ArrangeRecordText()
+        return S.detail.note:GetText()
+    end
+    check(show("Blank Row")==a.p.L("No shared note."),"the detail pane reads No shared note.")
+    check(show("Seen Row")=="ab","a received note with a hidden character is shown cleaned")
+end
+
 check(T.H.forbiddenCalls==0,"the fake bus never invokes real native actions")
 print(string.format("RESULT guild-blacklist-hidden-note %d passed",T.count()))
