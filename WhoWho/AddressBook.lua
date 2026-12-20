@@ -304,14 +304,6 @@ function AddressBook.open(input)
         return named and named[fold(name)] or {}
     end
     function store.export() return clone(data) end
-    function store.activeRecords(scope)
-        if not region(scope) then return nil, "invalid_region" end
-        local snapshot, ok = clone({records=data.regions[scope], drafts=data.drafts})
-        if not ok then return nil, "invalid_data" end
-        local records = snapshot.records or {}
-        for id, draft in pairs(snapshot.drafts) do records[id] = draft end
-        return records
-    end
     function store.eachActive(scope, fn)
         if not region(scope) then return nil, "invalid_region" end
         -- fn gets live records: it must not change or keep them. Listed first because fn may reenter and add some.

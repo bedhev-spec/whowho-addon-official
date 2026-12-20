@@ -55,10 +55,10 @@ local function groups(f)
     return all
 end
 
-local function additive(texture,color,alpha)
+local function additive(texture,color)
     texture:SetTexture(P.media.."LedgerGlow.tga")
     texture:SetBlendMode("ADD")
-    texture:SetVertexColor(color[1],color[2],color[3],alpha or 1)
+    texture:SetVertexColor(color[1],color[2],color[3],1)
 end
 
 -- Static pieces first (a failure in the animation API leaves them as a still glow), then the groups.

@@ -511,7 +511,7 @@ local function lookupStep(saved,statusCheck,localOnly,button)
         if A.whoLookup.canCheckFriend(record) or statusCheck=="friend" then run=A.checkFriend
         elseif statusCheck=="menu" then run=A.targetCheck.check end
         if run then
-            local ok,err=pcall(run,record,true,true,localOnly)
+            local ok,err=pcall(run,record,true,localOnly)
             if not ok then P.Signals.report(err) end
         end
         return

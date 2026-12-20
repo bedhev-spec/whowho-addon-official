@@ -282,8 +282,8 @@ function P.TintCaseMaterial(texture)
         else tintToReference(self,C.background,caseReference) end
     end)
 end
-function P.PopupMaterial(frame, name)
-    return P.Material(frame,name or "Sheet",{8,8,8,8})
+function P.PopupMaterial(frame)
+    return P.Material(frame,"Sheet",{8,8,8,8})
 end
 function P.Rule(frame,x,y,right,color)
     local line=frame:CreateTexture(nil,"BORDER")

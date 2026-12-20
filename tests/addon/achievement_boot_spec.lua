@@ -364,14 +364,13 @@ do
     check(table.concat(got,",")=="whowho.new-chapter","an rc save gets A New Chapter, unannounced, on its next load, got "..table.concat(got,","))
 end
 
--- lastVersion: saved with the settings on every load; older settings without it still load.
+-- lastVersion: an old save that holds it loads with its other settings, and the key is not saved again.
 do
-    local p,_,e=login{prefs={scale=0.75}}
-    check(p.version~=nil and e.WhowhoPreviewDB.lastVersion==p.version and p.db.scale==0.75,"lastVersion is saved with the settings")
-    local _,_,e2=login{prefs={scale=0.75,lastVersion="0.9.0"}}
-    check(e2.WhowhoPreviewDB.lastVersion~="0.9.0" and e2.WhowhoPreviewDB.lastVersion~=nil,"a stale lastVersion is replaced by the current one")
+    local p,_,e=login{prefs={scale=0.75,skipDeleteConfirmation=true,lastVersion="0.9.0"}}
+    check(p.db.scale==0.75 and e.WhowhoPreviewDB.scale==0.75 and e.WhowhoPreviewDB.skipDeleteConfirmation==true,"an old save with lastVersion keeps its settings")
+    check(e.WhowhoPreviewDB.lastVersion==nil and p.db.lastVersion==nil,"lastVersion is dropped on load")
     local _,_,e3=login{}
-    check(e3.WhowhoPreviewDB.lastVersion~=nil and e3.WhowhoPreviewDB.scale~=nil,"a fresh install saves it too")
+    check(e3.WhowhoPreviewDB.lastVersion==nil and e3.WhowhoPreviewDB.scale~=nil,"a fresh install does not save it")
 end
 
 print(string.format("RESULT achievement-boot %d passed 0 failed",count))
