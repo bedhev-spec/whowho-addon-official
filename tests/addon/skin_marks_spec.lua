@@ -26,7 +26,7 @@ for _,width in ipairs({1284,1054,724}) do
     e.C_ClassColor={GetClassColor=function(class) local c=classes[class]; return c and {r=c[1],g=c[2],b=c[3]} or nil end}
     local C=p.colors
     -- 20 % of the theme's warning over its panel, as Theme.lua derives it for the other looks.
-    for i=1,3 do check(math.abs(C.importMark[i]-(C.panel[i]*.8+C.warning[i]*.2))<1/255,tag..": the mark is 20% warning over the panel") end
+    for i=1,3 do check(math.abs(C.importMark[i]-(C.panel[i]*.8+C.warning[i]*.2))<=.5/255,tag..": the mark is 20% warning over the panel") end
 
     local function put(fields)
         local record={membership="blacklist",identityState="resolved",region=3,reasonIds={"spam"}}
@@ -46,8 +46,10 @@ for _,width in ipairs({1284,1054,724}) do
     local a,b=rowOf("Ari North"),rowOf("Bo North")
     local mark=fill(a)
     check(mark and same(mark.color,C.importMark) and mark.color[4]==1,tag..": a marked row has an opaque fill in the mark colour")
-    local from=mark.points[1]
-    check(from[2]==a.background and from[4]==3 and from[5]==-3,tag..": the fill lies 3 in from the plate's frame")
+    local from,to=mark.points[1],mark.points[2]
+    check(from[1]=="TOPLEFT" and from[2]==a.background and from[3]=="TOPLEFT" and from[4]==3 and from[5]==-3,tag..": the fill's top left lies 3 in from the plate's frame")
+    check(to and to[1]=="BOTTOMRIGHT" and to[2]==a.background and to[3]=="BOTTOMRIGHT" and to[4]==-3 and to[5]==3,tag..": the fill's bottom right lies 3 in from the plate's frame")
+    check(mark.layer==a.skinArt.plate.layer and mark.sublevel>a.skinArt.plate.sublevel,tag..": the fill draws over the plate")
     check(a.skinArt.plate:IsShown(),tag..": the row keeps its dark plate")
     check(not fill(b),tag..": a neighbour has none")
 
