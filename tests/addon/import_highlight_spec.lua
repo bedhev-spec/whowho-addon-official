@@ -132,8 +132,15 @@ check(not row.marked and not row.mark:IsShown(),"a Guild row never shows the mar
 p.RosterRows.Bind(row,{id=one.id,fullName="Friend Twin",membership="friend",role="TANK"},"friend",nil,true)
 check(not row.marked and not row.mark:IsShown(),"a Friend row never shows the mark")
 check(p.SavedSettings.importMarked(one.id),"painting writes and clears nothing")
+p.RosterRows.Bind(row,{id=one.id,fullName="Ari North",reasonIds={"spam"}},"blacklist",nil,true,nil,false)
+check(row.marked and row.mark:IsShown(),"a Personal row bound to a marked entry shows the mark")
 p.RosterRows.Bind(row,nil,"blacklist")
-check(not row.marked and not row.mark:IsShown(),"an emptied row is not marked")
+check(not row.marked and not row.mark:IsShown(),"an emptied row drops its mark and hides the texture")
+-- A row nobody bound yet starts without the mark.
+do
+    local fresh=p.RosterRows.Create(S.frame or e.UIParent,{select=function() end,blocked=function() return false end})
+    check(not fresh[1].marked and not fresh[1].mark:IsShown(),"a row never bound has its mark hidden")
+end
 
 -- A reload keeps the marks.
 local saved=p.db.importMarks
