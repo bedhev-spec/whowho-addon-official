@@ -676,20 +676,29 @@ do
     stop()
 end
 
--- A failing listener whose error cannot be turned into text: the engine does not raise, keeps working, and the handler gets the value as it is.
-do
+-- A failing listener whose error cannot be turned into plain text (tostring throws, tostring answers a table, a hidden value): the engine
+-- does not raise, lastError says so, the handler gets the value as it is and once, and the next fact is delivered.
+for _,case in ipairs({"tostring throws","tostring answers a table","hidden value"}) do
     local p,E,_,_,_,got,s=boot()
     local seen={}
     s.errorHandler=function(err) seen[#seen+1]=err end
-    local trap=setmetatable({},{__tostring=function() error("no text",0) end})
+    local value
+    if case=="tostring throws" then value=setmetatable({},{__tostring=function() error("no text",0) end})
+    elseif case=="tostring answers a table" then
+        -- Lua 5.1's tostring hands back whatever __tostring returns; Fengari's raises, so the client's behavior is stood in for.
+        value={}
+        local realToString=s.env.tostring
+        s.env.tostring=function(v) if rawequal(v,value) then return {} end return realToString(v) end
+    else value=s.secret end
     local armed=true
-    E.listen(function(id) got[#got+1]=id; if armed then error(trap,0) end end)
-    check(pcall(E.report,fact("testSound")),"a listener error with no text is not raised out of the engine")
-    check(#seen==1 and rawequal(seen[1],trap),"the handler gets the value unchanged, once")
-    check(E.lastError=="listener: (unreadable error)","lastError says so")
+    E.listen(function(id) got[#got+1]=id; if armed then error(value,0) end end)
+    check(pcall(E.report,fact("testSound")),case..": a listener error with no text is not raised out of the engine")
+    check(#seen==1 and rawequal(seen[1],value),case..": the handler gets the value unchanged, once")
+    check(E.lastError=="listener: (unreadable error)",case..": lastError says so")
     armed=false
     E.report(fact("palette"))
-    check(got[#got]=="whowho.true-colors","the next fact is delivered: the engine is not left emitting")
+    check(got[#got]=="whowho.true-colors",case..": the next fact is delivered: the engine is not left emitting")
+    s.env.tostring=nil
 end
 
 print(string.format("RESULT achievement-engine %d passed 0 failed",count))
