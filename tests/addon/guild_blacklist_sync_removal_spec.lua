@@ -285,8 +285,10 @@ do
         {["3:101"]={[name]=true}},
     }) do
         local corrupt={version=1,scopes={["3:101"]={}},removed=bad}
-        local client=b:client("Bad Removal Cache",{shared=corrupt})
+        local reports={}
+        local client=b:client("Bad Removal Cache",{shared=corrupt,reports=reports})
         check(client.g.context()==nil and corrupt.removed==bad,"an invalid removal cache is preserved and unused")
+        check(#reports==1,"an invalid removal cache is reported once")
         client.online=false
     end
 end

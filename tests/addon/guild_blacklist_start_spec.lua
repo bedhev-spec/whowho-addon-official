@@ -1,0 +1,116 @@
+-- Simulated Forever transport only: a Guild Blacklist that stops early at start answers "not listed", not "unknown".
+local root=arg[1] or "."
+local H=dofile(root.."/tests/addon/harness.lua")
+local N=dofile(root.."/tests/addon/nameplate_support.lua")(root)
+local G=dofile(root.."/tests/addon/guild_sync_support.lua")(root)
+local check=N.check
+
+-- A client booted with one start fault; a guild or none. Returns the Guild Blacklist, the reports and the saved table.
+local function boot(fault,inGuild,notInWorld)
+    local reports={}
+    local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
+    s.errorHandler=function(err) reports[#reports+1]=err end
+    local saved=fault=="rejected" and {version=2,scopes={}} or nil
+    e.WhowhoGuildBlacklistDB=saved
+    e.IsInGuild=function() return inGuild end
+    e.C_Club=fault~="api" and {GetGuildClubId=function() return inGuild and 101 or nil end} or nil
+    e.C_ChatInfo={RegisterAddonMessagePrefix=function() return 0 end,InChatMessagingLockdown=function() return false end,
+        SendAddonMessage=function() return 0 end}
+    e.C_Timer={After=function() end}
+    if fault=="event" then
+        local create=e.CreateFrame
+        e.CreateFrame=function(kind,name,parent,template)
+            local frame=create(kind,name,parent,template)
+            if kind=="Frame" and not name and not parent then
+                local register=frame.RegisterEvent
+                frame.RegisterEvent=function(self,event)
+                    if event=="PLAYER_GUILD_UPDATE" then return false end
+                    return register(self,event)
+                end
+            end
+            return frame
+        end
+    end
+    s:event("ADDON_LOADED","WhoWho")
+    if not notInWorld then s:event("PLAYER_ENTERING_WORLD",true,false) end
+    return p.GuildBlacklist,reports,e,saved
+end
+
+-- Each early exit, with and without a guild: "not listed" (no values), one report that names the reason.
+for _,fault in ipairs({"api","rejected","event"}) do
+    for _,inGuild in ipairs({false,true}) do
+        local g,reports,e,saved=boot(fault,inGuild)
+        local label=fault.." / "..(inGuild and "guild" or "no guild")
+        check(select("#",g.bannerLookup(3))==0,label..": a failed start answers not listed")
+        check(#reports==1 and tostring(reports[1]):find("Guild Blacklist did not start",1,true),label..": one report")
+        check(g.context()==nil,label..": the transport stays unavailable")
+        if fault=="rejected" then check(e.WhowhoGuildBlacklistDB==saved and saved.version==2 and next(saved.scopes)==nil,
+            "a rejected save is kept untouched") end
+    end
+end
+
+-- A client without IsInGuild answers not listed and has nothing to report.
+do
+    local reports={}
+    local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
+    s.errorHandler=function(err) reports[#reports+1]=err end
+    e.IsInGuild=nil
+    s:event("ADDON_LOADED","WhoWho")
+    check(select("#",p.GuildBlacklist.bannerLookup(3))==0 and #reports==0,"no IsInGuild: not listed, no report")
+end
+
+-- Scanning stays off with both lists empty; nothing pending stays kept for a member on no list.
+for _,inGuild in ipairs({false,true}) do
+    local reports={}
+    local s=N.party({guildRows={},guildScopes={["3:303"]="bad"},errors=function(err) reports[#reports+1]=err end})
+    s.e.IsInGuild=function() return inGuild end
+    s:add(N.ally,N.allyGuid)
+    s:members()
+    s:members(N.hostile)
+    check(#reports==1,"the party client reports its failed start once")
+    s:wait(2)
+    assert(s.B.deferNewBlacklist(s:add(N.hostile,N.hostileGuid),s.A.store))
+    s:event("GROUP_ROSTER_UPDATE")
+    s:wait(2)
+    check(s.sounds()==0,"a member on no list keeps no pending alert after a failed start")
+end
+
+-- The scanner has nothing to wait for when both lists are empty.
+do
+    local s=N.fresh({guildRows={},guildScopes={["3:303"]="bad"},errors=function() end})
+    check(not s.e.WhowhoPreview.BlacklistSightingRead.platesWanted(3),"scanning stops: both lists are empty after a failed start")
+end
+
+-- Personal Blacklist alerts still work.
+do
+    local s=N.party({guildRows={},guildScopes={["3:303"]="bad"},errors=function() end})
+    s:members()
+    assert(s.B.deferNewBlacklist(s:add(N.hostile,N.hostileGuid),s.A.store))
+    s:members(N.hostile)
+    s:wait(2)
+    check(s.sounds()==1,"a Personal Blacklist join still alerts after a failed Guild Blacklist start")
+end
+
+-- A healthy start still waits: login, a loading screen and a guild change answer unknown until settled.
+do
+    local early,reports=boot(nil,true,true)
+    local _,_,unknown=early.bannerLookup(3)
+    check(unknown==true and #reports==0,"login answers unknown until the world is entered, with no report")
+    local b=G.bus()
+    local a=b:client("Guild Member",{shared=G.guildCache()})
+    b:advance(5)
+    check(type(a.g.bannerLookup(3))=="function","a settled client answers a lookup")
+    a.s:event("PLAYER_LEAVING_WORLD")
+    _,_,unknown=a.g.bannerLookup(3)
+    check(unknown==true,"a loading screen answers unknown")
+    a.s:event("PLAYER_ENTERING_WORLD",false,false)
+    b:advance(5)
+    G.guildEvent(a,202)
+    _,_,unknown=a.g.bannerLookup(3)
+    check(unknown==true,"a guild change answers unknown")
+    b:advance(5)
+    _,_,unknown=a.g.bannerLookup(3)
+    check(unknown~=true,"the guild change settles")
+end
+
+print(string.format("RESULT guild-blacklist-start %d passed",N.count()))

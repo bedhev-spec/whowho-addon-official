@@ -3,9 +3,9 @@ local root=arg[1] or "."
 local T=dofile(root.."/tests/addon/guild_sync_support.lua")(root)
 local check,bus,rows=T.check,T.bus,T.rows
 
-local function load(saved)
+local function load(saved,reports)
     local b=bus()
-    local a=b:client("Reason Holder",{shared=saved})
+    local a=b:client("Reason Holder",{shared=saved,reports=reports})
     b:advance(5)
     return a
 end
@@ -46,13 +46,17 @@ for label, bad in pairs({
     ["a fractional key"]={[1]="spam",[3]="fraud",[2.5]="harassment"},
     ["a non-positive key"]={[0]="harassment",[2]="spam"},
 }) do
-    local a=load({version=1,scopes={["3:101"]={["Bad Row"]={rev=0,reasonIds=bad}}}})
+    local reports={}
+    local a=load({version=1,scopes={["3:101"]={["Bad Row"]={rev=0,reasonIds=bad}}}},reports)
     check(a.g.context()==nil,"a structurally bad reason list ("..label..") still rejects the store")
+    check(#reports==1,"the rejected store is reported once ("..label..")")
 end
 
 do
-    local a=load({version=1,scopes={["3:101"]={["Bad Row"]={rev=0,reasonIds="spam"}}}})
+    local reports={}
+    local a=load({version=1,scopes={["3:101"]={["Bad Row"]={rev=0,reasonIds="spam"}}}},reports)
     check(a.g.context()==nil,"a non-table reason list still rejects the store")
+    check(#reports==1,"the rejected store is reported once")
 end
 
 do
