@@ -10,7 +10,7 @@ local function online(row)
     if off ~= nil and presence == off then return false end
     -- On the mobile app the character is not in the game.
     local mobile = member(enums, "OnlineMobile")
-    if mobile ~= nil and presence == mobile then return false end
+    if presence == mobile then return false end
 end
 
 local function memberIds(api, club)

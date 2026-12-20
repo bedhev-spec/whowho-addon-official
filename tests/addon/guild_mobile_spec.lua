@@ -46,8 +46,9 @@ do
     check(S.selected.presenceReport and S.selected.presenceReport.online==false and S.selected.presenceReport.source=="Guild","Check status: a mobile guildmate reads Offline from the guild list")
     check(S.selected.onlineAt==nil,"Check status: no last-online time is saved")
     check(S.detail.attempt:GetText()=="Found in your guild.","Check status: the guild still found the Friend")
+    s:event("PLAYER_LOGOUT")
     local record=e.WhowhoAddressBookDB.regions[3][S.selected.id]
-    check(record.lastKnown==nil or record.lastKnown.onlineAt==nil,"Check status: no online time reaches the save")
+    check(record.lastKnown and record.lastKnown.onlineAt==nil,"Check status: no online time reaches the save at logout")
 end
 
 -- The Refresh button and the login refresh.
