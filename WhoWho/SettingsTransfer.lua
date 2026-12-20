@@ -184,13 +184,17 @@ function X.Build(page,S,arrange)
         local A=P.manual
         local withNotes=ui.exportNotes.selected==true
         local T=P.BlacklistTransfer
-        local text,count=T.encode(A.store,A.region,withNotes)
+        local classes={}
+        for _,item in ipairs(A.records) do
+            if item.membership=="blacklist" then classes[item.id]=P.RosterModel.DisplayClass(item,true) end
+        end
+        local text,count=T.encode(A.store,A.region,withNotes,classes)
         setExport("")
         if not text then
             local message=UNAVAILABLE
             if count=="too_big" then
                 message="This list is too long to export."
-                if withNotes and T.encode(A.store,A.region,false) then message="This list is too long to export with your notes. Untick them and try again." end
+                if withNotes and T.encode(A.store,A.region,false,classes) then message="This list is too long to export with your notes. Untick them and try again." end
             elseif count=="invalid_data" then message="Address book unavailable." end
             setNote(ui.exportInfo,L(message))
         elseif count==0 then

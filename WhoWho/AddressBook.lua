@@ -42,7 +42,7 @@ local function copy(value, active, lastKnown)
             active[value] = nil; return nil, false
         end
         local cloned, ok = copy(item, active, key == "lastKnown")
-        if not ok and key ~= "lastKnown" and key ~= "whoSeen" and key ~= "importedNotes" and not (lastKnown and key == "faction") then active[value] = nil; return nil, false end
+        if not ok and key ~= "lastKnown" and key ~= "whoSeen" and key ~= "importedNotes" and key ~= "importedClass" and not (lastKnown and key == "faction") then active[value] = nil; return nil, false end
         if ok then result[key] = cloned end
     end
     active[value] = nil
@@ -93,6 +93,8 @@ local function importedNotes(value)
     end
     return count >= 1 and count <= 5 and count == highest
 end
+-- The class a received Blacklist text named: an upper-case token. Whether it is a Forever class is the importer's check.
+local function importedClass(value) return classToken(value) and #value <= 16 end
 local function member(value) return value == "friend" or value == "blacklist" end
 local function integer(value) return type(value) == "number" and value > 0 and value < 9007199254740991 and value % 1 == 0 end
 local function timestamp(value) return type(value) == "number" and value >= 0 and value < math.huge end
@@ -159,6 +161,10 @@ local function cleanImportedNotes(record)
     if record.importedNotes ~= nil and not importedNotes(record.importedNotes) then record.importedNotes = nil end
 end
 
+local function cleanImportedClass(record)
+    if record.importedClass ~= nil and not importedClass(record.importedClass) then record.importedClass = nil end
+end
+
 -- A whoSeen is kept only whole: a valid time and at least one valid class or level.
 local function cleanWhoSeen(record)
     local seen = record.whoSeen
@@ -169,13 +175,14 @@ end
 
 -- Optional evidence never invalidates an otherwise valid roster.
 local function cleanLastKnown(data)
-    for _, record in pairs(data.drafts) do record.lastKnown, record.whoSeen, record.importedNotes = nil, nil, nil end
+    for _, record in pairs(data.drafts) do record.lastKnown, record.whoSeen, record.importedNotes, record.importedClass = nil, nil, nil, nil end
     for scope, records in pairs(data.regions) do
         local owners = {}
         for _, record in pairs(records) do if record.guid then owners[record.guid] = record.id end end
         for _, record in pairs(records) do
             cleanWhoSeen(record)
             cleanImportedNotes(record)
+            cleanImportedClass(record)
             local k = record.lastKnown
             if type(k) == "table" and k.id == record.id and k.region == scope and k.name == record.fullName
                 and text(k.guid) and (not record.guid or record.guid == k.guid) then
@@ -361,6 +368,9 @@ function AddressBook.open(input)
         if type(inputRecord) == "table" and inputRecord.importedNotes ~= nil and not importedNotes(record.importedNotes) then
             return nil, "invalid_record"
         end
+        if type(inputRecord) == "table" and inputRecord.importedClass ~= nil and not importedClass(record.importedClass) then
+            return nil, "invalid_record"
+        end
         if record.membership == "blacklist" and not AddressBook.validReasons(record.reasonIds) then return nil, "invalid_reasons" end
         if record.identityState == "resolved" then
             if not region(record.region) or (record.guid ~= nil and not text(record.guid)) then return nil, "invalid_identity" end
@@ -416,6 +426,7 @@ function AddressBook.open(input)
         local patch, valid = clone(changes)
         if not valid or type(patch) ~= "table" then return nil, "invalid_edit" end
         if changes.importedNotes ~= nil and patch.importedNotes == nil then return nil, "invalid_edit" end
+        if changes.importedClass ~= nil and patch.importedClass == nil then return nil, "invalid_edit" end
         for key, value in pairs(patch) do
             if key == "role" then
                 if value ~= false and not role(value) then return nil, "invalid_edit" end
@@ -425,6 +436,8 @@ function AddressBook.open(input)
                 if not AddressBook.validReasons(value) then return nil, "invalid_reasons" end
             elseif key == "importedNotes" then
                 if value ~= false and not importedNotes(value) then return nil, "invalid_edit" end
+            elseif key == "importedClass" then
+                if value ~= false and not importedClass(value) then return nil, "invalid_edit" end
             elseif key == "favorite" then
                 if type(value) ~= "boolean" then return nil, "invalid_edit" end
             elseif key == "fullName" then

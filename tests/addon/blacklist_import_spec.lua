@@ -10,7 +10,7 @@ local function letters(i)
     return table.concat(out)
 end
 local function pname(i) return "Pl"..letters(i).." Qu"..letters(i) end
-local function row(name,reasons,note) return {name=name,reasons=reasons or {"spam"},note=note} end
+local function row(name,reasons,note,class) return {name=name,reasons=reasons or {"spam"},note=note,class=class} end
 local function rows(...) return {rows={...},bad=0} end
 
 -- A world with entries: "Old One" (own note), "Same One", "Old Mark" and a Friend.
@@ -429,6 +429,42 @@ do
     print(("with 1500 tombstones: 500: %.2fs, 5000: %.2fs, ratio %.1f; 500 without: %.2fs"):format(smallTomb,largeTomb,tombRatio,small))
     check(tombRatio<30,"with 1500 tombstones the cost still grows in line: "..tombRatio)
     check(smallTomb<small*3,"1500 tombstones barely slow an import: "..smallTomb.." against "..small)
+end
+
+-- A class named by the text: kept on the record as importedClass when the entry has none of its own; never counted twice.
+do
+    local s,P,A,w=world()
+    local store=A.store
+    local owned=w.put({fullName="Own Read",guid="Player-1-own",membership="friend"}); assert(store.observe(owned.id,3,"Own Read","Player-1-own","Target",100,"MAGE")); assert(store.move(owned.id,"blacklist",101,{"spam"}))
+    local told=w.put({fullName="Who Told",reasonIds={"spam"}}); assert(store.observeWho(told.id,3,"Who Told",100,"PRIEST"))
+    A.refresh()
+    local text={row("Brand New",nil,nil,"WARLOCK"),row("Old One",nil,nil,"ROGUE"),row("Own Read",nil,nil,"DRUID"),row("Who Told",nil,nil,"HUNTER"),
+        row("Same One",{"fraud"}),row("Twice Seen",nil,nil,"MAGE"),row("Twice Seen",nil,nil,"SHAMAN")}
+    local preview=A.importPreview({rows=text,bad=0},false)
+    check(preview.added==2 and preview.updated==1 and preview.unchanged==3,"a class counts for new players and for an entry with none of its own; own ones stay unchanged: "..preview.added.."/"..preview.updated.."/"..preview.unchanged)
+    local result=A.importBlacklist({rows=text,bad=0},false)
+    check(result.added==2 and result.updated==1,"the save gives the previewed counts, notes off")
+    check(A.store.find(3,"Brand New").importedClass=="WARLOCK" and A.store.find(3,"Old One").importedClass=="ROGUE","new and classless entries get the class")
+    check(A.store.find(3,"Twice Seen").importedClass=="SHAMAN","the last valid class of a repeated player wins")
+    check(A.store.find(3,"Own Read").importedClass==nil and A.store.find(3,"Who Told").importedClass==nil and A.store.find(3,"Same One").importedClass==nil,"an own read, a Who answer or no class in the text: nothing set")
+    check(A.store.find(3,"Old One").lastKnown==nil and A.store.find(3,"Old One").whoSeen==nil,"never written as the player's own class")
+    local again=A.importBlacklist({rows=text,bad=0},false)
+    check(again.added==0 and again.updated==0 and again.unchanged==6,"the same text again changes nothing: "..again.updated.."/"..again.unchanged)
+    local other=A.importBlacklist(rows(row("Old One",nil,nil,"PRIEST")),false)
+    check(other.updated==1 and A.store.find(3,"Old One").importedClass=="PRIEST","another imported class replaces the earlier one")
+    local noClass=A.importBlacklist(rows(row("Old One",nil,nil,nil)),false)
+    check(noClass.unchanged==1 and A.store.find(3,"Old One").importedClass=="PRIEST","a text without a class keeps it")
+    -- Validation: add and edit check it, a bad saved value is dropped at load.
+    check(select(2,A.store.add({membership="blacklist",identityState="resolved",region=3,fullName="Bad Add",reasonIds={"spam"},importedClass="mage"},100))=="invalid_record","add refuses a bad class")
+    check(select(2,A.store.edit(told.id,{importedClass="MAGE 1"},100))=="invalid_edit","edit refuses a bad class")
+    local id=A.store.find(3,"Old One").id
+    check(A.store.edit(id,{importedClass=false},200) and A.store.find(3,"Old One").importedClass==nil,"edit false removes it")
+    local data=A.store.export()
+    data.regions[3][A.store.find(3,"Brand New").id].importedClass="warlock"
+    data.regions[3][A.store.find(3,"Twice Seen").id].importedClass={}
+    local reopened=assert(s.namespace.AddressBook.open(data))
+    check(reopened.find(3,"Brand New").importedClass==nil and reopened.find(3,"Twice Seen").importedClass==nil and reopened.find(3,"Brand New").fullName=="Brand New","a bad saved class is dropped and the book opens")
+    check(reopened.find(3,"Old One")~=nil,"other records load")
 end
 
 -- The preview gives the counts of the save and saves nothing.

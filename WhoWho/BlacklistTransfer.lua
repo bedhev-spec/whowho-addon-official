@@ -95,8 +95,16 @@ local function cleanReasons(value)
     return out
 end
 
+-- The nine Forever classes. GuildBlacklist.classes holds the same list but loads after this file; a spec keeps them equal.
+local CLASSES = {WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true, SHAMAN=true, MAGE=true, WARLOCK=true, DRUID=true}
+local function forever(value)
+    if type(value) == "string" and CLASSES[value] then return value end
+end
+T.classes = CLASSES
+
 -- Personal Blacklist entries of a region as text and the player count; nil and a reason ("too_big": decode would refuse it).
-function T.encode(store, region, withNotes)
+-- classes: the class the sender's list shows, by record id; a row carries it as "c" and a missing one carries none.
+function T.encode(store, region, withNotes, classes)
     if not T.available() then return nil, "unavailable" end
     local ok, data = pcall(store.export)
     if not ok or type(data) ~= "table" or type(data.regions) ~= "table" then return nil, "invalid_data" end
@@ -114,6 +122,7 @@ function T.encode(store, region, withNotes)
             and not C.Unsupported(record.fullName) and C.IsComplete(record.fullName) and book.validReasons(record.reasonIds) then
             local row = {n = record.fullName, r = cleanReasons(record.reasonIds)}
             if withNotes and type(record.note) == "string" and record.note ~= "" then row.t = record.note end
+            row.c = classes and forever(classes[id])
             list[#list + 1] = row
         end
     end
@@ -127,7 +136,7 @@ function T.encode(store, region, withNotes)
     return text, #list
 end
 
--- Checked rows {name, reasons, note} and the count of unusable rows; nil and "damaged", "region", "newer" or "unavailable".
+-- Checked rows {name, reasons, note, class} and the count of unusable rows; nil and "damaged", "region", "newer" or "unavailable".
 function T.decode(text, region)
     if not T.available() then return nil, "unavailable" end
     if type(text) ~= "string" or #text > MAX_PASTE then return nil, "damaged" end
@@ -155,7 +164,7 @@ function T.decode(text, region)
         local row = rawget(source, i)
         local name = type(row) == "table" and rawget(row, "n")
         if type(name) ~= "string" then bad = bad + 1
-        else rows[#rows + 1] = {name = name, reasons = cleanReasons(rawget(row, "r")), note = cleanNote(rawget(row, "t"))} end
+        else rows[#rows + 1] = {name = name, reasons = cleanReasons(rawget(row, "r")), note = cleanNote(rawget(row, "t")), class = forever(rawget(row, "c"))} end
     end
     return {rows = rows, bad = bad}
 end
@@ -190,6 +199,7 @@ function T.plan(list, store, region, ownName, withNotes)
             end
             if #row.reasons > 0 then
                 group.good = true
+                group.class = row.class or group.class -- the last valid class wins
                 for _, id in ipairs(row.reasons) do group.reasons[id] = true end
                 if withNotes and row.note then
                     group.notes[#group.notes + 1] = row.note
@@ -208,7 +218,7 @@ function T.plan(list, store, region, ownName, withNotes)
         if not group.good or group.key == ownKey or (not existing and issue ~= "not_found") then
             plan.skipped = plan.skipped + 1
         elseif not existing then
-            plan.add[#plan.add + 1] = {name = C.NormalizeTyped(group.name) or group.name, reasons = imported, notes = group.notes}
+            plan.add[#plan.add + 1] = {name = C.NormalizeTyped(group.name) or group.name, reasons = imported, notes = group.notes, class = group.class}
         elseif existing.membership == "friend" then
             plan.skipped, plan.friends[#plan.friends + 1] = plan.skipped + 1, group.name
         else
@@ -226,12 +236,17 @@ function T.plan(list, store, region, ownName, withNotes)
                 same = #notes == #before
                 for i = 1, #notes do same = same and notes[i] == before[i] end
             end
-            if grew or not same then
+            -- A class is taken only when the entry has none of its own (a unit read or a Who answer).
+            local known, seen = existing.lastKnown, existing.whoSeen
+            local own = type(known) == "table" and type(known.class) == "table" and known.class.value
+                or type(seen) == "table" and seen.class
+            local class = group.class and not own and existing.importedClass ~= group.class and group.class or nil
+            if grew or not same or class then
                 local reasons = {}
                 for _, reason in ipairs(book.reasons) do
                     if merged[reason.id] then reasons[#reasons + 1] = reason.id end
                 end
-                plan.update[#plan.update + 1] = {id = existing.id, name = existing.fullName, reasons = reasons, notes = notes}
+                plan.update[#plan.update + 1] = {id = existing.id, name = existing.fullName, reasons = reasons, notes = notes, class = class}
             else
                 plan.unchanged = plan.unchanged + 1
             end

@@ -106,6 +106,14 @@ do
     ui.exportButton:Click()
     check(ui.exportInfo:GetText()=="Address book unavailable.","an unreadable book says so")
     p.BlacklistTransfer.encode=encode
+    -- The class the row shows travels with the text.
+    local coloured=put(A,{fullName="Colour Test",importedClass="MAGE"}); A.refresh()
+    ui.exportButton:Click()
+    local rowsOut=p.BlacklistTransfer.decode(ui.exportField:GetText(),3).rows
+    local gotClass
+    for _,r in ipairs(rowsOut) do if r.name=="Colour Test" then gotClass=r.class end end
+    check(gotClass=="MAGE","a generated text carries the class the list shows")
+    assert(A.delete(A.store.get(coloured.id)))
     -- A success then a failure without touching the box: the field goes off with the line.
     ui.exportButton:Click()
     check(ui.exportField:IsEnabled(),"generated again")
@@ -143,6 +151,8 @@ do
     ui.exportButton:Click()
     check(ui.exportField:GetText()=="" and ui.exportInfo:GetText()=="No players to export.","an empty list leaves the field empty and says so")
     check(not ui.exportField:IsEnabled(),"no player: field off")
+    ui.exportField.scripts.OnTextChanged(ui.exportField,false)
+    check(ui.exportInfo:IsShown() and ui.exportInfo:GetText()=="No players to export.","an addon-side text event on the empty field keeps the line")
     check(ui.exportButton:IsEnabled(),"the button stays enabled")
 end
 

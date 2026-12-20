@@ -683,7 +683,7 @@ function A.importBlacklist(list, withNotes)
     local fresh, ids = {}, {}
     for _, item in ipairs(plan.add) do
         local record, issue = candidate.add({fullName=item.name, identityState="resolved", region=region, membership="blacklist",
-            reasonIds=item.reasons, importedNotes=#item.notes > 0 and item.notes or nil}, at)
+            reasonIds=item.reasons, importedNotes=#item.notes > 0 and item.notes or nil, importedClass=item.class}, at)
         if not record then return nil, P.L("Not saved (%s).", issue) end
         fresh[#fresh + 1], ids[#ids + 1] = record, record.id
     end
@@ -691,6 +691,7 @@ function A.importBlacklist(list, withNotes)
         local current = candidate.get(item.id)
         local changes = {reasonIds=item.reasons}
         if #item.notes > 0 then changes.importedNotes = item.notes end
+        if item.class then changes.importedClass = item.class end
         local record, issue = candidate.edit(item.id, changes, math.max(at, current and current.updatedAt or 0))
         if not record then return nil, P.L("Not saved (%s).", issue) end
         ids[#ids + 1] = item.id

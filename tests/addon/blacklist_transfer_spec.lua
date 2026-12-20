@@ -429,4 +429,22 @@ do
     check(out==nil and why=="damaged","over 2,000,000 characters is damaged")
 end
 
+-- The class travels as "c": only a class the sender's list shows, only one of the nine Forever classes on the way in.
+do
+    local a=add({fullName="Cla Mage",reasonIds={"spam"}}); add({fullName="Cla None",reasonIds={"spam"}}); local c=add({fullName="Cla Bad",reasonIds={"spam"}})
+    local text=assert(BT.encode(store,3,true,{[a.id]="MAGE",[c.id]="DEATHKNIGHT",[999]="ROGUE"}))
+    local byName={}
+    for _,row in ipairs(raw(text).list) do byName[row.n]=row end
+    check(byName["Cla Mage"].c=="MAGE" and byName["Cla None"].c==nil and byName["Cla Bad"].c==nil,"a class is sent only when shown and valid")
+    local back={}
+    for _,row in ipairs(BT.decode(text,3).rows) do back[row.name]=row.class end
+    check(back["Cla Mage"]=="MAGE" and back["Cla None"]==nil,"the class round-trips")
+    check(raw((BT.encode(store,3,true))).list[1].c==nil,"no map: no class")
+    for _,value in ipairs({5,true,{},"DEATHKNIGHT","mage","MAGE ",("A"):rep(200000),"WARRIOR"}) do
+        local rows=assert(decoded({v=1,region=3,list={{n="Hos Tile",r={"spam"},c=value}}})).rows
+        check(#rows==1 and rows[1].name=="Hos Tile" and rows[1].class==(value=="WARRIOR" and "WARRIOR" or nil),"hostile class "..type(value).." is dropped, the player stays")
+    end
+    check(assert(decoded({v=1,region=3,list={{n="Old Text",r={"spam"}}}})).rows[1].class==nil,"an old text has no class")
+end
+
 print(("RESULT blacklist-transfer %d passed 0 failed"):format(count))
