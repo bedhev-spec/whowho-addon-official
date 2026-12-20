@@ -306,4 +306,32 @@ do
     check(shown(live) and live.character:GetText()=="Veyra Ashfall","a lowercase add alerts once the cooldown ends")
 end
 
+-- A sighting of a Personal entry that has only an imported class: the alert shows, the class stays a display hint and is saved nowhere;
+-- a readable class then replaces it.
+do
+    local p,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
+    local entry=s:add("Imp Person","imp")
+    assert(A.store.edit(entry.id,{importedClass="MAGE"},200))
+    A.refresh()
+    e.UnitClass=function() return nil end
+    s:set("mouseover","Imp Person","imp",true)
+    local live=e.WhowhoBlacklistLiveBanner
+    check(shown(live) and live.character:GetText()=="Imp Person","the alert shows with the unit's class unreadable")
+    local function holds(value,node,seen)
+        if node==value then return true end
+        if type(node)~="table" or seen[node] then return false end
+        seen[node]=true
+        for _,item in pairs(node) do if holds(value,item,seen) then return true end end
+        return false
+    end
+    local saved=A.store.get(entry.id)
+    check(saved.lastKnown==nil and saved.whoSeen==nil and saved.importedClass=="MAGE","the record keeps the class only as imported")
+    check(A.encounterLedger.guildClass(3,"Imp Person")==nil,"the class cache holds nothing")
+    check(type(e.WhowhoEncounterDB)=="table" and not holds("MAGE",e.WhowhoEncounterDB,{}),"no encounter row carries the class")
+    e.UnitClass=function() return "Warlock","WARLOCK" end
+    s:set("mouseover",nil,nil,true)
+    s:set("mouseover","Imp Person","imp",true)
+    check(knownClass(A,entry)=="WARLOCK" and A.encounterLedger.guildRowClass(3,"Imp Person",nil,"imp",A.store.get(entry.id))=="WARLOCK","a readable class replaces the shown one")
+end
+
 print("RESULT blacklist-banner and encounters simulated "..T.count().." passed; no client capability established")

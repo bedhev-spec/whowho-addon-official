@@ -284,6 +284,22 @@ do
     check(ui.result:GetText():find("^"..p.L("Nothing new to import."))~=nil,"and the next one answers")
 end
 
+-- An import whose only change is a class: confirmation 0 added and 1 updated, the row marked, the same text again says nothing new.
+for _,locale in ipairs({"enUS","frFR"}) do
+    local p,s,e,S,A,ui=boot({1284,800},locale)
+    local L=p.L
+    local entry=put(A,{fullName="Colour Only"}); A.refresh()
+    local fake={export=function() return {regions={[3]={r1={membership="blacklist",identityState="resolved",fullName="Colour Only",reasonIds={"spam"}}}}} end}
+    local incoming=assert(p.BlacklistTransfer.encode(fake,3,false,{r1="MAGE"}))
+    ui.importField:SetText(incoming); ui.importButton:Click()
+    check(ui.dialog:IsShown() and ui.dialog.message:GetText()==L("Add %s and update %d?",L(p.Plural(0,"%d player","%d players"),0),1),locale..": a class-only text asks about 1 update")
+    ui.dialog.confirm:Click()
+    check(A.store.find(3,"Colour Only").importedClass=="MAGE" and p.db.importMarks and p.db.importMarks[entry.id]==true,locale..": the class is saved and the row marked")
+    check(ui.result:GetText()==L("%d added, %d updated, %d unchanged, %d skipped.",0,1,0,0),locale..": the result line")
+    ui.importField:SetText(incoming); ui.importButton:Click()
+    check(not ui.dialog:IsShown() and ui.result:GetText():find("^"..L("Nothing new to import."))~=nil,locale..": the same text again says nothing new")
+end
+
 -- The Friends line is cut with "+N" and escaped.
 do
     local p,s,e,S,A,ui=boot({1284,800})

@@ -465,6 +465,26 @@ do
     local reopened=assert(s.namespace.AddressBook.open(data))
     check(reopened.find(3,"Brand New").importedClass==nil and reopened.find(3,"Twice Seen").importedClass==nil and reopened.find(3,"Brand New").fullName=="Brand New","a bad saved class is dropped and the book opens")
     check(reopened.find(3,"Old One")~=nil,"other records load")
+    -- A 17-letter token fails everywhere; a value that cannot be cloned costs only that field; a draft keeps none.
+    local long=("A"):rep(17)
+    local keep=A.store.find(3,"Old One")
+    check(select(2,A.store.add({membership="blacklist",identityState="resolved",region=3,fullName="Long Add",reasonIds={"spam"},importedClass=long},100))=="invalid_record","add refuses 17 letters")
+    check(select(2,A.store.edit(keep.id,{importedClass=long},300))=="invalid_edit","edit refuses 17 letters")
+    for _,bad in ipairs({0/0,math.huge,-math.huge}) do
+        local before=A.store.find(3,"Old One").importedClass
+        check(select(2,A.store.edit(keep.id,{importedClass=bad},300))=="invalid_edit" and A.store.find(3,"Old One").importedClass==before,"edit refuses a value that cannot be cloned and changes nothing")
+    end
+    assert(A.store.edit(keep.id,{importedClass="MAGE"},300))
+    local draft=assert(A.store.add({membership="friend",identityState="unresolved",fullName="Draft Only",importedClass="MAGE"},100))
+    local mixed=A.store.export()
+    mixed.regions[3][keep.id].importedClass=long
+    mixed.regions[3][A.store.find(3,"Brand New").id].importedClass=0/0
+    mixed.regions[3][A.store.find(3,"Twice Seen").id].importedClass=math.huge
+    local loaded=assert(s.namespace.AddressBook.open(mixed),"a book with uncloneable values opens")
+    check(loaded.find(3,"Old One").importedClass==nil and loaded.find(3,"Brand New").importedClass==nil and loaded.find(3,"Twice Seen").importedClass==nil,"17 letters, NaN and infinity are dropped")
+    check(loaded.find(3,"Brand New").reasonIds[1]=="spam" and loaded.find(3,"Own Read")~=nil and loaded.find(3,"Twice Seen")~=nil,"the records keep their other fields")
+    local back=loaded.get(draft.id)
+    check(back and back.fullName=="Draft Only" and back.importedClass==nil,"a saved draft loads without an imported class")
 end
 
 -- The preview gives the counts of the save and saves nothing.
