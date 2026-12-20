@@ -446,7 +446,7 @@ do
     check(ui.exportField:GetText()=="" and not ui.exportInfo:IsShown() and ui.importField:GetText()=="kept","closing the window clears the export, not the paste")
 end
 
--- Guards that a real path reaches: another dialog, another dialog, focus, tooltip, direct calls while the dialog is open.
+-- Guards that a real path reaches: a swapped book, another dialog, focus, tooltip, direct calls while the dialog is open.
 do
     local p,s,e,S,A,ui=boot({1284,800})
     put(A,{fullName="Old One"}); A.refresh()

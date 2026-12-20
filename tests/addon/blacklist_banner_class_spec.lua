@@ -129,7 +129,7 @@ end
 do
     local p,s,e,A=fresh({automaticTarget=false,automaticMouseover=false})
     -- Inspect the cache directly because a sighting would prune it before checking eligibility.
-    local cooldowns=upvalue(upvalue(p.BlacklistBanner.deferNewBlacklist,"startCooldown"),"cooldowns")
+    local cooldowns=upvalue(upvalue(upvalue(p.BlacklistBanner.deferNewBlacklist,"silence"),"startCooldown"),"cooldowns")
     for i=1,40 do
         local name="Churn "..string.char(65+math.floor(i/26),65+i%26)
         local saved=assert(A.save(nil,"blacklist",name,"",nil,{"other"}))
@@ -156,7 +156,7 @@ end
 -- A new-entry deadline is armed only for the current book and region.
 do
     local p,s,_,A=fresh({automaticTarget=false,automaticMouseover=false})
-    local cooldowns=upvalue(upvalue(p.BlacklistBanner.deferNewBlacklist,"startCooldown"),"cooldowns")
+    local cooldowns=upvalue(upvalue(upvalue(p.BlacklistBanner.deferNewBlacklist,"silence"),"startCooldown"),"cooldowns")
     local defer=p.BlacklistBanner.deferNewBlacklist
     local record=s:add("Fresh Person","fresh")
     local function armed() return next(cooldowns[3] or {})~=nil or next(cooldowns[4] or {})~=nil end
