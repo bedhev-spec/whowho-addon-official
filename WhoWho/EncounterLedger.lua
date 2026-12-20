@@ -185,10 +185,6 @@ function E.revision()
     return revision
 end
 
-function E.isActive(id)
-    return active[id]~=nil
-end
-
 local function savedGuid(record)
     return record.guid or (record.lastKnown and record.lastKnown.guid)
 end
@@ -667,12 +663,6 @@ function E.groups(region,now)
         return seenLater(x,y)
     end)
     return entries,boundary,byId,groups
-end
-
-function E.matchesGroup(region,now,id,key)
-    local _,_,byId=E.groups(region,now)
-    local group=byId[id]
-    return group and group.episodeKeys[id]==key
 end
 
 -- Name lookup for identity checks of writes (a GUID match under another name is never this record's name).

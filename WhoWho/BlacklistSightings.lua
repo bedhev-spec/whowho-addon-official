@@ -78,7 +78,7 @@ function B.installSightings()
     local function stopEncounter(episode,at)
         if episode.encounter then
             ledger.stop(episode.encounter.id,(episode.encounterAbsentSince or at)-episode.startedClock)
-            episode.encounter,episode.encounterAbsentSince=nil,nil
+            episode.lastEncounter,episode.encounter,episode.encounterAbsentSince=episode.encounter,nil,nil
         end
     end
     local function resetSightings()
@@ -485,7 +485,7 @@ function B.installSightings()
                     return
                 end
                 if not parentVisible then deferHidden(); return end
-                saved.encounter=entry.episode.encounter -- lets a "+N" click select this player on the Encounters page
+                saved.encounter=entry.episode.encounter or entry.episode.lastEncounter -- for a "+N" click; the last one when the meeting ended while the alert waited
                 local ownsAppearance=B.showLive(saved.name,saved.shown,saved,saved.class or entry.sighting.class or saved.hint)
                 if not ownsAppearance then break end
                 retry.painted=B.liveOwner()

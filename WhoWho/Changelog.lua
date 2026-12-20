@@ -20,6 +20,13 @@ M.entries={
                 "WhoWho a maintenant sa page dans les Options du jeu, onglet AddOns, avec un bouton qui ouvre ses paramètres.",
                 "Vous pouvez maintenant copier votre liste noire personnelle sous forme de texte et en importer une reçue d’un autre joueur, dans Paramètres > Import/Export. Les notes importées sont facultatives et signalées comme importées.",
             }},
+        {kind="fixed",
+            en={
+                "In rare cases, a click on a banner that counts other players nearby opened Encounters on the wrong player. This no longer happens.",
+            },
+            fr={
+                "Dans de rares cas, un clic sur une bannière signalant plusieurs joueurs ouvrait la page Rencontres sur le mauvais joueur. C’est corrigé.",
+            }},
     }},
     {version="1.2.2",sections={
         {kind="new",
