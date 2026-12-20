@@ -147,6 +147,27 @@ local function top(list)
     for i=1,math.min(5,#list) do out[i]=list[i].at.." "..list[i].n end
     return table.concat(out,", ")
 end
+-- Raw pcall is for questions to the client, where a failure is a normal answer. WhoWho's own code goes through P.Signals.try, which
+-- reports a failure. Each file has an exact number of raw pcall (comments and strings excluded); a file not listed has none.
+-- Signals and NativeRead are where pcall belongs. Replacing one raw call with another in the same file is not noticed.
+local rawPcall={}
+for file,n in ([[
+AchievementBanner=8 AchievementBannerFx=5 Achievements=2 AddressBook=1 AlertSound=1 AutomaticChecks=1 BatchRefresh=1 BlacklistBanner=6
+BlacklistChatMute=1 BlacklistGuard=6 BlacklistSightingRead=1 BlacklistSightings=2 BlacklistTransfer=1 Bootstrap=9 EditorDialog=1
+EncounterPane=1 Fields=1 FriendGroup=2 FriendInvite=3 GameOptions=3 GroupPane=1 GroupRecorder=4 GuildBlacklist=6 GuildBlacklistActions=1
+GuildRosterRead=2 LfgHighlight=8 ManualAddressBook=2 NameplateCheck=1 NativeRead=4 NewLookNotice=2 PlayerEvidence=2 PlayerMenu=2
+PlayerTooltip=6 RelogCycle=4 RosterActions=2 RosterDelete=2 RosterRefresh=5 SaveReminder=2 Settings=1 Shell=6 Signals=6 TargetCheck=12
+Theme=10 Typography=5 UnitReader=2 WhoLookup=15 WhoResult=2
+]]):gmatch("(%w+)=(%d+)") do rawPcall[file]=tonumber(n) end
+for _,file in ipairs(order) do
+    local text=" "..code(file):gsub('"[^"\n]*"','""'):gsub("'[^'\n]*'","''")
+    local _,found=text:gsub("[^%w_.]pcall%f[^%w_]","")
+    local allowed=rawPcall[file] or 0
+    check(found==allowed,file.." has "..found.." raw pcall, the list allows "..allowed
+        ..": a call to your own code goes through P.Signals.try (it reports a failure); a question to the client may stay a pcall, then change the list")
+end
+for file in pairs(rawPcall) do check(layers[file],file.." is in the pcall list but is not a module") end
+
 print("largest files: "..top(sizes))
 print("longest top-level functions: "..top(longest))
 
