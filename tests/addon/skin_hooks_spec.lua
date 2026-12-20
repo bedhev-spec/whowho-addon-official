@@ -37,7 +37,7 @@ local function tour(S)
     S.SetSection("encounters")
     for _,view in ipairs({"group","pvp","blacklist"}) do S.SetEncountersView(view) end
     S.SetSection("settings")
-    for _,tab in ipairs({"alerts","friends","encounters","changelog","general"}) do S.settingsTabs[tab]:Click() end
+    for _,tab in ipairs({"alerts","friends","encounters","changelog","general","transfer"}) do S.settingsTabs[tab]:Click() end
 end
 
 local function ser(v,seen,depth)

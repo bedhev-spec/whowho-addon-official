@@ -179,7 +179,7 @@ for _,width in ipairs({1284,1054,724,480}) do
         local pb,_,_,Sb=K.boot(width,{theme="forever"},nil,language)
         eq(pa.LayoutMetrics.cellPad,0,tag..": the WhoWho look has no cell padding"); eq(pb.LayoutMetrics.cellPad,1,tag..": the skin adds 1")
         Sa.SetSection("settings"); Sb.SetSection("settings")
-        for _,page in ipairs({"alerts","friends","encounters","general","changelog"}) do
+        for _,page in ipairs({"alerts","friends","encounters","general","changelog","transfer"}) do
             Sa.settingsTabs[page]:Click(); Sb.settingsTabs[page]:Click()
             local a,b=visibleCells(Sa.settings,{}),visibleCells(Sb.settings,{})
             local ptag=tag.." "..page
@@ -197,7 +197,8 @@ for _,width in ipairs({1284,1054,724,480}) do
                     check(room>=topOf(cell)+cell:GetHeight(),ptag..": "..pair[2].." cell "..i.." ends inside its page ("..room..")")
                 end
             end
-            for i=1,#a do
+            -- Import/Export holds bare tick boxes, not cell rows: no caption, no cell padding to measure.
+            for i=1,page=="transfer" and 0 or #a do
                 local m,n=measure(a[i]),measure(b[i])
                 local ctag=ptag.." cell "..i
                 eq(n.textHeights,m.textHeights,ctag..": the same text heights in both themes")

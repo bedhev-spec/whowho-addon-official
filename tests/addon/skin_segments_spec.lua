@@ -100,7 +100,7 @@ do
     plateCheck(S.viewSwitch,"Encounters switch")
 end
 S.SetSection("settings")
-for _,tab in ipairs({"alerts","friends","encounters","changelog","general"}) do S.settingsTabs[tab]:Click() end
+for _,tab in ipairs({"alerts","friends","encounters","changelog","general","transfer"}) do S.settingsTabs[tab]:Click() end
 local seen={theme=0,other=0}
 for _,node in ipairs(s.nodes) do
     if node.kind=="Frame" and node.buttons and node~=S.viewSwitch and trackOf(node) then

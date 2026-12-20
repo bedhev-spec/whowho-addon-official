@@ -13,6 +13,7 @@ local heading,caption,danger=I.rgb("FFD100"),I.rgb("E8CFA5"),I.rgb("FF6B57")
 local palette={
     background="1C1A17",panel="120D0A",header="25201C",raised="201711",railTint="0E0A08",noteInset="0B0705",
     selected="33260C",friendSelected="3D2A0A",hover="241A10",pressed="0E0A07",selectedHover="4A360C",selectedPressed="2A1E08",
+    importMark="412617", -- 20 % warning over panel, as Theme.lua derives it
     line="5E4D37",rowRule="33281D",selectedRule="FFD100",
     copper="FFD100",copperHover="FFE066",copperPressed="D9AE00",copperEdge="8A6A10",ink="1E1606",
     secondaryText="FFD100",controlBorder="7A6148",controlTrack="4A3E33",favorite="FFD100",warning="FF8A4C",
@@ -545,6 +546,12 @@ function painters.button(b)
     else
         local chosen=enabled and b.selected
         plate(b,"plate",chosen and rowGlow or rowPlate,rowMargins,b.background)
+        -- An import's row keeps its plate with a flat fill inside the frame; selected and hovered keep the gold art.
+        if b.marked and not chosen and not hovered then
+            local mark=art(b,"mark","BACKGROUND",2)
+            mark:ClearAllPoints(); mark:SetPoint("TOPLEFT",b.background,"TOPLEFT",3,-3); mark:SetPoint("BOTTOMRIGHT",b.background,"BOTTOMRIGHT",-3,3)
+            mark:SetColorTexture(unpack(C.importMark)); mark:Show()
+        end
         if hovered and not chosen then
             local glow=plate(b,"over",rowGlow,rowMargins,b.background)
             glow:SetBlendMode("ADD"); glow:SetAlpha(.35)

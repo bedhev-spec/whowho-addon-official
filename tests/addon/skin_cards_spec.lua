@@ -470,7 +470,7 @@ do
     S.Select(nil); verify(S.details,"friend prompt")
     S.SetSection("blacklist"); S.rows[1]:Click(); verify(S.details,"blacklist")
     S.SetSection("settings")
-    for _,tab in ipairs({"alerts","friends","encounters","general"}) do S.settingsTabs[tab]:Click(); verify(S.settings.side,"settings "..tab) end
+    for _,tab in ipairs({"alerts","friends","encounters","general","transfer"}) do S.settingsTabs[tab]:Click(); verify(S.settings.side,"settings "..tab) end
     check(seen>20,"the contrast check read many labels ("..seen..")")
 end
 

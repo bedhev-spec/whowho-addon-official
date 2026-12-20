@@ -96,7 +96,7 @@ for _,section in ipairs({"guildBlacklist","achievements"}) do S.SetSection(secti
 S.SetSection("encounters")
 for _,view in ipairs({"group","pvp","blacklist"}) do S.SetEncountersView(view); audit("encounters "..view) end
 S.SetSection("settings")
-for _,tab in ipairs({"alerts","friends","encounters","changelog","general"}) do S.settingsTabs[tab]:Click(); audit("settings "..tab) end
+for _,tab in ipairs({"alerts","friends","encounters","changelog","general","transfer"}) do S.settingsTabs[tab]:Click(); audit("settings "..tab) end
 
 -- A pager's arrows are gold, not the cream of the bordered icons.
 do

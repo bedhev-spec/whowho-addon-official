@@ -255,7 +255,7 @@ end
 -- 3. Setting rows.
 do
     S.SetSection("settings")
-    for _,tab in ipairs({"alerts","friends","encounters","changelog","general"}) do S.settingsTabs[tab]:Click() end
+    for _,tab in ipairs({"alerts","friends","encounters","changelog","general","transfer"}) do S.settingsTabs[tab]:Click() end
     local toggles,switches={},{}
     for _,node in ipairs(s.nodes) do
         if node.skinRowGlow then
@@ -776,7 +776,12 @@ for _,width in ipairs({1284,1054,724}) do
         Sx.SetSection("encounters")
         for _,view in ipairs({"group","pvp","blacklist"}) do Sx.SetEncountersView(view); step("encounters "..view) end
         Sx.SetSection("settings")
-        for _,tab in ipairs({"alerts","friends","encounters","changelog","general"}) do Sx.settingsTabs[tab]:Click(); step("settings "..tab) end
+        for _,tab in ipairs({"alerts","friends","encounters","changelog","general","transfer"}) do Sx.settingsTabs[tab]:Click(); step("settings "..tab) end
+        -- The import confirmation, over the Import/Export page.
+        local sent=assert(w.BlacklistTransfer.encode({export=function() return {regions={[3]={r001={membership="blacklist",identityState="resolved",fullName="New Player",reasonIds={"spam"}}}}} end},3,true))
+        Sx.transfer.importField:SetText(sent); Sx.transfer.importButton:Click()
+        check(Sx.transfer.dialog and Sx.transfer.dialog:IsShown(),tag..": the import confirmation opens")
+        step("import confirmation"); Sx.transfer.dialog:Hide()
         w.BlacklistBanner.toggleTest(); step("test banner"); w.BlacklistBanner.hideTest()
         Sx.SetSection("friend")
         Sx.deleteDialog:Show(); step("delete dialog"); Sx.deleteDialog:Hide()
