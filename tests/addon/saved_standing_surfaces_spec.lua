@@ -202,7 +202,7 @@ do
     check(issue("other guid","Fiona Friend","Fiona Friend","other")=="Player identity changed. Check the saved Friend.","same name, another GUID: identity changed")
     check(issue("renamed","Olga Oldname","Nina Newname","R1")==nil,"a unit under a new name is not matched to the record by GUID")
     local draft
-    for _,record in pairs(store.activeRecords(3)) do if record.fullName=="Dora" then draft=record end end
+    store.eachActive(3,function(record) if record.fullName=="Dora" then draft=record end end)
     check(A.invite.issue(draft,A.invite.context())=="A saved Friend with a complete name is required.","a one-part draft cannot be invited")
     local black=assert(store.find(3,"Bruno Black"))
     check(A.invite.issue(black,A.invite.context())=="A saved Friend with a complete name is required.","a Blacklist entry cannot be invited")

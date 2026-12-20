@@ -146,7 +146,7 @@ do
     assert(own, "setup: the live record")
     cache("Ann Own", {class="WARRIOR", guid="G-ann", at=100})
     local before = p.SavedStanding and store.export()
-    local counts = {find=0, findByGuid=0, get=0, activeRecords=0, holderId=0}
+    local counts = {find=0, findByGuid=0, get=0, holderId=0}
     local originals = {}
     for name in pairs(counts) do
         originals[name] = store[name]
@@ -157,7 +157,7 @@ do
     local calls = counts.holderId
     for name, original in pairs(originals) do store[name] = original end
     check(class == "WARRIOR", "the own record is found and the GUID cache gives its class")
-    check(counts.find == 0 and counts.findByGuid == 0 and counts.get == 0 and counts.activeRecords == 0,
+    check(counts.find == 0 and counts.findByGuid == 0 and counts.get == 0,
         "no copying lookup runs when the own record is given")
     check(calls == 1 and incomplete == "MAGE", "an incomplete name returns the shared class without calling holderId")
     check(type(store.holderId(3, "Ann Own", "G-ann")) == "number", "holderId returns an id, not a record")

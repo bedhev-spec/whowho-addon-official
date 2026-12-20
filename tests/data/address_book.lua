@@ -39,17 +39,9 @@ check(assert(store.findByGuid(3, "guid-seen")).id == seen.id and store.get(seen.
 local unchanged = assert(store.get(first.id))
 check(unchanged.note == "original" and unchanged.membership == "friend", "duplicates cannot edit or move")
 local draft = assert(store.add({ fullName = "Élan", identityState = "unresolved", membership = "friend" }, 100))
-local active = assert(store.activeRecords(3))
-check(active[first.id].region == 3 and active[draft.id].identityState == "unresolved" and active[cross.id] == nil,
-    "active snapshot includes only the selected region and global drafts")
-active[first.id].reasonIds[1], active[draft.id].fullName = "mutated", "Changed"
-active[other.id] = nil
-check(store.get(first.id).reasonIds[1] == "r1" and store.get(draft.id).fullName == "Élan" and store.get(other.id),
-    "active snapshot changes cannot mutate saved records")
-local unused = assert(store.activeRecords("unused"))
-check(unused[draft.id] and next(unused, draft.id) == nil and next(unused) == draft.id, "unused region has only global drafts")
-reject(function() return store.activeRecords(nil) end, "invalid_region")
-reject(function() return store.activeRecords(0/0) end, "invalid_region")
+local snapshot = store.export()
+snapshot.drafts[draft.id].fullName = "Changed"
+check(store.get(draft.id).fullName == "Élan", "export changes cannot mutate saved records")
 local function ids(source, scope)
     local seen = {}
     check(source.eachActive(scope, function(record) seen[#seen + 1] = record.id end) == true, "iteration completes")
@@ -57,9 +49,9 @@ local function ids(source, scope)
     return table.concat(seen, ",")
 end
 local expected = {}
-for id in pairs(assert(store.activeRecords(3))) do expected[#expected + 1] = id end
+for _, record in pairs({first, other, isolated, seen, draft}) do expected[#expected + 1] = record.id end
 table.sort(expected)
-check(ids(store, 3) == table.concat(expected, ","), "eachActive visits the selected region and global drafts")
+check(ids(store, 3) == table.concat(expected, ","), "eachActive visits the selected region and global drafts, not another region")
 check(ids(store, "unused") == tostring(draft.id), "eachActive on an unused region visits only drafts")
 reject(function() return store.eachActive(nil, error) end, "invalid_region")
 reject(function() return store.eachActive(0/0, error) end, "invalid_region")

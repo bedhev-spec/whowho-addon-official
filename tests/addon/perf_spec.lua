@@ -226,9 +226,9 @@ do
     e.UnitClass=function() return "Mage","MAGE" end
     e.UnitLevel=function() return 42 end
     local namespace=upvalue(A.init,"namespace")
-    local calls={open=0,export=0,activeRecords=0}
+    local calls={open=0,export=0}
     local function wrap(target)
-        for _,key in ipairs({"export","activeRecords"}) do
+        for _,key in ipairs({"export"}) do
             local original=target[key]
             target[key]=function(...) calls[key]=calls[key]+1; return original(...) end
         end
@@ -250,7 +250,6 @@ do
     check(calls.open>0 and calls.export>0,"the save is counted")
     bound("1000 records, store opens",calls.open,1)
     bound("1000 records, store exports",calls.export,2)
-    bound("1000 records, activeRecords copies",calls.activeRecords,0)
 end
 
 -- View items never alias saved records.
