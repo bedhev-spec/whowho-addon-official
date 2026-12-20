@@ -159,7 +159,11 @@ do
     R.groupLeft = function() error("fault") end
     party.party1 = nil
     config.time = 700
+    local told, standard = {}, s.errorHandler
+    s.errorHandler = function(err) told[#told + 1] = err end
     check(pcall(function() S.checkStatus:Click() end), "the fault does not escape Check status")
+    s.errorHandler = standard
+    check(#told == 1 and tostring(told[1]):find("fault", 1, true), "the fault is reported once")
     check(not A.targetCheck.busy, "the check is not left busy")
     R.groupLeft = real
 end
