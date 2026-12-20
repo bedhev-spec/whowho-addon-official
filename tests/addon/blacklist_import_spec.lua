@@ -395,11 +395,12 @@ do
     for _,record in pairs(both.export().regions[3]) do check(record.note==nil or #record.note<=256,"note never exceeds 256") end
 end
 
--- Cost grows in line: 5,000 players into a book of 500 against 500 players into a book of 500.
+-- Cost grows in line, counted as name foldings (GuildBlacklistName.Key, run per player and per deleted entry), not seconds:
+-- 2,000 players cost about 10 times 200, not 100 times, and deleted entries are indexed once, not walked per added player.
 do
-    local function timed(count,tombstones)
+    local function folds(count,tombstones)
         local s,P,A,w=world()
-        for i=1,500 do w.put({fullName=pname(100000+i),reasonIds={"other"}}) end
+        for i=1,200 do w.put({fullName=pname(100000+i),reasonIds={"other"}}) end
         if tombstones then
             local data=A.store.export()
             data.archived=data.archived or {}
@@ -412,23 +413,19 @@ do
         A.refresh()
         local many={}
         for i=1,count do many[i]=row(pname(i),{"spam"},"n") end
-        local started=os.clock()
+        local N=P.GuildBlacklistName
+        local key,calls=N.Key,0
+        N.Key=function(...) calls=calls+1; return key(...) end
         local result=A.importBlacklist({rows=many,bad=0},true)
-        local took=os.clock()-started
-        check(result and result.added==count,count.." players imported")
-        return took
+        N.Key=key
+        check(result and result.added==count and A.store.find(3,pname(count))~=nil,count.." players imported")
+        return calls
     end
-    local small=timed(500)
-    local large=timed(5000)
-    local ratio=large/math.max(small,1e-6)
-    print(("import 500: %.2fs, 5000: %.2fs, ratio %.1f (linear is 10)"):format(small,large,ratio))
-    check(ratio<30,"5000 players cost about 10 times 500, not 100 times: "..ratio)
-    local smallTomb=timed(500,1500)
-    local largeTomb=timed(5000,1500)
-    local tombRatio=largeTomb/math.max(smallTomb,1e-6)
-    print(("with 1500 tombstones: 500: %.2fs, 5000: %.2fs, ratio %.1f; 500 without: %.2fs"):format(smallTomb,largeTomb,tombRatio,small))
-    check(tombRatio<30,"with 1500 tombstones the cost still grows in line: "..tombRatio)
-    check(smallTomb<small*3,"1500 tombstones barely slow an import: "..smallTomb.." against "..small)
+    local small,large=folds(200),folds(2000)
+    check(small>=200,"the count sees the work: "..small)
+    check(large<small*15,"2000 players cost about 10 times 200 foldings, not 100 times: "..small.." and "..large)
+    local withTombstones=folds(200,600)
+    check(withTombstones<small+3*600,"600 deleted entries are indexed once, not walked for each player: "..small.." and "..withTombstones)
 end
 
 -- A class named by the text: kept on the record as importedClass when the entry has none of its own; never counted twice.
