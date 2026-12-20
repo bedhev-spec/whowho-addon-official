@@ -41,7 +41,10 @@ check(unchanged.note == "original" and unchanged.membership == "friend", "duplic
 local draft = assert(store.add({ fullName = "Élan", identityState = "unresolved", membership = "friend" }, 100))
 local snapshot = store.export()
 snapshot.drafts[draft.id].fullName = "Changed"
-check(store.get(draft.id).fullName == "Élan", "export changes cannot mutate saved records")
+snapshot.regions[3][first.id].reasonIds[1] = "mutated"
+snapshot.regions[3][other.id] = nil
+check(store.get(first.id).reasonIds[1] == "r1" and store.get(draft.id).fullName == "Élan" and store.get(other.id),
+    "export changes cannot mutate saved records")
 local function ids(source, scope)
     local seen = {}
     check(source.eachActive(scope, function(record) seen[#seen + 1] = record.id end) == true, "iteration completes")
