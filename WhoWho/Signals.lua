@@ -33,8 +33,10 @@ function Signals.guard(fn,skipped)
             end
             return
         end
-        failures=failures+1
         local now=clock and clock()
+        -- A failure after a quiet spell is a first one again, though no success came between.
+        if failures>0 and type(now)=="number" and now-lastFail>=quiet then failures=0 end
+        failures=failures+1
         if type(now)=="number" then lastFail=now end
         resumeAt=failures>1 and type(now)=="number" and now+math.min(waitFirst*2^(failures-2),waitMax) or 0
         error(err,0)
@@ -69,13 +71,39 @@ function Signals.report(err)
     pcall(handler,err)
 end
 
--- Report function for a site that must swallow its error: same back-off as a guard, so a persistent fault is not reported per call.
-function Signals.reporter()
-    local raise=Signals.guard(function(err) error(err,0) end)
-    return function(err)
-        local ok,e=pcall(raise,err)
-        if not ok then Signals.report(e) end
+-- One guard per error text, shared by Signals.try and every reporter; texts past the 50th, non-strings and hidden values share one.
+local maxTexts=50
+local texts,textCount={},0
+local function raise(err) error(err,0) end
+local shared=Signals.guard(raise)
+local function waitOf(err)
+    if type(issecretvalue)=="function" and issecretvalue(err) or type(err)~="string" then return shared end
+    local wait=texts[err]
+    if not wait and textCount<maxTexts then
+        wait=Signals.guard(raise)
+        texts[err],textCount=wait,textCount+1
     end
+    return wait or shared
+end
+
+-- The guard saves its count before it raises, so a handler that fails again inside cannot loop. Raises only without a handler.
+local function hand(err)
+    local ok,e=pcall(waitOf(err),err)
+    if not ok then Signals.report(e) end
+end
+
+-- Report function for a site that must swallow its error (same wait as Signals.try).
+function Signals.reporter()
+    return hand
+end
+
+local function settle(ok,...)
+    if not ok then pcall(hand,(...)) end
+    return ok,...
+end
+-- pcall for WhoWho's own code: returns what pcall returns and reports a failure. Never raises, whatever the handler does.
+function Signals.try(fn,...)
+    return settle(pcall(fn,...))
 end
 
 -- A handler added during an emit waits for the next one; a nested emit runs fully before the outer continues.

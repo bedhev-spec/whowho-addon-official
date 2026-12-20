@@ -130,6 +130,27 @@ for _,every in ipairs({2,4}) do
     check(ran==again+1,"after a quiet spell the next throw is a first one again")
 end
 
+-- A failure after a quiet spell is a first one again even with no success in between; a fault that keeps failing never restarts.
+do
+    now=0
+    local r=rig()
+    r.broken=true
+    for _=1,12 do r.call(); now=now+40 end
+    local runs=r.runs
+    now=now+70
+    r.call(); r.call()
+    check(r.runs==runs+2,"after a quiet spell without a success two throws in a row run at once")
+    r.call()
+    check(r.runs==runs+2,"and the third waits again")
+    now=0
+    local steady=rig()
+    steady.broken=true
+    local DT=.05
+    for _=1,10*60/DT do steady.call(); now=now+DT end
+    check(steady.errors>=26 and steady.errors<=28,"ten minutes of a steady fault raise "..steady.errors.." errors, with no restart")
+    print("guard steady fault, 600 s in 0.05 s steps: "..steady.errors.." raised errors")
+end
+
 -- Each guard has its own state.
 do
     now=0
