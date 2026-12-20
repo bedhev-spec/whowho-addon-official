@@ -8,6 +8,9 @@ local function online(row)
     local on, away, busy, off = member(enums, "Online"), member(enums, "Away"), member(enums, "Busy"), member(enums, "Offline")
     if on ~= nil and presence == on or away ~= nil and presence == away or busy ~= nil and presence == busy then return true end
     if off ~= nil and presence == off then return false end
+    -- On the mobile app the character is not in the game.
+    local mobile = member(enums, "OnlineMobile")
+    if mobile ~= nil and presence == mobile then return false end
 end
 
 local function memberIds(api, club)
