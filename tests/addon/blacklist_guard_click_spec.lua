@@ -754,6 +754,114 @@ do
         check(box:GetText()=="Third" and #paneRows(p)==1 and selectedRow(p)==nil,
             "a click with no row keeps the typed filter and the list and selects nothing")
     end
+
+    -- An alert that waited behind another one: the "+N" click still selects the player it names, even when the meeting ended.
+    local function waited(setup,steps,plus)
+        local p,s,e,_,w,first,second=plusWorld()
+        if setup then setup(w,s,p) end
+        local blocker=s:add("Fourth Person","gp4")
+        s:set("target",blocker.fullName,blocker.guid,true); s.advance(1)
+        steps(s,first,e)
+        for _=1,100 do
+            local live=w.live()
+            if shown(live) and live.character:GetText()==first.fullName then break end
+            s:tick(.25)
+        end
+        local live=w.live()
+        check(shown(live) and live.character:GetText()==first.fullName,"fixture: the waiting alert names the right player")
+        if plus then
+            s:set("mouseover",second.fullName,second.guid,true); s:tick(.25); s:tick(.4)
+            check(live.more:GetText()=="+1 other nearby" and live.groupProgress,"fixture: the waited alert counts one other player")
+        end
+        return p,s,e,w,first
+    end
+    local function ended(e,first)
+        for _,row in ipairs(e.WhowhoEncounterDB.regions[3]) do
+            if row.playerId==first.id and row.endedAt then return true end
+        end
+    end
+    local function leaves(s,first) s:set("target",first.fullName,first.guid,true); s:set("target",nil,nil,true) end
+
+    do
+        local p,_,e,w,first=waited(nil,leaves,true)
+        check(ended(e,first),"fixture: the meeting had ended before the alert showed")
+        w.click("LeftButton")
+        local row=selectedRow(p)
+        check(p.Shell.section=="encounters" and row and row.playerId==first.id,"a waited alert, player gone: their row is selected")
+    end
+
+    do
+        local p,_,e,w,first=waited(earlierPick,leaves,true)
+        check(ended(e,first),"fixture: the meeting had ended before the alert showed, another row was picked before")
+        w.click("LeftButton")
+        local row=selectedRow(p)
+        check(row and row.playerId==first.id,"a waited alert with another row picked before: their row is selected, not the other one")
+    end
+
+    do
+        -- The player left for over 5 s and came back before the alert showed.
+        local p,_,_,w,first=waited(nil,function(s,first)
+            leaves(s,first); s:tick(5.5)
+            s:set("target",first.fullName,first.guid,true); s:tick(.5); s:set("target",nil,nil,true)
+        end,true)
+        w.click("LeftButton")
+        local row=selectedRow(p)
+        check(row and row.playerId==first.id,"a waited alert, player left and came back: their row is selected")
+    end
+
+    do
+        -- The identity turns unreadable, the first meeting ends, the same episode meets again in another zone: the open one wins.
+        local p,s,e,_,w,first,second=plusWorld()
+        local blocker=s:add("Fourth Person","gp4")
+        s:set("target",blocker.fullName,blocker.guid,true); s:tick(8.2)
+        local zone="Durotar"
+        e.GetRealZoneText=function() return zone end
+        s:set("target",first.fullName,first.guid,true)
+        s:tick(.25)
+        s.units.target.restricted=true; s:event("PLAYER_TARGET_CHANGED")
+        s:tick(6.5)
+        check(w.groups(first.guid)[1].row.endedAt,"fixture: the first meeting ended")
+        zone="Orgrimmar"
+        s.units.target.restricted=nil; s:event("PLAYER_TARGET_CHANGED")
+        for _=1,60 do
+            if shown(w.live()) and w.live().character:GetText()==first.fullName then break end
+            s:tick(.25)
+        end
+        local live=w.live()
+        check(shown(live) and live.character:GetText()==first.fullName,"fixture: the alert names the right player")
+        s:set("mouseover",second.fullName,second.guid,true); s:tick(.25); s:tick(.4)
+        check(live.more:GetText()=="+1 other nearby" and live.groupProgress,"fixture: the alert counts one other player")
+        local groups=w.groups(first.guid)
+        check(#groups==1 and not groups[1].row.endedAt,"fixture: a meeting is open when the alert shows")
+        w.click("LeftButton")
+        local row=selectedRow(p)
+        check(row and row.playerId==first.id and row.zone=="Orgrimmar","the open meeting wins over the one that ended")
+    end
+
+    do
+        -- No "+N": the click opens the entry of the player the alert names.
+        local p,_,_,w,first=waited(nil,leaves,false)
+        w.click("LeftButton")
+        check(p.Shell.section=="blacklist" and selectedName(p)==first.fullName,"a waited alert without +N opens that player's entry")
+    end
+
+    do
+        -- The alert goes away just before the page reads its owner: the earlier pick stays.
+        local p,s,_,_,w,first,second=plusWorld()
+        earlierPick(w,s,p)
+        plusAlert(w,s,first,second)
+        local pane,reached=p.Shell.encounters
+        local real=pane.Refresh
+        pane.Refresh=function(self,id,...)
+            if id then reached=true; w.live():Hide() end
+            return real(self,id,...)
+        end
+        w.click("LeftButton")
+        pane.Refresh=real
+        local row=selectedRow(p)
+        check(reached,"fixture: the page was asked to select the shown player")
+        check(row and row.name=="Third Person","an alert that is gone before the page reads its owner changes nothing")
+    end
 end
 
 do

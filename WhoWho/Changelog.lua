@@ -18,6 +18,13 @@ M.entries={
             fr={
                 "WhoWho a maintenant sa page dans les Options du jeu, onglet AddOns, avec un bouton qui ouvre ses paramètres.",
             }},
+        {kind="fixed",
+            en={
+                "When a banner counts other players nearby, a click no longer opens Encounters on the wrong player.",
+            },
+            fr={
+                "Si la bannière signale plusieurs joueurs, un clic n’ouvre plus la page Rencontres sur le mauvais joueur.",
+            }},
     }},
     {version="1.2.2",sections={
         {kind="new",
