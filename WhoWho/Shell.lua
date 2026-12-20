@@ -845,14 +845,15 @@ local function openFromBanner(saved,ownsBanner,encounters)
     if S.section~=target or S.scrim:IsShown() or not owns() then return end
     if encounters then
         local encounter=saved.encounter
-        if encounter then S.encounters:Refresh(encounter.id,encounter,owns) end
+        -- Id 0 (ledger ids start at 1) finds no group, so the page clears an earlier pick.
+        S.encounters:Refresh(encounter and encounter.id or 0,encounter,owns)
         return
     end
     local record=find()
     if record then revealEntry(record) end
 end
 function S.OpenBlacklistEntry(saved,ownsBanner) openFromBanner(saved,ownsBanner) end
--- A banner that counts other players opens Encounters, with the shown player's row selected when it was recorded.
+-- A banner that counts other players opens Encounters, with the shown player's row selected when it was recorded, else none.
 function S.OpenEncounters(saved,ownsBanner) openFromBanner(saved,ownsBanner,true) end
 function S.Toggle() S.Create(); if S.window:IsShown() then S.window:Hide() else S.Open() end end
 function S.Copy(record)
