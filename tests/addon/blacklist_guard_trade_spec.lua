@@ -136,6 +136,15 @@ check(table.concat(w.log,"|")=="cancel|hide:TRADE|print:Declined a trade from Sc
     "a repeat request inside 1 s is cancelled again with one line")
 s.advance(2); w.theyOpen("Scam Person")
 check(#w.log==8 and w.log[8]:find("^print:"),"a later request is declined and printed again")
+-- The line throttle counts from the printed line, not from quiet repeats.
+w.reset(); w.theyOpen("Scam Person"); s.advance(.5); w.theyOpen("Scam Person"); s.advance(.7); w.theyOpen("Scam Person")
+local lines=0
+for _,entry in ipairs(w.log) do if entry:find("^print:") then lines=lines+1 end end
+check(lines==2,"requests at 0, 0.5 and 1.2 s print two lines")
+-- A duplicate that is only alerted while declining is on alerts once.
+p.db.guardTradeDecline="fraud"; p.db.guardTradeWarn="all"
+w.reset(); before=w.sounds(); w.theyOpen("Rude Person"); p.BlacklistBanner.hideLive(); w.theyOpen("Rude Person")
+check(#w.log==0 and w.sounds()==before+1 and not shown(live()),"a duplicate undeclined request alerts once")
 p.db.guardTradeDecline="off"; p.db.guardTradeWarn="all"
 w.reset(); before=w.sounds(); w.theyOpen("Scam Person"); p.BlacklistBanner.hideLive(); w.theyOpen("Scam Person")
 check(w.sounds()==before+1 and not shown(live()),"a duplicate request alerts once")

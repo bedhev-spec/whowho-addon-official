@@ -7,7 +7,8 @@ local M={}
 A.blacklistGuard=M
 
 -- Payload positions of the sender name and GUID; window is the seconds a repeat from one sender stays silent.
--- An invite or a trade request repeats only as a duplicate event; a whisper follows the sightings' 30 s per-player cooldown.
+-- An invite repeats only as a duplicate event; a whisper follows the sightings' 30 s per-player cooldown.
+-- A repeated trade request is still declined; the window throttles only its chat line and alert.
 local actions={
     PARTY_INVITE_REQUEST={text="Invited you",name=1,guid=8,window=1},
     CHAT_MSG_WHISPER={text="Whispered you",name=2,guid=12,window=30},
