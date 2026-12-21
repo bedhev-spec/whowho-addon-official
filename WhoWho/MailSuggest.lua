@@ -10,7 +10,6 @@ local BOX, BLIZZARD, REPAINT = "SendMailNameEditBox", "Blizzard_MailFrame", "Aut
 local ours = setmetatable({}, {__mode = "k"})
 -- nil before install, then "waiting" (mail frame not loaded), "on" or "off" (feature unavailable for the session).
 local state
-local report = P.Signals.reporter()
 
 local function key(name) return P.GuildBlacklistName.Key(name) end
 
@@ -67,9 +66,8 @@ local function wrap(original)
     return function(text, numResults, ...)
         local results = original(text, numResults, ...)
         if not P.db or P.db.mailFriendSuggestions == false then return results end
-        local ok, merged = pcall(merge, results, text, numResults)
+        local ok, merged = P.Signals.try(merge, results, text, numResults)
         if ok then return merged end
-        pcall(report, merged)
         return results
     end
 end
@@ -112,7 +110,7 @@ local function hook()
     end
     state = pcall(setter, box, wrap(original), unpack(params)) and "on" or "off"
     if type(hooksecurefunc) == "function" and type(_G[REPAINT]) == "function" then
-        pcall(hooksecurefunc, REPAINT, function(...) local ok, err = pcall(repaint, ...); if not ok then pcall(report, err) end end)
+        pcall(hooksecurefunc, REPAINT, function(...) P.Signals.try(repaint, ...) end)
     end
 end
 

@@ -188,8 +188,29 @@ do
     local list=w.suggest("mir")
     check(w.names(list)=="Mirror Image","a failure returns Blizzard's results alone")
     check(#w.reports==1 and tostring(w.reports[1]):find("boom"),"the failure is reported")
+    check(w.reports[1]=="boom","the report carries the error's own text")
     w.p.manual.store.eachActive=find
     check(w.names(w.suggest("mir"))=="Mira Stone,Mirror Image","the wrapper works again afterwards")
+end
+
+-- A failing repaint is reported, never raised into Blizzard's paint; the button keeps Blizzard's text, the next paint is teal again.
+do
+    local w=rig({blizzard={{name="Mirror Image",priority=1}}})
+    w.friend("Mira Stone")
+    local list=w.suggest("mir")
+    local button=w.e.AutoCompleteButton1
+    local plain=button.SetText
+    button.SetText=function(self,text)
+        if text:find("20B2AA",1,true) then error("paint boom",0) end
+        plain(self,text)
+    end
+    local ok=pcall(w.e.AutoComplete_UpdateResults,w.box,list,nil)
+    check(ok,"a failing repaint does not raise into Blizzard's paint")
+    check(#w.reports==1 and w.reports[1]=="paint boom","the repaint failure is reported once with its own text")
+    check(button.text=="Mira Stone","the button keeps Blizzard's text after a failed repaint")
+    button.SetText=plain
+    w.e.AutoComplete_UpdateResults(w.box,list,nil)
+    check(button.text=="|cff20B2AAMira Stone|r" and #w.reports==1,"the next paint is teal again, nothing more reported")
 end
 
 -- Late install: the mail frame loads after boot.
