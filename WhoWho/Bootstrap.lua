@@ -323,7 +323,7 @@ loader:SetScript("OnEvent",function(self,event,addon,extra,...)
         P.manual.whoLookup.cancel(event=="PLAYER_REGEN_DISABLED")
         return
     end
-    if event=="PARTY_INVITE_REQUEST" or event=="CHAT_MSG_WHISPER" then P.manual.blacklistGuard.onEvent(event,addon,extra,...); return end
+    if event=="PARTY_INVITE_REQUEST" or event=="CHAT_MSG_WHISPER" or event=="TRADE_REQUEST" then P.manual.blacklistGuard.onEvent(event,addon,extra,...); return end
     if event=="PLAYER_TARGET_CHANGED" then onTarget(event); return end
     if event=="UPDATE_MOUSEOVER_UNIT" then onMouseover(event); return end
     if event=="NAME_PLATE_UNIT_ADDED" or event=="NAME_PLATE_UNIT_REMOVED" then onNameplate(event,addon); return end

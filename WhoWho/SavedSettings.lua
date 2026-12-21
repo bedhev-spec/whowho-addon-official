@@ -18,6 +18,12 @@ function SavedSettings.groupDwell(value)
     return SavedSettings.defaultDwell
 end
 
+-- Trade guard choice: "fraud" (scam entries only), "all" or "off"; any other saved value is the default.
+function SavedSettings.tradeChoice(value,default)
+    if value=="fraud" or value=="all" or value=="off" then return value end
+    return default
+end
+
 -- Builds P.db from the old saved table. scale and version come from the caller: they need the client.
 -- A scale that is not a finite number becomes 1; boot then bounds it to the slider range, never to the viewport.
 -- Keys other modules restore (colour, banner, sounds, refresh cooldown) are not set here.
@@ -40,6 +46,8 @@ function SavedSettings.restore(old,scale,version)
         mailFriendSuggestions=old.mailFriendSuggestions~=false,
         guardWarn=old.guardWarn~=false,
         guardDeclineInvites=old.guardDeclineInvites==true,
+        guardTradeWarn=SavedSettings.tradeChoice(old.guardTradeWarn,"fraud"),
+        guardTradeDecline=SavedSettings.tradeChoice(old.guardTradeDecline,"off"),
         groupDwell=SavedSettings.groupDwell(old.groupDwell)}
     -- On by default: only an explicit false is kept. Nameplates keeps either boolean.
     for _,key in ipairs({"automaticTarget","automaticMouseover","relogRefresh"}) do

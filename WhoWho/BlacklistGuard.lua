@@ -1,4 +1,4 @@
--- Warns when a blacklisted player invites or whispers you: the Blacklist banner, with the action named.
+-- Warns when a blacklisted player invites, whispers or opens a trade with you: the Blacklist banner, with the action named.
 -- A left click on it opens the entry.
 local P=WhowhoPreview
 local A=P.manual
@@ -7,12 +7,14 @@ local M={}
 A.blacklistGuard=M
 
 -- Payload positions of the sender name and GUID; window is the seconds a repeat from one sender stays silent.
--- An invite repeats only as a duplicate event; a whisper follows the sightings' 30 s per-player cooldown.
+-- An invite or a trade request repeats only as a duplicate event; a whisper follows the sightings' 30 s per-player cooldown.
 local actions={
     PARTY_INVITE_REQUEST={text="Invited you",name=1,guid=8,window=1},
     CHAT_MSG_WHISPER={text="Whispered you",name=2,guid=12,window=30},
+    -- Only the other player's trade raises it (the "Trade with X?" popup); it carries no GUID.
+    TRADE_REQUEST={text="Opened a trade with you",name=1,window=1},
 }
-local lastWarned,busy,registered={},false,false
+local lastWarned,busy,registered,tradeRegistered={},false,false,false
 local timer,age,mine
 
 local function stopTimer()
@@ -65,15 +67,34 @@ local function warn(spec,saved)
     return true
 end
 
+-- Whether a trade setting ("fraud", "all", "off") covers this entry.
+local function inScope(mode,saved) return mode=="all" or mode=="fraud" and saved.fraud==true end
+
+-- Cancels the trade request like its popup's No, closes the popup and prints one line; false when the cancel failed.
+local function declineTrade(name)
+    if not readable(CancelTrade) or not pcall(CancelTrade) then return false end
+    if readable(StaticPopup_Hide) then pcall(StaticPopup_Hide,"TRADE") end
+    pcall(print,P.L("Declined a trade from %s."):format(name))
+    return true
+end
+
 local function handle(event,...)
     local spec=actions[event]
     if not spec or not P.db then return end
+    local trade=event=="TRADE_REQUEST"
     local warns=P.db.guardWarn==true
     local declines=event=="PARTY_INVITE_REQUEST" and P.db.guardDeclineInvites==true
+    local warnMode,declineMode
+    if trade then
+        local choice=P.SavedSettings.tradeChoice
+        warnMode,declineMode=choice(P.db.guardTradeWarn,"fraud"),choice(P.db.guardTradeDecline,"off")
+        warns,declines=warnMode~="off",declineMode~="off"
+    end
     if not warns and not declines then return end
     local store,region=A.store,A.region
     if not store or not region then return end
-    local raw,guid=(select(spec.name,...)),(select(spec.guid,...))
+    local raw,guid=(select(spec.name,...)),nil
+    if spec.guid then guid=(select(spec.guid,...)) end
     if not readable(raw) or type(raw)~="string" or raw=="" then return end
     if guid~=nil and (not readable(guid) or type(guid)~="string") then return end
     if guid=="" then guid=nil end
@@ -91,11 +112,20 @@ local function handle(event,...)
     local G=P.GuildBlacklist
     local lookup=type(G)=="table" and type(G.bannerLookup)=="function" and (G.bannerLookup(region)) or nil
     local R=P.BlacklistSightingRead
-    local saved=R.savedSighting(store,region,name,guid,lookup)
+    local saved=R.savedSighting(store,region,name,guid,lookup,trade)
     -- Native reads can dispatch other callbacks: the book and region must still be the ones matched.
     if not saved or A.store~=store or A.region~=region or read(GetCurrentRegion)~=region then return end
+    if trade then warns,declines=inScope(warnMode,saved),inScope(declineMode,saved) end
     -- A Friend on the Guild Blacklist is warned, never declined.
     declines=declines and P.SavedStanding.of(store,region,name,guid,lookup).kind~="friend"
+    -- A declined trade shows no alert; a failed cancel falls through to it.
+    if trade and declines then
+        if declineTrade(saved.name) then
+            if now then prune(now); lastWarned[key]=now end
+            return
+        end
+        declines=false
+    end
     if warns then
         -- A banner fault must not block the decline.
         local ok,shown=pcall(warn,spec,saved)
@@ -120,7 +150,13 @@ end
 -- Whether declining invites is possible here.
 function M.declineAvailable() return registered and type(DeclineGroup)=="function" end
 
--- True only when install registered both events.
+-- Whether trade requests are registered (alerts and declines both need them).
+function M.tradeAvailable() return tradeRegistered end
+
+-- Whether declining trades is possible here.
+function M.tradeDeclineAvailable() return tradeRegistered and type(CancelTrade)=="function" end
+
+-- True only when install registered both invite and whisper events.
 function M.available() return registered end
 
 -- register is Bootstrap's guarded event registration.
@@ -129,5 +165,6 @@ function M.install(register)
     local invite=register("PARTY_INVITE_REQUEST")
     local whisper=register("CHAT_MSG_WHISPER")
     registered=invite and whisper
+    tradeRegistered=register("TRADE_REQUEST")
     return registered
 end
