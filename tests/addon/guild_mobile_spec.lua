@@ -101,4 +101,38 @@ do
     check(r3.presenceReport and r3.presenceReport.online==true and r3.onlineAt~=nil,"an online guildmate is unchanged: online, with a time")
 end
 
+-- Player evidence: a mobile guildmate is captured as offline and the capture stays valid.
+do
+    for _,case in ipairs({{ENUM.OnlineMobile,false},{ENUM.Online,true},{ENUM.Offline,false}}) do
+        local p,s,e=fresh(ENUM)
+        e.C_Club={GetGuildClubId=function() return 5 end,AreMembersReady=function() return true end,
+            GetClubMembers=function() return {1} end,
+            GetMemberInfo=function() return {name="Ari North",guid="Player-12-ABCDEF",presence=case[1],classID=8,level=60} end}
+        e.C_ChatInfo.InChatMessagingLockdown=function() return false end
+        e.C_CreatureInfo={GetClassInfo=function() return {classFile="MAGE"} end}
+        s:event("ADDON_LOADED","WhoWho")
+        local capture=p.manual.guildRosterRead.capturePlayer("Ari North",function() return true end)
+        check(capture and capture.online==case[2] and capture.guid=="Player-12-ABCDEF","capture: presence "..case[1].." reads online="..tostring(case[2]))
+        check(capture.validate()==true and capture.current()==true,"capture: presence "..case[1].." stays valid")
+    end
+end
+
+-- Guild says mobile while Recent Allies says online: Guild wins, the Friend reads Offline and no online time is written.
+do
+    local db,id=seeded()
+    local p,s,e,t=rosterClient(db)
+    t.ready=true
+    e.C_RecentAllies={IsSystemSupported=function() return true end,IsSystemEnabled=function() return true end,
+        IsRecentAllyDataReady=function() return true end,
+        GetRecentAllies=function() return {{characterData={fullName="Ari North",guid="g1",classID=8,level=50},stateData={isOnline=true}}} end}
+    s:event("PLAYER_ENTERING_WORLD",false,true); s:event("INITIAL_CLUBS_LOADED")
+    p.Toggle(); p.Shell.refreshNow:Click()
+    local r=rowOf(p,id)
+    check(r.presenceReport and r.presenceReport.source=="Guild" and r.presenceReport.online==false,"refresh: Guild mobile beats Recent Allies online")
+    check(r.onlineAt==nil,"refresh: no last-online time is written")
+    s:event("PLAYER_LOGOUT")
+    local saved=e.WhowhoAddressBookDB.regions[3][id]
+    check(saved.lastKnown and saved.lastKnown.onlineAt==nil,"refresh: no online time reaches the save at logout")
+end
+
 print(string.format("RESULT guild-mobile %d passed",count))
