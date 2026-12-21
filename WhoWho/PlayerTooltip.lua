@@ -10,11 +10,16 @@ local labels = {
     blacklist = {"Blacklisted", P.colors.deleteGlyph, P.colors.tooltipBlacklistRim},
 }
 local installed, registered, rendering
-local rim, rimReady, rimAttempted, rimOwner, rimLayout
+local rim, rimReady, rimAttempted, rimOwner, rimLayout, rimBase
 local rimRevision = 0
 local rimPieces = {
     "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner",
     "TopEdge", "BottomEdge", "LeftEdge", "RightEdge",
+}
+-- The dimensions that make a piece thicker.
+local rimThickness = {
+    TopLeftCorner = "WH", TopRightCorner = "WH", BottomLeftCorner = "WH", BottomRightCorner = "WH",
+    TopEdge = "H", BottomEdge = "H", LeftEdge = "W", RightEdge = "W",
 }
 
 local function clearRim()
@@ -162,6 +167,53 @@ local function ownsRim(tooltip, owner, revision)
         and A.store == store and A.region == region and revision == rimRevision and playerTooltip.enabled()
 end
 
+local function positive(value)
+    return type(value) == "number" and value > 0 and value < math.huge
+end
+
+-- The layout's own piece sizes, read before any growth; nil unless every thickness is readable.
+local function rimSizes()
+    local sizes = {}
+    for name, dims in pairs(rimThickness) do
+        local piece = member(rim, name)
+        local w, h = read(member(piece, "GetWidth"), piece), read(member(piece, "GetHeight"), piece)
+        if (dims:find("W") and not positive(w)) or (dims:find("H") and not positive(h)) then return end
+        sizes[name] = {w, h}
+    end
+    return sizes
+end
+
+-- One physical pixel in rim units (PixelUtil's factor over the effective scale); nil when unreadable.
+local function rimPixel()
+    local factor = read(member(PixelUtil, "GetPixelToUIUnitFactor"))
+    local scale = read(member(rim, "GetEffectiveScale"), rim)
+    if positive(factor) and positive(scale) then return factor / scale end
+end
+
+-- Outer edge one pixel past the NineSlice and each piece one pixel thicker, so the inner edge stays put.
+-- Without a readable pixel size or layout size the border is the NineSlice's own.
+local function placeRim(slice)
+    rim:ClearAllPoints()
+    rimBase = rimBase or rimSizes()
+    local px = rimBase and rimPixel()
+    if px and read(function()
+        rim:SetPoint("TOPLEFT", slice, "TOPLEFT", -px, px)
+        rim:SetPoint("BOTTOMRIGHT", slice, "BOTTOMRIGHT", px, -px)
+        return true
+    end) ~= true then
+        px = nil
+        rim:ClearAllPoints()
+    end
+    if not px then rim:SetAllPoints(slice) end
+    if not rimBase then return end
+    for name, size in pairs(rimBase) do
+        local piece = member(rim, name)
+        local dims = rimThickness[name]
+        if dims:find("W") then read(member(piece, "SetWidth"), piece, size[1] + (px or 0)) end
+        if dims:find("H") then read(member(piece, "SetHeight"), piece, size[2] + (px or 0)) end
+    end
+end
+
 local function showRim(tooltip, owner, color, revision)
     if revision ~= rimRevision or not playerTooltip.enabled() then return end
     local slice, layout = rimSource(tooltip, owner.data)
@@ -174,6 +226,7 @@ local function showRim(tooltip, owner, color, revision)
         if type(apply) ~= "function" then return end
         if not rimAttempted then createRim(tooltip) end
         if not rimReady or revision ~= rimRevision or not pcall(apply, rim, layout) then return end
+        rimBase = nil
         local disableSharpening = member(NineSliceUtil, "DisableSharpening")
         if type(disableSharpening) == "function" then pcall(disableSharpening, rim) end
     end
@@ -191,8 +244,7 @@ local function showRim(tooltip, owner, color, revision)
     end
     rimLayout = layout
     rim:SetFrameLevel(level + 1)
-    rim:ClearAllPoints()
-    rim:SetAllPoints(slice)
+    placeRim(slice)
     if not ownsRim(tooltip, owner, revision) then return end
     rimOwner = owner
     rim:Show()

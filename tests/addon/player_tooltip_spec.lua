@@ -424,6 +424,10 @@ e.hooksecurefunc = function(target, method, fn)
     clearHandler=fn
 end
 local owned
+local layoutSizes = {
+    TopLeftCorner={10,12}, TopRightCorner={11,13}, BottomLeftCorner={14,15}, BottomRightCorner={16,17},
+    TopEdge={30,6}, BottomEdge={31,7}, LeftEdge={5,40}, RightEdge={4,41},
+}
 local function applyLayout(frame, layoutName)
     assert(frame~=slice and layoutName==layout)
     owned=frame
@@ -433,6 +437,8 @@ local function applyLayout(frame, layoutName)
         piece.GetAtlas=function() return pieceName end
         piece.SetDesaturated=function(self,value) self.desaturated=value end
         frame[pieceName]=piece
+        local size=layoutSizes[pieceName]
+        if size then piece:SetSize(size[1], size[2]) end -- a layout apply resets each piece to its atlas size
     end
     if reanchor then reanchor() end
 end
@@ -464,6 +470,64 @@ do -- the first creation of the rim can happen in combat
     combat = false
 end
 expect("Friend", p.colors.online); expectRim(142,230,155)
+do -- the border is one physical pixel thicker and its inner edge stays where the NineSlice put it
+    local factor = 0.5
+    local reports, handler = 0, s.errorHandler
+    s.errorHandler = function() reports = reports + 1 end
+    local grows = { -- which dimensions of each piece are its thickness
+        TopLeftCorner="WH", TopRightCorner="WH", BottomLeftCorner="WH", BottomRightCorner="WH",
+        TopEdge="H", BottomEdge="H", LeftEdge="W", RightEdge="W",
+    }
+    local function expectPixel(px)
+        assert(owned.allPoints == nil and #owned.points == 2, "the border is anchored by two corners, not SetAllPoints")
+        local a, b = owned.points[1], owned.points[2]
+        assert(a[1] == "TOPLEFT" and a[2] == slice and a[3] == "TOPLEFT" and a[4] == -px and a[5] == px, "outer edge 1 pixel past the NineSlice")
+        assert(b[1] == "BOTTOMRIGHT" and b[2] == slice and b[3] == "BOTTOMRIGHT" and b[4] == px and b[5] == -px)
+        for name, size in pairs(layoutSizes) do
+            local w, h = owned[name].width, owned[name].height
+            assert(w == size[1] + (grows[name]:find("W") and px or 0), name .. " width")
+            assert(h == size[2] + (grows[name]:find("H") and px or 0), name .. " height")
+        end
+    end
+    local function expectPlain()
+        assert(owned.allPoints == slice and #owned.points == 0, "no readable pixel size: the NineSlice's own border")
+        for name, size in pairs(layoutSizes) do assert(owned[name].width == size[1] and owned[name].height == size[2], name .. " unchanged") end
+    end
+    local rawLayout, rawScale = layout, tooltip.scale
+    e.PixelUtil = {GetPixelToUIUnitFactor=function() return factor end}
+    expect("Friend", p.colors.online); expectPixel(factor)
+    expect("Friend", p.colors.online); expectPixel(factor) -- a second show grows from the layout's sizes, not from the grown ones
+    tooltip:SetScale(0.8); expect("Friend", p.colors.online); expectPixel(factor / 0.8)
+    tooltip:SetScale(2); expect("Friend", p.colors.online); expectPixel(factor / 2)
+    tooltip:SetScale(rawScale)
+    layout = "TooltipDefaultDarkLayout"; expect("Friend", p.colors.online); expectPixel(factor) -- a fresh layout apply grows again
+    layout = rawLayout; expect("Friend", p.colors.online)
+    for _, bad in ipairs({0, -1, math.huge, 0/0, "1", s.secret}) do
+        e.PixelUtil = {GetPixelToUIUnitFactor=function() return bad end}
+        expect("Friend", p.colors.online); expectPlain()
+    end
+    e.PixelUtil = {GetPixelToUIUnitFactor=function() error("native failure") end}
+    expect("Friend", p.colors.online); expectPlain()
+    e.PixelUtil = {}
+    expect("Friend", p.colors.online); expectPlain()
+    e.PixelUtil = {GetPixelToUIUnitFactor=function() return factor end}
+    tooltip:SetScale(0); expect("Friend", p.colors.online); expectPlain() -- an unusable scale
+    tooltip:SetScale(rawScale)
+    local rawHeight = owned.TopEdge.GetHeight
+    owned.TopEdge.GetHeight = function() return s.secret end
+    layout = "TooltipDefaultDarkLayout"; expect("Friend", p.colors.online); expectPlain() -- unreadable layout size: nothing grows
+    owned.TopEdge.GetHeight = rawHeight
+    layout = rawLayout; expect("Friend", p.colors.online); expectPixel(factor)
+    owned.SetPoint = function() error("anchoring refused") end
+    expect("Friend", p.colors.online); expectPlain() -- an anchor the client refuses: the NineSlice's border, sizes untouched
+    owned.SetPoint = nil
+    expect("Friend", p.colors.online); expectPixel(factor)
+    e.PixelUtil = nil
+    expect("Friend", p.colors.online); expectPlain() -- PixelUtil gone: back to the NineSlice's border, sizes restored
+    expectRim(142,230,155)
+    assert(reports == 0, "an unreadable pixel size or layout size reports nothing")
+    s.errorHandler = handler
+end
 do -- combat start keeps a correct border and its player binding
     combat = true; s:event("PLAYER_REGEN_DISABLED")
     assert(owned:IsShown(), "combat start does not clear a correct border")
