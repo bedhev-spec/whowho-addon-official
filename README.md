@@ -30,6 +30,8 @@ WhoWho saves at most 64 guild lists. When a new guild needs room, it erases one 
 
 In the group browser, a listing with a player from your Personal or Guild Blacklist, as leader or member, gets a red bar on each side. A listing with one of your Friends gets green corner brackets, and one with both gets both marks. Hover a listing: Blizzard's tooltip names the blacklisted players in red with their first reason, and your Friends in green.
 
+In the Send Mail tab, the To box suggests your Friends first, in green, when their name starts with what you type. Turn it off with **Suggest Friends in mail recipients** under **General**.
+
 ### Quick Add
 
 Right-click a character's name in supported chat messages, or right-click their target, focus, party, or raid frame. Choose **WhoWho: Add to Friends** or **WhoWho: Add to Blacklist**. The menu appears when Forever gives WhoWho enough information to identify the character.

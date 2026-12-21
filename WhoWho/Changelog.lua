@@ -10,6 +10,15 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.2.4",sections={
+        {kind="new",
+            en={
+                "In the Send Mail tab, the To box now suggests your Friends first, in green, when their name starts with what you type. You can turn this off in Settings > General.",
+            },
+            fr={
+                "Dans l’onglet Envoyer du courrier, le champ Destinataire propose maintenant vos amis en premier, en vert, quand leur nom commence par ce que vous tapez. Vous pouvez le désactiver dans Paramètres > Général.",
+            }},
+    }},
     {version="1.2.3",sections={
         {kind="new",
             en={
