@@ -52,6 +52,9 @@ function P.CreateViewSwitch(parent,pick,items,pad)
             P.UpdateButton(button)
         end
     end
+    function switch:SetAvailable(on)
+        for _,button in pairs(buttons) do button:SetEnabled(on); P.UpdateButton(button) end
+    end
     switch:Paint(items[1][1])
     return switch
 end

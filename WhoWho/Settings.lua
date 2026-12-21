@@ -123,6 +123,18 @@ function P.CreateSettings(window,S)
             "Declining invites is unavailable.",function() return P.db.guardDeclineInvites==true end,
             function(value) P.db.guardDeclineInvites=value; return true end,A.blacklistGuard.declineAvailable())
         S.guardDeclineInvites=ui.declineRow.control
+        ui.tradeTitle=band("Trades",content)
+        local tradeChoices={{"fraud","Only scam"},{"all","All"},{"off","Off"}}
+        local function tradeRow(caption,key,default,unavailable,available)
+            return K.choiceRow(content,caption,nil,tradeChoices,function() return P.SavedSettings.tradeChoice(P.db[key],default) end,
+                function(value) P.db[key]=value; return true end,unavailable,available)
+        end
+        ui.tradeWarnRow=tradeRow("Alert when a blacklisted player opens a trade with you","guardTradeWarn","fraud",
+            "Trade alerts are unavailable.",A.blacklistGuard.tradeAvailable())
+        S.guardTradeWarn=ui.tradeWarnRow.switch
+        ui.tradeDeclineRow=tradeRow("Decline trades from blacklisted players","guardTradeDecline","off",
+            "Declining trades is unavailable.",A.blacklistGuard.tradeDeclineAvailable())
+        S.guardTradeDecline=ui.tradeDeclineRow.switch
         local sound=A.alertSound
         local soundAvailable=sound.available()
         ui.audioRow=toggleRow(content,soundAvailable and "Play sound with alerts" or "Alert sound is unavailable.",
@@ -456,7 +468,10 @@ function P.CreateSettings(window,S)
         local guardY=unlockVolumeY+34+24
         placeBand(ui.guardTitle,x,guardY,content)
         local declineY=arrangeToggle(x,content,ui.guardRow,guardY+30)+4
-        local audioBottom=arrangeToggle(x,content,ui.declineRow,declineY)
+        local tradeY=arrangeToggle(x,content,ui.declineRow,declineY)+24
+        placeBand(ui.tradeTitle,x,tradeY,content)
+        local tradeDeclineY=arrangeToggle(x,content,ui.tradeWarnRow,tradeY+30)+4
+        local audioBottom=arrangeToggle(x,content,ui.tradeDeclineRow,tradeDeclineY)
 
         if inPane then arrangeScroll(ui.view,ui.content,width,viewHeight,audioBottom+6); return end
         local previewY=audioBottom+10
