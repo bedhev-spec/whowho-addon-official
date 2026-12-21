@@ -128,7 +128,7 @@ do
     local list=w.suggest("mir")
     w.e.AutoComplete_UpdateResults(w.box,list,nil)
     check(w.e.AutoCompleteButton1.text=="|cff20B2AAMira Stone|r","our button is painted teal")
-    check(not w.e.AutoCompleteButton1.text:lower():find("2fcb4f",1,true),"our button is not the group browser Friend green")
+    check(not w.e.AutoCompleteButton1.text:lower():find("2ab647",1,true),"our button is not the group browser Friend green")
     check(w.e.AutoCompleteButton2.text=="Mirror Image","Blizzard's button keeps its own text")
     -- Same results, colourblind: nothing repainted.
     w.colorblind=true

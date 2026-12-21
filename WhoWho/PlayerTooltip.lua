@@ -6,8 +6,8 @@ local playerTooltip = {}
 A.playerTooltip = playerTooltip
 
 local labels = {
-    friend = {"Friend", P.colors.online, P.colors.tooltipFriendRim},
-    blacklist = {"Blacklisted", P.colors.deleteGlyph, P.colors.tooltipBlacklistRim},
+    friend = {"Friend", P.colors.online, P.colors.lfgFriend},
+    blacklist = {"Blacklisted", P.colors.deleteGlyph, P.colors.lfgBlacklistText},
 }
 local installed, registered, rendering
 local rim, rimReady, rimAttempted, rimOwner, rimLayout, rimBase

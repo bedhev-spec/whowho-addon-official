@@ -455,8 +455,8 @@ local function expectRim(r,g,b)
     assert(nativeEdge.vertexColor[1]==.8 and nativeStatusBar:GetParent()==tooltip and chromeCalls==0)
 end
 -- Border tints are the group browser's marks, read from the palette so a palette change is caught by value.
-for index, value in ipairs({47/255,203/255,79/255}) do assert(p.colors.tooltipFriendRim[index]==value) end
-for index, value in ipairs({224/255,60/255,49/255}) do assert(p.colors.tooltipBlacklistRim[index]==value) end
+for index, value in ipairs({42/255,182/255,71/255}) do assert(p.colors.lfgFriend[index]==value) end
+for index, value in ipairs({224/255,60/255,49/255}) do assert(p.colors.lfgBlacklistText[index]==value) end
 
 toggle:Click()
 expect("Friend", p.colors.online) -- no NineSliceUtil: line fallback
@@ -468,11 +468,11 @@ combat = true; anchorSecret = true; expect("Friend", p.colors.online)
 assert(owned == nil and clearHandler == nil, "secret anchoring in combat creates no border")
 anchorSecret = false; combat = false
 do -- the first creation of the rim can happen in combat
-    combat = true; expect("Friend", p.colors.online); expectRim(47,203,79)
+    combat = true; expect("Friend", p.colors.online); expectRim(42,182,71)
     assert(clearHandler, "the clear hooks are installed when the rim is created in combat")
     combat = false
 end
-expect("Friend", p.colors.online); expectRim(47,203,79)
+expect("Friend", p.colors.online); expectRim(42,182,71)
 do -- the border is one physical pixel thicker and its inner edge stays where the NineSlice put it
     local factor = 0.5
     local reports, handler = 0, s.errorHandler
@@ -532,7 +532,7 @@ do -- the border is one physical pixel thicker and its inner edge stays where th
     reports = 0
     e.PixelUtil = nil
     expect("Friend", p.colors.online); expectPlain() -- PixelUtil gone: back to the NineSlice's border, sizes restored
-    expectRim(47,203,79)
+    expectRim(42,182,71)
     assert(reports == 0, "only the refused anchor was reported")
     s.errorHandler = handler
 end
@@ -540,7 +540,7 @@ do -- combat start keeps a correct border and its player binding
     combat = true; s:event("PLAYER_REGEN_DISABLED")
     assert(owned:IsShown(), "combat start does not clear a correct border")
     callback(tooltip, {guid="appended"}); assert(owned:IsShown() and #lines == 1)
-    expect("Friend", p.colors.online); expectRim(47,203,79)
+    expect("Friend", p.colors.online); expectRim(42,182,71)
     guid = "stale"; callback(tooltip, {guid="appended"})
     assert(not owned:IsShown(), "a border shown at combat start clears for another player")
     guid = "g2"; combat = false
@@ -548,7 +548,7 @@ end
 do -- restricted or secret anchoring in combat: the line stays, the border stays off, nothing is reported
     local rawTooltip, rawSlice = tooltip.IsAnchoringRestricted, slice.IsAnchoringRestricted
     combat = true
-    expect("Friend", p.colors.online); expectRim(47,203,79)
+    expect("Friend", p.colors.online); expectRim(42,182,71)
     tooltip.IsAnchoringRestricted = function() return true end
     expect("Friend", p.colors.online); assert(not owned:IsShown(), "restricted tooltip anchoring gives no border")
     tooltip.IsAnchoringRestricted = rawTooltip
@@ -562,7 +562,7 @@ do -- restricted or secret anchoring in combat: the line stays, the border stays
     tooltip.IsAnchoringSecret = function() return true end
     expect("Friend", p.colors.online); assert(not owned:IsShown(), "secret tooltip anchoring gives no border")
     tooltip.IsAnchoringSecret = rawSecret
-    expect("Friend", p.colors.online); expectRim(47,203,79)
+    expect("Friend", p.colors.online); expectRim(42,182,71)
     combat = false
 end
 callback(tooltip, {guid="appended"})
@@ -571,7 +571,7 @@ config.region=4
 callback(tooltip, {guid="appended"})
 assert(not owned:IsShown(), "the rim must clear when the native region changes")
 config.region=3
-expect("Friend", p.colors.online); expectRim(47,203,79)
+expect("Friend", p.colors.online); expectRim(42,182,71)
 guid="stale"
 callback(tooltip, {guid="appended"})
 assert(not owned:IsShown())
@@ -580,7 +580,7 @@ expect("Friend", p.colors.online)
 primary={guid="replacement"}
 callback(tooltip, {guid="appended"})
 assert(not owned:IsShown())
-expect("Friend", p.colors.online); expectRim(47,203,79)
+expect("Friend", p.colors.online); expectRim(42,182,71)
 assert(store.move(blacklisted.id, "blacklist", 100, {"griefing"}))
 callback(tooltip, {guid="appended"})
 assert(not owned:IsShown(), "the old rim color must clear when the saved membership changes")
@@ -658,7 +658,7 @@ do -- unit-frame tooltips (getter GetUnit) get the same border as world tooltips
         combat = inCombat
         for _, token in ipairs({"target", "party2", "raid7"}) do
             assert(hover(token, foe)[1] == "Blacklisted · Griefing"); expectRim(224,60,49)
-            assert(hover(token, ally)[1] == "Friend"); expectRim(47,203,79)
+            assert(hover(token, ally)[1] == "Friend"); expectRim(42,182,71)
             assert(hover(token, guildy)[1] == "Blacklisted · Ninja looting"); expectRim(224,60,49)
         end
     end

@@ -46,7 +46,7 @@ local function lines(s,w)
     return label:GetText()
 end
 local function red(text) return "|cffe03c31"..text.."|r" end
-local function green(text) return "|cff2fcb4f"..text.."|r" end
+local function green(text) return "|cff2ab647"..text.."|r" end
 local function count(text)
     local n=0
     for _ in (text.."\n"):gmatch("[^\n]*\n") do n=n+1 end
