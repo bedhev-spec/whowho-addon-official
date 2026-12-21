@@ -315,7 +315,7 @@ function P.EditorDialog.Create(parent, options)
     controls.formNote:SetScript("OnTextChanged",function(self)
         formRevision=formRevision+1
         if draft.noteLoading then return end
-        local value=self:GetText(); value=P.manual.text(value); value=value or ""; local count=Name.CountScalars(value)
+        local value=self:GetText(); value=P.manual.text(value); value=Name.StripHidden(value or ""); local count=Name.CountScalars(value)
         if not count or (count>256 and value~=draft.noteOriginal) then
             draft.noteLoading=true; self:SetText(draft.noteAccepted or ""); draft.noteLoading=false
             self:SetCursorPosition(draft.noteCursor or 0)
@@ -347,6 +347,7 @@ function P.EditorDialog.Create(parent, options)
         local name=controls.formName:GetText(); local note=controls.formNote:GetText()
         name=P.manual.text(name); note=P.manual.text(note)
         if not name or not note then controls.formError:SetText(L("Text unavailable; no changes saved.")); return end
+        note=Name.StripHidden(note)
         local enteredName=name
         local count=Name.CountScalars(note)
         local mayDraft=draft.formSection=="friend" and not draft.moving
@@ -537,7 +538,7 @@ function P.EditorDialog.Create(parent, options)
         draft.nameLoading=true
         controls.formName:SetText(record and record.fullName or candidate)
         draft.nameLoading=false
-        controls.formNote:SetText(record and (record.note or "") or ""); controls.noteView:SetVerticalScroll(0)
+        controls.formNote:SetText(record and Name.StripHidden(record.note or "") or ""); controls.noteView:SetVerticalScroll(0)
         local initialNote=P.manual.text(controls.formNote:GetText())
         draft.noteAccepted=initialNote or ""; draft.noteOriginal=draft.noteAccepted; draft.noteCursor=controls.formNote:GetCursorPosition(); draft.noteLoading=false
         controls.formCounter:SetText(tostring(Name.CountScalars(draft.noteAccepted) or 0) .. " / 256")

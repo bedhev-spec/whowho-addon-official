@@ -317,8 +317,10 @@ do
     local unavailable, unavailableStatus=unsupported.g.context()
     check(unavailable==nil and unavailableStatus=="unavailable","failed prefix registration leaves feature unavailable")
     local corrupt={version=2,scopes={}}
-    local invalidCache=b:client("Bad Cache",{shared=corrupt})
+    local reports={}
+    local invalidCache=b:client("Bad Cache",{shared=corrupt,reports=reports})
     check(invalidCache.g.context()==nil and invalidCache.e.WhowhoGuildBlacklistDB==corrupt,"unknown storage version is preserved")
+    check(#reports==1,"an unknown storage version is reported once")
 end
 
 do

@@ -33,6 +33,7 @@ local function bus()
         local config={region=3,time=100,db=settings.personal}
         local p,s,e=H.fresh(root,settings.prefs,nil,config)
         c.p,c.s,c.e,c.g,c.a=p,s,e,p.GuildBlacklist,p.manual
+        if settings.reports then s.errorHandler=function(err) settings.reports[#settings.reports+1]=err end end
         e.WhowhoGuildBlacklistDB=settings.shared
         e.GetCurrentRegion=function() return c.region end
         e.GetServerTime=function() return math.floor(self.time)+(settings.clockOffset or 0) end
