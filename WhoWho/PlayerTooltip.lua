@@ -75,7 +75,12 @@ local function isPrimary(tooltip, data)
 end
 
 local function safeTooltip(tooltip)
-    return read(InCombatLockdown) == false and read(member(tooltip, "IsForbidden"), tooltip) == false
+    return read(member(tooltip, "IsForbidden"), tooltip) == false
+end
+
+-- The border stays out of combat; the text lines do not need it.
+local function rimTooltip(tooltip)
+    return read(InCombatLockdown) == false and safeTooltip(tooltip)
 end
 
 local function canAnchor(frame)
@@ -111,7 +116,7 @@ local function tooltipUnit(tooltip, data, store, region)
 end
 
 local function rimSource(tooltip, data)
-    if not safeTooltip(tooltip) or not canAnchor(tooltip) then return end
+    if not rimTooltip(tooltip) or not canAnchor(tooltip) then return end
     local info = read(member(tooltip, "GetPrimaryTooltipInfo"), tooltip)
     local owner = member(info, "tooltipData")
     if member(info, "getterName") ~= "GetWorldCursor" or not safeTable(owner)

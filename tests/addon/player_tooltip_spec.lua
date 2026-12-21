@@ -17,7 +17,7 @@ e.UnitIsPlayer = function() return isPlayer end
 e.InCombatLockdown = function() return combat end
 e.C_Secrets = {ShouldUnitIdentityBeSecret=function() return not safe end}
 e.GetUnitName = function(token, complete)
-    assert(token == "mouseover" and complete and safe and isPlayer and not combat)
+    assert(token == "mouseover" and complete and safe and isPlayer)
     nameReads = nameReads + 1
     return name
 end
@@ -154,8 +154,23 @@ assert(#e.WhowhoEncounterDB.regions[3]==1,"the expiry cutoff applies before the 
 config.time=100
 name, guid = "Alden Vale", "g2"
 forbidden = true; assert(not show({guid=guid})); forbidden = false
+do -- in combat the text lines still show for a readable identity; a hidden one gives nothing and no report
+    local reports, handler = 0, s.errorHandler
+    s.errorHandler = function() reports = reports + 1 end
+    combat = true
+    expect("Blacklisted · Ninja looting", p.colors.deleteGlyph, "Griefing · +1")
+    forbidden = true; assert(not show({guid=guid}), "a forbidden tooltip gets no line in combat"); forbidden = false
+    safe = false; assert(not show({guid=guid}), "a hidden identity gets no line in combat"); safe = true
+    isPlayer = false; assert(not show({guid=guid})); isPlayer = true
+    local realName = name
+    name = s.secret; assert(not show({guid=guid}), "a secret name gets no line in combat"); name = realName
+    guid = s.secret; assert(not show({guid=guid}), "a secret GUID gets no line in combat"); guid = "g2"
+    assert(not show({guid=s.secret}), "secret tooltip GUID gets no line in combat")
+    combat = false
+    s.errorHandler = handler
+    assert(reports == 0, "hidden identities in combat report nothing")
+end
 local before = nameReads
-combat = true; assert(not show({guid=guid})); combat = false
 safe = false; assert(not show({guid=guid})); safe = true
 isPlayer = false; assert(not show({guid=guid})); isPlayer = true
 assert(nameReads == before)
@@ -187,6 +202,7 @@ end
 G.bannerLookup = fakeLookup
 name, guid = "Guild Only", "gg"
 expect("Blacklisted · Ninja looting", p.colors.deleteGlyph)
+combat = true; expect("Blacklisted · Ninja looting", p.colors.deleteGlyph); combat = false -- the Guild line shows in combat too
 guildState = "unknown"
 assert(not show({guid=guid}), "no label while guild membership is unsettled")
 guildState = "ready"
@@ -203,6 +219,7 @@ expect("Blacklisted · Ninja looting", p.colors.deleteGlyph, "Griefing · +1") -
 local friendRow = add("Guild Only", "friend", true, "gg")
 name, guid = "Guild Only", "gg"
 expect("Friend", p.colors.online)
+combat = true; expect("Friend", p.colors.online); combat = false -- a Friend shows in combat too
 assert(store.delete(friendRow.id, 3, name, guid))
 preference.setEnabled(false)
 assert(not show({guid=guid}), "toggle off hides the Guild label")
@@ -261,7 +278,7 @@ do -- unit frame hover: tooltip built for "target" while "mouseover" is absent o
     assert(not show({guid="g77"}), "non-saved player unaffected")
     assert(not show({guid="g2"}), "no styling leak to the next tooltip")
     units = {target=alden}
-    combat = true; assert(not show({guid="g2"})); combat = false
+    combat = true; assert(blacklistShown(), "a target-resolved tooltip shows in combat"); combat = false
     units = {target={"Alden Vale", s.secret}}
     assert(not show({guid="g2"}), "secret target GUID gives no styling")
     units = {target=alden}
@@ -281,7 +298,7 @@ do -- unit frame hover: tooltip built for "target" while "mouseover" is absent o
     units = {raid5={"Alden Vale", s.secret}}
     assert(not show({guid="g2"}), "secret frame token GUID gives no line")
     units = {raid5=alden}
-    combat = true; assert(not show({guid="g2"})); combat = false
+    combat = true; assert(blacklistShown(), "a frame-token tooltip shows in combat"); combat = false
     args = {"mouseover"}; units = {mouseover=alden}
     assert(blacklistShown() and #lines == 2, "mouseover as frame token is not duplicated")
     args = {s.secret}; units = {raid5=alden, target=alden}
@@ -438,6 +455,16 @@ assert(not owned)
 e.NineSliceUtil = {ApplyLayoutByName=applyLayout}
 anchorSecret=true; expect("Friend", p.colors.online); assert(not owned); anchorSecret=false
 getter="GetUnit"; expect("Friend", p.colors.online); assert(not owned); getter="GetWorldCursor"
+do -- in combat the line shows but no border is created
+    local children = #tooltip.children
+    combat = true; expect("Friend", p.colors.online); combat = false
+    assert(owned == nil and clearHandler == nil and #tooltip.children == children, "no border is created in combat")
+end
+expect("Friend", p.colors.online); expectRim(142,230,155)
+combat = true -- combat while a border is shown: the line stays, the border goes and does not return
+expect("Friend", p.colors.online); assert(not owned:IsShown(), "no border shows in combat")
+callback(tooltip, {guid="appended"}); assert(not owned:IsShown())
+combat = false
 expect("Friend", p.colors.online); expectRim(142,230,155)
 callback(tooltip, {guid="appended"})
 assert(owned:IsShown() and #lines==1)
