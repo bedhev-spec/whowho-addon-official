@@ -731,6 +731,23 @@ do
     check(not p4.LfgHighlight.frame.events.ADDON_LOADED,"the waiter stops listening")
     p4.LfgHighlight.install()
     check(w4.hooks==1,"no later install hooks the update again")
+    -- Only the tooltip half is off: the row post-hook is on, so rows paint (state is private: repaint walks the rows only when it is "on").
+    assert(p4.manual.save(nil,"friend","Mira Stone","",nil))
+    L.listing(s4,1,"Mira Stone",{"Ari North"})
+    L.listing(s4,2,"Mira Stone",{"Ari North"})
+    local hooked,walked=w4.row(1),w4.row(2)
+    e4.LFGBrowseSearchEntry_Update(hooked)
+    check(shade(p4,hooked)=="green","after the failed hook the row post-hook still paints a Friend")
+    check(pcall(p4.LfgHighlight.repaint) and shade(p4,walked)=="green","and the state is on: a repaint walks the rows")
+    -- Hovering raises nothing and shows no line: the tooltip hook was never installed.
+    local TIP="LFGBrowseSearchEntryTooltip_UpdateAndShow"
+    e4[TIP]=function(self) self:SetWidth(210); self:SetHeight(137); self:Show() end
+    local tip=e4.CreateFrame("Frame")
+    tip:SetSize(210,137); tip:Hide()
+    check(pcall(e4[TIP],tip,1),"hovering the row raises nothing")
+    local lines=0
+    for _,node in ipairs(tip.children) do if node.kind=="Frame" and node.shown then lines=lines+1 end end
+    check(lines==0 and #reported==1,"no tooltip line is shown and nothing more is reported")
 end
 
 -- Missing global after the addon loads: the feature is off for the session, silently.
