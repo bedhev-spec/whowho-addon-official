@@ -122,7 +122,9 @@ function T.encode(store, region, withNotes, classes)
         if record.membership == "blacklist" and record.identityState == "resolved" and type(record.fullName) == "string"
             and not C.Unsupported(record.fullName) and C.IsComplete(record.fullName) and book.validReasons(record.reasonIds) then
             local row = {n = record.fullName, r = cleanReasons(record.reasonIds)}
-            if withNotes and type(record.note) == "string" and record.note ~= "" then row.t = record.note end
+            -- A note saved before hidden characters were stripped is exported without them.
+            local note = withNotes and type(record.note) == "string" and C.StripHidden(record.note)
+            if note and note ~= "" then row.t = note end
             row.c = classes and forever(classes[id])
             list[#list + 1] = row
         end

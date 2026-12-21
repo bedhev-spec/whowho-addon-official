@@ -31,7 +31,7 @@ check(D.validNote(ZW) and D.validNote("a"..RLO.."b"),"a saved or received note w
 check(p.GuildBlacklist.canShareNote(ZW)==false and p.GuildBlacklist.canShareNote(RLO..BOM)==false,"a note with nothing visible cannot be shared")
 check(p.GuildBlacklist.canShareNote("a"..ZW)==true and p.GuildBlacklist.canShareNote("hello")==true,"a note with visible text can be shared")
 
--- Import cleans the note; export leaves saved bytes alone.
+-- Import and export clean the note.
 local BT=p.BlacklistTransfer
 local U=e.C_EncodingUtil
 local function make(data) return "WhoWho1:"..U.EncodeBase64(U.CompressString(U.SerializeCBOR(data))) end
@@ -48,7 +48,21 @@ do
     A.store.add({membership="blacklist",identityState="resolved",region=3,fullName="Dee North",reasonIds={"spam"},note="a"..ZW.."b"},100)
     local text=BT.encode(A.store,3,true)
     local back=U.DeserializeCBOR(U.DecompressString(U.DecodeBase64(text:sub(9))))
-    check(back.list[1].t=="a"..ZW.."b","export: the saved note is written as saved")
+    check(back.list[1].t=="ab","export: a note saved with hidden characters is written without them")
+    -- A legacy note that is all hidden characters is left out, and what leaves imports back clean.
+    A.store.add({membership="blacklist",identityState="resolved",region=3,fullName="Eli North",reasonIds={"spam"},note=ZW..RLO..BOM},100)
+    local out=U.DeserializeCBOR(U.DecompressString(U.DecodeBase64(BT.encode(A.store,3,true):sub(9))))
+    local byName={}
+    for _,row in ipairs(out.list) do byName[row.n]=row end
+    check(byName["Eli North"] and byName["Eli North"].t==nil,"export: a note of hidden characters is no note")
+    local imported={}
+    for _,row in ipairs(BT.decode(BT.encode(A.store,3,true),3).rows) do imported[row.name]=row.note end
+    check(imported["Dee North"]=="ab" and imported["Eli North"]==nil,"export: the text imports back clean")
+    -- A clean note leaves byte for byte as it did.
+    local clean="Ça va\nПривет\tx"
+    local fake={export=function() return {regions={[3]={[1]={id=1,membership="blacklist",identityState="resolved",region=3,
+        fullName="Fay North",reasonIds={"spam"},note=clean}}}} end}
+    check(BT.encode(fake,3,true)==make({v=1,region=3,list={{n="Fay North",r={"spam"},t=clean}}}),"export: a clean note is written byte for byte")
 end
 
 -- Editor: Save writes the cleaned note, the box and counter show it, and hidden-only is an empty note.
