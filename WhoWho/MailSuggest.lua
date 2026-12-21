@@ -124,7 +124,7 @@ function M.install()
     frame:SetScript("OnEvent", function(self, _, name)
         if state ~= "waiting" or A.text(name) ~= BLIZZARD then return end
         self:UnregisterEvent("ADDON_LOADED")
-        hook()
+        P.Signals.try(hook)
     end)
     frame:RegisterEvent("ADDON_LOADED")
 end

@@ -715,6 +715,24 @@ do
     w.rows={}
 end
 
+-- The deferred hook throws: reported once with its own text, nothing raised from the event, the waiter stops, install hooks nothing more.
+do
+    local p4,s4,e4=T.H.fresh(root,nil,nil,{region=3,time=100})
+    local w4=fakes(e4,false)
+    local reported={}
+    s4.errorHandler=function(err) reported[#reported+1]=err end
+    s4:event("ADDON_LOADED","WhoWho")
+    check(w4.hooks==0 and p4.LfgHighlight.frame.events.ADDON_LOADED,"setup: waiting for the browser")
+    e4.LFGBrowseSearchEntry_Update=function() w4.updates=w4.updates+1 end
+    local guard=p4.Signals.guard
+    p4.Signals.guard=function() p4.Signals.guard=guard; error("hook boom",0) end
+    check(pcall(s4.event,s4,"ADDON_LOADED",BROWSER),"a failing deferred hook does not raise from the event")
+    check(#reported==1 and reported[1]=="hook boom","the failed hook is reported once with its own text")
+    check(not p4.LfgHighlight.frame.events.ADDON_LOADED,"the waiter stops listening")
+    p4.LfgHighlight.install()
+    check(w4.hooks==1,"no later install hooks the update again")
+end
+
 -- Missing global after the addon loads: the feature is off for the session, silently.
 do
     local p2,s2,e2=T.H.fresh(root,nil,nil,{region=3,time=100})

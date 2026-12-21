@@ -198,7 +198,7 @@ function H.install()
     frame:SetScript("OnEvent", function(self, _, name)
         if state ~= "waiting" or A.text(name) ~= BROWSER then return end
         self:UnregisterEvent("ADDON_LOADED")
-        hook()
+        P.Signals.try(hook)
     end)
     frame:RegisterEvent("ADDON_LOADED")
 end
