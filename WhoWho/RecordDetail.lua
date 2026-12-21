@@ -66,12 +66,12 @@ function S.PaintPrompt()
     local guild,blacklist=guildPage(),blacklistPage()
     S.detail.prompt:SetText(L(S.listEmpty and "No entries yet" or guild and "Select a guild entry to see details" or blacklist and "Select an entry to see details" or "Select a friend to see details"))
 end
--- Imported notes, each under a muted "From import" caption (a colour escape rebuilt on a theme change); escaped, so they draw as text.
 -- A note as shown: without hidden characters; nil when nothing visible is left.
 local function shownNote(note)
     local text=type(note)=="string" and P.CharacterName.StripHidden(note) or nil
     return text~="" and text or nil
 end
+-- Imported notes, each under a muted "From import" caption (a colour escape rebuilt on a theme change); escaped, so they draw as text.
 local function importedText(record)
     local list=record and record.importedNotes
     if type(list)~="table" or #list==0 then return end

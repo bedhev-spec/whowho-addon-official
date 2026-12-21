@@ -18,7 +18,7 @@ function Name.CountScalars(text)
     end
     return count
 end
--- Control, invisible and direction-changing characters: names refuse them, notes lose them.
+-- Control, invisible and direction-changing characters: names refuse them, notes lose only those from U+00A0 up.
 local function hiddenCp(cp)
     return cp<0x20 or (cp>=0x7F and cp<=0x9F) or cp==0xAD or cp==0x34F
         or cp==0x61C or cp==0x180E or (cp>=0x200B and cp<=0x200F)

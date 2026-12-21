@@ -13,7 +13,7 @@ local waitFirst,waitMax,quiet=.25,30,60
 
 -- Session budget: the client counts every error handed to its handler, all addons together and shown or not, and at 1000 offers to
 -- disable addons. Each text leaves WhoWho at most 3 times and 100 in all; past that an error is only counted in Signals.unreported.
--- Every way out spends here once: Signals.report, and the errors a guard raises (a catcher that holds one of those reports it as spent).
+-- This holds for errors that go through Signals (report, try, reporter, emit, guards), each spending here once; a catcher that holds a guard's error reports it as spent.
 local limits={text=3,total=100}
 local spentBy,spentTotal,other={},0,{}
 Signals.limits=limits
