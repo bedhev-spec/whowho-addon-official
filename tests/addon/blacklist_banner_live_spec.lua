@@ -959,7 +959,8 @@ do
         for _=1,600 do
             if not pcall(s.tick,s,1/60) then errors=errors+1 end
         end
-        check(errors>=4 and errors<=6 and throws<=7,site[1].." failure backs off over 10 seconds: five retries at most, not one per poll")
+        -- The scan runs at the back-off pace (counted by throws); the session budget lets at most 3 of those errors out.
+        check(throws>=5 and throws<=7 and errors<=3,site[1].." failure backs off over 10 seconds: five retries at most, not one per poll")
         armed=false
         s:set("mouseover",nil,nil,true)
         s:set("target",nil,nil,true)
