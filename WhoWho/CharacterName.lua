@@ -37,7 +37,7 @@ function Name.HiddenChar(char)
 end
 -- A text without its hidden characters. Invalid UTF-8 comes back unchanged (callers refuse it on their own).
 function Name.StripHidden(text)
-    -- Lead bytes of the hidden characters from U+00A0 up in hiddenCp (U+00AD, 034F, 061C, 180E, 200B-206F, FE00-FFFB, E0001-E01EF): update with hiddenCp.
+    -- Lead bytes of every hiddenCp character from U+00A0 up: change both together.
     if not text:find("[\194\205\216\225\226\239\243]") then return text end
     if not Name.CountScalars(text) then return text end
     return (text:gsub("[\192-\247][\128-\191]*",function(char) if Name.HiddenChar(char) then return "" end end))
