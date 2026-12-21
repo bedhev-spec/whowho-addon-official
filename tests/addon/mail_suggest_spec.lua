@@ -34,10 +34,12 @@ local function rig(opts)
     end
     e.AutoComplete_UpdateResults=function(_,results,context)
         w.painted=w.painted+1
-        for i=1,math.min(#results,e.AUTOCOMPLETE_MAX_BUTTONS) do
+        local max=e.AUTOCOMPLETE_MAX_BUTTONS
+        for i=1,math.min(#results,max) do
             local button=e["AutoCompleteButton"..i]
             button.nameInfo=results[i]
-            button:SetText(e.Ambiguate(results[i].name,context or "all"))
+            if i==max and #results>max then button:SetText("..."); button.disabled=true
+            else button:SetText(e.Ambiguate(results[i].name,context or "all")); button.disabled=false end
         end
     end
     local hooks=0
@@ -146,6 +148,20 @@ do
     w.p.db.mailFriendSuggestions=true
     check(w.names(w.suggest("mir"))=="Mira Stone,Mirror Image","turning it back on suggests again")
     check(w.hooks()==1,"the paint is hooked once")
+end
+
+-- More results than buttons: the last button stays Blizzard's "..."; a name with "%" is never suggested.
+do
+    local w=rig({blizzard={{name="Frost Mage",priority=1}}})
+    for _,name in ipairs({"Fria One","Frib Two","Fric Three","Frid Four","Frie Five","Frif Six"}) do w.friend(name) end
+    local list=w.suggest("fr",6)
+    check(#list==6,"six Friends fill the six slots")
+    w.e.AutoComplete_UpdateResults(w.box,list,nil)
+    for i=1,4 do check(w.e["AutoCompleteButton"..i].text:find("2fcb4f",1,true),"button "..i.." is green") end
+    check(w.e.AutoCompleteButton5.text=="..." and w.e.AutoCompleteButton5.disabled,"the last button keeps Blizzard's ellipsis")
+    assert(w.p.manual.save(nil,"friend","Per%cent Name","",nil)); assert(w.p.manual.store.find(3,"Per%cent Name"))
+    local names=w.names(w.suggest("per"))
+    check(not names:find("%",1,true),"a name with % is not suggested (inline completion stays safe)")
 end
 
 -- A failing wrapper falls back to Blizzard's list and reports; the next call works again.

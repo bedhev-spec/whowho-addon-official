@@ -1,5 +1,5 @@
 -- Send Mail "To" box: WhoWho Friends of this region whose name starts with the typed text come first in Blizzard's suggestions,
--- in green. Replaces the box's autocomplete source once (the official setter) and post-hooks the button paint; no Lua field is set on a Blizzard frame.
+-- in green. Replaces the box's autocomplete source once (the official setter) and post-hooks the button paint. It sets no Lua field itself; Blizzard's shared AutoCompleteBox update runs after our source.
 local P = WhowhoPreview
 local A = P.manual
 local M = {}
@@ -21,7 +21,8 @@ local function friends(text)
     local typed, list = key(text), {}
     store.eachActive(A.region, function(record)
         local name = record.fullName
-        if record.membership == "friend" and P.LfgMatch.usable(name) and key(name):sub(1, #typed) == typed then
+        -- A "%" would break Blizzard's inline completion (the name goes into a gsub replacement).
+        if record.membership == "friend" and P.LfgMatch.usable(name) and not name:find("%", 1, true) and key(name):sub(1, #typed) == typed then
             list[#list + 1] = {name = name, favorite = record.favorite == true, key = key(name)}
         end
     end)
@@ -79,7 +80,9 @@ end
 -- Repaints the buttons of our entries; Blizzard's own entries and the colourblind label are left alone.
 local function repaint(_, results, context)
     if colorblind() or type(results) ~= "table" then return end
-    for i = 1, math.min(#results, AUTOCOMPLETE_MAX_BUTTONS or 5) do
+    local max = AUTOCOMPLETE_MAX_BUTTONS or 5
+    -- With more results than buttons Blizzard turns the last button into "...": leave it.
+    for i = 1, #results > max and max - 1 or #results do
         local entry = results[i]
         local button = _G["AutoCompleteButton" .. i]
         if type(entry) == "table" and ours[entry] and A.nativeRead.safeTable(button) then
