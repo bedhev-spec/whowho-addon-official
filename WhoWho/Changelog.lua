@@ -15,10 +15,12 @@ M.entries={
             en={
                 "Errors that WhoWho still hid are now reported too, and two different errors at the same moment are both reported.",
                 "When a class found through Who could not be saved, the message now says \"Class found, but not saved.\"",
+                "An error that keeps happening is reported at most 3 times per session, so it can no longer make the game offer to turn off every addon.",
             },
             fr={
                 "Les erreurs que WhoWho cachait encore sont maintenant signalées elles aussi, et deux erreurs différentes au même moment sont toutes les deux signalées.",
                 "Quand une classe trouvée via Who n’a pas pu être enregistrée, le message indique maintenant « Classe trouvée, mais non enregistrée. »",
+                "Une erreur qui se répète n’est signalée que 3 fois par session au plus, et ne peut plus amener le jeu à proposer de désactiver tous les addons.",
             }},
     }},
     {version="1.2.3",sections={
