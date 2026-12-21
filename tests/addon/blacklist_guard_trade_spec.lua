@@ -81,8 +81,30 @@ check(w.log[1]=="cancel" and not shown(live()),"Decline All: a Guild entry is ca
 w.reset(); w.theyOpen("Guild Friend")
 check(#w.log==0 and shown(live()) and live().reasons:GetText():find("Guild Blacklist",1,true),"a Friend on the Guild list is alerted, not declined")
 
+-- A Personal entry does not hide the Guild row's scam reason.
+s:add("Both Lists","gb1",{"griefing"})
+w.listed["Both Lists"]=true
+local rows=p.GuildBlacklist.bannerLookup
+p.GuildBlacklist.bannerLookup=function(region)
+    local lookup,b,c=rows(region)
+    if not lookup then return lookup,b,c end
+    return function(name)
+        if name=="Both Lists" then return "guild:1:both","Scam / trade fraud",{"fraud"} end
+        return lookup(name)
+    end
+end
+p.db.guardTradeWarn="fraud"; p.db.guardTradeDecline="off"
+w.reset(); w.theyOpen("Both Lists")
+check(shown(live()),"Only scam: a Guild scam reason alerts past a Personal griefing entry")
+p.db.guardTradeDecline="fraud"
+w.reset(); w.theyOpen("Both Lists")
+check(w.log[1]=="cancel" and not shown(live()),"Only scam: a Guild scam reason declines past a Personal griefing entry")
+p.db.guardTradeWarn="all"; p.db.guardTradeDecline="all"
+
 -- A failed cancel prints nothing and falls back to the alert.
 local good=e.CancelTrade
+e.DeclineGroup=function() w.log[#w.log+1]="group" end
+p.db.guardDeclineInvites=true
 for _,broken in ipairs({"throw","missing"}) do
     e.CancelTrade=broken=="throw" and function() error("no cancel",0) end or nil
     w.reset(); w.theyOpen("Rude Person")
@@ -90,11 +112,18 @@ for _,broken in ipairs({"throw","missing"}) do
     check(broken=="throw" or not A.blacklistGuard.tradeDeclineAvailable(),"declining is unavailable without CancelTrade")
 end
 e.CancelTrade=good
+p.db.guardDeclineInvites=false
 
 -- Decline off, alert All: alert only (guard plus follow-up).
 p.db.guardTradeDecline="off"
 w.reset(); w.theyOpen("Rude Person")
 check(#w.log==0 and shown(live()) and live().reasons:GetText():find("^Opened a trade with you"),"decline off: the trade stays open and is alerted")
+
+-- The invite warning switch does not affect trade alerts.
+p.db.guardWarn=false
+w.reset(); w.theyOpen("Rude Person")
+check(shown(live()),"with the invite warning off the trade is still alerted")
+p.db.guardWarn=true
 
 -- A trade you open yourself raises no TRADE_REQUEST; its window opening is not handled.
 w.reset(); s:event("TRADE_SHOW")
@@ -102,10 +131,11 @@ check(#w.log==0 and not shown(live()),"a trade window alone gives no alert and n
 
 -- Duplicate TRADE_REQUEST inside 1 s: one decline, one alert; a later one counts again.
 p.db.guardTradeDecline="all"
-w.reset(); w.theyOpen("Scam Person"); w.theyOpen("Scam Person")
-check(#w.log==3,"a duplicate request declines once")
+w.reset(); w.theyOpen("Scam Person"); s.advance(.5); w.theyOpen("Scam Person")
+check(table.concat(w.log,"|")=="cancel|hide:TRADE|print:Declined a trade from Scam Person.|cancel|hide:TRADE",
+    "a repeat request inside 1 s is cancelled again with one line")
 s.advance(2); w.theyOpen("Scam Person")
-check(#w.log==6,"a later request is declined again")
+check(#w.log==8 and w.log[8]:find("^print:"),"a later request is declined and printed again")
 p.db.guardTradeDecline="off"; p.db.guardTradeWarn="all"
 w.reset(); before=w.sounds(); w.theyOpen("Scam Person"); p.BlacklistBanner.hideLive(); w.theyOpen("Scam Person")
 check(w.sounds()==before+1 and not shown(live()),"a duplicate request alerts once")

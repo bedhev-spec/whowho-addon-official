@@ -70,11 +70,11 @@ end
 -- Whether a trade setting ("fraud", "all", "off") covers this entry.
 local function inScope(mode,saved) return mode=="all" or mode=="fraud" and saved.fraud==true end
 
--- Cancels the trade request like its popup's No, closes the popup and prints one line; false when the cancel failed.
-local function declineTrade(name)
+-- Cancels the trade request like its popup's No, closes the popup and prints one line unless quiet; false when the cancel failed.
+local function declineTrade(name,quiet)
     if not readable(CancelTrade) or not pcall(CancelTrade) then return false end
     if readable(StaticPopup_Hide) then pcall(StaticPopup_Hide,"TRADE") end
-    pcall(print,P.L("Declined a trade from %s."):format(name))
+    if not quiet then pcall(print,P.L("Declined a trade from %s."):format(name)) end
     return true
 end
 
@@ -108,7 +108,9 @@ local function handle(event,...)
     local key=event..(guid or P.GuildBlacklistName.Key(name))
     local now=read(GetTime)
     if type(now)~="number" or now~=now then now=nil end
-    if now and lastWarned[key] and now-lastWarned[key]<spec.window then return end
+    local recent=now and lastWarned[key] and now-lastWarned[key]<spec.window
+    -- Each trade request opens its own popup, so a trade decline is never throttled, only its chat line.
+    if recent and not (trade and declines) then return end
     local G=P.GuildBlacklist
     local lookup=type(G)=="table" and type(G.bannerLookup)=="function" and (G.bannerLookup(region)) or nil
     local R=P.BlacklistSightingRead
@@ -120,12 +122,13 @@ local function handle(event,...)
     declines=declines and P.SavedStanding.of(store,region,name,guid,lookup).kind~="friend"
     -- A declined trade shows no alert; a failed cancel falls through to it.
     if trade and declines then
-        if declineTrade(saved.name) then
-            if now then prune(now); lastWarned[key]=now end
+        if declineTrade(saved.name,recent) then
+            if now and not recent then prune(now); lastWarned[key]=now end
             return
         end
         declines=false
     end
+    if recent then return end
     if warns then
         -- A banner fault must not block the decline.
         local ok,shown=pcall(warn,spec,saved)

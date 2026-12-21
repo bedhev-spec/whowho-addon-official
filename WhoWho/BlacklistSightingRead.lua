@@ -53,7 +53,7 @@ local function savedSighting(store,region,name,guid,guildLookup,byName)
             end
         end
         return {id=record.id,name=name,guid=guid,reasons=reasons,shown=A.reasonText(record.reasonIds," · ",shownReasons),
-            renamed=not A.sameName(record.fullName,name) or nil,fraud=hasFraud(record.reasonIds),class=type(class)=="string" and class or nil,
+            renamed=not A.sameName(record.fullName,name) or nil,fraud=hasFraud(record.reasonIds) or standing.guild and hasFraud(standing.guild.ids),class=type(class)=="string" and class or nil,
             hint=type(hint)=="string" and hint or nil},record.lastKnown
     end
     local id,reasons,ids,class=guildAnswer(standing)
