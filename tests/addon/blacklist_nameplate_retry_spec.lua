@@ -380,8 +380,9 @@ do
     for _=1,6 do
         if not pcall(s.tick,s,.05) then errors=errors+1 end
     end
-    -- Counted by the throws of the scan reads, not by what reaches the client: the session budget lets at most 3 errors of one text out.
-    check(errors<=1 and throws>=2,"the retry scan fails too, with its wait covering the plate retry")
+    -- The pace is the throws of the scan reads (4: the event scan and its flush, the retry scan and its flush); what reaches the client
+    -- is limited by the session budget to 3 errors of one text.
+    check(throws==4 and errors<=3,"the retry scan fails too, with its wait covering the plate retry ("..throws.." throws)")
     armed=false
     s.errorHandler=standard
     check(#told>=1 and told[1]=="scan throw","the flush after the failed scans reports its failure")
