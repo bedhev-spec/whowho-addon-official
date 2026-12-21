@@ -154,7 +154,7 @@ local function subLine(record,blacklist,compact)
         return table.concat(parts," · "),"",head,tail
     else
         add(R.ClassName(record.class) .. (record.level and (" " .. record.level) or ""))
-        local note=record.note and record.note:match("[^\r\n]+")
+        local note=record.note and P.CharacterName.StripHidden(record.note):match("[^\r\n]+")
         if compact then
             add(record.role and L(roleNames[record.role] or ""))
             return table.concat(parts," · ") .. " ·",note and ("· " .. note) or ""

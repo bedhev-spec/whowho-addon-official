@@ -18,7 +18,7 @@ local function list(t) return table.concat(t,",") end
 local function login(db,hook)
     local cfg={region=3,time=1000,db=db}
     local p,s,e=H.fresh(root,nil,nil,cfg)
-    if hook then hook(p) end
+    if hook then hook(p,s) end
     s:event("ADDON_LOADED","WhoWho")
     local got={}
     if p.Achievements then
@@ -152,7 +152,7 @@ end
 do
     local p,A=login()
     local kinds={}
-    p.Achievements={report=function(fact) kinds[#kinds+1]=fact.kind end}
+    p.Achievements={state=function() end,report=function(fact) kinds[#kinds+1]=fact.kind end}
     save(A,"friend")
     check(list(kinds)=="roster","a replaced engine receives the roster fact, got "..list(kinds))
 end
@@ -233,10 +233,16 @@ end
 
 -- No engine, or one that throws: saves still work.
 do
-    local _,A=login(nil,function(p) p.Achievements=nil end)
+    local told,std,sess={}
+    local _,A=login(nil,function(p,s) p.Achievements=nil; sess,std=s,s.errorHandler; s.errorHandler=function(err) told[#told+1]=err end end)
     check(save(A,"friend") and #A.records==1,"no engine: the save works")
-    local _,B=login(nil,function(p) p.Achievements.report=function() error("boom") end end)
+    check(#told>=1 and tostring(told[1]):find("Achievements",1,true),"no engine: the Fellowship re-read reports it")
+    sess.errorHandler=std
+    local toldB,stdB,sessB={}
+    local _,B=login(nil,function(p,s) p.Achievements.report=function() error("boom") end; sessB,stdB=s,s.errorHandler; s.errorHandler=function(err) toldB[#toldB+1]=err end end)
     check(save(B,"friend") and #B.records==1,"a throwing engine does not break the save")
+    check(#toldB>=1 and tostring(toldB[1]):find("boom",1,true),"the throwing engine is reported")
+    sessB.errorHandler=stdB
 end
 
 print(string.format("RESULT achievement-roster %d passed 0 failed",count))

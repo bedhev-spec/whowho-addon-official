@@ -306,6 +306,7 @@ do
     check(r.p.initialized and #boot==1 and tostring(boot[1]):find("SaveReminder",1,true),"the failed reminder install is reported once and boot completes")
     local reports={}
     r.s.errorHandler=function(err) reports[#reports+1]=err end
+    r.p.Signals.limits.text,r.p.Signals.limits.total=math.huge,math.huge -- this case pins one report per change; the session budget has its own spec
     r.change()
     local ari=r.p.manual.records[1]
     check(ari and ari.fullName=="Ari North","a save succeeds without the reminder")

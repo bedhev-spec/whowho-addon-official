@@ -170,17 +170,17 @@ local function prepare(record)
     if not candidate then return nil, "Address book unavailable; no changes saved." end
     return candidate, at
 end
--- Facts go to the engine looked up now; it is optional and a failure never reaches the save.
+-- Facts go to the engine looked up now; it is optional and a failure is reported but never reaches the save.
 local function report(fact)
     local engine = P.Achievements
-    if engine then pcall(engine.report, fact) end
+    if engine then P.Signals.try(engine.report, fact) end
 end
 local function publish(candidate, metadataOnly)
     A.store = candidate
     WhowhoAddressBookDB = candidate.export()
     report({kind="roster", region=A.region, store=candidate})
     -- The group may now be all Friends.
-    if A.friendGroup and not metadataOnly then pcall(A.friendGroup.recheck) end
+    if A.friendGroup and not metadataOnly then P.Signals.try(A.friendGroup.recheck) end
     refresh(nil, metadataOnly)
 end
 -- opts: membership (default "friend") the record must still hold; metadataOnly publishes without bookChanged.

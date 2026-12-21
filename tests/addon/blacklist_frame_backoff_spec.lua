@@ -16,6 +16,7 @@ end
 -- One world; every raised error is counted. The throws are armed by flags, so the scanner code itself is the real one.
 local function world()
     local p,s,e,A=fresh()
+    p.Signals.limits.text,p.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local sounds=0
     e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
     local w={p=p,s=s,e=e,A=A,errors=0,now=0,armed={}}
@@ -48,6 +49,7 @@ end
 -- The frame work of a scanner that stays busy because a plate is tracked. Throws are armed by a flag on a local it calls.
 local function plateWorld()
     local s=N.fresh()
+    s.e.WhowhoPreview.Signals.limits.text,s.e.WhowhoPreview.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     s:add(N.ally,N.allyGuid); s:add(N.hostile,N.hostileGuid)
     s:plate("nameplate1",N.ally,N.allyGuid,"Alliance")
     local w={s=s,errors=0,clean=0,armed=false}
@@ -180,6 +182,9 @@ do
     w.s:set("target",w.alpha.fullName,w.alpha.guid,true)
     w.s:set("mouseover",w.beta.fullName,w.beta.guid,true)
     w.armed.scan=true
+    -- The failed scan's own flush throws the same error: it is reported, the scan's error is the one raised.
+    local told,standard={},w.s.errorHandler
+    w.s.errorHandler=function(err) told[#told+1]=err end
     w.try(w.s.set,w.s,"mouseover",w.gamma.fullName,w.gamma.guid,true)
     w.try(w.s.set,w.s,"mouseover",w.beta.fullName,w.beta.guid,true)
     check(w.errors==2,"fixture: two scan throws in a row start the wait")
@@ -190,6 +195,8 @@ do
     check(w.try(w.s.set,w.s,"mouseover",w.gamma.fullName,w.gamma.guid,true),"an event during the wait raises nothing")
     check(upvalue(sightingsTestChanged,"resumeTest")==true,"a gated event keeps the resume for the scan that follows")
     w.armed.scan=false
+    w.s.errorHandler=standard
+    check(#told>=1 and told[1]=="scan throw","the flush after each failed scan reports its own failure")
     w.run(2*CAP)
     check(upvalue(sightingsTestChanged,"resumeTest")==false,"the scan after the wait spends it")
 end
@@ -197,6 +204,7 @@ end
 -- The Test banner's motion throws on every frame: it backs off, and the banner still ends on time.
 do
     local p,s,e=fresh()
+    p.Signals.limits.text,p.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     p.BlacklistBanner.toggleTest()
     local test=e.WhowhoBlacklistTestBanner
     check(shown(test),"fixture: the Test banner shows")

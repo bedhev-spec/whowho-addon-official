@@ -234,17 +234,27 @@ end
 do
     local launcherBuilt
     local ach={version=1,regions={}}
-    local p,_,e=login{ach=ach,hook=function(p)
+    local told,std,sess={}
+    local p,_,e=login{ach=ach,hook=function(p,_,_,s)
+        sess,std=s,s.errorHandler
+        s.errorHandler=function(err) told[#told+1]=err end
         p.Achievements.init=function() launcherBuilt=p.Launcher.button~=nil; error("init boom") end
     end}
+    check(#told==1 and tostring(told[1]):find("init boom",1,true),"a throwing init is reported once")
+    sess.errorHandler=std
     check(p.initialized and p.Launcher.button~=nil,"init throwing leaves boot complete")
     check(launcherBuilt==true,"the sweep runs after the launcher is built")
     check(e.WhowhoAchievementDB==ach,"a throwing init does not touch the global")
     p.Toggle()
     check(p.Shell.window~=nil and p.Shell.window:IsShown(),"the window still opens")
-    local p2,_,e2=login{db=deepCopy(fullBook),hook=function(p)
+    local told2,std2,sess2={}
+    local p2,_,e2=login{db=deepCopy(fullBook),hook=function(p,_,_,s)
+        sess2,std2=s,s.errorHandler
+        s.errorHandler=function(err) told2[#told2+1]=err end
         p.Achievements.reportAll=function() error("sweep boom") end
     end}
+    check(#told2==1 and tostring(told2[1]):find("sweep boom",1,true),"a throwing sweep is reported once")
+    sess2.errorHandler=std2
     check(p2.initialized and p2.Launcher.button~=nil and e2.WhowhoAchievementDB.version==1,"a throwing sweep leaves boot complete")
     local after,fellowship={},{}
     local p4=login{hook=function(p,_,_,s)
@@ -280,16 +290,26 @@ end
 
 -- A throwing sweep step cannot keep The Fellowship from being installed.
 do
-    local p=login{hook=function(p) p.Achievements.reportAll=function() error("sweep failed") end end}
+    local told,std,sess={}
+    local p=login{hook=function(p,_,_,s) sess,std=s,s.errorHandler; s.errorHandler=function(err) told[#told+1]=err end; p.Achievements.reportAll=function() error("sweep failed") end end}
     check(p.manual.friendGroup.frame~=nil,"the group listener is installed after a failed sweep")
+    check(#told==1 and tostring(told[1]):find("sweep failed",1,true),"the failed sweep is reported once")
+    sess.errorHandler=std
 end
 
 -- Boot-level failures are kept in lastError, not dropped.
 do
-    local p=login{hook=function(p) p.Achievements.reportAll=function() error("sweep failed") end end}
+    local told,std,sess={}
+    local function hear(s) sess,std=s,s.errorHandler; s.errorHandler=function(err) told[#told+1]=err end end
+    local p=login{hook=function(p,_,_,s) hear(s); p.Achievements.reportAll=function() error("sweep failed") end end}
     check(p.Achievements.lastError and p.Achievements.lastError:find("^sweep: ") and p.Achievements.lastError:find("sweep failed"),"a failed sweep sets lastError")
-    p=login{hook=function(p) p.Achievements.listen=function() error("listen failed") end end}
+    check(#told==1 and tostring(told[1]):find("sweep failed",1,true),"and is reported once, as the error itself")
+    sess.errorHandler=std
+    told={}
+    p=login{hook=function(p,_,_,s) hear(s); p.Achievements.listen=function() error("listen failed") end end}
     check(p.Achievements.lastError and p.Achievements.lastError:find("^listen: ") and p.Achievements.lastError:find("listen failed"),"a failed listen sets lastError")
+    check(#told==1 and tostring(told[1]):find("listen failed",1,true),"and is reported once")
+    sess.errorHandler=std
     p=login{}
     check(p.Achievements.lastError==nil,"a clean login leaves lastError nil")
 end

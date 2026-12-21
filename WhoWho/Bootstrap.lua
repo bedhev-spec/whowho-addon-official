@@ -258,7 +258,7 @@ function P.Init()
             end,
             now=function() return A.nativeRead.read(GetServerTime) end})
     end)
-    -- The sweep and listen record their failure in Achievements.lastError instead of a report.
+    -- The sweep and listen failures go to Achievements.fail: kept in lastError and reported once.
     local sweepOk,sweepErr=pcall(function()
         local A=P.manual
         local region=A.region
@@ -316,7 +316,7 @@ loader:SetScript("OnEvent",function(self,event,addon,extra,...)
         return
     end
     if event=="PLAYER_LOGOUT" then
-        pcall(P.manual.flushOnline)
+        P.Signals.try(P.manual.flushOnline)
         return
     end
     if event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_REGEN_DISABLED" then

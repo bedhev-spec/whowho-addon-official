@@ -1,5 +1,5 @@
 -- Simulated: a throw in a hot client event (target, mouseover, nameplate) backs off instead of repeating on every event.
--- The client counts every reported error and escalates at 1000, so an hour of failures must stay far below that.
+-- An hour of failures runs the branch at the back-off pace, and the session budget lets at most 3 errors of one text out.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
@@ -16,7 +16,7 @@ local function world()
     e.C_PartyInfo.CanInvite=function() return true end
     e.C_Timer={NewTimer=function() return {Cancel=function() end} end}
     e.C_NamePlate={GetNamePlateForUnit=function() end,GetNamePlates=function() return {} end}
-    local w={p=p,s=s,e=e,config=config,errors=0,armed=false,ran=0,flushes=0}
+    local w={p=p,s=s,e=e,config=config,errors=0,armed=false,ran=0,thrown=0,flushes=0}
     s:event("ADDON_LOADED","WhoWho")
     p.manual.flushOnline=function() w.flushes=w.flushes+1 end
     -- Every client event runs through here; a raised error is counted, as the client would.
@@ -37,7 +37,7 @@ local function world()
     function w.thrower(owner,name)
         local real=owner[name]
         owner[name]=function(...)
-            if w.armed then error(name.." throw",0) end
+            if w.armed then w.thrown=w.thrown+1; error(name.." throw",0) end
             w.ran=w.ran+1
             return real(...)
         end
@@ -58,7 +58,8 @@ for _,case in ipairs(cases) do
     w.armed=true
     local before=w.revision()
     w.hour(event,unit)
-    check(w.errors>=100 and w.errors<=150,label..": an hour of events with a throwing branch raises "..w.errors.." errors, far below the client limit of 1000")
+    check(w.thrown>=100 and w.thrown<=150,label..": an hour of events with a throwing branch runs it "..w.thrown.." times")
+    check(w.errors<=3,label..": and raises "..w.errors.." errors to the client, within the session budget")
     if label~="nameplate" then
         check(w.revision()-before==HOUR,label..": every event, skipped or not, still invalidates a pending invite")
     end
@@ -88,7 +89,7 @@ do
     local real=check_.onEvent
     local removedRuns=0
     check_.onEvent=function(event,...)
-        if w.armed and event=="NAME_PLATE_UNIT_ADDED" then error("added throw",0) end
+        if w.armed and event=="NAME_PLATE_UNIT_ADDED" then w.thrown=w.thrown+1; error("added throw",0) end
         if event=="NAME_PLATE_UNIT_REMOVED" then removedRuns=removedRuns+1 end
         return real(event,...)
     end
@@ -97,7 +98,7 @@ do
         w.config.time=w.config.time+1; w.fire("NAME_PLATE_UNIT_ADDED","nameplate1")
         w.config.time=w.config.time+1; w.fire("NAME_PLATE_UNIT_REMOVED","nameplate1")
     end
-    check(w.errors>=100 and w.errors<=150,"nameplates added and removed in turn: a throw only on added plates raises "..w.errors.." errors in an hour")
+    check(w.thrown>=100 and w.thrown<=150 and w.errors<=3,"nameplates added and removed in turn: a throw only on added plates runs the branch "..w.thrown.." times in an hour, "..w.errors.." errors out")
     check(removedRuns==HOUR/2,"the wait of the failing added plates never holds the removed ones")
 end
 

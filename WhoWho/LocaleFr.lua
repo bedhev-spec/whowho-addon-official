@@ -385,6 +385,7 @@ WhowhoPreview.localeFr = {
     ["Close the Who tab before checking class."] = "Fermez l’onglet Who avant de vérifier la classe.",
     ["Class found locally."] = "Classe trouvée localement.",
     ["Class found through Who."] = "Classe trouvée via Who.",
+    ["Class found, but not saved."] = "Classe trouvée, mais non enregistrée.",
     ["Who result has no class."] = "Le résultat Who n’indique aucune classe.",
     ["Seen nearby in the last 5 minutes."] = "Aperçu à proximité il y a moins de 5 minutes.",
     ["Who is cooling down. Try again shortly."] = "Who est en attente. Réessayez bientôt.",

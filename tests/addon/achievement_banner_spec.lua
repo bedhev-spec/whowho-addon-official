@@ -151,8 +151,12 @@ do
     check(f.title()=="Thanks for Sticking Around" and #f.sounds==1 and f.announced(THANKS)==true,"a failing sound call still shows and announces")
     local t=login{prefs=seen()}
     t.p.manual.achievementSound.playUnlock=function() error("sound module broke") end
+    local told,standard={},t.s.errorHandler
+    t.s.errorHandler=function(err) told[#told+1]=err end
     t.enter()
     check(t.title()=="Thanks for Sticking Around" and t.announced(THANKS)==true,"a throwing sound module still shows")
+    check(#told==1 and tostring(told[1]):find("sound module broke",1,true),"the throwing sound module is reported once")
+    t.s.errorHandler=standard
     local n=login{noSound=true}
     n.enter()
     check(n.title()=="Thanks for Sticking Around","no sound API: banner still shows")
@@ -481,10 +485,14 @@ do
             return create(kind,name,...)
         end
     end}
+    local told,standard={},r.s.errorHandler
+    r.s.errorHandler=function(err) told[#told+1]=err end
     r.enter()
     r.report("testBanner"); r.report("testSound")
     r.advance(1)
     check(named==1,"one build attempt, not one per unlock")
+    check(#told==1 and tostring(told[1]):find("build failed",1,true),"the failed build is reported once")
+    r.s.errorHandler=standard
     check(r.frame()==nil and r.live()==0 and r.announced(THANKS)==false and #r.sounds==0,"nothing shown, announced or armed")
 end
 
@@ -898,10 +906,14 @@ do
     r.advance(1)
     check(r.title()=="True Colors" and calls==2,"one refresh per shown banner")
     r.p.Shell.RefreshAchievements=function() error("page broke") end
+    local told,standard={},r.s.errorHandler
+    r.s.errorHandler=function(err) told[#told+1]=err end
     r.advance(HOLD+30.5)
     r.p.AchievementBanner.enqueue(BANNER)
     r.advance(1)
     check(r.title()=="False Alarm" and r.announced(BANNER)==true,"a failing hook breaks nothing")
+    check(#told==1 and tostring(told[1]):find("page broke",1,true),"the failing hook is reported once")
+    r.s.errorHandler=standard
 end
 
 -- Frame identity: the Blacklist alert's field and rim, a gold rim light, text roles with fixed slots.

@@ -94,7 +94,7 @@ function S.open(saved, options)
     -- A throwing predicate keeps the row.
     local function friend(region, guid, row)
         if type(options.isFriend) ~= "function" then return false end
-        local ok, yes = pcall(options.isFriend, region, guid, type(row) == "table" and row.name or nil)
+        local ok, yes = P.Signals.try(options.isFriend, region, guid, type(row) == "table" and row.name or nil)
         return not ok or yes == true
     end
 
@@ -359,7 +359,7 @@ function S.open(saved, options)
     end
 
     if type(options.now) == "function" then
-        local ok, now = pcall(options.now)
+        local ok, now = P.Signals.try(options.now)
         if ok then store.trim(now) end
     end
     S.active = store

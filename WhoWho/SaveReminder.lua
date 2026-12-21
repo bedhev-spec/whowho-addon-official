@@ -159,7 +159,7 @@ end
 -- True when the banner is on screen. A build that throws is not retried: each try would create another global-named frame.
 function present()
     if not card and not broken then
-        local ok,built=pcall(build)
+        local ok,built=P.Signals.try(build)
         if ok then card=built else broken=true end
     end
     if not card then return false end

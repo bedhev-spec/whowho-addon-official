@@ -88,7 +88,11 @@ do
     table.sort(keys)
     check(list(keys)=="n,r,t","only n, r and t are exported: "..list(keys))
     check(not raw((BT.encode(fake,3,true))).list[1].importedNotes and data.list[1].t=="mine","imported notes never leave")
-    check(select(2,BT.encode({export=function() error("boom") end},3,true))=="invalid_data","export failure is reported")
+    local told,standard={},s.errorHandler
+    s.errorHandler=function(err) told[#told+1]=err end
+    check(select(2,BT.encode({export=function() error("boom") end},3,true))=="invalid_data","export failure answers invalid_data")
+    s.errorHandler=standard
+    check(#told==1 and tostring(told[1]):find("boom",1,true),"the export failure reaches the error handler once")
     check(select(2,BT.encode({export=function() return 5 end},3,true))=="invalid_data","bad export is reported")
     local bad={export=function() return {regions={[3]={[1]={membership="blacklist",identityState="resolved",fullName="No Reasons",reasonIds={"nope"}}}}} end}
     check(select(2,BT.encode(bad,3,true))==0,"an entry with no valid reason is not exported")

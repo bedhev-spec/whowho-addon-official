@@ -298,7 +298,7 @@ function P.CreateSettings(window,S)
             function(value) P.db.skipDeleteConfirmation=value; return true end,storeReady)
         S.skipDeleteConfirmation=ui.deleteRow.control
         ui.saveRow=toggleRow(general,"Save reminder","Reminds you to save every 45 minutes if a change was detected. WoW still saves for you when you leave the game.",nil,function() return P.db.saveReminder~=false end,
-            function(value) P.db.saveReminder=value; pcall(function() P.SaveReminder.refresh() end); return true end,true)
+            function(value) P.db.saveReminder=value; P.Signals.try(function() P.SaveReminder.refresh() end); return true end,true)
         S.saveReminder=ui.saveRow.control
         ui.mailRow=toggleRow(general,"Suggest Friends in mail recipients","Friends whose name starts with what you type in the To box come first, in teal.",nil,
             function() return P.db.mailFriendSuggestions~=false end,

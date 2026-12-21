@@ -1,4 +1,4 @@
--- Mark the primary world tooltip only when it belongs to the current mouseover player.
+-- Mark the primary world or unit-frame tooltip only when it belongs to the player it shows.
 local P = WhowhoPreview
 local A = P.manual
 local read, member, safeTable, readable = A.nativeRead.read, A.nativeRead.member, A.nativeRead.safeTable, A.nativeRead.readable
@@ -6,15 +6,20 @@ local playerTooltip = {}
 A.playerTooltip = playerTooltip
 
 local labels = {
-    friend = {"Friend", P.colors.online, P.colors.tooltipFriendRim},
-    blacklist = {"Blacklisted", P.colors.deleteGlyph, P.colors.tooltipBlacklistRim},
+    friend = {"Friend", P.colors.online, P.colors.lfgFriend},
+    blacklist = {"Blacklisted", P.colors.deleteGlyph, P.colors.lfgBlacklistText},
 }
 local installed, registered, rendering
-local rim, rimReady, rimAttempted, rimOwner, rimLayout
+local rim, rimReady, rimAttempted, rimOwner, rimLayout, rimBase
 local rimRevision = 0
 local rimPieces = {
     "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner",
     "TopEdge", "BottomEdge", "LeftEdge", "RightEdge",
+}
+-- The dimensions that make a piece thicker.
+local rimThickness = {
+    TopLeftCorner = "WH", TopRightCorner = "WH", BottomLeftCorner = "WH", BottomRightCorner = "WH",
+    TopEdge = "H", BottomEdge = "H", LeftEdge = "W", RightEdge = "W",
 }
 
 local function clearRim()
@@ -75,7 +80,7 @@ local function isPrimary(tooltip, data)
 end
 
 local function safeTooltip(tooltip)
-    return read(InCombatLockdown) == false and read(member(tooltip, "IsForbidden"), tooltip) == false
+    return read(member(tooltip, "IsForbidden"), tooltip) == false
 end
 
 local function canAnchor(frame)
@@ -114,7 +119,8 @@ local function rimSource(tooltip, data)
     if not safeTooltip(tooltip) or not canAnchor(tooltip) then return end
     local info = read(member(tooltip, "GetPrimaryTooltipInfo"), tooltip)
     local owner = member(info, "tooltipData")
-    if member(info, "getterName") ~= "GetWorldCursor" or not safeTable(owner)
+    local getter = member(info, "getterName")
+    if (getter ~= "GetWorldCursor" and getter ~= "GetUnit") or not safeTable(owner)
         or not safeTable(data) or not rawequal(owner, data) then return end
     local slice = member(tooltip, "NineSlice")
     if not canAnchor(slice) then return end
@@ -137,8 +143,7 @@ local function createRim(tooltip)
     frame:Hide()
     frame:EnableMouse(false)
     frame:EnableMouseWheel(false)
-    frame:SetScript("OnEvent", clearRim)
-    rimReady = read(member(frame, "RegisterEvent"), frame, "PLAYER_REGEN_DISABLED") == true
+    rimReady = true
 end
 
 local function ownsRim(tooltip, owner, revision)
@@ -162,6 +167,52 @@ local function ownsRim(tooltip, owner, revision)
         and A.store == store and A.region == region and revision == rimRevision and playerTooltip.enabled()
 end
 
+local function positive(value)
+    return type(value) == "number" and value > 0 and value < math.huge
+end
+
+-- The layout's own piece sizes, read before any growth; nil unless every thickness is readable.
+local function rimSizes()
+    local sizes = {}
+    for name, dims in pairs(rimThickness) do
+        local piece = member(rim, name)
+        local w, h = read(member(piece, "GetWidth"), piece), read(member(piece, "GetHeight"), piece)
+        if (dims:find("W") and not positive(w)) or (dims:find("H") and not positive(h)) then return end
+        sizes[name] = {w, h}
+    end
+    return sizes
+end
+
+-- One physical pixel in rim units (PixelUtil's factor over the effective scale); nil when unreadable.
+local function rimPixel()
+    local factor = read(member(PixelUtil, "GetPixelToUIUnitFactor"))
+    local scale = read(member(rim, "GetEffectiveScale"), rim)
+    if positive(factor) and positive(scale) then return factor / scale end
+end
+
+-- Outer edge one pixel past the NineSlice and each piece one pixel thicker, so the inner edge stays put.
+-- Without a readable pixel size or layout size the border is the NineSlice's own.
+local function placeRim(slice)
+    rim:ClearAllPoints()
+    rimBase = rimBase or rimSizes()
+    local px = rimBase and rimPixel()
+    if px and not P.Signals.try(function()
+        rim:SetPoint("TOPLEFT", slice, "TOPLEFT", -px, px)
+        rim:SetPoint("BOTTOMRIGHT", slice, "BOTTOMRIGHT", px, -px)
+    end) then
+        px = nil
+        rim:ClearAllPoints()
+    end
+    if not px then rim:SetAllPoints(slice) end
+    if not rimBase then return end
+    for name, size in pairs(rimBase) do
+        local piece = member(rim, name)
+        local dims = rimThickness[name]
+        if dims:find("W") then read(member(piece, "SetWidth"), piece, size[1] + (px or 0)) end
+        if dims:find("H") then read(member(piece, "SetHeight"), piece, size[2] + (px or 0)) end
+    end
+end
+
 local function showRim(tooltip, owner, color, revision)
     if revision ~= rimRevision or not playerTooltip.enabled() then return end
     local slice, layout = rimSource(tooltip, owner.data)
@@ -174,6 +225,7 @@ local function showRim(tooltip, owner, color, revision)
         if type(apply) ~= "function" then return end
         if not rimAttempted then createRim(tooltip) end
         if not rimReady or revision ~= rimRevision or not pcall(apply, rim, layout) then return end
+        rimBase = nil
         local disableSharpening = member(NineSliceUtil, "DisableSharpening")
         if type(disableSharpening) == "function" then pcall(disableSharpening, rim) end
     end
@@ -191,8 +243,7 @@ local function showRim(tooltip, owner, color, revision)
     end
     rimLayout = layout
     rim:SetFrameLevel(level + 1)
-    rim:ClearAllPoints()
-    rim:SetAllPoints(slice)
+    placeRim(slice)
     if not ownsRim(tooltip, owner, revision) then return end
     rimOwner = owner
     rim:Show()

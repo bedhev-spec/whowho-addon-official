@@ -42,7 +42,7 @@ function run(left, mine)
     if P.Achievements.state("friend.fellowship") == "earned" then waiting = false; return end
     local result = evaluate()
     waiting = result == nil
-    if result == true then pcall(P.Achievements.report, {kind="friendGroup", region=A.region})
+    if result == true then P.Signals.try(P.Achievements.report, {kind="friendGroup", region=A.region})
     elseif result == nil and left > 0 then later(left - 1, mine) end
 end
 

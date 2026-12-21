@@ -131,7 +131,7 @@ local function firstSight(token,liveClass,secretClass)
     e.UnitClass=function() reads.n=reads.n+1; if secretClass then return s.secret,s.secret end; return "Mage",liveClass end
     local record=s:add("First Seen","fs")
     local opens={n=0}
-    p.Achievements={report=function(fact) if fact.kind=="roster" then opens.n=opens.n+1 end end}
+    p.Achievements={state=function() end,report=function(fact) if fact.kind=="roster" then opens.n=opens.n+1 end end}
     s:set(token,"First Seen","fs",true)
     return p,s,e,record,reads,opens
 end

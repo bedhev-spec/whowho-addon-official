@@ -133,7 +133,7 @@ end
 -- Whether the whisper filter would hide this whisper (same match as the filter).
 function M.hidesWhisper(author, guid)
     if not M.available() then return false end
-    local ok, hidden = pcall(matches, whisper, author, nil, nil, guid)
+    local ok, hidden = P.Signals.try(matches, whisper, author, nil, nil, guid)
     return ok and hidden == true
 end
 
@@ -145,7 +145,7 @@ local function filter(_, event, _, author, _, _, _, _, zoneChannelID, channelInd
         return false
     end
     filtering = true
-    local ok, discard = pcall(matches, event, author, zoneChannelID, channelIndex, guid)
+    local ok, discard = P.Signals.try(matches, event, author, zoneChannelID, channelIndex, guid)
     filtering = false
     return ok and discard == true
 end

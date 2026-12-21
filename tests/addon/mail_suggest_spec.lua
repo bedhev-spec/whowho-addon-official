@@ -128,7 +128,7 @@ do
     local list=w.suggest("mir")
     w.e.AutoComplete_UpdateResults(w.box,list,nil)
     check(w.e.AutoCompleteButton1.text=="|cff20B2AAMira Stone|r","our button is painted teal")
-    check(not w.e.AutoCompleteButton1.text:lower():find("2fcb4f",1,true),"our button is not the group browser Friend green")
+    check(not w.e.AutoCompleteButton1.text:lower():find("2ab647",1,true),"our button is not the group browser Friend green")
     check(w.e.AutoCompleteButton2.text=="Mirror Image","Blizzard's button keeps its own text")
     -- Same results, colourblind: nothing repainted.
     w.colorblind=true
@@ -188,8 +188,43 @@ do
     local list=w.suggest("mir")
     check(w.names(list)=="Mirror Image","a failure returns Blizzard's results alone")
     check(#w.reports==1 and tostring(w.reports[1]):find("boom"),"the failure is reported")
+    check(w.reports[1]=="boom","the report carries the error's own text")
     w.p.manual.store.eachActive=find
     check(w.names(w.suggest("mir"))=="Mira Stone,Mirror Image","the wrapper works again afterwards")
+end
+
+-- A failing repaint is reported, never raised into Blizzard's paint; the button keeps Blizzard's text, the next paint is teal again.
+do
+    local w=rig({blizzard={{name="Mirror Image",priority=1}}})
+    w.friend("Mira Stone")
+    local list=w.suggest("mir")
+    local button=w.e.AutoCompleteButton1
+    local plain=button.SetText
+    button.SetText=function(self,text)
+        if text:find("20B2AA",1,true) then error("paint boom",0) end
+        plain(self,text)
+    end
+    local ok=pcall(w.e.AutoComplete_UpdateResults,w.box,list,nil)
+    check(ok,"a failing repaint does not raise into Blizzard's paint")
+    check(#w.reports==1 and w.reports[1]=="paint boom","the repaint failure is reported once with its own text")
+    check(button.text=="Mira Stone","the button keeps Blizzard's text after a failed repaint")
+    button.SetText=plain
+    w.e.AutoComplete_UpdateResults(w.box,list,nil)
+    check(button.text=="|cff20B2AAMira Stone|r" and #w.reports==1,"the next paint is teal again, nothing more reported")
+end
+
+-- A failing source on every keystroke stays within the session budget: 3 reports per text, Blizzard's suggestions each time.
+do
+    local w=rig({blizzard={{name="Mirror Image",priority=1}}})
+    w.friend("Mira Stone")
+    w.p.manual.store.eachActive=function() error("flood boom",0) end
+    local served=0
+    for _=1,200 do
+        w.config.time=w.config.time+10
+        if w.names(w.suggest("mir"))=="Mirror Image" then served=served+1 end
+    end
+    check(served==200,"every failing keystroke still gets Blizzard's suggestions")
+    check(#w.reports>=1 and #w.reports<=3 and w.reports[1]=="flood boom","200 failing keystrokes report the same text at most 3 times (got "..#w.reports..")")
 end
 
 -- Late install: the mail frame loads after boot.
@@ -212,6 +247,25 @@ do
     w.s:event("ADDON_LOADED",MAIL)
     w.p.MailSuggest.install()
     check(w.sets==1 and w.hooks()==1,"a repeated event or install does not wrap again")
+end
+
+-- The deferred hook throws: reported once, nothing raised from the event, the waiter stops, nothing hooks later.
+do
+    local w=rig({late=true,blizzard={{name="Mirror Image",priority=1}}})
+    local frame=w.p.MailSuggest.frame
+    local b={}
+    w.e.SendMailNameEditBox=b
+    w.e.AutoCompleteEditBox_SetAutoCompleteSource(b,w.e.C_AutoComplete.GetAutoCompleteResults,11,22)
+    w.sets=0; w.box=b
+    local native=w.p.manual.nativeRead
+    local member=native.member
+    native.member=function() native.member=member; error("hook boom",0) end
+    check(pcall(w.s.event,w.s,"ADDON_LOADED",MAIL),"a failing deferred hook does not raise from the event")
+    check(#w.reports==1 and w.reports[1]=="hook boom","the failed hook is reported once with its own text")
+    check(not frame.events.ADDON_LOADED,"the waiter stops listening")
+    w.p.MailSuggest.install()
+    check(w.sets==0 and w.hooks()==0,"no later install hooks again: the feature stays off")
+    check(w.names(w.suggest("mir"))=="Mirror Image","the box keeps Blizzard's own suggestions")
 end
 
 -- Missing parameters: the mail include and exclude are used.

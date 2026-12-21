@@ -24,7 +24,7 @@ local classes = {
 }
 -- The Forever classes; the encounter ledger reuses this list.
 G.classes = classes
-local installed, inWorld, registered, storageReady, chatRestricted
+local installed, inWorld, registered, storageReady, chatRestricted, startFailed
 local state, status, generation, eventVersion = nil, "unavailable", 0, 0
 local db, scopeCount, checking, settling, lastMembershipKey
 local sighting, guildEvent, leaving, due, lastCharacter, homeRead
@@ -600,7 +600,7 @@ end
 
 function G.bannerLookup(region)
     -- Unknown membership can preserve a sighting but cannot authorize an alert.
-    if type(IsInGuild)~="function" then return end
+    if type(IsInGuild)~="function" or startFailed then return end
     if not inWorld or checking or settling then return nil,nil,true end
     local current=state
     local token=current and current.readToken
@@ -675,8 +675,9 @@ local function shareable(saved, current)
     return saved and saved.membership == "blacklist" and saved.identityState == "resolved" and saved.region == current.region
 end
 
+-- A note with nothing visible left once hidden characters are gone cannot be shared.
 function G.canShareNote(note)
-    return readable(note) and D.validNote(note)
+    return readable(note) and D.validNote(note) and D.validNote(P.CharacterName.StripHidden(note))
 end
 
 local function approvedDetails(consent)
@@ -783,7 +784,7 @@ function G.add(name, reasonIds, note, expectedScope, ownsSave)
     if not readable(name) or not validName(name) then return "invalid_name" end
     if not validReasons(reasonIds) then return "invalid_reasons" end
     local reasons=D.mergeReasons(nil,reasonIds)
-    if not readable(note) or note ~= nil and note ~= "" and not D.validNote(note) then return "invalid_note" end
+    if not readable(note) or note ~= nil and note ~= "" and not G.canShareNote(note) then return "invalid_note" end
     local current=observe()
     if not current or not readable(expectedScope) or expectedScope ~= current.token then return "unavailable" end
     local playerName=A.currentCharacterName()
@@ -1342,16 +1343,25 @@ local function membershipChanged()
     if not ok then confirmMembership(ticket,true) end
 end
 
+-- A start that stopped early never settles: bannerLookup then answers "not listed" instead of waiting.
+local function failStart(reason)
+    startFailed=true
+    -- Signals.report raises when no error handler exists; a failed start must not stop the boot.
+    pcall(P.Signals.report,"Guild Blacklist did not start: "..reason)
+end
+
 function G.install()
     if installed then return end
     installed=true
-    if type(IsInGuild) ~= "function" or type(member(C_Club,"GetGuildClubId")) ~= "function" then return end
+    -- No guild API at all (not a client): bannerLookup already answers nothing, and there is nothing to report.
+    if type(IsInGuild) ~= "function" then return end
+    if type(member(C_Club,"GetGuildClubId")) ~= "function" then failStart("guild API missing"); return end
     local result=read(member(C_ChatInfo,"RegisterAddonMessagePrefix"),PREFIX)
     registered=result == SUCCESS or result == DUPLICATE_PREFIX
     local migrated
     db, scopeCount, migrated=loadStore(WhowhoGuildBlacklistDB)
     storageReady=db ~= nil
-    if not storageReady then return end
+    if not storageReady then failStart("saved list rejected"); return end
     local frame=CreateFrame("Frame")
     local events={"CHAT_MSG_ADDON","PLAYER_ENTERING_WORLD","PLAYER_LEAVING_WORLD","PLAYER_GUILD_UPDATE",
         "INITIAL_CLUBS_LOADED","ADDON_RESTRICTION_STATE_CHANGED"}
@@ -1359,6 +1369,7 @@ function G.install()
         if read(frame.RegisterEvent,frame,event) ~= true then
             for _, subscribed in ipairs(events) do pcall(frame.UnregisterEvent,frame,subscribed) end
             registered=false
+            failStart("event "..tostring(event).." not registered")
             return
         end
     end

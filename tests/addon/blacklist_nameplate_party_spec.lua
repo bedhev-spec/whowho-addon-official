@@ -466,8 +466,12 @@ do
     for _=1,80 do s:tick(.01) end
     check(s.sounds()==0,"the hidden member has not alerted yet")
     armed=true
+    local told,standard={},s.errorHandler
+    s.errorHandler=function(err) told[#told+1]=err end
     check(not pcall(s.event,s,"PLAYER_TARGET_CHANGED"),"the scan fails before the roster settle")
     armed=false
+    s.errorHandler=standard
+    check(#told==1 and told[1]=="scan throw","the flush after the failed scan reports its own failure")
     unit.restricted=false
     for _=1,120 do s:tick(.01) end
     check(s.sounds()==1,"the member alerts before the 3 s retry, without a new event")

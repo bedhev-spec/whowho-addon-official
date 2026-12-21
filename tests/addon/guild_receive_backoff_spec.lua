@@ -1,5 +1,5 @@
 -- Simulated: a throw while a Guild Blacklist peer message is handled backs off instead of repeating per message.
--- The client counts every reported error and escalates at 1000, so an hour of failures must stay far below that.
+-- An hour of failures runs the handler at the back-off pace, and the session budget lets at most 3 errors of one text out.
 local root=arg[1] or "."
 local G=dofile(root.."/tests/addon/guild_sync_support.lua")(root)
 local check=G.check
@@ -23,11 +23,11 @@ local function world()
         if frame.events.CHAT_MSG_ADDON and frame.scripts.OnEvent then node=frame end
     end
     assert(node,"the Guild Blacklist listener frame")
-    local w={b=b,c=c,node=node,errors=0,ran=0,armed=false}
+    local w={b=b,c=c,node=node,errors=0,ran=0,thrown=0,armed=false}
     local receive=upvalue(upvalue(node.scripts.OnEvent,"guardedReceive"),"fn")
     local real,index=upvalue(receive,"currentState")
     debug.setupvalue(receive,index,function(...)
-        if w.armed then error("state throw",0) end
+        if w.armed then w.thrown=w.thrown+1; error("state throw",0) end
         w.ran=w.ran+1
         return real(...)
     end)
@@ -41,7 +41,8 @@ local function world()
     return w
 end
 local function bounded(w,label)
-    check(w.errors>=50 and w.errors<=150,label..": an hour of throwing messages raises "..w.errors.." errors, far below the client limit of 1000")
+    check(w.thrown>=50 and w.thrown<=150,label..": an hour of throwing messages runs the failing state read "..w.thrown.." times")
+    check(w.errors<=3,label..": and raises "..w.errors.." errors to the client, within the session budget")
 end
 
 -- Every message throws: an hour, then the handler works again.

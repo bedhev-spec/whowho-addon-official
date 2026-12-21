@@ -34,7 +34,7 @@ local function boot(saved)
     local A=p.manual
     local got={}
     p.Achievements.listen(function(id) got[#got+1]=id end)
-    return p,A,e,cfg,w,got
+    return p,A,e,cfg,w,got,s
 end
 local function addFriend(A,first)
     local record=assert(A.save(nil,"friend",first.." North","note",nil))
@@ -244,7 +244,7 @@ do
 end
 -- A missing zone module cannot break the nameplate sighting either.
 do
-    local _,A,e,_,w=boot()
+    local _,A,e,_,w,_,s=boot()
     addFriend(A,"Ari")
     local units={nameplate1={name="Ari North",guid=FRIENDS.Ari}}
     local frame={GetUnit=function() return "nameplate1" end,IsForbidden=function() return false end,IsVisible=function() return true end}
@@ -254,15 +254,23 @@ do
     e.UnitGUID=function(unit) return units[unit].guid end
     e.GetTime=function() return 50 end
     A.friendZones=nil
+    local told,standard={},s.errorHandler
+    s.errorHandler=function(err) told[#told+1]=err end
     check(A.targetCheck.observeNameplate("nameplate1",frame,function() return true end)==true,"the nameplate is still observed")
+    s.errorHandler=standard
+    check(#told==1 and tostring(told[1]):find("friendZones",1,true),"the missing module is reported once")
     check(seen(e,"Ari")==nil,"and no zone is stored")
 end
 -- A missing zone module cannot break the sighting.
 do
-    local _,A,e,_,w=boot()
+    local _,A,e,_,w,_,s=boot()
     addFriend(A,"Ari")
     A.friendZones=nil
+    local told,standard={},s.errorHandler
+    s.errorHandler=function(err) told[#told+1]=err end
     check(meet(A,w,"Ari","Elwynn")=="Target observed." and seen(e,"Ari")==nil,"a missing module does not throw")
+    s.errorHandler=standard
+    check(#told==1 and tostring(told[1]):find("friendZones",1,true),"the missing module is reported once")
 end
 
 -- Concurrency: zone facts interleave with roster facts without disturbing either.

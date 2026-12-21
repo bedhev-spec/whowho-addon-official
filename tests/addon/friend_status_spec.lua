@@ -301,7 +301,11 @@ do
     PA.noteOnline(pid,3,"Pcall North","Player-1-000000B1",100)
     local book,store=pe.WhowhoAddressBookDB,PA.store
     store.export=function() error("boom") end
+    local told,standard={},ps.errorHandler
+    ps.errorHandler=function(err) told[#told+1]=err end
     ps:event("PLAYER_LOGOUT")
+    ps.errorHandler=standard
+    check(#told==1 and tostring(told[1]):find("boom",1,true),"the failing flush reaches the error handler once")
     check(pe.WhowhoAddressBookDB==book and PA.store==store,"a failing flush leaves the book alone and logout completes")
 end
 

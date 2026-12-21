@@ -495,7 +495,7 @@ local function sample(record, automaticValid, snapshot, unit)
             faction=faction or (same(record, previous) and previous.guid == guid and previous.faction or nil),
             otherRuleset=otherRuleset, observed=observed, source=source, at=stamp, connected=connected, saved=record.fullName }
         check.latest[record.id] = "target"
-        pcall(function() A.friendZones.seen(region, guid, observed, unit) end)
+        WhowhoPreview.Signals.try(function() A.friendZones.seen(region, guid, observed, unit) end)
     end
     local rebuilt
     if class or level then
@@ -534,7 +534,7 @@ function check.check(record)
             else ok, result = pcall(source, record, stronger) end
             if not ok then crash = result; break end
             if source == group and not (result and result.kind == "absent") then groupUnclear = true end
-            if source == group and result and result.kind == "absent" and A.relogRefresh then pcall(A.relogRefresh.groupLeft, record.id) end
+            if source == group and result and result.kind == "absent" and A.relogRefresh then WhowhoPreview.Signals.try(A.relogRefresh.groupLeft, record.id) end
             if result and source ~= group and (result.kind == "absent" or result.kind == "guild-absent") then absent = true end
             if result and (result.kind == "match" or result.kind == "partial") then found = true end
             if result and (result.kind == "match" or result.kind == "conflict" or result.kind == "changed") then
@@ -549,11 +549,11 @@ function check.check(record)
             message = partial or (failure and failure.message) or targetMessage
             warning = not partial and failure ~= nil and failure.kind ~= "non-player" and failure.kind ~= "guild-absent"
             remoteEligible = true
-            if absent and not found and not groupUnclear and A.relogRefresh then pcall(A.relogRefresh.noteAbsent, record) end
+            if absent and not found and not groupUnclear and A.relogRefresh then WhowhoPreview.Signals.try(A.relogRefresh.noteAbsent, record) end
         end
     end
     if ok and direct then
-        pcall(function()
+        WhowhoPreview.Signals.try(function()
             local seen = check.observations[record.id]
             local current = A.store.get(record.id)
             local known = current and current.lastKnown
@@ -638,7 +638,7 @@ function check.observeNameplate(unit, expectedFrame, owns)
         source=reader.worldSource(unit), observed=observed, at=stamp, connected=connected, saved=record.fullName,
         priorReport=check.reportToken(record.id)}
     if connected then A.noteOnline(record.id, region, record.fullName, guid, stamp) end
-    pcall(function() A.friendZones.seen(region, guid, observed, unit) end)
+    WhowhoPreview.Signals.try(function() A.friendZones.seen(region, guid, observed, unit) end)
     A.refresh()
     return true
 end
@@ -708,7 +708,7 @@ function check.onMouseoverChanged(onPublished)
     local mine = check.cancelMouseover()
     if hoverGeneration ~= mine then return end
     if type(A.automaticMouseoverEnabled) ~= "function" or not check.mouseoverAvailable() then return end
-    local ok, enabled, settingGeneration = pcall(A.automaticMouseoverEnabled)
+    local ok, enabled, settingGeneration = WhowhoPreview.Signals.try(A.automaticMouseoverEnabled)
     if not ok or not enabled then return end
     local started = clock()
     if not started or hoverGeneration ~= mine then return end
@@ -731,7 +731,7 @@ function check.onMouseoverChanged(onPublished)
         end)
         check.busy = false
         if not success then report(published) end
-        if success and published and type(onPublished) == "function" then pcall(onPublished) end
+        if success and published and type(onPublished) == "function" then WhowhoPreview.Signals.try(onPublished) end
     end
     local created, timer = pcall(member(C_Timer, "NewTimer"), 0.25, callback)
     local cancel = created and timerCancel(timer)
