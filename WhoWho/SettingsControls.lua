@@ -303,6 +303,7 @@ local function choiceRow(parent,caption,description,choices,get,set,unavailable,
     if available==false then detail=unavailable end
     local row={control=control,heading=label(caption,"body",C.text,control),help=label(detail or "","small",C.muted,control)}
     row.help:SetShown(detail~=nil)
+    if available==false then P.SetPaletteText(row.heading,C.muted) end
     local switch
     switch=P.CreateViewSwitch(control,function(key)
         if set(key) then switch:Paint(get()) end

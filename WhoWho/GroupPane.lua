@@ -45,15 +45,17 @@ function P.CreateViewSwitch(parent,pick,items,pad)
     end
     switch:SetSize(x+1,LM.switchHeight)
     function switch:Paint(view)
+        self.view=view
         for key,button in pairs(buttons) do
             local on=key==view
             button.baseColor=on and C.copper or C.clear
-            P.SetPaletteText(button.label,on and C.ink or C.body)
+            P.SetPaletteText(button.label,on and C.ink or button:IsEnabled() and C.body or C.muted)
             P.UpdateButton(button)
         end
     end
     function switch:SetAvailable(on)
-        for _,button in pairs(buttons) do button:SetEnabled(on); P.UpdateButton(button) end
+        for _,button in pairs(buttons) do button:SetEnabled(on) end
+        self:Paint(self.view)
     end
     switch:Paint(items[1][1])
     return switch

@@ -76,6 +76,35 @@ do
     check(not shown(live()) and #w.log==0,"both Off: nothing")
 end
 
+-- An available row has no empty help line, a text-coloured heading and body captions; the Groups stay row is as before.
+do
+    local p=T.fresh(nil,nil,nil,nil,function(e) e.CancelTrade=function() end end)
+    local S=open(p)
+    for _,switch in ipairs({S.guardTradeWarn,S.guardTradeDecline}) do
+        for _,child in ipairs(switch:GetParent().children) do
+            if child.kind=="FontString" then
+                check(child:GetText()~="" or not child:IsShown(),"an available row shows no empty help line")
+                if child:GetText()~="" then check(same(child.textColor,p.colors.text),"an available heading is not muted") end
+            end
+        end
+    end
+    check(same(buttons(S.guardTradeWarn).All.label.textColor,p.colors.body),"an available unchosen caption is not muted")
+    S.settingsTabs.encounters:Click()
+    local b=buttons(S.groupDwell)
+    local row=texts(S.groupDwell:GetParent())
+    check(same(row["Record a player after"].textColor,p.colors.text) and same(b["2 min"].label.textColor,p.colors.body)
+        and same(b["5 min"].label.textColor,p.colors.ink) and b["2 min"]:IsEnabled(),"the Groups stay row is unchanged")
+end
+
+-- Available again restores the captions.
+do
+    local p=T.fresh()
+    local S=open(p)
+    local b=buttons(S.guardTradeDecline)
+    S.guardTradeDecline:SetAvailable(true)
+    check(b.All:IsEnabled() and same(b.All.label.textColor,p.colors.body),"a switch made available again is not muted")
+end
+
 -- A saved value is shown again.
 do
     local p,s,e=T.fresh({guardTradeWarn="all",guardTradeDecline="fraud"},nil,nil,nil,function(e) e.CancelTrade=function() end end)
@@ -86,6 +115,11 @@ end
 -- Unavailable rows are disabled with their text and paint nothing.
 local function unavailable(S,p,switch,text,msg)
     local b=buttons(switch)
+    for caption,button in pairs(b) do check(same(button.label.textColor,p.colors.muted),msg..": the "..caption.." caption is muted") end
+    local row=texts(switch:GetParent())
+    for caption,node in pairs(row) do
+        if caption:find("trade") and caption~=text then check(same(node.textColor,p.colors.muted),msg..": the heading is muted") end
+    end
     check(not b["Only scam"]:IsEnabled() and not b.All:IsEnabled() and not b.Off:IsEnabled() and chosen(p,switch)==""
         and texts(switch:GetParent())[text],msg)
 end
