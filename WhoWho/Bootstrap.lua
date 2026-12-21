@@ -284,6 +284,7 @@ function P.Init()
     step(function() P.AchievementBanner.install() end)
     step(function() P.SaveReminder.install() end)
     step(function() P.LfgHighlight.install() end)
+    step(function() P.MailSuggest.install() end)
     -- A new change log version shows its banner once; a fresh install is marked seen without one.
     step(function()
         local entry=P.Changelog.entries[1]

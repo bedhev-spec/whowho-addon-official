@@ -100,6 +100,11 @@ do
     check(S.lfgHighlight:IsVisible() and S.groupDwell:IsVisible(),"both controls are visible on Encounters")
     S.lfgHighlight:Click()
     check(p.db.lfgHighlight==false,"the highlight toggle saves from Encounters")
+    S.settingsTabs.general:Click()
+    check(S.mailFriendSuggestions:IsVisible() and p.db.mailFriendSuggestions==true,"the mail toggle is visible on General and on by default")
+    S.mailFriendSuggestions:Click()
+    check(p.db.mailFriendSuggestions==false,"the mail toggle saves from General")
+    S.settingsTabs.encounters:Click()
     for _,child in ipairs(S.groupDwell.children) do
         if child.label and child.label:GetText()=="10 min" then child:Click() end
     end

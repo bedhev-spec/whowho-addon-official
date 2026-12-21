@@ -11,6 +11,13 @@ M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscell
 
 M.entries={
     {version="1.2.4",sections={
+        {kind="new",
+            en={
+                "In the Send Mail tab, the To box now suggests your Friends first, in teal, when their name starts with what you type. You can turn this off in Settings > General.",
+            },
+            fr={
+                "Dans l’onglet Envoyer du courrier, le champ Destinataire propose maintenant vos amis en premier, en bleu canard, quand leur nom commence par ce que vous tapez. Vous pouvez le désactiver dans Paramètres > Général.",
+            }},
         {kind="fixed",
             en={
                 "Errors that WhoWho still hid are now reported too, and two different errors at the same moment are both reported.",
