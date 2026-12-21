@@ -1,4 +1,4 @@
--- Mark the primary world tooltip only when it belongs to the current mouseover player.
+-- Mark the primary world or unit-frame tooltip only when it belongs to the player it shows.
 local P = WhowhoPreview
 local A = P.manual
 local read, member, safeTable, readable = A.nativeRead.read, A.nativeRead.member, A.nativeRead.safeTable, A.nativeRead.readable
@@ -119,7 +119,8 @@ local function rimSource(tooltip, data)
     if not rimTooltip(tooltip) or not canAnchor(tooltip) then return end
     local info = read(member(tooltip, "GetPrimaryTooltipInfo"), tooltip)
     local owner = member(info, "tooltipData")
-    if member(info, "getterName") ~= "GetWorldCursor" or not safeTable(owner)
+    local getter = member(info, "getterName")
+    if (getter ~= "GetWorldCursor" and getter ~= "GetUnit") or not safeTable(owner)
         or not safeTable(data) or not rawequal(owner, data) then return end
     local slice = member(tooltip, "NineSlice")
     if not canAnchor(slice) then return end

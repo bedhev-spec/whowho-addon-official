@@ -454,7 +454,7 @@ expect("Friend", p.colors.online) -- no NineSliceUtil: line fallback
 assert(not owned)
 e.NineSliceUtil = {ApplyLayoutByName=applyLayout}
 anchorSecret=true; expect("Friend", p.colors.online); assert(not owned); anchorSecret=false
-getter="GetUnit"; expect("Friend", p.colors.online); assert(not owned); getter="GetWorldCursor"
+getter="GetItem"; expect("Friend", p.colors.online); assert(not owned); getter="GetWorldCursor"
 do -- in combat the line shows but no border is created
     local children = #tooltip.children
     combat = true; expect("Friend", p.colors.online); combat = false
@@ -537,6 +537,51 @@ end
 assert(store.edit(rimmed.id, {reasonIds={"griefing", "ninja_looting", "spam"}}, 100))
 expect("Blacklisted · Griefing", p.colors.deleteGlyph, "Ninja looting · +1"); expectRim(255,149,138)
 assert(store.edit(rimmed.id, {reasonIds={"griefing"}}, 100))
+do -- unit-frame tooltips (getter GetUnit) get the same border as world tooltips
+    local exists, getName, getGuid, getInfo = e.UnitExists, e.GetUnitName, e.UnitGUID, tooltip.GetPrimaryTooltipInfo
+    local units, args, foreign = {}, {"target"}, nil
+    e.UnitExists = function(t) return units[t] ~= nil end
+    e.GetUnitName = function(t) return units[t] and units[t][1] end
+    e.UnitGUID = function(t) return units[t] and units[t][2] end
+    tooltip.GetPrimaryTooltipInfo = function() return {getterName="GetUnit", getterArgs=args, tooltipData=foreign or primary} end
+    local foe, ally, guildy, stranger = {"Frame Foe", "gb1"}, {"Frame Friend", "gf1"}, {"Guild Only", "gg"}, {"Stranger Nobody", "g77"}
+    add("Frame Foe", "blacklist", true, "gb1"); add("Frame Friend", "friend", true, "gf1")
+    local function hover(token, who, extra)
+        args, units, foreign = {token}, {[token]=who}, nil
+        for k, v in pairs(extra or {}) do units[k] = v end
+        return show({guid=who[2]})
+    end
+    G.bannerLookup, guildState = fakeLookup, "ready"
+    for _, token in ipairs({"target", "party2", "raid7"}) do
+        assert(hover(token, foe)[1] == "Blacklisted · Griefing"); expectRim(255,149,138)
+        assert(hover(token, ally)[1] == "Friend"); expectRim(142,230,155)
+        assert(hover(token, guildy)[1] == "Blacklisted · Ninja looting"); expectRim(255,149,138)
+    end
+    assert(hover("raid7", foe, {mouseover=ally})[1] == "Blacklisted · Griefing" and #lines == 1)
+    expectRim(255,149,138) -- a stale mouseover does not decide the shown player
+    hover("raid7", ally); assert(owned:IsShown())
+    assert(not hover("raid7", stranger) and not owned:IsShown(), "moving to an unsaved player clears the border")
+    hover("target", foe); combat = true
+    assert(hover("target", foe)[1] == "Blacklisted · Griefing" and not owned:IsShown(), "no unit-frame border in combat")
+    combat = false
+    hover("raid7", foe); expectRim(255,149,138)
+    units.raid7 = ally
+    callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "the border clears once the frame token shows another player")
+    assert(not show({guid=foe[2]}) and not owned:IsShown(), "a frame token on another player gives no line and no border")
+    foreign = {guid=foe[2]}; units = {raid7=foe}
+    assert(show({guid=foe[2]})[1] == "Blacklisted · Griefing" and not owned:IsShown(), "tooltip data that is not the primary data gets no border")
+    foreign = nil
+    for _, event in ipairs({"OnHide", "OnTooltipCleared", "PLAYER_REGEN_DISABLED", "ClearHandlerInfo"}) do
+        hover("raid7", foe); expectRim(255,149,138)
+        if event == "ClearHandlerInfo" then clearHandler()
+        elseif event == "PLAYER_REGEN_DISABLED" then s:event(event)
+        else s:fire(tooltip, event) end
+        assert(not owned:IsShown(), event)
+    end
+    G.bannerLookup = bannerLookup
+    e.UnitExists, e.GetUnitName, e.UnitGUID, tooltip.GetPrimaryTooltipInfo = exists, getName, getGuid, getInfo
+end
 do -- target-resolved tooltip draws the rim and owns it by token
     local exists, getName, getGuid, secrets = e.UnitExists, e.GetUnitName, e.UnitGUID, e.C_Secrets
     local present, hidden = {target=true}, {}
