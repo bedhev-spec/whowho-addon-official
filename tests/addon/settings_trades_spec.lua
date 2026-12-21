@@ -109,10 +109,11 @@ end
 do
     local p=T.fresh(nil,nil,nil,nil,function(e) e.CancelTrade=function() end end)
     local S=open(p)
-    check(chosen(p,S.guardTradeWarn)=="Only scam","the saved choice is painted")
+    buttons(S.guardTradeWarn).All:Click()
+    check(chosen(p,S.guardTradeWarn)=="All","the clicked choice is painted")
     S.guardTradeWarn:SetAvailable(false)
     S.guardTradeWarn:SetAvailable(true)
-    check(chosen(p,S.guardTradeWarn)=="Only scam","available again, the saved choice is painted again")
+    check(chosen(p,S.guardTradeWarn)=="All","available again, the saved choice is painted again")
 end
 
 -- A saved value is shown again.
