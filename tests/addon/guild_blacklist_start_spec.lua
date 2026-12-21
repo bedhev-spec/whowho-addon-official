@@ -100,6 +100,7 @@ for _,inGuild in ipairs({false,true}) do
 end
 
 -- A stranger's nameplate after a failed start is not read, and no retry brings it back later.
+-- retry.plates is private: no read is the proxy.
 do
     local s=N.fresh({guildRows={},guildScopes={["3:303"]="bad"},errors=function() end})
     local stranger="Player-701-00000009"
@@ -126,7 +127,18 @@ do
 end
 
 -- A rejected save is kept as it was, rows, a bad row and removal records included, through everything that touches the list.
+-- A rejected save registers no frame: the events here reach no handler, so this pins the save and the public calls, not a later handler.
 do
+    -- Frames that listen for the Guild Blacklist's guild and addon events (no other module registers them).
+    local function listening(client)
+        local n=0
+        for _,frame in ipairs(client.nodes) do
+            if frame.events.PLAYER_GUILD_UPDATE or frame.events.CHAT_MSG_ADDON then n=n+1 end
+        end
+        return n
+    end
+    local _,_,_,_,healthy=boot(nil,true)
+    check(listening(healthy)>0,"fixture: a healthy start listens for guild and addon events")
     local function copy(value)
         if type(value)~="table" then return value end
         local result={}
@@ -146,6 +158,7 @@ do
     local g,reports,e,saved,client=boot("rejected",true,false,kept)
     check(#reports==1 and reports[1]=="Guild Blacklist did not start: saved list rejected","fixture: the save with a bad row is rejected")
     check(saved==kept and e.WhowhoGuildBlacklistDB==kept and equal(kept,before),"fixture: the save is kept as it was after the start")
+    check(listening(client)==0,"a rejected save goes no further: no frame listens for guild or addon events")
     local function same(step)
         check(e.WhowhoGuildBlacklistDB==kept and equal(kept,before),"the kept save is unchanged after "..step)
     end

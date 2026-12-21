@@ -16,22 +16,38 @@ local function utf8Char(cp)
 end
 
 -- Every code point from U+00A0 up that HiddenChar (hence hiddenCp) calls hidden is stripped, alone and inside a text.
+-- Every hidden character is in U+00A0..U+1FFFF or U+E0000..U+E0FFF.
 local hidden,missed=0,nil
-for cp=0xA0,0x10FFFF do
-    if cp<0xD800 or cp>0xDFFF then
-        local char=utf8Char(cp)
-        if N.HiddenChar(char) then
-            hidden=hidden+1
-            if N.StripHidden("ab"..char.."cd")~="abcd" or N.StripHidden(char)~="" then missed=missed or string.format("U+%04X",cp) end
-        end
+local function probe(cp)
+    if cp>=0xD800 and cp<=0xDFFF then return end
+    local char=utf8Char(cp)
+    if N.HiddenChar(char) then
+        hidden=hidden+1
+        if N.StripHidden("ab"..char.."cd")~="abcd" or N.StripHidden(char)~="" then missed=missed or string.format("U+%04X",cp) end
     end
 end
-check(hidden>300,"the scan found the hidden characters ("..hidden..")")
+for cp=0xA0,0x1FFFF do probe(cp) end
+for cp=0xE0000,0xE0FFF do probe(cp) end
+check(hidden==389,"the scan found all 389 hidden characters ("..hidden..")")
 check(missed==nil,"every hidden character is stripped"..(missed and (" (first missed: "..missed..")") or ""))
 
 -- Text without one comes back identical.
 for _,text in ipairs({"","plain","a\tb\nc\r\nd","Élan Ünder","Привет мир, это длинная заметка","Γειά σου κόσμε","日本語のメモ","a\1b\194\133c","\240\159\152\128 ok"}) do
     check(N.StripHidden(text)==text,"unchanged: "..text)
+end
+-- Text without a hidden lead byte is not validated or scanned at all; one with a lead byte takes the full path.
+do
+    local real,calls=N.CountScalars,0
+    N.CountScalars=function(...) calls=calls+1; return real(...) end
+    for _,text in ipairs({"Привет","Élan","plain Latin","Γειά σου"}) do
+        calls=0; N.StripHidden(text)
+        check(calls==0,"no scan for "..text)
+    end
+    for _,text in ipairs({"a\226\128\139b","caf\194\173e","\239\187\191x"}) do
+        calls=0; N.StripHidden(text)
+        check(calls==1,"scanned: a hidden lead byte is present")
+    end
+    N.CountScalars=real
 end
 -- Invalid UTF-8 comes back unchanged, with or without a hidden lead byte in it.
 for _,text in ipairs({"a\255b","a\226\128","\226\128\139\255","\226\128\139\192"}) do
