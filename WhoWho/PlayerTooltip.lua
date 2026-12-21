@@ -78,11 +78,6 @@ local function safeTooltip(tooltip)
     return read(member(tooltip, "IsForbidden"), tooltip) == false
 end
 
--- The border stays out of combat; the text lines do not need it.
-local function rimTooltip(tooltip)
-    return read(InCombatLockdown) == false and safeTooltip(tooltip)
-end
-
 local function canAnchor(frame)
     return read(member(frame, "IsAnchoringRestricted"), frame) == false
         and read(member(frame, "IsAnchoringSecret"), frame) == false
@@ -116,7 +111,7 @@ local function tooltipUnit(tooltip, data, store, region)
 end
 
 local function rimSource(tooltip, data)
-    if not rimTooltip(tooltip) or not canAnchor(tooltip) then return end
+    if not safeTooltip(tooltip) or not canAnchor(tooltip) then return end
     local info = read(member(tooltip, "GetPrimaryTooltipInfo"), tooltip)
     local owner = member(info, "tooltipData")
     local getter = member(info, "getterName")
@@ -143,8 +138,7 @@ local function createRim(tooltip)
     frame:Hide()
     frame:EnableMouse(false)
     frame:EnableMouseWheel(false)
-    frame:SetScript("OnEvent", clearRim)
-    rimReady = read(member(frame, "RegisterEvent"), frame, "PLAYER_REGEN_DISABLED") == true
+    rimReady = true
 end
 
 local function ownsRim(tooltip, owner, revision)

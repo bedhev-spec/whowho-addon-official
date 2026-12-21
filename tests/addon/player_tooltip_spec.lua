@@ -455,17 +455,44 @@ assert(not owned)
 e.NineSliceUtil = {ApplyLayoutByName=applyLayout}
 anchorSecret=true; expect("Friend", p.colors.online); assert(not owned); anchorSecret=false
 getter="GetItem"; expect("Friend", p.colors.online); assert(not owned); getter="GetWorldCursor"
-do -- in combat the line shows but no border is created
-    local children = #tooltip.children
-    combat = true; expect("Friend", p.colors.online); combat = false
-    assert(owned == nil and clearHandler == nil and #tooltip.children == children, "no border is created in combat")
+combat = true; anchorSecret = true; expect("Friend", p.colors.online)
+assert(owned == nil and clearHandler == nil, "secret anchoring in combat creates no border")
+anchorSecret = false; combat = false
+do -- the first creation of the rim can happen in combat
+    combat = true; expect("Friend", p.colors.online); expectRim(142,230,155)
+    assert(clearHandler, "the clear hooks are installed when the rim is created in combat")
+    combat = false
 end
 expect("Friend", p.colors.online); expectRim(142,230,155)
-combat = true -- combat while a border is shown: the line stays, the border goes and does not return
-expect("Friend", p.colors.online); assert(not owned:IsShown(), "no border shows in combat")
-callback(tooltip, {guid="appended"}); assert(not owned:IsShown())
-combat = false
-expect("Friend", p.colors.online); expectRim(142,230,155)
+do -- combat start keeps a correct border and its player binding
+    combat = true; s:event("PLAYER_REGEN_DISABLED")
+    assert(owned:IsShown(), "combat start does not clear a correct border")
+    callback(tooltip, {guid="appended"}); assert(owned:IsShown() and #lines == 1)
+    expect("Friend", p.colors.online); expectRim(142,230,155)
+    guid = "stale"; callback(tooltip, {guid="appended"})
+    assert(not owned:IsShown(), "a border shown at combat start clears for another player")
+    guid = "g2"; combat = false
+end
+do -- restricted or secret anchoring in combat: the line stays, the border stays off, nothing is reported
+    local rawTooltip, rawSlice = tooltip.IsAnchoringRestricted, slice.IsAnchoringRestricted
+    combat = true
+    expect("Friend", p.colors.online); expectRim(142,230,155)
+    tooltip.IsAnchoringRestricted = function() return true end
+    expect("Friend", p.colors.online); assert(not owned:IsShown(), "restricted tooltip anchoring gives no border")
+    tooltip.IsAnchoringRestricted = rawTooltip
+    slice.IsAnchoringRestricted = function() return true end
+    expect("Friend", p.colors.online); assert(not owned:IsShown(), "restricted NineSlice anchoring gives no border")
+    slice.IsAnchoringRestricted = rawSlice
+    anchorSecret = true
+    expect("Friend", p.colors.online); assert(not owned:IsShown(), "secret NineSlice anchoring gives no border")
+    anchorSecret = false
+    local rawSecret = tooltip.IsAnchoringSecret
+    tooltip.IsAnchoringSecret = function() return true end
+    expect("Friend", p.colors.online); assert(not owned:IsShown(), "secret tooltip anchoring gives no border")
+    tooltip.IsAnchoringSecret = rawSecret
+    expect("Friend", p.colors.online); expectRim(142,230,155)
+    combat = false
+end
 callback(tooltip, {guid="appended"})
 assert(owned:IsShown() and #lines==1)
 config.region=4
@@ -486,18 +513,21 @@ assert(store.move(blacklisted.id, "blacklist", 100, {"griefing"}))
 callback(tooltip, {guid="appended"})
 assert(not owned:IsShown(), "the old rim color must clear when the saved membership changes")
 expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
+combat=true; expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138); combat=false -- Personal Blacklist in combat
 forbidden=true; assert(not show({guid=guid}) and not owned:IsShown()); forbidden=false
 expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
 isPlayer=false; assert(not show({guid=guid}) and not owned:IsShown()); isPlayer=true
 expect("Blacklisted · Griefing", p.colors.deleteGlyph)
 assert(not show({}) and not owned:IsShown())
-for _,event in ipairs({"OnHide", "OnTooltipCleared", "PLAYER_REGEN_DISABLED", "ClearHandlerInfo"}) do
-    expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
-    if event=="ClearHandlerInfo" then clearHandler()
-    elseif event=="PLAYER_REGEN_DISABLED" then s:event(event)
-    else s:fire(tooltip,event) end
-    assert(not owned:IsShown(), event)
+for _,inCombat in ipairs({false, true}) do
+    combat = inCombat
+    for _,event in ipairs({"OnHide", "OnTooltipCleared", "ClearHandlerInfo"}) do
+        expect("Blacklisted · Griefing", p.colors.deleteGlyph); expectRim(255,149,138)
+        if event=="ClearHandlerInfo" then clearHandler() else s:fire(tooltip,event) end
+        assert(not owned:IsShown(), event)
+    end
 end
+combat = false
 layout="TooltipDefaultDarkLayout"
 reanchor=function() assert(store.move(blacklisted.id, "friend", 100)) end
 expect("Blacklisted · Griefing", p.colors.deleteGlyph)
@@ -552,17 +582,22 @@ do -- unit-frame tooltips (getter GetUnit) get the same border as world tooltips
         return show({guid=who[2]})
     end
     G.bannerLookup, guildState = fakeLookup, "ready"
-    for _, token in ipairs({"target", "party2", "raid7"}) do
-        assert(hover(token, foe)[1] == "Blacklisted · Griefing"); expectRim(255,149,138)
-        assert(hover(token, ally)[1] == "Friend"); expectRim(142,230,155)
-        assert(hover(token, guildy)[1] == "Blacklisted · Ninja looting"); expectRim(255,149,138)
+    for _, inCombat in ipairs({false, true}) do -- the same border in and out of combat
+        combat = inCombat
+        for _, token in ipairs({"target", "party2", "raid7"}) do
+            assert(hover(token, foe)[1] == "Blacklisted · Griefing"); expectRim(255,149,138)
+            assert(hover(token, ally)[1] == "Friend"); expectRim(142,230,155)
+            assert(hover(token, guildy)[1] == "Blacklisted · Ninja looting"); expectRim(255,149,138)
+        end
     end
+    combat = false
     assert(hover("raid7", foe, {mouseover=ally})[1] == "Blacklisted · Griefing" and #lines == 1)
     expectRim(255,149,138) -- a stale mouseover does not decide the shown player
     hover("raid7", ally); assert(owned:IsShown())
     assert(not hover("raid7", stranger) and not owned:IsShown(), "moving to an unsaved player clears the border")
-    hover("target", foe); combat = true
-    assert(hover("target", foe)[1] == "Blacklisted · Griefing" and not owned:IsShown(), "no unit-frame border in combat")
+    combat = true
+    hover("raid7", ally); assert(owned:IsShown())
+    assert(not hover("raid7", stranger) and not owned:IsShown(), "moving to an unsaved player clears the border in combat")
     combat = false
     hover("raid7", foe); expectRim(255,149,138)
     units.raid7 = ally
@@ -572,13 +607,15 @@ do -- unit-frame tooltips (getter GetUnit) get the same border as world tooltips
     foreign = {guid=foe[2]}; units = {raid7=foe}
     assert(show({guid=foe[2]})[1] == "Blacklisted · Griefing" and not owned:IsShown(), "tooltip data that is not the primary data gets no border")
     foreign = nil
-    for _, event in ipairs({"OnHide", "OnTooltipCleared", "PLAYER_REGEN_DISABLED", "ClearHandlerInfo"}) do
-        hover("raid7", foe); expectRim(255,149,138)
-        if event == "ClearHandlerInfo" then clearHandler()
-        elseif event == "PLAYER_REGEN_DISABLED" then s:event(event)
-        else s:fire(tooltip, event) end
-        assert(not owned:IsShown(), event)
+    for _, inCombat in ipairs({false, true}) do
+        combat = inCombat
+        for _, event in ipairs({"OnHide", "OnTooltipCleared", "ClearHandlerInfo"}) do
+            hover("raid7", foe); expectRim(255,149,138)
+            if event == "ClearHandlerInfo" then clearHandler() else s:fire(tooltip, event) end
+            assert(not owned:IsShown(), event)
+        end
     end
+    combat = false
     G.bannerLookup = bannerLookup
     e.UnitExists, e.GetUnitName, e.UnitGUID, tooltip.GetPrimaryTooltipInfo = exists, getName, getGuid, getInfo
 end
@@ -606,6 +643,7 @@ do -- Guild-only rim: shown, kept by unrelated callbacks, cleared by unsettled, 
     guildState = "ready"
     name, guid = "Guild Only", "gg"
     expect("Blacklisted · Ninja looting", p.colors.deleteGlyph); expectRim(255,149,138)
+    combat = true; expect("Blacklisted · Ninja looting", p.colors.deleteGlyph); expectRim(255,149,138); combat = false -- Guild Blacklist in combat
     callback(tooltip, {guid="appended"})
     assert(owned:IsShown() and #lines == 1, "guild rim survives an unrelated callback")
     guildState = "unknown"
