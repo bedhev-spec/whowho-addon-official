@@ -291,19 +291,24 @@ end
 
 -- A row like toggleRow with a segmented switch (P.CreateViewSwitch) in place of the box.
 -- choices: {key,caption} pairs; set(key) returns true once saved. Arrange it with arrangeToggle.
-local function choiceRow(parent,caption,description,choices,get,set)
+-- available=false disables every choice, paints none and shows the unavailable text.
+local function choiceRow(parent,caption,description,choices,get,set,unavailable,available)
     local control=CreateFrame("Frame",nil,parent)
     local edge=P.Paint(control,C.line)
     local surface=control:CreateTexture(nil,"BACKGROUND",nil,1)
     surface:SetPoint("TOPLEFT",edge,"TOPLEFT",1,-1)
     surface:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
     P.SetPaletteFill(surface,C.raised)
-    local row={control=control,heading=label(caption,"body",C.text,control),help=label(description,"small",C.muted,control)}
+    local detail=description
+    if available==false then detail=unavailable end
+    local row={control=control,heading=label(caption,"body",C.text,control),help=label(detail or "","small",C.muted,control)}
+    row.help:SetShown(detail~=nil)
+    if available==false then P.SetPaletteText(row.heading,C.muted) end
     local switch
     switch=P.CreateViewSwitch(control,function(key)
         if set(key) then switch:Paint(get()) end
     end,choices)
-    switch:Paint(get())
+    if available==false then switch:Paint(nil); switch:SetAvailable(false) else switch:Paint(get()) end
     control.box=switch
     row.switch,row.reserve=switch,switch:GetWidth()
     return row

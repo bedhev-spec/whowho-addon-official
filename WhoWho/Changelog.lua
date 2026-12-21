@@ -14,9 +14,11 @@ M.entries={
         {kind="new",
             en={
                 "In the Send Mail tab, the To box now suggests your Friends first, in teal, when their name starts with what you type. You can turn this off in Settings > General.",
+                "WhoWho can now alert you when a blacklisted player opens a trade with you, or decline the trade for you. In Settings > Alerts > Trades, choose Only scam, All or Off for each: by default, the alert is set to Only scam and declining is Off.",
             },
             fr={
                 "Dans l’onglet Envoyer du courrier, le champ Destinataire propose maintenant vos amis en premier, en bleu canard, quand leur nom commence par ce que vous tapez. Vous pouvez le désactiver dans Paramètres > Général.",
+                "WhoWho peut maintenant vous alerter quand un joueur de la liste noire vous propose un échange, ou refuser cet échange à votre place. Dans Paramètres > Alertes > Échanges, choisissez Arnaque seulement, Tous ou Désactivé pour chacun : par défaut, l’alerte est réglée sur Arnaque seulement et le refus est désactivé.",
             }},
         {kind="fixed",
             en={

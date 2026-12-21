@@ -18,6 +18,12 @@ end
 -- The banner shows this many reasons, then "+N"; the full text stays in `reasons` for change checks.
 local shownReasons=2
 
+local function hasFraud(ids)
+    for _,id in ipairs(ids or {}) do
+        if id=="fraud" then return true end
+    end
+end
+
 local function guildAnswer(standing)
     if S.alert(standing)=="guild" then
         local guild=standing.guild
@@ -32,8 +38,10 @@ end
 
 -- A saved Blacklist entry alerts as itself (a GUID match under another name too: sighting.renamed, which owns no
 -- store write); one that does not fit this GUID still owns its name, so no Guild row. Else a Guild row alerts, a Friend's included.
-local function savedSighting(store,region,name,guid,guildLookup)
+-- byName: a sighting with no GUID at all (a trade request) matches the entry saved under that name.
+local function savedSighting(store,region,name,guid,guildLookup,byName)
     local record,standing=ledger.findBlacklist(store,region,name,guid,nil,guildLookup)
+    if byName and not record and standing.kind=="blacklist" then record=standing.record end
     if record then
         local reasons=A.reasonText(record.reasonIds," · ")
         local seen=type(record.lastKnown)=="table" and type(record.lastKnown.class)=="table" and record.lastKnown.class.value
@@ -45,7 +53,7 @@ local function savedSighting(store,region,name,guid,guildLookup)
             end
         end
         return {id=record.id,name=name,guid=guid,reasons=reasons,shown=A.reasonText(record.reasonIds," · ",shownReasons),
-            renamed=not A.sameName(record.fullName,name) or nil,class=type(class)=="string" and class or nil,
+            renamed=not A.sameName(record.fullName,name) or nil,fraud=hasFraud(record.reasonIds) or standing.guild and hasFraud(standing.guild.ids),class=type(class)=="string" and class or nil,
             hint=type(hint)=="string" and hint or nil},record.lastKnown
     end
     local id,reasons,ids,class=guildAnswer(standing)
@@ -56,7 +64,7 @@ local function savedSighting(store,region,name,guid,guildLookup)
         local capped=A.reasonText(ids," · ",shownReasons)
         shown=capped~="" and shown.." · "..capped or source
     end
-    return {id=id,name=name,guid=guid,reasons=source,shown=shown,guild=true,class=ledger.guildRowClass(region,name,class,guid)}
+    return {id=id,name=name,guid=guid,reasons=source,shown=shown,guild=true,fraud=hasFraud(ids),class=ledger.guildRowClass(region,name,class,guid)}
 end
 
 local function same(a,b)

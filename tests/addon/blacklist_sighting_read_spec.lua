@@ -145,9 +145,9 @@ for _,case in ipairs({{"old",1},{"g1",0}}) do
     local ledger,captures=c.A.encounterLedger,0
     local find=ledger.findBlacklist
     ledger.findBlacklist=function(...)
-        local saved=find(...)
+        local saved,standing=find(...)
         if saved then saved.lastKnown={guid=case[1],class={value="MAGE"},faction={value="Horde"}} end
-        return saved
+        return saved,standing
     end
     local capture=c.A.captureBlacklistMetadata
     c.A.captureBlacklistMetadata=function(...) captures=captures+1; return capture(...) end
