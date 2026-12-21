@@ -30,7 +30,7 @@ WhoWho enregistre au plus 64 listes de guilde. Quand une nouvelle guilde a besoi
 
 Dans la recherche de groupe, un groupe avec un joueur de votre liste noire personnelle ou de guilde, chef ou membre, reçoit une barre rouge de chaque côté. Un groupe avec un de vos amis reçoit des coins verts, et un groupe avec les deux reçoit les deux marques. Survolez un groupe : le tooltip de Blizzard nomme en rouge les joueurs de la liste noire avec leur premier motif, et en vert vos amis.
 
-Dans l’onglet Envoyer du courrier, le champ Destinataire propose d’abord vos amis, en vert, quand leur nom commence par ce que vous tapez. Désactivez-le avec **Suggérer les amis comme destinataires du courrier** dans **Général**.
+Dans l’onglet Envoyer du courrier, le champ Destinataire propose d’abord vos amis, en bleu canard, quand leur nom commence par ce que vous tapez. Désactivez-le avec **Suggérer les amis comme destinataires du courrier** dans **Général**.
 
 ### Ajout rapide
 

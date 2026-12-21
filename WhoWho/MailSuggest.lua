@@ -1,5 +1,5 @@
 -- Send Mail "To" box: WhoWho Friends of this region whose name starts with the typed text come first in Blizzard's suggestions,
--- in green. Replaces the box's autocomplete source once (the official setter) and post-hooks the button paint. It sets no Lua field itself; Blizzard's shared AutoCompleteBox update runs after our source.
+-- in teal. Replaces the box's autocomplete source once (the official setter) and post-hooks the button paint. It sets no Lua field itself; Blizzard's shared AutoCompleteBox update runs after our source.
 local P = WhowhoPreview
 local A = P.manual
 local M = {}
@@ -34,25 +34,32 @@ local function friends(text)
     return list
 end
 
--- Friends, then Blizzard's entries that are not one of them (an unreadable name is kept), cut to numResults.
+-- Friends, then Blizzard's entries that are not one of them (an unreadable name is kept), cut to numResults. When the list
+-- overflows (Blizzard turns the last row into "..."), at most MAX-3 Friends lead so two of Blizzard's names stay visible; the rest follow.
 local function merge(results, text, numResults)
     if type(text) ~= "string" or not A.nativeRead.readable(text) or text == "" or not A.nativeRead.safeTable(results) then return results end
     local list = friends(text)
     if #list == 0 then return results end
     local limit = type(numResults) == "number" and numResults or math.huge
-    local out, listed = {}, {}
+    local max = AUTOCOMPLETE_MAX_BUTTONS or 5
+    local mine, listed, theirs = {}, {}, {}
     for _, friend in ipairs(list) do
-        if #out >= limit then break end
         local entry = {name = friend.name, priority = Enum.AutoCompletePriority.Friend}
         ours[entry] = true
         listed[friend.key] = true
-        out[#out + 1] = entry
+        mine[#mine + 1] = entry
     end
     for _, entry in ipairs(results) do
-        if #out >= limit then break end
         local name = A.nativeRead.member(entry, "name")
-        if not (type(name) == "string" and listed[key(name)]) then out[#out + 1] = entry end
+        if not (type(name) == "string" and listed[key(name)]) then theirs[#theirs + 1] = entry end
     end
+    local lead = #mine
+    if limit > max and #mine + #theirs > max then lead = math.min(#mine, max - 1 - math.min(#theirs, 2)) end
+    local out = {}
+    local function add(entry) if #out < limit then out[#out + 1] = entry end end
+    for i = 1, lead do add(mine[i]) end
+    for _, entry in ipairs(theirs) do add(entry) end
+    for i = lead + 1, #mine do add(mine[i]) end
     return out
 end
 
@@ -72,9 +79,9 @@ local function colorblind()
     return ok and on == true
 end
 
-local function green(text)
-    local c = P.colors.lfgFriend
-    return string.format("|cff%02x%02x%02x%s|r", math.floor(c[1] * 255 + .5), math.floor(c[2] * 255 + .5), math.floor(c[3] * 255 + .5), text)
+local TEAL = "20B2AA"
+local function teal(text)
+    return "|cff" .. TEAL .. text .. "|r"
 end
 
 -- Repaints the buttons of our entries; Blizzard's own entries and the colourblind label are left alone.
@@ -86,7 +93,7 @@ local function repaint(_, results, context)
         local entry = results[i]
         local button = _G["AutoCompleteButton" .. i]
         if type(entry) == "table" and ours[entry] and A.nativeRead.safeTable(button) then
-            button:SetText(green(Ambiguate(entry.name, context or "all")))
+            button:SetText(teal(Ambiguate(entry.name, context or "all")))
         end
     end
 end

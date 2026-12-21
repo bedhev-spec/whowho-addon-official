@@ -1,4 +1,4 @@
--- Mail recipient suggestions: Friends first and green in the Send Mail To box. Simulated client; no taint proof.
+-- Mail recipient suggestions: Friends first and teal in the Send Mail To box. Simulated client; no taint proof.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
@@ -121,15 +121,14 @@ do
     check(#list==3 and list[1].name=="Mira Stone" and list[2].name==w.s.secret and list[3].name=="Other Name","duplicate removed folded; the hidden name stays")
 end
 
--- Green repaint on our entries only; colourblind mode and the setting.
+-- Teal repaint on our entries only; colourblind mode and the setting.
 do
     local w=rig({blizzard={{name="Mirror Image",priority=1}}})
     w.friend("Mira Stone")
     local list=w.suggest("mir")
     w.e.AutoComplete_UpdateResults(w.box,list,nil)
-    local c=w.p.colors.lfgFriend
-    local want=string.format("|cff%02x%02x%02x%s|r",math.floor(c[1]*255+.5),math.floor(c[2]*255+.5),math.floor(c[3]*255+.5),"Mira Stone")
-    check(w.e.AutoCompleteButton1.text==want and want:find("2fcb4f",1,true),"our button is painted Friend green")
+    check(w.e.AutoCompleteButton1.text=="|cff20B2AAMira Stone|r","our button is painted teal")
+    check(not w.e.AutoCompleteButton1.text:lower():find("2fcb4f",1,true),"our button is not the group browser Friend green")
     check(w.e.AutoCompleteButton2.text=="Mirror Image","Blizzard's button keeps its own text")
     -- Same results, colourblind: nothing repainted.
     w.colorblind=true
@@ -150,14 +149,30 @@ do
     check(w.hooks()==1,"the paint is hooked once")
 end
 
--- More results than buttons: the last button stays Blizzard's "..."; a name with "%" is never suggested.
+-- More results than buttons: the last button stays Blizzard's "..."; Friends lead with at most three rows so two of Blizzard's names stay.
 do
-    local w=rig({blizzard={{name="Frost Mage",priority=1}}})
-    for _,name in ipairs({"Fria One","Frib Two","Fric Three","Frid Four","Frie Five","Frif Six"}) do w.friend(name) end
-    local list=w.suggest("fr",6)
-    check(#list==6,"six Friends fill the six slots")
+    local FR={"Fra Aa","Fra Bb","Fra Cc","Fra Dd","Fra Ee","Fra Ff"}
+    local function layout(nf,nb,num)
+        local blizzard={}
+        for i=1,nb do blizzard[i]={name="Zed "..i,priority=1} end
+        local w=rig({blizzard=blizzard})
+        for i=1,nf do w.friend(FR[i]) end
+        local list=w.suggest("fra",num or 6)
+        local short={}
+        for i,x in ipairs(list) do short[i]=x.name:gsub("^Fra (%a)%a$","F%1"):gsub("^Zed (%d+)$","B%1") end
+        return table.concat(short,","),w,list
+    end
+    check(layout(5,10)=="FA,FB,B1,B2,B3,B4","5 Friends, 10 of Blizzard's: two Friends, then Blizzard's (got "..layout(5,10)..")")
+    check(layout(5,1)=="FA,FB,FC,B1,FD,FE","5 Friends, 1 of Blizzard's: three Friends, the game's name, the rest (got "..layout(5,1)..")")
+    check(layout(6,0)=="FA,FB,FC,FD,FE,FF","6 Friends, none of Blizzard's: four rows of names, then the ellipsis (got "..layout(6,0)..")")
+    check(layout(5,0)=="FA,FB,FC,FD,FE","5 Friends fit in five rows")
+    check(layout(3,2)=="FA,FB,FC,B1,B2","3 Friends and 2 of Blizzard's fit in five rows")
+    check(layout(4,1)=="FA,FB,FC,FD,B1","4 Friends and 1 of Blizzard's fit in five rows")
+    check(layout(5,10,1)=="FA","inline completion still takes the first Friend")
+    local _,w,list=layout(6,1)
     w.e.AutoComplete_UpdateResults(w.box,list,nil)
-    for i=1,4 do check(w.e["AutoCompleteButton"..i].text:find("2fcb4f",1,true),"button "..i.." is green") end
+    for i=1,3 do check(w.e["AutoCompleteButton"..i].text:find("20B2AA",1,true),"button "..i.." is teal") end
+    check(w.e.AutoCompleteButton4.text=="Zed 1","the game's name keeps its own text")
     check(w.e.AutoCompleteButton5.text=="..." and w.e.AutoCompleteButton5.disabled,"the last button keeps Blizzard's ellipsis")
     assert(w.p.manual.save(nil,"friend","Per%cent Name","",nil)); assert(w.p.manual.store.find(3,"Per%cent Name"))
     local names=w.names(w.suggest("per"))
