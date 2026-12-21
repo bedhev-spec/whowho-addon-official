@@ -38,8 +38,8 @@ M.entries={
                 "Un ami de votre guilde connecté sur l’application mobile s’affiche maintenant Hors ligne, au lieu d’Inconnu ou d’Aperçu en ligne. Dernière vue garde la dernière fois qu’il était en jeu.",
                 "Les caractères invisibles, et ceux qui inversent le sens de lecture, sont maintenant retirés des notes quand vous en enregistrez une, et quand vous importez ou exportez une liste, et ne s’affichent plus. Une note sans rien de visible ne peut pas être partagée avec la guilde.",
                 "Quand la liste noire de guilde ne peut pas démarrer, WhoWho le signale une seule fois, et la vérification des joueurs de liste noire à proximité n’attend plus son démarrage.",
-                "En combat, l’infobulle d’un joueur indique maintenant aussi Ami ou Sur liste noire, avec sa bordure rouge ou verte, quand le jeu permet aux addons de lire le joueur.",
-                "La bordure rouge ou verte de l’infobulle d’un joueur s’affiche maintenant aussi au survol d’un cadre d’unité, comme celui de votre cible.",
+                "En combat, le tooltip d’un joueur indique maintenant aussi Ami ou Sur liste noire, avec sa bordure rouge ou verte, quand le jeu permet aux addons de lire le joueur.",
+                "La bordure rouge ou verte du tooltip d’un joueur s’affiche maintenant aussi au survol d’un cadre d’unité, comme celui de votre cible.",
             }},
     }},
     {version="1.2.3",sections={
