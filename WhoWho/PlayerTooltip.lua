@@ -196,11 +196,10 @@ local function placeRim(slice)
     rim:ClearAllPoints()
     rimBase = rimBase or rimSizes()
     local px = rimBase and rimPixel()
-    if px and read(function()
+    if px and not P.Signals.try(function()
         rim:SetPoint("TOPLEFT", slice, "TOPLEFT", -px, px)
         rim:SetPoint("BOTTOMRIGHT", slice, "BOTTOMRIGHT", px, -px)
-        return true
-    end) ~= true then
+    end) then
         px = nil
         rim:ClearAllPoints()
     end

@@ -518,14 +518,19 @@ do -- the border is one physical pixel thicker and its inner edge stays where th
     layout = "TooltipDefaultDarkLayout"; expect("Friend", p.colors.online); expectPlain() -- unreadable layout size: nothing grows
     owned.TopEdge.GetHeight = rawHeight
     layout = rawLayout; expect("Friend", p.colors.online); expectPixel(factor)
+    assert(reports == 0, "an unreadable pixel size or layout size reports nothing")
+    local seen = {}
+    s.errorHandler = function(err) reports = reports + 1; seen[#seen + 1] = tostring(err) end
     owned.SetPoint = function() error("anchoring refused") end
     expect("Friend", p.colors.online); expectPlain() -- an anchor the client refuses: the NineSlice's border, sizes untouched
+    assert(reports == 1 and #seen == 1 and seen[1]:find("anchoring refused", 1, true), "a refused anchor is reported once")
     owned.SetPoint = nil
-    expect("Friend", p.colors.online); expectPixel(factor)
+    expect("Friend", p.colors.online); expectPixel(factor) -- the next show with anchoring working grows again
+    reports = 0
     e.PixelUtil = nil
     expect("Friend", p.colors.online); expectPlain() -- PixelUtil gone: back to the NineSlice's border, sizes restored
     expectRim(142,230,155)
-    assert(reports == 0, "an unreadable pixel size or layout size reports nothing")
+    assert(reports == 0, "only the refused anchor was reported")
     s.errorHandler = handler
 end
 do -- combat start keeps a correct border and its player binding
