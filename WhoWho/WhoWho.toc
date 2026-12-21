@@ -70,6 +70,7 @@ PlayerMenu.lua
 PlayerTooltip.lua
 LfgPanel.lua
 LfgHighlight.lua
+MailSuggest.lua
 WhoResult.lua
 WhoLookup.lua
 EncounterLedger.lua
