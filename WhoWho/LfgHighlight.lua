@@ -119,12 +119,17 @@ end
 local function clear(row) show(row, false, false) end
 
 -- A post-hook runs inside Blizzard's chain: a failure, and one of undo itself, is reported and never raised; undo leaves nothing painted.
+-- undo runs inside the guarded call, before the error leaves it, so it also runs when the guard swallows the error past the session budget.
 local function shielded(work, undo)
-    local guarded = P.Signals.guard(work, undo)
+    local guarded = P.Signals.guard(function(...)
+        local ok, err = pcall(work, ...)
+        if ok then return end
+        P.Signals.try(undo, ...)
+        error(err, 0)
+    end, undo)
     return function(...)
         local ok, err = pcall(guarded, ...)
         if ok then return end
-        P.Signals.try(undo, ...)
         -- Signals.report raises only when no error handler exists.
         pcall(P.Signals.report, err)
     end

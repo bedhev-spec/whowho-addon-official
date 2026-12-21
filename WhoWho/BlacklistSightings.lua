@@ -804,7 +804,7 @@ function B.installSightings()
         resumeTest=false
         -- A throw must not hold the scanner until reload: release it, then re-raise.
         -- A failed scan skipped nextPoll, so update waits before it scans again; the wait doubles per failure in a row up to failWaitMax,
-        -- so a persistent error stays near 120 reports an hour (the client escalates at 1000).
+        -- so a persistent error stays near 120 reports an hour (the client offers to disable addons at 1000 errors per session, all addons together).
         -- It also lost the one-shot it consumed: request one more scan, once until a scan succeeds.
         local ok,err=pcall(sampleHeld,resume,rosterChanged,groupToPaint,paintElapsed)
         if not ok then

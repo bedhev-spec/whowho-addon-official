@@ -9,6 +9,7 @@ local function check(cond,msg)
 end
 
 local p,h,e=H.fresh(root)
+p.Signals.limits.text,p.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
 local S=p.Signals
 check(type(S.guard)=="function" and type(S.setClock)=="function","module exports guard and setClock")
 
@@ -256,6 +257,7 @@ end
 do
     local config={region=3,time=100}
     local q,s=H.fresh(root,nil,nil,config)
+    q.Signals.limits.text,q.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local reports,runs={},0
     s.errorHandler=function(err) reports[#reports+1]=err end
     q.Signals.on("wired",function() runs=runs+1; error("wired down",0) end)
@@ -266,6 +268,7 @@ do
     check(runs==3 and #reports==3,"and releases it once the clock has moved past the wait")
     -- No clock to read (GetTime unreadable): nothing is skipped.
     local q2,s2=H.fresh(root)
+    q2.Signals.limits.text,q2.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local reports2,runs2={},0
     s2.errorHandler=function(err) reports2[#reports2+1]=err end
     q2.Signals.on("open",function() runs2=runs2+1; error("open down",0) end)

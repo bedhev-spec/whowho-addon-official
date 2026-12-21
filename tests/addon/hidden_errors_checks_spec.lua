@@ -239,7 +239,7 @@ do
     A.automaticMouseoverEnabled=real
     check(steady.calls==1000,"every hover read the setting")
     print("1000 hovers over 100 s with a failing setting read: "..#reports.." reports")
-    check(#reports>=8 and #reports<=16,"the reports stay limited ("..#reports..")")
+    check(#reports==3 and p.Signals.unreported>=1,"the session budget lets one text out 3 times, the rest is counted ("..#reports..")")
     for i=#reports,1,-1 do reports[i]=nil end
 end
 

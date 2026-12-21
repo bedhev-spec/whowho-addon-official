@@ -8,6 +8,7 @@ local function check(cond,msg)
 end
 
 local p,h,e=H.fresh(root)
+p.Signals.limits.text,p.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
 local S=p.Signals
 check(type(S)=="table" and type(S.on)=="function" and type(S.emit)=="function","module exports on and emit")
 
@@ -220,6 +221,7 @@ end
 do
     -- A fresh module: the texts of the cases above would use up the 50.
     local q,qh=H.fresh(root)
+    q.Signals.limits.text,q.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local list={}
     qh.errorHandler=function(err) list[#list+1]=err end
     local base=0
@@ -271,6 +273,7 @@ end
 -- Errors that share one wait: flagged strings (hidden values) and tables take none of the 50 places of their own.
 for _,kind in ipairs({"hidden","table"}) do
     local q,qh,qe=H.fresh(root)
+    q.Signals.limits.text,q.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local list={}
     qh.errorHandler=function(err) list[#list+1]=err end
     q.Signals.setClock(function() return 0 end)

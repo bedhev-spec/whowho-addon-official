@@ -11,9 +11,29 @@ function Signals.setClock(fn) clock=fn end
 -- quiet: no throw for this long ends a fault; twice the longest wait, or a wait's end would undo the escalation.
 local waitFirst,waitMax,quiet=.25,30,60
 
+-- Session budget: the client counts every error handed to its handler, all addons together and shown or not, and at 1000 offers to
+-- disable addons. Each text leaves WhoWho at most 3 times and 100 in all; past that an error is only counted in Signals.unreported.
+-- Every way out spends here once: Signals.report, and the errors a guard raises (the catcher that reports one of those does not spend again).
+local limits={text=3,total=100}
+local spentBy,spentTotal,other={},0,{}
+Signals.limits=limits
+Signals.unreported=0
+local function hidden(err) return type(issecretvalue)=="function" and issecretvalue(err) end
+local function spend(err)
+    -- Only a readable string is a key; tables, hidden values and nil share one text.
+    local key=other
+    if type(err)=="string" and not hidden(err) then key=err end
+    local n=spentBy[key] or 0
+    if n>=limits.text or spentTotal>=limits.total then Signals.unreported=Signals.unreported+1; return false end
+    spentBy[key],spentTotal=n+1,spentTotal+1
+    return true
+end
+-- The last error a guard raised, and when: already spent, so a catcher in the same instant that hands it to Signals.report must not spend again.
+local raised,raisedAt
+
 -- Wraps a repeating callback: errors still raise; from the 2nd failure calls wait .25 s, doubling to 30 s, until a quiet spell.
--- skipped(...) runs in place of a skipped call. The wrapper returns nothing.
-function Signals.guard(fn,skipped)
+-- skipped(...) runs in place of a skipped call. The wrapper returns nothing; past the session budget it returns instead of raising.
+local function newGuard(fn,skipped,budgeted)
     local failures,resumeAt,lastFail=0,0,0
     return function(...)
         if failures>0 and clock then
@@ -39,9 +59,14 @@ function Signals.guard(fn,skipped)
         failures=failures+1
         if type(now)=="number" then lastFail=now end
         resumeAt=failures>1 and type(now)=="number" and now+math.min(waitFirst*2^(failures-2),waitMax) or 0
+        if budgeted then
+            if not spend(err) then return end
+            if err~=nil and not hidden(err) then raised,raisedAt=err,type(now)=="number" and now or nil end
+        end
         error(err,0)
     end
 end
+function Signals.guard(fn,skipped) return newGuard(fn,skipped,true) end
 
 -- One guard per event name, which comes first: the wait of a failing event never holds the others.
 function Signals.guardEach(fn,skipped)
@@ -64,8 +89,12 @@ function Signals.on(name,fn,skipped)
 end
 
 -- Hands an error to the client error handler (error frame, BugGrabber), fetched now: addons replace it after load.
--- Without one the error is raised, so it is never dropped.
+-- Without one the error is raised, so it is never dropped (while it is within the session budget).
 function Signals.report(err)
+    local again=raised~=nil and not hidden(err) and rawequal(raised,err)
+    if again and raisedAt~=nil then again=clock~=nil and clock()==raisedAt end
+    raised=nil
+    if not again and not spend(err) then return end
     local handler=type(geterrorhandler)=="function" and geterrorhandler()
     if type(handler)~="function" then error(err,0) end
     pcall(handler,err)
@@ -75,12 +104,12 @@ end
 local maxTexts=50
 local texts,textCount={},0
 local function raise(err) error(err,0) end
-local shared=Signals.guard(raise)
+local shared=newGuard(raise)
 local function waitOf(err)
     if type(issecretvalue)=="function" and issecretvalue(err) or type(err)~="string" then return shared end
     local wait=texts[err]
     if not wait and textCount<maxTexts then
-        wait=Signals.guard(raise)
+        wait=newGuard(raise)
         texts[err],textCount=wait,textCount+1
     end
     return wait or shared

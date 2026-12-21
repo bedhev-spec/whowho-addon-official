@@ -62,6 +62,7 @@ end
 do
     local config={region=3,time=100}
     local p,s,e=T.H.fresh(root,nil,nil,config)
+    p.Signals.limits.text,p.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local w=fakes(e,true)
     s:event("ADDON_LOADED","WhoWho")
     check(w.hooks==1 and p.LfgHighlight.frame==nil,"the browser is already loaded: hooked at once, no waiter")
@@ -101,6 +102,7 @@ local saved={version=1,scopes={["3:101"]={["Guild Person"]={rev=0,reasonIds={"sp
 local c=b:client("Spec User",{shared=saved})
 b:advance(5)
 local p,s,e=c.p,c.s,c.e
+p.Signals.limits.text,p.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
 local w=fakes(e,false)
 check(w.hooks==0 and p.LfgHighlight.frame~=nil and p.LfgHighlight.frame.events.ADDON_LOADED,"browser not loaded: a waiter listens for its addon")
 T.add(c,"Veyra Ashfall",nil,"note",{"fraud"})
@@ -376,7 +378,7 @@ do
     s.errorHandler=function(err) reported[#reported+1]=err end
     local box=e.LFGBrowseFrame.ScrollBox
     local each=box.ForEachFrame
-    box.ForEachFrame=function(_,fn) fn(first); error("walk",0) end
+    box.ForEachFrame=function(_,fn) fn(first); error("walk once",0) end
     check(pcall(p.LfgHighlight.repaint),"a throwing walk does not raise out of the repaint")
     check(#reported==1 and tostring(reported[1]):find("walk",1,true),"the throwing walk reaches the error handler")
     check(shade(p,first)=="red" and shade(p,second)=="none","the row painted before the throw stays, the other is untouched")
@@ -716,6 +718,7 @@ end
 -- Missing global after the addon loads: the feature is off for the session, silently.
 do
     local p2,s2,e2=T.H.fresh(root,nil,nil,{region=3,time=100})
+    p2.Signals.limits.text,p2.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local w2=fakes(e2,false)
     s2:event("ADDON_LOADED","WhoWho")
     check(w2.hooks==0 and p2.LfgHighlight.frame.events.ADDON_LOADED,"setup: waiting for the browser")
@@ -732,6 +735,7 @@ do
     check(pcall(p2.LfgHighlight.repaint) and shade(p2,row)=="none","repaint while off does nothing")
     -- A client without hooksecurefunc: the same.
     local p3,s3,e3=T.H.fresh(root,nil,nil,{region=3,time=100})
+    p3.Signals.limits.text,p3.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     e3.LFGBrowseSearchEntry_Update=function() end
     check(pcall(s3.event,s3,"ADDON_LOADED","WhoWho") and p3.initialized,"no hooksecurefunc: boot carries on")
     check(p3.LfgHighlight.frame==nil,"no hooksecurefunc: the feature is off, no waiter")

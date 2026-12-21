@@ -15,6 +15,7 @@ end
 do
     local config={region=3,time=100}
     local q,s=H.fresh(root,nil,nil,config)
+    q.Signals.limits.text,q.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local reports={}
     s.errorHandler=function(err) reports[#reports+1]=err end
     local ran,kept={},{}
