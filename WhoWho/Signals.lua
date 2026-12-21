@@ -121,7 +121,7 @@ local function hand(err)
     if not ok then Signals.report(e) end
 end
 
--- Report function for a site that must swallow its error (same wait as Signals.try).
+-- Report function for a site that must swallow its error (same wait as Signals.try). Never hand it a budgeted guard's error: spent twice.
 function Signals.reporter()
     return hand
 end
@@ -131,6 +131,7 @@ local function settle(ok,...)
     return ok,...
 end
 -- pcall for WhoWho's own code: returns what pcall returns and reports a failure. Never raises, whatever the handler does.
+-- Do not pass it a function made by Signals.guard: that error is already spent and would be spent again (reported less, never more).
 function Signals.try(fn,...)
     return settle(pcall(fn,...))
 end
