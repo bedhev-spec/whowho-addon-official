@@ -105,6 +105,16 @@ do
     check(b.All:IsEnabled() and same(b.All.label.textColor,p.colors.body),"a switch made available again is not muted")
 end
 
+-- Off and on again, a switch paints its saved choice once more.
+do
+    local p=T.fresh(nil,nil,nil,nil,function(e) e.CancelTrade=function() end end)
+    local S=open(p)
+    check(chosen(p,S.guardTradeWarn)=="Only scam","the saved choice is painted")
+    S.guardTradeWarn:SetAvailable(false)
+    S.guardTradeWarn:SetAvailable(true)
+    check(chosen(p,S.guardTradeWarn)=="Only scam","available again, the saved choice is painted again")
+end
+
 -- A saved value is shown again.
 do
     local p,s,e=T.fresh({guardTradeWarn="all",guardTradeDecline="fraud"},nil,nil,nil,function(e) e.CancelTrade=function() end end)
