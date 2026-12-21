@@ -27,6 +27,7 @@ M.entries={
                 "A Friend in your guild who is on the mobile app now shows as Offline, instead of Unknown or Seen online. Last seen keeps the last time they were in the game.",
                 "Invisible characters, and characters that reverse the reading direction, are now removed from notes when you save one, and when you import or export a list, and are left out when a note is shown. A note with nothing visible left cannot be shared with the guild.",
                 "When the Guild Blacklist cannot start, WhoWho now reports it once, and the checks for blacklisted players nearby no longer wait for it.",
+                "In combat, the player tooltip now also shows Friend or Blacklisted, when the game lets addons read the player.",
             },
             fr={
                 "Les erreurs que WhoWho cachait encore sont maintenant signalées elles aussi, et deux erreurs différentes au même moment sont toutes les deux signalées.",
@@ -36,6 +37,7 @@ M.entries={
                 "Un ami de votre guilde connecté sur l’application mobile s’affiche maintenant Hors ligne, au lieu d’Inconnu ou d’Aperçu en ligne. Dernière vue garde la dernière fois qu’il était en jeu.",
                 "Les caractères invisibles, et ceux qui inversent le sens de lecture, sont maintenant retirés des notes quand vous en enregistrez une, et quand vous importez ou exportez une liste, et ne s’affichent plus. Une note sans rien de visible ne peut pas être partagée avec la guilde.",
                 "Quand la liste noire de guilde ne peut pas démarrer, WhoWho le signale une seule fois, et la vérification des joueurs de liste noire à proximité n’attend plus son démarrage.",
+                "En combat, l’infobulle d’un joueur indique maintenant aussi Ami ou Sur liste noire, quand le jeu permet aux addons de lire le joueur.",
             }},
     }},
     {version="1.2.3",sections={
