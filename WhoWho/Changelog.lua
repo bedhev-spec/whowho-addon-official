@@ -25,7 +25,7 @@ M.entries={
                 "In a very rare case, a failing group browser highlight could report errors several times a second and make the game offer to turn off every addon; the same error is now reported at most 3 times, like every other error.",
                 "An error that kept happening was reported about 120 times an hour for as long as it lasted; the same error is now reported at most 3 times per session, and WhoWho reports at most 100 errors in all.",
                 "A Friend in your guild who is on the mobile app now shows as Offline, instead of Unknown or Seen online. Last seen keeps the last time they were in the game.",
-                "Invisible characters, and characters that reverse the reading direction, are now removed from notes when you save one or import a list, and are left out when a note is shown. A note with nothing visible left cannot be shared with the guild.",
+                "Invisible characters, and characters that reverse the reading direction, are now removed from notes when you save one, and when you import or export a list, and are left out when a note is shown. A note with nothing visible left cannot be shared with the guild.",
                 "When the Guild Blacklist cannot start, WhoWho now reports it once, and the checks for blacklisted players nearby no longer wait for it.",
             },
             fr={
@@ -34,7 +34,7 @@ M.entries={
                 "Dans un cas très rare, un surlignage défaillant dans la recherche de groupe pouvait signaler des erreurs plusieurs fois par seconde et amener le jeu à proposer de désactiver tous les addons ; la même erreur n’est plus signalée que 3 fois au plus, comme toute autre erreur.",
                 "Une erreur qui se répétait était signalée environ 120 fois par heure tant qu’elle durait ; la même erreur n’est plus signalée que 3 fois par session au plus, et WhoWho signale au plus 100 erreurs en tout.",
                 "Un ami de votre guilde connecté sur l’application mobile s’affiche maintenant Hors ligne, au lieu d’Inconnu ou d’Aperçu en ligne. Dernière vue garde la dernière fois qu’il était en jeu.",
-                "Les caractères invisibles, et ceux qui inversent le sens de lecture, sont maintenant retirés des notes quand vous en enregistrez une ou importez une liste, et ne s’affichent plus. Une note sans rien de visible ne peut pas être partagée avec la guilde.",
+                "Les caractères invisibles, et ceux qui inversent le sens de lecture, sont maintenant retirés des notes quand vous en enregistrez une, et quand vous importez ou exportez une liste, et ne s’affichent plus. Une note sans rien de visible ne peut pas être partagée avec la guilde.",
                 "Quand la liste noire de guilde ne peut pas démarrer, WhoWho le signale une seule fois, et la vérification des joueurs de liste noire à proximité n’attend plus son démarrage.",
             }},
     }},
