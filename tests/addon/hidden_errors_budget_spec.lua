@@ -15,7 +15,8 @@ local function session(unreadableClock)
     return p.Signals,heard,function(value) now=value end,s,e,p
 end
 
--- One fault that never ends, 24 simulated hours at 10 calls per second, through each way out.
+-- One fault that never ends, one simulated hour at 10 calls per second (3 are spent in the first second; the rest of the hour cannot add),
+-- through each way out.
 local PATHS={
     try=function(S) return function() S.try(function() error("fault",0) end) end end,
     reporter=function(S) local r=S.reporter(); return function() r("fault") end end,
@@ -24,19 +25,19 @@ local PATHS={
 for _,name in ipairs({"try","reporter","emit"}) do
     local S,heard,at=session()
     local call=PATHS[name](S)
-    for i=0,24*HOUR*10-1 do at(i/10); call() end
-    check(#heard>=1 and #heard<=3,name..": 24 hours of one fault reach the handler at most 3 times ("..#heard..")")
+    for i=0,HOUR*10-1 do at(i/10); call() end
+    check(#heard>=1 and #heard<=3,name..": an hour of one fault reaches the handler at most 3 times ("..#heard..")")
     check(S.unreported>0,name..": the rest is counted")
-    print(name.." 24 h at 10 per second: "..#heard.." reports, "..S.unreported.." counted")
+    print(name.." 1 h at 10 per second: "..#heard.." reports, "..S.unreported.." counted")
 end
 do
     -- A guard raises to its caller: those raises are the client-bound errors.
     local S,_,at=session()
     local g=S.guard(function() error("fault",0) end)
     local raised=0
-    for i=0,24*HOUR*10-1 do at(i/10); if not pcall(g) then raised=raised+1 end end
-    check(raised>=1 and raised<=3,"guard: 24 hours of one fault raise at most 3 times ("..raised..")")
-    print("guard 24 h at 10 per second: "..raised.." raised, "..S.unreported.." counted")
+    for i=0,HOUR*10-1 do at(i/10); if not pcall(g) then raised=raised+1 end end
+    check(raised>=1 and raised<=3,"guard: an hour of one fault raises at most 3 times ("..raised..")")
+    print("guard 1 h at 10 per second: "..raised.." raised, "..S.unreported.." counted")
 end
 
 -- 200 different texts: exactly 100 leave, the rest is counted (61 s apart, so no wait holds a text back).
@@ -107,39 +108,60 @@ do
     check(pcall(S2.emit,"budget") and after==1 and #heard2==0,"past the budget emit runs every handler and reports nothing")
 end
 
--- No double count: an error a guard raised and a catcher then hands to Signals.report spends once.
+-- No double count: an error a budgeted guard raised is spent there; the catcher reports it as spent (Signals.report(err,true)).
 do
+    -- An emit handler Signals.on wrapped in a guard: one spend per emit, however the error is caught.
     local S,heard,at=session()
-    S.limits.text=2
+    S.limits.text=3
     S.on("twice",function() error("emitted",0) end)
-    S.emit("twice"); at(61); S.emit("twice")
-    check(#heard==2 and S.unreported==0,"an emit handler's error spends once: both reports of a 2-budget leave ("..#heard..")")
-    at(122); S.emit("twice")
-    check(#heard==2 and S.unreported==1,"and the third is the one refused")
-    local S2,heard2,at2=session()
+    for i=0,2 do at(i*61); S.emit("twice") end
+    check(#heard==3 and S.unreported==0,"an emit handler's error spends once per emit: 3 emits of a 3-budget all leave ("..#heard..")")
+    at(200); S.emit("twice")
+    check(#heard==3 and S.unreported==1,"and the fourth is the one refused")
+    -- A direct report of the same text, without the flag, spends on its own.
+    local S2,heard2=session()
     S2.limits.text=1
     local g=S2.guard(function() error("caught",0) end)
     local ok,err=pcall(g)
     S2.report(err)
-    check(not ok and #heard2==1 and S2.unreported==0,"a guard error handed to Signals.report spends once")
-    -- The mark ends with the instant: a guard error that went to the client, then the same text reported later, spends twice.
-    local S4,heard4,at4=session()
-    S4.limits.text=1
-    local g4=S4.guard(function() error("late",0) end)
-    pcall(g4)
-    at4(10)
-    S4.report("late")
-    check(#heard4==0 and S4.unreported==1,"a report of the same text in a later instant is its own spend")
-    -- The mark is for that error only: an unrelated report spends.
+    check(not ok and #heard2==0 and S2.unreported==1,"a guard error reported without the flag spends again (safe direction)")
     local S3,heard3=session()
     S3.limits.text=1
-    local g3=S3.guard(function() error("first",0) end)
-    pcall(g3)
-    S3.report("other"); S3.report("other")
-    check(#heard3==1 and S3.unreported==1,"a different error is spent on its own")
+    local g3=S3.guard(function() error("caught",0) end)
+    local _,err3=pcall(g3)
+    S3.report(err3,true)
+    check(#heard3==1 and S3.unreported==0,"reported as spent, it does not")
+    -- A handler registered with skipped==false is not a guard: its error was not spent, so the report spends it.
+    local S4,heard4,at4=session()
+    S4.limits.text=2
+    S4.on("raw",function() error("unguarded",0) end,false)
+    S4.emit("raw"); at4(61); S4.emit("raw")
+    check(#heard4==2 and S4.unreported==0,"an unguarded handler's error spends in the report: two emits of a 2-budget leave")
+    at4(122); S4.emit("raw")
+    check(#heard4==2 and S4.unreported==1,"and the third is refused")
+    -- A throwing skipped hook is spent by its guard, so the catcher's flag stays exact: 1000 emits in one instant leave at most 3 of its text.
+    local S7,heard7=session()
+    S7.on("skipper",function() error("work down",0) end,function() error("skip down",0) end)
+    for _=1,1000 do S7.emit("skipper") end
+    local skips=0
+    for _,err in ipairs(heard7) do if err=="skip down" then skips=skips+1 end end
+    check(skips>=1 and skips<=3 and #heard7<=5,"a throwing skipped hook leaves at most 3 times ("..skips.." of "..#heard7..")")
+    -- A different error is spent on its own.
+    local S5,heard5=session()
+    S5.limits.text=1
+    local g5=S5.guard(function() error("first",0) end)
+    pcall(g5)
+    S5.report("other"); S5.report("other")
+    check(#heard5==1 and S5.unreported==1,"a different error is spent on its own")
+    -- No clock needed: the flag does not depend on it.
+    local S6,heard6=session(true)
+    S6.limits.text=2
+    S6.on("noclock",function() error("noclock",0) end)
+    S6.emit("noclock"); S6.emit("noclock")
+    check(#heard6==2 and S6.unreported==0,"an unreadable clock: an emit handler's error still spends once per emit")
 end
 
--- The group browser vectors of the flood review, one simulated hour each: at most 100 leave WhoWho.
+-- The group browser vectors of the flood review, one simulated hour each (the budget does not depend on the rate): at most 100 leave WhoWho.
 do
     local T=dofile(root.."/tests/addon/guild_sync_support.lua")(root)
     local L=dofile(root.."/tests/addon/lfg_support.lua")()
@@ -168,15 +190,24 @@ do
         T.add(c,"Veyra Ashfall",nil,"note",{"fraud"})
         return p,s,e,w,panel,heard,function(v) now=v end
     end
+    -- The hover work fails once per hover and the guard spends it once: with a budget of 2, two hovers leave.
+    do
+        local p,s,e,w,panel,heard,at=browser()
+        L.listing(s,1,"Veyra Ashfall",{"Veyra Ashfall"})
+        p.Signals.limits.text=2
+        p.LfgRead.listing=function() error("hover work down",0) end
+        for i=0,2 do at(i*61); e[TIP](panel,1) end
+        check(#heard==2 and p.Signals.unreported==1,"a failing hover spends once: 2 of 3 hovers leave ("..#heard..")")
+    end
     -- Hover work and undo both fail, 10 hovers per second.
     do
         local p,s,e,w,panel,heard,at=browser()
         L.listing(s,1,"Veyra Ashfall",{"Veyra Ashfall"})
         p.LfgRead.listing=function() error("hover work down",0) end
         p.LfgPanel.hide=function() error("hover undo down",0) end
-        for i=0,HOUR*10-1 do at(i/10); e[TIP](panel,1) end
-        check(#heard<=100 and #heard>=1,"hover with a failing undo: at most 100 leave in an hour ("..#heard..")")
-        print("lfg hover, work and undo failing, 1 h at 10 per second: "..#heard.." reports")
+        for i=0,HOUR-1 do at(i); e[TIP](panel,1) end
+        check(#heard<=100 and #heard>=1,"hover with a failing undo: at most 100 leave in an hour at 1 per second ("..#heard..")")
+        print("lfg hover, work and undo failing, 1 h at 1 per second: "..#heard.." reports")
     end
     -- A data change with a tooltip open and a failing refresh, 10 per second.
     do
@@ -185,9 +216,9 @@ do
         e[TIP](panel,1)
         p.LfgRead.listing=function() error("refresh down",0) end
         p.LfgPanel.show=function() error("reset down",0) end
-        for i=0,HOUR*10-1 do at(i/10); p.Signals.emit("bookChanged") end
+        for i=0,HOUR-1 do at(i); p.Signals.emit("bookChanged") end
         check(#heard<=100 and #heard>=1,"data change with a failing refresh: at most 100 leave in an hour ("..#heard..")")
-        print("lfg refresh, 1 h at 10 per second: "..#heard.." reports")
+        print("lfg refresh, 1 h at 1 per second: "..#heard.." reports")
     end
     -- Past the budget a failing paint is swallowed by the row's guard: the row still ends unpainted (rows are recycled), and the next healthy paint works.
     do

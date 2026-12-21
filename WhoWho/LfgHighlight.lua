@@ -130,8 +130,8 @@ local function shielded(work, undo)
     return function(...)
         local ok, err = pcall(guarded, ...)
         if ok then return end
-        -- Signals.report raises only when no error handler exists.
-        pcall(P.Signals.report, err)
+        -- Signals.report raises only when no error handler exists; the guard spent err when it raised it.
+        pcall(P.Signals.report, err, true)
     end
 end
 
