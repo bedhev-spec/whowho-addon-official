@@ -36,10 +36,10 @@ M.entries={
             }},
         {kind="misc",
             en={
-                "After this update, restart the game once. A /reload does not load the new files.",
+                "If you updated while the game was running, restart it: a /reload does not load the new files.",
             },
             fr={
-                "Après cette mise à jour, redémarrez le jeu une fois. Un /reload ne charge pas les nouveaux fichiers.",
+                "Si vous avez fait la mise à jour pendant que le jeu tournait, redémarrez-le : un /reload ne charge pas les nouveaux fichiers.",
             }},
     }},
     {version="1.2.4",sections={

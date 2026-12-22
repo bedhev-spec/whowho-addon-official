@@ -120,11 +120,11 @@ function P.CreateSettings(window,S)
         S.tooltipMembership=ui.tooltipRow.control
         ui.guardTitle=band("Invites and whispers",content)
         ui.guardRow=toggleRow(content,"Warn when a blacklisted player invites or whispers you",nil,
-            "Warnings are unavailable.",function() return P.db.guardWarn~=false end,
+            A.blacklistGuard and "Warnings are unavailable." or RESTART,function() return P.db.guardWarn~=false end,
             function(value) P.db.guardWarn=value; return true end,A.blacklistGuard~=nil and A.blacklistGuard.available())
         S.guardWarn=ui.guardRow.control
         ui.declineRow=toggleRow(content,"Decline group invites from blacklisted players",nil,
-            "Declining invites is unavailable.",function() return P.db.guardDeclineInvites==true end,
+            A.blacklistGuard and "Declining invites is unavailable." or RESTART,function() return P.db.guardDeclineInvites==true end,
             function(value) P.db.guardDeclineInvites=value; return true end,A.blacklistGuard~=nil and A.blacklistGuard.declineAvailable())
         S.guardDeclineInvites=ui.declineRow.control
         local sound=A.alertSound
@@ -349,9 +349,9 @@ function P.CreateSettings(window,S)
         ui.saveRow=toggleRow(general,"Save reminder","Reminds you to save every 45 minutes if a change was detected. WoW still saves for you when you leave the game.",nil,function() return P.db.saveReminder~=false end,
             function(value) P.db.saveReminder=value; P.Signals.try(function() P.SaveReminder.refresh() end); return true end,true)
         S.saveReminder=ui.saveRow.control
-        ui.mailRow=toggleRow(general,"Suggest Friends in mail recipients","Friends whose name starts with what you type in the To box come first, in teal.",nil,
+        ui.mailRow=toggleRow(general,"Suggest Friends in mail recipients","Friends whose name starts with what you type in the To box come first, in teal.",RESTART,
             function() return P.db.mailFriendSuggestions~=false end,
-            function(value) P.db.mailFriendSuggestions=value; return true end,true)
+            function(value) P.db.mailFriendSuggestions=value; return true end,P.MailSuggest~=nil)
         S.mailFriendSuggestions=ui.mailRow.control
         return ui
     end

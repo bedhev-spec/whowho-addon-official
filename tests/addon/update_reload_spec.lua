@@ -10,22 +10,20 @@ local function check(cond,msg)
 end
 local function eq(a,b,msg) check(a==b,msg.." (got "..tostring(a)..", want "..tostring(b)..")") end
 
--- Files each release added: one line per release.
-local added={
-    ["1.2.2"]={"BlacklistGuard.lua"},
-    ["1.2.3"]={"BlacklistTransfer.lua","SettingsTransfer.lua","GameOptions.lua"},
-    ["1.2.4"]={"MailSuggest.lua"},
-    ["1.2.5"]={"ForeverSkin.lua","ForeverSkinControls.lua","ForeverSkinBanners.lua"},
+-- Files each release added, oldest first: add one line per release that adds a Lua file.
+local releases={
+    {"1.2.2",{"BlacklistGuard.lua"}},
+    {"1.2.3",{"BlacklistTransfer.lua","SettingsTransfer.lua","GameOptions.lua"}},
+    {"1.2.4",{"MailSuggest.lua"}},
+    {"1.2.5",{"ForeverSkin.lua","ForeverSkinControls.lua","ForeverSkinBanners.lua"}},
 }
--- The player's old version, and the releases whose files that client lacks.
-local from={
-    {"1.2.4",{"1.2.5"}},
-    {"1.2.3",{"1.2.5","1.2.4"}},
-    {"1.2.2",{"1.2.5","1.2.4","1.2.3"}},
-    -- 1.2.1 added no file, so 1.2.0 and 1.2.1 lack the same ones.
-    {"1.2.1",{"1.2.5","1.2.4","1.2.3","1.2.2"}},
-    {"1.2.0",{"1.2.5","1.2.4","1.2.3","1.2.2"}},
-}
+local tocBeforeThem=80 -- Lua files in the TOC of 1.2.1, which 1.2.0 shares
+do
+    local listed=0
+    for _,release in ipairs(releases) do listed=listed+#release[2] end
+    local _,s=H.fresh(root)
+    eq(#s.loadedFiles-listed,tocBeforeThem,"a new Lua file in the TOC goes on its release's line in this spec")
+end
 
 local getenv=os.getenv
 -- The harness loads what this TOC text lists.
@@ -41,8 +39,8 @@ local function without(missing)
 end
 
 -- guardWarn and guardDeclineInvites are saved away from their defaults.
-local function boot(width,theme,language)
-    local p,s,e=H.fresh(root,K.prefs({theme=theme,guardWarn=false,guardDeclineInvites=true}),{width,800},{region=3,time=100})
+local function boot(width,theme,language,mail)
+    local p,s,e=H.fresh(root,K.prefs({theme=theme,guardWarn=false,guardDeclineInvites=true,mailFriendSuggestions=mail}),{width,800},{region=3,time=100})
     K.install(e)
     s.declines=0
     e.DeclineGroup=function() s.declines=s.declines+1 end
@@ -64,25 +62,24 @@ local function find(frame,text)
     end
 end
 
--- The two Alerts rows of the invite and whisper guard, and the text each shows without it.
-local guardRows={
-    {"guardWarn",{enUS="Warnings are unavailable.",frFR="Les avertissements sont indisponibles."},false},
-    {"guardDeclineInvites",{enUS="Declining invites is unavailable.",frFR="Le refus des invitations est indisponible."},true},
-}
+-- The two Alerts rows of the invite and whisper guard, with their saved values.
+local guardRows={{"guardWarn",false},{"guardDeclineInvites",true}}
 
 local sentences={enUS="Restart the game to finish the update.",frFR="Redémarrez le jeu pour terminer la mise à jour."}
 
-for _,case in ipairs(from) do
-    local version,releases=case[1],case[2]
+-- A player coming from the release before releases[first] lacks its files and every later one's.
+for first=#releases,1,-1 do
+    local version=first>1 and releases[first-1][1] or "1.2.0 or 1.2.1"
     local missing={}
-    for _,release in ipairs(releases) do for _,file in ipairs(added[release]) do missing[file]=true end end
+    for i=first,#releases do for _,file in ipairs(releases[i][2]) do missing[file]=true end end
     without(missing)
     for language,sentence in pairs(sentences) do
         for _,width in ipairs({1284,484}) do
             for _,theme in ipairs({"whowho","forever"}) do
                 local tag=table.concat({"from "..version,language,width,theme}," ")..": "
                 local saved=theme=="forever" and "forever" or nil
-                local p,s,e,reports=boot(width,saved,language)
+                local mail=theme=="whowho"
+                local p,s,e,reports=boot(width,saved,language,mail)
 
                 -- Only the boot steps that need a missing file report, in boot order.
                 local want={}
@@ -104,11 +101,11 @@ for _,case in ipairs(from) do
 
                 S.settingsTabs.alerts:Click()
                 for _,row in ipairs(guardRows) do
-                    local key,texts,value=row[1],row[2],row[3]
+                    local key,value=row[1],row[2]
                     local control=S[key]
                     if missing["BlacklistGuard.lua"] then
                         check(not control:IsEnabled() and not control.box:IsShown() and not control:GetChecked(),tag..key.." is off")
-                        eq(control.help:GetText(),texts[language],tag..key.." says why")
+                        eq(control.help:GetText(),sentence,tag..key.." says why")
                         control:Click()
                         check(not control:IsEnabled() and not control:GetChecked(),tag..key.." stays off after a click")
                     else
@@ -128,6 +125,17 @@ for _,case in ipairs(from) do
                 end
 
                 S.settingsTabs.general:Click()
+                local row=S.mailFriendSuggestions
+                if missing["MailSuggest.lua"] then
+                    check(not row:IsEnabled() and not row.box:IsShown() and not row:GetChecked(),tag.."the mail row is off")
+                    eq(row.help:GetText(),sentence,tag.."the mail row says why")
+                    row:Click()
+                    check(not row:IsEnabled() and not row:GetChecked(),tag.."the mail row stays off after a click")
+                else
+                    check(row:IsEnabled() and row.box:IsShown(),tag.."the mail row works")
+                    eq(row:GetChecked(),mail,tag.."the mail row shows the saved value")
+                end
+                eq(p.db.mailFriendSuggestions,mail,tag.."the mail choice stays saved")
                 check(S.themeNote:IsShown() and S.themeNote.text==sentence,tag.."the theme note: "..tostring(S.themeNote.text))
                 check(not S.themeReload:IsShown(),tag.."without a reload button")
                 eq(S.themeSwitch.SetAlphaArgs[1],.5,tag.."the switch is at half strength")
@@ -144,6 +152,10 @@ for _,case in ipairs(from) do
                     check(swatch:IsVisible(),tag.."Colors shown")
                     if preset.id~=p.defaultInterfaceColor then color=preset.id end
                 end
+                -- Placed under the theme note, not left where it was created.
+                local function top(f) return #f.points==1 and -f.points[1][3] end
+                check(top(S.colorsTitle) and top(S.colorsTitle)>top(S.themeNote),tag.."the Colors title is placed")
+                for _,swatch in pairs(S.interfaceColorChoices) do check(top(swatch) and top(swatch)>top(S.themeNote),tag.."a swatch is placed") end
                 S.interfaceColorChoices[color]:Click()
                 eq(p.db.interfaceColor,color,tag.."and working")
 
@@ -179,7 +191,7 @@ for language,sentence in pairs(sentences) do
         p.Toggle()
         local S=p.Shell
         K.tour(S)
-        for _,tab in ipairs({"general","transfer"}) do
+        for _,tab in ipairs({"alerts","general","transfer"}) do
             S.settingsTabs[tab]:Click()
             check(not find(S.settings,sentence),language.." "..theme..": no restart line on "..tab)
         end
