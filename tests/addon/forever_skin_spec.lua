@@ -169,10 +169,22 @@ local function tooltipColors(saved)
     tooltip.GetPrimaryTooltipInfo=function() end
     tooltip.IsAnchoringRestricted=function() return false end
     tooltip.IsAnchoringSecret=function() return false end
-    tooltip.HookScript=function() end
+    local rim
+    local slice={GetFrameLayoutType=function() return "TooltipDefaultLayout" end,GetFrameLevel=function() return 3 end,
+        IsAnchoringRestricted=tooltip.IsAnchoringRestricted,IsAnchoringSecret=tooltip.IsAnchoringSecret}
+    tooltip.NineSlice=slice
+    tooltip.GetPrimaryTooltipInfo=function() return {getterName="GetWorldCursor",tooltipData=primary} end
+    tooltip.HookScript=function() return true end
+    tooltip.ClearHandlerInfo=function() end
     tooltip.AddLine=function(self,label,r,g,b) lines[#lines+1]={label,r,g,b}; callback(self,primary) end
     e.hooksecurefunc=function() end
     s:event("ADDON_LOADED","WhoWho")
+    e.NineSliceUtil={ApplyLayoutByName=function(frame)
+        rim=frame; frame.Center=frame:CreateTexture()
+        for _,piece in ipairs({"TopLeftCorner","TopRightCorner","BottomLeftCorner","BottomRightCorner","TopEdge","BottomEdge","LeftEdge","RightEdge"}) do
+            frame[piece]=frame:CreateTexture(); frame[piece]:SetAtlas("Tooltip-"..piece)
+        end
+    end}
     p.manual.playerTooltip.install()
     local store=p.manual.store
     assert(store.add({fullName=name,membership="friend",identityState="resolved",region=3,guid="g1"},100))
@@ -180,21 +192,44 @@ local function tooltipColors(saved)
     local function line(who)
         guid=who; lines={}; primary={guid=who}
         callback(tooltip,primary)
+        local c=assert(rim and rim:IsShown() and rim.TopEdge.vertexColor,"the tooltip border shows")
+        lines[1][5],lines[1][6],lines[1][7]=c[1],c[2],c[3]
         return lines[1]
     end
     local friend,blacklist=line("g1"),line("g2")
     assert(friend and blacklist and friend[1]=="Friend")
-    return p,{friend[2],friend[3],friend[4]},{blacklist[2],blacklist[3],blacklist[4]}
+    return p,{table.unpack(friend,2,7)},{table.unpack(blacklist,2,7)}
 end
 do
     local _,friendA,blackA=tooltipColors(nil)
     local p,friendB,blackB=tooltipColors({theme="forever"})
     check(p.ForeverSkin.active(),"the tooltip run has the skin")
-    for i=1,3 do
-        check(near(friendA[i],friendB[i]) and near(blackA[i],blackB[i]),"tooltip colours are the same in both themes")
+    for i=1,6 do
+        check(near(friendA[i],friendB[i]) and near(blackA[i],blackB[i]),"tooltip line and border colours are the same in both themes")
     end
     check(colorIs(friendB,"B7D58D") and colorIs(blackB,"C98279"),"and are the ones the tooltip always had")
     check(colorIs(p.colors.online,"5FE04A") and colorIs(p.colors.deleteGlyph,"E06A52"),"while the skin's own online and delete colours differ")
+end
+
+-- The footer warning after Who, and a note of hidden characters, under the skin.
+do
+    local p,_,_,S=K.boot(1284,{theme="forever"})
+    local function pick(section,name)
+        S.SetSection(section)
+        for _,record in ipairs(S.records) do if record.fullName==name then S.revealSaved=true; S.Select(record) end end
+        assert(S.selected and S.selected.fullName==name,name)
+    end
+    assert(p.manual.save(nil,"friend","Fay North","\226\128\139"))
+    pick("friend","Fay North")
+    check(S.detail.emptyNote:IsShown() and S.addNote:IsShown() and not S.detail.noteView:IsShown() and S.detail.noteCount:GetText()=="",
+        "a note of hidden characters shows the empty note box")
+    check(colorIs(S.detail.emptyNote.textColor,"BCAA90") and S.addNote.skinArt~=nil,"in the skin's look")
+    assert(p.manual.save(nil,"blacklist","Vera Stone","",nil,{"other"}))
+    local notify,record
+    p.manual.whoLookup.requestBlacklist=function(r,n) record,notify=r,n; return "Checking Who\226\128\166" end
+    pick("blacklist","Vera Stone"); S.checkStatus:Click()
+    notify(record,"Class found, but not saved.")
+    check(S.footer:GetText()=="Class found, but not saved." and colorIs(S.footer.textColor,"FF8A4C"),"the footer warns in the skin's warning colour ("..tostring(S.footer:GetText())..")")
 end
 
 -- 4. Same layout: both themes, every page, three widths, two languages. The written exceptions are the only differences.
@@ -905,6 +940,10 @@ do
     end
     check(colorIs(b.textColor,"F2EEE5") and b.shadowOffset[1]==0,"and it is today's")
     check(pb.skin~=nil,"the skin is back after the label was made")
+    check(a.text==b.text and a.text:find("Ari North",1,true)~=nil,"the group browser names have the same colour in both themes")
+    for _,role in ipairs({"lfgFriend","lfgBlacklist","lfgBlacklistText"}) do
+        for i=1,#pa.colors[role] do check(pa.colors[role][i]==pb.colors[role][i],role.." (names and row marks) is the same in both themes") end
+    end
     do -- a label that cannot be made, through the hover hook: the skin is back, the error is reported, the guard backs off
         local p,s,e=K.boot(1284,{theme="forever"})
         local TIP="LFGBrowseSearchEntryTooltip_UpdateAndShow"
