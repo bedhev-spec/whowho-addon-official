@@ -637,4 +637,29 @@ do
     end
 end
 
+do
+    -- Module loaded, client refusing: the rows are off and say unavailable, not "restart the game".
+    local function rows(french,refused)
+        local p,s,e
+        if french then
+            p,s,e=T.H.fresh(root,nil,nil,{region=3,time=100})
+            e.GetLocale=function() return "frFR" end
+            s:event("ADDON_LOADED","WhoWho")
+        else p=T.fresh() end
+        if refused then p.manual.blacklistGuard.install(function() return false end) end
+        p.Toggle()
+        p.Shell.nav.settings:Click(); p.Shell.settingsTabs.alerts:Click()
+        return p.Shell.guardWarn,p.Shell.guardDeclineInvites
+    end
+    for _,french in ipairs({false,true}) do
+        local warnings=french and "Les avertissements sont indisponibles." or "Warnings are unavailable."
+        local declining=french and "Le refus des invitations est indisponible." or "Declining invites is unavailable."
+        local warn,decline=rows(french,true)
+        check(not warn:IsEnabled() and warn.help:IsShown() and warn.help:GetText()==warnings,"refused events: the warning row reads "..warnings)
+        check(not decline:IsEnabled() and decline.help:GetText()==declining,"refused events: the decline row reads "..declining)
+        local _,noDecline=rows(french,false)
+        check(not noDecline:IsEnabled() and noDecline.help:IsShown() and noDecline.help:GetText()==declining,"no DeclineGroup: the decline row reads "..declining)
+    end
+end
+
 print("RESULT blacklist-guard simulated "..T.count().." passed; no client capability established")
