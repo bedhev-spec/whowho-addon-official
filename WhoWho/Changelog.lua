@@ -10,7 +10,7 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
-    {version="1.3.0",sections={
+    {version="1.2.5",sections={
         {kind="new",
             en={
                 "We heard you like vanilla? New theme: Forever. It dresses the whole addon, banners included, in the game's own textures. Choose it in Settings > General, then reload. The WhoWho look stays the default.",
