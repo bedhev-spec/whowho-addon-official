@@ -1,4 +1,4 @@
--- Settings > Encounters > Groups: the stay choice (2 / 5 / 10 min) saves, shows the saved value and reaches the recorder. Simulated, not client-verified.
+-- Settings > Encounters > Groups: the stay choice (5 / 10 / 15 min) saves, shows the saved value and reaches the recorder. Simulated, not client-verified.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
@@ -51,7 +51,7 @@ end
 -- Distance from the top of the page (harness: GetPoint gives point, x, y).
 local function top(widget) local pt={widget:GetPoint(#widget.points)}; return -pt[3] end
 
--- English: a fresh save shows 5 min, and each click saves and paints.
+-- English: a fresh save shows 10 min, and each click saves and paints.
 do
     local p,_,S=boot()
     local all=texts(S.settings)
@@ -59,14 +59,14 @@ do
     check(all["They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster. The same stay applies to your team in battlegrounds and arenas."],"the help line is shown")
     local switch=S.groupDwell
     local b=buttons(switch)
-    check(b["2 min"] and b["5 min"] and b["10 min"] and chosen(p,switch)=="5 min","three choices, 5 min painted on a fresh save")
-    check(p.db.groupDwell==300,"fresh save: 300")
-    b["10 min"]:Click()
-    check(p.db.groupDwell==600 and chosen(p,switch)=="10 min","10 min saves 600 and paints")
-    b["2 min"]:Click()
-    check(p.db.groupDwell==120 and chosen(p,switch)=="2 min","2 min saves 120 and paints")
+    check(b["5 min"] and b["10 min"] and b["15 min"] and not b["2 min"] and chosen(p,switch)=="10 min","three choices, 10 min painted on a fresh save")
+    check(p.db.groupDwell==600,"fresh save: 600")
+    b["15 min"]:Click()
+    check(p.db.groupDwell==900 and chosen(p,switch)=="15 min","15 min saves 900 and paints")
     b["5 min"]:Click()
     check(p.db.groupDwell==300 and chosen(p,switch)=="5 min","5 min saves 300 and paints")
+    b["10 min"]:Click()
+    check(p.db.groupDwell==600 and chosen(p,switch)=="10 min","10 min saves 600 and paints")
 end
 
 -- The row sits under the Groups band, which follows Group browser; General no longer has them.
@@ -110,19 +110,29 @@ for _,case in ipairs({{"English",nil,"Record a player after"},{"French","frFR","
     check(switchX>=0 and switchX+switch:GetWidth()<=row:GetWidth() and switchTop+switch:GetHeight()<=row:GetHeight(),case[1]..": the switch stays inside the row")
     check(heading:GetWidth()+14<=row:GetWidth()-14,case[1]..": the heading fits the row")
     check(top(row)+row:GetHeight()<=S.settings:GetHeight(),case[1]..": the row ends inside the page")
-    buttons(switch)["10 min"]:Click()
-    check(p.db.groupDwell==600 and chosen(p,switch)=="10 min",case[1]..": the stacked switch still saves and paints")
+    buttons(switch)["15 min"]:Click()
+    check(p.db.groupDwell==900 and chosen(p,switch)=="15 min",case[1]..": the stacked switch still saves and paints")
 end
 
--- A saved choice is shown on the next login; a value that is not a choice shows 5 min.
-for _,case in ipairs({{120,"2 min"},{300,"5 min"},{600,"10 min"},{999,"5 min"},{"600","5 min"},{true,"5 min"}}) do
+-- A saved choice is shown on the next login; a value that is not a choice shows 10 min.
+for _,case in ipairs({{120,"10 min"},{300,"5 min"},{600,"10 min"},{900,"15 min"},{999,"10 min"},{"300","10 min"},{true,"10 min"}}) do
     local p,_,S=boot({groupDwell=case[1]})
     check(chosen(p,S.groupDwell)==case[2],"saved "..tostring(case[1]).." shows "..case[2])
 end
 
+-- A save with the old 2 min shows 10 min; 5 or 15 then saves and survives another boot.
+for _,case in ipairs({{"5 min",300},{"15 min",900}}) do
+    local p,_,S=boot({groupDwell=120})
+    check(p.db.groupDwell==600 and chosen(p,S.groupDwell)=="10 min","an old 2 min save paints 10 min")
+    buttons(S.groupDwell)[case[1]]:Click()
+    check(p.db.groupDwell==case[2],"after an old save, "..case[1].." saves")
+    local q,_,T=boot(p.db)
+    check(q.db.groupDwell==case[2] and chosen(q,T.groupDwell)==case[1],case[1].." survives another boot")
+end
+
 -- A click reaches the live recorder: the new choice is read at the next check.
 do
-    local p,_,S=boot({groupDwell=600})
+    local p,_,S=boot({groupDwell=900})
     local calls=0
     local real=p.manual.groupRecorder.schedule
     p.manual.groupRecorder.schedule=function(...) calls=calls+1; return real(...) end
@@ -134,15 +144,15 @@ end
 do
     local p,_,S=boot()
     p.manual.groupRecorder=nil
-    buttons(S.groupDwell)["10 min"]:Click()
-    check(p.db.groupDwell==300 and chosen(p,S.groupDwell)=="5 min","no recorder: the click saves nothing and 5 min stays painted")
+    buttons(S.groupDwell)["15 min"]:Click()
+    check(p.db.groupDwell==600 and chosen(p,S.groupDwell)=="10 min","no recorder: the click saves nothing and 10 min stays painted")
 end
 do
     local p,_,S=boot()
     local calls=0
     p.manual.groupRecorder.setDwell=function() calls=calls+1; return false end
-    buttons(S.groupDwell)["10 min"]:Click()
-    check(calls==1 and p.db.groupDwell==300 and chosen(p,S.groupDwell)=="5 min","a refused save keeps 5 min saved and painted")
+    buttons(S.groupDwell)["15 min"]:Click()
+    check(calls==1 and p.db.groupDwell==600 and chosen(p,S.groupDwell)=="10 min","a refused save keeps 10 min saved and painted")
 end
 
 -- A hidden switch ignores clicks.
@@ -150,8 +160,8 @@ do
     local p,_,S=boot()
     S.settingsTabs.alerts:Click()
     local b=buttons(S.groupDwell)
-    b["10 min"]:Click()
-    check(p.db.groupDwell==300,"a click while the Encounters tab is hidden changes nothing")
+    b["15 min"]:Click()
+    check(p.db.groupDwell==600,"a click while the Encounters tab is hidden changes nothing")
 end
 
 -- French.
@@ -161,10 +171,10 @@ do
     check(all["Groupes"] and all["Enregistrer un joueur après"],"French band and label")
     check(all["Il doit rester ce temps dans le groupe. Évite d’enregistrer un changement de couche ou un groupe formé pour un seul monstre. Même durée pour votre équipe en champ de bataille et en arène."],"French help line")
     local b=buttons(S.groupDwell)
-    check(b["2 min"] and b["5 min"] and b["10 min"] and chosen(p,S.groupDwell)=="5 min","French choices, 5 min painted")
+    check(b["5 min"] and b["10 min"] and b["15 min"] and chosen(p,S.groupDwell)=="10 min","French choices, 10 min painted")
     check(not all["Groups"] and not all["Record a player after"],"no English text left on the row")
-    b["10 min"]:Click()
-    check(p.db.groupDwell==600 and chosen(p,S.groupDwell)=="10 min","French: a click saves and paints")
+    b["15 min"]:Click()
+    check(p.db.groupDwell==900 and chosen(p,S.groupDwell)=="15 min","French: a click saves and paints")
 end
 
 print(string.format("RESULT settings-group-dwell %d passed 0 failed",count))

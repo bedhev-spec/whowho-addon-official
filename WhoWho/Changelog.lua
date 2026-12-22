@@ -21,9 +21,11 @@ M.entries={
         {kind="improved",
             en={
                 "The True Colors achievement can also be earned with the Forever theme.",
+                "Settings > Encounters: players you group with are now saved after 5, 10 or 15 minutes, 10 by default. If yours was 2 minutes, it is now 10. 5 and 10 stay as they are.",
             },
             fr={
                 "Le succès « Haut en couleur » s’obtient aussi avec le thème Forever.",
+                "Paramètres > Rencontres : les joueurs avec qui vous jouez sont maintenant enregistrés après 5, 10 ou 15 minutes, 10 par défaut. Si vous aviez choisi 2 minutes, la durée passe à 10. Les choix 5 et 10 ne changent pas.",
             }},
         {kind="fixed",
             en={

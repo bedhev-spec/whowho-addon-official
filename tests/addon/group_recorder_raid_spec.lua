@@ -2,6 +2,7 @@
 -- Simulated; no client proof.
 local root=arg[1] or "."
 local R=dofile(root.."/tests/addon/group_recorder_support.lua")(root)
+local STAY=R.STAY
 local count=0
 local function check(cond,msg)
     count=count+1
@@ -11,7 +12,7 @@ local G3=R.guid(3)
 local function wait(r,seconds) r.advance(r.config.time+seconds) end
 local function formed(opts)
     local r=R.boot(opts)
-    r.party({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,120)
+    r.party({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,STAY)
     return r
 end
 
@@ -40,8 +41,8 @@ do
     check(r.groups()[1].kind=="party","a 60 s raid blip marks nothing")
 end
 
--- A raid of strangers joined for the full stay is saved as a raid, with the default and a longer stay.
-for _,stay in ipairs({120,300}) do
+-- A raid of strangers joined for the full stay is saved as a raid, with each stay.
+for _,stay in ipairs({300,600,900}) do
     local r=R.boot({dwell=stay})
     r.raid({R.member(1),R.member(2),R.member(3)}); r.fire(); r.run(); r.advance(r.config.time+stay+2)
     r.fire(); r.run(); wait(r,2)
@@ -59,7 +60,7 @@ do
     r.config.time=first.config.time+20
     r.party({R.member(1)})
     r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
-    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,120)
+    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,STAY)
     local g=r.groups()
     check(#g==1 and g[1].id==id and g[1].kind=="raid" and r.row(G3)~=nil,"the saved raid stays a raid after a reload")
 end
@@ -70,7 +71,7 @@ for _,case in ipairs({{"pvp","battleground","Warsong Gulch",489,true},{"arena","
     r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=false,true,case[1],case[3],case[4]
     local list={R.member(1),R.member(2),R.member(3)}
     if case[5] then r.raid(list) else r.party(list) end
-    r.fire(); r.run(); r.advance(r.config.time+122); r.fire(); r.run(); wait(r,300)
+    r.fire(); r.run(); r.advance(r.config.time+STAY+2); r.fire(); r.run(); wait(r,300)
     local g=r.pvp()
     check(#g==1 and g[1].kind==case[2] and #r.groups()==0,case[2].." keeps its match kind")
 end
@@ -78,7 +79,7 @@ end
 -- A new group whose stay completes during a 15 s raid blip is a party, and stays one after the blip.
 local function blip(r)
     r.party({R.member(1),R.member(2)}); r.fire(); r.run()
-    wait(r,105)
+    wait(r,STAY-15)
     r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
     wait(r,13)
 end
@@ -107,11 +108,11 @@ end
 -- A raid of strangers that shrinks to a party and then swaps keeps its raid group: it began as a raid.
 do
     local r=R.boot()
-    r.raid({R.member(1),R.member(2)}); r.fire(); r.run(); wait(r,125)
+    r.raid({R.member(1),R.member(2)}); r.fire(); r.run(); wait(r,STAY+5)
     local id=r.groups()[1].id
     check(r.groups()[1].kind=="raid","fixture: the group began as a raid")
     r.party({R.member(1)}); r.fire(); wait(r,2); wait(r,60)
-    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,122)
+    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,STAY+2)
     local g=r.groups()
     check(#g==1 and g[1].id==id and g[1].kind=="raid" and r.row(G3)~=nil,"the swap after the shrink joins the raid group")
 end
@@ -119,10 +120,10 @@ end
 -- A raid read under 120 s is no raid: a recorded member gone and a newcomer who completes the stay make a new lineup.
 do
     local r=R.boot()
-    r.party({R.member(1),R.member(2)}); r.fire(); r.run(); wait(r,125)
+    r.party({R.member(1),R.member(2)}); r.fire(); r.run(); wait(r,STAY+5)
     local id=r.groups()[1].id
     r.party({R.member(1),R.member(3)}); r.fire(); r.run()
-    wait(r,105)
+    wait(r,STAY-15)
     r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,15)
     local g=r.groups()
     check(#g==2 and g[1].id~=id and g[1].kind=="party" and g[2].id==id and g[2].open==nil,"a 17 s raid still swaps: the old group ends, a new party starts")
@@ -142,7 +143,7 @@ end
 do
     local r=formed()
     r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=false,true,"pvp","Warsong Gulch",489
-    r.raid({R.member(3),R.member(4),R.member(5),R.member(6)}); r.fire(); r.run(); wait(r,125); r.fire(); r.run(); wait(r,5)
+    r.raid({R.member(3),R.member(4),R.member(5),R.member(6)}); r.fire(); r.run(); wait(r,STAY+5); r.fire(); r.run(); wait(r,5)
     r.w.home,r.w.instGroup,r.w.itype,r.w.iname,r.w.iid=true,false,"none","Eastern Kingdoms",0
     r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
     check(#r.pvp()==1 and r.groups()[1].kind=="party","the match's raid reads do not turn the home party into a raid")
@@ -185,9 +186,9 @@ do
     r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2)
     local arrived=r.config.time
     local id=r.groups()[1].id
-    wait(r,98)
+    wait(r,STAY-22)
     r.raid({R.member(1),R.member(3),R.member(4,{name="Unknown"})}); r.fire()
-    r.advance(arrived+121)
+    r.advance(arrived+STAY+1)
     local g=r.groups()
     check(#g==1 and g[1].id==id and #g[1].members==2 and r.row(G3)==nil,"the newcomer is held while the raid read is under 120 s")
 end
@@ -197,7 +198,7 @@ do
     local r=formed()
     local id=r.groups()[1].id
     r.party({R.member(1),R.member(3)}); r.fire(); r.run()
-    wait(r,60)
+    wait(r,STAY-60)
     r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,2)
     wait(r,60)
     local g=r.groups()

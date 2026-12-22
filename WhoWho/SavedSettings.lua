@@ -9,8 +9,8 @@ end
 local points={CENTER=true,TOP=true,BOTTOM=true,LEFT=true,RIGHT=true,TOPLEFT=true,TOPRIGHT=true,BOTTOMLEFT=true,BOTTOMRIGHT=true}
 
 -- Seconds a player must stay in a group before the recorder writes them; any other saved value is the default.
-SavedSettings.dwellChoices={120,300,600}
-SavedSettings.defaultDwell=300
+SavedSettings.dwellChoices={300,600,900}
+SavedSettings.defaultDwell=600
 function SavedSettings.groupDwell(value)
     for _,choice in ipairs(SavedSettings.dwellChoices) do
         if value==choice then return value end

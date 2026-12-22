@@ -106,9 +106,9 @@ do
     check(p.db.mailFriendSuggestions==false,"the mail toggle saves from General")
     S.settingsTabs.encounters:Click()
     for _,child in ipairs(S.groupDwell.children) do
-        if child.label and child.label:GetText()=="10 min" then child:Click() end
+        if child.label and child.label:GetText()=="15 min" then child:Click() end
     end
-    check(p.db.groupDwell==600,"the stay choice saves from Encounters")
+    check(p.db.groupDwell==900,"the stay choice saves from Encounters")
 end
 
 -- SelectTab by key still reaches the change log and ignores a key that is not a tab.

@@ -1,7 +1,7 @@
 -- Group recorder: writes who the player groups with, and where, into GroupStore.
 -- Two lanes: the home group (PvE list), and the player's own team in a battleground or arena (PvP list, one group per match).
 -- The home lane reads nothing for groups the instance queue assembled; the match lane never writes player rows or instances.
--- A player is written only after the Groups setting's stay (2, 5 or 10 min) in the home party, so short swap parties and passers-by leave no trace.
+-- A player is written only after the Groups setting's stay (5, 10 or 15 min) in the home party, so short swap parties and passers-by leave no trace.
 -- One group is one lineup: a newcomer joins the open group, unless a member recorded in it has left; then a new group starts.
 -- A raid is one group per raid: its roster moves all night, so the swap rule applies to parties only.
 -- A home group is a raid only after 120 s of raid reads, for a new group and an existing one alike: the kind is saved, so a /reload keeps it.

@@ -368,7 +368,7 @@ function P.CreateSettings(window,S)
         end,true)
         S.lfgHighlight=ui.lfgRow.control
         ui.groupsTitle=band("Groups",page)
-        local choices={{120,"2 min"},{300,"5 min"},{600,"10 min"}}
+        local choices={{300,"5 min"},{600,"10 min"},{900,"15 min"}}
         ui.dwellRow=K.choiceRow(page,"Record a player after",
             "They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster. The same stay applies to your team in battlegrounds and arenas.",
             -- A recorder that failed to load must not stop the window: the click then saves nothing.

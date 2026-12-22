@@ -2,6 +2,7 @@
 -- Timed runs (r.advance). Simulated; no client proof.
 local root=arg[1] or "."
 local R=dofile(root.."/tests/addon/group_recorder_support.lua")(root)
+local STAY=R.STAY
 local count=0
 local function check(cond,msg)
     count=count+1
@@ -20,7 +21,7 @@ end
 local function formed(opts)
     local r=R.boot(opts)
     roster(r,{R.member(1),R.member(2)})
-    wait(r,120)
+    wait(r,STAY)
     return r
 end
 
@@ -29,7 +30,7 @@ do
     local r=formed()
     local id=r.groups()[1].id
     roster(r,{R.member(1),R.member(2),R.member(3)})
-    wait(r,120)
+    wait(r,STAY)
     local g=r.groups()
     check(#g==1 and g[1].id==id and #g[1].members==3 and g[1].open==true,"a newcomer with nobody gone joins the open group")
 end
@@ -49,7 +50,7 @@ do
     check(g[1].endAt==r.config.time and g[1].endAt>old.endAt,"the player still there moves its end time on")
 end
 
--- A leave, then a newcomer who stays 120 s: a new group with who stayed and the newcomer; the old one ends.
+-- A leave, then a newcomer who stays the set time: a new group with who stayed and the newcomer; the old one ends.
 do
     local r=formed()
     local old=R.copy(r.groups()[1])
@@ -58,8 +59,8 @@ do
     wait(r,600)
     roster(r,{R.member(1),R.member(3)})
     local arrived=r.config.time
-    wait(r,119)
-    check(#r.groups()==1 and r.row(G3)==nil and sig.emits==0,"fixture: nothing changes before the newcomer's 120 s")
+    wait(r,STAY-1)
+    check(#r.groups()==1 and r.row(G3)==nil and sig.emits==0,"fixture: nothing changes before the newcomer's stay")
     wait(r,1)
     local g=r.groups()
     check(#g==2 and g[1].open==true and g[2].id==old.id and g[2].open==nil,"a new group starts and the old one ends")
@@ -79,7 +80,7 @@ do
     wait(r,30)
     roster(r,{R.member(1),R.member(3)})
     local seenLeft=r.config.time
-    r.advance(arrived+120)
+    r.advance(arrived+STAY)
     local g=r.groups()
     local set,n=lineup(g[1])
     check(#g==2 and n==2 and set[G1] and set[G3] and g[1].startAt==arrived and g[2].endAt==seenLeft,"a leave during the wait: a new group from the newcomer's arrival")
@@ -97,9 +98,9 @@ do
     roster(r,{R.member(1),R.member(3)})
     wait(r,60)
     roster(r,{R.member(1),R.member(3),R.member(2)})
-    wait(r,60)
+    wait(r,STAY-60)
     local g=r.groups()
-    check(#g==1 and g[1].id==id and #g[1].members==3,"back before the newcomer's 120 s: nobody is gone, so the newcomer joins")
+    check(#g==1 and g[1].id==id and #g[1].members==3,"back before the newcomer's stay: nobody is gone, so the newcomer joins")
     check(r.row(G2).days==1,"no second day point")
 end
 
@@ -109,22 +110,22 @@ do
     local id=r.groups()[1].id
     wait(r,7200)
     roster(r,{R.member(3),R.member(4)})
-    wait(r,120)
+    wait(r,STAY)
     local g=r.groups()
     local set,n=lineup(g[1])
     check(#g==2 and g[2].id==id and g[2].open==nil and n==2 and set[G3] and set[G4],"a new group, the old one ended")
 end
 
--- Newcomers who stay under 120 s after a leave start no group.
+-- Newcomers who stay under the set time after a leave start no group.
 do
     local r=formed()
     local id=r.groups()[1].id
     roster(r,{R.member(1)})
     roster(r,{R.member(1),R.member(3)})
-    wait(r,60)
+    wait(r,STAY-60)
     roster(r,{R.member(1)})
     roster(r,{R.member(1),R.member(4)})
-    wait(r,100)
+    wait(r,STAY-20)
     roster(r,{R.member(1)})
     wait(r,600)
     local g=r.groups()
@@ -137,7 +138,7 @@ do
     local r=formed()
     roster(r,{R.member(1)})
     roster(r,{R.member(1),R.member(3),R.member(4)})
-    wait(r,120)
+    wait(r,STAY)
     local g=r.groups()
     local set,n=lineup(g[1])
     check(#g==2 and n==3 and set[G1] and set[G3] and set[G4],"two newcomers together: one new group with both")
@@ -146,7 +147,7 @@ do
     roster(q,{R.member(1),R.member(3)})
     wait(q,30)
     roster(q,{R.member(1),R.member(3),R.member(4)})
-    wait(q,90)
+    wait(q,STAY-30)
     check(#q.groups()==2 and #q.groups()[1].members==2,"fixture: the first newcomer starts the new group")
     wait(q,32)
     g=q.groups()
@@ -160,7 +161,7 @@ do
     wait(c,30)
     roster(c,{R.member(1),R.member(3),R.member(4)})
     c.w.combat=true
-    wait(c,200)
+    wait(c,STAY+80)
     c.w.combat=false
     c.s:event("PLAYER_REGEN_ENABLED")
     g=c.groups()
@@ -175,7 +176,7 @@ do
     check(#r.groups()[1].played==1 and r.row(G1).runs==1,"fixture: the old group played the dungeon")
     roster(r,{R.member(1)})
     roster(r,{R.member(1),R.member(3)})
-    wait(r,120)
+    wait(r,STAY)
     local g=r.groups()
     check(#g==2 and g[1].place=="Deadmines" and #g[1].played==1 and g[1].played[1].id==36,"the new group played the dungeon too")
     check(r.row(G3).runs==1 and r.row(G3).playedIn[1].id==36,"the newcomer gets the run credit")
@@ -195,18 +196,18 @@ for _,how in ipairs({"unreadable","absent","non-player"}) do
         r.e.UnitIsPlayer=function(unit) return unit~="party3" end
     end
     -- An unreadable slot holds the newcomer back until the wait ends (a few seconds); the others are never retried.
-    r.fire(); wait(r,122)
+    r.fire(); wait(r,STAY+2)
     check((#r.groups()[1].members==3)==(how~="unreadable"),"an "..how.." slot "..(how=="unreadable" and "holds the newcomer back" or "does not hold the newcomer back"))
     wait(r,8)
     check(#r.groups()==1 and r.groups()[1].id==id and #r.groups()[1].members==3,"an "..how.." slot may hold the member: the newcomer joins")
     r.e.UnitIsPlayer=function() return true end
     roster(r,{R.member(1),R.member(3)})
     roster(r,{R.member(1),R.member(3),R.member(4)})
-    wait(r,120)
+    wait(r,STAY)
     check(#r.groups()==2 and #r.groups()[1].members==3,"every slot readable ("..how.."): the newcomer makes the swap")
 end
 
--- A newcomer reaches 120 s while another newcomer's name is still loading: the newcomer waits for the name.
+-- A newcomer reaches the stay while another newcomer's name is still loading: the newcomer waits for the name.
 -- Bea left; the loading slot may be the replacement, so Cia must not join the old group and then sit in two lineups.
 local function ready(name)
     local r=formed()
@@ -214,24 +215,24 @@ local function ready(name)
     wait(r,60)
     roster(r,{R.member(1),R.member(3)})
     local arrived=r.config.time
-    wait(r,114)
+    wait(r,STAY-6)
     r.party({R.member(1),R.member(3),R.member(4,{name=name or "Unknown"})}); r.fire()
     return r,arrived
 end
 do
     local r,arrived=ready()
     local id=r.groups()[1].id
-    r.advance(arrived+121)
+    r.advance(arrived+STAY+1)
     local g=r.groups()
     local set,n=lineup(g[1])
-    check(#g==1 and g[1].id==id and n==2 and set[G1] and set[G2] and r.row(G3)==nil,"120 s with a name loading: the newcomer is held back, the old lineup stays")
-    check(g[1].endAt==arrived+120 and r.row(G1).lastAt==arrived+120,"a recorded member is still written meanwhile")
+    check(#g==1 and g[1].id==id and n==2 and set[G1] and set[G2] and r.row(G3)==nil,"the stay is up with a name loading: the newcomer is held back, the old lineup stays")
+    check(g[1].endAt==arrived+STAY and r.row(G1).lastAt==arrived+STAY,"a recorded member is still written meanwhile")
     r.w.units.party3.name="Dax North"
     r.s:event("UNIT_NAME_UPDATE","party3")
     g=r.groups()
     set,n=lineup(g[1])
     check(#g==2 and n==2 and set[G1] and set[G3] and g[2].id==id and g[2].open==nil,"the name loads: a new group starts with the newcomer")
-    wait(r,125)
+    wait(r,STAY+5)
     g=r.groups()
     set,n=lineup(g[1])
     check(#g==2 and n==3 and set[G1] and set[G3] and set[G4],"the second newcomer joins the new group")
@@ -242,9 +243,9 @@ end
 -- The name never loads: the held read is retried a few times only, then the newcomer joins the old group.
 do
     local r,arrived=ready()
-    r.advance(arrived+121)
+    r.advance(arrived+STAY+1)
     local timers=#r.timers
-    check(#r.groups()[1].members==2,"fixture: held at 120 s")
+    check(#r.groups()[1].members==2,"fixture: held once the stay is up")
     wait(r,3)
     check(#r.groups()[1].members==2,"still held on the first retry")
     wait(r,10)
@@ -258,7 +259,7 @@ end
 -- Name events during the wait (other units loading) read again but arm no further timers.
 do
     local r,arrived=ready()
-    r.advance(arrived+121)
+    r.advance(arrived+STAY+1)
     local timers=#r.timers
     for _=1,5 do r.s:event("UNIT_NAME_UPDATE","party3") end
     check(#r.groups()[1].members==2 and #r.timers==timers,"name events during the wait arm no timer pile")
@@ -270,7 +271,7 @@ do
     roster(r,{R.member(1)})
     wait(r,60)
     roster(r,{R.member(1),R.member(3)})
-    wait(r,117)
+    wait(r,STAY-3)
     r.party({R.member(1),R.member(3),R.member(4,{name="Unknown"})}); r.fire(); wait(r,2)
     check(#r.groups()[1].members==2,"fixture: held on the first read")
     wait(r,4)
@@ -282,7 +283,7 @@ end
 -- The recorded member is back before the wait ends: nobody is gone, so the newcomer joins.
 do
     local r,arrived=ready()
-    r.advance(arrived+121)
+    r.advance(arrived+STAY+1)
     r.party({R.member(1),R.member(2),R.member(3)}); r.fire(); wait(r,2)
     local g=r.groups()
     check(#g==1 and #g[1].members==3 and r.row(G3)~=nil,"the member is back: nobody is gone, the newcomer joins")
@@ -295,9 +296,9 @@ do
     wait(r,60)
     roster(r,{R.member(1),R.member(3)})
     local arrived=r.config.time
-    wait(r,114)
+    wait(r,STAY-6)
     r.party({R.member(1),R.member(3),R.member(4,{name="Unknown"})}); r.w.members=4; r.fire()
-    r.advance(arrived+121)
+    r.advance(arrived+STAY+1)
     local g=r.groups()
     check(#g==1 and #g[1].members==3 and r.row(G3)~=nil,"an absent slot may hold the member: the newcomer joins at once")
 end
@@ -310,7 +311,7 @@ do
     r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2)
     check(#r.groups()==1 and r.groups()[1].id==id and r.groups()[1].kind=="party","turning the party into a raid keeps the group, still a party")
     r.raid({R.member(1)}); r.fire(); wait(r,2)
-    r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,122)
+    r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,STAY+2)
     local g=r.groups()
     check(#g==1 and g[1].id==id and g[1].kind=="raid" and g[1].open==true and #g[1].members==3 and r.row(G3)~=nil,"a swap in the converted raid joins the same group, now a raid")
 end
@@ -323,7 +324,7 @@ do
     roster(r,{R.member(1)})
     wait(r,60)
     roster(r,{R.member(1),R.member(3)})
-    wait(r,122)
+    wait(r,STAY+2)
     local g=r.groups()
     check(#g==1 and g[1].id==id and g[1].kind=="raid" and #g[1].members==3 and r.row(G3)~=nil,"a swap after the converted raid shrank to a party joins the group")
 end
@@ -339,7 +340,7 @@ do
     roster(r,{R.member(1)})
     wait(r,60)
     roster(r,{R.member(1),R.member(3)})
-    wait(r,122)
+    wait(r,STAY+2)
     local g=r.groups()
     check(#g==2 and g[1].id~=id and g[1].open==true and g[1].kind=="party" and r.row(G3)~=nil,"a swap then starts a new group")
     check(g[2].id==id and g[2].open==nil and g[2].kind=="party","the old group ended as a party")
@@ -389,10 +390,10 @@ do
     local r=formed()
     roster(r,{R.member(1),R.member(2),R.member(3)})
     local arrived=r.config.time
-    wait(r,50)
+    wait(r,STAY-70)
     r.raid({R.member(1),R.member(2),R.member(3)}); r.fire(); wait(r,2)
-    r.advance(arrived+125)
-    check(r.groups()[1].kind=="party" and r.row(G3)~=nil,"the newcomer is written at 120 s, before the raid is marked")
+    r.advance(arrived+STAY+5)
+    check(r.groups()[1].kind=="party" and r.row(G3)~=nil,"the newcomer is written after its stay, before the raid is marked")
 end
 
 -- A clock set back while raid restarts the count instead of marking early.
@@ -412,7 +413,7 @@ do
     local store,calls=r.store(),0
     local mark=store.markRaid
     store.markRaid=function(...) calls=calls+1; return mark(...) end
-    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,300)
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,STAY)
     check(#r.groups()==1 and r.groups()[1].kind=="raid" and calls==0,"a raid from the start is not marked")
 end
 
@@ -427,7 +428,7 @@ do
     r.config.time=first.config.time+20
     r.party({R.member(1)})
     r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
-    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,120)
+    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,STAY)
     local g=r.groups()
     check(#g==1 and g[1].id==id and g[1].kind=="raid" and r.row(G3)~=nil,"a converted raid keeps its group after a reload")
 end
@@ -442,7 +443,7 @@ do
     r.config.time=first.config.time+20
     r.party({R.member(1)})
     r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
-    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,120)
+    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,STAY)
     local g=r.groups()
     check(#g==2 and g[1].id~=id and g[2].kind=="party","an unmarked party swaps after the reload")
 end
@@ -455,10 +456,10 @@ local function raiders(from,to)
     return list
 end
 
--- A 20-player raid over an evening, twelve swaps: one group holding everybody who stayed 120 s.
+-- A 20-player raid over an evening, twelve swaps: one group holding everybody who stayed the set time.
 do
     local r=R.boot()
-    r.raid(raiders(1,19)); r.fire(); wait(r,2); wait(r,120)
+    r.raid(raiders(1,19)); r.fire(); wait(r,2); wait(r,STAY)
     local id=r.groups()[1].id
     check(#r.groups()==1 and #r.groups()[1].members==19 and r.groups()[1].kind=="raid","fixture: the raid is one group of 19")
     for i=1,12 do
@@ -475,12 +476,12 @@ end
 -- A raid shrunk to a party keeps its group: it began as a raid.
 do
     local r=R.boot()
-    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,120)
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,STAY)
     local id=r.groups()[1].id
     roster(r,{R.member(1)})
     wait(r,60)
     roster(r,{R.member(1),R.member(3)})
-    wait(r,122)
+    wait(r,STAY+2)
     local g=r.groups()
     check(#g==1 and g[1].id==id and g[1].kind=="raid" and #g[1].members==3 and r.row(G3)~=nil,"a swap after the raid shrank to a party joins the raid's group")
 end
@@ -488,20 +489,20 @@ end
 -- A raid never holds a newcomer for a name still loading: no swap can follow, so the wait would only delay the record.
 do
     local r=R.boot()
-    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,120)
+    r.raid({R.member(1),R.member(2)}); r.fire(); wait(r,2); wait(r,STAY)
     r.raid({R.member(1)}); r.fire(); wait(r,60)
     r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,2)
     local arrived=r.config.time
-    wait(r,114)
+    wait(r,STAY-6)
     r.raid({R.member(1),R.member(3),R.member(4,{name="Unknown"})}); r.fire()
-    r.advance(arrived+121)
+    r.advance(arrived+STAY+1)
     check(#r.groups()==1 and #r.groups()[1].members==3 and r.row(G3)~=nil,"a loading name does not hold a raid newcomer back")
 end
 
 -- /reload in a raid: the saved raid group resumes and a swap after it joins it.
 do
     local first=R.boot()
-    first.raid({R.member(1),R.member(2)}); first.fire(); wait(first,2); wait(first,120)
+    first.raid({R.member(1),R.member(2)}); first.fire(); wait(first,2); wait(first,STAY)
     local id=first.groups()[1].id
     first.raid({R.member(1)}); first.fire(); wait(first,2)
     first.s:event("PLAYER_LEAVING_WORLD")
@@ -510,7 +511,7 @@ do
     r.raid({R.member(1)})
     r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
     check(#r.groups()==1 and r.groups()[1].id==id and r.groups()[1].open==true,"fixture: the raid group resumes")
-    r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,120)
+    r.raid({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,STAY)
     local g=r.groups()
     check(#g==1 and g[1].id==id and #g[1].members==3 and r.row(G3)~=nil,"a swap after the reload joins the resumed raid group")
 end
@@ -518,14 +519,14 @@ end
 -- /reload of a raid group, back as a party: the saved kind still keeps the group.
 do
     local first=R.boot()
-    first.raid({R.member(1),R.member(2)}); first.fire(); wait(first,2); wait(first,120)
+    first.raid({R.member(1),R.member(2)}); first.fire(); wait(first,2); wait(first,STAY)
     local id=first.groups()[1].id
     first.s:event("PLAYER_LEAVING_WORLD")
     local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
     r.config.time=first.config.time+20
     r.party({R.member(1)})
     r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
-    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,120)
+    r.party({R.member(1),R.member(3)}); r.fire(); wait(r,2); wait(r,STAY)
     local g=r.groups()
     check(#g==1 and g[1].id==id and g[1].kind=="raid" and r.row(G3)~=nil,"a swap in a party after the reload joins the saved raid group")
 end
@@ -539,7 +540,7 @@ do
     r.party({}); r.s:event("GROUP_LEFT",1)
     local g=r.groups()
     check(#g==1 and g[1].open==nil and g[1].endAt==r.config.time and r.row(G3)==nil,"the old group ends now; the newcomer is not written")
-    wait(r,200)
+    wait(r,STAY+80)
     check(#r.groups()==1,"no group starts later")
 end
 
@@ -550,7 +551,7 @@ do
     roster(r,{R.member(1),R.member(3)})
     local arrived=r.config.time
     r.w.combat=true
-    wait(r,150)
+    wait(r,STAY+30)
     check(#r.groups()==1,"in combat nothing is written")
     r.w.combat=false
     r.s:event("PLAYER_REGEN_ENABLED")
@@ -571,7 +572,7 @@ do
     check(#g==1 and g[1].id==id and g[1].open==true and g[1].endAt==r.config.time and #g[1].members==2,"the group resumes, the leaver still listed")
     roster(r,{R.member(1),R.member(3)})
     local arrived=r.config.time
-    wait(r,120)
+    wait(r,STAY)
     g=r.groups()
     check(#g==2 and g[1].startAt==arrived and g[2].id==id and g[2].open==nil,"a newcomer after the reload makes the swap")
 end
@@ -589,11 +590,11 @@ do
     r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,2)
     local back=r.config.time
     check(#r.groups()==1 and r.groups()[1].id==id and r.row(G3)==nil,"the old group resumes; the newcomer is not written")
-    r.advance(back+119)
+    r.advance(back+STAY-1)
     check(#r.groups()==1,"the newcomer's count started over")
-    r.advance(back+120)
+    r.advance(back+STAY)
     local g=r.groups()
-    check(#g==2 and g[1].startAt==back and g[2].id==id and g[2].open==nil and r.row(G1).days==1,"120 s later the swap is made, no second day point")
+    check(#g==2 and g[1].startAt==back and g[2].id==id and g[2].open==nil and r.row(G1).days==1,"one stay later the swap is made, no second day point")
 end
 -- Roster events every 4 s with a slot that never reads: the newcomer still joins a few seconds after the wait began.
 do
@@ -603,7 +604,7 @@ do
         wait(r,4); r.fire()
         if not joined and #r.groups()[1].members==3 then joined=r.config.time end
     end
-    check(joined and joined<=arrived+120+8,"roster events do not restart the wait for a slot that never reads")
+    check(joined and joined<=arrived+STAY+8,"roster events do not restart the wait for a slot that never reads")
 end
 do
     local r,arrived=ready()
@@ -612,27 +613,27 @@ do
         wait(r,4); r.s:event("PLAYER_REGEN_ENABLED")
         if not joined and #r.groups()[1].members==3 then joined=r.config.time end
     end
-    check(joined and joined<=arrived+120+8,"combat-end reads do not restart the wait either")
+    check(joined and joined<=arrived+STAY+8,"combat-end reads do not restart the wait either")
 end
 
 -- After a wait ends, a later newcomer with the slot still unread is held back again.
 do
     local r,arrived=ready()
-    r.advance(arrived+135)
+    r.advance(arrived+STAY+15)
     check(#r.groups()[1].members==3,"the first newcomer joined once the wait ended")
-    r.advance(arrived+200)
+    r.advance(arrived+STAY+80)
     roster(r,{R.member(1),R.member(3),R.member(4,{name="Unknown"}),R.member(5)})
     local later=r.config.time
-    r.advance(later+121)
+    r.advance(later+STAY+1)
     check(#r.groups()[1].members==3,"a later newcomer is held back, the old wait does not count")
-    r.advance(later+135)
+    r.advance(later+STAY+15)
     check(#r.groups()[1].members==4,"the later newcomer joins when its own wait ends")
 end
 
 -- A clock set back during the wait does not make it longer.
 do
     local r,arrived=ready()
-    r.advance(arrived+121)
+    r.advance(arrived+STAY+1)
     check(#r.groups()[1].members==2,"the newcomer is held back")
     r.config.time=r.config.time-100
     r.fire()
@@ -644,7 +645,7 @@ do
     local r=formed()
     roster(r,{R.member(1)}); wait(r,60)
     roster(r,{R.member(1),R.member(3),R.member(4,{name="Unknown"})}); wait(r,60)
-    r.w.combat=true; wait(r,240); r.w.combat=false
+    r.w.combat=true; wait(r,STAY+120); r.w.combat=false
     r.s:event("PLAYER_REGEN_ENABLED"); wait(r,1)
     check(#r.groups()[1].members==2,"the long-staying newcomer is held back at combat end")
     r.config.time=r.config.time-100
@@ -655,23 +656,23 @@ end
 do
     local r=formed()
     roster(r,{R.member(1)}); wait(r,60)
-    roster(r,{R.member(1),R.member(3),R.member(4,{name="Unknown"})}); wait(r,125)
+    roster(r,{R.member(1),R.member(3),R.member(4,{name="Unknown"})}); wait(r,STAY+5)
     check(#r.groups()[1].members==2,"newcomer 3 is held back")
     r.party({R.member(5),R.member(4,{name="Unknown"}),R.member(6,{name="Unknown"})}); r.fire()
     local at=r.config.time
-    r.advance(at+123)
-    check(#r.groups()==1 and r.row(R.guid(5))==nil,"a later newcomer is not written at 120 s")
-    r.advance(at+140)
+    r.advance(at+STAY+3)
+    check(#r.groups()==1 and r.row(R.guid(5))==nil,"a later newcomer is not written when its stay is up")
+    r.advance(at+STAY+20)
     check(r.row(R.guid(5))~=nil,"the later newcomer is written once its own wait ends")
 end
--- /reload with names not loaded: the newcomer who stays 120 s joins the saved group once the wait for the names ends.
+-- /reload with names not loaded: the newcomer who stays the set time joins the saved group once the wait for the names ends.
 do
     local first=formed()
     local id=first.groups()[1].id
     local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
     r.config.time=first.config.time+20
     r.party({R.member(1,{name="Unknown"}),R.member(2,{name="Unknown"}),R.member(3)})
-    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,122)
+    r.s:event("PLAYER_ENTERING_WORLD",false,true); wait(r,STAY+2)
     check(#r.groups()[1].members==2,"the newcomer is held back while the names load")
     wait(r,8)
     local g=r.groups()
@@ -682,7 +683,7 @@ do
     local first=formed()
     roster(first,{R.member(1)})
     roster(first,{R.member(1),R.member(3)})
-    wait(first,120)
+    wait(first,STAY)
     local id=first.groups()[1].id
     local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
     r.config.time=first.config.time+20

@@ -1,4 +1,4 @@
--- Group recorder stay setting (groupDwell: 120, 300 or 600 s, default 300): when members are recorded, live changes, the swap rule and the raid switch.
+-- Group recorder stay setting (groupDwell: 300, 600 or 900 s, default 600): when members are recorded, live changes, the swap rule and the raid switch.
 -- Simulated; no client proof.
 local root=arg[1] or "."
 local R=dofile(root.."/tests/addon/group_recorder_support.lua")(root)
@@ -18,20 +18,20 @@ local function joined(r)
 end
 local function setDwell(r,value) return r.p.manual.groupRecorder.setDwell(value) end
 
--- A fresh boot records after 300 s: 299 s is not enough.
+-- A fresh boot records after 600 s: 599 s is not enough.
 do
     local r=R.boot({dwell=false})
-    check(r.p.db.groupDwell==300,"fixture: a fresh save holds the default stay of 300")
+    check(r.p.db.groupDwell==600,"fixture: a fresh save holds the default stay of 600")
     local t0=joined(r)
-    r.advance(t0+299)
-    check(r.row(G1)==nil and #r.groups()==0,"299 s is not enough by default")
-    r.advance(t0+300)
-    check(r.row(G1)~=nil and r.row(G2)~=nil and #r.groups()==1,"300 s records by default")
+    r.advance(t0+599)
+    check(r.row(G1)==nil and #r.groups()==0,"599 s is not enough by default")
+    r.advance(t0+600)
+    check(r.row(G1)~=nil and r.row(G2)~=nil and #r.groups()==1,"600 s records by default")
     check(r.groups()[1].startAt==t0,"the group starts when the party formed")
 end
 
 -- Each choice sets when members are recorded.
-for _,seconds in ipairs({120,300,600}) do
+for _,seconds in ipairs({300,600,900}) do
     local r=R.boot({dwell=seconds})
     local t0=joined(r)
     check(r.timers[#r.timers].delay==seconds,seconds.." s: the dwell timer waits the chosen time")
@@ -42,7 +42,7 @@ for _,seconds in ipairs({120,300,600}) do
 end
 
 -- Roster reads before the stay is up record nobody (a read is not only the due timer).
-for _,case in ipairs({{300,{150,299}},{600,{150,299,599}}}) do
+for _,case in ipairs({{300,{150,299}},{600,{150,299,599}},{900,{150,599,899}}}) do
     local seconds,reads=case[1],case[2]
     local r=R.boot({dwell=seconds})
     local t0=joined(r)
@@ -55,33 +55,33 @@ for _,case in ipairs({{300,{150,299}},{600,{150,299,599}}}) do
     check(r.row(G1)~=nil and #r.groups()==1,seconds.." s: recorded at the set time")
 end
 
--- A value that is not a choice reads as 300, whatever is in memory.
-for _,bad in ipairs({0,60,121,301,1200,-120,"120",true,false,{}}) do
+-- A value that is not a choice reads as 600, whatever is in memory.
+for _,bad in ipairs({0,60,120,299,601,901,1200,-300,"300",true,false,{}}) do
     local r=R.boot({dwell=bad})
     local t0=joined(r)
-    r.advance(t0+299)
-    check(r.row(G1)==nil,"a stay of "..tostring(bad)..": 299 s records nobody")
-    r.advance(t0+300)
-    check(r.row(G1)~=nil,"a stay of "..tostring(bad)..": reads as 300 s")
+    r.advance(t0+599)
+    check(r.row(G1)==nil,"a stay of "..tostring(bad)..": 599 s records nobody")
+    r.advance(t0+600)
+    check(r.row(G1)~=nil,"a stay of "..tostring(bad)..": reads as 600 s")
 end
 do
     local r=R.boot({dwell=false})
     r.p.db.groupDwell=nil
     local t0=joined(r)
-    r.advance(t0+299)
-    check(r.row(G1)==nil,"no stay set: 299 s records nobody")
-    r.advance(t0+300)
-    check(r.row(G1)~=nil,"no stay set: reads as 300 s")
+    r.advance(t0+599)
+    check(r.row(G1)==nil,"no stay set: 599 s records nobody")
+    r.advance(t0+600)
+    check(r.row(G1)~=nil,"no stay set: reads as 600 s")
 end
 
 -- setDwell saves a choice and refuses anything else.
 do
     local r=R.boot({dwell=false})
-    check(setDwell(r,600)==true and r.p.db.groupDwell==600,"setDwell saves a choice")
-    for _,bad in ipairs({0,299,"300",true,{}}) do
-        check(setDwell(r,bad)==false and r.p.db.groupDwell==600,"setDwell refuses "..tostring(bad).." and keeps the saved value")
+    check(setDwell(r,900)==true and r.p.db.groupDwell==900,"setDwell saves a choice")
+    for _,bad in ipairs({0,120,299,601,901,"300",true,{}}) do
+        check(setDwell(r,bad)==false and r.p.db.groupDwell==900,"setDwell refuses "..tostring(bad).." and keeps the saved value")
     end
-    check(setDwell(r,120)==true and r.p.db.groupDwell==120,"setDwell saves 120")
+    check(setDwell(r,300)==true and r.p.db.groupDwell==300,"setDwell saves 300")
 end
 
 -- Lowering mid-stay records the player who already stayed that long, at the next read (a plain roster event is enough).
@@ -117,11 +117,11 @@ end
 
 -- Raising never removes anyone already recorded, and a pending player waits the new time.
 do
-    local r=R.boot({dwell=120})
+    local r=R.boot({dwell=300})
     local t0=joined(r)
-    r.advance(t0+120)
+    r.advance(t0+300)
     local id=r.groups()[1].id
-    check(r.row(G1)~=nil and r.row(G2)~=nil,"fixture: recorded under 120 s")
+    check(r.row(G1)~=nil and r.row(G2)~=nil,"fixture: recorded under 300 s")
     check(setDwell(r,600),"fixture: the setting is raised")
     r.advance(t0+1000)
     local g=r.groups()
@@ -134,18 +134,18 @@ do
     check(r.row(G3)~=nil and #r.groups()==1 and #r.groups()[1].members==3,"it is recorded at 600 s, in the same group")
 end
 do
-    local r=R.boot({dwell=120})
+    local r=R.boot({dwell=300})
     local t0=joined(r)
     r.advance(t0+60)
     setDwell(r,600)
-    r.advance(t0+120)
-    check(r.row(G1)==nil,"raised mid-stay: the old 120 s no longer records a pending player")
+    r.advance(t0+300)
+    check(r.row(G1)==nil,"raised mid-stay: the old 300 s no longer records a pending player")
     r.advance(t0+600)
     check(r.row(G1)~=nil,"raised mid-stay: recorded at the new time")
 end
 
 -- The swap rule follows the setting: a leaver plus a newcomer who stays the set time is a new group.
-for _,seconds in ipairs({120,300,600}) do
+for _,seconds in ipairs({300,600,900}) do
     local r=R.boot({dwell=seconds})
     roster(r,{R.member(1),R.member(2)})
     wait(r,seconds)
@@ -163,7 +163,7 @@ for _,seconds in ipairs({120,300,600}) do
 end
 
 -- The party-to-raid switch keeps its own 120 s whatever the setting.
-for _,seconds in ipairs({120,300,600}) do
+for _,seconds in ipairs({300,600,900}) do
     local r=R.boot({dwell=seconds})
     roster(r,{R.member(1),R.member(2)})
     wait(r,seconds)
