@@ -6,6 +6,8 @@ local I=P.ThemeInternal
 local Skin={}
 P.ForeverSkin=Skin
 local painters={}
+-- Per part, run by P.Dress after that painter raised: gives back the textures it may have hidden.
+local undo={}
 local started
 
 local heading,caption,danger=I.rgb("FFD100"),I.rgb("E8CFA5"),I.rgb("FF6B57")
@@ -97,7 +99,7 @@ function Skin.start()
     D.cellPad=1
     -- Two-line cells: the lines stand centred in the full plate (roster rows 56 high; group rows with a "joined in" line 50).
     D.rowNameTop,D.rowNoteTop,D.joinedNameTop,D.joinedLateTop=8,29,5,27
-    P.skin=painters
+    P.skin,P.skinUndo=painters,undo
     started=true
     return true
 end
@@ -106,6 +108,10 @@ end
 local function hide(texture)
     if not texture then return end
     texture.dressed=true; texture:SetAlpha(0)
+end
+local function show(texture)
+    if not (texture and texture.dressed) then return end
+    texture.dressed=nil; texture:SetAlpha(1)
 end
 local function hideAll(list) for _,texture in ipairs(list or {}) do hide(texture) end end
 local function plain(texture,hex,alpha)
@@ -564,6 +570,20 @@ function painters.button(b)
     ink(b,enabled)
 end
 
+function undo.button(b)
+    hideArt(b)
+    -- A check or radio row: its textures are painters.choice's.
+    if b.skinChoice then return end
+    for _,key in ipairs(originals) do
+        -- A group header row keeps its background out of sight (GroupPane).
+        if not (key=="background" and b.band and b.band:IsShown()) then show(b[key]) end
+    end
+    for _,list in ipairs({b.flatEdge or {},b.edges or {}}) do
+        for _,texture in ipairs(list) do show(texture) end
+    end
+    show(b.underline); show(b.icon)
+end
+
 -- A reason chip: a light edge round a dark beige fill, set off from the detail card; white text.
 function painters.chip(frame,edge,inner)
     plain(edge,"A98C63",1); plain(inner,"4A3826",1)
@@ -620,5 +640,5 @@ function painters.window(w,parts)
 end
 
 -- What ForeverSkinControls and ForeverSkinBanners need from this file.
-Skin.kit={rock=rock,brownStone=brownStone,painters=painters,sizes=sizes,own=own,ownTexture=ownTexture,hide=hide,plain=plain,setAtlas=setAtlas,hideArt=hideArt,
+Skin.kit={rock=rock,brownStone=brownStone,painters=painters,undo=undo,show=show,sizes=sizes,own=own,ownTexture=ownTexture,hide=hide,plain=plain,setAtlas=setAtlas,hideArt=hideArt,
     heading=heading,caption=caption,fontSize=fontSize,rowPlate=rowPlate,rowGlow=rowGlow,rowMargins=rowMargins}

@@ -325,4 +325,179 @@ do
     check(fine,"and a working painter raises nothing")
 end
 
+-- ---- After a failure the textures are given back ----
+local function alpha(t) return t.SetAlphaArgs and t.SetAlphaArgs[1] or 1 end
+local function worn(t,tag) check(t and not t.dressed and alpha(t)==1,tag..": visible") end
+-- Every texture drawn under a frame, with what it shows.
+local function picture(frame)
+    local list={}
+    local function walk(f)
+        if not f:IsShown() then return end
+        if f.kind=="Texture" and alpha(f)>0 and (f.atlas or f.texture or f.color) then list[#list+1]=tostring(f.atlas or f.texture or "colour").." "..alpha(f) end
+        for _,child in ipairs(f.children or {}) do walk(child) end
+    end
+    walk(frame)
+    table.sort(list)
+    return table.concat(list,"\n")
+end
+local function bodyOf(b,tag)
+    for _,key in ipairs({"skin","pressEdge","flatFill","fill","background","underline","icon"}) do if b[key] then worn(b[key],tag.." "..key) end end
+    for _,t in ipairs(b.flatEdge or {}) do worn(t,tag.." flatEdge") end
+    for _,t in ipairs(b.edges or {}) do worn(t,tag.." edges") end
+    for _,t in pairs(b.skinArt or {}) do check(not t:IsShown(),tag..": no theme art left") end
+end
+-- What shows in a check box besides its own fill and edge.
+local function boxMarks(b)
+    local marks=0
+    for _,t in ipairs(b.box.children) do
+        if t~=b.box.fill and t~=b.box.edge and t:IsShown() and alpha(t)>0 and (t.atlas or t.texture) then marks=marks+1 end
+    end
+    return marks
+end
+local kinds={
+    main=function(p,root) local b=p.Button(root,"Save",100,32); p.RoundButton(b,true); return b end,
+    quiet=function(p,root) local b=p.Button(root,"Cancel",100,32); p.RoundButton(b); return b end,
+    icon=function(p,root) local b=p.Button(root,"",24,24,nil,"action"); b.icon=p.Glyph(b,"online",14,p.colors.body); return b end,
+    tab=function(p,root) return p.TextTab(root,"All",28,function() end) end,
+    row=function(p,root) return p.Button(root,"Frab Tester",300,56,nil,"row") end,
+    field=function(p,root) return p.Field(root,200,30) end,
+    multiline=function(p,root) return p.Field(root,200,60,true) end,
+}
+for _,how in ipairs({"boom","late","third"}) do
+    for kind,build in pairs(kinds) do
+        local field=kind=="field" or kind=="multiline"
+        local part=field and "field" or "button"
+        local function verify(b,tag)
+            if field then worn(b.fieldSkin,tag); check(b.fieldSkin.texture,tag..": WhoWho art")
+            else bodyOf(b,tag); check(b.label:IsShown() and b.label:GetText(),tag..": the label") end
+        end
+        -- From the first paint.
+        local w=world()
+        w.stop=field and 3 or 1
+        w.fail(part,how)
+        verify(build(w.p,w.e.CreateFrame("Frame",nil,w.e.UIParent)),kind.." "..how)
+        -- On a repaint after a good one, then a good one again.
+        if how~="third" then
+            local w2=world()
+            local root=w2.e.CreateFrame("Frame",nil,w2.e.UIParent)
+            local b=build(w2.p,root)
+            local function repaint()
+                if field then b.scripts.OnEditFocusGained(b) else b.hovered=true; w2.p.UpdateButton(b) end
+            end
+            repaint()
+            local before,good=picture(root),w2.p.skin[part]
+            w2.fail(part,how); repaint()
+            verify(b,kind.." repaint "..how)
+            if field then
+                for _,t in ipairs(b.skinField.base) do eq(alpha(t),0,kind.." "..how..": the earlier pieces are out of sight") end
+                for _,t in ipairs(b.skinField.light) do check(not t:IsShown(),kind.." "..how..": and the focus light") end
+            end
+            w2.p.skin[part]=good; repaint()
+            eq(picture(root),before,kind.." "..how..": the next good run draws as before")
+        end
+    end
+    for _,kind in ipairs({"check","radio"}) do
+        for _,selected in ipairs({true,false}) do
+            local tag=kind.." "..how..(selected and " selected" or "")
+            local w=world()
+            w.fail("choice",how)
+            local b=w.p.Button(w.e.CreateFrame("Frame",nil,w.e.UIParent),"Spam",200,25,nil,"row")
+            b.selected=selected
+            w.p.Choice(b,kind); w.p.BindChoice(b); w.p.SetChoice(b,selected)
+            worn(b.box.fill,tag.." box"); worn(b.box.edge,tag.." edge")
+            eq(boxMarks(b),selected and 1 or 0,tag..": marks")
+            check(b.label:GetText()=="Spam",tag..": the label")
+        end
+    end
+    -- Setting row, slider, scroll bar: what their painters hide comes back.
+    for part,stop in pairs({settingRow=2,slider=3,scrollBar=3}) do
+        local w=world()
+        w.stop=stop
+        w.fail(part,how)
+        local f=w.e.CreateFrame("Slider",nil,w.e.UIParent)
+        local one,two=f:CreateTexture(),f:CreateTexture()
+        if part=="settingRow" then w.p.Dress(part,f,one,two)
+        elseif part=="slider" then f:SetThumbTexture("x"); f.fill=two; w.p.Dress(part,f,one,true)
+        else f.rail=one; f.thumb=w.e.CreateFrame("Button",nil,f); two=f.thumb:CreateTexture(); f.thumb.fill=two; w.p.Dress(part,f) end
+        worn(one,part.." "..how); worn(two,part.." "..how)
+    end
+    -- The close button: the window painter hid its icon.
+    if how~="third" then
+        local w=world()
+        w.fail("button",how)
+        w.p.Toggle()
+        worn(w.p.Shell.closeButton.icon,"close "..how)
+    end
+end
+-- A box whose paint fails, from the first one or later, or whose drawing stops after the box art is set.
+for _,how in ipairs({"paint","repaint boom","repaint late","art"}) do
+    for _,kind in ipairs({"check","radio"}) do
+        for _,selected in ipairs({true,false}) do
+            local tag=kind.." "..how..(selected and " selected" or "")
+            local w=world()
+            if how=="paint" then w.fail("choicePaint","boom") end
+            if how=="art" then
+                local good,set=w.p.skin.choice,0
+                w.p.skin.choice=function(button,radio)
+                    local make=button.box.CreateTexture
+                    button.box.CreateTexture=function(...)
+                        local texture=make(...)
+                        texture.SetAtlas=function(t,name) set=set+1; if set==2 then error("second atlas",0) end; t.atlas=name end
+                        return texture
+                    end
+                    good(button,radio)
+                end
+            end
+            local b=w.p.Button(w.e.CreateFrame("Frame",nil,w.e.UIParent),"Spam",200,25,nil,"row")
+            b.selected=selected
+            w.p.Choice(b,kind); w.p.BindChoice(b); w.p.SetChoice(b,selected)
+            if how:find("repaint",1,true) then
+                w.fail("choicePaint",how:match("%a+$")); w.p.PaintChoice(b)
+            end
+            check(#w.errors>=1,tag..": the fault fired")
+            worn(b.box.fill,tag.." box"); worn(b.box.edge,tag.." edge")
+            eq(boxMarks(b),selected and 1 or 0,tag..": marks")
+        end
+    end
+end
+-- What another painter keeps out of sight stays so: a group header's background, a check row's mark.
+do
+    local w=world()
+    local root=w.e.CreateFrame("Frame",nil,w.e.UIParent)
+    local header,row=kinds.row(w.p,root),kinds.row(w.p,root)
+    header.band=w.e.CreateFrame("Frame",nil,header)
+    w.p.Choice(row,"check")
+    w.fail("button","late")
+    w.p.UpdateButton(header); w.p.UpdateButton(row)
+    eq(alpha(header.background),0,"a header row's background stays hidden")
+    eq(alpha(row.mark),0,"a check row keeps one mark")
+end
+-- Undo runs only for the part that raised: never for one that declines, never for the painter around a failing one.
+do
+    local function spy(w)
+        local calls={}
+        for part in pairs(w.p.skin) do
+            local good=w.p.skinUndo[part]
+            w.p.skinUndo[part]=function(...) calls[#calls+1]=part; if good then good(...) end end
+        end
+        return calls
+    end
+    local w=world()
+    local calls=spy(w)
+    w.p.Toggle()
+    K.tour(w.p.Shell)
+    eq(#w.errors,0,"a tour without failures reports nothing")
+    eq(#calls,0,"and never undoes")
+    w.fail("button","boom")
+    local choice=w.p.Button(w.e.UIParent,"Tank",100,20,nil,"row")
+    choice.indicator=choice:CreateTexture()
+    calls[1]=nil
+    w.p.Dress("filterChoice",choice)
+    eq(table.concat(calls,","),"button","a nested failure undoes its own part only")
+    w.p.skin.button=function() return false end
+    calls[1]=nil
+    w.p.Dress("button",choice)
+    eq(#calls,0,"a painter that declines is not undone")
+end
+
 print(("RESULT skin faults %d passed"):format(count))

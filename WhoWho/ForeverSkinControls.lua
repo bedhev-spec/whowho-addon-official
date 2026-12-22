@@ -4,6 +4,7 @@ local P=WhowhoPreview
 local C=P.colors
 local K=P.ForeverSkin.kit
 local painters,sizes,ownTexture,hide,plain,setAtlas=K.painters,K.sizes,K.ownTexture,K.hide,K.plain,K.setAtlas
+local undo,show=K.undo,K.show
 
 local fieldArt={"common-search-border-left","common-search-border-middle","common-search-border-right"}
 local grooveArt={"Minimal_SliderBar_Left","_Minimal_SliderBar_Middle","Minimal_SliderBar_Right"}
@@ -77,6 +78,12 @@ function painters.field(box,focused)
         pieces.light[i]:SetShown(enabled and focused==true)
     end
 end
+function undo.field(box)
+    show(box.fieldSkin)
+    -- Pieces of an earlier good run would keep its focus light; a good run brings them back.
+    local pieces=box.skinField
+    if pieces then for i,piece in ipairs(pieces.base) do piece:SetAlpha(0); pieces.light[i]:Hide() end end
+end
 
 -- Checks and radios: the box keeps its frame, the art is drawn centred on it; no plate and no glow behind the text.
 function painters.choice(button,radio)
@@ -86,13 +93,19 @@ function painters.choice(button,radio)
     button.skinChoice=true
     hide(box.fill); hide(box.edge); hide(button.mark)
     local pieces={face=ownTexture(box,"ARTWORK",1),light=ownTexture(box,"ARTWORK",2),mark=ownTexture(box,"ARTWORK",3),art=art}
+    button.skinPieces=pieces
     for _,key in ipairs({"face","light","mark"}) do
         pieces[key]:SetSize(art.width,art.height); pieces[key]:SetPoint("CENTER",box,"CENTER")
     end
     pieces.face:SetAtlas(art.box)
     pieces.light:SetAtlas(art.box); pieces.light:SetBlendMode("ADD"); pieces.light:SetAlpha(.35)
-    button.skinPieces=pieces
 end
+function undo.choice(button)
+    show(button.box.fill); show(button.box.edge); show(button.mark)
+    local pieces=button.skinPieces
+    if pieces then pieces.face:Hide(); pieces.light:Hide(); pieces.mark:Hide(); button.skinPieces=nil end
+end
+undo.choicePaint=undo.choice
 -- Also a setting row's hover: its scripts call this with hovered set, after the row's own plate was made.
 function painters.choicePaint(button)
     local pieces=button.skinPieces
@@ -136,6 +149,7 @@ function painters.settingRow(control,edge,surface)
     glow:SetBlendMode("ADD"); glow:SetAlpha(.35); glow:Hide()
     control.skinRowGlow=glow
 end
+function undo.settingRow(_,edge,surface) show(edge); show(surface) end
 
 -- Sliders: the groove from three pieces at its own height, no filled part, the game's bronze diamond untinted.
 function painters.slider(control,track,enabled)
@@ -148,6 +162,7 @@ function painters.slider(control,track,enabled)
     pieces[#pieces+1]=thumb
     for _,piece in ipairs(pieces) do piece:SetAlpha(enabled and 1 or .5); piece:SetDesaturated(not enabled) end
 end
+function undo.slider(control,track) show(track); show(control.fill) end
 
 -- Scroll bars: a groove and a thumb, each from three pieces, 8 px wide in the 12 px bar. The thumb's own size is set by
 -- sizeThumb, the pieces follow it; the click areas stay as they were.
@@ -156,6 +171,7 @@ function painters.scrollBar(bar)
     strip(bar,trackArt,"BACKGROUND",1,true)
     bar.skinThumb=strip(bar.thumb,thumbArt,"ARTWORK",1,true)
 end
+function undo.scrollBar(bar) show(bar.rail); show(bar.thumb.fill) end
 function painters.scrollThumb(bar)
     local shade=(bar.thumb.hovered or bar.dragging) and 1 or .75
     for _,piece in ipairs(bar.skinThumb) do piece:SetVertexColor(shade,shade,shade,1) end
