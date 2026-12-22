@@ -1,4 +1,4 @@
--- WoW Forever look, faults: a painter that throws never stops what it dresses; its error is reported once per part with back-off.
+-- WoW Forever look, faults: a painter that throws never stops what it dresses; its error is reported with back-off per error text.
 -- Simulated: the fake keeps what the painters were given; the client's error handler is a recorder.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
@@ -314,12 +314,12 @@ do
     check(#w.errors-before<=1,"a part that fails on every call does not flood ("..(#w.errors-before)..")")
 end
 
--- Control: with no error handler the error comes through, so a broken painter fails a spec.
+-- With no error handler nothing raises and the look still draws; the harness handler is what fails a spec on a broken painter.
 do
     local w=world{noHandler=true}
     w.fail("alertBanner","boom")
     local ok,err=pcall(w.p.BlacklistBanner.toggleTest)
-    check(not ok and tostring(err):find("boom alertBanner",1,true),"without a handler the painter's error comes through")
+    check(ok,"without a handler the painter's error does not stop what it dresses ("..tostring(err)..")")
     local w2=world{noHandler=true}
     local fine=pcall(w2.p.BlacklistBanner.toggleTest)
     check(fine,"and a working painter raises nothing")

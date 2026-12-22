@@ -157,7 +157,7 @@ BlacklistChatMute=1 BlacklistGuard=6 BlacklistSightingRead=1 BlacklistSightings=
 EncounterPane=1 Fields=1 ForeverSkin=2 ForeverSkinBanners=1 FriendGroup=2 FriendInvite=3 GameOptions=3 GroupPane=1 GroupRecorder=4 GuildBlacklist=7 GuildBlacklistActions=1
 GuildRosterRead=2 LfgHighlight=9 LfgPanel=1 MailSuggest=3 ManualAddressBook=2 NameplateCheck=1 NativeRead=4 NewLookNotice=2 PlayerEvidence=2 PlayerMenu=2
 PlayerTooltip=6 RelogCycle=4 RosterActions=2 RosterDelete=2 RosterRefresh=5 SaveReminder=2 Settings=1 Shell=6 Signals=7 TargetCheck=12
-Theme=11 Typography=6 UnitReader=2 WhoLookup=15 WhoResult=2
+Theme=10 Typography=6 UnitReader=2 WhoLookup=15 WhoResult=2
 ]]):gmatch("(%w+)=(%d+)") do rawPcall[file]=tonumber(n) end
 for _,file in ipairs(order) do
     local text=" "..code(file):gsub('"[^"\n]*"','""'):gsub("'[^'\n]*'","''")
