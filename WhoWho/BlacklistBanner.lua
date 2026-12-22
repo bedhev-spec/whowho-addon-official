@@ -156,7 +156,7 @@ end
 -- Every banner that yields to a Blacklist alert or its test banner subscribes here; a throwing one skips only itself.
 local stageHooks={}
 function B.onStage(fn) if type(fn)=="function" then stageHooks[#stageHooks+1]=fn end end
-local function stageTaken() for _,fn in ipairs(stageHooks) do pcall(fn) end end
+local function stageTaken() for _,fn in ipairs(stageHooks) do P.Signals.try(fn) end end
 
 local function testChanged()
     if B.settingsTestChanged then B.settingsTestChanged() end

@@ -118,15 +118,20 @@ end
 
 local function clear(row) show(row, false, false) end
 
--- A post-hook runs inside Blizzard's chain: a failure is reported, never raised, and undo leaves nothing painted.
+-- A post-hook runs inside Blizzard's chain: a failure, and one of undo itself, is reported and never raised; undo leaves nothing painted.
+-- undo runs inside the guarded call, before the error leaves it, so it also runs when the guard swallows the error past the session budget.
 local function shielded(work, undo)
-    local guarded = P.Signals.guard(work, undo)
+    local guarded = P.Signals.guard(function(...)
+        local ok, err = pcall(work, ...)
+        if ok then return end
+        P.Signals.try(undo, ...)
+        error(err, 0)
+    end, undo)
     return function(...)
         local ok, err = pcall(guarded, ...)
         if ok then return end
-        pcall(undo, ...)
-        -- Signals.report raises only when no error handler exists.
-        pcall(P.Signals.report, err)
+        -- Signals.report raises only when no error handler exists; the guard spent err when it raised it.
+        pcall(P.Signals.report, err, true)
     end
 end
 
@@ -169,7 +174,7 @@ local function refreshTooltips()
             local ok, err = pcall(lines, tooltip, id, true)
             -- The tooltip still carries our size: showing no lines hides ours and restores Blizzard's.
             if not ok then
-                pcall(P.LfgPanel.show, tooltip, {}, true)
+                P.Signals.try(P.LfgPanel.show, tooltip, {}, true)
                 pcall(P.Signals.report, err)
             end
         end
@@ -193,7 +198,7 @@ function H.install()
     frame:SetScript("OnEvent", function(self, _, name)
         if state ~= "waiting" or A.text(name) ~= BROWSER then return end
         self:UnregisterEvent("ADDON_LOADED")
-        hook()
+        P.Signals.try(hook)
     end)
     frame:RegisterEvent("ADDON_LOADED")
 end

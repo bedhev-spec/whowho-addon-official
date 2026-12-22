@@ -433,7 +433,7 @@ function recorder.install()
         missed = false
     end, function() missed = true end)
     frame:SetScript("OnEvent", function(_, event, arg, reload)
-        if event == "PLAYER_LEAVING_WORLD" then pcall(recorder.leaving); return end
+        if event == "PLAYER_LEAVING_WORLD" then P.Signals.try(recorder.leaving); return end
         if event == "UNIT_NAME_UPDATE" then
             -- No revision bump: an unrelated unit must not retire the armed retry.
             if not waiting or type(arg) ~= "string" or (type(issecretvalue) == "function" and issecretvalue(arg)) then return end

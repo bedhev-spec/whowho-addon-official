@@ -71,6 +71,8 @@ globals:
     any: true
   NineSliceUtil:
     any: true
+  PixelUtil:
+    any: true
   RAID_CLASS_COLORS:
     any: true
   ReloadUI:

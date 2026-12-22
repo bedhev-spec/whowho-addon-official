@@ -46,7 +46,7 @@ local function lines(s,w)
     return label:GetText()
 end
 local function red(text) return "|cffe03c31"..text.."|r" end
-local function green(text) return "|cff2fcb4f"..text.."|r" end
+local function green(text) return "|cff2ab647"..text.."|r" end
 local function count(text)
     local n=0
     for _ in (text.."\n"):gmatch("[^\n]*\n") do n=n+1 end
@@ -58,6 +58,7 @@ local saved={version=1,scopes={["3:101"]={["Guild Person"]={rev=0,reasonIds={"sp
 local c=b:client("Spec User",{shared=saved})
 b:advance(5)
 local p,s,e=c.p,c.s,c.e
+p.Signals.limits.text,p.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
 local w=fakes(e,true)
 s:event("ADDON_LOADED",BROWSER)
 check(w.rowHooks==1 and w.tipHooks==1,"the browser's addon loads: the row update and the hover panel are each hooked once")
@@ -295,6 +296,7 @@ end
 -- Without Blizzard's hover function only the tooltip lines are off: the row highlight still hooks.
 do
     local p2,s2,e2=T.H.fresh(root,nil,nil,{region=3,time=100})
+    p2.Signals.limits.text,p2.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local w2=fakes(e2,false)
     check(pcall(s2.event,s2,"ADDON_LOADED","WhoWho") and p2.initialized,"no hover function: boot carries on")
     assert(p2.manual.save(nil,"blacklist","Veyra Ashfall","",nil,{"fraud"}))
@@ -414,6 +416,7 @@ end
 do
     check(p.localeFr["Leader"]==nil and p.localeFr["Member"]==nil and p.localeFr["+%d more"]=="+%d autres","the French entries exist, the old Leader and Member are gone")
     local p2,s2,e2=T.H.fresh(root,nil,nil,{region=3,time=100})
+    p2.Signals.limits.text,p2.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     e2.GetLocale=function() return "frFR" end
     local w2=fakes(e2,true)
     s2:event("ADDON_LOADED","WhoWho")

@@ -1,22 +1,23 @@
 -- Simulated Forever units and frames; a scan that keeps throwing backs off instead of repeating at the poll rate.
--- The client counts every reported error and escalates at 1000, so an hour of failures must stay far below that.
+-- An hour of failures runs the scan at the back-off pace, and the session budget lets at most 3 errors of one text out.
 local root=arg[1] or "."
 local T=dofile(root.."/tests/addon/banner_support.lua")(root)
 local check,fresh,shown=T.check,T.fresh,T.shown
 local DT,HOUR,CAP=.05,3600,30
 
--- One world whose scan throws while armed; every raised error is counted with the simulated time it came at.
+-- One world whose scan throws while armed; every failing scan run is counted with the simulated time it ran at (runTimes), and every
+-- error that reaches the caller is counted too (errors, at most 3 per text under the session budget).
 local function world()
     local p,s,e,A=fresh()
     local sounds=0
     e.C_Sound={PlaySoundWithOptions=function() sounds=sounds+1 end}
-    local w={s=s,e=e,A=A,errors=0,times={},now=0,armed=false}
+    local w={s=s,e=e,A=A,errors=0,thrown=0,times={},runTimes={},now=0,armed=false}
     w.alpha,w.beta,w.gamma=s:add("Alpha One","a1"),s:add("Beta Two","b2"),s:add("Gamma Three","g3")
     w.sounds=function() return sounds end
     -- The fault lands at the start of the scan, like a throw in its reads (the last-seen check reads the ledger at its end now).
     local real=p.GuildBlacklist.bannerLookup
     p.GuildBlacklist.bannerLookup=function(...)
-        if w.armed then error("scan throw",0) end
+        if w.armed then w.thrown=w.thrown+1; w.runTimes[w.thrown]=w.now; error("scan throw",0) end
         return real(...)
     end
     function w.try(f,...)
@@ -77,8 +78,10 @@ for _,case in ipairs(cases) do
     local w=world()
     case[2](w)
     case[3](w)
-    check(w.errors<=150,case[1]..": an hour of a persistent throw raises "..w.errors.." errors, far below the client limit of 1000")
-    check(w.errors>=case[4],case[1]..": the scanner keeps retrying at the capped wait: "..w.errors)
+    -- The scan runs (and fails) at the back-off pace; the session budget lets at most 3 of those errors out.
+    check(w.thrown<=150,case[1]..": an hour of a persistent throw runs the failing scan "..w.thrown.." times")
+    check(w.thrown>=case[4],case[1]..": the scanner keeps retrying at the capped wait: "..w.thrown)
+    check(w.errors<=3,case[1]..": and raises "..w.errors.." errors to the client, within the session budget")
     w.recovers(case[1])
 end
 
@@ -91,9 +94,9 @@ do
     w.s.units.mouseover=nil
     w.run(200)
     local expected={.25,.5,1,2,4,8,16,CAP,CAP,CAP}
-    check(#w.times>#expected,"the persistent throw keeps raising at the capped wait")
+    check(#w.runTimes>#expected,"the persistent throw keeps failing the scan at the capped wait")
     for i,wait in ipairs(expected) do
-        local gap=w.times[i+1]-w.times[i]
+        local gap=w.runTimes[i+1]-w.runTimes[i]
         check(math.abs(gap-wait)<=2*DT+.001,"failure "..(i+1).." comes "..wait.." s after the one before (measured "..string.format("%.2f",gap)..")")
     end
 end
@@ -125,7 +128,7 @@ local function backedOff()
     w.armed=true
     w.s.units.mouseover=nil
     w.run(45)
-    check(w.errors>=8,"fixture: "..w.errors.." failures in a row leave a long wait")
+    check(w.thrown>=8,"fixture: "..w.thrown.." failures in a row leave a long wait")
     return w
 end
 local function alertWait(w,before)
@@ -149,12 +152,12 @@ do
 end
 do
     local w=backedOff()
-    local errors=w.errors
+    local thrown=w.thrown
     w.s:event("PLAYER_LEAVING_WORLD")
     w.try(w.s.event,w.s,"PLAYER_ENTERING_WORLD")
-    check(w.errors==errors+1,"the first scan in the new zone runs at once, and fails")
+    check(w.thrown==thrown+1,"the first scan in the new zone runs at once, and fails")
     w.run(5)
-    local gap=w.times[errors+2] and w.times[errors+2]-w.times[errors+1]
+    local gap=w.runTimes[thrown+2] and w.runTimes[thrown+2]-w.runTimes[thrown+1]
     check(gap and math.abs(gap-.25)<=2*DT+.001,
         "a first failure in the new zone gets its single retry one poll later (measured "..tostring(gap)..")")
 end

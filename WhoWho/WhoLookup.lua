@@ -164,6 +164,12 @@ local function blacklistIssue(work)
     if not blacklistEligible(work) then return identityMessage end
 end
 
+-- True when the saved record already holds this Who class.
+local function classKept(subject, class)
+    local record = A.store and A.store.get(subject.id)
+    return record ~= nil and record.whoSeen ~= nil and record.whoSeen.class == class
+end
+
 local function finishBlacklist(work, message, accept)
     local subject = work.subject
     if accept and work.row and blacklistEligible(work) and context(subject.region) then
@@ -171,13 +177,14 @@ local function finishBlacklist(work, message, accept)
         local opposing = otherFaction(subject)
         if number(at) and not opposing and context(subject.region) and blacklistEligible(work) and not work.interrupted then
             if work.row.class then
-                pcall(A.observeWho, subject, work.row.class, work.row.level, at, function()
+                P.Signals.try(A.observeWho, subject, work.row.class, work.row.level, at, function()
                     return context(subject.region) and blacklistEligible(work) and not work.interrupted
                 end)
                 -- The save can reenter native readers and refresh.
                 if blacklistEligible(work) and not work.interrupted then
                     reports[subject.id] = {subject=subject, at=at, class=work.row.class}
-                    message = "Class found through Who."
+                    -- The record decides: a save, no change and a refusal behind the same class all leave it kept.
+                    message = classKept(subject, work.row.class) and "Class found through Who." or "Class found, but not saved."
                 end
             else
                 message = "Who result has no class."
@@ -233,11 +240,11 @@ local function keepKnown(subject, row, validate)
     local before = known[subject.id] -- a move or delete forgets it, so it is always this subject's
     known[subject.id] = {subject=subject, class=row.class or before and before.class,
         level=row.level or before and before.level}
-    pcall(A.observeWho, subject, row.class, row.level, row.at, validate)
+    P.Signals.try(A.observeWho, subject, row.class, row.level, row.at, validate)
     local saved = A.store and A.store.get(subject.id)
     local guid = subject.guid or (saved and saved.lastKnown and saved.lastKnown.guid)
     if type(guid) == "string" and guid ~= "" then
-        pcall(A.observe, subject, guid, "Who", row.at, nil, row.level, validate)
+        P.Signals.try(A.observe, subject, guid, "Who", row.at, nil, row.level, validate)
     end
 end
 
@@ -500,7 +507,7 @@ end
 local function request(work)
     local ok, first, second = pcall(sendRequest, work)
     if ok then return first, second end
-    if pending == work and not work.confirmed then pcall(finish, work, "Who check unavailable.") end
+    if pending == work and not work.confirmed then P.Signals.try(finish, work, "Who check unavailable.") end
     error(first, 0)
 end
 

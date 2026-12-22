@@ -11,9 +11,19 @@ local store, region, regionNow, clock
 local index, ids, progress, queue = {}, {}, {}, {}
 local listener, emitting
 
--- Last swallowed error and where it happened; read with /dump WhowhoPreview.Achievements.lastError.
+-- Last swallowed error and where it happened (/dump WhowhoPreview.Achievements.lastError); the error itself also goes to the error handler.
+-- It never raises, so a failure inside flush or a guard cannot leave emitting set.
 function E.fail(where, err)
-    E.lastError = where .. ": " .. string.sub(tostring(err), 1, 200)
+    -- Text, hidden-value check and cut in one protected step: a hidden value or a failing tostring gives the fallback, never an error.
+    local ok, text = pcall(function()
+        local hidden = type(issecretvalue) == "function" and issecretvalue
+        if hidden and hidden(err) then return nil end
+        local plain = tostring(err)
+        if hidden and hidden(plain) then return nil end
+        return string.sub(plain, 1, 200)
+    end)
+    E.lastError = where .. ": " .. (ok and type(text) == "string" and text or "(unreadable error)")
+    P.Signals.try(error, err, 0)
 end
 
 -- pcall that records a failure instead of dropping it.

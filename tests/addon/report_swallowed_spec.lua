@@ -11,6 +11,7 @@ end
 local function world(prefs,withInvite)
     local w={clock=100,units={},timers={},reports={},armed=false,calls=0}
     local p,s,e=H.fresh(root,prefs or {automaticTarget=false,automaticMouseover=false},nil,{region=3,time=100})
+    p.Signals.limits.text,p.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     w.p,w.s,w.e=p,s,e
     if withInvite then e.C_PartyInfo={InviteUnit=function() end,CanInvite=function() return true end} end
     e.C_Timer={NewTimer=function(_,fn) local t={fn=fn}; function t:Cancel() end; w.timers[#w.timers+1]=t; return t end}

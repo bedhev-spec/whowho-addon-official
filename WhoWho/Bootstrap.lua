@@ -260,7 +260,7 @@ function P.Init()
             end,
             now=function() return A.nativeRead.read(GetServerTime) end})
     end)
-    -- The sweep and listen record their failure in Achievements.lastError instead of a report.
+    -- The sweep and listen failures go to Achievements.fail: kept in lastError and reported once.
     local sweepOk,sweepErr=pcall(function()
         local A=P.manual
         local region=A.region
@@ -287,6 +287,7 @@ function P.Init()
     step(function() P.AchievementBanner.install() end)
     step(function() P.SaveReminder.install() end)
     step(function() P.LfgHighlight.install() end)
+    step(function() P.MailSuggest.install() end)
     -- A new change log version shows its banner once; a fresh install is marked seen without one.
     step(function()
         local entry=P.Changelog.entries[1]
@@ -318,7 +319,7 @@ loader:SetScript("OnEvent",function(self,event,addon,extra,...)
         return
     end
     if event=="PLAYER_LOGOUT" then
-        pcall(P.manual.flushOnline)
+        P.Signals.try(P.manual.flushOnline)
         return
     end
     if event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_REGEN_DISABLED" then

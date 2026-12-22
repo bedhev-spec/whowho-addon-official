@@ -27,7 +27,7 @@ local function login(o)
         p.Achievements.listen(function(id) got[#got+1]=id end)
         clear(got)
     end
-    return p,e,S,got,calls
+    return p,e,S,got,calls,s
 end
 -- The sound API. fn(options) may answer or raise; calls records every request.
 function sound(e,fn)
@@ -191,7 +191,9 @@ do
     check(#got==0,"the first engine received nothing")
 end
 for _,mode in ipairs({"absent","throwing"}) do
-    local p,e,S=login()
+    local p,e,S,_,_,s=login()
+    local told,standard={},s.errorHandler
+    s.errorHandler=function(err) told[#told+1]=err end
     if mode=="absent" then p.Achievements=nil else p.Achievements={report=function() error("boom") end} end
     local calls=sound(e)
     local B=p.BlacklistBanner
@@ -203,6 +205,8 @@ for _,mode in ipairs({"absent","throwing"}) do
     check(#calls>=1,mode..": the test sound still plays")
     S.interfaceColorChoices.umber:Click()
     check(p.db.interfaceColor=="umber" and S.interfaceColorChoices.umber:GetChecked(),mode..": the swatch still applies")
+    check(mode~="throwing" or #told>=1 and tostring(told[1]):find("boom",1,true),mode..": the throwing engine is reported")
+    s.errorHandler=standard
 end
 do
     local p,e,S,got=login({hook=function(p) p.Achievements=nil end})

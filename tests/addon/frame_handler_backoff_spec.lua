@@ -1,5 +1,6 @@
 -- Simulated: a throw in a repeating script or event handler (window and pane ticks, refresh button, save reminder,
--- Fellowship and invite events) backs off instead of repeating. An hour of failures must stay far below the client limit of 1000.
+-- Fellowship and invite events) backs off instead of repeating. An hour of failures runs the work at the back-off pace, and the session
+-- budget lets at most 3 errors of one text out.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local T=dofile(root.."/tests/addon/banner_support.lua")(root)
@@ -18,17 +19,19 @@ end
 local function thrower(w,owner,name)
     local real=owner[name]
     owner[name]=function(...)
-        if w.armed then error(name.." throw",0) end
+        if w.armed then w.thrown=w.thrown+1; error(name.." throw",0) end
         w.ran=w.ran+1
         return real(...)
     end
     return real
 end
 local function world(advance)
-    return {errors=0,ran=0,armed=false,advance=advance}
+    return {errors=0,ran=0,thrown=0,armed=false,advance=advance}
 end
 local function bounded(w,label)
-    check(w.errors>=100 and w.errors<=150,label..": an hour of a persistent throw raises "..w.errors.." errors, far below the client limit of 1000")
+    -- The work runs (and fails) at the back-off pace; the session budget lets at most 3 of those errors out.
+    check(w.thrown>=100 and w.thrown<=150,label..": an hour of a persistent throw runs the failing work "..w.thrown.." times")
+    check(w.errors<=3,label..": and raises "..w.errors.." errors to the client, within the session budget")
 end
 -- After the throw stops, the work comes back within the cap and raises nothing more.
 local function recovers(w,label,step,dt,until_)
@@ -130,7 +133,7 @@ do
     recovers(w,"fellowship",step,1,function() return w.ran>ran end)
     -- Name updates of other units are filtered before the guard: they cannot reset a failing roster event.
     w.armed=true
-    w.errors=0
+    w.errors,w.thrown=0,0
     for _=1,HOUR/2 do
         w.advance(1); if not pcall(frame.scripts.OnEvent,frame,"GROUP_ROSTER_UPDATE") then w.errors=w.errors+1 end
         w.advance(1); frame.scripts.OnEvent(frame,"UNIT_NAME_UPDATE","target")
@@ -166,7 +169,7 @@ do
     e.C_PartyInfo.CanInvite=function() return true end
     local w=world(function(dt) config.time=config.time+dt end)
     local kindNow
-    p.Shell.RefreshFriends=function() w.ran=w.ran+1; if w.armed and kindNow~="PLAYER_REGEN_ENABLED" then error("refresh throw",0) end end
+    p.Shell.RefreshFriends=function() w.ran=w.ran+1; if w.armed and kindNow~="PLAYER_REGEN_ENABLED" then w.thrown=w.thrown+1; error("refresh throw",0) end end
     s:event("ADDON_LOADED","WhoWho")
     local node
     for _,frame in ipairs(s.nodes) do
@@ -185,7 +188,7 @@ do
     local ran=w.ran
     recovers(w,"invite events",step,1,function() return w.ran>ran end)
     -- Two kinds of event, one failing: the failing kind backs off and the other still refreshes Friends.
-    w.errors,w.armed=0,true
+    w.errors,w.thrown,w.armed=0,0,true
     local combat=0
     for _=1,HOUR/2 do
         w.advance(1); kindNow="GROUP_ROSTER_UPDATE"

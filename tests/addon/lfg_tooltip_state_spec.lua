@@ -40,7 +40,7 @@ local function label()
 end
 local function exact(text) return lines()==text and panel.height==HEIGHT+label():GetStringHeight()+6 end
 local function red(text) return "|cffe03c31"..text.."|r" end
-local function green(text) return "|cff2fcb4f"..text.."|r" end
+local function green(text) return "|cff2ab647"..text.."|r" end
 local function failing(fn)
     local reported={}
     s.errorHandler=function(err) reported[#reported+1]=err end

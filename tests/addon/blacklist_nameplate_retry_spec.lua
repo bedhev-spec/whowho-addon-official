@@ -314,8 +314,13 @@ do
         end
         return function()
             armed=true
+            -- The failed scan's flush throws the same error: it is reported, the scan's error is the one raised.
+            local told,standard={},s.errorHandler
+            s.errorHandler=function(err) told[#told+1]=err end
             local ok=pcall(s.event,s,"PLAYER_TARGET_CHANGED")
+            s.errorHandler=standard
             armed=false
+            assert(#told>=1 and told[1]=="scan throw","the flush after the failed scan reports its failure")
             return not ok
         end
     end
@@ -358,22 +363,29 @@ do
     local s=fresh()
     s:add(hostile,hostileGuid)
     s:plate("nameplate1",hostile,hostileGuid,"Horde",{restricted=true})
-    local armed=false
+    local armed,throws=false,0
     local real=s.A.encounterLedger.revision
     s.A.encounterLedger.revision=function(...)
-        if armed then error("scan throw",0) end
+        if armed then throws=throws+1; error("scan throw",0) end
         return real(...)
     end
     for _=1,52 do s:tick(.05) end
     armed=true
+    -- Each failed scan's flush throws the same error and is reported.
+    local told,standard={},s.errorHandler
+    s.errorHandler=function(err) told[#told+1]=err end
     -- The first failure at 2.6 s waits until 2.85 s; the retry scan then fails too and waits until 3.35 s; the plate retry falls at 3 s.
     check(not pcall(s.event,s,"PLAYER_TARGET_CHANGED"),"the first scan fails before the plate retry")
     local errors=0
     for _=1,6 do
         if not pcall(s.tick,s,.05) then errors=errors+1 end
     end
-    check(errors==1,"the retry scan fails too, with its wait covering the plate retry")
+    -- The pace is the throws of the scan reads (4: the event scan and its flush, the retry scan and its flush); what reaches the client
+    -- is limited by the session budget to 3 errors of one text.
+    check(throws==4 and errors<=3,"the retry scan fails too, with its wait covering the plate retry ("..throws.." throws)")
     armed=false
+    s.errorHandler=standard
+    check(#told>=1 and told[1]=="scan throw","the flush after the failed scans reports its failure")
     s.units.nameplate1.restricted=false
     for _=1,4 do s:tick(.05) end
     check(s.sounds()==0,"the plate retry tick inside that wait does not scan yet")
@@ -385,23 +397,24 @@ end
 
 do
     -- A scan that throws loses the one-shot it consumed: one more scan is requested, once until a scan succeeds.
+    -- Returns the arming function and a counter of the scan reads that threw: the retry pace is counted by those, not by what reaches
+    -- the client (the session budget lets at most 3 errors of one text out).
     local function throwing(s)
-        local real,armed=s.A.encounterLedger.observe,false
+        local real,armed,thrown=s.A.encounterLedger.observe,false,0
         s.A.encounterLedger.observe=function(...)
             if armed then
                 if armed==1 then armed=false end
+                thrown=thrown+1
                 error("scan throw",0)
             end
             return real(...)
         end
-        return function(mode) armed=mode end
+        return function(mode) armed=mode end,function() return thrown end
     end
-    local function errorsOver(s,seconds)
-        local errors=0
-        for _=1,seconds*20 do
-            if not pcall(s.tick,s,.05) then errors=errors+1 end
-        end
-        return errors
+    local function throwsOver(s,seconds,thrown)
+        local before=thrown()
+        for _=1,seconds*20 do pcall(s.tick,s,.05) end
+        return thrown()-before
     end
 
     local s=fresh()
@@ -425,11 +438,12 @@ do
     s=fresh()
     s:add(hostile,hostileGuid)
     s:add(ally,allyGuid)
-    arm=throwing(s)
+    local thrown
+    arm,thrown=throwing(s)
     for round,who in ipairs({{hostile,hostileGuid},{ally,allyGuid}}) do
         arm(true)
         check(not pcall(s.unit,s,"target",who[1],who[2],"Horde"),"round "..round..": the event scan throws")
-        check(errorsOver(s,10)==1,"round "..round..": the retry throws once more, then the scanner goes quiet")
+        check(throwsOver(s,10,thrown)==1,"round "..round..": the retry throws once more, then the scanner goes quiet")
         arm(false)
         s:unit("target",nil)
         s:unit("target",who[1],who[2],"Horde")

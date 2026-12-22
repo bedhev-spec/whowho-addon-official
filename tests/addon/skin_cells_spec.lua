@@ -252,7 +252,7 @@ for _,width in ipairs({1284,1054,724,480}) do
 end
 check(noticeSeen==16,"the notice was met in every run")
 -- minimum height (default 56, general 52), text decides (68, and the Groups choice 102), compact guild cell (44).
-for page,want in pairs({alerts={56,56,56,56,56},friends={56,56,56},encounters={56,102},general={52,68,44,68,52,52,52,52}}) do
+for page,want in pairs({alerts={56,56,56,56,56},friends={56,56,56},encounters={56,102},general={52,68,44,68,52,52,52,52,52}}) do
     eq(#heights[page],#want,"pinned "..page..": the cells")
     for i,h in ipairs(want) do eq(heights[page][i],h,"the WhoWho look at 1284 enUS: "..page.." cell "..i.." height") end
 end

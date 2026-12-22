@@ -207,7 +207,7 @@ do
     assert(filter and chat(("[%d:%s]: Level %d Tauren Shaman - Stranglethorn Vale"):format(44, name, 44)) and chat("1 players total"))
     local armed = true
     local achievements = p.Achievements
-    p.Achievements = {report=function(fact)
+    p.Achievements = {state=function() end, report=function(fact)
         if armed and fact.kind == "roster" then
             armed = false
             for _, item in ipairs(A.records) do if item.id == rid then A.delete(item) end end

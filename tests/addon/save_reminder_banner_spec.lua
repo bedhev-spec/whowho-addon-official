@@ -274,9 +274,13 @@ do
             return create(kind,name,...)
         end
     end}
+    local told,standard={},r.s.errorHandler
+    r.s.errorHandler=function(err) told[#told+1]=err end
     r.enter(); r.change()
     r.advance(45*MIN)
     check(built==1 and not r.shown(),"a failing build shows nothing")
+    check(#told==1 and tostring(told[1]):find("build failed",1,true),"the failed build is reported once")
+    r.s.errorHandler=standard
     r.advance(45*MIN)
     check(built==1,"and a failed build is not retried at the next period")
 end

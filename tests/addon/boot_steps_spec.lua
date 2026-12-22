@@ -29,11 +29,12 @@ local steps={
     {"AchievementBanner.install",function(q) return q.AchievementBanner end,"install"},
     {"SaveReminder.install",function(q) return q.SaveReminder end,"install"},
     {"LfgHighlight.install",function(q) return q.LfgHighlight end,"install"},
+    {"MailSuggest.install",function(q) return q.MailSuggest end,"install"},
 }
 
 -- skip: a frame that is not the loader (the group browser waiter listens to ADDON_LOADED until Blizzard's browser loads).
-local function registered(s,event,skip)
-    for _,node in ipairs(s.nodes) do if node.events[event] and node~=skip then return true end end
+local function registered(s,event,skip,skip2)
+    for _,node in ipairs(s.nodes) do if node.events[event] and node~=skip and node~=skip2 then return true end end
     return false
 end
 
@@ -52,6 +53,7 @@ local holders={
     ["AchievementBanner.install"]={function(q) return q end,"AchievementBanner"},
     ["SaveReminder.install"]={function(q) return q end,"SaveReminder"},
     ["LfgHighlight.install"]={function(q) return q end,"LfgHighlight"},
+    ["MailSuggest.install"]={function(q) return q end,"MailSuggest"},
 }
 
 -- One login. throws: names of the steps that raise "boom <name>" instead of running.
@@ -103,7 +105,7 @@ local function facts(rig)
         {"automatic target",q.manual.automaticTargetEnabled(),"setAutomaticTarget"},
         {"automatic mouseover",q.manual.automaticMouseoverEnabled(),"setAutomaticMouseover"},
         {"automatic nameplates",q.manual.automaticNameplatesEnabled(),"setAutomaticNameplates"},
-        {"loader done",not registered(s,"ADDON_LOADED",q.LfgHighlight and q.LfgHighlight.frame)},
+        {"loader done",not registered(s,"ADDON_LOADED",q.LfgHighlight and q.LfgHighlight.frame,q.MailSuggest and q.MailSuggest.frame)},
         {"initialized",q.initialized==true},
         {"saved variable is P.db",q.db==e.WhowhoPreviewDB},
         {"group recorder listener",q.manual.groupRecorder~=nil and q.manual.groupRecorder.frame~=nil,"groupRecorder.install"},
@@ -167,6 +169,8 @@ local function absent(missing,label)
     local n=0
     for _ in pairs(missing) do n=n+1 end
     check(rig.ok,label..": a missing module does not fail the boot event")
+    -- Without the banner module the achievement listen hookup fails too; the engine reports that failure as well.
+    if missing["AchievementBanner.install"] then n=n+1 end
     check(#rig.reports==n,label..": reported once per missing module (got "..#rig.reports..")")
     for _,other in ipairs(steps) do
         check(rig.ran[other[1]]==(not missing[other[1]] and 1 or nil),label..": "..other[1].." ran as expected")

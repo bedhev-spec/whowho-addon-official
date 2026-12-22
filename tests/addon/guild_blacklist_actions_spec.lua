@@ -174,8 +174,12 @@ do
     local ok,issue=nilResult.save(true)
     check(ok==nil and issue==messages.unavailable,"personal saved, add returns nothing")
     local thrown=world(); thrown.addThrows=true
+    local told,standard={},s.errorHandler
+    s.errorHandler=function(err) told[#told+1]=err end
     ok,issue=thrown.save(true)
+    s.errorHandler=standard
     check(ok==nil and issue==messages.unavailable,"personal saved, add throws")
+    check(#told==1 and told[1]=="boom","the throwing add is reported once")
     check(G.personalSaveMessage(nil)==messages.unavailable,"personalSaveMessage of nothing")
     -- The personal entry removed or changed during the add: the guild error replaces the personal message.
     local gone=world(); gone.addResult="limit"; gone.onAdd=function() gone.entries.p1=nil end

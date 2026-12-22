@@ -195,7 +195,7 @@ end
 -- Achievement fact for a Settings action; the engine is optional and never breaks the handler.
 local function report(kind)
     local engine=P.Achievements
-    if engine then pcall(function() engine.report({kind=kind,region=P.manual.region}) end) end
+    if engine then P.Signals.try(function() engine.report({kind=kind,region=P.manual.region}) end) end
 end
 
 local swatchHitSize,swatchGap=30,8

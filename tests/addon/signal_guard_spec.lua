@@ -9,6 +9,7 @@ local function check(cond,msg)
 end
 
 local p,h,e=H.fresh(root)
+p.Signals.limits.text,p.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
 local S=p.Signals
 check(type(S.guard)=="function" and type(S.setClock)=="function","module exports guard and setClock")
 
@@ -130,6 +131,39 @@ for _,every in ipairs({2,4}) do
     check(ran==again+1,"after a quiet spell the next throw is a first one again")
 end
 
+-- A failure after a quiet spell is a first one again even with no success in between; a fault that keeps failing never restarts.
+do
+    now=0
+    local r=rig()
+    r.broken=true
+    for _=1,12 do r.call(); now=now+40 end
+    local runs=r.runs
+    now=now+70
+    r.call(); r.call()
+    check(r.runs==runs+2,"after a quiet spell without a success two throws in a row run at once")
+    r.call()
+    check(r.runs==runs+2,"and the third waits again")
+    now=0
+    local steady=rig()
+    steady.broken=true
+    local DT=.05
+    for _=1,10*60/DT do steady.call(); now=now+DT end
+    check(steady.errors>=26 and steady.errors<=28,"ten minutes of a steady fault raise "..steady.errors.." errors, with no restart")
+    print("guard steady fault, 600 s in 0.05 s steps: "..steady.errors.." raised errors")
+end
+
+-- A throw exactly one quiet spell (60 s) after the last one is a first one again.
+do
+    now=0
+    local r=rig()
+    r.broken=true
+    r.call(); r.call()
+    now=60
+    local runs=r.runs
+    r.call(); r.call()
+    check(r.runs==runs+2,"a throw exactly 60 s after the last starts a new count: the next call runs at once")
+end
+
 -- Each guard has its own state.
 do
     now=0
@@ -223,6 +257,7 @@ end
 do
     local config={region=3,time=100}
     local q,s=H.fresh(root,nil,nil,config)
+    q.Signals.limits.text,q.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local reports,runs={},0
     s.errorHandler=function(err) reports[#reports+1]=err end
     q.Signals.on("wired",function() runs=runs+1; error("wired down",0) end)
@@ -233,6 +268,7 @@ do
     check(runs==3 and #reports==3,"and releases it once the clock has moved past the wait")
     -- No clock to read (GetTime unreadable): nothing is skipped.
     local q2,s2=H.fresh(root)
+    q2.Signals.limits.text,q2.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local reports2,runs2={},0
     s2.errorHandler=function(err) reports2[#reports2+1]=err end
     q2.Signals.on("open",function() runs2=runs2+1; error("open down",0) end)

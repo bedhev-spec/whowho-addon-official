@@ -17,8 +17,7 @@ P.colors = {
     noteInset=rgb("1C2428"), controlBorder=rgb("68777C"), controlTrack=rgb("465055"), favorite=rgb("E2C79F"), ink=rgb("281B14"), warning=rgb("F4CB7B"),
     text=rgb("F2EEE5"), priest=rgb("FFF1CE"), body=rgb("D5DBD9"), muted=rgb("B0BCBC"), disabled=rgb("889396"),
     selection=rgb("345863"), teal=rgb("9CDCE0"), online=rgb("B7D58D"), listedOffline=rgb("B0BCBC"), deleteGlyph=rgb("C98279"),
-    tooltipFriendRim=rgb("8EE69B"), tooltipBlacklistRim=rgb("FF958A"),
-    lfgBlacklist={.75,.25,.22,.8}, lfgBlacklistText=rgb("E03C31"), lfgFriend=rgb("2FCB4F"),
+    lfgBlacklist={.75,.25,.22,.8}, lfgBlacklistText=rgb("E03C31"), lfgFriend=rgb("2AB647"),
     reward=rgb("E0B060"),
     clear={0,0,0,0}, actionHover={1,1,1,.075}, actionPressed={176/255,138/255,104/255,.24}
 }

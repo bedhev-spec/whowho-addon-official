@@ -37,6 +37,7 @@ function SavedSettings.restore(old,scale,version)
         tooltipMembership=old.tooltipMembership~=false,
         saveReminder=old.saveReminder~=false,
         lfgHighlight=old.lfgHighlight~=false,
+        mailFriendSuggestions=old.mailFriendSuggestions~=false,
         guardWarn=old.guardWarn~=false,
         guardDeclineInvites=old.guardDeclineInvites==true,
         groupDwell=SavedSettings.groupDwell(old.groupDwell),

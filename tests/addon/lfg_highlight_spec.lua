@@ -62,6 +62,7 @@ end
 do
     local config={region=3,time=100}
     local p,s,e=T.H.fresh(root,nil,nil,config)
+    p.Signals.limits.text,p.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local w=fakes(e,true)
     s:event("ADDON_LOADED","WhoWho")
     check(w.hooks==1 and p.LfgHighlight.frame==nil,"the browser is already loaded: hooked at once, no waiter")
@@ -101,6 +102,7 @@ local saved={version=1,scopes={["3:101"]={["Guild Person"]={rev=0,reasonIds={"sp
 local c=b:client("Spec User",{shared=saved})
 b:advance(5)
 local p,s,e=c.p,c.s,c.e
+p.Signals.limits.text,p.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
 local w=fakes(e,false)
 check(w.hooks==0 and p.LfgHighlight.frame~=nil and p.LfgHighlight.frame.events.ADDON_LOADED,"browser not loaded: a waiter listens for its addon")
 T.add(c,"Veyra Ashfall",nil,"note",{"fraud"})
@@ -376,7 +378,7 @@ do
     s.errorHandler=function(err) reported[#reported+1]=err end
     local box=e.LFGBrowseFrame.ScrollBox
     local each=box.ForEachFrame
-    box.ForEachFrame=function(_,fn) fn(first); error("walk",0) end
+    box.ForEachFrame=function(_,fn) fn(first); error("walk once",0) end
     check(pcall(p.LfgHighlight.repaint),"a throwing walk does not raise out of the repaint")
     check(#reported==1 and tostring(reported[1]):find("walk",1,true),"the throwing walk reaches the error handler")
     check(shade(p,first)=="red" and shade(p,second)=="none","the row painted before the throw stays, the other is untouched")
@@ -713,9 +715,70 @@ do
     w.rows={}
 end
 
+-- The deferred hook throws: reported once with its own text, nothing raised from the event, the waiter stops, install hooks nothing more.
+-- Only the tooltip half goes: rows still paint, a hover shows no line. A healthy client with the same listing shows its line.
+do
+    local TIP="LFGBrowseSearchEntryTooltip_UpdateAndShow"
+    -- A client whose browser loads late, with both of Blizzard's functions hookable as in the game; throwing: the tooltip hook fails once.
+    local function lateClient(throwing)
+        local p4,s4,e4=T.H.fresh(root,nil,nil,{region=3,time=100})
+        local w4=fakes(e4,false)
+        e4.hooksecurefunc=function(name,fn)
+            if name~="LFGBrowseSearchEntry_Update" and name~=TIP then return end
+            local original=assert(e4[name],"hooksecurefunc: no such function "..name)
+            if name~=TIP then w4.hooks=w4.hooks+1 end
+            e4[name]=function(...) original(...); fn(...) end
+        end
+        local reported={}
+        s4.errorHandler=function(err) reported[#reported+1]=err end
+        s4:event("ADDON_LOADED","WhoWho")
+        check(w4.hooks==0 and p4.LfgHighlight.frame.events.ADDON_LOADED,"setup: waiting for the browser")
+        e4.LFGBrowseSearchEntry_Update=function() w4.updates=w4.updates+1 end
+        e4[TIP]=function(self) self:SetWidth(210); self:SetHeight(137); self:Show() end
+        assert(p4.manual.save(nil,"friend","Mira Stone","",nil))
+        L.listing(s4,1,"Mira Stone",{"Ari North"})
+        L.listing(s4,2,"Mira Stone",{"Ari North"})
+        if throwing then
+            local guard=p4.Signals.guard
+            p4.Signals.guard=function() p4.Signals.guard=guard; error("hook boom",0) end
+        end
+        local loaded=pcall(s4.event,s4,"ADDON_LOADED",BROWSER)
+        local tip=e4.CreateFrame("Frame")
+        tip:SetSize(210,137); tip:Hide()
+        local function shownFrames()
+            local n=0
+            for _,node in ipairs(tip.children) do if node.kind=="Frame" and node.shown then n=n+1 end end
+            return n
+        end
+        return {p=p4,s=s4,e=e4,w=w4,reported=reported,loaded=loaded,tip=tip,shownFrames=shownFrames}
+    end
+
+    local healthy=lateClient(false)
+    check(healthy.loaded and #healthy.reported==0,"control: a healthy late hook raises and reports nothing")
+    check(pcall(healthy.e[TIP],healthy.tip,1),"control: a hover raises nothing")
+    check(healthy.shownFrames()==1,"control: a hover on the same listing shows its line")
+
+    local failed=lateClient(true)
+    local p4,s4,e4,w4,reported=failed.p,failed.s,failed.e,failed.w,failed.reported
+    check(failed.loaded,"a failing deferred hook does not raise from the event")
+    check(#reported==1 and reported[1]=="hook boom","the failed hook is reported once with its own text")
+    check(not p4.LfgHighlight.frame.events.ADDON_LOADED,"the waiter stops listening")
+    p4.LfgHighlight.install()
+    check(w4.hooks==1,"no later install hooks the update again")
+    -- Only the tooltip half is off: the row post-hook is on, so rows paint (state is private: repaint walks the rows only when it is "on").
+    local hooked,walked=w4.row(1),w4.row(2)
+    e4.LFGBrowseSearchEntry_Update(hooked)
+    check(shade(p4,hooked)=="green","after the failed hook the row post-hook still paints a Friend")
+    check(pcall(p4.LfgHighlight.repaint) and shade(p4,walked)=="green","and the state is on: a repaint walks the rows")
+    -- Hovering raises nothing and shows no line: the tooltip hook failed to install.
+    check(pcall(e4[TIP],failed.tip,1),"hovering the row raises nothing")
+    check(failed.shownFrames()==0 and #reported==1,"no tooltip line is shown and nothing more is reported")
+end
+
 -- Missing global after the addon loads: the feature is off for the session, silently.
 do
     local p2,s2,e2=T.H.fresh(root,nil,nil,{region=3,time=100})
+    p2.Signals.limits.text,p2.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     local w2=fakes(e2,false)
     s2:event("ADDON_LOADED","WhoWho")
     check(w2.hooks==0 and p2.LfgHighlight.frame.events.ADDON_LOADED,"setup: waiting for the browser")
@@ -732,6 +795,7 @@ do
     check(pcall(p2.LfgHighlight.repaint) and shade(p2,row)=="none","repaint while off does nothing")
     -- A client without hooksecurefunc: the same.
     local p3,s3,e3=T.H.fresh(root,nil,nil,{region=3,time=100})
+    p3.Signals.limits.text,p3.Signals.limits.total=math.huge,math.huge -- these cases pin the waits; the session budget has its own spec
     e3.LFGBrowseSearchEntry_Update=function() end
     check(pcall(s3.event,s3,"ADDON_LOADED","WhoWho") and p3.initialized,"no hooksecurefunc: boot carries on")
     check(p3.LfgHighlight.frame==nil,"no hooksecurefunc: the feature is off, no waiter")

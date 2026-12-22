@@ -41,7 +41,7 @@ local function plainList(value, limit)
     return n
 end
 
--- A received note as AddressBook note() accepts it: control characters out, line breaks as \n, cut to 256 whole characters.
+-- A received note as AddressBook note() accepts it: control and hidden characters out, line breaks as \n, cut to 256 whole characters.
 -- At most 4096 bytes are read (the note ends on a whole character there); invalid UTF-8 before the end means no note.
 local function cleanNote(value)
     if type(value) ~= "string" then return nil end
@@ -68,7 +68,8 @@ local function cleanNote(value)
         if first == 13 then
             if value:byte(i) == 10 then i = i + 1 end
             char = "\n"
-        elseif (size == 1 and first ~= 10 and (first < 32 or first == 127)) or (first == 194 and second <= 159) then
+        elseif (size == 1 and first ~= 10 and (first < 32 or first == 127)) or (first == 194 and second <= 159)
+            or size > 1 and P.CharacterName.HiddenChar(char) then
             char = nil
         end
         if char then kept, out[#out + 1] = kept + 1, char end
@@ -106,7 +107,7 @@ T.classes = CLASSES
 -- classes: the class the sender's list shows, by record id; a row carries it as "c" and a missing one carries none.
 function T.encode(store, region, withNotes, classes)
     if not T.available() then return nil, "unavailable" end
-    local ok, data = pcall(store.export)
+    local ok, data = P.Signals.try(store.export)
     if not ok or type(data) ~= "table" or type(data.regions) ~= "table" then return nil, "invalid_data" end
     local records = data.regions[region] or {}
     if type(records) ~= "table" then return nil, "invalid_data" end
@@ -121,7 +122,9 @@ function T.encode(store, region, withNotes, classes)
         if record.membership == "blacklist" and record.identityState == "resolved" and type(record.fullName) == "string"
             and not C.Unsupported(record.fullName) and C.IsComplete(record.fullName) and book.validReasons(record.reasonIds) then
             local row = {n = record.fullName, r = cleanReasons(record.reasonIds)}
-            if withNotes and type(record.note) == "string" and record.note ~= "" then row.t = record.note end
+            -- A note saved before hidden characters were stripped is exported without them.
+            local note = withNotes and type(record.note) == "string" and C.StripHidden(record.note)
+            if note and note ~= "" then row.t = note end
             row.c = classes and forever(classes[id])
             list[#list + 1] = row
         end

@@ -905,6 +905,29 @@ do
     end
     check(colorIs(b.textColor,"F2EEE5") and b.shadowOffset[1]==0,"and it is today's")
     check(pb.skin~=nil,"the skin is back after the label was made")
+    do -- a label that cannot be made, through the hover hook: the skin is back, the error is reported, the guard backs off
+        local p,s,e=K.boot(1284,{theme="forever"})
+        local TIP="LFGBrowseSearchEntryTooltip_UpdateAndShow"
+        e.LFGBrowseSearchEntry_Update=function() end
+        e[TIP]=function() end
+        e.hooksecurefunc=function(name,fn) local original=e[name]; e[name]=function(...) original(...); fn(...) end end
+        s:event("ADDON_LOADED","Blizzard_GroupFinder_VanillaStyle")
+        assert(p.manual.save(nil,"friend","Ari North","",nil))
+        dofile(root.."/tests/addon/lfg_support.lua")().listing(s,1,"Ari North",{})
+        local errors={}
+        s.errorHandler=function(err) errors[#errors+1]=tostring(err) end
+        p.Signals.setClock(function() return 1000 end)
+        local skin=p.skin
+        p.Label=function() error("boom label") end
+        local tip=e.CreateFrame("Frame"); tip:SetSize(210,137)
+        e[TIP](tip,1)
+        check(#errors==1 and errors[1]:find("boom label",1,true)~=nil,"the failed label reaches the error handler")
+        check(p.skin==skin,"the skin is back after a failed label")
+        e[TIP](tip,1)
+        local built,reported=#tip.children,#errors
+        for _=1,10 do e[TIP](tip,1) end
+        check(#tip.children==built and #errors==reported,"hovers within the back-off time build and report nothing ("..#tip.children.."/"..built..")")
+    end
     local function minimap(saved)
         local p,s,e=K.boot(1284,saved)
         s:fire(p.Launcher.button,"OnEnter")

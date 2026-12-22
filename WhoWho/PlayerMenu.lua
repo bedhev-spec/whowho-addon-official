@@ -8,7 +8,7 @@ local report = P.Signals.reporter()
 
 local function openAdd(section, name, evidence, owns)
     local open = member(P.Shell, "OpenPlayerAdd")
-    if type(open) == "function" then pcall(open, section, name, evidence, owns) end
+    if type(open) == "function" then P.Signals.try(open, section, name, evidence, owns) end
 end
 
 -- Root buttons only: a nested submenu is built under addon taint and breaks menu close on restricted maps.

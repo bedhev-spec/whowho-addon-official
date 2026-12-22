@@ -253,7 +253,7 @@ end
 -- The frame, built once. A build that throws is not retried: each try would create another global-named frame.
 local function ensureFrame()
     if not frame and not broken then
-        local ok,built=pcall(build)
+        local ok,built=P.Signals.try(build)
         if ok then frame=built else broken=true end
     end
     return frame
@@ -289,15 +289,15 @@ local function display(ids)
     settle()
     P.AchievementBannerFx.play(frame)
     -- On screen: from here a reload never replays them.
-    for _,id in ipairs(ids) do pcall(P.Achievements.markAnnounced,id) end
+    for _,id in ipairs(ids) do P.Signals.try(P.Achievements.markAnnounced,id) end
     -- One sound per banner; a batch pulled back and shown again stays silent.
     local sound=P.manual.achievementSound
     if sound and fresh then
         for _,id in ipairs(ids) do soundDone[id]=true end
-        pcall(sound.playUnlock)
+        P.Signals.try(sound.playUnlock)
     end
     local refresh=P.Shell and P.Shell.RefreshAchievements
-    if refresh then pcall(refresh) end
+    if refresh then P.Signals.try(refresh) end
     return true
 end
 

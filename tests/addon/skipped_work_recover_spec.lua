@@ -25,8 +25,10 @@ local function replace(fn,key,make)
     debug.setupvalue(fn,index,make(real))
 end
 local function guid(i) return ("Player-701-%08x"):format(1000+i) end
-local function bounded(errors,label)
-    check(errors>=50 and errors<=150,label..": an hour of a throwing make-up raises "..errors.." errors, far below the client limit of 1000")
+-- thrown: how often the failing work ran (the back-off pace); errors: how many of those the client saw (the session budget allows 3).
+local function bounded(thrown,errors,label)
+    check(thrown>=50 and thrown<=150,label..": an hour of a throwing make-up runs the failing work "..thrown.." times")
+    check(errors<=3,label..": and raises "..errors.." errors to the client, within the session budget")
 end
 
 -- The sightings observer's guarded world-event function; key is a local it calls.
@@ -34,10 +36,10 @@ local function worldFault(s,key)
     local onEvent=s.observer:GetScript("OnEvent")
     local onWorld=upvalue(onEvent,"onWorldEvent")
     local inner=upvalue(upvalue(onWorld,"guardedWorldEvent"),"fn")
-    local f={armed=false,mute=false,runs=0,onEvent=onEvent,onWorld=onWorld}
+    local f={armed=false,mute=false,runs=0,thrown=0,onEvent=onEvent,onWorld=onWorld}
     replace(inner,key,function(real)
         return function(...)
-            if f.armed then error(key.." throw",0) end
+            if f.armed then f.thrown=f.thrown+1; error(key.." throw",0) end
             if f.mute then return end
             f.runs=f.runs+1
             return real(...)
@@ -110,7 +112,7 @@ do
         s:tick(1)
         if not fire(s,"GROUP_ROSTER_UPDATE") then errors=errors+1 end
     end
-    bounded(errors,"zone seed")
+    bounded(f.thrown,errors,"zone seed")
     f.armed=false
     for _=1,CAP+1 do s:tick(1); fire(s,"GROUP_ROSTER_UPDATE") end
     check(f.runs==1,"zone: the seed runs once when the throw stops")
@@ -146,7 +148,7 @@ local function plateWorld()
         local real=s.B.sightingsPlatesResync
         w.resyncs=0
         s.B.sightingsPlatesResync=function(...)
-            if w.resyncThrows then error("resync throw",0) end
+            if w.resyncThrows then w.thrown=(w.thrown or 0)+1; error("resync throw",0) end
             w.resyncs=w.resyncs+1
             return real(...)
         end
@@ -221,12 +223,13 @@ do
     w.add("nameplate1","Ally 1",guid(1),"Alliance"); w.add("nameplate2","Ally 2",guid(2),"Alliance")
     w.add("nameplate3",hostile,hostileGuid,"Horde")
     w.armed,w.resyncThrows=false,true
+    w.thrown=0
     local errors=0
     for i=1,HOUR do
         s:tick(1)
         if not w.add("nameplate"..(4+i%3),"Ally "..i,guid(i),"Alliance") then errors=errors+1 end
     end
-    bounded(errors,"plate resync")
+    bounded(w.thrown,errors,"plate resync")
     w.resyncThrows=false
     for i=1,CAP+1 do s:tick(1); w.add("nameplate"..(4+i%3),"Ally "..i,guid(i),"Alliance") end
     check(w.resyncs==1 and s.sounds()==1,"plate: the resync runs once when the throw stops and finds the plate")
@@ -242,7 +245,7 @@ local function guildWorld()
         if frame.events.CHAT_MSG_ADDON and frame.scripts.OnEvent then node=frame end
     end
     assert(node,"the Guild Blacklist listener frame")
-    local w={b=b,node=node,errors=0,armed=false,asked=0,askThrows=false}
+    local w={b=b,node=node,errors=0,thrown=0,armed=false,asked=0,askThrows=false}
     local receive=upvalue(upvalue(node.scripts.OnEvent,"guardedReceive"),"fn")
     local real,index=upvalue(receive,"currentState")
     debug.setupvalue(receive,index,function(...)
@@ -251,7 +254,7 @@ local function guildWorld()
     end)
     local request=c.g.requestSync
     c.g.requestSync=function(...)
-        if w.askThrows then error("sync throw",0) end
+        if w.askThrows then w.thrown=w.thrown+1; error("sync throw",0) end
         w.asked=w.asked+1
         return request(...)
     end
@@ -289,8 +292,9 @@ do
     w.message(nil,true); w.message(nil,true)
     w.armed,w.askThrows=false,true
     w.message(nil,true)
+    w.thrown=0
     for _=1,HOUR do w.message() end
-    bounded(w.errors-2,"guild sync")
+    bounded(w.thrown,w.errors-2,"guild sync")
     w.askThrows=false
     for _=1,CAP+1 do w.message() end
     check(w.asked==1,"guild: the sync is asked once when the throw stops")
@@ -303,9 +307,9 @@ local function fellowshipWorld()
     A.unitReader.groupRoster=function() return "party",4 end
     A.unitReader.playerIdentity=function() return nil,nil,"loading" end
     local recheck=A.friendGroup.recheck
-    local w={s=s,armed=false,rechecks=0}
+    local w={s=s,armed=false,rechecks=0,thrown=0}
     A.friendGroup.recheck=function(...)
-        if w.armed then error("recheck throw",0) end
+        if w.armed then w.thrown=w.thrown+1; error("recheck throw",0) end
         w.rechecks=w.rechecks+1
         return recheck(...)
     end
@@ -328,12 +332,13 @@ end
 do
     local w=fellowshipWorld()
     w.armed=true
+    w.thrown=0
     local errors=0
     for _=1,HOUR do
         w.s.advance(1)
         if not w.names() then errors=errors+1 end
     end
-    bounded(errors,"fellowship")
+    bounded(w.thrown,errors,"fellowship")
     w.armed=false
     local before=w.rechecks
     for _=1,CAP+1 do w.s.advance(1); w.names() end
