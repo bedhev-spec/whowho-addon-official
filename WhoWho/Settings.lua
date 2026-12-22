@@ -6,6 +6,9 @@ local position,contentTop,scrollPage,arrangeScroll,sidePane=K.position,K.content
 local swatchHitSize,swatchGap,interfaceSwatch,report=K.swatchHitSize,K.swatchGap,K.interfaceSwatch,K.report
 local slider,arrangeSlider,arrangeToggle,soundSlider,testSoundButton=K.slider,K.arrangeSlider,K.arrangeToggle,K.soundSlider,K.testSoundButton
 
+-- After an update and /reload the client keeps its old file list, so files the update added are not loaded.
+local RESTART="Restart the game to finish the update."
+
 local function placeBand(b,x,y,width)
     position(b,x,y); b:SetWidth(width)
 end
@@ -118,11 +121,11 @@ function P.CreateSettings(window,S)
         ui.guardTitle=band("Invites and whispers",content)
         ui.guardRow=toggleRow(content,"Warn when a blacklisted player invites or whispers you",nil,
             "Warnings are unavailable.",function() return P.db.guardWarn~=false end,
-            function(value) P.db.guardWarn=value; return true end,A.blacklistGuard.available())
+            function(value) P.db.guardWarn=value; return true end,A.blacklistGuard~=nil and A.blacklistGuard.available())
         S.guardWarn=ui.guardRow.control
         ui.declineRow=toggleRow(content,"Decline group invites from blacklisted players",nil,
             "Declining invites is unavailable.",function() return P.db.guardDeclineInvites==true end,
-            function(value) P.db.guardDeclineInvites=value; return true end,A.blacklistGuard.declineAvailable())
+            function(value) P.db.guardDeclineInvites=value; return true end,A.blacklistGuard~=nil and A.blacklistGuard.declineAvailable())
         S.guardDeclineInvites=ui.declineRow.control
         local sound=A.alertSound
         local soundAvailable=sound.available()
@@ -237,8 +240,8 @@ function P.CreateSettings(window,S)
         end)
         -- The theme is read at load: a click saves the choice, and a line asks for a reload when it differs from the running one.
         local skin=P.ForeverSkin
-        local usable=skin.available()
-        local running=skin.active() and "forever" or "whowho"
+        local usable=skin~=nil and skin.available()
+        local running=skin and skin.active() and "forever" or "whowho"
         ui.themeTitle=label("Theme","body",C.body,general)
         ui.themeNote=label("Reload to apply the theme.","small",C.muted,general)
         ui.themeNote:SetWordWrap(true)
@@ -253,7 +256,7 @@ function P.CreateSettings(window,S)
         local function saved() return usable and P.db.theme=="forever" and "forever" or "whowho" end
         function showNote(refused)
             local differs=usable and saved()~=running
-            ui.themeNote:SetText(L(not usable and "Not available in this game version."
+            ui.themeNote:SetText(L(not usable and (skin and "Not available in this game version." or RESTART)
                 or refused and "Try again after combat." or "Reload to apply the theme."))
             ui.themeNote:SetShown(differs or not usable)
             ui.themeReload:SetShown(differs)
@@ -279,7 +282,7 @@ function P.CreateSettings(window,S)
             S.interfaceColorChoices[preset.id]=interfaceSwatch(general,preset)
         end
         -- The skin keeps its own palette: the choice is hidden and takes no room.
-        if skin.active() then
+        if skin and skin.active() then
             ui.colorsTitle:Hide()
             for _,swatch in pairs(S.interfaceColorChoices) do swatch:Hide() end
         end
@@ -410,10 +413,15 @@ function P.CreateSettings(window,S)
     end
 
     local alertsUi,friendsUi,encountersUi,generalUi,changelogUi=buildAlerts(),buildFriends(),buildEncounters(),buildGeneral(),buildChangelog()
-    local transferUi
-    transferUi=P.SettingsTransfer.Build(pages.transfer,S,function()
-        if transferUi and pane:GetWidth()>0 then pane:Arrange(pane:GetWidth()) end
-    end)
+    local transferUi,transferNote
+    if P.SettingsTransfer then
+        transferUi=P.SettingsTransfer.Build(pages.transfer,S,function()
+            if transferUi and pane:GetWidth()>0 then pane:Arrange(pane:GetWidth()) end
+        end)
+    else
+        transferNote=label(RESTART,"body",C.muted,pages.transfer)
+        transferNote:SetWordWrap(true)
+    end
 
     -- Right-hand pane, as wide as the roster detail pane; none in compact.
     local side=sidePane(pane)
@@ -565,7 +573,7 @@ function P.CreateSettings(window,S)
             end
         end
         local scaleY=colorsY
-        if not P.ForeverSkin.active() then
+        if not (P.ForeverSkin and P.ForeverSkin.active()) then
             position(ui.colorsTitle,x,colorsY)
             ui.colorsTitle:SetHeight(32); ui.colorsTitle:SetJustifyV("MIDDLE")
             local swatchX=x+math.ceil(ui.colorsTitle:GetUnboundedStringWidth())+8
@@ -684,7 +692,11 @@ function P.CreateSettings(window,S)
         arrangeFriends(friendsUi,x,content,groupY,rowY)
         arrangeEncounters(encountersUi,x,content,groupY,rowY)
         arrangeGeneral(generalUi,x,content,right,column,groupY-drop,viewHeight,inPane)
-        P.SettingsTransfer.Arrange(transferUi,x,math.min(width-2*x,640),width,viewHeight)
+        if transferUi then
+            P.SettingsTransfer.Arrange(transferUi,x,math.min(width-2*x,640),width,viewHeight)
+        else
+            transferNote:SetWidth(math.min(width-2*x,640)); position(transferNote,x,groupY)
+        end
         arrangeChangelog(changelogUi,x,math.max(1,width-2*x),groupY,math.max(1,self:GetHeight()-groupY-x))
         if not inPane then return end
         side:ClearAllPoints(); side:SetPoint("TOPRIGHT"); side:SetSize(paneWidth,self:GetHeight()); side:Arrange(paneWidth,self:GetHeight())

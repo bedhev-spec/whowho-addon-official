@@ -15,6 +15,7 @@ WhowhoPreview.localeFr = {
     ["Reload now"] = "Recharger",
     ["Try again after combat."] = "Impossible en combat. Réessayez après le combat.",
     ["Not available in this game version."] = "Indisponible dans cette version du jeu.",
+    ["Restart the game to finish the update."] = "Redémarrez le jeu pour terminer la mise à jour.",
     ["Blacklisted player"] = "Joueur sur liste noire",
     ["Default"] = "Par défaut",
     ["Cyan Slate"] = "Ardoise cyan",

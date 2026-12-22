@@ -6,7 +6,7 @@ Vous vous souvenez du tank qui a attiré toute la salle et sauvé le groupe quan
 
 ## Installation
 
-Téléchargez `WhoWho-*.zip` depuis les [versions publiées sur GitHub](https://github.com/bedhev-spec/whowho-addon-official/releases). Fermez le jeu, puis extrayez le dossier `WhoWho` dans `Interface/AddOns`. Lancez Forever et ouvrez WhoWho avec le bouton de la minicarte ou la commande `/wwpreview`.
+Téléchargez `WhoWho-*.zip` depuis les [versions publiées sur GitHub](https://github.com/bedhev-spec/whowho-addon-official/releases). Fermez le jeu, puis extrayez le dossier `WhoWho` dans `Interface/AddOns`. Fermez aussi le jeu pour les mises à jour : `/reload` ne charge pas les nouveaux fichiers. Lancez Forever et ouvrez WhoWho avec le bouton de la minicarte ou la commande `/wwpreview`.
 
 ## Amis, listes noires et rencontres
 

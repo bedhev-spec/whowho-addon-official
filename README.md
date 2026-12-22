@@ -6,7 +6,7 @@ Remember the tank who pulled the whole room and somehow saved the run? How about
 
 ## Install
 
-Download `WhoWho-*.zip` from [GitHub Releases](../../releases). With the game closed, extract the `WhoWho` folder into `Interface/AddOns`. Launch Forever and open WhoWho from the minimap button or type `/wwpreview`.
+Download `WhoWho-*.zip` from [GitHub Releases](../../releases). With the game closed, extract the `WhoWho` folder into `Interface/AddOns`. Close the game for updates too: a `/reload` does not load new files. Launch Forever and open WhoWho from the minimap button or type `/wwpreview`.
 
 ## Friends, blacklists, and run-ins
 

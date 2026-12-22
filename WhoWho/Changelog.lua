@@ -34,6 +34,13 @@ M.entries={
             fr={
                 "Les deux boutons de la fenêtre « Vider la liste » ne se touchent plus.",
             }},
+        {kind="misc",
+            en={
+                "After this update, restart the game once. A /reload does not load the new files.",
+            },
+            fr={
+                "Après cette mise à jour, redémarrez le jeu une fois. Un /reload ne charge pas les nouveaux fichiers.",
+            }},
     }},
     {version="1.2.4",sections={
         {kind="new",
