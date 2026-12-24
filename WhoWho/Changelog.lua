@@ -13,33 +13,43 @@ M.entries={
     {version="1.2.5",sections={
         {kind="new",
             en={
-                "We heard you like vanilla? New theme: Forever. It dresses the whole addon, banners included, in the game's own textures. Choose it in Settings > General, then reload. The WhoWho look stays the default.",
+                {"We heard you like vanilla? Some red guy told us. After four versions of small features and minor fixes, here is a new theme: Forever.",
+                    sub={
+                        "WhoWho's window and banners now come in the game's own textures.",
+                        "Settings > General > Theme: pick Forever, then click Reload now.",
+                        "The WhoWho look isn't going anywhere, and it's still the default.",
+                    }},
             },
             fr={
-                "Il paraît que vous aimez la vanille ? Nouveau thème : Forever. Toute l’interface de WhoWho, bannières comprises, reprend les textures du jeu. Choisissez-le dans Paramètres > Général, puis rechargez. L’apparence WhoWho reste celle par défaut.",
+                {"Il paraît que vous aimez la vanille ? C’est un type en rouge qui nous l’a dit. Après quatre versions de petits ajouts et de corrections mineures, voici un nouveau thème : Forever.",
+                    sub={
+                        "La fenêtre et les bannières de WhoWho reprennent maintenant les textures du jeu.",
+                        "Paramètres > Général > Thème : choisissez Forever, puis cliquez sur Recharger.",
+                        "L’apparence WhoWho ne disparaît pas, et reste celle par défaut.",
+                    }},
             }},
         {kind="improved",
             en={
-                "The True Colors achievement can also be earned with the Forever theme.",
-                "Settings > Encounters: players you group with are now saved after 5, 10 or 15 minutes, 10 by default. If yours was 2 minutes, it is now 10. 5 and 10 stay as they are.",
+                "Switching to the Forever theme now counts for the True Colors achievement.",
+                "Players you group with are now saved after 5, 10 or 15 minutes (Settings > Encounters), 10 by default. 2 minutes was barely enough to say hello: if you had it, you now have 10. 5 and 10 stay as they are.",
             },
             fr={
-                "Le succès « Haut en couleur » s’obtient aussi avec le thème Forever.",
-                "Paramètres > Rencontres : les joueurs avec qui vous jouez sont maintenant enregistrés après 5, 10 ou 15 minutes, 10 par défaut. Si vous aviez choisi 2 minutes, la durée passe à 10. Les choix 5 et 10 ne changent pas.",
+                "Passer au thème Forever compte maintenant pour le succès « Haut en couleur ».",
+                "Les joueurs avec qui vous jouez sont maintenant enregistrés après 5, 10 ou 15 minutes (Paramètres > Rencontres), 10 par défaut. 2 minutes, c’était à peine le temps de dire bonjour : si vous aviez ce choix, vous passez à 10. Les choix 5 et 10 ne changent pas.",
             }},
         {kind="fixed",
             en={
-                "The two buttons of the Clear list dialog no longer touch each other.",
+                "The two buttons of the Clear list dialog no longer touch each other. Personal space matters.",
             },
             fr={
-                "Les deux boutons de la fenêtre « Vider la liste » ne se touchent plus.",
+                "Les deux boutons de la fenêtre « Vider la liste » ne se touchent plus. Chacun son espace.",
             }},
         {kind="misc",
             en={
-                "If you updated while the game was running, restart it: a /reload does not load the new files.",
+                "Updated while the game was running? Restart it: a /reload does not load the new files.",
             },
             fr={
-                "Si vous avez fait la mise à jour pendant que le jeu tournait, redémarrez-le : un /reload ne charge pas les nouveaux fichiers.",
+                "Vous avez fait la mise à jour pendant que le jeu tournait ? Redémarrez-le : un /reload ne charge pas les nouveaux fichiers.",
             }},
     }},
     {version="1.2.4",sections={
