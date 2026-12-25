@@ -13,7 +13,7 @@ M.entries={
     {version="1.2.5",sections={
         {kind="new",
             en={
-                {"Some big red guys told me you like vanilla. After four versions of small features and minor fixes, here is a new theme: Forever.",
+                {"Some big red guy told me you like vanilla. After four versions of small features and minor fixes, here is a new theme: Forever.",
                     sub={
                         "WhoWho's window and banners now come in the game's own textures.",
                         "Settings > General > Theme: pick Forever, then click Reload now.",
@@ -21,7 +21,7 @@ M.entries={
                     }},
             },
             fr={
-                {"De grands gars tout rouges m’ont dit que vous aimiez la vanille. Après quatre versions de petits ajouts et de corrections mineures, voici un nouveau thème : Forever.",
+                {"Un gros monsieur rouge m’a dit que vous aimiez la vanille. Après quatre versions de petits ajouts et de corrections mineures, voici un nouveau thème : Forever.",
                     sub={
                         "La fenêtre et les bannières de WhoWho reprennent maintenant les textures du jeu.",
                         "Paramètres > Général > Thème : choisissez Forever, puis cliquez sur Recharger.",
