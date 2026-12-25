@@ -150,7 +150,39 @@ do
     end
 end
 
--- The sweep is one reportAll: load, then palette (non-default only), then roster (with a store only).
+-- Palette: the running WoW Forever theme earns True Colors at load, once; a theme without its art does not.
+do
+    local K=dofile(root.."/tests/addon/skin_support.lua")(root,H)
+    local TRUE="whowho.true-colors"
+    local function themed(prefs,mode,ach)
+        return login{prefs=prefs,ach=ach,time=ach and 9000 or nil,db=deepCopy(emptyBook),hook=function(_,e) K.install(e,mode) end}
+    end
+    local function announcements(p)
+        local n=0
+        p.Achievements.listen(function(id) if id==TRUE then n=n+1 end end)
+        return n
+    end
+    local p,_,e=themed{theme="forever"}
+    check(p.skin~=nil and p.db.interfaceColor==p.defaultInterfaceColor,"the theme runs with the default colors")
+    check(ids(earned(e))=="whowho.new-chapter,whowho.thanks,whowho.true-colors","the running theme earns True Colors, got "..ids(earned(e)))
+    check(earned(e)[TRUE].at==1000 and announcements(p)==1,"earned at load and announced once")
+    check(p.Achievements.markAnnounced(TRUE),"True Colors is marked announced")
+    for look,prefs in pairs({theme={theme="forever"},WhoWho={}}) do
+        local again,_,e2=themed(prefs,nil,deepCopy(e.WhowhoAchievementDB))
+        check((again.skin~=nil)==(look=="theme"),"the next login runs the "..look.." look")
+        check(earned(e2)[TRUE].at==1000 and earned(e2)[TRUE].announced==true,"it stays earned in the "..look.." look")
+        check(announcements(again)==0,"and is not announced again in the "..look.." look")
+    end
+    local q,_,e3=themed{}
+    check(q.ForeverSkin.available() and not earned(e3)[TRUE],"the WhoWho look with the default colors does not earn it")
+    for _,mode in ipairs({"noTexture","noNine","applyThrows"}) do
+        local r,_,e4=themed({theme="forever"},mode)
+        check(r.db.theme=="forever" and r.skin==nil,mode..": the theme is chosen but cannot start")
+        check(ids(earned(e4))=="whowho.new-chapter,whowho.thanks",mode..": a theme that cannot start does not earn it, got "..ids(earned(e4)))
+    end
+end
+
+-- The sweep is one reportAll: load, then palette (a non-default color or the running theme), then roster (with a store only).
 local function sweep(o)
     local sent
     o.hook=function(p)

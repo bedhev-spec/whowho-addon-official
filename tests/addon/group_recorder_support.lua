@@ -4,6 +4,8 @@
 return function(root)
 local H=dofile(root.."/tests/addon/harness.lua")
 local R={H=H}
+-- The stay the older specs run with: the shortest choice, longer than the 120 s raid rule.
+R.STAY=300
 local NAMES={"Ari North","Bea North","Cia North","Dax North","Eli North","Fay North"}
 
 R.SELF="Player-1-00000FFF"
@@ -22,11 +24,11 @@ function R.copy(v)
 end
 
 -- opts.group: a saved WhowhoGroupDB (a reload keeps the old one).
--- opts.dwell: the stay setting; 120 by default, the older specs' 2 min. false keeps the saved-settings default (300).
+-- opts.dwell: the stay setting; R.STAY by default. false keeps the saved-settings default (600).
 function R.boot(opts)
     opts=opts or {}
-    -- 120 s early: a first settle lands on 1000 with its members just recorded.
-    local config={region=3,time=880}
+    -- One stay early: a first settle lands on 1000 with its members just recorded.
+    local config={region=3,time=1000-R.STAY}
     local p,s,e=H.fresh(root,nil,nil,config)
     local w={raid=false,members=0,units={},combat=false,home=true,instGroup=false,
         itype="none",iname="Eastern Kingdoms",iid=0,zone="Westfall",day="2026-12-05"}
@@ -61,7 +63,7 @@ function R.boot(opts)
     e.C_Timer={After=function(delay,fn) timers[#timers+1]={fn=fn,delay=delay,due=config.time+delay} end}
     if opts.group then e.WhowhoGroupDB=opts.group end
     s:event("ADDON_LOADED","WhoWho")
-    if opts.dwell~=false then p.db.groupDwell=opts.dwell or 120 end
+    if opts.dwell~=false then p.db.groupDwell=opts.dwell or R.STAY end
 
     local r={p=p,s=s,e=e,w=w,config=config,timers=timers}
     function r.fire() s:event("GROUP_ROSTER_UPDATE") end
@@ -91,7 +93,7 @@ function R.boot(opts)
         end
         config.time=to
     end
-    -- A roster event, then the clock moves to each dwell timer that read armed and it runs: new members are 120 s in the party.
+    -- A roster event, then the clock moves to each dwell timer that read armed and it runs: new members have stayed long enough.
     function r.settle()
         r.fire(); r.run()
         for _=1,3 do

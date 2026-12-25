@@ -6,6 +6,9 @@ local position,contentTop,scrollPage,arrangeScroll,sidePane=K.position,K.content
 local swatchHitSize,swatchGap,interfaceSwatch,report=K.swatchHitSize,K.swatchGap,K.interfaceSwatch,K.report
 local slider,arrangeSlider,arrangeToggle,soundSlider,testSoundButton=K.slider,K.arrangeSlider,K.arrangeToggle,K.soundSlider,K.testSoundButton
 
+-- After an update and /reload the client keeps its old file list, so files the update added are not loaded.
+local RESTART="Restart the game to finish the update."
+
 local function placeBand(b,x,y,width)
     position(b,x,y); b:SetWidth(width)
 end
@@ -39,6 +42,7 @@ function P.CreateSettings(window,S)
     title:SetHeight(36); title:SetJustifyV("MIDDLE")
     local tabRule=pane:CreateTexture(nil,"BORDER")
     tabRule:SetHeight(1); tabRule:SetColorTexture(unpack(C.line))
+    P.Dress("tabRule",tabRule,0)
     local onSelect -- set once the side pane exists
     local function selectPage(key)
         selected=key
@@ -116,12 +120,12 @@ function P.CreateSettings(window,S)
         S.tooltipMembership=ui.tooltipRow.control
         ui.guardTitle=band("Invites and whispers",content)
         ui.guardRow=toggleRow(content,"Warn when a blacklisted player invites or whispers you",nil,
-            "Warnings are unavailable.",function() return P.db.guardWarn~=false end,
-            function(value) P.db.guardWarn=value; return true end,A.blacklistGuard.available())
+            A.blacklistGuard and "Warnings are unavailable." or RESTART,function() return P.db.guardWarn~=false end,
+            function(value) P.db.guardWarn=value; return true end,A.blacklistGuard~=nil and A.blacklistGuard.available())
         S.guardWarn=ui.guardRow.control
         ui.declineRow=toggleRow(content,"Decline group invites from blacklisted players",nil,
-            "Declining invites is unavailable.",function() return P.db.guardDeclineInvites==true end,
-            function(value) P.db.guardDeclineInvites=value; return true end,A.blacklistGuard.declineAvailable())
+            A.blacklistGuard and "Declining invites is unavailable." or RESTART,function() return P.db.guardDeclineInvites==true end,
+            function(value) P.db.guardDeclineInvites=value; return true end,A.blacklistGuard~=nil and A.blacklistGuard.declineAvailable())
         S.guardDeclineInvites=ui.declineRow.control
         local sound=A.alertSound
         local soundAvailable=sound.available()
@@ -225,17 +229,62 @@ function P.CreateSettings(window,S)
             if dragging then display(value) else P.SetScale(value) end
         end)
         pane:SetScript("OnHide",function(self) self:CancelScale() end)
+        local showNote
         pane:SetScript("OnShow",function()
             cancelled=false
             syncBannerButton()
+            showNote() -- before RefreshAlerts, which arranges the pane
             if pane.RefreshGuildAvailability then pane:RefreshGuildAvailability() end
             if pane.RefreshAlerts then pane:RefreshAlerts() end
             pane:RefreshSummary()
         end)
+        -- The theme is read at load: a click saves the choice, and a line asks for a reload when it differs from the running one.
+        local skin=P.ForeverSkin
+        local usable=skin~=nil and skin.available()
+        local running=skin and skin.active() and "forever" or "whowho"
+        ui.themeTitle=label("Theme","body",C.body,general)
+        ui.themeNote=label("Reload to apply the theme.","small",C.muted,general)
+        ui.themeNote:SetWordWrap(true)
+        local function arrangePane()
+            if pane:GetWidth()>0 then pane:Arrange(pane:GetWidth()) end
+        end
+        ui.themeReload=P.Button(general,L("Reload now"),100,32,function()
+            showNote(P.SaveReminder.reload()==false)
+            arrangePane()
+        end)
+        P.RoundButton(ui.themeReload)
+        local function saved() return usable and P.db.theme=="forever" and "forever" or "whowho" end
+        function showNote(refused)
+            local differs=usable and saved()~=running
+            ui.themeNote:SetText(L(not usable and (skin and "Not available in this game version." or RESTART)
+                or refused and "Try again after combat." or "Reload to apply the theme."))
+            ui.themeNote:SetShown(differs or not usable)
+            ui.themeReload:SetShown(differs)
+        end
+        ui.themeSwitch=P.CreateViewSwitch(general,function(key)
+            if not usable then return end
+            P.db.theme=key=="forever" and "forever" or nil
+            ui.themeSwitch:Paint(key)
+            showNote()
+            arrangePane()
+        end,{{"whowho","WhoWho"},{"forever","Forever"}})
+        ui.themeSwitch:Paint(saved())
+        if not usable then
+            ui.themeSwitch:SetAlpha(.5)
+            for _,button in pairs(ui.themeSwitch.buttons) do P.SetEnabled(button,false) end
+        end
+        showNote()
+        S.themeTitle,S.themeSwitch,S.themeNote,S.themeReload=ui.themeTitle,ui.themeSwitch,ui.themeNote,ui.themeReload
         ui.colorsTitle=label("Colors","body",C.body,general)
+        S.colorsTitle=ui.colorsTitle
         S.interfaceColorChoices={}
         for _,preset in ipairs(P.interfaceColors) do
             S.interfaceColorChoices[preset.id]=interfaceSwatch(general,preset)
+        end
+        -- The skin keeps its own palette: the choice is hidden and takes no room.
+        if skin and skin.active() then
+            ui.colorsTitle:Hide()
+            for _,swatch in pairs(S.interfaceColorChoices) do swatch:Hide() end
         end
         ui.worldSightingsTitle=band("World sightings",general)
         ui.nameplateRow=toggleRow(general,"Use visible player nameplates",
@@ -300,9 +349,9 @@ function P.CreateSettings(window,S)
         ui.saveRow=toggleRow(general,"Save reminder","Reminds you to save every 45 minutes if a change was detected. WoW still saves for you when you leave the game.",nil,function() return P.db.saveReminder~=false end,
             function(value) P.db.saveReminder=value; P.Signals.try(function() P.SaveReminder.refresh() end); return true end,true)
         S.saveReminder=ui.saveRow.control
-        ui.mailRow=toggleRow(general,"Suggest Friends in mail recipients","Friends whose name starts with what you type in the To box come first, in teal.",nil,
+        ui.mailRow=toggleRow(general,"Suggest Friends in mail recipients","Friends whose name starts with what you type in the To box come first, in teal.",RESTART,
             function() return P.db.mailFriendSuggestions~=false end,
-            function(value) P.db.mailFriendSuggestions=value; return true end,true)
+            function(value) P.db.mailFriendSuggestions=value; return true end,P.MailSuggest~=nil)
         S.mailFriendSuggestions=ui.mailRow.control
         return ui
     end
@@ -322,7 +371,7 @@ function P.CreateSettings(window,S)
         end,true)
         S.lfgHighlight=ui.lfgRow.control
         ui.groupsTitle=band("Groups",page)
-        local choices={{120,"2 min"},{300,"5 min"},{600,"10 min"}}
+        local choices={{300,"5 min"},{600,"10 min"},{900,"15 min"}}
         ui.dwellRow=K.choiceRow(page,"Record a player after",
             "They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster. The same stay applies to your team in battlegrounds and arenas.",
             -- A recorder that failed to load must not stop the window: the click then saves nothing.
@@ -364,10 +413,15 @@ function P.CreateSettings(window,S)
     end
 
     local alertsUi,friendsUi,encountersUi,generalUi,changelogUi=buildAlerts(),buildFriends(),buildEncounters(),buildGeneral(),buildChangelog()
-    local transferUi
-    transferUi=P.SettingsTransfer.Build(pages.transfer,S,function()
-        if transferUi and pane:GetWidth()>0 then pane:Arrange(pane:GetWidth()) end
-    end)
+    local transferUi,transferNote
+    if P.SettingsTransfer then
+        transferUi=P.SettingsTransfer.Build(pages.transfer,S,function()
+            if transferUi and pane:GetWidth()>0 then pane:Arrange(pane:GetWidth()) end
+        end)
+    else
+        transferNote=label(RESTART,"body",C.muted,pages.transfer)
+        transferNote:SetWordWrap(true)
+    end
 
     -- Right-hand pane, as wide as the roster detail pane; none in compact.
     local side=sidePane(pane)
@@ -494,14 +548,40 @@ function P.CreateSettings(window,S)
             layout=compactGeneralRow
         end
         placeBand(ui.windowTitle,x,windowY,content)
-        local colorsY=windowY+30
-        position(ui.colorsTitle,x,colorsY)
-        ui.colorsTitle:SetHeight(32); ui.colorsTitle:SetJustifyV("MIDDLE")
-        local swatchX=x+math.ceil(ui.colorsTitle:GetUnboundedStringWidth())+8
-        for index,preset in ipairs(P.interfaceColors) do
-            position(S.interfaceColorChoices[preset.id],swatchX+(index-1)*(swatchHitSize+swatchGap),colorsY+1)
+        local themeY=windowY+30
+        position(ui.themeTitle,x,themeY)
+        ui.themeTitle:SetHeight(32); ui.themeTitle:SetJustifyV("MIDDLE")
+        position(ui.themeSwitch,x+math.ceil(ui.themeTitle:GetUnboundedStringWidth())+8,themeY+math.floor((32-ui.themeSwitch:GetHeight())/2))
+        local colorsY=themeY+34
+        if ui.themeNote:IsShown() then
+            -- Beside the button when both fit, else the button under the text.
+            local note,button=ui.themeNote,ui.themeReload
+            local textWidth=math.ceil(note:GetUnboundedStringWidth())+2
+            local buttonWidth=button:IsShown() and button:GetWidth() or 0
+            local sameLine=textWidth+(buttonWidth>0 and 12 or 0)+buttonWidth<=content
+            note:SetWidth(sameLine and textWidth or content); note:SetHeight(0)
+            local noteHeight=math.ceil(note:GetStringHeight())
+            note:SetHeight(noteHeight)
+            if sameLine then
+                position(note,x,colorsY+math.floor((32-noteHeight)/2))
+                position(button,x+textWidth+12,colorsY)
+                colorsY=colorsY+34
+            else
+                position(note,x,colorsY)
+                colorsY=colorsY+noteHeight+4
+                if buttonWidth>0 then position(button,x,colorsY); colorsY=colorsY+34 end
+            end
         end
-        local scaleY=colorsY+34
+        local scaleY=colorsY
+        if not (P.ForeverSkin and P.ForeverSkin.active()) then
+            position(ui.colorsTitle,x,colorsY)
+            ui.colorsTitle:SetHeight(32); ui.colorsTitle:SetJustifyV("MIDDLE")
+            local swatchX=x+math.ceil(ui.colorsTitle:GetUnboundedStringWidth())+8
+            for index,preset in ipairs(P.interfaceColors) do
+                position(S.interfaceColorChoices[preset.id],swatchX+(index-1)*(swatchHitSize+swatchGap),colorsY+1)
+            end
+            scaleY=colorsY+34
+        end
         arrangeSlider(x,ui.scaleTitle,S.scaleSlider,S.scaleLabel,scaleY,right,math.min(480,math.floor(content*.70)))
         local worldY=scaleY+layout.scaleGap
         placeBand(ui.worldSightingsTitle,x,worldY,content)
@@ -512,7 +592,7 @@ function P.CreateSettings(window,S)
         if ui.guildStatusNotice:IsShown() then
             ui.guildStatusNotice:SetWidth(content-28)
             local statusHeight=math.ceil(ui.guildStatusNotice:GetStringHeight())
-            guildBottom=guildY+math.max(layout.singleLineHeight or layout.minHeight,statusHeight+8)
+            guildBottom=guildY+math.max(layout.singleLineHeight or layout.minHeight,statusHeight+8)+2*P.LayoutMetrics.cellPad
             position(ui.guildStatusNotice,x+14,guildY+math.floor((guildBottom-guildY-statusHeight)/2))
         else
             guildBottom=arrangeToggle(x,content,ui.guildBlacklistRow,guildY,compactGeneralRow)
@@ -612,7 +692,11 @@ function P.CreateSettings(window,S)
         arrangeFriends(friendsUi,x,content,groupY,rowY)
         arrangeEncounters(encountersUi,x,content,groupY,rowY)
         arrangeGeneral(generalUi,x,content,right,column,groupY-drop,viewHeight,inPane)
-        P.SettingsTransfer.Arrange(transferUi,x,math.min(width-2*x,640),width,viewHeight)
+        if transferUi then
+            P.SettingsTransfer.Arrange(transferUi,x,math.min(width-2*x,640),width,viewHeight)
+        else
+            transferNote:SetWidth(math.min(width-2*x,640)); position(transferNote,x,groupY)
+        end
         arrangeChangelog(changelogUi,x,math.max(1,width-2*x),groupY,math.max(1,self:GetHeight()-groupY-x))
         if not inPane then return end
         side:ClearAllPoints(); side:SetPoint("TOPRIGHT"); side:SetSize(paneWidth,self:GetHeight()); side:Arrange(paneWidth,self:GetHeight())

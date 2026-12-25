@@ -5,6 +5,7 @@ local A=P.manual
 local C=P.colors
 local M=P.EncounterModel
 local dateText,zoneName=M.dateText,M.zoneName
+local LM=P.LayoutMetrics
 local copySize,copyIcon=24,20
 local read,member=A.nativeRead.read,A.nativeRead.member
 local D={}
@@ -24,10 +25,18 @@ local function clipped(field,singleLine)
     return field:GetStringHeight()>field:GetHeight()
 end
 
+-- With a band the prompt's first line centres in it. Display(nil) runs it: every Arrange and SetPrompt is followed by a Display.
+local function placePrompt(panel,prompt,docked)
+    local line=P.FirstLine(prompt)
+    local top=LM.headAt(docked,line,23)
+    prompt:ClearAllPoints(); prompt:SetPoint("TOPLEFT",25,-top)
+    P.Dress("detailHead",panel,top,line,math.ceil(prompt:GetStringHeight()),docked==true)
+end
+
 -- The scroll area owns its text; the record action remains accessible below it.
 function D.Create(pane,copyRecord)
     local panel=CreateFrame("Frame",nil,pane)
-    P.Paint(panel,C.raised)
+    P.Dress("detailPane",panel,P.Paint(panel,C.raised))
     local paneEdge=P.PaneEdge(panel,"LEFT")
     local prompt=label(panel,"Select an encounter to see details","body",C.muted)
     prompt:SetWordWrap(true); prompt:SetJustifyV("TOP")
@@ -54,6 +63,7 @@ function D.Create(pane,copyRecord)
     local copy=P.CopyNameButton(content,L("Copy name"),copyRecord,copySize,copyIcon)
     P.Tooltip(copy,L("Copy name"))
     local bound,paintedGroup,paintedKey,docked
+    local viewTop=0 -- the view's top in the panel, set by Arrange
     local function place(field,x,y,w)
         field:ClearAllPoints(); field:SetPoint("TOPLEFT",x,-y)
         field:SetWidth(w); field:SetWordWrap(true); field:SetNonSpaceWrap(true)
@@ -70,6 +80,8 @@ function D.Create(pane,copyRecord)
         self:ClearAllPoints(); self:SetPoint("TOPLEFT",x,-y); self:SetSize(w,h)
         paneEdge:SetShown(docked)
         local pad,top,bottom=docked and 25 or 18,docked and 20 or 18,docked and 68 or 52
+        if LM.headBand>0 then top=LM.headStart(docked) end
+        viewTop=top
         view:ClearAllPoints(); view:SetPoint("TOPLEFT",pad,-top)
         view:SetSize(w-2*pad,math.max(1,h-top-bottom))
     end
@@ -87,6 +99,7 @@ function D.Create(pane,copyRecord)
         prompt:SetShown(group==nil); view:SetShown(group~=nil)
         if not group then
             bound,paintedGroup=nil,nil
+            placePrompt(panel,prompt,docked)
             return
         end
         local key=table.concat(reasons,"\31").."\30"..affiliation.."\30"..(className or "")
@@ -102,11 +115,16 @@ function D.Create(pane,copyRecord)
         local _,fontSize=name:GetFont()
         local copyY=math.floor(fontSize*0.77+0.5)-(copy:GetHeight()-4)
         local shift=math.max(0,-copyY)
+        local copyTop=copyY+shift
+        local line=P.FirstLine(name)
+        -- In a band the name and the button centre on its first line.
+        if LM.headBand>0 then shift=LM.headRoom(line); copyTop=shift+(line-copy:GetHeight())/2 end
         local y=place(name,0,shift,nameWidth)
+        local nameHeight=y-shift
         local single=name:GetUnboundedStringWidth()<=nameWidth
         copy:ClearAllPoints()
-        copy:SetPoint("TOPLEFT",single and math.ceil(name:GetUnboundedStringWidth())+6 or nameWidth+6,-(copyY+shift))
-        y=math.max(y,copyY+shift+copy:GetHeight())+6
+        copy:SetPoint("TOPLEFT",single and math.ceil(name:GetUnboundedStringWidth())+6 or nameWidth+6,-copyTop)
+        y=math.max(y,copyTop+copy:GetHeight())+6+LM.headGap
         local parts={}
         if className then parts[#parts+1]=className end
         if affiliation~=L("Unknown") then parts[#parts+1]=affiliation end
@@ -158,10 +176,11 @@ function D.Create(pane,copyRecord)
         local limit=math.max(0,content:GetHeight()-view:GetHeight())
         view:SetVerticalScroll(math.min(scroll,limit))
         view:EnableMouseWheel(limit>0)
+        P.Dress("detailHead",panel,viewTop+shift,line,nameHeight,docked==true,view)
         bound=group.key
     end
     panel:Hide()
     return panel,copy
 end
 
-D.label,D.clipped=label,clipped
+D.label,D.clipped,D.placePrompt=label,clipped,placePrompt

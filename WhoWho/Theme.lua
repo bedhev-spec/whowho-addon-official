@@ -96,16 +96,33 @@ for _,preset in ipairs(P.interfaceColors) do
 end
 presets[defaultPalette]=defaults
 
+-- Optional painters by part name for a second look, set by ForeverSkin.start. Dress runs one and tells the caller:
+-- a painter that returns false declines and today's drawing runs; one that returns nothing has drawn.
+P.skin=nil
+-- A painter that throws must not stop what it dresses: P.skinUndo gives its textures back, today's drawing runs, and the error is
+-- reported (back-off per error text, at most 3 times per session). Signals loads after this file; skin is only set once every file has loaded.
+function P.Dress(part,...)
+    local paint=P.skin and P.skin[part]
+    if not paint then return false end
+    local ok,result=P.Signals.try(paint,...)
+    local undo=not ok and P.skinUndo and P.skinUndo[part]
+    if undo then P.Signals.try(undo,...) end
+    return ok and result~=false
+end
 local activePalette=defaultPalette
 local repaint=setmetatable({}, {__mode="k"})
 function P.BindPalette(widget,apply)
     repaint[widget]=apply
     if apply then apply(widget,activePalette) end
 end
-function P.ApplyInterfaceColor(id)
+local function validColor(id)
     if type(id)~="string" then id=defaultPalette end
     id=retiredPresets[id] or id
     if not presets[id] then id=defaultPalette end
+    return id
+end
+function P.ApplyInterfaceColor(id)
+    id=validColor(id)
     if id~=activePalette then
         activePalette=id
         -- Preserve references already held by selection and pointer feedback.
@@ -113,11 +130,13 @@ function P.ApplyInterfaceColor(id)
             local color=presets[id][role] or default
             for channel,value in ipairs(color) do C[role][channel]=value end
         end
-        for widget,apply in pairs(repaint) do apply(widget,id) end
+        for widget,apply in pairs(repaint) do if not widget.dressed then apply(widget,id) end end
     end
     return id
 end
+-- While a skin is on its own palette stays; the choice is only kept, for the WhoWho theme.
 function P.SetInterfaceColor(value)
+    if P.skin then P.db.interfaceColor=validColor(value); return end
     P.db.interfaceColor=P.ApplyInterfaceColor(value)
 end
 local function bindColor(widget,method,color)
@@ -129,9 +148,11 @@ local function bindColor(widget,method,color)
     end
 end
 function P.SetPaletteFill(texture,color)
+    if texture.dressed then return end
     bindColor(texture,texture.SetColorTexture,color)
 end
 function P.SetPaletteTint(texture,color)
+    if texture.dressed then return end
     bindColor(texture,texture.SetVertexColor,color)
 end
 function P.SetPaletteText(label,color)
@@ -216,6 +237,7 @@ function P.Paint(frame, color)
     local texture = frame:CreateTexture(nil, "BACKGROUND")
     texture:SetAllPoints(frame)
     P.SetPaletteFill(texture,color)
+    P.Dress("paint",texture,color)
     return texture
 end
 function P.Material(frame, name, slice, layer)
@@ -223,9 +245,11 @@ function P.Material(frame, name, slice, layer)
     texture:SetAllPoints(frame)
     texture:SetTexture(P.media.."Ledger"..name..".tga")
     if slice then texture:SetTextureSliceMargins(unpack(slice)) end
+    P.Dress("material",texture,frame,name)
     return texture
 end
 function P.TintMaterial(texture,alternateTint)
+    if texture.dressed then return end
     P.BindPalette(texture,function(self,id)
         local alternate=id~=defaultPalette and id~=cyanSlate
         self:SetDesaturated(alternate)
@@ -249,6 +273,7 @@ local function clearTint(texture)
 end
 local caseReference=rgb("1C2225")
 function P.TintCaseMaterial(texture)
+    if texture.dressed then return end
     P.BindPalette(texture,function(self,id)
         if id==defaultPalette then clearTint(self)
         else tintToReference(self,C.background,caseReference) end
@@ -272,6 +297,7 @@ function P.RosterRowChrome(row)
     edge:SetPoint("TOPLEFT",fill,"TOPLEFT"); edge:SetPoint("BOTTOMLEFT",fill,"BOTTOMLEFT")
     edge:SetWidth(3); P.SetPaletteFill(edge,C.copper); edge:Hide()
     row.leadingEdge=edge
+    P.Dress("rowChrome",row)
 end
 -- Pooled 1 px dashes along horizontal or vertical runs; Begin hides the last set, the pool only grows.
 function P.Dashes(parent,dash,gap,color)
@@ -296,6 +322,7 @@ function P.PaneEdge(frame,side)
     local line=frame:CreateTexture(nil,"BORDER")
     line:SetWidth(1); line:SetPoint("TOP"..side); line:SetPoint("BOTTOM"..side)
     line:SetColorTexture(unpack(C.line))
+    P.Dress("paneEdge",line,frame,side)
     return line
 end
 P.ThemeInternal={rgb=rgb,repaint=repaint,tintToReference=tintToReference,clearTint=clearTint}

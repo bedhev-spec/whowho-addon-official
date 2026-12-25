@@ -23,7 +23,7 @@ section("whowho", {
     {"whowho.thanks", "general/thank-you", "Thanks for Sticking Around", "Used WhoWho before 1.0.", "once", "load", 1, nil, true},
     {"whowho.test-banner", "general/test-alert", "False Alarm", "Show the test banner in Settings.", "once", "testBanner", 1},
     {"whowho.test-sound", "general/test-sound", "Is This Thing On?", "Play the test sound in Settings.", "once", "testSound", 1},
-    {"whowho.true-colors", "general/true-colors", "True Colors", "Change the WhoWho colors in Settings.", "once", "palette", 1},
+    {"whowho.true-colors", "general/true-colors", "True Colors", "Change the WhoWho colors or theme in Settings.", "once", "palette", 1},
     {"whowho.whats-up-doc", "general/whats-up-doc", "What's Up, Doc?", "Open the Changelog to find out.", "once", "changelog", 1},
 })
 section("classes", {

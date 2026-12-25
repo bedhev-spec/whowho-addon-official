@@ -16,7 +16,7 @@ function B.Create(w,list,rosterPointerBlocked,watchMidnight,friendsChangedWhileH
     local help="Checks your group, guild, and Recent Allies. Check status can also try Who for an eligible Friend."
     do
         local batch=P.manual.batchRefresh
-        S.refreshStatus=placeLabel(w,"",24,-689,"meta",C.muted)
+        S.refreshStatus=placeLabel(w,"",24,-P.LayoutMetrics.footerTop(),"meta",C.muted)
         S.refreshStatus:SetWordWrap(false)
         -- Icon-only: the name, help and countdown live in the tooltip.
         S.refreshButton=P.Button(list,"",32,32,function(button)

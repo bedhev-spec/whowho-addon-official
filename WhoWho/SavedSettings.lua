@@ -9,8 +9,8 @@ end
 local points={CENTER=true,TOP=true,BOTTOM=true,LEFT=true,RIGHT=true,TOPLEFT=true,TOPRIGHT=true,BOTTOMLEFT=true,BOTTOMRIGHT=true}
 
 -- Seconds a player must stay in a group before the recorder writes them; any other saved value is the default.
-SavedSettings.dwellChoices={120,300,600}
-SavedSettings.defaultDwell=300
+SavedSettings.dwellChoices={300,600,900}
+SavedSettings.defaultDwell=600
 function SavedSettings.groupDwell(value)
     for _,choice in ipairs(SavedSettings.dwellChoices) do
         if value==choice then return value end
@@ -40,7 +40,9 @@ function SavedSettings.restore(old,scale,version)
         mailFriendSuggestions=old.mailFriendSuggestions~=false,
         guardWarn=old.guardWarn~=false,
         guardDeclineInvites=old.guardDeclineInvites==true,
-        groupDwell=SavedSettings.groupDwell(old.groupDwell)}
+        groupDwell=SavedSettings.groupDwell(old.groupDwell),
+        -- Only "forever" is a theme; any other value is the WhoWho look.
+        theme=old.theme=="forever" and "forever" or nil}
     -- On by default: only an explicit false is kept. Nameplates keeps either boolean.
     for _,key in ipairs({"automaticTarget","automaticMouseover","relogRefresh"}) do
         if old[key]==false then db[key]=false end

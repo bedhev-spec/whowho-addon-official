@@ -21,10 +21,12 @@ function P.NoteInset(parent)
     fill:SetPoint("TOPLEFT",edge,"TOPLEFT",1,-1)
     fill:SetPoint("BOTTOMRIGHT",edge,"BOTTOMRIGHT",-1,1)
     P.SetPaletteFill(fill,C.noteInset)
+    P.Dress("noteInset",edge,fill,parent)
     return edge,fill
 end
 local fieldReference,focusReference=rgb("718086"),rgb("9CDCE0")
 local function setFieldSkin(box,focused)
+    if P.Dress("field",box,focused) then return end
     local skin=box.fieldSkin
     local enabled=box:IsEnabled()
     skin:SetTexture(P.media..(not enabled and "LedgerDisabled.tga" or focused and "LedgerFocus.tga" or "LedgerField.tga"))
@@ -43,7 +45,7 @@ function P.SetFieldEnabled(box,enabled)
 end
 function P.Field(parent,width,height,multiline)
     local box=CreateFrame("EditBox",nil,parent)
-    box:SetFontObject("GameFontHighlight"); P.Type(box,"body")
+    box:SetFontObject("GameFontHighlight"); P.Type(box,"body"); P.Dress("fieldFont",box)
     box:SetSize(width,height); box:SetAutoFocus(false)
     box:SetTextColor(unpack(C.text)); box:SetTextInsets(12,12,4,4)
     box.fieldSkin=P.Material(multiline and parent or box,"Field",{4,4,4,4})
@@ -136,6 +138,7 @@ function P.CreateDialog(parent, name, backdrop)
     f.fill=P.Material(f,"DialogFill",{20,20,20,20}); P.SetPaletteTint(f.fill,C.raised)
     local rim=CreateFrame("Frame",nil,f); rim:SetAllPoints(f); rim:SetFrameLevel(f:GetFrameLevel()+3)
     f.rim=P.Material(rim,"RimThin",{20,20,20,20}); f:Hide()
+    P.Dress("dialog",f)
     table.insert(UISpecialFrames, name)
     return f
 end

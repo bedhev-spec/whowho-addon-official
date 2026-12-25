@@ -2,7 +2,8 @@
 local P=WhowhoPreview
 local L=P.L
 local C=P.colors
-local label=P.EncounterDetail.label
+local label,placePrompt=P.EncounterDetail.label,P.EncounterDetail.placePrompt
+local LM=P.LayoutMetrics
 local D={}
 P.GroupDetail=D
 
@@ -24,7 +25,7 @@ end
 -- add(section) runs for a button press; the pane decides whether the entry may still be added.
 function D.Create(pane,add)
     local panel=CreateFrame("Frame",nil,pane)
-    P.Paint(panel,C.raised)
+    P.Dress("detailPane",panel,P.Paint(panel,C.raised))
     local paneEdge=P.PaneEdge(panel,"LEFT")
     local prompt=label(panel,"Select a player to see details","body",C.muted)
     prompt:SetWordWrap(true); prompt:SetJustifyV("TOP")
@@ -80,14 +81,18 @@ function D.Create(pane,add)
     local function layout(keep)
         local w=panel:GetWidth()
         local pad,top=docked and 25 or 18,docked and 20 or 18
+        if LM.headBand>0 then top=LM.headStart(docked) end
         local reserve=placeActions(pad,w-2*pad)
         view:ClearAllPoints(); view:SetPoint("TOPLEFT",pad,-top)
         view:SetSize(w-2*pad,math.max(1,panel:GetHeight()-top-reserve))
         prompt:SetWidth(w-50)
         if not entry then return end
         local cw=view:GetWidth()
-        local y=place(name,0,cw)+4
-        y=place(meta,y,cw)+12
+        local first=P.FirstLine(name)
+        local shift=LM.headBand>0 and LM.headRoom(first) or 0
+        local y=place(name,shift,cw)
+        local nameHeight=y-shift
+        y=place(meta,y+4+LM.headGap,cw)+12
         for _,line in ipairs(lines) do
             if line:IsShown() then y=place(line,y,cw)+4 end
         end
@@ -95,6 +100,7 @@ function D.Create(pane,add)
         local limit=math.max(0,content:GetHeight()-view:GetHeight())
         view:SetVerticalScroll(keep and math.min(view:GetVerticalScroll(),limit) or 0)
         view:EnableMouseWheel(limit>0)
+        P.Dress("detailHead",panel,top+shift,first,nameHeight,docked==true,view)
     end
     -- docked: the full-height side pane with the Friends detail margins; otherwise the stacked card.
     function panel:Arrange(x,y,w,h,dock)
@@ -115,7 +121,7 @@ function D.Create(pane,add)
         local addable=e~=nil and not e.saved and not e.blocked
         friendButton:SetShown(addable); listButton:SetShown(addable)
         chip:SetShown(e~=nil and (e.saved~=nil or e.guild==true))
-        if not e then return end
+        if not e then placePrompt(panel,prompt,docked); return end
         name:SetText(e.name); name:SetTextColor(unpack(e.color))
         meta:SetText(e.meta)
         for i,text in ipairs(e.lines) do

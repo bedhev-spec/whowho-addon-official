@@ -88,11 +88,17 @@ end
 
 function R.shown() return showing end
 
--- The banner click: reload the UI, from this click only and never in combat.
-function R.click()
-    if not showing or inCombat() then return end
+-- Reloads the UI, from the click that calls it and never in combat: false then.
+function R.reload()
+    if inCombat() then return false end
     local reload=ReloadUI
     if type(reload)=="function" then pcall(reload) end
+end
+
+-- The banner click.
+function R.click()
+    if not showing then return end
+    R.reload()
 end
 
 -- The close button: dismissed until the next period.
@@ -114,7 +120,7 @@ local topFraction=.03
 local card,broken
 
 local function build()
-    local f=CreateFrame("Button","WhowhoSaveReminder",UIParent)
+    local f=CreateFrame("Button","WhowhoSaveReminder",UIParent,P.skin and "BackdropTemplate" or nil)
     f:Hide()
     f:SetSize(width,height)
     -- Same layer as the Blacklist alert, below the achievement banner (which never shows over it).
@@ -153,6 +159,7 @@ local function build()
     -- Not registered with the Blacklist banner opacity setting: always 90 %, plain lettering.
     f.interior:SetAlpha(.9)
     for _,label in ipairs(f.labels) do label:SetShadowOffset(1,-1); label:SetShadowColor(0,0,0,0) end
+    P.Dress("toast",f)
     return f
 end
 

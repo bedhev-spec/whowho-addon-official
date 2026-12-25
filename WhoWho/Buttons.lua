@@ -2,6 +2,7 @@
 local P = WhowhoPreview
 local C = P.colors
 local function updateButton(b)
+    if P.Dress("button",b) then return end
     local enabled=b:IsEnabled()
     local hovered=enabled and b.hovered
     local pressed=hovered and b.pressed
@@ -184,13 +185,14 @@ function P.ChipFlow(parent)
         if pool[index] then return pool[index] end
         local frame=CreateFrame("Frame",nil,parent)
         frame:SetHeight(chipHeight)
-        P.Paint(frame,C.controlBorder)
+        local edge=P.Paint(frame,C.controlBorder)
         local inner=frame:CreateTexture(nil,"BORDER")
         inner:SetPoint("TOPLEFT",1,-1); inner:SetPoint("BOTTOMRIGHT",-1,1)
         P.SetPaletteFill(inner,C.hover)
         frame.text=P.Label(frame,"","meta",C.body)
         frame.text:SetPoint("CENTER")
         frame.text:SetWordWrap(false)
+        P.Dress("chip",frame,edge,inner)
         pool[index]=frame
         return frame
     end
@@ -233,6 +235,7 @@ function P.Choice(button,kind)
         button.mark=P.Glyph(box,"online",16,C.ink); button.mark:SetPoint("CENTER")
     end
     button.mark:SetShown(button.selected==true)
+    P.Dress("choice",button,radio)
     P.BindPalette(button,P.PaintChoice)
 end
 function P.SetChoice(button,on)
@@ -241,6 +244,7 @@ function P.SetChoice(button,on)
     P.PaintChoice(button)
 end
 function P.PaintChoice(button)
+    if P.Dress("choicePaint",button) then return end
     local enabled=button:IsEnabled()
     local active=enabled and button.hovered
     if button.background then button.background:SetColorTexture(unpack(C.clear)) end

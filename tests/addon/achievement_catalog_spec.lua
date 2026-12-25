@@ -111,6 +111,8 @@ check(C.byId["whowho.thanks"].line=="Used WhoWho before 1.0." and L["Used WhoWho
 check(C.byId["whowho.new-chapter"].line=="Use WhoWho 1.0." and C.byId["whowho.new-chapter"].art=="general/whowho-1-0"
     and L["A New Chapter"]=="Un nouveau chapitre" and L["Use WhoWho 1.0."]=="Utiliser WhoWho 1.0."
     and not C.byId["whowho.new-chapter"].veteran and C.list[1]==C.byId["whowho.new-chapter"],"A New Chapter: first, for everyone, 1.0 line")
+check(C.byId["whowho.true-colors"].line=="Change the WhoWho colors or theme in Settings."
+    and L[C.byId["whowho.true-colors"].line]=="Changer les couleurs ou le thème de WhoWho dans les paramètres.","true colors line names the theme too")
 check(L["Most Wanted"]=="Avis de recherche" and L["The Guild Remembers"]=="La guilde n’oublie pas","guild titles")
 
 print(string.format("RESULT achievement-catalog %d passed 0 failed",count))

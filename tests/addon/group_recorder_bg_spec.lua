@@ -70,7 +70,7 @@ do
     check(n.reads==0 and #r.groups()==0,"an unreadable group category is not read")
     r.e.IsInGroup=function(category) return category==r.e.LE_PARTY_CATEGORY_HOME end
     r.settle()
-    check(n.reads==4 and #r.groups()==1 and r.row(G1).playedIn[1].id==36,"the same group as a home group is recorded: read when it appears, again at 120 s")
+    check(n.reads==4 and #r.groups()==1 and r.row(G1).playedIn[1].id==36,"the same group as a home group is recorded: read when it appears, again after the stay")
 end
 
 -- An unreadable instance type reads nothing, even with a team-sized roster.
@@ -167,7 +167,7 @@ do
     r.settle()
     local g=r.groups()
     check(n.reads==4 and r.row(R.guid(3))~=nil and #g==2 and #g[1].members==2 and g[1].open==true and g[2].open==nil and #g[2].members==2,
-        "as a home group again, the new lineup is recorded after 120 s in a new group; the old one ends")
+        "as a home group again, the new lineup is recorded after the stay in a new group; the old one ends")
 end
 
 print(string.format("RESULT group-recorder-bg %d passed 0 failed",count))

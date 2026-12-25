@@ -5,9 +5,11 @@ local read, member, safeTable, readable = A.nativeRead.read, A.nativeRead.member
 local playerTooltip = {}
 A.playerTooltip = playerTooltip
 
+-- Own copies: another theme may rewrite the palette, tooltips look the same in both.
+local function copy(color) return {color[1], color[2], color[3], color[4]} end
 local labels = {
-    friend = {"Friend", P.colors.online, P.colors.lfgFriend},
-    blacklist = {"Blacklisted", P.colors.deleteGlyph, P.colors.lfgBlacklistText},
+    friend = {"Friend", copy(P.colors.online), copy(P.colors.lfgFriend)},
+    blacklist = {"Blacklisted", copy(P.colors.deleteGlyph), copy(P.colors.lfgBlacklistText)},
 }
 local installed, registered, rendering
 local rim, rimReady, rimAttempted, rimOwner, rimLayout, rimBase

@@ -2,6 +2,7 @@
 -- no player rows, instances or points. Simulated; no client proof.
 local root=arg[1] or "."
 local R=dofile(root.."/tests/addon/group_recorder_support.lua")(root)
+local STAY=R.STAY
 local count=0
 local function check(cond,msg)
     count=count+1
@@ -28,8 +29,8 @@ local function names(group)
     return table.concat(out,",")
 end
 
--- The stay setting (2, 5 or 10 min) decides when the team is written, in a battleground and in an arena.
-for _,stay in ipairs({120,300,600}) do
+-- The stay setting (5, 10 or 15 min) decides when the team is written, in a battleground and in an arena.
+for _,stay in ipairs({300,600,900}) do
     for _,kind in ipairs({"pvp","arena"}) do
         local r=R.boot({dwell=stay})
         local start=r.config.time
@@ -126,7 +127,7 @@ do
     r.raid({})
     r.fire(); r.run()
     r.raid(team(1,6))
-    r.config.time=arrived+125
+    r.config.time=arrived+STAY+5
     r.fire(); r.run()
     check(#r.pvp()[1].members==6 and r.pvp()[1].members[6].guid==R.guid(6),"a one-player roster does not restart the stay of a waiting newcomer")
 end
@@ -176,9 +177,9 @@ do
     local t0=r.config.time
     r.fire(); r.run()
     check(#r.pvp()==1 and r.pvp()[1].id==first and r.pvp()[1].open==nil,"fixture: the first match ended and the same team is back")
-    r.advance(t0+119)
+    r.advance(t0+STAY-1)
     check(#r.pvp()==1,"nobody is written before the stay of the second match")
-    r.advance(t0+120)
+    r.advance(t0+STAY)
     check(#r.pvp()==2 and r.pvp()[1].open==true and #r.pvp()[1].members==5,"after the stay it is a second group")
 end
 
@@ -194,9 +195,9 @@ do
     local sig=r.countSignal()
     r.fire(); r.run()
     check(#r.pvp()==1 and r.pvp()[1].open==nil and r.pvp()[1].endAt==written and sig.emits==1,"a map change closes the live group at its last write and tells the screens")
-    r.advance(t0+119)
+    r.advance(t0+STAY-1)
     check(#r.pvp()==1,"nobody keeps the first-seen time of the old match")
-    r.advance(t0+120)
+    r.advance(t0+STAY)
     local g=r.pvp()
     check(#g==2 and g[1].place=="Arathi Basin" and g[1].open==true and #g[1].members==5 and g[2].place=="Warsong Gulch" and g[2].open==nil,
         "the new map is a second group")
@@ -218,7 +219,7 @@ do
     check(#r.pvp()==1 and r.pvp()[1].id==id and r.pvp()[1].open==true and #r.pvp()[1].members==5,"a read with no map name leaves the group as it is")
     check(n.reads>=1 and #r.groups()==0,"and writes no home group under the zone name")
     r.w.iname="Warsong Gulch"
-    r.config.time=t0+125
+    r.config.time=t0+STAY+5
     r.fire(); r.run()
     check(#r.pvp()==1 and r.pvp()[1].id==id and #r.pvp()[1].members==6 and r.pvp()[1].members[6].guid==R.guid(6),
         "the newcomer is written at its own stay in the same group")
@@ -233,7 +234,7 @@ do
     local t0=r.config.time
     r.raid(team(1,6))
     r.fire(); r.run()
-    r.config.time=t0+130
+    r.config.time=t0+STAY+10
     r.w.iname=nil
     r.fire(); r.run()
     check(#r.pvp()[1].members==5 and r.pending()>0,"fixture: the name is hidden, nothing is written and a retry waits")
@@ -422,7 +423,7 @@ do
     enter(r,"pvp","Warsong Gulch",489,team())
     r.fire(); r.run()
     r.w.combat=true
-    r.config.time=r.config.time+120
+    r.config.time=r.config.time+STAY
     local reads=n.reads
     r.run()
     check(n.reads==reads and #r.pvp()==0,"nothing is read or written in combat")
@@ -459,9 +460,9 @@ do
     local start=r.config.time
     enter(r,"pvp","Warsong Gulch",489,team())
     r.fire(); r.run()
-    r.advance(start+150)
+    r.advance(start+STAY+30)
     check(#r.pvp()==0,"fixture: 600 s is not over")
-    check(r.p.manual.groupRecorder.setDwell(120)==true,"the stay is changed to 2 min")
+    check(r.p.manual.groupRecorder.setDwell(STAY)==true,"the stay is changed to 5 min")
     r.run()
     check(#r.pvp()==1 and #r.pvp()[1].members==5,"the shorter stay records the team that is already there")
 end

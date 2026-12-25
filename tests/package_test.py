@@ -24,6 +24,13 @@ assert r'## IconTexture: Interface\AddOns\WhoWho\Media\MascotMain' in source_toc
 for art in re.findall(r'^\s*\{"[a-z-]+\.[a-z-]+", "([a-z]+/[a-z0-9-]+)"', expected['WhoWho/AchievementCatalog.lua'].decode('utf-8'), re.M):
     assert f'WhoWho/Media/Achievement-{art.replace("/", "-")}.tga' in expected, art
 
+# The banner frame's files: 32-bit uncompressed, sides powers of two.
+for name, size in (('ForeverToastEdge', (512, 64)), ('ForeverToastShade', (8, 64))):
+    head = expected[f'WhoWho/Media/{name}.tga']
+    width, height, bits = int.from_bytes(head[12:14], 'little'), int.from_bytes(head[14:16], 'little'), head[16]
+    assert head[2] == 2 and bits == 32 and (width, height) == size, name
+    assert all(side & (side - 1) == 0 for side in (width, height)), name
+
 command = [sys.executable, str(ROOT / 'tools/package.py')]
 with TemporaryDirectory(prefix='whowho-package-') as output:
     for tag in ('v1.0.0-rc.1', 'v1.0.0'):

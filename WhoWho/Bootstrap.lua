@@ -180,6 +180,8 @@ function P.Init()
     local automaticMouseover=P.db.automaticMouseover~=false
     local automaticNameplates=P.db.automaticNameplates~=false
     local relogRefresh=P.db.relogRefresh~=false
+    -- Before any widget exists. Without the art start changes nothing and the saved choice stays.
+    step(function() if P.db.theme=="forever" then P.ForeverSkin.start() end end)
     P.SetInterfaceColor(old.interfaceColor)
     P.InitLanguage()
     P.BlacklistBanner.setOpacity(old.bannerOpacity)
@@ -267,7 +269,8 @@ function P.Init()
             now=function() return read(GetServerTime) end}
         local facts={{kind="load",region=region}}
         local color=P.db.interfaceColor
-        if color~=P.defaultInterfaceColor then facts[#facts+1]={kind="palette",region=region} end
+        -- The WoW Forever theme counts as other colors, but only while it runs.
+        if color~=P.defaultInterfaceColor or P.skin then facts[#facts+1]={kind="palette",region=region} end
         if A.store then facts[#facts+1]={kind="roster",region=region,store=A.store} end
         local ledger=A.encounterLedger
         if ledger and ledger.available() then

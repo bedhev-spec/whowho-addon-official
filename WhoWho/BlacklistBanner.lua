@@ -30,6 +30,7 @@ end
 
 local function applyOpacity(frame,value)
     frame.interior:SetAlpha(value/100)
+    if P.Dress("bannerOpacity",frame,value/100) then return end
     local shadowed=value<defaultOpacity
     if frame.shadowed~=shadowed then
         frame.shadowed=shadowed
@@ -60,6 +61,7 @@ end
 
 -- Both native banners and the Settings sample reserve real, wrapped text boxes. width is the final on-screen width.
 local function sizeBanner(frame,width,owns)
+    if P.Dress("alertSize",frame,width,owns) then return frame.skinHeight end
     local layoutWidth=width*10/11
     -- 20 px rim plus a 4 px gap on each side.
     local textWidth=math.max(1,layoutWidth-48)
@@ -346,7 +348,8 @@ end
 B.adopt=adopt
 
 local function styleBanner(frame,allowGroup)
-    local content=CreateFrame("Frame",nil,frame)
+    -- The WoW Forever edge is a backdrop on this frame, so it lies between the ground and the lettering by layer.
+    local content=CreateFrame("Frame",nil,frame,P.skin and "BackdropTemplate" or nil)
     content:SetPoint("CENTER",frame,"CENTER")
     content:SetScale(restScale)
     content:SetClipsChildren(true)
@@ -372,6 +375,7 @@ local function styleBanner(frame,allowGroup)
         -- Fixed offset: only the shadow alpha follows the opacity, so the lettering never moves.
         label:SetShadowOffset(1,-1)
     end
+    P.Dress("alertBanner",frame)
     adopt(frame)
 end
 
@@ -429,6 +433,7 @@ local function paint(frame,name,reasons,class)
     frame.more:Hide()
     frame.character:SetText((name:gsub("|","||")))
     frame.character:SetTextColor(P.NameColor(nil,false,class))
+    if not class then P.Dress("alertName",frame) end
     frame.reasons:SetText(reasons)
     frame:SetAlpha(1)
     arrange(frame)

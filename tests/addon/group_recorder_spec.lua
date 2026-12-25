@@ -1,6 +1,7 @@
 -- Group recorder: roles, instance points, late joiners, combat, debounce, retries, reload, signal. Simulated; no client proof.
 local root=arg[1] or "."
 local R=dofile(root.."/tests/addon/group_recorder_support.lua")(root)
+local STAY=R.STAY
 local count=0
 local function check(cond,msg)
     count=count+1
@@ -80,8 +81,8 @@ do
     check(n.reads==0 and #r.groups()==0 and r.row(G1)==nil,"in combat nothing is read or written")
     r.w.combat=false
     r.s:event("PLAYER_REGEN_ENABLED")
-    check(n.reads==2 and #r.groups()==0 and r.pending()==1,"combat end reads the roster; the members have not stayed 120 s yet")
-    r.config.time=r.config.time+120
+    check(n.reads==2 and #r.groups()==0 and r.pending()==1,"combat end reads the roster; the members have not stayed long enough yet")
+    r.config.time=r.config.time+STAY
     r.run()
     check(n.reads==4 and #r.groups()==1 and r.row(G1)~=nil,"the dwell timer then records them")
 end
@@ -127,8 +128,8 @@ do
     for _,unit in ipairs({"target","partypet1"}) do r.s:event("UNIT_NAME_UPDATE",unit) end
     check(n.reads==0 and r.row(G1)==nil,"unrelated units read nothing while a read waits")
     r.s:event("UNIT_NAME_UPDATE","party1")
-    check(r.row(G1)==nil and #r.groups()==0,"the member's late name is read without a roster event and starts the 120 s count")
-    r.config.time=r.config.time+120
+    check(r.row(G1)==nil and #r.groups()==0,"the member's late name is read without a roster event and starts the stay count")
+    r.config.time=r.config.time+STAY
     r.run()
     check(r.row(G1)~=nil and #r.groups()==1,"the timers then record the member")
     r.run()
@@ -251,7 +252,7 @@ do
     r.party({R.member(1),R.member(2),R.member(3)})
     r.fire(); r.run()
     trims=0
-    r.config.time=r.config.time+120
+    r.config.time=r.config.time+STAY
     r.run()
     check(trims==1 and #during==3 and during[1]==true and during[2]==true and during[3]==true,"three members, one trim, writes held back")
     check(s.batching==false and s.player(3,"Player-1-0000099")==nil,"the trim ran after the batch and dropped the old row")
@@ -276,8 +277,8 @@ do
     third.party({R.member(4),R.member(5)})
     third.s:event("PLAYER_ENTERING_WORLD",false,true)
     third.run()
-    check(#third.groups()==1 and third.groups()[1].open==true,"strangers after a reload wait 120 s: the old group stays open meanwhile")
-    third.config.time=third.config.time+120
+    check(#third.groups()==1 and third.groups()[1].open==true,"strangers after a reload wait the stay: the old group stays open meanwhile")
+    third.config.time=third.config.time+STAY
     third.run()
     check(#third.groups()==2 and third.groups()[1].open==true and third.groups()[2].open==nil,"another group after a reload closes the old one and starts a new one")
     local fourth=R.boot({group=R.copy(saved)})
@@ -301,8 +302,8 @@ do
         if list then r.party(list) end
         r.s:event("PLAYER_ENTERING_WORLD",false,true)
         r.run()
-        -- Members the old group does not hold are written after 120 s.
-        if list and seconds>3600 then r.config.time=r.config.time+120; r.run() end
+        -- Members the old group does not hold are written after the stay.
+        if list and seconds>3600 then r.config.time=r.config.time+STAY; r.run() end
         return r
     end
     local days3=3*86400
@@ -310,7 +311,7 @@ do
     check(#r.groups()==1 and r.groups()[1].open==nil and r.groups()[1].endAt==old.endAt,"a login days later alone closes the old group at its own end")
     r.party({R.member(3)})
     r.settle()
-    check(#r.groups()==2 and r.groups()[1].open==true and r.groups()[1].endAt==old.endAt+days3+120,"and a later party is a new group, written once it has stayed 120 s")
+    check(#r.groups()==2 and r.groups()[1].open==true and r.groups()[1].endAt==old.endAt+days3+STAY,"and a later party is a new group, written once it has stayed")
     r=login(days3,{R.member(1)},"2026-12-08")
     check(#r.groups()==2 and r.groups()[1].id~=old.id and r.groups()[1].open==true and #r.groups()[1].members==1,"a subset party days later is a new group")
     check(r.groups()[2].id==old.id and r.groups()[2].open==nil and r.groups()[2].endAt==old.endAt,"the old group stays closed at its own end")
@@ -335,7 +336,7 @@ do
     fr.party({R.member(1)})
     fr.s:event("PLAYER_ENTERING_WORLD",false,true)
     fr.run()
-    fr.config.time=fr.config.time+120; fr.run()
+    fr.config.time=fr.config.time+STAY; fr.run()
     check(#fr.groups()==2 and fr.groups()[1].id~=old.id and fr.groups()[1].open==true,"a group written in the future is not resumed")
 end
 
@@ -402,9 +403,9 @@ do
     check(#r.groups()==0 and r.row(G1)==nil and r.pending()==1,"no zone name: nothing written, a retry armed")
     r.w.zone="Westfall"
     r.run()
-    r.config.time=r.config.time+120
+    r.config.time=r.config.time+STAY
     r.run()
-    check(#r.groups()==1 and r.groups()[1].place=="Westfall" and r.row(G1)~=nil,"the retry reads the party, which is recorded at 120 s")
+    check(#r.groups()==1 and r.groups()[1].place=="Westfall" and r.row(G1)~=nil,"the retry reads the party, which is recorded after the stay")
 end
 
 -- Only the three assigned roles count.
@@ -444,7 +445,7 @@ do
     r.party({R.member(1)})
     r.fire(); r.run()
     trims=0
-    r.config.time=r.config.time+120
+    r.config.time=r.config.time+STAY
     local ok,err=pcall(r.run)
     check(not ok and err=="boom","a throw in a write reaches the caller")
     check(s.batching==false and trims==1,"the batch is closed and trimmed after the throw")
@@ -525,7 +526,7 @@ do
     local note,calls=s.noteMember,0
     r.party({R.member(1)})
     r.fire(); r.run()
-    r.config.time=r.config.time+120
+    r.config.time=r.config.time+STAY
     s.noteMember=function() calls=calls+1; error("boom",0) end
     local errors=0
     for _=1,4 do

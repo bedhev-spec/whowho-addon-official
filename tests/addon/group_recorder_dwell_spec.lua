@@ -1,6 +1,7 @@
--- Group recorder dwell: a player is written only after 120 s in the home party. Simulated; no client proof.
+-- Group recorder dwell: a player is written only after the stay in the home party. Simulated; no client proof.
 local root=arg[1] or "."
 local R=dofile(root.."/tests/addon/group_recorder_support.lua")(root)
+local STAY=R.STAY
 local count=0
 local function check(cond,msg)
     count=count+1
@@ -28,20 +29,20 @@ do
     check(r.pending()==0,"a solo player with nothing open arms no timer")
 end
 
--- A party that lasts 120 s is recorded, and the group starts when the party formed.
+-- A party that lasts the stay is recorded, and the group starts when the party formed.
 do
     local r=R.boot()
     local formed=r.config.time
     r.party({R.member(1),R.member(2)})
     r.fire(); r.run()
-    check(dwellTimers(r)==1 and r.timers[#r.timers].delay==120,"one timer waits for the 120 s")
-    r.config.time=formed+119
+    check(dwellTimers(r)==1 and r.timers[#r.timers].delay==STAY,"one timer waits for the stay")
+    r.config.time=formed+STAY-1
     r.fire(); r.run()
-    check(#r.groups()==0 and r.row(G1)==nil,"119 s is not enough")
-    r.config.time=formed+120
+    check(#r.groups()==0 and r.row(G1)==nil,"one second short is not enough")
+    r.config.time=formed+STAY
     r.run()
     local g=r.groups()[1]
-    check(#r.groups()==1 and #g.members==2 and g.startAt==formed and g.endAt==formed+120 and g.open==true,"120 s records the group from when the party formed")
+    check(#r.groups()==1 and #g.members==2 and g.startAt==formed and g.endAt==formed+STAY and g.open==true,"the stay records the group from when the party formed")
     check(r.row(G1).days==1 and r.row(G2).days==1,"each member gets the day point")
 end
 
@@ -51,7 +52,7 @@ do
     local n=r.countReads()
     r.party({R.member(1)})
     r.fire(); r.run()
-    r.config.time=r.config.time+120
+    r.config.time=r.config.time+STAY
     r.w.combat=true
     r.run()
     check(n.reads==1 and r.row(G1)==nil,"the timer reads nothing in combat")
@@ -64,7 +65,7 @@ do
     local n=r.countReads()
     r.party({R.member(1)})
     r.fire(); r.run()
-    r.config.time=r.config.time+120
+    r.config.time=r.config.time+STAY
     check(n.reads==1,"fixture: one read so far")
     r.run()
     check(n.reads==2 and r.row(G1)~=nil,"the timer alone triggers the read")
@@ -75,7 +76,7 @@ do
     m.party({R.member(1)})
     m.fire(); m.run()
     m.fire()
-    m.config.time=m.config.time+120
+    m.config.time=m.config.time+STAY
     m.run()
     check(k.reads==2 and m.row(G1)~=nil,"the older timer is retired by the newer event: one read for the second round")
 end
@@ -91,13 +92,13 @@ do
     r.config.time=r.config.time+30
     r.party({R.member(1),R.member(2)})
     r.fire(); r.run()
-    r.config.time=r.config.time+200
+    r.config.time=r.config.time+STAY+80
     r.run()
     check(r.row(G3)==nil and #r.groups()[1].members==2 and #r.groups()==1,"the stranger is not recorded")
     check(r.row(G1).days==1 and r.groups()[1].open==true,"the group goes on")
 end
 
--- A stranger who stays 120 s joins the same group.
+-- A stranger who stays the set time joins the same group.
 do
     local r=R.boot()
     r.party({R.member(1),R.member(2)})
@@ -115,25 +116,25 @@ do
     r.settle()
     r.party({R.member(1),R.member(2),R.member(3)})
     r.fire(); r.run()
-    r.config.time=r.config.time+100
+    r.config.time=r.config.time+STAY-20
     r.party({R.member(1),R.member(2)})
     r.fire(); r.run()
     r.config.time=r.config.time+10
     r.party({R.member(1),R.member(2),R.member(3)})
     r.fire(); r.run()
-    r.config.time=r.config.time+100
+    r.config.time=r.config.time+STAY-20
     r.fire(); r.run()
-    check(r.row(G3)==nil,"210 s in all, but only 100 s since rejoining: not recorded")
+    check(r.row(G3)==nil,"longer than the stay in all, but not since rejoining: not recorded")
     r.config.time=r.config.time+20
     r.run()
-    check(r.row(G3)~=nil and #r.groups()[1].members==3,"120 s since rejoining: recorded")
+    check(r.row(G3)~=nil and #r.groups()[1].members==3,"a full stay since rejoining: recorded")
 end
 -- Leaving the group clears the counts: the same stranger in a later party starts over.
 do
     local r=R.boot()
     r.party({R.member(1)})
     r.fire(); r.run()
-    r.config.time=r.config.time+100
+    r.config.time=r.config.time+STAY-20
     r.party({})
     r.s:event("GROUP_LEFT",1)
     r.config.time=r.config.time+100
@@ -153,18 +154,18 @@ do
     r.config.time=t0+50
     r.party({R.member(1),R.member(2)})
     r.fire(); r.run()
-    check(dwellTimers(r)==1 and r.timers[#r.timers].delay==70,"fixture: the timer waits for the earlier member")
-    r.config.time=t0+120
+    check(dwellTimers(r)==1 and r.timers[#r.timers].delay==STAY-50,"fixture: the timer waits for the earlier member")
+    r.config.time=t0+STAY
     r.run()
     local g=r.groups()[1]
-    check(#g.members==1 and g.members[1].guid==G1 and g.startAt==t0 and r.row(G2)==nil,"the first member is recorded at 120 s, the second not yet")
+    check(#g.members==1 and g.members[1].guid==G1 and g.startAt==t0 and r.row(G2)==nil,"the first member is recorded after its stay, the second not yet")
     check(dwellTimers(r)==1,"and the next due is armed")
-    r.config.time=t0+170
+    r.config.time=t0+STAY+50
     r.run()
-    check(#r.groups()[1].members==2 and r.row(G2)~=nil and r.groups()[1].startAt==t0,"the second is recorded 120 s after it arrived")
+    check(#r.groups()[1].members==2 and r.row(G2)~=nil and r.groups()[1].startAt==t0,"the second is recorded one stay after it arrived")
 end
 
--- After /reload: members recorded in the resumed group keep updating at once; a newcomer waits 120 s, then gets run credit inside.
+-- After /reload: members recorded in the resumed group keep updating at once; a newcomer waits the stay, then gets run credit inside.
 do
     local first=R.boot()
     first.party({R.member(1),R.member(2)})
@@ -180,25 +181,25 @@ do
     check(#r.groups()==1 and r.groups()[1].id==id,"the group resumes")
     check(r.row(G1).playedIn[1].id==36 and r.row(G2).runs==1,"recorded members are credited at once")
     check(r.row(G3)==nil and #r.groups()[1].members==2,"the newcomer is not written yet")
-    r.config.time=r.config.time+120
+    r.config.time=r.config.time+STAY
     r.run()
     check(r.row(G3)~=nil and r.row(G3).playedIn[1].id==36 and r.row(G3).runs==1 and #r.groups()[1].members==3 and r.groups()[1].id==id,
-        "after 120 s the newcomer joins the group and gets the run credit")
+        "after the stay the newcomer joins the group and gets the run credit")
 end
 
 -- Timed runs below (r.advance): a timer runs only when the clock reaches its due time.
 
--- A roster event while a member waits retires the timer; its own read arms a new one, so 120 s still records.
+-- A roster event while a member waits retires the timer; its own read arms a new one, so the stay still records.
 do
     local r=R.boot()
     local t0=r.config.time
     r.party({R.member(1)})
     r.fire(); r.advance(t0+2)
     r.fire(); r.advance(t0+64)
-    r.advance(t0+121)
-    check(r.row(G1)==nil,"fixture: nothing before 120 s")
-    r.advance(t0+122)
-    check(r.row(G1)~=nil and r.groups()[1].startAt==t0+2,"a roster event mid-wait: the member is still recorded at 120 s")
+    r.advance(t0+STAY+1)
+    check(r.row(G1)==nil,"fixture: nothing before the stay")
+    r.advance(t0+STAY+2)
+    check(r.row(G1)~=nil and r.groups()[1].startAt==t0+2,"a roster event mid-wait: the member is still recorded after the stay")
 end
 
 -- A timer that fires while the server clock reads a second short arms again.
@@ -210,9 +211,9 @@ do
     r.party({R.member(1)})
     r.fire(); r.advance(t0+2)
     lag=1
-    r.advance(t0+122)
-    check(r.row(G1)==nil,"fixture: the clock reads 119 s when the timer fires")
-    r.advance(t0+123)
+    r.advance(t0+STAY+2)
+    check(r.row(G1)==nil,"fixture: the clock reads one second short when the timer fires")
+    r.advance(t0+STAY+3)
     check(r.row(G1)~=nil,"the timer arms again and records a second later")
 end
 
@@ -223,7 +224,7 @@ do
     r.party({R.member(1),R.member(2,{name="Unknown"})})
     r.fire(); r.advance(t0+8)
     check(dwellTimers(r)==1,"three retries, one dwell timer, got "..dwellTimers(r))
-    r.advance(t0+122)
+    r.advance(t0+STAY+2)
     check(r.row(G1)~=nil and #r.groups()[1].members==1,"which records the readable member")
 end
 
@@ -237,10 +238,10 @@ do
     local back=t0-3600
     r.config.time=back
     r.fire(); r.advance(back+2)
-    r.advance(back+121)
-    check(r.row(G1)==nil,"fixture: nothing before 120 s")
-    r.advance(back+122)
-    check(r.row(G1)~=nil and r.groups()[1].startAt==back+2,"the member is recorded 120 s after the clock went back")
+    r.advance(back+STAY+1)
+    check(r.row(G1)==nil,"fixture: nothing before the stay")
+    r.advance(back+STAY+2)
+    check(r.row(G1)~=nil and r.groups()[1].startAt==back+2,"the member is recorded one stay after the clock went back")
 end
 
 -- A party that empties by roster events alone, with no GROUP_LEFT: the count starts over when it forms again.
@@ -253,10 +254,10 @@ do
     r.party({})
     r.fire(); r.advance(t0+102)
     r.party({R.member(1)})
-    r.fire(); r.advance(t0+223)
+    r.fire(); r.advance(t0+STAY+103)
     check(r.row(G1)==nil,"nothing written yet: no group was open")
-    r.advance(t0+224)
-    check(r.row(G1)~=nil and r.groups()[1].startAt==t0+104,"recorded 120 s after the party formed again")
+    r.advance(t0+STAY+104)
+    check(r.row(G1)~=nil and r.groups()[1].startAt==t0+104,"recorded one stay after the party formed again")
 end
 -- A party gone with no roster event: combat end finds no group and the count starts over too.
 do
@@ -267,10 +268,10 @@ do
     r.party({})
     r.s:event("PLAYER_REGEN_ENABLED")
     r.party({R.member(1)})
-    r.fire(); r.advance(t0+221)
+    r.fire(); r.advance(t0+STAY+101)
     check(r.row(G1)==nil,"the count started over at the new read")
-    r.advance(t0+222)
-    check(r.row(G1)~=nil and r.groups()[1].startAt==t0+102,"recorded 120 s after it")
+    r.advance(t0+STAY+102)
+    check(r.row(G1)~=nil and r.groups()[1].startAt==t0+102,"recorded one stay after it")
 end
 -- A read where no member can be read (loading screen) keeps the counts: the slots may still hold the same players.
 do
@@ -281,10 +282,10 @@ do
     r.party({R.member(1,{name="Unknown"}),R.member(2,{name="Unknown"})})
     r.fire(); r.advance(t0+62)
     r.party({R.member(1),R.member(2)})
-    r.fire(); r.advance(t0+121)
-    check(r.row(G1)==nil,"nothing before 120 s since the first read")
-    r.advance(t0+122)
-    check(r.row(G1)~=nil and r.row(G2)~=nil and r.groups()[1].startAt==t0+2,"both recorded 120 s after the first read")
+    r.fire(); r.advance(t0+STAY+1)
+    check(r.row(G1)==nil,"nothing before the stay since the first read")
+    r.advance(t0+STAY+2)
+    check(r.row(G1)~=nil and r.row(G2)~=nil and r.groups()[1].startAt==t0+2,"both recorded one stay after the first read")
 end
 -- One member unreadable for a read does not restart that member's count; the others are unaffected.
 do
@@ -296,12 +297,12 @@ do
     r.fire(); r.advance(t0+102)
     r.party({R.member(1),R.member(2)})
     r.fire(); r.advance(t0+103)
-    r.advance(t0+121)
-    check(r.row(G1)==nil and r.row(G2)==nil,"fixture: nothing before 120 s")
-    r.advance(t0+122)
+    r.advance(t0+STAY+1)
+    check(r.row(G1)==nil and r.row(G2)==nil,"fixture: nothing before the stay")
+    r.advance(t0+STAY+2)
     local g=r.groups()[1]
     check(#r.groups()==1 and #g.members==2 and r.row(G1)~=nil and r.row(G2)~=nil and g.startAt==t0+2,
-        "both are recorded 120 s after they arrived, in one group")
+        "both are recorded one stay after they arrived, in one group")
 end
 -- A member who really left (roster read with no unreadable slot) and returns starts the count over.
 do
@@ -312,10 +313,10 @@ do
     r.party({R.member(2)})
     r.fire(); r.advance(t0+102)
     r.party({R.member(1),R.member(2)})
-    r.fire(); r.advance(t0+222)
+    r.fire(); r.advance(t0+STAY+102)
     check(r.row(G2)~=nil and #r.groups()==1 and r.row(G1)==nil,"fixture: member 2 recorded, the returner counted from 104")
-    r.advance(t0+224)
-    check(r.row(G1)~=nil and #r.groups()==1 and #r.groups()[1].members==2,"the returner is recorded 120 s after returning")
+    r.advance(t0+STAY+104)
+    check(r.row(G1)~=nil and #r.groups()==1 and #r.groups()[1].members==2,"the returner is recorded one stay after returning")
 end
 -- More players gone than unreadable slots: someone left, so the unreadable one's count starts over too.
 do
@@ -327,12 +328,12 @@ do
     r.fire(); r.advance(t0+102)
     r.party({R.member(1),R.member(2)})
     r.fire(); r.advance(t0+103)
-    r.advance(t0+122)
+    r.advance(t0+STAY+2)
     check(r.row(G1)==nil and r.row(G3)==nil and r.row(G2)~=nil,"fixture: only member 2 recorded")
-    r.advance(t0+223)
+    r.advance(t0+STAY+103)
     check(r.row(G1)==nil,"member 1 counted from the read where it came back")
-    r.advance(t0+224)
-    check(r.row(G1)~=nil,"recorded 120 s after that read")
+    r.advance(t0+STAY+104)
+    check(r.row(G1)~=nil,"recorded one stay after that read")
 end
 -- A roster shrunk to one unreadable slot holds two absent players: one of them left, so both counts start over.
 do
@@ -343,12 +344,12 @@ do
     r.party({R.member(1,{name="Unknown"})})
     r.fire(); r.advance(t0+62)
     r.party({R.member(1)})
-    r.fire(); r.advance(t0+125)
-    check(r.row(G1)==nil and r.row(G2)==nil,"nothing is written 120 s after the first read")
-    r.advance(t0+183)
+    r.fire(); r.advance(t0+STAY+5)
+    check(r.row(G1)==nil and r.row(G2)==nil,"nothing is written one stay after the first read")
+    r.advance(t0+STAY+63)
     check(r.row(G1)==nil,"member 1 is counted from the read where it came back")
-    r.advance(t0+184)
-    check(r.row(G1)~=nil,"recorded 120 s after that read")
+    r.advance(t0+STAY+64)
+    check(r.row(G1)~=nil,"recorded one stay after that read")
 end
 -- A companion slot is not a player who may be loading: a partner who left and comes back much later starts over.
 do
@@ -359,14 +360,14 @@ do
     r.party({R.member(1),R.member(2),companion})
     r.fire(); r.advance(t0+50)
     r.party({R.member(2),companion})
-    r.fire(); r.advance(t0+122)
-    check(r.row(G2)~=nil and r.row(G1)==nil,"fixture: member 2 recorded, member 1 left before 120 s")
+    r.fire(); r.advance(t0+STAY+2)
+    check(r.row(G2)~=nil and r.row(G1)==nil,"fixture: member 2 recorded, member 1 left before the stay")
     r.config.time=t0+600
     r.party({R.member(1),R.member(2),companion})
-    r.fire(); r.advance(t0+721)
+    r.fire(); r.advance(t0+601+STAY)
     check(r.row(G1)==nil,"the returner is not recorded at once")
-    r.advance(t0+722)
-    check(r.row(G1)~=nil and #r.groups()==1,"recorded 120 s after the return")
+    r.advance(t0+602+STAY)
+    check(r.row(G1)~=nil and #r.groups()==1,"recorded one stay after the return")
 end
 -- Each way a slot can fail to read may still hold a player who is loading, so it keeps that player's count; a companion does not.
 for _,state in ipairs({"absent","unavailable","unsafe","secret name","Unknown name","non-player"}) do
@@ -386,14 +387,14 @@ for _,state in ipairs({"absent","unavailable","unsafe","secret name","Unknown na
     r.fire(); r.advance(t0+62)
     broken=false
     r.party({R.member(1),R.member(2)})
-    r.fire(); r.advance(t0+125)
-    check(r.row(G1)~=nil,state..": fixture: member 1 recorded at 122 s")
+    r.fire(); r.advance(t0+STAY+5)
+    check(r.row(G1)~=nil,state..": fixture: member 1 recorded one stay after the first read")
     if state=="non-player" then
         check(r.row(G2)==nil,state..": not a player who may be loading: member 2 starts over")
-        r.advance(t0+184)
-        check(r.row(G2)~=nil,state..": recorded 120 s after the read where it came back")
+        r.advance(t0+STAY+64)
+        check(r.row(G2)~=nil,state..": recorded one stay after the read where it came back")
     else
-        check(r.row(G2)~=nil and #r.groups()==1,state..": member 2 keeps its count and is recorded at 122 s")
+        check(r.row(G2)~=nil and #r.groups()==1,state..": member 2 keeps its count and is recorded one stay after the first read")
     end
 end
 -- The same when no player is readable: the roster is only a companion after the partner left.
@@ -407,34 +408,34 @@ do
     r.party({companion})
     r.fire(); r.advance(t0+52)
     r.party({R.member(1),companion})
-    r.fire(); r.advance(t0+125)
+    r.fire(); r.advance(t0+STAY+5)
     check(r.row(G1)==nil,"the returner is not recorded: only a companion could have held the slot")
-    r.advance(t0+174)
-    check(r.row(G1)~=nil,"recorded 120 s after the return")
+    r.advance(t0+STAY+54)
+    check(r.row(G1)~=nil,"recorded one stay after the return")
 end
 -- The same with a group open: the empty roster ends it and the stranger's count starts over.
 do
     local r=R.boot()
     local t0=r.config.time
     r.party({R.member(1),R.member(2)})
-    r.fire(); r.advance(t0+122)
+    r.fire(); r.advance(t0+STAY+2)
     check(#r.groups()==1,"fixture: the party is recorded")
     r.party({R.member(1),R.member(2),R.member(3)})
-    r.fire(); r.advance(t0+200)
+    r.fire(); r.advance(t0+STAY+80)
     r.party({})
-    r.fire(); r.advance(t0+202)
+    r.fire(); r.advance(t0+STAY+82)
     check(r.groups()[1].open==nil,"fixture: the empty roster ends the group")
     r.party({R.member(3)})
-    r.fire(); r.advance(t0+323)
+    r.fire(); r.advance(t0+2*STAY+83)
     check(r.row(G3)==nil,"the stranger is not written: the count started over")
-    r.advance(t0+324)
-    check(r.row(G3)~=nil and #r.groups()==2,"recorded 120 s after the new party formed")
+    r.advance(t0+2*STAY+84)
+    check(r.row(G3)~=nil and #r.groups()==2,"recorded one stay after the new party formed")
 end
 -- The same after a reload, with the saved group open and a stranger waiting.
 do
     local first=R.boot()
     first.party({R.member(1),R.member(2)})
-    first.fire(); first.advance(first.config.time+122)
+    first.fire(); first.advance(first.config.time+STAY+2)
     local r=R.boot({group=R.copy(first.e.WhowhoGroupDB)})
     local t0=first.config.time+20
     r.config.time=t0
@@ -444,10 +445,10 @@ do
     r.fire(); r.advance(t0+102)
     check(r.groups()[1].open==nil,"fixture: the empty roster closes the saved group")
     r.party({R.member(3)})
-    r.fire(); r.advance(t0+223)
+    r.fire(); r.advance(t0+STAY+103)
     check(r.row(G3)==nil,"the stranger's count started over")
-    r.advance(t0+224)
-    check(r.row(G3)~=nil,"recorded 120 s after the new party formed")
+    r.advance(t0+STAY+104)
+    check(r.row(G3)~=nil,"recorded one stay after the new party formed")
 end
 
 -- A read that throws once at the dwell timer is tried again 2 s later, with no roster event.
@@ -459,9 +460,9 @@ do
     r.party({R.member(1)})
     r.fire(); r.advance(t0+2)
     s.noteMember=function() s.noteMember=note; error("boom",0) end
-    local ok,err=pcall(r.advance,t0+122)
+    local ok,err=pcall(r.advance,t0+STAY+2)
     check(not ok and err=="boom" and r.row(G1)==nil,"fixture: the dwell read throws once")
-    r.advance(t0+124)
+    r.advance(t0+STAY+4)
     check(r.row(G1)~=nil and #r.groups()==1,"the retry records the member")
 end
 -- A fault that stays: the read and one retry, then nothing until the next event.
@@ -473,8 +474,8 @@ do
     r.party({R.member(1)})
     r.fire(); r.advance(t0+2)
     s.noteMember=function() calls=calls+1; error("boom",0) end
-    pcall(r.advance,t0+122)
-    pcall(r.advance,t0+124)
+    pcall(r.advance,t0+STAY+2)
+    pcall(r.advance,t0+STAY+4)
     r.advance(t0+600)
     check(calls==2 and r.pending()==0,"two reads, then no timer left, got "..calls)
     s.noteMember=note
@@ -492,15 +493,15 @@ do
     r.party({R.member(1)})
     r.fire(); r.advance(t0+2)
     s.noteMember=function() error("boom",0) end
-    pcall(r.advance,t0+122)
-    pcall(r.advance,t0+124)
+    pcall(r.advance,t0+STAY+2)
+    pcall(r.advance,t0+STAY+4)
     s.noteMember=note
-    r.fire(); r.advance(t0+130)
+    r.fire(); r.advance(t0+STAY+10)
     check(r.row(G1)==nil and r.pending()==1,"fixture: the back-off skips the reads and keeps one timer")
-    r.fire(); r.advance(t0+136)
+    r.fire(); r.advance(t0+STAY+16)
     check(r.pending()==1,"a newer event retires the older skipped run: one timer left")
     clock=clock+1
-    r.advance(t0+138)
+    r.advance(t0+STAY+18)
     check(r.row(G1)~=nil,"once the wait ends the skipped read runs and records")
 end
 

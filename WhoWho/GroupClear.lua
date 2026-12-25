@@ -22,7 +22,6 @@ local function confirmation(parent)
     message:SetPoint("TOP",0,-62); message:SetWidth(336); message:SetJustifyH("CENTER"); message:SetJustifyV("MIDDLE")
     message:SetWordWrap(true); message:SetNonSpaceWrap(true)
     local cancel=P.Button(dialog,L("Cancel"),100,34,function() dialog:Hide() end)
-    cancel:SetPoint("BOTTOM",-56,24)
     local confirm=P.Button(dialog,L("Clear list"),100,34,function()
         local target=dialog.target
         dialog:Hide()
@@ -38,6 +37,7 @@ local function confirmation(parent)
     confirm:SetPoint("BOTTOM",56,24)
     P.RoundButton(confirm,true); P.RoundButton(cancel)
     P.ButtonIcon(confirm,"trash",16); P.FitButton(confirm)
+    dialog.confirm,dialog.cancel=confirm,cancel
     dialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
     dialog:SetScript("OnHide",function()
         dialog.target=nil
@@ -60,6 +60,8 @@ function Clear.Open(parent,mode)
     local bodyHeight=math.max(48,math.ceil(box.message:GetStringHeight()))
     box.message:SetHeight(bodyHeight)
     box:SetHeight(132+bodyHeight)
+    -- As in the delete dialog: 12 px between the buttons, the pair centred. On every open, as the caption sets the width.
+    box.cancel:ClearAllPoints(); box.cancel:SetPoint("BOTTOM",-(box.confirm:GetWidth()+12)/2,24)
     box.target={store=P.GroupStore.active,region=A.region,mode=mode}
     box:Show(); box:Raise()
 end

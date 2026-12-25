@@ -131,6 +131,7 @@ function P.CreateRosterFilters(list,S)
             button:SetPoint("TOPLEFT",10,-44-(index-1)*27); P.Type(button.label,"small"); P.ButtonContent(button,6,22,"LEFT")
             button.indicator=P.Glyph(button,"online",14,C.copper)
             button.indicator:SetPoint("RIGHT",-4,0)
+            P.Dress("filterChoice",button)
             S.filterChoices[key][value]=button
         end
     end
