@@ -16,6 +16,7 @@ local releases={
     {"1.2.3",{"BlacklistTransfer.lua","SettingsTransfer.lua","GameOptions.lua"}},
     {"1.2.4",{"MailSuggest.lua"}},
     {"1.2.5",{"ForeverSkin.lua","ForeverSkinControls.lua","ForeverSkinBanners.lua"}},
+    {"1.2.6",{"BattleNetFriends.lua"}},
 }
 local tocBeforeThem=80 -- Lua files in the TOC of 1.2.1, which 1.2.0 shares
 do
@@ -83,7 +84,7 @@ for first=#releases,1,-1 do
 
                 -- Only the boot steps that need a missing file report, in boot order.
                 local want={}
-                if saved then want[#want+1]="ForeverSkin" end
+                if saved and missing["ForeverSkin.lua"] then want[#want+1]="ForeverSkin" end
                 if missing["BlacklistGuard.lua"] then want[#want+1]="blacklistGuard" end
                 if missing["GameOptions.lua"] then want[#want+1]="GameOptions" end
                 if missing["MailSuggest.lua"] then want[#want+1]="MailSuggest" end
@@ -136,28 +137,33 @@ for first=#releases,1,-1 do
                     eq(row:GetChecked(),mail,tag.."the mail row shows the saved value")
                 end
                 eq(p.db.mailFriendSuggestions,mail,tag.."the mail choice stays saved")
-                check(S.themeNote:IsShown() and S.themeNote.text==sentence,tag.."the theme note: "..tostring(S.themeNote.text))
-                check(not S.themeReload:IsShown(),tag.."without a reload button")
-                eq(S.themeSwitch.SetAlphaArgs[1],.5,tag.."the switch is at half strength")
-                for _,button in pairs(S.themeSwitch.buttons) do
-                    check(not button:IsEnabled(),tag.."a side takes no clicks")
-                    button:Click()
-                    if button.scripts.OnClick then button.scripts.OnClick(button,"LeftButton") end
+                if missing["ForeverSkin.lua"] then
+                    check(S.themeNote:IsShown() and S.themeNote.text==sentence,tag.."the theme note: "..tostring(S.themeNote.text))
+                    check(not S.themeReload:IsShown(),tag.."without a reload button")
+                    eq(S.themeSwitch.SetAlphaArgs[1],.5,tag.."the switch is at half strength")
+                    for _,button in pairs(S.themeSwitch.buttons) do
+                        check(not button:IsEnabled(),tag.."a side takes no clicks")
+                        button:Click()
+                        if button.scripts.OnClick then button.scripts.OnClick(button,"LeftButton") end
+                    end
+                    check(S.themeSwitch.buttons.whowho.baseColor[4]>0 and S.themeSwitch.buttons.forever.baseColor[4]==0,tag.."shows WhoWho")
+                    eq(p.db.theme,saved,tag.."the saved choice stays")
+                    local color
+                    for _,preset in ipairs(p.interfaceColors) do
+                        local swatch=S.interfaceColorChoices[preset.id]
+                        check(swatch:IsVisible(),tag.."Colors shown")
+                        if preset.id~=p.defaultInterfaceColor then color=preset.id end
+                    end
+                    -- Placed under the theme note, not left where it was created.
+                    local function top(f) return #f.points==1 and -f.points[1][3] end
+                    check(top(S.colorsTitle) and top(S.colorsTitle)>top(S.themeNote),tag.."the Colors title is placed")
+                    for _,swatch in pairs(S.interfaceColorChoices) do check(top(swatch) and top(swatch)>top(S.themeNote),tag.."a swatch is placed") end
+                    S.interfaceColorChoices[color]:Click()
+                    eq(p.db.interfaceColor,color,tag.."and working")
+                else
+                    for _,button in pairs(S.themeSwitch.buttons) do check(button:IsEnabled(),tag.."the theme switch works") end
+                    eq(p.db.theme,saved,tag.."the saved choice stays")
                 end
-                check(S.themeSwitch.buttons.whowho.baseColor[4]>0 and S.themeSwitch.buttons.forever.baseColor[4]==0,tag.."shows WhoWho")
-                eq(p.db.theme,saved,tag.."the saved choice stays")
-                local color
-                for _,preset in ipairs(p.interfaceColors) do
-                    local swatch=S.interfaceColorChoices[preset.id]
-                    check(swatch:IsVisible(),tag.."Colors shown")
-                    if preset.id~=p.defaultInterfaceColor then color=preset.id end
-                end
-                -- Placed under the theme note, not left where it was created.
-                local function top(f) return #f.points==1 and -f.points[1][3] end
-                check(top(S.colorsTitle) and top(S.colorsTitle)>top(S.themeNote),tag.."the Colors title is placed")
-                for _,swatch in pairs(S.interfaceColorChoices) do check(top(swatch) and top(swatch)>top(S.themeNote),tag.."a swatch is placed") end
-                S.interfaceColorChoices[color]:Click()
-                eq(p.db.interfaceColor,color,tag.."and working")
 
                 S.settingsTabs.transfer:Click()
                 if missing["SettingsTransfer.lua"] then
