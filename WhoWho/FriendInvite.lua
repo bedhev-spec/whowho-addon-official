@@ -110,14 +110,38 @@ function invite.issue(record, context)
     if unit.otherRuleset then return "This player is in another ruleset." end
 end
 
+-- The last self check of a click, with the client's own comparison.
+local function selfIssue(name, context)
+    local comparison = read(strcmputf8i, name, context.self)
+    if type(comparison) ~= "number" or comparison ~= comparison then return "Your character's name is unavailable." end
+    if comparison == 0 then return "You cannot invite your own character." end
+end
+
+-- Why this Battle.net friend (an entry of A.battleNet.friends()) cannot be invited now, or nil.
+function invite.friendIssue(friend, context)
+    -- After an update with /reload the reader's file is not loaded.
+    if not A.battleNet or type(member(C_BattleNet,"InviteFriend")) ~= "function" then return "Group invitations are unavailable." end
+    if context.issue then return context.issue end
+    if A.store ~= context.store or A.region ~= context.region or context.revision ~= revision then
+        return "Invitation context changed. Try again."
+    end
+    if A.sameName(friend.name, context.self) then return "You cannot invite your own character." end
+    for name, unit in pairs(context.units) do
+        if unit.grouped and A.sameName(name, friend.name) and (not friend.guid or unit.guid == friend.guid) then
+            return "This player is already in your group."
+        end
+    end
+    -- No cross-faction groups, and the client raises no error for such an invite: this is the only check.
+    if friend.faction and context.faction and friend.faction ~= context.faction then return "This player is in the other faction." end
+end
+
 local busy = false
 local function request(record)
     local context = invite.context()
     local issue = invite.issue(record, context)
     if issue then return nil, issue end
-    local comparison = read(strcmputf8i, record.fullName, context.self)
-    if type(comparison) ~= "number" or comparison ~= comparison then return nil, "Your character's name is unavailable." end
-    if comparison == 0 then return nil, "You cannot invite your own character." end
+    issue = selfIssue(record.fullName, context)
+    if issue then return nil, issue end
     if not live(context.store, context.region) or context.revision ~= revision then
         return nil, "Invitation context changed. Try again."
     end
@@ -130,10 +154,34 @@ local function request(record)
     return true, P.L("Invitation requested for %s.",current.fullName)
 end
 
-function invite.request(record)
+-- The same character again: the account may have changed character or gone offline since the row was painted.
+local function reread(friend)
+    for _, row in ipairs(A.battleNet.friends() or {}) do
+        if row.gameAccountID == friend.gameAccountID and row.name == friend.name
+            and (not row.guid or not friend.guid or row.guid == friend.guid) then return row end
+    end
+end
+
+local function requestFriend(friend)
+    local context = invite.context()
+    local issue = invite.friendIssue(friend, context)
+    if issue then return nil, issue end
+    local current = reread(friend)
+    if not current then return nil, "Invitation context changed. Try again." end
+    issue = invite.friendIssue(current, context) or selfIssue(current.name, context)
+    if issue then return nil, issue end
+    if not live(context.store, context.region) or context.revision ~= revision then
+        return nil, "Invitation context changed. Try again."
+    end
+    if not pcall(C_BattleNet.InviteFriend, current.gameAccountID) then return nil, "The client could not request the invitation." end
+    return true, P.L("Invitation requested for %s.",current.name)
+end
+
+-- One request at a time, saved Friend or Battle.net friend.
+local function guarded(action, target)
     if busy then return nil, "An invitation request is in progress." end
     busy = true
-    local ok, sent, message = pcall(request, record)
+    local ok, sent, message = pcall(action, target)
     busy = false
     if not ok then
         P.Signals.report(sent)
@@ -141,3 +189,6 @@ function invite.request(record)
     end
     return sent, message
 end
+
+function invite.request(record) return guarded(request, record) end
+function invite.requestFriend(friend) return guarded(requestFriend, friend) end
