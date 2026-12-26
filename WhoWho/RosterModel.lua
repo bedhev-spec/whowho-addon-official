@@ -5,6 +5,8 @@ WhowhoPreview.RosterModel = M
 -- Internal state "Online" displays as "Seen online": the addon only knows when a Friend was last seen.
 local seenOnline="Seen online"
 M.presenceChoices={seenOnline,"Offline","Unknown"}
+-- A Battle.net status is live, so its captions differ on purpose from "Seen online".
+local liveCaptions={online="Online",away="Away",busy="Busy"}
 
 function M.SameIdentity(a,b)
     return a.id==b.id and a.region==b.region and a.fullName==b.fullName
@@ -18,7 +20,9 @@ local function lastOnline(record)
 end
 
 -- Return the evidence kind, the roster caption key, and the date for Seen (ISO text, or a saved server time).
-function M.Presence(record)
+-- friend: the row's Battle.net friend, whose status outranks everything saved.
+function M.Presence(record, friend)
+    if friend then return "Live",liveCaptions[friend.status] end
     if record.identityState=="unresolved" then return "Unknown","Unknown" end
     if (record.presence=="Online" or record.presence=="Offline") and record.connectionEvidence then
         return record.presence,record.presence=="Online" and seenOnline or "Offline"
@@ -59,6 +63,28 @@ local function matchesClass(record, filter, personalBlacklist)
     return class==filter or (filter=="UNASSIGNED" and not class)
 end
 
+-- Rows of the "battlenet" or "all" view, and live: row id -> Battle.net friend. holder(name,guid) is the saved
+-- record id (store.holderId for the region). Saved records and friends are never written.
+function M.FriendRows(view, records, friends, region, holder)
+    local rows,live,saved={},{},{}
+    if view=="all" then
+        for _,record in ipairs(records) do
+            if record.membership=="friend" then rows[#rows+1]=record; saved[record.id]=true end
+        end
+    end
+    local key=WhowhoPreview.GuildBlacklistName.Key
+    for _,friend in ipairs(friends or {}) do
+        local id=holder(friend.name,friend.guid)
+        if not saved[id] then
+            id="bn:"..(friend.guid or key(friend.name))
+            rows[#rows+1]={membership="battlenet",id=id,region=region,fullName=friend.name,
+                guid=friend.guid,class=friend.class,level=friend.level}
+        end
+        live[id]=friend
+    end
+    return rows,live
+end
+
 function M.Filter(records, criteria)
     local filtered = {}
     local favorites = criteria.favoritesFirst and {}
@@ -67,9 +93,15 @@ function M.Filter(records, criteria)
     local query=key(criteria.query or "")
     local roleFilter=not criteria.personalBlacklist and criteria.roleFilter
     local statusFilter=not criteria.personalBlacklist and criteria.statusFilter
+    -- From FriendRows: its "battlenet" rows count as Friends, and the search also reads the BattleTag.
+    local live=criteria.live
     if query and (criteria.section=="friend" or criteria.section=="blacklist" or criteria.section=="guildBlacklist") then
         for _, record in ipairs(records) do
-            if record.membership == criteria.section and string.find(record.searchKey or key(record.fullName),query,1,true)
+            local friend=live and live[record.id]
+            if (record.membership == criteria.section
+                    or live and criteria.section=="friend" and record.membership=="battlenet")
+                and (string.find(record.searchKey or key(record.fullName),query,1,true)
+                    or friend and friend.battleTag and string.find(key(friend.battleTag),query,1,true))
                 and (not roleFilter or (roleFilter=="UNASSIGNED" and not record.role) or record.role==roleFilter)
                 and (not criteria.classFilter or matchesClass(record,criteria.classFilter,criteria.personalBlacklist))
                 and (not statusFilter or matchesPresence(record,statusFilter)) then
