@@ -97,7 +97,7 @@ function M.Filter(records, criteria)
     local query=key(criteria.query or "")
     local roleFilter=not criteria.personalBlacklist and criteria.roleFilter
     local statusFilter=not criteria.personalBlacklist and criteria.statusFilter
-    -- From FriendRows: its "battlenet" rows count as Friends, and the search also reads the BattleTag.
+    -- From FriendRows: its "battlenet" rows count as Friends, and the search also reads the live name and BattleTag.
     local live=criteria.live
     if query and (criteria.section=="friend" or criteria.section=="blacklist" or criteria.section=="guildBlacklist") then
         for _, record in ipairs(records) do
@@ -105,6 +105,7 @@ function M.Filter(records, criteria)
             if (record.membership == criteria.section
                     or live and criteria.section=="friend" and record.membership=="battlenet")
                 and (string.find(record.searchKey or key(record.fullName),query,1,true)
+                    or friend and string.find(key(friend.name),query,1,true)
                     or friend and friend.battleTag and string.find(key(friend.battleTag),query,1,true))
                 and (not roleFilter or (roleFilter=="UNASSIGNED" and not record.role) or record.role==roleFilter)
                 and (not criteria.classFilter or matchesClass(record,criteria.classFilter,criteria.personalBlacklist,friend))

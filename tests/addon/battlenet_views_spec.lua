@@ -117,6 +117,10 @@ do
     check(names(view("battlenet",{query="SNOW#"}))=="Eve North","search by BattleTag, any case")
     check(names(view("all",{query="star#3"}))=="Cyd Oldname","a saved Friend is found by BattleTag in All")
     check(names(view("all",{query="oldname"}))=="Cyd Oldname","a saved Friend is found by its saved name")
+    check(names(view("all",{query="NEWNAME"}))=="Cyd Oldname","a renamed Friend is found by the name it has now")
+    check(#view("all",{query="cyd.new"})==0,"the live name is literal text too")
+    local function whowho(query) return names(M.Filter(records,{section="friend",query=query})) end
+    check(whowho("newname")=="" and whowho("oldname")=="Cyd Oldname","WhoWho searches the saved name only")
     check(names(view("all",{query="%.*"}))=="Zed [North]" and names(view("all",{query="[n"}))=="Zed [North]","pattern characters are literal")
     check(#view("all",{query="^"})==0,"no pattern anchor")
     check(names(view("all",{classFilter="MAGE"}))=="Ari North","a saved Friend keeps its saved class")
