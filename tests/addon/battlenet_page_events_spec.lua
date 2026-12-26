@@ -138,7 +138,7 @@ do
     local arrange=S.ArrangeRoster
     S.ArrangeRoster=function() error("boom") end
     game(W,2).areaName="Feralas"
-    pcall(burst,W)
+    check(not pcall(burst,W),"the paint threw")
     S.ArrangeRoster=arrange
     game(W,2).areaName="Desolace"
     paints.count=0

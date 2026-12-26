@@ -105,6 +105,10 @@ do
     check(row(list,"Ari South").membership=="battlenet","same first name, another second name: two people")
     check(row(list,"Eve North").membership=="battlenet" and row(list,"Eve North")~=eve and not live[eve.id],"a Blacklist entry: only its Battle.net row")
     check(not live[row(list,"Gus North").id],"a Friend who is not on Battle.net is not live")
+    local twin=copy(friends[1]); twin.guid=nil
+    local held=view("all",nil,{friends[1],twin})
+    check(row(held,"Ari North")==ari and names(held)=="Ari North, Bea North, Cyd Oldname, Dov North, Gus North",
+        "two friends held by one saved record: only the saved row: "..names(held))
 end
 
 -- Search by name or BattleTag, literal; class filter.

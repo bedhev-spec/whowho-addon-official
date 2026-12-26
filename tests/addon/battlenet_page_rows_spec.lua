@@ -113,6 +113,8 @@ local function run(theme)
     W.view("whowho")
     check(hex(S.detail.name)~=live,tag.."which is the live class's: "..live)
     W.view("all")
+    W.select("Tyrande Whisperwind")
+    eq(hex(S.detail.name),hex(W.row("Tyrande Whisperwind").name),tag.."a Battle.net row's pane name has the row's colour")
 
     -- The same saved record drops its live data with the view, and takes it back.
     W.select("Jaina Proudmoore")
