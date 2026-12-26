@@ -130,4 +130,21 @@ do
     eq(W.client.reads,0,"nothing read")
 end
 
+-- A paint that throws midway forgets what was painted: the next event repaints, even back to the same list.
+do
+    local W,paints=world()
+    local S=W.S
+    W.view("all")
+    local arrange=S.ArrangeRoster
+    S.ArrangeRoster=function() error("boom") end
+    game(W,2).areaName="Feralas"
+    pcall(burst,W)
+    S.ArrangeRoster=arrange
+    game(W,2).areaName="Desolace"
+    paints.count=0
+    burst(W)
+    eq(paints.count,1,"repainted after the throw")
+    eq(W.row("Rexxar Beastmaster").note:GetText(),"Hunter 47 · Desolace · Rexxar#1234","the whole row is current")
+end
+
 K.done("battlenet-page-events")

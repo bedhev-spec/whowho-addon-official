@@ -26,6 +26,7 @@ local function anchored(frame) local point=frame.points[#frame.points]; return p
 local function run(theme)
     local tag=(theme or "default")..": "
     local W=world({theme=theme})
+    W.e.C_ClassColor={GetClassColor=function() return {r=.25,g=.78,b=.92} end}
     local S=W.open("battlenet")
     local C=W.p.colors
     if theme then check(W.p.skin~=nil,tag.."the skin runs") end
@@ -103,6 +104,15 @@ local function run(theme)
     W.select("Cairne Bloodhoof")
     detail=W.detail()
     check(detail:find("Last seen",1,true) and detail:find("Checked",1,true) and not detail:find("Zone",1,true),tag.."a plain Friend: "..detail)
+
+    -- A saved Friend without class has the live class colour on the pane's name too.
+    local function hex(label) return ("%.3f %.3f %.3f"):format(label.textColor[1],label.textColor[2],label.textColor[3]) end
+    W.select("Jaina Proudmoore")
+    local live=hex(S.detail.name)
+    eq(live,hex(W.row("Jaina Proudmoore").name),tag.."the pane name has the row's colour")
+    W.view("whowho")
+    check(hex(S.detail.name)~=live,tag.."which is the live class's: "..live)
+    W.view("all")
 
     -- The same saved record drops its live data with the view, and takes it back.
     W.select("Jaina Proudmoore")
