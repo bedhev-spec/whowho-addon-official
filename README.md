@@ -12,7 +12,7 @@ Install WhoWho from [CurseForge](https://www.curseforge.com/wow/addons/whowho), 
 
 Give good company a star in **Friends**. Save a note about how you met and check when you last saw them.
 
-When Battle.net is connected, three buttons at the top of **Friends** choose who you see. **WhoWho** is your saved Friends. **Battle.net** lists your Battle.net friends who are in Forever right now, with their status, zone and BattleTag. **All** shows both together, from A to Z. You can invite a Battle.net friend of your own faction from there. WhoWho only reads this list: it saves nothing from it and never changes your Battle.net friends.
+When Battle.net is connected, three buttons at the top of **Friends** choose who you see. **WhoWho** is your saved Friends. **Battle.net** lists your Battle.net friends who are in Forever right now, with their status, zone and BattleTag. **All** shows both together, from A to Z. You can invite a Battle.net friend of your own faction from there. WhoWho only reads this list and never changes your Battle.net friends. Nothing is saved, unless you click **Add to WhoWho** on a friend's card: that saves the character as a Friend, never the BattleTag.
 
 If someone earns a spot on your **Personal Blacklist**, pick one or more reasons. The next time WhoWho spots them, the banner shows their name and reasons. Names from your list spotted during the first 8 seconds of the banner are added to it as a `+N others nearby` count. Drag the banner to move it, click it to open the player's Blacklist entry (with `+N others nearby`, it opens **Encounters** instead), or right-click it to close it. You can also look it up later in **Encounters**.
 
