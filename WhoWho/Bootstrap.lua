@@ -239,6 +239,10 @@ function P.Init()
             end
         end
     end)
+    -- No reader after an update applied with /reload.
+    step(function()
+        if P.manual.battleNet then P.manual.battleNet.install(function() P.Shell.RefreshBattleNet() end) end
+    end)
     if automaticTarget then step(function() P.manual.setAutomaticTarget(true) end) end
     if automaticMouseover then step(function() P.manual.setAutomaticMouseover(true) end) end
     if automaticNameplates then step(function() P.manual.setAutomaticNameplates(true) end) end

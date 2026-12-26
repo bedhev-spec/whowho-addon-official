@@ -19,6 +19,7 @@ local presence=roster.Presence
 function R.PresenceColor(state,caption)
     if caption=="Seen online" then return C.online end
     if state=="Listed" then return C.listedOffline end
+    if state=="Live" then return caption=="Online" and C.online or C.warning end
     return C.body
 end
 local placeLabel=P.PlaceLabel
@@ -126,21 +127,38 @@ function R.RecentDate(value)
     if day==dayOf(yesterdayOf(now)) then return L("Yesterday %s",clock) end
     return text
 end
+-- The game's own Battle.net picture: in the star's slot on a Battle.net row, small after a saved Friend's name.
+local function placeBattleNet(row,after)
+    local icon=row.battleNetIcon
+    local shown=row.record~=nil and row.friend~=nil
+    icon:SetShown(shown)
+    if not shown then return end
+    icon:ClearAllPoints()
+    if row.record.membership=="battlenet" then
+        icon:SetSize(20,20); icon:SetPoint("CENTER",row,"LEFT",23,0)
+    else
+        icon:SetSize(14,14); icon:SetPoint("LEFT",after,"RIGHT",classMarkerGap,0)
+    end
+end
+
 function R.FitName(row, width, showClass)
-    local unknown=showClass and row.record~=nil and not row.record.class
+    local unknown=showClass and row.record~=nil and not roster.DisplayClass(row.record,false,row.friend)
     row.classMarker:SetShown(unknown)
-    if unknown then
-        local space=width-classMarkerGap-row.classMarker:GetWidth()
-        width=math.max(1,math.min(math.ceil(row.name:GetUnboundedStringWidth()),space))
+    -- What follows the name takes its room first: the name truncates before it.
+    local after=unknown and classMarkerGap+row.classMarker:GetWidth() or 0
+    if row.friend and row.record.membership=="friend" then after=after+classMarkerGap+14 end
+    if after>0 then
+        width=math.max(1,math.min(math.ceil(row.name:GetUnboundedStringWidth()),width-after))
     end
     row.name:SetWidth(width)
+    placeBattleNet(row,unknown and row.classMarker or row.name)
 end
 
 -- Line under the name. Friends: "Class Level · note". Compact rows fold Role in and split the line around the
 -- coloured Status label: prefix "Class Level · Role ·", Status, suffix "· note" (see R.PlaceSubLine).
 -- Blacklists: the reasons.
 local maxReasons=2
-local function subLine(record,blacklist,compact)
+local function subLine(record,blacklist,compact,friend)
     local parts={}
     local function add(text) if text and text~="" then parts[#parts+1]=text end end
     if blacklist then
@@ -152,8 +170,20 @@ local function subLine(record,blacklist,compact)
         end
         local tail=head~="" and table.concat(parts," · ",2) or ""
         return table.concat(parts," · "),"",head,tail
+    elseif record.membership=="battlenet" then
+        -- Missing parts are left out.
+        local class,level=record.class,record.level
+        add(class and R.ClassName(class) .. (level and (" " .. level) or "") or level and L("Level %d",level))
+        local head=#parts
+        add(friend and friend.zone and displayText(friend.zone))
+        add(friend and friend.battleTag and displayText(friend.battleTag))
+        if compact then
+            local tail=table.concat(parts," · ",head+1)
+            return head>0 and parts[1] .. " ·" or "",tail~="" and "· " .. tail or ""
+        end
     else
-        add(R.ClassName(record.class) .. (record.level and (" " .. record.level) or ""))
+        local class,level=roster.DisplayClass(record,false,friend),record.level or friend and friend.level
+        add(R.ClassName(class) .. (level and (" " .. level) or ""))
         local note=record.note and P.CharacterName.StripHidden(record.note):match("[^\r\n]+")
         if compact then
             add(record.role and L(roleNames[record.role] or ""))
@@ -190,7 +220,7 @@ function R.PlaceSubLine(row)
     local compact=row.record~=nil and row.section=="friend" and row.compact==true
     local kind=compact and "meta" or "body"
     if row.statusType~=kind then row.statusType=kind; P.Type(row.status,kind) end
-    local width=row.subWidth
+    local width=row.subWidth+(row.record and row.record.membership=="battlenet" and row.roleRoom or 0)
     if row.reasonLine then row.note:SetText(fitReasons(row,width)) end
     row.note:SetWidth(width)
     row.note:SetShown(true)
@@ -232,7 +262,8 @@ local function setMarked(row,on)
     row.mark:SetShown(row.marked)
 end
 
-function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMuted)
+-- friend: the row's Battle.net friend, on the Friends page's Battle.net and All lists.
+function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMuted,friend)
     local guild=section=="guildBlacklist"
     local personal=section=="blacklist"
     local blacklist=personal or guild
@@ -244,7 +275,7 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         R.ClearHover(row)
         invalidateRowBinding(row)
     end
-    row.record,row.section=record,section
+    row.record,row.section,row.friend=record,section,friend
     if personal then
         row.chatMuted=chatMuted
         P.SetEnabled(row.inviteButton,actionAvailable)
@@ -260,6 +291,7 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
     row.copyButton:SetShown(not guild); row.inviteButton:SetShown(not guild)
     if row.deleteButton then
         local enabled=not guild or actionAvailable==true
+        row.deleteButton:SetShown(not (record and record.membership=="battlenet"))
         P.SetEnabled(row.deleteButton,enabled)
         row.deleteGlyph:SetVertexColor(unpack(enabled and C.deleteGlyph or C.disabled))
     end
@@ -284,23 +316,25 @@ function R.Bind(row,record,section,selectedId,actionAvailable,inviteIssue,chatMu
         if blacklist then
             row.name:SetTextColor(P.NameColor(personal and record or nil,true,roster.DisplayClass(record,personal)))
         else
-            row.name:SetTextColor(P.NameColor(record,true))
+            -- A live class colours a row that saved none.
+            local live=friend and (record.membership=="battlenet" or not record.class)
+            row.name:SetTextColor(P.NameColor(record,true,live and roster.DisplayClass(record,false,friend) or nil))
         end
         -- Compact Friends rows fold Role and Status into the sub-line.
         local compact=not blacklist and row.compact==true
         row.role:SetText(blacklist and "" or L(roleNames[record.role] or ""))
         P.ShowRoleIcon(row.roleIcon,not blacklist and not compact and record.role or nil)
-        local line,suffix,head,tail=subLine(record,blacklist,compact)
+        local line,suffix,head,tail=subLine(record,blacklist,compact,friend)
         row.note:SetText(line); row.suffix:SetText(suffix)
         if blacklist then row.reasonLine,row.reasonHead,row.reasonTail=line,head,tail else row.reasonLine=nil end
         if blacklist then
             row.status:SetText("")
         else
-            local state,caption=presence(record)
+            local state,caption=presence(record,friend)
             row.status:SetText(L(caption))
             row.status:SetTextColor(unpack(R.PresenceColor(state,caption)))
         end
-        R.BindPresenceHover(row.statusHover,row.status,not blacklist and record or nil)
+        R.BindPresenceHover(row.statusHover,row.status,not blacklist and not friend and record or nil)
         row.inviteIcon:SetShown(section=="friend"); row.muteIcon:SetShown(section=="blacklist")
         row:Show()
     else
@@ -336,6 +370,8 @@ local function createRow(parent,actions)
     row.classMarker:SetPoint("LEFT",row.name,"RIGHT",classMarkerGap,0)
     row.classMarker:SetWidth(math.ceil(row.classMarker:GetUnboundedStringWidth()))
     row.classMarker:Hide()
+    row.battleNetIcon=row:CreateTexture(nil,"ARTWORK")
+    row.battleNetIcon:SetTexture("Interface\\FriendsFrame\\Battlenet-Portrait"); row.battleNetIcon:Hide()
     row.role=P.Label(row,"","meta",C.body)
     row.roleIcon=P.RoleIcon(row,row.role,17,rosterRoleIconGap)
     row.note=placeLabel(row,"",22,-P.LayoutMetrics.rowNoteTop,"meta",C.muted); row.note:SetHeight(16); row.note:SetWordWrap(false)
@@ -362,7 +398,7 @@ local function createRow(parent,actions)
         bindClick(row,row.statusHover,actions.select)
         row.statusHover:SetScript("OnEnter",function(self)
             local record=row.record
-            local hint=record and R.PresenceHint(record)
+            local hint=record and not row.friend and R.PresenceHint(record)
             if hint and not actions.blocked() then P.ShowTooltip(self,hint) end
         end)
         row.statusHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)

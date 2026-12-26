@@ -163,6 +163,7 @@ for first=#releases,1,-1 do
                 else
                     for _,button in pairs(S.themeSwitch.buttons) do check(button:IsEnabled(),tag.."the theme switch works") end
                     eq(p.db.theme,saved,tag.."the saved choice stays")
+                    check(not S.themeNote:IsShown() and not S.themeReload:IsShown(),tag.."the saved theme is the running one, no line")
                 end
 
                 S.settingsTabs.transfer:Click()
@@ -179,6 +180,20 @@ for first=#releases,1,-1 do
                 for _,tab in ipairs({"alerts","friends","encounters","general","transfer","changelog"}) do
                     S.settingsTabs[tab]:Click()
                     for _,w in ipairs({400,1200,width}) do S.settings:Arrange(w) end
+                end
+
+                -- Friends without the Battle.net reader: the WhoWho page, even where Battle.net answers.
+                if missing["BattleNetFriends.lua"] then
+                    e.BNConnected=function() return true end
+                    e.BNGetNumFriends=function() return 0 end
+                    e.C_BattleNet={IsBattleNetFriendsListEnabled=function() return true end,
+                        GetFriendNumGameAccounts=function() end,GetFriendGameAccountInfo=function() end,GetFriendAccountInfo=function() end}
+                    S.SetSection("friend")
+                    S.SetFriendsView("all"); S.RefreshFriends()
+                    check(not S.friendsSwitch:IsShown(),tag.."no segment")
+                    eq(S.friendsView,"whowho",tag.."the WhoWho page")
+                    eq(S.rows[1].record.fullName,"Frab Tester",tag.."shows the Friend")
+                    for _,node in ipairs(s.nodes) do check(not node.events.BN_CONNECTED,tag.."no Battle.net event") end
                 end
 
                 p.BlacklistBanner.showLive("Shared Stone","n")

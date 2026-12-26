@@ -10,6 +10,7 @@ local roster,rows=P.RosterModel,P.RosterRows
 local paintRevision=0
 local guildScope,guildWriteToken
 S.encountersView="blacklist" -- "blacklist", "group" (PvE) or "pvp": which pane the Encounters page shows; this session only
+S.friendsView="whowho" -- "whowho", "battlenet" or "all": the Friends page's list; this session only
 function S.GuildPage() return S.section=="guildBlacklist" end
 function S.BlacklistPage() return S.section=="blacklist" or S.GuildPage() end
 local guildPage,blacklistPage=S.GuildPage,S.BlacklistPage
@@ -196,6 +197,43 @@ local function paintNav()
         P.Dress("nav",button)
     end
 end
+-- What the last Battle.net or All paint showed, in any order: events come in bursts and mostly change nothing here.
+local paintedFriends
+local function friendsSignature(friends)
+    local parts={}
+    for i,f in ipairs(friends) do
+        parts[i]=table.concat({f.name,f.guid or "",f.class or "",f.level or "",f.zone or "",f.faction or "",
+            f.battleTag or "",f.status,f.gameAccountID},sep)
+    end
+    table.sort(parts)
+    return table.concat(parts,"\n")
+end
+-- Battle.net events: repaint the Friends page only when the segment or what a live view painted would differ.
+function S.RefreshBattleNet()
+    if not S.window or S.section~="friend" then return end
+    if not S.window:IsVisible() then friendsChangedWhileHidden=true; return end
+    local reader=P.manual.battleNet
+    local available=reader.available()
+    if available==S.friendsSwitch:IsShown() then
+        if not available or S.friendsView=="whowho" then return end
+        local friends=reader.friends()
+        if friends and friendsSignature(friends)==paintedFriends then return end
+    end
+    S.Refresh()
+end
+local function holderId(name,guid)
+    local A=P.manual
+    return A.store and A.store.holderId(A.region,name,guid)
+end
+-- Another list from the top: a saved entry shown outside the old one is dismissed.
+local function restartList()
+    S.offset=0; S.revealSaved=false; S.savedOutside=false
+end
+function S.SetFriendsView(view)
+    S.friendsView=(view=="battlenet" or view=="all") and view or "whowho"
+    restartList(); S.filterMenu:Hide()
+    S.Refresh()
+end
 function S.Refresh(resetSelectionScroll)
     if not S.window then return end
     local guild,blacklist=guildPage(),blacklistPage()
@@ -208,8 +246,26 @@ function S.Refresh(resetSelectionScroll)
     if personal then rebuildMovedClasses() end
     if guild then records,scope,status,peers,writeToken=P.GuildBlacklistActions.records() end
     if revision~=paintRevision then return end
+    -- The Battle.net views list other rows than the saved ones; live maps their row ids to the friends shown.
+    local view,listRecords,live,friends,switchShown="whowho",records,nil,nil,false
+    if S.section=="friend" then
+        -- No reader after an update applied with /reload.
+        local reader=P.manual.battleNet
+        switchShown=reader~=nil and reader.available()
+        if switchShown and S.friendsView~="whowho" then
+            friends=reader.friends()
+            if friends then
+                view=S.friendsView
+                listRecords,live=roster.FriendRows(view,records,friends,P.manual.region,holderId)
+            else switchShown=false end
+        end
+        if revision~=paintRevision then return end
+        if not switchShown and S.friendsView~="whowho" then S.friendsView="whowho"; restartList() end
+    end
+    local previousLive=S.live
+    S.live=live
     -- Cleared until this paint finishes (below): a throw midway leaves the page unmarked, so the next class signal repaints it.
-    paintedGuild=nil
+    paintedGuild,paintedFriends=nil,nil
     if guild and not scope and S.searchBox:HasFocus() then
         S.searchBox:ClearFocus()
         if revision~=paintRevision then return end
@@ -229,11 +285,13 @@ function S.Refresh(resetSelectionScroll)
         end
     end
     local favoriteCount
-    S.filtered,favoriteCount=roster.Filter(records,{
-        section=S.section, query=query, searchKey=searchKey, roleFilter=not blacklist and S.roleFilter,
-        statusFilter=not blacklist and S.statusFilter, classFilter=S.classFilter,
+    -- Role and Presence are WhoWho's own filters.
+    local ownFilters=not blacklist and not live
+    S.filtered,favoriteCount=roster.Filter(listRecords,{
+        section=S.section, query=query, searchKey=searchKey, roleFilter=ownFilters and S.roleFilter,
+        statusFilter=ownFilters and S.statusFilter, classFilter=S.classFilter,
         sortByName=true, descending=not S.sortByName,
-        favoritesFirst=S.section=="friend", personalBlacklist=personal,
+        favoritesFirst=S.section=="friend" and not live, personalBlacklist=personal, live=live,
     })
     local anyBlacklist=S.section=="blacklist" or guild
     S.pageTitle:SetText(L(guild and "Guild Blacklist" or personal and "Personal Blacklist" or anyBlacklist and "Blacklist" or "Friends"))
@@ -245,10 +303,13 @@ function S.Refresh(resetSelectionScroll)
         if showPeers then paintPeers(peers) else S.guildPeers:SetText("") end
         S.guildPeers:SetShown(showPeers)
     end
+    if S.friendsSwitch:IsShown()~=switchShown or S.listView~=view then S.facetLayoutDirty=true end
+    S.listView=view
+    S.friendsSwitch:SetShown(switchShown); S.friendsSwitch:Paint(view)
     local active=not guild and S.RefreshFilterMenu(blacklist) or 0
     local inline=S.section=="friend" or S.section=="blacklist"
     for key,link in pairs(S.facetLinks or {}) do
-        link:SetShown(inline and (S.section=="friend" or key=="classFilter") or false)
+        link:SetShown(inline and (S.section=="friend" and not live or key=="classFilter") or false)
     end
     if inline and not (S.layoutMode=="compact" and S.compactDetail) and not S.list:IsShown() then
         S.list:Show()
@@ -262,16 +323,23 @@ function S.Refresh(resetSelectionScroll)
         offset=S.offset, visibleRows=visibleRows, compactDetail=S.compactDetail,
     })
     local selectionChanged=state.selected~=S.selected
+    -- Battle.net rows are new tables on each build: the same id is the same person.
+    local samePerson=state.selected and S.selected and state.selected.membership=="battlenet"
+        and state.selected.id==S.selected.id
     S.selected=state.selected; S.selectedId=state.selectedId; S.offset=state.offset
     S.revealSaved=state.revealSaved; S.savedOutside=state.savedOutside; S.compactDetail=state.compactDetail
     -- A guild snapshot can replace the selected row while preserving its scoped identity.
-    local resetScroll=resetSelectionScroll or (not guild and selectionChanged and S.selected~=nil)
-    if resetSelectionScroll or selectionChanged or guild then S.RenderRecord(S.selected,resetScroll) end
+    local resetScroll=resetSelectionScroll or (not guild and selectionChanged and not samePerson and S.selected~=nil)
+    -- live or previousLive: the same saved record can gain, change or lose its live data.
+    if resetSelectionScroll or selectionChanged or guild or live or previousLive then
+        S.RenderRecord(S.selected,resetScroll)
+    end
     if revision~=paintRevision then return end
     for i,row in ipairs(S.rows) do
         local record=i<=visibleRows and S.filtered[S.offset+i] or nil
         local available,inviteIssue,muted
         row.compact=S.compactRows
+        local friend=live and record and live[record.id]
         if guild then
             available=writeToken~=nil
         elseif personal then
@@ -279,14 +347,17 @@ function S.Refresh(resetSelectionScroll)
             available=mute.available() and mute.canMute(record)
             muted=available and mute.muted(record)
         elseif inviteContext then
-            inviteIssue=P.manual.invite.issue(record,inviteContext)
+            if friend then inviteIssue=P.manual.invite.friendIssue(friend,inviteContext)
+            else inviteIssue=P.manual.invite.issue(record,inviteContext) end
             available=inviteIssue==nil
         end
         if revision~=paintRevision then return end
-        rows.Bind(row,record,S.section,S.selectedId,available,inviteIssue,muted)
+        rows.Bind(row,record,S.section,S.selectedId,available,inviteIssue,muted,friend)
     end
-    local total,all=#S.filtered,pageCount(records,S.section)
-    S.listEmpty=all==0 and (not guild or scope~=nil)
+    local total,all=#S.filtered,live and #listRecords or pageCount(records,S.section)
+    -- An empty Battle.net list has nothing to add: it keeps the ordinary detail prompt.
+    local noBattleNet=view=="battlenet" and all==0
+    S.listEmpty=all==0 and not noBattleNet and (not guild or scope~=nil)
     -- The wheel moves one row at a time, so the last page is the one that shows the final row.
     local size=math.max(1,visibleRows); S.pageSize=size
     local pages=math.max(1,math.ceil(total/size))
@@ -300,7 +371,9 @@ function S.Refresh(resetSelectionScroll)
     end
     local rosterPage=S.section=="friend" or S.section=="blacklist" or guild
     local noResults=total==0 and rosterPage
-    S.emptyLabel:SetText(L(emptyText(guild,status,scope,records,all))); S.emptyLabel:SetShown(noResults)
+    S.emptyLabel:SetText(L(noBattleNet and "No Battle.net friends in Forever right now"
+        or emptyText(guild,status,scope,records,all)))
+    S.emptyLabel:SetShown(noResults)
     S.PaintPrompt() -- the hint follows the list count on every repaint, not only when the selection changes
     -- Clearing search or filters only helps when the page holds entries they hide.
     local hidden=noResults and all>0
@@ -316,7 +389,7 @@ function S.Refresh(resetSelectionScroll)
             or (not guild and P.manual.store~=nil))
     end
     S.emptyAdd.label:SetText(L(anyBlacklist and "Add entry" or "Add friend")); S.emptyAdd:SetWidth(S.addButton:GetWidth())
-    P.SetEnabled(S.emptyAdd,S.addButton:IsEnabled()); S.emptyAdd:SetShown(noResults and all==0 and not guild)
+    P.SetEnabled(S.emptyAdd,S.addButton:IsEnabled()); S.emptyAdd:SetShown(noResults and all==0 and not guild and not noBattleNet)
     S.savedNotice:SetText(L(S.revealReason or "Saved outside current results")); S.savedNotice:SetShown(S.savedOutside==true); S.returnResults:SetShown(S.savedOutside==true)
     S.editButton.tip=L(anyBlacklist and "Edit entry" or "Edit friend")
     S.ArrangeRecordText()
@@ -337,6 +410,7 @@ function S.Refresh(resetSelectionScroll)
     if S.section=="settings" then S.settings:RefreshSummary() end
     -- A nested paint (a stale paint finishing after a newer one) leaves the newer one's mark.
     if guild and revision==paintRevision then paintedGuild=guildSignature(records) end
+    if friends and revision==paintRevision then paintedFriends=friendsSignature(friends) end
 end
 local defaultFooter -- the footer line when no notice replaces it
 -- The Encounters page shows one of its three panes under one switch; a hidden pane keeps its state.
@@ -393,6 +467,10 @@ local function guildRecord(key)
     for _,record in ipairs((P.GuildBlacklistActions.records())) do
         if record.searchKey==key then return record end
     end
+end
+-- The Battle.net list cannot show a Friend just saved or opened: back to WhoWho.
+local function showSavedFriend(record)
+    if record.membership=="friend" and S.friendsView=="battlenet" then S.friendsView="whowho"; S.offset=0 end
 end
 local function revealEntry(record)
     S.revealReason="Entry outside current results"
@@ -657,6 +735,10 @@ function S.Create()
         S.editor.Open(nil,S.section,fieldText(S.searchBox),#S.filtered==0)
     end); S.addButton:SetPoint("TOPRIGHT",-24,-25); P.ButtonIcon(S.addButton,"plus")
     P.CreateRosterFilters(list,S)
+    S.friendsSwitch=P.CreateViewSwitch(list,function(view)
+        if not rosterPointerBlocked() then S.SetFriendsView(view) end
+    end,{{"whowho","WhoWho"},{"battlenet","Battle.net"},{"all","All"}},24)
+    S.friendsSwitch:Hide()
     S.emptyLabel=placeLabel(list,"No friends yet",40,-175,"body",C.muted)
     S.clearSearch=P.Button(list,L("Clear search"),120,30,function() S.searchBox:SetText("") end); S.clearSearch:SetPoint("TOPLEFT",40,-205)
     P.RoundButton(S.clearSearch); P.FitButton(S.clearSearch,0)
@@ -784,6 +866,7 @@ function S.Create()
             local result=guildScope and P.GuildBlacklistActions.share(record,guildScope,approval)
             if moving then S.SelectAfterMove(record)
             else
+                showSavedFriend(record)
                 if S.section~=record.membership then S.SetSection(record.membership) end
                 S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(record)
             end
@@ -796,6 +879,7 @@ function S.Create()
             end
         end,
         onOpenDuplicate=function(target)
+            showSavedFriend(target)
             if S.section~=target.membership then S.SetSection(target.membership) end
             S.revealReason="Existing record outside current results"; S.revealSaved=true; S.savedOutside=false; S.compactDetail=true; S.Select(target)
         end,

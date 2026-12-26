@@ -147,7 +147,7 @@ local function deleteRosterRow(row,press,rosterPointerBlocked,requestGuildSync)
     local record=row.record
     local guild=guildPage()
     -- Guild records are rebuilt on refresh; bindClick already rejects a press whose row changed entry.
-    if not record or (not guild and press and press.record~=record) or deleteBusy or rosterPointerBlocked() then return end
+    if not record or record.membership=="battlenet" or (not guild and press and press.record~=record) or deleteBusy or rosterPointerBlocked() then return end
     if guild then whileBusy(requestGuildDelete,row,record,rosterPointerBlocked,requestGuildSync)
     else whileBusy(deleteFriendRow,row,record,rosterPointerBlocked) end
 end
