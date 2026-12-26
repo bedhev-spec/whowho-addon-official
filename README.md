@@ -6,7 +6,7 @@ Remember the tank who pulled the whole room and somehow saved the run? How about
 
 ## Install
 
-Download `WhoWho-*.zip` from [GitHub Releases](../../releases). With the game closed, extract the `WhoWho` folder into `Interface/AddOns`. Close the game for updates too: a `/reload` does not load new files. Launch Forever and open WhoWho from the minimap button or type `/wwpreview`.
+Install WhoWho from [CurseForge](https://www.curseforge.com/wow/addons/whowho), or download `WhoWho-*.zip` from [GitHub Releases](../../releases) to install it by hand. For a manual install, close the game, then extract the `WhoWho` folder into `Interface/AddOns`. Close the game for updates too: a `/reload` does not load new files. Launch Forever and open WhoWho from the minimap button or type `/wwpreview`.
 
 ## Friends, blacklists, and run-ins
 
@@ -133,3 +133,7 @@ If you share a Personal Blacklist entry with your guild, its note goes with it. 
 ## Feedback
 
 Report bugs or suggest improvements in [GitHub Issues](https://github.com/bedhev-spec/whowho-addon-official/issues).
+
+## Legal
+
+WhoWho is an unofficial fan project. It is not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and Warcraft are trademarks of Blizzard Entertainment, Inc.
