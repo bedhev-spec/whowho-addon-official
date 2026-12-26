@@ -42,6 +42,8 @@ You can also target a player and click **Add entry** in **Personal Blacklist** t
 
 Under **Settings → General**, **Theme** switches between WhoWho's own look and **Forever**, a look made of the game's own textures. Click **Reload now** to apply it. With the WhoWho theme, choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber there too. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too. Turn off **Show Friend and Blacklist on tooltips** under **Alerts** to keep player tooltips unchanged, or **Highlight Friends and blacklisted players in the group browser** under **Encounters** to keep the group browser unchanged. **Settings → Change log** lists what each version changed. WhoWho also has a page in the game's **Options → AddOns**, with a button that opens its settings.
 
+![Friends page in the WhoWho theme and in the Forever theme, side by side](.github/readme/themes.png)
+
 ## Achievements
 
 Earn achievements as you use WhoWho, for example by making a friend of each class or running into the same blacklisted player again. They are grouped into WhoWho, Classes, Friends, and Blacklist. A banner announces new achievements; click it to open **Achievements**, or right-click it to dismiss it. To mute its sound, turn off **Play sound with achievements** under **Settings → Alerts**.

@@ -42,6 +42,8 @@ Vous pouvez aussi cibler un joueur et cliquer sur **Ajouter** dans la liste noir
 
 Dans **Paramètres → Général**, **Thème** permet de choisir entre l’apparence de WhoWho et **Forever**, qui reprend les textures du jeu. Cliquez sur **Recharger** pour l’appliquer. Avec le thème WhoWho, vous pouvez aussi y choisir Par défaut, Ardoise cyan, Bleu portuaire, Vert mousse, Beige, Graphite ou Terre d’ombre. Dans **Alertes**, vous pouvez régler l’opacité de la bannière et le volume du son. Cliquez sur **Tester la bannière**, puis faites glisser l’aperçu à l’endroit où vous souhaitez afficher les alertes. Une bannière d’alerte réelle peut aussi être déplacée. Désactivez **Afficher ami et liste noire dans les tooltips** dans **Alertes** pour laisser les tooltips des joueurs inchangés, ou **Surligner les amis et les joueurs de la liste noire dans la recherche de groupe** dans **Rencontres** pour laisser la recherche de groupe inchangée. **Paramètres → Nouveautés** liste les changements de chaque version. WhoWho a aussi sa page dans **Options → AddOns** du jeu, avec un bouton qui ouvre ses paramètres.
 
+![Page Amis avec le thème WhoWho et avec le thème Forever, côte à côte](.github/readme/themes.png)
+
 ## Succès
 
 Obtenez des succès en utilisant WhoWho, par exemple en vous faisant un ami de chaque classe ou en recroisant le même joueur de votre liste noire. Ils sont regroupés en WhoWho, Classes, Amis et Liste noire. Une bannière annonce les nouveaux succès ; cliquez dessus pour ouvrir **Succès**, ou faites un clic droit pour la fermer. Pour couper le son, désactivez **Jouer un son avec les succès** dans **Paramètres → Alertes**.
