@@ -72,12 +72,14 @@ local frame
 function B.install(changed)
     if frame then return end
     frame=CreateFrame("Frame")
-    local work=P.Signals.guard(changed)
-    local function tick()
+    local work,tick
+    function tick()
         -- Cleared first: an event during changed, or a throw, leaves the next call free to be scheduled.
         frame:SetScript("OnUpdate",nil)
         work()
     end
+    -- A call skipped by the back-off stays scheduled, or the last event of a burst would be lost.
+    work=P.Signals.guard(changed,function() frame:SetScript("OnUpdate",tick) end)
     frame:SetScript("OnEvent",function() frame:SetScript("OnUpdate",tick) end)
     for _,event in ipairs({"BN_FRIEND_INFO_CHANGED","BN_FRIEND_LIST_SIZE_CHANGED","BN_CONNECTED","BN_DISCONNECTED"}) do
         read(frame.RegisterEvent,frame,event)

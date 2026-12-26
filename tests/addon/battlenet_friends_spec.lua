@@ -206,5 +206,21 @@ s:event("BN_FRIEND_INFO_CHANGED")
 nextFrame()
 check(calls==1 and second==0,"second install is ignored")
 
+-- A repeating error backs off; an event during the wait is delivered once, after it.
+-- Long after the throw above, so the guard starts from no failures.
+local now=1000
+p.Signals.setClock(function() return now end)
+during=function() error("boom") end
+s:event("BN_FRIEND_INFO_CHANGED"); check(not pcall(nextFrame),"first throw")
+during=function() error("boom") end
+s:event("BN_FRIEND_INFO_CHANGED"); check(not pcall(nextFrame),"second throw")
+calls=0
+s:event("BN_FRIEND_INFO_CHANGED")
+nextFrame(); nextFrame()
+check(calls==0 and not idle(),"no call during the wait, the event stays pending")
+now=now+1
+nextFrame(); nextFrame()
+check(calls==1 and idle(),"one call after the wait, then idle")
+
 check(s.forbiddenCalls==0,"no forbidden native calls")
 print(("RESULT battlenet_friends %d checks passed"):format(count))
