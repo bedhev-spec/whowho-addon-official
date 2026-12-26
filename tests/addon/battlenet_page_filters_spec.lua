@@ -23,6 +23,8 @@ do
         return tostring(S.facetLinks.roleFilter:IsShown())..","..tostring(S.facetLinks.classFilter:IsShown())..","..tostring(S.facetLinks.statusFilter:IsShown())
     end
     eq(links(),"true,true,true","three links on WhoWho")
+    local function place(link) local point=link.points[#link.points]; return point[2]..","..point[3] end
+    local first=place(S.facetLinks.roleFilter)
     S.facetLinks.roleFilter:Click(); S.filterChoices.roleFilter.TANK:Click()
     S.facetLinks.statusFilter:Click(); S.filterChoices.statusFilter.Unknown:Click()
     eq(W.names(),"Cairne Bloodhoof","WhoWho filtered")
@@ -31,6 +33,7 @@ do
     for _,view in ipairs({"battlenet","all"}) do
         W.view(view)
         eq(links(),"false,true,false",view..": Class only")
+        eq(place(S.facetLinks.classFilter),first,view..": where Role was")
         eq(S.count:GetText(),view=="all" and "3 friends" or "2 friends",view..": the hidden filters do not narrow")
         check(not S.resetFacets:IsShown() and not S.clearFilters:IsShown(),view..": nor offer to be cleared")
     end
