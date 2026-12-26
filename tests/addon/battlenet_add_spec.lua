@@ -210,6 +210,14 @@ do
     eq(W.checks,1,"no class: the classless check")
 end
 
+-- The faction is the session hint of a player menu add, never saved.
+do
+    local W,S,button=open("all",nil,{factionName="Horde"})
+    button:Click(); save(S)
+    eq(W.record(REXXAR).quickAddFaction,"Horde","faction hint")
+    check(not dump(W.p.manual.store.export()):find("Horde",1,true),"faction not in the book")
+end
+
 -- The form's name takes the class color, as from a player menu; what is saved is the same without it.
 do
     local function form(extra,strip)
