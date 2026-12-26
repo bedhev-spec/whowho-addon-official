@@ -53,13 +53,14 @@ local function matchesPresence(record, filter)
     return caption==filter
 end
 
-function M.DisplayClass(record, personalBlacklist)
+-- friend: the row's Battle.net friend, whose class fills in for a saved record without one.
+function M.DisplayClass(record, personalBlacklist, friend)
     if personalBlacklist then return record.blacklistSavedClass or record.blacklistWhoClass end
-    return record.class
+    return record.class or friend and friend.class
 end
 
-local function matchesClass(record, filter, personalBlacklist)
-    local class=M.DisplayClass(record,personalBlacklist)
+local function matchesClass(record, filter, personalBlacklist, friend)
+    local class=M.DisplayClass(record,personalBlacklist,friend)
     return class==filter or (filter=="UNASSIGNED" and not class)
 end
 
@@ -103,7 +104,7 @@ function M.Filter(records, criteria)
                 and (string.find(record.searchKey or key(record.fullName),query,1,true)
                     or friend and friend.battleTag and string.find(key(friend.battleTag),query,1,true))
                 and (not roleFilter or (roleFilter=="UNASSIGNED" and not record.role) or record.role==roleFilter)
-                and (not criteria.classFilter or matchesClass(record,criteria.classFilter,criteria.personalBlacklist))
+                and (not criteria.classFilter or matchesClass(record,criteria.classFilter,criteria.personalBlacklist,friend))
                 and (not statusFilter or matchesPresence(record,statusFilter)) then
                 local group = favorites and record.favorite==true and favorites or filtered
                 group[#group+1] = record
@@ -111,6 +112,8 @@ function M.Filter(records, criteria)
         end
         if criteria.sortByName then
             local function byName(a,b)
+                -- Equal names order by id (number or string), so a repaint never swaps them.
+                if a.fullName==b.fullName then return a.id..""<b.id.."" end
                 if criteria.descending then return a.fullName>b.fullName end
                 return a.fullName<b.fullName
             end

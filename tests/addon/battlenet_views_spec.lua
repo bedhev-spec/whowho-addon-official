@@ -111,6 +111,12 @@ do
     check(names(view("all",{classFilter="MAGE"}))=="Ari North","a saved Friend keeps its saved class")
     check(names(view("battlenet",{classFilter="WARRIOR"}))=="Ari North","a Battle.net row has the live class")
     check(names(view("battlenet",{classFilter="UNASSIGNED"}))=="Ari South, Zed [North], bea NORTH","no class")
+    check(names(view("all",{classFilter="ROGUE"}))=="Cyd Oldname" and names(view("battlenet",{classFilter="ROGUE"}))=="Cyd Newname",
+        "a saved Friend without class has the live one")
+    check(#view("all",{classFilter="WARRIOR"})==0,"the saved class outranks the live one")
+    check(names(view("all",{classFilter="UNASSIGNED"}))=="Ari South, Dov North, Gus North, Zed [North]","unassigned in All")
+    check(M.DisplayClass(cyd,false,friends[3])=="ROGUE" and M.DisplayClass(cyd,false)==nil and M.DisplayClass(cyd,true,friends[3])==nil,
+        "the live class only with a friend, never on the Blacklist")
     local _,_,rows=view("all")
     check(#M.Filter(rows,{section="friend"})==5,"without live, Battle.net rows are ignored")
     local live=select(2,view("battlenet"))
@@ -118,6 +124,33 @@ do
 end
 
 check(same(before,{records=records,friends=friends}),"saved records and friends are unchanged")
+
+-- A one-part Friend draft has no holder and stays in All.
+do
+    local draft=assert(store.add({fullName="Hal",membership="friend",identityState="unresolved"},100))
+    local rows=M.FriendRows("all",{draft},{},3,holder)
+    check(#rows==1 and rows[1]==draft,"an unresolved draft stays")
+end
+
+-- Equal names order by id, whatever order the client lists the friends in.
+do
+    local saved={add("Ida North","friend","g10")}
+    local twins={bn("Ida North","g12"),bn("Ida North","g11")}
+    local function ids(name,descending,source)
+        local rows=M.FriendRows(name,saved,source,3,holder)
+        local out={}
+        for i,record in ipairs(M.Filter(rows,{section="friend",sortByName=true,descending=descending,
+            live={}})) do out[i]=tostring(record.id) end
+        return table.concat(out," ")
+    end
+    for _,name in ipairs({"all","battlenet"}) do
+        local expected=name=="all" and saved[1].id.." bn:g11 bn:g12" or "bn:g11 bn:g12"
+        for _,descending in ipairs({false,true}) do
+            check(ids(name,descending,twins)==expected and ids(name,descending,{twins[2],twins[1]})==expected,
+                name.." equal names by id: "..ids(name,descending,twins))
+        end
+    end
+end
 
 -- Presence: the live status wins; without a friend nothing changes.
 do
