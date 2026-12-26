@@ -10,6 +10,32 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.2.6",sections={
+        {kind="new",
+            en={
+                {"You asked to see all your friends in one place. Friends now has three lists: WhoWho, Battle.net and All.",
+                    sub={
+                        "Battle.net shows your Battle.net friends who are in Forever right now, with their status, zone and BattleTag.",
+                        "All shows them together with your saved Friends, from A to Z.",
+                        "You can invite Battle.net friends of your own faction from there. WhoWho only reads this list: nothing is saved or changed.",
+                    }},
+            },
+            fr={
+                {"Vous vouliez voir tous vos amis au même endroit. La page Amis a maintenant trois listes : WhoWho, Battle.net et Tous.",
+                    sub={
+                        "Battle.net montre vos amis Battle.net qui sont dans Forever en ce moment, avec leur statut, leur zone et leur BattleTag.",
+                        "Tous les montre avec vos amis enregistrés, de A à Z.",
+                        "Vous pouvez y inviter les amis Battle.net de votre faction. WhoWho ne fait que lire cette liste : rien n’est enregistré ni modifié.",
+                    }},
+            }},
+        {kind="misc",
+            en={
+                "Updated while the game was running? Restart it: a /reload does not load the new files.",
+            },
+            fr={
+                "Vous avez fait la mise à jour pendant que le jeu tournait ? Redémarrez-le : un /reload ne charge pas les nouveaux fichiers.",
+            }},
+    }},
     {version="1.2.5",sections={
         {kind="new",
             en={
