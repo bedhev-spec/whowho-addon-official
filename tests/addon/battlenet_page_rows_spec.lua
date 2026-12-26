@@ -153,7 +153,7 @@ do
     eq(W.row("Level Only").note:GetText(),"Level 47","a level alone")
     check(W.row("Level Only").classMarker:IsShown(),"(?) without a class")
     W.select("Nameless Parts")
-    eq(W.detail(),"Nameless Parts|Class unknown|Status|Online","no Zone or BattleTag line")
+    eq(W.detail(),"Add to WhoWho|Nameless Parts|Class unknown|Status|Online","no Zone or BattleTag line")
 end
 
 -- Compact rows: "Class Level ·", status, "· Zone · BattleTag".

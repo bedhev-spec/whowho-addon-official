@@ -472,6 +472,12 @@ end
 local function showSavedFriend(record)
     if record.membership=="friend" and S.friendsView=="battlenet" then S.friendsView="whowho"; S.offset=0 end
 end
+-- A Friend who is in the live list stays on the Battle.net view after a save.
+local function listedLive(record)
+    for _,friend in ipairs(P.manual.battleNet.friends() or {}) do
+        if holderId(friend.name,friend.guid)==record.id then return true end
+    end
+end
 local function revealEntry(record)
     S.revealReason="Entry outside current results"
     S.revealSaved,S.savedOutside,S.compactDetail=true,false,true
@@ -866,7 +872,7 @@ function S.Create()
             local result=guildScope and P.GuildBlacklistActions.share(record,guildScope,approval)
             if moving then S.SelectAfterMove(record)
             else
-                showSavedFriend(record)
+                if not (S.friendsView=="battlenet" and listedLive(record)) then showSavedFriend(record) end
                 if S.section~=record.membership then S.SetSection(record.membership) end
                 S.revealReason="Saved outside current results"; S.revealSaved=true; S.savedOutside=false; S.Select(record)
             end

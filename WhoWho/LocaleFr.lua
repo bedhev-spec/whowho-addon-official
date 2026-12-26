@@ -181,6 +181,7 @@ WhowhoPreview.localeFr = {
     ["Back to friends"] = "Retour aux amis",
     ["Add entry"] = "Ajouter",
     ["Add friend"] = "Ajouter un ami",
+    ["Add to WhoWho"] = "Ajouter à WhoWho",
     ["Edit entry"] = "Modifier",
     ["Edit friend"] = "Modifier l’ami",
     ["Refresh rosters"] = "Actualiser",

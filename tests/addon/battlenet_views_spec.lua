@@ -79,7 +79,7 @@ do
         check(record.membership=="battlenet" and record.region==3 and live[record.id].name==record.fullName,"a Battle.net row and its friend")
     end
     local first=row(list,"Ari North")
-    check(same(first,{membership="battlenet",id=ari.id,region=3,fullName="Ari North",guid="g1",class="WARRIOR",level=20}),
+    check(same(first,{membership="battlenet",id=ari.id,region=3,fullName="Ari North",guid="g1",class="WARRIOR",level=20,saved=true}),
         "a saved Friend keeps its id, nothing saved copied")
     check(live[ari.id]==friends[1],"and is live under it")
     check(row(list,"Eve North").id~=eve.id,"a Blacklist entry's id is not taken")

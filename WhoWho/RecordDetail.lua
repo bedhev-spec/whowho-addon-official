@@ -95,9 +95,10 @@ local function boxText(record,guild)
 end
 local function renderRecord(record, resetScroll)
     local d=S.detail
-    -- A Battle.net row is nothing saved: no action, no note.
+    -- A Battle.net row is nothing saved: no edit, move, check or note.
     local battlenet=record~=nil and record.membership=="battlenet"
     local friend=record and S.live and S.live[record.id]
+    S.addBattleNet:SetShown(battlenet and not record.saved and P.manual.store~=nil)
     if resetScroll then
         d.nameView:SetVerticalScroll(0); d.reasonView:SetVerticalScroll(0); d.noteView:SetVerticalScroll(0)
     end
@@ -402,6 +403,21 @@ function S.ArrangeRecordText()
     else P.Dress("detailHead",S.details,promptY,promptLine,math.ceil(d.prompt:GetStringHeight()),not compact) end
     arrangeManualDetail(d,width,nameY,nameHeight)
 end
+-- Opens the Add friend form for the card's Battle.net friend; Save writes what a player menu add does, nothing about Battle.net.
+local function addBattleNet(button)
+    local record=S.selected
+    if not button:IsVisible() or rosterPointerBlocked() or not record or record.membership~="battlenet" or record.saved then return end
+    local friend=S.live and S.live[record.id]
+    if not friend then return end
+    local A=P.manual
+    local store,region=A.store,A.region
+    -- No `connected`: a Battle.net status is not "Seen online".
+    local direct={store=store,region=region,name=friend.name,guid=friend.guid,source="Player menu",
+        class=friend.class,level=friend.level,faction=friend.faction,at=A.nativeRead.read(GetServerTime)}
+    -- `observation` is what colors the name in the form.
+    S.editor.OpenForPlayer("friend",friend.name,{quickAdd=true,name=friend.name,guid=friend.guid,source="Player menu",store=store,region=region,
+        observation=direct,direct=direct})
+end
 -- Builds the detail widgets inside the window `w`; ctx hands over the Shell helpers they use.
 function R.Create(w,ctx)
     placeLabel,rosterPointerBlocked,showFooter,fieldText=ctx.placeLabel,ctx.rosterPointerBlocked,ctx.showFooter,ctx.fieldText
@@ -414,6 +430,8 @@ function R.Create(w,ctx)
     S.returnResults=P.Button(details,L("Return to results"),138,34,function() S.revealSaved=false; S.savedOutside=false; S.compactDetail=false; S.Select(nil) end); S.returnResults:SetPoint("BOTTOMLEFT",24,70)
     P.RoundButton(S.returnResults); P.FitButton(S.returnResults,0)
     local d={}; S.detail=d
+    S.addBattleNet=P.Button(details,L("Add to WhoWho"),96,34,addBattleNet); S.addBattleNet:SetPoint("BOTTOMLEFT",25,24)
+    P.RoundButton(S.addBattleNet,true); S.addBattleNet:Hide()
     d.noteEdge,d.noteFill=P.NoteInset(details)
     d.nameView,d.name=readable(details,"record",C.text)
     d.meta=placeLabel(details,"",25,-64,"body",C.body)

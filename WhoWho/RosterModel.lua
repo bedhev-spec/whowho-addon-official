@@ -77,12 +77,13 @@ function M.FriendRows(view, records, friends, region, holder)
     local key=WhowhoPreview.GuildBlacklistName.Key
     for _,friend in ipairs(friends or {}) do
         local id=holder(friend.name,friend.guid)
+        local isFriend=saved[id] -- also true for a second character, which gets its own id below
         -- A saved Friend's Battle.net row keeps the saved id, so a selection follows the person across views.
         local known=saved[id] and not (view=="battlenet" and live[id])
         if not known then id="bn:"..(friend.guid or key(friend.name)) end
         if not known or view=="battlenet" then
             rows[#rows+1]={membership="battlenet",id=id,region=region,fullName=friend.name,
-                guid=friend.guid,class=friend.class,level=friend.level}
+                guid=friend.guid,class=friend.class,level=friend.level,saved=isFriend}
         end
         live[id]=friend
     end
