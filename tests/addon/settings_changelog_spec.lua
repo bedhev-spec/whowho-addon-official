@@ -69,24 +69,24 @@ local HEADING={
     enUS={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"},
     frFR={new="Nouveautés",improved="Améliorations",fixed="Corrections",misc="Divers"}}
 local LINES={enUS={"English line 1","Second line","English fix 1"},frFR={"Ligne française 1","Deuxième ligne","Correction française 1"}}
--- Expected rows of one entry, top to bottom: the same spacing the page promises (6 under the version, 10 between
--- sections, 4 under a section heading, 3 between bullets, 14 px bullet indent).
+-- Expected rows of one entry, top to bottom: the same spacing the page promises (8 under the version, 16 between
+-- sections, 6 under a section heading, 8 between bullets, 14 px bullet indent).
 local function expectRows(p,content,entry,locale,first,tag)
     local C=p.colors
     local function at(node) local _,x,y=node:GetPoint(); return x,-y end
     local width=first:GetWidth()
-    local y=select(2,at(first))+math.ceil(first:GetStringHeight())+6
+    local y=select(2,at(first))+math.ceil(first:GetStringHeight())+8
     for j,section in ipairs(entry.sections) do
-        if j>1 then y=y+10 end
+        if j>1 then y=y+16 end
         local head
         walk(content,function(node) if node.kind=="FontString" and node:GetText()==HEADING[locale][section.kind] and select(2,at(node))==y then head=node end end)
         check(head,tag.."section "..section.kind.." heading at "..y)
         local hx,hy=at(head)
         check(head:GetParent()==content and same(head.textColor,C.teal) and hx==0 and hy==y,tag.."section "..section.kind.." heading at "..y.." not "..tostring(hy))
         check(head.justifyH=="LEFT" and head:GetWidth()==width,tag.."section heading spans the text width")
-        y=y+math.ceil(head:GetStringHeight())+4
+        y=y+math.ceil(head:GetStringHeight())+6
         for k,line in ipairs(locale=="frFR" and section.fr or section.en) do
-            if k>1 then y=y+3 end
+            if k>1 then y=y+8 end
             local body
             walk(content,function(node) if node.kind=="FontString" and node:GetText()==line then local x,ny=at(node); if x==14 and ny==y then body=node end end end)
             check(body and body:GetParent()==content and same(body.textColor,C.body),tag.."bullet text at 14,"..y..": "..line)
@@ -196,9 +196,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(y1==0 and -y2>0 and -y3>-y2,tag.."entries run newest first")
     local content=first:GetParent()
     local entries=p.Changelog.entries
-    -- The shipped spacing, entry by entry: 12 px, the 1 px rule, 12 px, then the next version.
+    -- The shipped spacing, entry by entry: 18 px, the 1 px rule, 18 px, then the next version.
     local bottom=expectRows(p,content,entries[1],locale,first,tag)
-    check(-y2==bottom+25,tag.."12 px, a rule and 12 px between two entries")
+    check(-y2==bottom+37,tag.."18 px, a rule and 18 px between two entries")
     local rules=rulesOf(content)
     check(#rules==#entries-1,tag.."one rule per gap between versions")
     local ruleW=first:GetWidth()
@@ -206,8 +206,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(rule:IsShown() and rule:GetParent()==content and same(rule.color,p.colors.line),tag.."rule "..i.." shown in the line colour")
         check(rule:GetWidth()==ruleW and select(2,rule:GetPoint())==0,tag.."rule "..i.." spans the text width from the left edge")
     end
-    check(select(3,rules[1]:GetPoint())==-(bottom+12),tag.."the first rule sits 12 px under the last bullet")
-    check(-y2==-select(3,rules[1]:GetPoint())+1+12,tag.."the next heading sits 12 px under the rule")
+    check(select(3,rules[1]:GetPoint())==-(bottom+18),tag.."the first rule sits 18 px under the last bullet")
+    check(-y2==-select(3,rules[1]:GetPoint())+1+18,tag.."the next heading sits 18 px under the rule")
     for i=2,#rules do
         check(select(3,rules[i]:GetPoint())<select(3,rules[i-1]:GetPoint()),tag.."rules run down in order")
     end
@@ -280,9 +280,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(bx==14 and px==14 and ax==14,tag.."plain and parent lines keep the bullet indent")
     check(x1==px+14 and x2==px+14,tag.."sub-items sit one indent deeper than their parent")
     check(py>by and y1>py and y2>y1 and ay>y2,tag.."order: plain, parent, subs, plain")
-    check(y1==py+math.ceil(parent:GetStringHeight())+3,tag.."the first sub-item sits 3 px under its parent")
-    check(y2==y1+math.ceil(sub1:GetStringHeight())+3,tag.."sub-items are 3 px apart")
-    check(ay==y2+math.ceil(sub2:GetStringHeight())+3,tag.."the next line sits 3 px under the last sub-item")
+    check(y1==py+math.ceil(parent:GetStringHeight())+5,tag.."the first sub-item sits 5 px under its parent")
+    check(y2==y1+math.ceil(sub1:GetStringHeight())+5,tag.."sub-items are 5 px apart")
+    check(ay==y2+math.ceil(sub2:GetStringHeight())+8,tag.."the next line sits 8 px under the last sub-item")
     for _,sub in ipairs({sub1,sub2}) do
         check(sub.SetWordWrapArgs[1]==true and sub:GetWidth()==parent:GetWidth()-14 and sub.justifyH=="LEFT",tag.."sub-items wrap in a column one indent narrower than their parent")
     end

@@ -13,27 +13,31 @@ M.entries={
     {version="1.2.6",sections={
         {kind="new",
             en={
-                {"You asked to see all your friends in one place. Friends now has three lists: WhoWho, Battle.net and All.",
+                {"Friends now has three lists:",
                     sub={
-                        "Battle.net shows your Battle.net friends who are in Forever right now, with their status, zone and BattleTag.",
-                        "All shows them together with your saved Friends, from A to Z.",
-                        "You can invite Battle.net friends of your own faction from there. WhoWho only reads this list: nothing is saved or changed.",
+                        "WhoWho: your saved Friends, as before.",
+                        "Battle.net: your Battle.net friends who are in Forever right now.",
+                        "All: both together.",
                     }},
+                "Click + to invite a Battle.net friend to your group.",
+                "Click Add to WhoWho on their card to save them as a Friend.",
             },
             fr={
-                {"Vous vouliez voir tous vos amis au même endroit. La page Amis a maintenant trois listes : WhoWho, Battle.net et Tous.",
+                {"La page Amis a maintenant trois listes :",
                     sub={
-                        "Battle.net montre vos amis Battle.net qui sont dans Forever en ce moment, avec leur statut, leur zone et leur BattleTag.",
-                        "Tous les montre avec vos amis enregistrés, de A à Z.",
-                        "Vous pouvez y inviter les amis Battle.net de votre faction. WhoWho ne fait que lire cette liste : rien n’est enregistré ni modifié.",
+                        "WhoWho : vos amis enregistrés, comme avant.",
+                        "Battle.net : vos amis Battle.net qui sont dans Forever en ce moment.",
+                        "Tous : les deux ensemble.",
                     }},
+                "Cliquez sur + pour inviter un ami Battle.net dans votre groupe.",
+                "Cliquez sur Ajouter à WhoWho sur sa fiche pour l’enregistrer comme ami.",
             }},
         {kind="misc",
             en={
-                "Updated while the game was running? Restart it: a /reload does not load the new files.",
+                "Updated with the game open? Restart it: a /reload is not enough.",
             },
             fr={
-                "Vous avez fait la mise à jour pendant que le jeu tournait ? Redémarrez-le : un /reload ne charge pas les nouveaux fichiers.",
+                "Mise à jour faite avec le jeu ouvert ? Redémarrez-le : un /reload ne suffit pas.",
             }},
     }},
     {version="1.2.5",sections={
