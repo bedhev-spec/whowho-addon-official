@@ -96,6 +96,49 @@ do
     eq(S.friendsView,"all","a stale pick is ignored")
 end
 
+-- A person in both lists keeps the selection across every view; the pane shows that view's version.
+do
+    local W=world(friends())
+    local S=W.open()
+    W.select("Jaina Proudmoore")
+    for _,view in ipairs({"battlenet","whowho","all","battlenet","all","whowho"}) do
+        W.view(view)
+        eq(S.selected and S.selected.fullName,"Jaina Proudmoore","kept on "..view)
+        eq(S.selected.membership,view=="battlenet" and "battlenet" or "friend",view..": that view's row")
+        check(W.row("Jaina Proudmoore").selected,view..": the row is marked")
+        eq(W.detail():find("Portals",1,true)~=nil,view~="battlenet",view..": the saved note only off Battle.net: "..W.detail())
+        check(S.editButton:IsShown()==(view~="battlenet"),view..": edit with the saved version")
+    end
+    W.view("battlenet"); W.select("Rexxar Beastmaster")
+    for _,view in ipairs({"all","battlenet"}) do
+        W.view(view)
+        eq(S.selected and S.selected.fullName,"Rexxar Beastmaster","only on Battle.net: kept on "..view)
+    end
+end
+
+-- More friends than one page: a switch and the fallback to WhoWho both start at the top.
+do
+    local W=world(friends())
+    for i=1,30 do
+        local name="Filler "..string.char(64+math.ceil(i/26))..string.char(97+(i-1)%26)
+        W.save(name,"friend","")
+        W.client.friends[#W.client.friends+1]=K.friend(name)
+    end
+    local S=W.open("all")
+    local function scroll()
+        S.offset=3; S.Refresh()
+        eq(S.offset,3,"scrolled")
+    end
+    scroll()
+    W.view("battlenet")
+    eq(S.offset,0,"a switch starts at the top")
+    scroll()
+    W.client.connected=false
+    S.Refresh()
+    eq(S.friendsView,"whowho","fell back")
+    eq(S.offset,0,"at the top")
+end
+
 -- The WhoWho page is the same with and without Battle.net friends.
 do
     local W=world(friends()); W.open()

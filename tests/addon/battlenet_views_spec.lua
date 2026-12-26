@@ -79,7 +79,14 @@ do
         check(record.membership=="battlenet" and record.region==3 and live[record.id].name==record.fullName,"a Battle.net row and its friend")
     end
     local first=row(list,"Ari North")
-    check(same(first,{membership="battlenet",id="bn:g1",region=3,fullName="Ari North",guid="g1",class="WARRIOR",level=20}),"row fields, nothing saved copied")
+    check(same(first,{membership="battlenet",id=ari.id,region=3,fullName="Ari North",guid="g1",class="WARRIOR",level=20}),
+        "a saved Friend keeps its id, nothing saved copied")
+    check(live[ari.id]==friends[1],"and is live under it")
+    check(row(list,"Eve North").id~=eve.id,"a Blacklist entry's id is not taken")
+    local twin=copy(friends[1]); twin.guid,twin.name=nil,"Ari North"
+    local _,both,two=view("battlenet",nil,{friends[1],twin})
+    check(two[1].id==ari.id and two[2].id=="bn:ari north" and both[ari.id]==friends[1] and both[two[2].id]==twin,
+        "two friends held by one saved record stay two rows")
     check(row(list,"Fay North").id=="bn:fay north" and row(view("battlenet"),"Fay North").id=="bn:fay north","no GUID: a stable id from the folded name")
     check(#M.FriendRows("battlenet",records,nil,3,holder)==0,"no readable friends is an empty list")
 end

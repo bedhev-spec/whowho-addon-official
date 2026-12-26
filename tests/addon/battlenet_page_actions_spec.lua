@@ -29,8 +29,9 @@ local function saved(e)
     return dump({e.WhowhoPreviewDB,e.WhowhoAddressBookDB,e.WhowhoEncounterDB,e.WhowhoGuildBlacklistDB,e.WhowhoAchievementDB,e.WhowhoGroupDB})
 end
 
--- Every control of a Battle.net row refuses, even when its handler is called directly.
-do
+-- Every control of a Battle.net row refuses, even when its handler is called directly. A saved Friend's own
+-- Battle.net row carries the saved id, and refuses the same.
+for _,name in ipairs({"Rexxar Beastmaster","Jaina Proudmoore"}) do
     local W=world()
     local S=W.open("battlenet")
     local before=saved(W.e)
@@ -39,9 +40,11 @@ do
         local real=W.p.manual[name]
         W.p.manual[name]=function(...) calls[#calls+1]=name; return real(...) end
     end
-    local record=W.select("Rexxar Beastmaster")
+    local record=W.select(name)
     eq(record.membership,"battlenet","a Battle.net row is selected")
-    local row=W.row("Rexxar Beastmaster")
+    local mine=W.record(name)
+    if mine then eq(record.id,mine.id,"under the saved id") end
+    local row=W.row(name)
     local footer=W.footer()
     local function untouched(label)
         check(not S.editor.IsShown() and not S.deleteDialog:IsShown() and not S.scrim:IsShown(),label..": no dialog")
@@ -61,7 +64,7 @@ do
     row.deleteButton.scripts.OnClick(row.deleteButton,"LeftButton"); untouched("quick delete")
     row.copyButton:Click()
     check(S.copyDialog:IsShown(),"copy works")
-    eq(S.copyBox:GetText(),"Rexxar Beastmaster","with the name")
+    eq(S.copyBox:GetText(),name,"with the name")
     S.copyDialog:Hide()
 end
 
