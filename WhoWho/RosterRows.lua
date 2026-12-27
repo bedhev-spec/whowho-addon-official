@@ -244,7 +244,7 @@ local function bindClick(row,button,action)
     local pressed
     button:HookScript("OnMouseDown",function(_,key)
         if key=="LeftButton" then
-            pressed={record=row.record,owner=row.inputOwner,binding=row.binding,muted=row.chatMuted}
+            pressed={record=row.record,owner=row.inputOwner,binding=row.binding,muted=row.chatMuted,live=row.friend~=nil}
         end
     end)
     button:SetScript("OnClick",function(self,key)

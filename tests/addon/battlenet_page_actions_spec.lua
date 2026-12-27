@@ -121,16 +121,45 @@ do
 end
 
 -- A renamed Friend keeps the saved name on its row; the invite goes to the live account.
-do
+local function renamed()
     local W=K.world({friends={K.friend("New Name",{playerGuid="Player-1-5A5E",gameAccountID=44})}})
     assert(W.p.manual.save(nil,"friend","Old Name","",nil,nil,nil,{name="Old Name",guid="Player-1-5A5E",source="Target"}))
     W.p.manual.store.holderId=function() return W.record("Old Name").id end
     W.open("all")
+    return W
+end
+do
+    local W=renamed()
     eq(W.names(),"Old Name","the saved name")
     W.row("Old Name").inviteButton:Click()
     eq(table.concat(W.client.sent,","),"44","the live account")
     eq(#W.client.named,0,"not the old name")
     eq(W.footer(),"Invitation requested for New Name.","says who")
+end
+
+-- The friend leaves or arrives between press and release.
+do
+    local function sends(W) return table.concat(W.client.sent,",").."/"..table.concat(W.client.named,",") end
+    local function move(W,friends) W.client.friends=friends; W.events("BN_FRIEND_INFO_CHANGED") end
+
+    local W=renamed()
+    local button=W.row("Old Name").inviteButton
+    local live=W.client.friends
+    W.press(button); move(W,{}); W.release(button)
+    eq(sends(W),"/","left during the press: nothing")
+    button:Click()
+    eq(sends(W),"/Old Name","a full click after leaving: by the saved name")
+
+    W=renamed()
+    button=W.row("Old Name").inviteButton
+    W.press(button); W.events("BN_FRIEND_INFO_CHANGED"); W.release(button)
+    eq(sends(W),"44/","stayed: by account")
+
+    W=renamed()
+    move(W,{})
+    button=W.row("Old Name").inviteButton
+    W.press(button); move(W,live); W.release(button)
+    eq(sends(W),"44/","arrived during the press: by account")
 end
 
 -- Add friend from each view, and where the new Friend shows.
