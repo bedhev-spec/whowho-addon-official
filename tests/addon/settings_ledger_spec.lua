@@ -20,7 +20,7 @@ local function setup(saved)
 end
 local TOGGLES={"tooltipMembership","lfgHighlight","liveSoundToggle","achievementSoundToggle","automaticTarget","automaticMouseover",
     "relogRefresh","automaticNameplates","guildBlacklistDefault","muteBlacklistWhispers","muteBlacklistPartyRaid",
-    "muteBlacklistCityTrade","muteBlacklistGuild","skipDeleteConfirmation"}
+    "muteBlacklistCityTrade","muteBlacklistGuild","skipDeleteConfirmation","minimapButton"}
 
 do
     local p,_,S=setup()
@@ -663,7 +663,7 @@ do
             end
             check(({prev:GetPoint(1)})[2]+prev:GetWidth()<=24+math.min(size[1]-48,640),"swatches stay inside the content at "..size[1].." "..language)
             local order={band("Window"),colors,
-                S.scaleSlider,band("World sightings"),S.automaticNameplates,band("Address book"),S.skipDeleteConfirmation,
+                S.scaleSlider,S.minimapButton,band("World sightings"),S.automaticNameplates,band("Address book"),S.skipDeleteConfirmation,
                 band("Mute chat"),S.muteBlacklistWhispers,S.muteBlacklistGuild,version}
             for i=1,#order do check(order[i],"General order item "..i.." exists ("..language..")") end
             for i=2,#order do

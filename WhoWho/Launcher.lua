@@ -8,6 +8,10 @@ local function position()
     L.button:ClearAllPoints()
     L.button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle)*Minimap:GetWidth()/2, math.sin(angle)*Minimap:GetHeight()/2)
 end
+-- The saved setting decides whether the button shows; no button (its boot step failed) is not an error.
+function L.Apply()
+    if L.button then L.button:SetShown(P.db.minimapButton~=false) end
+end
 function L.Create()
     if L.button then return end
     local b = CreateFrame("Button", "WhowhoPreviewMinimapButton", Minimap)
@@ -29,5 +33,5 @@ function L.Create()
     end)
     b:SetScript("OnDragStop",function(self) self:SetScript("OnUpdate",nil) end)
     Minimap:HookScript("OnSizeChanged",position)
-    position(); b:Show()
+    position(); L.Apply()
 end
