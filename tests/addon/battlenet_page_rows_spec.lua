@@ -187,11 +187,13 @@ do
     eq(table.concat(W.client.sent,","),"21","the other by account")
 end
 
--- Skip delete confirmation: X deletes at once, unless Battle.net gave its row another person under 1 second ago.
-local function quick(friends,...)
+-- Skip delete confirmation: X deletes at once, unless Battle.net moved the list under 1 second ago.
+-- options: width; view (default "all", false stays on WhoWho); offline (Battle.net down at the first paint).
+local function quickAt(options,friends,...)
     local list={}
     for i,name in ipairs(friends) do list[i]=K.friend(name) end
-    local W=K.world({friends=list})
+    local W=K.world({friends=list,width=options.width})
+    W.client.connected=not options.offline
     for _,name in ipairs({...}) do W.save(name) end
     W.p.db.skipDeleteConfirmation=true
     local clock=100
@@ -214,9 +216,16 @@ local function quick(friends,...)
         W.S.deleteCancel:Click()
         check(W.record(name),msg..": Cancel deletes nobody")
     end
-    W.open("all")
+    local view=options.view
+    if view==nil then view="all" end
+    W.open(view or nil)
+    function W.battleNet(connected)
+        W.client.connected=connected
+        W.events(connected and "BN_CONNECTED" or "BN_DISCONNECTED")
+    end
     return W
 end
+local function quick(friends,...) return quickAt({},friends,...) end
 
 do
     local W=quick({"Carl Stone"},"Bob Stone","Carl Stone")
@@ -236,7 +245,7 @@ do
     W.x("Carl Stone"); W.S.deleteConfirm:Click()
     check(not W.record("Carl Stone") and W.record("Dora Stone"),"Delete removes exactly the named one")
     W.login("Bea Vale","Cleo Vale")
-    W.atOnce("Adam Stone","a row above the newcomer")
+    W.asks("Adam Stone","a row above the newcomer")
     W.later()
     W.login("Abe Vale","Bea Vale","Cleo Vale")
     W.asks("Dora Stone","another login")
@@ -276,7 +285,9 @@ do
     W.later()
     W.login("Abe Vale")
     W.view("whowho")
-    W.atOnce("Erik Stone","a switch right after a login")
+    W.asks("Erik Stone","a switch right after a login")
+    W.later()
+    W.atOnce("Erik Stone","one second after that login")
     W.later()
     W.view("all")
     local game=W.client.friends[1].game
@@ -284,6 +295,14 @@ do
     W.events("BN_FRIEND_INFO_CHANGED")
     eq(W.row("Abe Vale").note:GetText(),"Hunter 47 · Feralas · Abe#1234","the zone changed")
     W.atOnce("Finn Stone","a zone change that moves no row")
+end
+
+do
+    local W=quick({},"Adam Stone","Carl Stone")
+    W.S.searchBox:SetText("Stone")
+    W.login("Zed Vale")
+    W.S.searchBox:SetText("")
+    W.atOnce("Adam Stone","a player action after a login that changed no visible row")
 end
 
 do
@@ -296,6 +315,76 @@ do
     W.events("BN_FRIEND_INFO_CHANGED")
     eq(W.names(),"Adam Stone,Bea Vale,Carl Stone","repainted")
     W.asks("Carl Stone","after a paint that threw")
+end
+
+-- The switch coming or going moves the buttons, though each keeps its person.
+local function top(row) return select(3,row:GetPoint()) end
+-- The row now under a pointer that rested in the middle of the row whose top was y.
+local function under(W,y)
+    local height=W.p.LayoutMetrics.rowHeight
+    local p=y-height/2
+    for _,row in ipairs(W.rows()) do
+        if top(row)>=p and top(row)-height<p then return row end
+    end
+    check(false,"no row under the pointer")
+end
+local narrow=484
+for _,case in ipairs({
+    {tag="A, Favorites bands",favorite=true,pointer="Carl Stone",connected=false},
+    {tag="B, narrow All",width=narrow,pointer="Bea Stone",connected=false},
+    {tag="C, narrow WhoWho",width=narrow,view=false,pointer="Bea Stone",connected=false},
+    {tag="D, Battle.net back",width=narrow,view=false,offline=true,pointer="Bea Stone",connected=true},
+}) do
+    local W=quickAt(case,{},"Adam Stone","Bea Stone","Carl Stone")
+    if case.favorite then assert(W.p.manual.setFavorite(W.record("Adam Stone"),true)); W.S.Refresh() end
+    local row=W.row(case.pointer)
+    local y=top(row)
+    W.battleNet(case.connected)
+    check(top(row)~=y,case.tag..": the button moved")
+    local now=under(W,y).record.fullName
+    check(now~=case.pointer,case.tag..": another Friend under the pointer")
+    W.asks(now,case.tag)
+    W.later()
+    W.atOnce(now,case.tag..", one second later")
+end
+
+do
+    local W=quick({},"Adam Stone","Carl Stone")
+    local render=W.S.RenderRecord
+    W.S.RenderRecord=function() error("boom") end
+    check(not pcall(W.battleNet,false),"the fallback paint threw")
+    W.S.RenderRecord=render
+    W.S.Refresh()
+    W.asks("Carl Stone","after a fallback paint that threw")
+end
+
+do
+    local W=quick({},"Adam Stone","Carl Stone")
+    W.login("Bea Vale")
+    W.record("Carl Stone").guid="Player-1-NEW"
+    W.S.Refresh()
+    W.asks("Carl Stone","a record rebuilt right after the move")
+end
+
+-- A move with no readable time counts from the first click that reads one: it asks, and 1 second later is over.
+do
+    local W=quick({},"Adam Stone","Carl Stone")
+    local read=W.e.GetTime
+    W.e.GetTime=function() return nil end
+    W.login("Bea Vale")
+    W.e.GetTime=read
+    W.later()
+    W.asks("Carl Stone","a move at an unreadable time")
+    W.later()
+    W.atOnce("Carl Stone","one second after that click")
+end
+
+do
+    local W=quickAt({view=false},{},"Adam Stone","Carl Stone")
+    W.atOnce("Adam Stone","the first paint of the session")
+    W.later()
+    W.S.SetSection("blacklist"); W.S.SetSection("friend")
+    W.atOnce("Carl Stone","back from another page")
 end
 
 do

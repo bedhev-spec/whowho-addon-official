@@ -130,8 +130,10 @@ local function deleteFriendRow(row,record,rosterPointerBlocked)
         local now=quickDeleteTime()
         if row.record==record and not rosterPointerBlocked() then
             local last=row.lastQuickDelete
-            local moved=row.movedAt -- Battle.net may have just put another Friend under a resting pointer
-            if not now or moved and (moved==true or now-moved<1) then
+            local moved=P.Shell.movedAt -- Battle.net may have just put another Friend under a resting pointer
+            -- A move whose time could not be read counts from this click.
+            if moved==true and now then moved=now; P.Shell.movedAt=now end
+            if not now or moved and now-moved<1 then
                 showDeleteDialog(record,target)
             elseif last==true or (last and now<last) then
                 row.lastQuickDelete=now
