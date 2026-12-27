@@ -10,6 +10,28 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.2.7",sections={
+        {kind="new",
+            en={
+                "WhoWho now speaks German! On a German client everything is translated, this change log included. Willkommen!",
+            },
+            fr={
+                "WhoWho parle maintenant allemand ! Avec un client allemand, tout est traduit, y compris ces nouveautés. Willkommen !",
+            },
+            de={
+                "WhoWho spricht jetzt Deutsch! Auf einem deutschen Client ist alles übersetzt, auch diese Neuerungen. Willkommen!",
+            }},
+        {kind="misc",
+            en={
+                "Updated with the game open? Restart it: a /reload is not enough.",
+            },
+            fr={
+                "Mise à jour faite avec le jeu ouvert ? Redémarrez-le : un /reload ne suffit pas.",
+            },
+            de={
+                "Bei laufendem Spiel aktualisiert? Starte es neu: Ein /reload reicht nicht.",
+            }},
+    }},
     {version="1.2.6",sections={
         {kind="new",
             en={
