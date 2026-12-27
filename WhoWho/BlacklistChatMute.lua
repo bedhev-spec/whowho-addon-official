@@ -13,7 +13,7 @@ local scopes = {baseline, partyRaid, cityTrade, guild}
 partyRaid.preference = "muteBlacklistPartyRaid"
 cityTrade.preference = "muteBlacklistCityTrade"
 guild.preference = "muteBlacklistGuild"
-local tradeNames = {enUS="Trade", enGB="Trade", frFR="Commerce"}
+local tradeNames = {enUS="Trade", enGB="Trade", frFR="Commerce", deDE="Handel"}
 local M = {}
 A.chatMute = M
 
