@@ -293,6 +293,12 @@ for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local incoming=assert(p.BlacklistTransfer.encode(fake,3,false,{r1="MAGE"}))
     ui.importField:SetText(incoming); ui.importButton:Click()
     check(ui.dialog:IsShown() and ui.dialog.message:GetText()==L("Add %s and update %d?",L(p.Plural(0,"%d player","%d players"),0),1),locale..": a class-only text asks about 1 update")
+    local cancel,confirm=ui.dialog.cancel,ui.dialog.confirm
+    local left,right=cancel.points[1],confirm.points[1]
+    check(#cancel.points==1 and #confirm.points==1 and left[3]==24 and right[3]==24,locale..": both buttons 24 px above the bottom")
+    check(right[2]-confirm:GetWidth()/2-(left[2]+cancel:GetWidth()/2)==12,locale..": 12 px between Cancel and Import")
+    check(left[2]-cancel:GetWidth()/2==-(right[2]+confirm:GetWidth()/2),locale..": the pair is centred")
+    check(locale~="enUS" or left[2]==-56 and right[2]==56,locale..": English stays at -56/+56")
     ui.dialog.confirm:Click()
     check(A.store.find(3,"Colour Only").importedClass=="MAGE" and p.db.importMarks and p.db.importMarks[entry.id]==true,locale..": the class is saved and the row marked")
     check(ui.result:GetText()==L("%d added, %d updated, %d unchanged, %d skipped.",0,1,0,0),locale..": the result line")
