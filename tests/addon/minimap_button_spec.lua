@@ -46,8 +46,13 @@ do
     check(b:IsShown() and p.db.minimapButton==true and box:GetChecked(),"on shows at once")
     check(p.db.minimapAngle==40 and same(before,{anchor(b)}),"on keeps angle and anchor")
     box:Click()
-    local later=boot({minimapButton=p.db.minimapButton,minimapAngle=p.db.minimapAngle})
+    local later,_,le=boot({minimapButton=p.db.minimapButton,minimapAngle=p.db.minimapAngle})
     check(not later.Launcher.button:IsShown() and later.db.minimapButton==false,"the next login stays hidden")
+    general(later).minimapButton:Click()
+    local at={anchor(later.Launcher.button)}
+    check(at[3]==le.Minimap,"anchored to the minimap")
+    at[3]=e.Minimap -- each boot has its own Minimap
+    check(later.Launcher.button:IsShown() and same(before,at),"turned on after a hidden login, it shows at its saved place")
 end
 
 -- Hidden: the slash command and the Options > AddOns button still open the window.
@@ -74,6 +79,11 @@ end
 
 -- The row sits under the scale slider and above World sightings, in both themes, languages and row densities.
 local function y(f) return -f.points[#f.points][3] end
+-- Literal texts: a missing French key would pass through P.L.
+local TEXTS={
+    enUS={"Show minimap button","Without it, open WhoWho with /wwpreview or from the game's Options > AddOns."},
+    frFR={"Afficher le bouton de la minicarte","Sans lui, ouvrez WhoWho avec /wwpreview ou depuis Options > AddOns du jeu."},
+}
 for _,theme in ipairs({"whowho","forever"}) do
     for _,language in ipairs({"enUS","frFR"}) do
         local p,s,_,S=K.boot(1284,theme=="forever" and {theme="forever"} or {},nil,language)
@@ -91,6 +101,8 @@ for _,theme in ipairs({"whowho","forever"}) do
             local sliderTop=y(slider)-4
             check(y(row)==sliderTop+case[2] and y(row)>=sliderTop+32,"row under the slider, "..tag)
             check(y(world)==y(row)+row:GetHeight()+case[3],"World sightings follows the row, "..tag)
+            check(row.label:GetText()==TEXTS[language][1],"row title, "..tag)
+            check(row.help:IsShown() and row.help:GetText()==TEXTS[language][2],"row description, "..tag)
         end
     end
 end
