@@ -95,18 +95,22 @@ local function boxText(record,guild)
 end
 local function renderRecord(record, resetScroll)
     local d=S.detail
+    -- A Battle.net row is nothing saved: no edit, move, check or note.
+    local battlenet=record~=nil and record.membership=="battlenet"
+    local friend=record and S.live and S.live[record.id]
+    S.addBattleNet:SetShown(battlenet and not record.saved and P.manual.store~=nil)
     if resetScroll then
         d.nameView:SetVerticalScroll(0); d.reasonView:SetVerticalScroll(0); d.noteView:SetVerticalScroll(0)
     end
     local guild,blacklist=guildPage(),blacklistPage()
-    P.SetEnabled(S.editButton,not guild and record~=nil and P.manual.store~=nil)
-    S.editButton:SetShown(not guild and record~=nil)
+    P.SetEnabled(S.editButton,not guild and not battlenet and record~=nil and P.manual.store~=nil)
+    S.editButton:SetShown(not guild and not battlenet and record~=nil)
     S.editButton.icon:SetVertexColor(unpack(S.editButton:IsEnabled() and C.body or C.disabled))
     local draft=record and record.identityState=="unresolved"
     -- The same button asks a Blacklist row's class, and only while the row shows none.
     local lookup=P.manual.whoLookup
     local classCheck=blacklist and record~=nil and (guild and lookup.canCheckGuild(record) or not guild and lookup.canCheckBlacklist(record)) or false
-    S.checkStatus:SetShown(record~=nil and (not blacklist or classCheck))
+    S.checkStatus:SetShown(record~=nil and not battlenet and (not blacklist or classCheck))
     -- The slot's name follows what it does for this row (it is an icon; the label is its accessible name).
     S.checkStatus.label:SetText(L(classCheck and "Check class" or "Check status"))
     do
@@ -114,8 +118,8 @@ local function renderRecord(record, resetScroll)
         P.SetGlyph(S.checkStatus.icon,"refreshAll",S.checkStatus:IsEnabled() and C.body or C.disabled)
     end
     if S.moveButton then
-        P.SetEnabled(S.moveButton,not guild and record~=nil and not draft and P.manual.store~=nil)
-        S.moveButton:SetShown(not guild and record~=nil)
+        P.SetEnabled(S.moveButton,not guild and not battlenet and record~=nil and not draft and P.manual.store~=nil)
+        S.moveButton:SetShown(not guild and not battlenet and record~=nil)
         local toBlacklist=record==nil or record.membership=="friend"
         S.moveButton.tip=L(toBlacklist and "Move to Blacklist" or "Make friend")
         P.SetGlyph(S.moveButton.icon,toBlacklist and "blacklist" or "friends",S.moveButton:IsEnabled() and C.body or C.disabled)
@@ -132,8 +136,8 @@ local function renderRecord(record, resetScroll)
     d.reasonLabel:SetShown(blacklist and record~=nil or false)
     d.reasonView:SetShown(blacklist and record~=nil or false)
     d.reasonLabel:SetText(L(guild and "Shared reasons" or "Reasons"))
-    d.noteLabel:SetShown(not blacklist or record~=nil)
-    d.noteView:SetShown(not blacklist or record~=nil)
+    d.noteLabel:SetShown(not battlenet and (not blacklist or record~=nil))
+    d.noteView:SetShown(not battlenet and (not blacklist or record~=nil))
     d.noteLabel:SetText(L(guild and "Shared note" or blacklist and "Personal note" or "Note"))
     local shown=record and shownNote(record.note)
     d.noteCount:SetText(shown and not blacklist and (P.CharacterName.CountScalars(shown) or #shown).." / 256" or "")
@@ -154,16 +158,19 @@ local function renderRecord(record, resetScroll)
         d.name:SetText(""); S.PaintPrompt(); d.meta:SetText(""); d.metaLine=nil; d.role:SetText(""); d.note:SetText(""); d.current:SetText(""); d.observation:SetText(""); d.attempt:SetText(""); d.icon:Hide()
         if blacklist and not guild then renderBlacklistLastSeen(nil) end
     else
-        local class=roster.DisplayClass(record,blacklist and not guild)
+        local class=roster.DisplayClass(record,blacklist and not guild,friend)
         d.name:SetText(guild and displayText(record.fullName) or record.fullName)
         -- Blacklist names take the class the row shows (EncounterLedger.guildRowClass order); Friends keep the white fallback.
-        colorName(d.name,not guild and record or nil,true,blacklist and class or nil)
+        local liveClass=friend and (battlenet or not record.class)
+        colorName(d.name,not guild and record or nil,true,(blacklist or liveClass) and class or nil)
         -- Personal entries add the faction after the class; the guild list shares no faction.
         local meta=rows.ClassName(class)
         if blacklist and not guild then meta=meta.."  ·  "..L(record.blacklistFaction or "Unknown") end
-        d.metaLine=not blacklist and L("%s  ·  Level %s",rows.ClassName(class),tostring(record.level or "?")) or nil
-        d.meta:SetText(blacklist and meta or d.metaLine.."  ·")
-        d.role:SetText(blacklist and "" or L(roleNames[record.role] or "No role"))
+        local level=record.level or friend and friend.level
+        d.metaLine=not blacklist and not battlenet and L("%s  ·  Level %s",rows.ClassName(class),tostring(level or "?")) or nil
+        if battlenet and level then meta=L("%s  ·  Level %s",meta,tostring(level)) end
+        d.meta:SetText(d.metaLine and d.metaLine.."  ·" or meta)
+        d.role:SetText((blacklist or battlenet) and "" or L(roleNames[record.role] or "No role"))
         local text,real,imported=boxText(record,guild)
         d.note:SetText(text); d.noteImported=imported
         P.SetPaletteText(d.note,guild and not real and C.muted or C.body) -- the placeholder must not read as a note
@@ -186,11 +193,23 @@ local function renderRecord(record, resetScroll)
             if not guild then renderBlacklistLastSeen(record) end
             return
         end
-        local state,caption=roster.Presence(record)
+        local state,caption=roster.Presence(record,friend)
+        if friend then
+            -- Live rows: Zone and BattleTag take the place of Last seen and Checked; a missing one is left out.
+            d.current:SetText(L(caption)); d.current:SetTextColor(unpack(rows.PresenceColor(state,caption)))
+            for _,line in ipairs({{d.observationLabel,d.observation,"Zone",friend.zone},{d.attemptLabel,d.attempt,"BattleTag",friend.battleTag}}) do
+                local label,value,name,text=unpack(line,1,4)
+                label:SetText(L(name)); value:SetText(text and displayText(text) or "")
+                label:SetShown(text~=nil); value:SetShown(text~=nil)
+            end
+            rows.BindCheckHover(d.attemptHover,d.attempt,nil); rows.BindPresenceHover(d.statusHover,d.current,nil)
+            P.ShowRoleIcon(d.icon,record.role)
+            return
+        end
         -- Last seen shows the online time when the status rests on it, else the sighting.
         local observation=record.onlineAt or record.observed
         observation=observation and rows.RecentDate(observation) or L("Never")
-        d.observationLabel:SetText(L("Last seen"))
+        d.observationLabel:SetText(L("Last seen")); d.attemptLabel:SetText(L("Checked"))
         local checked,checkHint=rows.CheckResult(record.attempt or "Not checked")
         local attempt=P.FormatDate(L(checked))
         -- A check that found nothing is "Not checked", not a failure: only real failures stay amber.
@@ -221,6 +240,8 @@ end
 -- Edit and Move: 24 px icons, 4 px apart, 12 px under the meta line and 8 px above what follows. Hidden on guild pages.
 local function arrangeToolbar(x,y)
     local edit,move=S.editButton,S.moveButton
+    -- A Battle.net row has no buttons but keeps their room, so Status stays where a Friend's is.
+    if S.selected and S.selected.membership=="battlenet" then return y+12+edit:GetHeight()+8 end
     if not edit:IsShown() then return y+6 end
     at(edit,x,y+12)
     if move then move:ClearAllPoints(); move:SetPoint("LEFT",edit,"RIGHT",4,0) end
@@ -292,8 +313,9 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
     if friends then
         d.reasonChips.Hide()
         y=y+leaderRow(d,d.heading,d.current,y,width)+2*rowPad+1
-        y=y+leaderRow(d,d.observationLabel,d.observation,y,width)+2*rowPad+1
-        y=y+leaderRow(d,d.attemptLabel,d.attempt,y,width)+2*rowPad+1+14
+        if d.observation:IsShown() then y=y+leaderRow(d,d.observationLabel,d.observation,y,width)+2*rowPad+1 end
+        if d.attempt:IsShown() then y=y+leaderRow(d,d.attemptLabel,d.attempt,y,width)+2*rowPad+1 end
+        y=y+14
     else
         at(d.reasonLabel,25,y)
         y=y+d.reasonLabel:GetStringHeight()+5
@@ -309,7 +331,7 @@ local function arrangeManualDetail(d,width,nameY,nameHeight)
             y=y+height+14
         end
     end
-    local inset=S.selected~=nil
+    local inset=S.selected~=nil and S.selected.membership~="battlenet"
     d.noteEdge:SetShown(inset); d.noteFill:SetShown(inset)
     local bar=d.noteView.scrollbar
     -- No footer buttons: the note runs to the pane bottom, or to the saved-outside notice.
@@ -381,6 +403,21 @@ function S.ArrangeRecordText()
     else P.Dress("detailHead",S.details,promptY,promptLine,math.ceil(d.prompt:GetStringHeight()),not compact) end
     arrangeManualDetail(d,width,nameY,nameHeight)
 end
+-- Opens the Add friend form for the card's Battle.net friend; Save writes what a player menu add does, nothing about Battle.net.
+local function addBattleNet(button)
+    local record=S.selected
+    if not button:IsVisible() or rosterPointerBlocked() or not record or record.membership~="battlenet" or record.saved then return end
+    local friend=S.live and S.live[record.id]
+    if not friend then return end
+    local A=P.manual
+    local store,region=A.store,A.region
+    -- No `connected`: a Battle.net status is not "Seen online".
+    local direct={store=store,region=region,name=friend.name,guid=friend.guid,source="Player menu",
+        class=friend.class,level=friend.level,faction=friend.faction,at=A.nativeRead.read(GetServerTime)}
+    -- `observation` is what colors the name in the form.
+    S.editor.OpenForPlayer("friend",friend.name,{quickAdd=true,name=friend.name,guid=friend.guid,source="Player menu",store=store,region=region,
+        observation=direct,direct=direct})
+end
 -- Builds the detail widgets inside the window `w`; ctx hands over the Shell helpers they use.
 function R.Create(w,ctx)
     placeLabel,rosterPointerBlocked,showFooter,fieldText=ctx.placeLabel,ctx.rosterPointerBlocked,ctx.showFooter,ctx.fieldText
@@ -393,6 +430,8 @@ function R.Create(w,ctx)
     S.returnResults=P.Button(details,L("Return to results"),138,34,function() S.revealSaved=false; S.savedOutside=false; S.compactDetail=false; S.Select(nil) end); S.returnResults:SetPoint("BOTTOMLEFT",24,70)
     P.RoundButton(S.returnResults); P.FitButton(S.returnResults,0)
     local d={}; S.detail=d
+    S.addBattleNet=P.Button(details,L("Add to WhoWho"),96,34,addBattleNet); S.addBattleNet:SetPoint("BOTTOMLEFT",25,24)
+    P.RoundButton(S.addBattleNet,true); S.addBattleNet:Hide()
     d.noteEdge,d.noteFill=P.NoteInset(details)
     d.nameView,d.name=readable(details,"record",C.text)
     d.meta=placeLabel(details,"",25,-64,"body",C.body)
@@ -415,7 +454,7 @@ function R.Create(w,ctx)
     d.heading=placeLabel(details,"Status",25,-177,"small",C.muted)
     do
         d.statusHover=CreateFrame("Frame",nil,details); d.statusHover:EnableMouse(true)
-        d.statusHover:SetScript("OnEnter",function(self) local hint=S.selected and rows.PresenceHint(S.selected); if hint and not rosterPointerBlocked() then P.ShowTooltip(self,hint) end end)
+        d.statusHover:SetScript("OnEnter",function(self) local hint=S.selected and not (S.live and S.live[S.selected.id]) and rows.PresenceHint(S.selected); if hint and not rosterPointerBlocked() then P.ShowTooltip(self,hint) end end)
         d.statusHover:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     end
     d.current=placeLabel(details,"",49,-215,"action",C.text)
@@ -450,11 +489,11 @@ function R.Create(w,ctx)
         S.Select(nextRecord)
         showFooter(moved.membership=="friend" and "Moved to Friends." or "Moved to Blacklist.")
     end
-    function S.EditSelected() if S.selected and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end
+    function S.EditSelected() if S.selected and S.selected.membership~="battlenet" and not guildPage() and not rosterPointerBlocked() then S.editor.Open(S.selected,S.section,fieldText(S.searchBox),#S.filtered==0) end end
     S.editButton=toolbarButton("edit",S.EditSelected)
     do
         S.moveButton=toolbarButton("blacklist",function()
-            if not S.selected or guildPage() or rosterPointerBlocked() then return end
+            if not S.selected or S.selected.membership=="battlenet" or guildPage() or rosterPointerBlocked() then return end
             if S.selected.membership=="friend" then S.editor.Open(S.selected,"blacklist",fieldText(S.searchBox),false,true); return end
             local moved, issue=P.manual.move(S.selected)
             if not moved then showFooter(issue,true); return end
@@ -477,7 +516,7 @@ function R.Create(w,ctx)
     do
         S.checkStatus=P.BorderedIconButton(details,L("Check status"),24,"refreshAll",16,function()
             local record=S.selected
-            if not record or rosterPointerBlocked() then return end
+            if not record or record.membership=="battlenet" or rosterPointerBlocked() then return end
             if record.membership~="friend" then S.CheckClass(record); return end
             local message=P.manual.checkFriend(record)
             S.Refresh(); renderRecord(S.selected,false); S.ArrangeRecordText()

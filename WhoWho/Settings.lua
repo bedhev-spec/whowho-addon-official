@@ -617,23 +617,23 @@ function P.CreateSettings(window,S)
             local y=0
             for _,block in ipairs(ui.blocks) do
                 if block.rule then
-                    y=y+12; block.rule:SetWidth(textWidth); position(block.rule,0,y); y=y+1+12
+                    y=y+18; block.rule:SetWidth(textWidth); position(block.rule,0,y); y=y+1+18
                 end
                 block.heading:SetWidth(textWidth); position(block.heading,0,y)
-                y=y+math.ceil(block.heading:GetStringHeight())+6
+                y=y+math.ceil(block.heading:GetStringHeight())+8
                 for j,section in ipairs(block.sections) do
-                    if j>1 then y=y+10 end
+                    if j>1 then y=y+16 end
                     section.heading:SetWidth(textWidth); position(section.heading,0,y)
-                    y=y+math.ceil(section.heading:GetStringHeight())+4
+                    y=y+math.ceil(section.heading:GetStringHeight())+6
                     for k,item in ipairs(section.items) do
-                        if k>1 then y=y+3 end
+                        if k>1 then y=y+8 end
                         -- Hanging indent: the bullet sits in its own column, so wrapped lines align under the text.
                         item.mark:SetWidth(12); position(item.mark,0,y)
                         item.text:SetWidth(math.max(1,textWidth-14)); position(item.text,14,y)
                         y=y+math.ceil(item.text:GetStringHeight())
                         -- Sub-items: one more indent, no mark of their own.
                         for _,sub in ipairs(item.subs) do
-                            y=y+3
+                            y=y+5
                             sub:SetWidth(math.max(1,textWidth-28)); position(sub,28,y)
                             y=y+math.ceil(sub:GetStringHeight())
                         end

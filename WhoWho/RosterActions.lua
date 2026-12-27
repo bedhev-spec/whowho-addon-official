@@ -43,6 +43,12 @@ function R.InviteOrMute(row,button,key,press,rosterPointerBlocked,showFooter)
         return
     end
     if rosterPointerBlocked() then return end
-    local sent,message=P.manual.invite.request(record)
+    -- A row in both lists invites through the account: a renamed Friend's saved name is stale.
+    -- A press on a live row never falls back to that name.
+    local friend=S.live and S.live[record.id]
+    if not friend and (record.membership=="battlenet" or press and press.live) then return end
+    local sent,message
+    if friend then sent,message=P.manual.invite.requestFriend(friend)
+    else sent,message=P.manual.invite.request(record) end
     showFooter(message,not sent)
 end

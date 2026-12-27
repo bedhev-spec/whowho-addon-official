@@ -32,7 +32,8 @@ function P.CreateRosterFilters(list,S)
             P.UpdateButton(tab)
             P.SetPaletteText(tab.label,tab.selected and C.copperHover or C.text)
             tab.indicator:SetShown(tab.selected)
-            if S[key] and (not manualBlacklist or key=="classFilter") then active=active+1 end
+            -- The Battle.net views keep WhoWho's Role and Presence filters without applying them.
+            if S[key] and (not manualBlacklist and not S.live or key=="classFilter") then active=active+1 end
             local trigger=S.facetLinks and S.facetLinks[key]
             if trigger then
                 local selected=options[S[key]]
@@ -93,7 +94,9 @@ function P.CreateRosterFilters(list,S)
         -- The caption shrinks under a parked pointer; skip the hover-open that would fire.
         local now=fromX and P.manual.nativeRead.read(GetTime)
         if type(now)=="number" then S.hoverBlockUntil=now+.5 end
-        if key then S[key]=nil else S.roleFilter,S.classFilter,S.statusFilter=nil,nil,nil end
+        if key then S[key]=nil
+        elseif S.live then S.classFilter=nil
+        else S.roleFilter,S.classFilter,S.statusFilter=nil,nil,nil end
         S.revealSaved,S.savedOutside,S.offset=false,false,0
         S.Refresh()
     end

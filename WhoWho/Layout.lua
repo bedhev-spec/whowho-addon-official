@@ -37,12 +37,12 @@ local function arrangeFacetLinks(top)
     S.facetLayoutHidden=not S.list:IsVisible()
     local x=0
     local available=S.list:GetWidth()-48
-    local active=S.classFilter or S.section~="blacklist" and (S.roleFilter or S.statusFilter)
+    local active=S.classFilter or S.section~="blacklist" and not S.live and (S.roleFilter or S.statusFilter)
     -- Shown before measuring: a hidden label may report no width.
     S.resetFacets:SetShown(active~=nil and active~=false)
     S.resetFacets:SetWidth(math.ceil(S.resetFacets.label:GetUnboundedStringWidth())+10)
     local reserve=active and S.resetFacets:GetWidth()+6 or 0
-    local keys=S.section=="blacklist" and {"classFilter"} or {"roleFilter","classFilter","statusFilter"}
+    local keys=(S.section=="blacklist" or S.live) and {"classFilter"} or {"roleFilter","classFilter","statusFilter"}
     for _,key in ipairs(keys) do
         local link=S.facetLinks[key]
         local width=math.min(available-30,math.ceil(link.label:GetUnboundedStringWidth())+25)
@@ -91,13 +91,20 @@ function S.RosterRowCount()
             searchTop=searchTop+math.max(16,math.ceil(S.guildPeers:GetStringHeight()))+10
         end
         S.rosterHeader:SetHeight(bandHeight)
+        -- The Friends segment: left of Refresh where the title band has room, else on its own line under it.
+        local switch=S.friendsSwitch
+        if switch:IsShown() then
+            switch:ClearAllPoints()
+            if width>=680 then switch:SetPoint("RIGHT",S.refreshButton,"LEFT",-12,0)
+            else at(switch,24,searchTop); searchTop=searchTop+D.switchHeight+10 end
+        end
         at(S.searchBox,24,searchTop)
         S.filterToggle:ClearAllPoints(); S.filterToggle:SetPoint("TOPRIGHT",-24,-searchTop)
         local sortTop=searchTop+40
         S.filterMenu:ClearAllPoints()
         if inline then
             sortTop=arrangeFacetLinks(searchTop+38)
-            local link=S.facetLinks[S.section=="blacklist" and "classFilter" or S.filterFacet]
+            local link=S.facetLinks[(S.section=="blacklist" or S.live) and "classFilter" or S.filterFacet]
             S.ArrangeFilterChoices()
             S.filterMenu:SetPoint("TOPLEFT",link,"BOTTOMLEFT",-link.facetOffset,0)
         else
@@ -141,7 +148,8 @@ function S.ArrangeRoster(countWidth)
     S.emptyLabel:SetWidth(width-80); S.emptyLabel:SetWordWrap(true)
     local rowWidth,nameX=width-36,22+favoriteInset
     local roleLeft,statusLeft,columnName=friendColumns(rowWidth,nameX)
-    at(S.columnRole,18+roleLeft,rowTop-27); S.columnRole:SetShown(not compact and not blacklist)
+    at(S.columnRole,18+roleLeft,rowTop-27)
+    S.columnRole:SetShown(not compact and not blacklist and S.listView~="battlenet")
     at(S.columnPresence,18+statusLeft,rowTop-27); S.columnPresence:SetShown(not compact and not blacklist)
     local nameWidth=columnName
     if guild then nameWidth=rowWidth-50-nameX
@@ -156,6 +164,8 @@ function S.ArrangeRoster(countWidth)
         at(row.name,nameX,D.rowNameTop)
         at(row.note,nameX,D.rowNoteTop)
         local columns=not blacklist and not compact
+        -- A Battle.net row's sub-line also takes the empty Role column.
+        row.roleRoom=columns and roleWidth+columnGap or 0
         row.role:SetShown(columns); row.status:SetShown(not blacklist)
         -- Role text leaves 20 px on its left for the role icon.
         row.role:ClearAllPoints(); row.role:SetPoint("LEFT",roleLeft+20,0); row.role:SetWidth(roleWidth-20)

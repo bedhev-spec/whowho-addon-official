@@ -10,6 +10,38 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.2.6",sections={
+        {kind="new",
+            en={
+                {"Friends now has three lists:",
+                    sub={
+                        "WhoWho: your saved Friends, as before.",
+                        "Battle.net: your Battle.net friends who are in Forever right now.",
+                        "All: both together.",
+                    }},
+                "Click + to invite a Battle.net friend to your group.",
+                "Click Add to WhoWho on their card to save them as a Friend.",
+                "Thanks to Kapoho on CurseForge for the idea!",
+            },
+            fr={
+                {"La page Amis a maintenant trois listes :",
+                    sub={
+                        "WhoWho : vos amis enregistrés, comme avant.",
+                        "Battle.net : vos amis Battle.net qui sont dans Forever en ce moment.",
+                        "Tous : les deux ensemble.",
+                    }},
+                "Cliquez sur + pour inviter un ami Battle.net dans votre groupe.",
+                "Cliquez sur Ajouter à WhoWho sur sa fiche pour l’enregistrer comme ami.",
+                "Merci à Kapoho sur CurseForge pour l’idée !",
+            }},
+        {kind="misc",
+            en={
+                "Updated with the game open? Restart it: a /reload is not enough.",
+            },
+            fr={
+                "Mise à jour faite avec le jeu ouvert ? Redémarrez-le : un /reload ne suffit pas.",
+            }},
+    }},
     {version="1.2.5",sections={
         {kind="new",
             en={

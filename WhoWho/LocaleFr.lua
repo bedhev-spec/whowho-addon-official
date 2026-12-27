@@ -181,6 +181,7 @@ WhowhoPreview.localeFr = {
     ["Back to friends"] = "Retour aux amis",
     ["Add entry"] = "Ajouter",
     ["Add friend"] = "Ajouter un ami",
+    ["Add to WhoWho"] = "Ajouter à WhoWho",
     ["Edit entry"] = "Modifier",
     ["Edit friend"] = "Modifier l’ami",
     ["Refresh rosters"] = "Actualiser",
@@ -584,4 +585,9 @@ WhowhoPreview.localeFr = {
     ["All PvE groups and their players are removed. Your Friends’ rows and PvP groups stay."] = "Tous les groupes JcE et leurs joueurs sont supprimés. Les lignes de vos amis et les groupes JcJ restent.",
     ["New sections and achievements arrive with future updates."] = "De nouvelles sections et de nouveaux succès arriveront avec les prochaines mises à jour.",
     ["%s %s by %s. Type %s to open the addon."] = "%s %s par %s. Tapez %s pour ouvrir l’addon.",
+    ["Online"] = "En ligne",
+    ["Away"] = "Absent",
+    ["Busy"] = "Occupé",
+    ["BattleTag"] = "BattleTag",
+    ["No Battle.net friends in Forever right now"] = "Aucun ami Battle.net dans Forever pour le moment",
 }

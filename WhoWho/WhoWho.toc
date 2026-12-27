@@ -58,6 +58,7 @@ AlertSound.lua
 GuildRosterRead.lua
 UnitReader.lua
 LfgRead.lua
+BattleNetFriends.lua
 PlayerEvidence.lua
 FriendInvite.lua
 FriendZones.lua

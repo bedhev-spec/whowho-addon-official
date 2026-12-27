@@ -113,6 +113,7 @@ local function quickDeleteTime()
     local now=P.manual.nativeRead.read(GetTime)
     if type(now)=="number" and now==now and now>=0 and now<math.huge then return now end
 end
+R.Now=quickDeleteTime
 local function requestGuildDelete(row,record,rosterPointerBlocked,requestGuildSync)
     local S=P.Shell
     local owner=row.inputOwner
@@ -129,7 +130,10 @@ local function deleteFriendRow(row,record,rosterPointerBlocked)
         local now=quickDeleteTime()
         if row.record==record and not rosterPointerBlocked() then
             local last=row.lastQuickDelete
-            if not now then
+            local moved=P.Shell.movedAt -- Battle.net may have just put another Friend under a resting pointer
+            -- A move whose time could not be read counts from this click.
+            if moved==true and now then moved=now; P.Shell.movedAt=now end
+            if not now or moved and now-moved<1 then
                 showDeleteDialog(record,target)
             elseif last==true or (last and now<last) then
                 row.lastQuickDelete=now
@@ -147,7 +151,7 @@ local function deleteRosterRow(row,press,rosterPointerBlocked,requestGuildSync)
     local record=row.record
     local guild=guildPage()
     -- Guild records are rebuilt on refresh; bindClick already rejects a press whose row changed entry.
-    if not record or (not guild and press and press.record~=record) or deleteBusy or rosterPointerBlocked() then return end
+    if not record or record.membership=="battlenet" or (not guild and press and press.record~=record) or deleteBusy or rosterPointerBlocked() then return end
     if guild then whileBusy(requestGuildDelete,row,record,rosterPointerBlocked,requestGuildSync)
     else whileBusy(deleteFriendRow,row,record,rosterPointerBlocked) end
 end
