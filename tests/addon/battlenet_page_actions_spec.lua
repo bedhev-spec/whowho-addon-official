@@ -147,7 +147,7 @@ do
     local live=W.client.friends
     W.press(button); move(W,{}); W.release(button)
     eq(sends(W),"/","left during the press: nothing")
-    button:Click()
+    W.press(button); W.release(button)
     eq(sends(W),"/Old Name","a full click after leaving: by the saved name")
 
     W=renamed()
