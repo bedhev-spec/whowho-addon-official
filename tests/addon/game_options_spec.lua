@@ -276,6 +276,23 @@ do
     check(#r.reports==1 and r.reports[1]:find("section boom",1,true),"section failure: reported once")
 end
 
+-- Minimap button hidden: the gamepad sentence names the command, chosen again on each show.
+for _,case in ipairs({
+    {"enUS","Type /wwpreview to open WhoWho, then go to Settings."},
+    {"frFR","Tapez /wwpreview pour ouvrir WhoWho, puis allez dans Paramètres."},
+}) do
+    local r=rig({locale=case[1]})
+    local frame=page(r)
+    local language=case[1]:sub(1,2)
+    r.style=2
+    display(r,frame)
+    texts(r,frame,language)
+    leave(frame); r.p.db.minimapButton=false; display(r,frame)
+    check(frame.note:IsShown() and frame.note:GetText()==case[2],"hidden button: command sentence ("..language..")")
+    leave(frame); r.p.db.minimapButton=true; display(r,frame)
+    texts(r,frame,language)
+end
+
 -- Gamepad: no button, a text instead; back to the button when the style changes.
 do
     local r=rig()

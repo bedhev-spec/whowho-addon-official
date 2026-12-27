@@ -286,6 +286,9 @@ function P.CreateSettings(window,S)
             ui.colorsTitle:Hide()
             for _,swatch in pairs(S.interfaceColorChoices) do swatch:Hide() end
         end
+        ui.minimapRow=toggleRow(general,"Show minimap button","Without it, open WhoWho with /wwpreview or from the game's Options > AddOns.",nil,function() return P.db.minimapButton~=false end,
+            function(value) P.db.minimapButton=value; P.Signals.try(function() P.Launcher.Apply() end); return true end,true)
+        S.minimapButton=ui.minimapRow.control
         ui.worldSightingsTitle=band("World sightings",general)
         ui.nameplateRow=toggleRow(general,"Use visible player nameplates",
             "Updates Friends and can trigger Blacklist alerts for either faction.",
@@ -583,7 +586,7 @@ function P.CreateSettings(window,S)
             scaleY=colorsY+34
         end
         arrangeSlider(x,ui.scaleTitle,S.scaleSlider,S.scaleLabel,scaleY,right,math.min(480,math.floor(content*.70)))
-        local worldY=scaleY+layout.scaleGap
+        local worldY=arrangeToggle(x,content,ui.minimapRow,scaleY+layout.scaleGap,layout)+layout.sectionGap
         placeBand(ui.worldSightingsTitle,x,worldY,content)
         local bookY=arrangeToggle(x,content,ui.nameplateRow,worldY+layout.titleGap,layout)+layout.sectionGap
         placeBand(ui.bookTitle,x,bookY,content)

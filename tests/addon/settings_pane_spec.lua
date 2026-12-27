@@ -334,7 +334,7 @@ do
                     end
                 end
                 for _,key in ipairs({"tooltipMembership","lfgHighlight","groupDwell","testBannerButton","bannerOpacitySlider","testSoundButton","automaticTarget",
-                    "scaleSlider","muteBlacklistGuild","skipDeleteConfirmation"}) do
+                    "scaleSlider","minimapButton","muteBlacklistGuild","skipDeleteConfirmation"}) do
                     local w=S[key]
                     if key=="groupDwell" then w=w:GetParent() end -- the switch is anchored inside its row; the row spans the column
                     if w:IsVisible() then

@@ -36,6 +36,7 @@ function SavedSettings.restore(old,scale,version)
         muteBlacklistGuild=old.muteBlacklistGuild==true,
         tooltipMembership=old.tooltipMembership~=false,
         saveReminder=old.saveReminder~=false,
+        minimapButton=old.minimapButton~=false,
         lfgHighlight=old.lfgHighlight~=false,
         mailFriendSuggestions=old.mailFriendSuggestions~=false,
         guardWarn=old.guardWarn~=false,
