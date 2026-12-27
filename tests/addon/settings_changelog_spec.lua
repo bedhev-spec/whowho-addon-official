@@ -51,9 +51,9 @@ local function many(n)
     local entries={}
     for i=1,n do
         entries[i]={version=(n-i+1)..".0.0",sections={
-            {kind="new",en={"English line "..i,"Second line"},fr={"Ligne française "..i,"Deuxième ligne"}},
-            {kind="fixed",en={"English fix "..i},fr={"Correction française "..i}},
-            {kind="misc",en={"English misc "..i},fr={"Divers français "..i}}}}
+            {kind="new",en={"English line "..i,"Second line"},fr={"Ligne française "..i,"Deuxième ligne"},de={"Deutsche Zeile "..i,"Zweite Zeile"}},
+            {kind="fixed",en={"English fix "..i},fr={"Correction française "..i},de={"Deutsche Korrektur "..i}},
+            {kind="misc",en={"English misc "..i},fr={"Divers français "..i},de={"Deutsches Sonstiges "..i}}}}
     end
     return entries
 end
@@ -69,8 +69,9 @@ local HEADING={
     enUS={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"},
     frFR={new="Nouveautés",improved="Améliorations",fixed="Corrections",misc="Divers"},
     deDE={new="Neu",improved="Verbesserungen",fixed="Korrekturen",misc="Sonstiges"}}
-local LINES={enUS={"English line 1","Second line","English fix 1"},frFR={"Ligne française 1","Deuxième ligne","Correction française 1"}}
-LINES.deDE=LINES.enUS -- the change log has no German text: English shows
+local LINES={enUS={"English line 1","Second line","English fix 1"},frFR={"Ligne française 1","Deuxième ligne","Correction française 1"},
+    deDE={"Deutsche Zeile 1","Zweite Zeile","Deutsche Korrektur 1"}}
+local FIELD={enUS="en",frFR="fr",deDE="de"} -- the section field each client language reads
 -- Expected rows of one entry, top to bottom: the same spacing the page promises (8 under the version, 16 between
 -- sections, 6 under a section heading, 8 between bullets, 14 px bullet indent).
 local function expectRows(p,content,entry,locale,first,tag)
@@ -87,7 +88,7 @@ local function expectRows(p,content,entry,locale,first,tag)
         check(head:GetParent()==content and same(head.textColor,C.teal) and hx==0 and hy==y,tag.."section "..section.kind.." heading at "..y.." not "..tostring(hy))
         check(head.justifyH=="LEFT" and head:GetWidth()==width,tag.."section heading spans the text width")
         y=y+math.ceil(head:GetStringHeight())+6
-        for k,line in ipairs(locale=="frFR" and section.fr or section.en) do
+        for k,line in ipairs(section[FIELD[locale]]) do
             if k>1 then y=y+8 end
             local body
             walk(content,function(node) if node.kind=="FontString" and node:GetText()==line then local x,ny=at(node); if x==14 and ny==y then body=node end end end)
@@ -250,17 +251,23 @@ for _,locale in ipairs({"enUS","frFR","deDE"}) do
     check(pane.side:IsShown() and pane.side.sections.general:IsShown(),tag.."General gets its side pane back")
 end
 
--- Sub-items: indented under their parent, no mark, wrapped, in both languages and every layout mode, with and
+-- Sub-items: indented under their parent, no mark, wrapped, in all three languages and every layout mode, with and
 -- without the scroll bar; plain lines around them unchanged.
+local SUB={enUS={"Filler","Plain before","Parent line","First sub","Second sub","Plain after"},
+    frFR={"Remplissage","Simple avant","Ligne parent","Premier sous","Deuxième sous","Simple après"},
+    deDE={"Füllzeile","Einfach davor","Elternzeile","Erster Unterpunkt","Zweiter Unterpunkt","Einfach danach"}}
 for _,locale in ipairs({"enUS","frFR","deDE"}) do
   for _,mode in ipairs(MODES) do
     for _,filler in ipairs({0,60}) do
-    local fr=locale=="frFR"
-    local en,frl={},{}
-    for i=1,filler do en[i]="Filler "..i; frl[i]="Remplissage "..i end
-    en[#en+1]="Plain before"; en[#en+1]={"Parent line",sub={"First sub","Second sub"}}; en[#en+1]="Plain after"
-    frl[#frl+1]="Simple avant"; frl[#frl+1]={"Ligne parent",sub={"Premier sous","Deuxième sous"}}; frl[#frl+1]="Simple après"
-    local entries={{version="2.0.0",sections={{kind="new",en=en,fr=frl}}}}
+    local section={kind="new"}
+    for language,words in pairs(SUB) do
+        local lines={}
+        for i=1,filler do lines[i]=words[1].." "..i end
+        lines[#lines+1]=words[2]; lines[#lines+1]={words[3],sub={words[4],words[5]}}; lines[#lines+1]=words[6]
+        section[FIELD[language]]=lines
+    end
+    local words=SUB[locale]
+    local entries={{version="2.0.0",sections={section}}}
     local p,s,S=boot(mode[2],locale,entries)
     local tag="sub-items "..locale.." "..mode[1].." "..mode[2][1].." filler "..filler..": "
     S.settingsTabs.changelog:Click()
@@ -274,11 +281,11 @@ for _,locale in ipairs({"enUS","frFR","deDE"}) do
         local _,x,y=node:GetPoint()
         return node,x,-y
     end
-    local before,bx,by=at(fr and "Simple avant" or "Plain before")
-    local parent,px,py=at(fr and "Ligne parent" or "Parent line")
-    local sub1,x1,y1=at(fr and "Premier sous" or "First sub")
-    local sub2,x2,y2=at(fr and "Deuxième sous" or "Second sub")
-    local after,ax,ay=at(fr and "Simple après" or "Plain after")
+    local before,bx,by=at(words[2])
+    local parent,px,py=at(words[3])
+    local sub1,x1,y1=at(words[4])
+    local sub2,x2,y2=at(words[5])
+    local after,ax,ay=at(words[6])
     check(bx==14 and px==14 and ax==14,tag.."plain and parent lines keep the bullet indent")
     check(x1==px+14 and x2==px+14,tag.."sub-items sit one indent deeper than their parent")
     check(py>by and y1>py and y2>y1 and ay>y2,tag.."order: plain, parent, subs, plain")
@@ -307,7 +314,7 @@ for _,locale in ipairs({"enUS","frFR","deDE"}) do
         local content=field(S.settings,p.L("Version %s",entry.version)):GetParent()
         for _,section in ipairs(entry.sections) do
             check(field(content,HEADING[locale][section.kind]),"shipped "..locale..": "..entry.version.." lists the "..section.kind.." heading")
-            for _,line in ipairs(locale=="frFR" and section.fr or section.en) do
+            for _,line in ipairs(section[FIELD[locale]]) do
                 for _,shown in ipairs({type(line)=="table" and line[1] or line,table.unpack(type(line)=="table" and line.sub or {})}) do
                     check(field(content,shown),"shipped "..locale..": "..entry.version.." lists: "..shown)
                 end

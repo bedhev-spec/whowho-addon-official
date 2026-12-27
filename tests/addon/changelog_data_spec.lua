@@ -1,4 +1,4 @@
--- Change log data shape: versions newest first, ordered sections, English and French lines paired. Simulated, not client-verified.
+-- Change log data shape: versions newest first, ordered sections, English, French and German lines paired. Simulated, not client-verified.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
@@ -14,33 +14,48 @@ local function boot(locale)
     return p
 end
 
--- A line is plain one-line text, or {text, sub={...}} of plain texts; both languages pair line for line and sub-item for sub-item.
+-- A line is plain one-line text, or {text, sub={...}} of plain texts; French and German pair with English line for line and sub-item for sub-item.
 local function plain(s) return type(s)=="string" and s:find("%S") and not s:find("[|\n]") end
+local LANGUAGES={{"fr","French"},{"de","German"}}
 local function pairedLines(section)
-    if type(section.fr)~="table" or #section.fr~=#section.en then return false,"has one French line per English line" end
-    for n,en in ipairs(section.en) do
-        local fr=section.fr[n]
-        for _,line in ipairs({en,fr}) do
-            local main=type(line)=="table" and line[1] or line
-            if not plain(main) then return false,"line "..n.." is plain one-line text" end
-            for _,sub in ipairs(type(line)=="table" and line.sub or {}) do
-                if not plain(sub) then return false,"line "..n.." sub-item is plain one-line text" end
+    for _,language in ipairs(LANGUAGES) do
+        local key,name=language[1],language[2]
+        local lines=section[key]
+        if type(lines)~="table" or #lines~=#section.en then return false,"has one "..name.." line per English line" end
+        for n,en in ipairs(section.en) do
+            local other=lines[n]
+            for _,line in ipairs({en,other}) do
+                local main=type(line)=="table" and line[1] or line
+                if not plain(main) then return false,name.." line "..n.." is plain one-line text" end
+                for _,sub in ipairs(type(line)=="table" and line.sub or {}) do
+                    if not plain(sub) then return false,name.." line "..n.." sub-item is plain one-line text" end
+                end
             end
+            local ens,others=type(en)=="table" and #(en.sub or {}) or 0,type(other)=="table" and #(other.sub or {}) or 0
+            if ens~=others then return false,name.." line "..n.." has the same sub-item count as the English one" end
+            if type(en)=="table" and (type(en.sub)~="table" or ens==0) then return false,"line "..n.." has sub-items when it is a table" end
         end
-        local ens,frs=type(en)=="table" and #(en.sub or {}) or 0,type(fr)=="table" and #(fr.sub or {}) or 0
-        if ens~=frs then return false,"line "..n.." has the same sub-item count in both languages" end
-        if type(en)=="table" and (type(en.sub)~="table" or ens==0) then return false,"line "..n.." has sub-items when it is a table" end
     end
     return true
 end
--- The pairing rule catches what it must, and accepts plain and nested lines.
-check(pairedLines({en={"a",{"b",sub={"c","d"}}},fr={"a",{"b",sub={"c","d"}}}}),"plain and nested lines pair")
-check(not pairedLines({en={{"b",sub={"c","d"}}},fr={{"b",sub={"c"}}}}),"fewer French sub-items is caught")
-check(not pairedLines({en={{"b",sub={"c"}}},fr={{"b",sub={"c","d"}}}}),"fewer English sub-items is caught")
-check(not pairedLines({en={{"b",sub={"c"}}},fr={"b"}}),"a French line without sub-items is caught")
-check(not pairedLines({en={"b"},fr={{"b",sub={"c"}}}}),"an English line without sub-items is caught")
-check(not pairedLines({en={{"b",sub={"c\nd"}}},fr={{"b",sub={"c"}}}}),"a multi-line sub-item is caught")
-check(not pairedLines({en={"a","b"},fr={"a"}}),"a missing French line is caught")
+-- The pairing rule catches what it must, and accepts plain and nested lines. Each case breaks one language only.
+for _,language in ipairs(LANGUAGES) do
+    local key,name=language[1],language[2]
+    local function pair(en,other)
+        local section={en=en,fr=en,de=en}
+        section[key]=other
+        return (pairedLines(section))
+    end
+    check(pair({"a",{"b",sub={"c","d"}}},{"a",{"b",sub={"c","d"}}}),name..": plain and nested lines pair")
+    check(not pair({{"b",sub={"c","d"}}},{{"b",sub={"c"}}}),name..": fewer translated sub-items is caught")
+    check(not pair({{"b",sub={"c"}}},{{"b",sub={"c","d"}}}),name..": fewer English sub-items is caught")
+    check(not pair({{"b",sub={"c"}}},{"b"}),name..": a translated line without sub-items is caught")
+    check(not pair({"b"},{{"b",sub={"c"}}}),name..": an English line without sub-items is caught")
+    check(not pair({{"b",sub={"c\nd"}}},{{"b",sub={"c"}}}),name..": a multi-line sub-item is caught")
+    check(not pair({{"b",sub={"c"}}},{{"b",sub={"c\nd"}}}),name..": a multi-line translated sub-item is caught")
+    check(not pair({"a","b"},{"a"}),name..": a missing translated line is caught")
+    check(not pair({"a"},nil),name..": a missing block is caught")
+end
 
 local p=boot()
 local M=p.Changelog
@@ -73,8 +88,16 @@ local fr=boot("frFR")
 local frSection=fr.Changelog.entries[1].sections[1]
 check(fr.Changelog.lines(frSection)==frSection.fr,"French client reads the French lines")
 local de=boot("deDE")
-local deSection=de.Changelog.entries[1].sections[1]
-check(de.Changelog.lines(deSection)==deSection.en,"another client language falls back to English")
+for _,entry in ipairs(de.Changelog.entries) do
+    for _,section in ipairs(entry.sections) do
+        check(de.Changelog.lines(section)==section.de,"German client reads the German lines: "..entry.version.." "..section.kind)
+    end
+end
+local bare={en={"a"},fr={"b"}}
+check(de.Changelog.lines(bare)==bare.en,"a section without German reads English on a German client")
+local es=boot("esES")
+local esSection=es.Changelog.entries[1].sections[1]
+check(es.Changelog.lines(esSection)==esSection.en,"a language without translation reads English")
 
 check(H.forbiddenCalls==0,"no forbidden native call")
 print(("RESULT changelog-data %d passed"):format(count))

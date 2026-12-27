@@ -1,7 +1,7 @@
 -- Change log shown in Settings: data only, newest version first.
 -- A release adds one entry at the top: the final version (no "v", no "-rc.N") and its sections, in this order:
--- new, improved, fixed, misc. Omit an empty section; each section has the same lines in English and French.
--- A line is a string, or {"main text", sub={"a","b"}} for indented sub-items; both languages need the same sub-item counts.
+-- new, improved, fixed, misc. Omit an empty section; each section has the same lines in English, French and German.
+-- A line is a string, or {"main text", sub={"a","b"}} for indented sub-items; all three languages need the same sub-item counts.
 local P=WhowhoPreview
 local M={}
 P.Changelog=M
@@ -35,6 +35,18 @@ M.entries={
                 "Cliquez sur Ajouter à WhoWho sur sa fiche pour l’enregistrer comme ami.",
                 "Merci à Kapoho sur CurseForge pour l’idée !",
                 "Vous pouvez maintenant masquer le bouton de la minicarte : Paramètres > Général > Afficher le bouton de la minicarte.",
+            },
+            de={
+                {"Freunde hat jetzt drei Listen:",
+                    sub={
+                        "WhoWho: deine gespeicherten Freunde, wie bisher.",
+                        "Battle.net: deine Battle.net-Freunde, die gerade in Forever sind.",
+                        "Alle: beide zusammen.",
+                    }},
+                "Klicke auf +, um einen Battle.net-Freund in deine Gruppe einzuladen.",
+                "Klicke auf seiner Karte auf „Zu WhoWho“, um ihn als Freund zu speichern.",
+                "Danke an Kapoho auf CurseForge für die Idee!",
+                "Du kannst den Minimap-Button jetzt ausblenden: Optionen > Allgemein > Minimap-Button anzeigen.",
             }},
         {kind="misc",
             en={
@@ -42,6 +54,9 @@ M.entries={
             },
             fr={
                 "Mise à jour faite avec le jeu ouvert ? Redémarrez-le : un /reload ne suffit pas.",
+            },
+            de={
+                "Bei laufendem Spiel aktualisiert? Starte es neu: Ein /reload reicht nicht.",
             }},
     }},
     {version="1.2.5",sections={
@@ -61,6 +76,14 @@ M.entries={
                         "Paramètres > Général > Thème : choisissez Forever, puis cliquez sur Recharger.",
                         "L’apparence WhoWho ne disparaît pas, et reste celle par défaut.",
                     }},
+            },
+            de={
+                {"Ein großer roter Kerl hat mir verraten, dass du Vanille magst. Nach vier Versionen mit kleinen Neuerungen und Korrekturen gibt es jetzt ein neues Design: Forever.",
+                    sub={
+                        "Fenster und Banner von WhoWho gibt es jetzt auch in den Texturen des Spiels.",
+                        "Optionen > Allgemein > Design: Wähle Forever und klicke dann auf „Neu laden“.",
+                        "Das WhoWho-Design verschwindet nicht und bleibt der Standard.",
+                    }},
             }},
         {kind="improved",
             en={
@@ -70,6 +93,10 @@ M.entries={
             fr={
                 "Passer au thème Forever compte maintenant pour le succès « Haut en couleur ».",
                 "Les joueurs avec qui vous jouez sont maintenant enregistrés après 5, 10 ou 15 minutes (Paramètres > Rencontres), 10 par défaut. 2 minutes, c’était à peine le temps de dire bonjour : si vous aviez ce choix, vous passez à 10. Les choix 5 et 10 ne changent pas.",
+            },
+            de={
+                "Der Wechsel zum Design Forever zählt jetzt für den Erfolg „Farbe bekennen“.",
+                "Spieler aus deinen Gruppen werden jetzt nach 5, 10 oder 15 Minuten gespeichert (Optionen > Treffen), standardmäßig nach 10. 2 Minuten reichten kaum, um Hallo zu sagen: Wenn du das eingestellt hattest, gelten jetzt 10. 5 und 10 bleiben, wie sie sind.",
             }},
         {kind="fixed",
             en={
@@ -77,6 +104,9 @@ M.entries={
             },
             fr={
                 "Les deux boutons de la fenêtre « Vider la liste » ne se touchent plus. Chacun son espace.",
+            },
+            de={
+                "Die beiden Buttons im Fenster „Liste leeren“ berühren sich nicht mehr. Ein bisschen Abstand muss sein.",
             }},
         {kind="misc",
             en={
@@ -84,6 +114,9 @@ M.entries={
             },
             fr={
                 "Vous avez fait la mise à jour pendant que le jeu tournait ? Redémarrez-le : un /reload ne charge pas les nouveaux fichiers.",
+            },
+            de={
+                "Bei laufendem Spiel aktualisiert? Starte es neu: Ein /reload lädt die neuen Dateien nicht.",
             }},
     }},
     {version="1.2.4",sections={
@@ -93,6 +126,9 @@ M.entries={
             },
             fr={
                 "Dans l’onglet Envoyer du courrier, le champ Destinataire propose maintenant vos amis en premier, en bleu canard, quand leur nom commence par ce que vous tapez. Vous pouvez le désactiver dans Paramètres > Général.",
+            },
+            de={
+                "Beim Verschicken von Post schlägt das Empfängerfeld jetzt zuerst deine Freunde vor, in Blaugrün, wenn ihr Name mit deiner Eingabe beginnt. Abschalten kannst du das unter Optionen > Allgemein.",
             }},
         {kind="fixed",
             en={
@@ -116,6 +152,17 @@ M.entries={
                 "Quand la liste noire de guilde ne peut pas démarrer, WhoWho le signale une seule fois, et la vérification des joueurs de liste noire à proximité n’attend plus son démarrage.",
                 "En combat, le tooltip d’un joueur indique maintenant aussi ami ou sur liste noire, avec sa bordure rouge ou verte, quand le jeu permet aux addons de lire le joueur.",
                 "La bordure rouge ou verte du tooltip d’un joueur s’affiche maintenant aussi au survol d’un cadre d’unité, comme celui de votre cible.",
+            },
+            de={
+                "Fehler, die WhoWho bisher noch verschwieg, werden jetzt auch gemeldet, und zwei verschiedene Fehler im selben Moment werden beide gemeldet.",
+                "Wenn eine über die Wer-Suche gefundene Klasse nicht gespeichert werden konnte, lautet die Meldung jetzt „Klasse gefunden, aber nicht gespeichert.“",
+                "In sehr seltenen Fällen konnte eine fehlerhafte Hervorhebung in der Gruppensuche mehrmals pro Sekunde Fehler melden, sodass das Spiel anbot, alle Addons abzuschalten. Derselbe Fehler wird jetzt höchstens 3-mal gemeldet, wie jeder andere auch.",
+                "Ein andauernder Fehler wurde etwa 120-mal pro Stunde gemeldet, solange er bestand. Derselbe Fehler wird jetzt höchstens 3-mal pro Sitzung gemeldet, und WhoWho meldet insgesamt höchstens 100 Fehler.",
+                "Ein Freund aus deiner Gilde, der die mobile App nutzt, erscheint jetzt als „Offline“ statt als „Unbekannt“ oder „Online gesehen“. „Zuletzt gesehen“ behält den Zeitpunkt, zu dem er zuletzt im Spiel war.",
+                "Unsichtbare Zeichen und Zeichen, die die Leserichtung umkehren, werden jetzt aus Notizen entfernt, wenn du eine speicherst oder eine Liste importierst oder exportierst, und beim Anzeigen einer Notiz weggelassen. Eine Notiz, von der nichts Sichtbares übrig bleibt, kann nicht mit der Gilde geteilt werden.",
+                "Wenn die Gilden-Blacklist nicht starten kann, meldet WhoWho das jetzt einmal, und die Prüfungen auf Spieler der Blacklist in der Nähe warten nicht mehr darauf.",
+                "Auch im Kampf zeigt der Spieler-Tooltip jetzt „Freund“ oder „Auf Blacklist“ und den roten oder grünen Rand, wenn das Spiel Addons den Spieler lesen lässt.",
+                "Der rote oder grüne Rand des Spieler-Tooltips erscheint jetzt auch, wenn du mit der Maus über ein Einheitenfenster fährst, zum Beispiel das deines Ziels.",
             }},
     }},
     {version="1.2.3",sections={
@@ -127,6 +174,10 @@ M.entries={
             fr={
                 "WhoWho a maintenant sa page dans les Options du jeu, onglet AddOns, avec un bouton qui ouvre ses paramètres.",
                 "Vous pouvez maintenant copier votre liste noire personnelle sous forme de texte et en importer une reçue d’un autre joueur, dans Paramètres > Import/Export. Les notes importées sont facultatives et signalées comme importées.",
+            },
+            de={
+                "WhoWho hat jetzt eine Seite in den Optionen des Spiels unter AddOns, mit einem Button, der die WhoWho-Optionen öffnet.",
+                "Du kannst deine eigene Blacklist jetzt als Text kopieren und die eines anderen Spielers importieren, unter Optionen > Import/Export. Importierte Notizen sind optional und werden als importiert markiert.",
             }},
         {kind="fixed",
             en={
@@ -134,6 +185,9 @@ M.entries={
             },
             fr={
                 "Dans de rares cas, un clic sur une bannière signalant plusieurs joueurs ouvrait la page Rencontres sur le mauvais joueur. C’est corrigé.",
+            },
+            de={
+                "In seltenen Fällen öffnete ein Klick auf ein Banner, das weitere Spieler in der Nähe zählt, unter Treffen den falschen Spieler. Das passiert nicht mehr.",
             }},
     }},
     {version="1.2.2",sections={
@@ -145,6 +199,10 @@ M.entries={
             fr={
                 "Un joueur de la liste noire vous invite dans un groupe ou vous chuchote ? Une bannière vous prévient et vous indique s’il s’agit d’une invitation ou d’un chuchotement. Si vous masquez déjà ses chuchotements, ils ne déclenchent pas d’alerte.",
                 "WhoWho peut refuser à votre place les invitations de groupe des joueurs de la liste noire. Un message dans le chat vous le signale. Cette option est désactivée par défaut : activez-la dans Paramètres > Alertes. Si l’un de vos amis figure sur la liste noire de guilde, WhoWho vous prévient, mais ne refuse jamais son invitation.",
+            },
+            de={
+                "Wenn dich ein Spieler von der Blacklist in eine Gruppe einlädt oder dir etwas zuflüstert, sagt dir ein Banner, was von beidem es war und warum er auf deiner Liste steht. Wenn du sein Flüstern schon stummgeschaltet hast, löst es keine Warnung aus.",
+                "WhoWho kann Gruppeneinladungen von Spielern der Blacklist für dich ablehnen und meldet das im Chat. Das ist standardmäßig aus: Schalte es unter Optionen > Alarme ein. Steht ein Freund auch auf der Gilden-Blacklist, warnt dich WhoWho, lehnt seine Einladung aber nie ab.",
             }},
         {kind="improved",
             en={
@@ -154,6 +212,10 @@ M.entries={
             fr={
                 "Cliquez sur une bannière de liste noire pour ouvrir la fiche du joueur. Plus besoin de maintenir la touche Ctrl. Un clic droit ferme la bannière, y compris celle de test.",
                 "Si la bannière signale plusieurs joueurs (« +2 autres à proximité »), un clic ouvre la page Rencontres, où vous les retrouvez tous.",
+            },
+            de={
+                "Ein Klick auf ein Blacklist-Banner öffnet den Eintrag des Spielers. Du musst dafür nicht mehr Strg gedrückt halten. Ein Rechtsklick schließt das Banner, auch das Testbanner.",
+                "Wenn das Banner weitere Spieler in der Nähe zählt, öffnet ein Klick stattdessen die Treffen.",
             }},
         {kind="fixed",
             en={
@@ -167,6 +229,12 @@ M.entries={
                 "Un joueur présent à la fois sur votre liste noire personnelle et sur celle de votre guilde n’apparaît plus en double dans la page Rencontres.",
                 "Si vous ajoutez un joueur à votre liste noire personnelle, ou l’y remettez, alors qu’il est près de vous, la rencontre n’est plus comptée deux fois.",
                 "Une liste vide n’affiche plus de trait inutile.",
+            },
+            de={
+                "Stummgeschaltete Spieler der Blacklist bleiben auch nach einer Namensänderung stumm, sobald WhoWho sie im Spiel gesehen hat.",
+                "Unter Treffen hat jeder Spieler nur eine Zeile, auch wenn er auf deiner eigenen und auf der Gilden-Blacklist steht.",
+                "Wenn du einen Spieler, der gerade in deiner Nähe ist, auf deine eigene Blacklist setzt oder zurücksetzt, wird das Treffen nicht mehr doppelt gezählt.",
+                "Eine leere Liste zeigt keine überflüssige Linie mehr.",
             }},
     }},
     {version="1.2.1",sections={
@@ -178,6 +246,10 @@ M.entries={
             fr={
                 "Les bannières de succès, de nouveautés et de rappel de sauvegarde sont plus près du haut de l’écran, et un clic droit les ferme.",
                 "Cochez « Ajouter aussi à la liste noire de guilde » avec une note vide, et un tooltip vous suggère d’en ajouter une. Dites à votre guilde ce qui s’est passé : « faites-moi confiance », ça a ses limites. Vous pouvez toujours enregistrer sans note.",
+            },
+            de={
+                "Die Banner für Erfolge, Neuerungen und die Speichererinnerung sitzen näher am oberen Bildschirmrand, und ein Rechtsklick schließt sie.",
+                "Setze den Haken bei „Auch auf die Gilden-Blacklist setzen“ mit leerer Notiz, und ein Tooltip schlägt dir vor, eine zu ergänzen. Sag deiner Gilde, was passiert ist: Mit „Vertraut mir“ kommst du nur so weit. Speichern kannst du trotzdem ohne Notiz.",
             }},
         {kind="fixed",
             en={
@@ -187,6 +259,10 @@ M.entries={
             fr={
                 "Supprimez une entrée de liste noire, puis ajoutez de nouveau le même joueur : les Rencontres gardent une seule ligne avec toutes ses rencontres au lieu d’en créer une seconde.",
                 "Dans les listes de groupes des Rencontres, les lignes laissent plus de place à « a rejoint à », et le premier joueur sous un groupe n’a plus de double trait au-dessus de son nom.",
+            },
+            de={
+                "Wenn du einen Eintrag der Blacklist löschst und denselben Spieler wieder hinzufügst, bleibt unter Treffen eine Zeile mit all seinen Treffen, statt dass eine zweite beginnt.",
+                "In den Gruppenlisten unter Treffen haben die Zeilen mehr Platz für „beigetreten in“, und über dem Namen des ersten Spielers einer Gruppe steht keine doppelte Linie mehr.",
             }},
     }},
     {version="1.2.0",sections={
@@ -212,6 +288,17 @@ M.entries={
                 "Outils de recherche de groupe (LFG) : les groupes avec un joueur de la liste noire reçoivent une barre rouge de chaque côté, et ceux avec un de vos amis des coins verts. Le tooltip de groupe de Blizzard indique qui, et le premier motif pour la liste noire. Un seul réglage l’active ou la coupe (Paramètres > Rencontres).",
                 "Les lignes de la liste noire de guilde affichent la classe d’un joueur dès que vous l’avez vu en jeu. Une entrée de liste noire sans classe a un bouton Vérifier la classe : il consulte d’abord ce que WhoWho voit déjà, puis essaie Who.",
                 "Une bannière vous prévient une fois par nouvelle version, et un clic ouvre ces nouveautés. Oui, vous êtes en train de les lire.",
+            },
+            de={
+                {"Unter Treffen werden jetzt deine PvE- und PvP-Gruppen aufgezeichnet. Spieler aus deinen Gruppen werden gespeichert, sobald sie 2, 5 oder 10 Minuten bleiben (Optionen > Treffen, standardmäßig 5). So bleiben Layer-Wechsel und Gruppen für ein einzelnes Monster aus deinem Verlauf heraus.",
+                    sub={
+                        "Kommt jemand neu dazu, nachdem jemand gegangen ist, beginnt eine neue Gruppe; ein bloßer Beitritt behält die Gruppe, und ein Schlachtzug ist eine Gruppe. Gespielte Dungeons sind aufgeführt, und du kannst nach Name oder Ort suchen, ohne auf Akzente oder Großschreibung zu achten.",
+                        "Letzte Stunde, Neulich und Früher. Du kannst Spieler als Freund hinzufügen oder auf die Blacklist setzen und die Liste für einen Neuanfang leeren.",
+                        "Auf Schlachtfeldern und in Arenen eine Gruppe pro Match, Prahlrecht nicht inbegriffen (30 Tage gespeichert).",
+                    }},
+                "Gruppensuche (LFG): Einträge mit einem Spieler der Blacklist bekommen auf jeder Seite einen roten Balken, Einträge mit einem deiner Freunde grüne Eckklammern. Blizzards Gruppen-Tooltip zeigt, wer es ist, und bei der Blacklist den ersten Grund. Eine einzige Option schaltet das ein oder aus (Optionen > Treffen).",
+                "Zeilen der Gilden-Blacklist zeigen die Klasse eines Spielers, sobald du ihn im Spiel gesehen hast. Ein Eintrag der Blacklist ohne Klasse bekommt den Button „Klasse prüfen“: Er prüft zuerst, was WhoWho schon sehen kann, und versucht dann die Wer-Suche.",
+                "Ein Banner meldet dir jede neue Version einmal, und ein Klick öffnet diese Neuerungen. Ja, du liest sie gerade.",
             }},
         {kind="improved",
             en={
@@ -221,6 +308,10 @@ M.entries={
             fr={
                 "Les pages de liste noire, les alertes, les Rencontres et l’historique de groupe utilisent désormais les mêmes sources pour la classe d’un joueur de la liste noire : une ligne ne reste plus grise quand WhoWho la connaît déjà.",
                 "Ajouter un joueur depuis la page Liste noire de guilde partage aussi sa classe avec votre guilde, si votre entrée de liste noire personnelle a une classe lue en jeu. Une classe trouvée par Who n’est jamais partagée.",
+            },
+            de={
+                "Die Seiten der Blacklist, die Alarme, die Treffen und der Gruppenverlauf nutzen für die Klasse eines Spielers der Blacklist jetzt dieselben Quellen. Eine Zeile bleibt also nicht mehr grau, wenn WhoWho die Klasse schon kennt.",
+                "Wenn du auf der Seite Gilden-Blacklist einen Spieler hinzufügst, wird auch seine Klasse mit der Gilde geteilt, sofern dein Eintrag auf der eigenen Blacklist eine im Spiel gelesene Klasse hat. Eine über die Wer-Suche gefundene Klasse wird nie geteilt.",
             }},
         {kind="fixed",
             en={
@@ -252,6 +343,21 @@ M.entries={
                 "Les erreurs cachées sont maintenant signalées, avec temporisation, au lieu de casser les vérifications en silence. Comme ça, vous pourrez mieux vous plaindre en commentaire.",
                 "Une erreur qui se répète ne retarde plus les alertes de liste noire après un écran de chargement, et un échec du contrôle de la taille de la fenêtre au chargement n’empêche plus WhoWho de démarrer.",
                 "L’alerte de liste noire, le détail des rencontres et la page Succès ne coupent plus un texte trop long ; l’alerte affiche de nouveau tous les motifs et le « +N ».",
+            },
+            de={
+                "Ein im Hinzufügen-Fenster eingetippter Name behält seine Klasse nach /reload, bei Freunden und Blacklist. Sie ging seit 1.0 verloren, sorry.",
+                "Wenn du einen Namen für die Blacklist eintippst, blockiert das Spiel die Wer-Suche dazu nicht mehr, und ein eingetippter Freund, den du in der Nähe siehst, wird sofort gefunden, ganz ohne Wer-Suche.",
+                "Beim Speichern eines Freundes oder eines Eintrags der Blacklist ohne Klasse wird sie jetzt immer gesucht: nach einem Verschieben, einer Änderung, einem neu eingetippten Namen oder dem Hinzufügen von der Seite Gilden-Blacklist zu deiner eigenen Blacklist.",
+                "Neuer Name, gleicher Spieler: Ein Freund oder Spieler der Blacklist, den WhoWho schon im Spiel gesehen hat, wird nach einer Umbenennung weiter erkannt, in Tooltips, Alarmen und deinen bisherigen Treffen.",
+                "Fährst du mit der Maus über das Schlachtzugs- oder Gruppenfenster eines Freundes oder Spielers der Blacklist, erscheint die WhoWho-Zeile, ohne dass du ihn erst anvisieren musst.",
+                "Kyrillische und griechische Namen werden in Überschriften und im Blacklist-Alarm nicht mehr zu kleinen Quadraten.",
+                "Wenn du einer Gilde beitrittst, sie verlässt oder ein Gildenabgleich eintrifft, aktualisieren sich Namensplaketten, Gruppensuche und Gildenseite sofort, statt die alte Gilden-Blacklist zu zeigen.",
+                "„Wer-Suche läuft…“ bleibt nicht mehr unten im Fenster stehen, wenn die Antwort eintrifft, während du eine andere Zeile oder Seite ansiehst.",
+                "Nach dem Löschen einer Zeile bleibt deine Auswahl erhalten, und das Fenster passt nach einer Änderung der Auflösung oder der UI-Skalierung wieder.",
+                "Die unter Optionen > Allgemein gewählte Skalierung des Fensters sinkt nicht mehr dauerhaft, wenn der Bildschirm zu klein ist: WhoWho verkleinert das Fenster nur so lange wie nötig und kehrt dann zu deiner Einstellung zurück.",
+                "Verborgene Fehler werden jetzt gemeldet, in wachsenden Abständen, statt still Prüfungen lahmzulegen. So kannst du dich in den Kommentaren darüber beschweren.",
+                "Ein sich wiederholender Fehler verzögert nach einem Ladebildschirm keine Blacklist-Alarme mehr, und eine fehlgeschlagene Prüfung der Fenstergröße beim Laden verhindert nicht mehr den Start von WhoWho.",
+                "Der Blacklist-Alarm, die Details der Treffen und die Seite Erfolge schneiden zu langen Text nicht mehr ab; der Alarm zeigt wieder jeden Grund und sein „+N“.",
             }},
     }},
     {version="1.1.0",sections={
@@ -265,6 +371,11 @@ M.entries={
                 "Les tooltips des joueurs affichent sur deux lignes les entrées de liste noire à plusieurs motifs.",
                 "Les nouveautés séparent les versions par un trait.",
                 "Les lignes de la liste noire personnelle n’affichent plus « Messages masqués » : l’icône de masquage l’indique déjà.",
+            },
+            de={
+                "Spieler-Tooltips zeigen Einträge der Blacklist mit mehreren Gründen in zwei Zeilen.",
+                "Die Neuerungen trennen Versionen mit einer Linie.",
+                "Zeilen der eigenen Blacklist wiederholen „Chat stumm“ nicht mehr: Das Stumm-Symbol zeigt es schon.",
             }},
         {kind="fixed",
             en={
@@ -290,6 +401,18 @@ M.entries={
                 "Après une erreur, l’étoile de favori, le masquage des messages et le bouton Tester la bannière fonctionnent toujours sans /reload.",
                 "Dans les donjons et les raids, les entrées de WhoWho du menu du clic droit ne sont plus dans un sous-menu, ce qui pouvait causer des erreurs dans les menus suivants. Elles deviennent « WhoWho : ajouter aux amis » et « WhoWho : ajouter à la liste noire ».",
                 "Une erreur qui se répète n’est plus signalée plusieurs fois par seconde, ce qui pouvait amener le jeu à proposer de désactiver tous les addons.",
+            },
+            de={
+                "WhoWho im Kampf zu öffnen löst keinen Fehler wegen einer blockierten Aktion mehr aus.",
+                "Wenn beim Laden von WhoWho ein Fehler auftritt, bleiben deine Einstellungen für Alarme, Sound und Farben und die Abklingzeit der Aktualisierung erhalten, statt zurückgesetzt zu werden.",
+                "Nach einem Fehler lassen sich die Prüfungen per Ziel, Mouseover und Namensplakette wieder ohne /reload ein- und ausschalten.",
+                "Nach einem Fehler funktionieren die Löschen-Buttons weiter, ohne /reload.",
+                "Nach einem Fehler funktionieren die Blacklist-Alarme weiter, ohne /reload.",
+                "Wenn ein Teil von WhoWho ausfällt, wird der Fehler einmal gemeldet und der Rest funktioniert weiter, auch die Gilden-Blacklist, Ergebnisse der Wer-Suche und Zielprüfungen.",
+                "Sobald deine Einstellungen und Listen geladen sind, hindert ein fehlgeschlagener Startschritt Minimap-Button, automatische Prüfungen, Erfolge und Speichererinnerung nicht mehr am Start.",
+                "Nach einem Fehler funktionieren der Favoritenstern, das Stummschalten und der Button „Banner testen“ weiter, ohne /reload.",
+                "In Dungeons und Schlachtzügen stehen die WhoWho-Einträge im Rechtsklickmenü nicht mehr in einem Untermenü, was in späteren Menüs Fehler auslösen konnte. Sie heißen jetzt „WhoWho: Zu Freunden hinzufügen“ und „WhoWho: Auf die Blacklist setzen“.",
+                "Ein andauernder Fehler wird nicht mehr mehrmals pro Sekunde ausgelöst. Das konnte dazu führen, dass das Spiel anbot, alle Addons abzuschalten.",
             }},
         {kind="misc",
             en={
@@ -297,6 +420,9 @@ M.entries={
             },
             fr={
                 "Nettoyage du code : WhoWho est maintenant découpé en parties plus petites et séparées, plus faciles à corriger et à faire évoluer. Rien ne devrait changer à l’écran.",
+            },
+            de={
+                "Aufgeräumter Code: WhoWho besteht jetzt aus kleineren, getrennten Teilen und lässt sich so leichter korrigieren und erweitern. Zu sehen sein sollte davon nichts.",
             }},
     }},
     {version="1.0.0",sections={
@@ -312,6 +438,12 @@ M.entries={
                 "Des succès ! Plus de 30, avec bannière et fanfare. Oui, il y en a un pour se faire un ami mage.",
                 "Rappel de sauvegarde : WoW ne sauvegarde vos listes qu’à la déconnexion ou avec /reload, alors WhoWho vous relance toutes les 45 minutes tant que des changements ne sont pas sauvegardés.",
                 "Et cette page, l’ouvrir vous a peut-être rapporté quelque chose.",
+            },
+            de={
+                "Neu gestaltetes Fenster: Bronzerahmen und flache Buttons. Endlich sieht es aus, als gehörte es nach Azeroth.",
+                "Erfolge! Über 30 Stück, mit Banner und Fanfare. Ja, es gibt einen dafür, dich mit einem Magier anzufreunden.",
+                "Speichererinnerung: WoW speichert deine Listen nur beim Ausloggen oder bei /reload, deshalb stupst dich WhoWho alle 45 Minuten an, solange Änderungen nicht gespeichert sind.",
+                "Und diese Seite. Sie zu öffnen hat dir vielleicht etwas eingebracht.",
             }},
         {kind="improved",
             en={
@@ -321,6 +453,10 @@ M.entries={
             fr={
                 "Rencontres : la zone a sa propre colonne et l’heure devient relative (il y a 5 min). Vous saurez où ce voleur n’arrête pas de vous camper.",
                 "Amis et liste noire : volets de détails repensés, boutons de page pour les longues listes et filtres qui affichent leur valeur.",
+            },
+            de={
+                "Treffen: Die Zone hat eine eigene Spalte, und Zeiten sind relativ (vor 5 Min.). Jetzt weißt du, wo dieser Schurke dir ständig auflauert.",
+                "Freunde und Blacklist: neu gestaltete Detailbereiche, Buttons zum Blättern in langen Listen und Filter, die ihren Wert anzeigen.",
             }},
         {kind="fixed",
             en={
@@ -328,11 +464,15 @@ M.entries={
             },
             fr={
                 "La ligne ami ou sur liste noire du tooltip s’affiche dès le premier survol d’un portrait.",
+            },
+            de={
+                "Die Tooltip-Zeile „Freund“ oder „Auf Blacklist“ erscheint schon beim ersten Überfahren eines Porträts.",
             }},
     }},
 }
 
 -- Lines of one section in the client language.
 function M.lines(section)
-    return P.clientLocale=="frFR" and section.fr or section.en
+    local own=P.clientLocale=="frFR" and section.fr or P.clientLocale=="deDE" and section.de
+    return own or section.en
 end
