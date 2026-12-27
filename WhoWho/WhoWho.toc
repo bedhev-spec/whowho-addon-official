@@ -2,6 +2,8 @@
 ## Title: WhoWho
 ## Version: 0.0.0-dev
 ## Notes: Local address book, Blacklist alerts and world tooltip labels.
+## Notes-frFR: Carnet d’adresses local, alertes de liste noire et mentions dans les tooltips.
+## Notes-deDE: Lokales Adressbuch, Blacklist-Alarme und Hinweise in Tooltips.
 ## IconTexture: Interface\AddOns\WhoWho\Media\MascotMain
 ## SavedVariables: WhowhoPreviewDB, WhowhoAddressBookDB, WhowhoEncounterDB, WhowhoGuildBlacklistDB, WhowhoAchievementDB, WhowhoGroupDB
 Theme.lua
