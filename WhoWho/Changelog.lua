@@ -37,7 +37,7 @@ M.entries={
                 "Vous pouvez maintenant masquer le bouton de la minicarte : Paramètres > Général > Afficher le bouton de la minicarte.",
             },
             de={
-                {"Freunde hat jetzt drei Listen:",
+                {"Die Seite „Freunde“ hat jetzt drei Listen:",
                     sub={
                         "WhoWho: deine gespeicherten Freunde, wie bisher.",
                         "Battle.net: deine Battle.net-Freunde, die gerade in Forever sind.",
@@ -78,7 +78,7 @@ M.entries={
                     }},
             },
             de={
-                {"Ein großer roter Kerl hat mir verraten, dass du Vanille magst. Nach vier Versionen mit kleinen Neuerungen und Korrekturen gibt es jetzt ein neues Design: Forever.",
+                {"Ein großer roter Kerl hat mir verraten, dass du auf Vanilla stehst. Nach vier Versionen mit kleinen Neuerungen und Korrekturen gibt es jetzt ein neues Design: Forever.",
                     sub={
                         "Fenster und Banner von WhoWho gibt es jetzt auch in den Texturen des Spiels.",
                         "Optionen > Allgemein > Design: Wähle Forever und klicke dann auf „Neu laden“.",
@@ -233,7 +233,7 @@ M.entries={
             de={
                 "Stummgeschaltete Spieler der Blacklist bleiben auch nach einer Namensänderung stumm, sobald WhoWho sie im Spiel gesehen hat.",
                 "Unter Treffen hat jeder Spieler nur eine Zeile, auch wenn er auf deiner eigenen und auf der Gilden-Blacklist steht.",
-                "Wenn du einen Spieler, der gerade in deiner Nähe ist, auf deine eigene Blacklist setzt oder zurücksetzt, wird das Treffen nicht mehr doppelt gezählt.",
+                "Wenn du einen Spieler, der gerade in deiner Nähe ist, neu oder erneut auf deine eigene Blacklist setzt, wird das Treffen nicht mehr doppelt gezählt.",
                 "Eine leere Liste zeigt keine überflüssige Linie mehr.",
             }},
     }},
@@ -249,7 +249,7 @@ M.entries={
             },
             de={
                 "Die Banner für Erfolge, Neuerungen und die Speichererinnerung sitzen näher am oberen Bildschirmrand, und ein Rechtsklick schließt sie.",
-                "Setze den Haken bei „Auch auf die Gilden-Blacklist setzen“ mit leerer Notiz, und ein Tooltip schlägt dir vor, eine zu ergänzen. Sag deiner Gilde, was passiert ist: Mit „Vertraut mir“ kommst du nur so weit. Speichern kannst du trotzdem ohne Notiz.",
+                "Setze den Haken bei „Auch auf die Gilden-Blacklist setzen“ mit leerer Notiz, und ein Tooltip schlägt dir vor, eine zu ergänzen. Sag deiner Gilde, was passiert ist: „Vertraut mir“ allein reicht da nicht. Speichern kannst du trotzdem ohne Notiz.",
             }},
         {kind="fixed",
             en={
@@ -290,11 +290,11 @@ M.entries={
                 "Une bannière vous prévient une fois par nouvelle version, et un clic ouvre ces nouveautés. Oui, vous êtes en train de les lire.",
             },
             de={
-                {"Unter Treffen werden jetzt deine PvE- und PvP-Gruppen aufgezeichnet. Spieler aus deinen Gruppen werden gespeichert, sobald sie 2, 5 oder 10 Minuten bleiben (Optionen > Treffen, standardmäßig 5). So bleiben Layer-Wechsel und Gruppen für ein einzelnes Monster aus deinem Verlauf heraus.",
+                {"Unter Treffen werden jetzt deine PvE- und PvP-Gruppen aufgezeichnet. Spieler aus deinen Gruppen werden gespeichert, sobald sie 2, 5 oder 10 Minuten bleiben (Optionen > Treffen, standardmäßig 5). So landen Layer-Wechsel und Gruppen für ein einzelnes Monster nicht in deinem Verlauf.",
                     sub={
-                        "Kommt jemand neu dazu, nachdem jemand gegangen ist, beginnt eine neue Gruppe; ein bloßer Beitritt behält die Gruppe, und ein Schlachtzug ist eine Gruppe. Gespielte Dungeons sind aufgeführt, und du kannst nach Name oder Ort suchen, ohne auf Akzente oder Großschreibung zu achten.",
+                        "Kommt jemand neu dazu, nachdem jemand gegangen ist, beginnt eine neue Gruppe; bei einem bloßen Beitritt bleibt es dieselbe Gruppe, und ein Schlachtzug ist eine Gruppe. Gespielte Dungeons sind aufgeführt, und du kannst nach Name oder Ort suchen, ohne auf Akzente oder Großschreibung zu achten.",
                         "Letzte Stunde, Neulich und Früher. Du kannst Spieler als Freund hinzufügen oder auf die Blacklist setzen und die Liste für einen Neuanfang leeren.",
-                        "Auf Schlachtfeldern und in Arenen eine Gruppe pro Match, Prahlrecht nicht inbegriffen (30 Tage gespeichert).",
+                        "Auf Schlachtfeldern und in Arenen eine Gruppe pro Match, angeben musst du selbst (30 Tage gespeichert).",
                     }},
                 "Gruppensuche (LFG): Einträge mit einem Spieler der Blacklist bekommen auf jeder Seite einen roten Balken, Einträge mit einem deiner Freunde grüne Eckklammern. Blizzards Gruppen-Tooltip zeigt, wer es ist, und bei der Blacklist den ersten Grund. Eine einzige Option schaltet das ein oder aus (Optionen > Treffen).",
                 "Zeilen der Gilden-Blacklist zeigen die Klasse eines Spielers, sobald du ihn im Spiel gesehen hast. Ein Eintrag der Blacklist ohne Klasse bekommt den Button „Klasse prüfen“: Er prüft zuerst, was WhoWho schon sehen kann, und versucht dann die Wer-Suche.",
@@ -347,14 +347,14 @@ M.entries={
             de={
                 "Ein im Hinzufügen-Fenster eingetippter Name behält seine Klasse nach /reload, bei Freunden und Blacklist. Sie ging seit 1.0 verloren, sorry.",
                 "Wenn du einen Namen für die Blacklist eintippst, blockiert das Spiel die Wer-Suche dazu nicht mehr, und ein eingetippter Freund, den du in der Nähe siehst, wird sofort gefunden, ganz ohne Wer-Suche.",
-                "Beim Speichern eines Freundes oder eines Eintrags der Blacklist ohne Klasse wird sie jetzt immer gesucht: nach einem Verschieben, einer Änderung, einem neu eingetippten Namen oder dem Hinzufügen von der Seite Gilden-Blacklist zu deiner eigenen Blacklist.",
+                "Beim Speichern eines Freundes oder eines Eintrags der Blacklist ohne Klasse wird jetzt immer nach der Klasse gesucht: nach einem Verschieben, einer Änderung, einem neu eingetippten Namen oder dem Hinzufügen von der Seite Gilden-Blacklist zu deiner eigenen Blacklist.",
                 "Neuer Name, gleicher Spieler: Ein Freund oder Spieler der Blacklist, den WhoWho schon im Spiel gesehen hat, wird nach einer Umbenennung weiter erkannt, in Tooltips, Alarmen und deinen bisherigen Treffen.",
                 "Fährst du mit der Maus über das Schlachtzugs- oder Gruppenfenster eines Freundes oder Spielers der Blacklist, erscheint die WhoWho-Zeile, ohne dass du ihn erst anvisieren musst.",
                 "Kyrillische und griechische Namen werden in Überschriften und im Blacklist-Alarm nicht mehr zu kleinen Quadraten.",
                 "Wenn du einer Gilde beitrittst, sie verlässt oder ein Gildenabgleich eintrifft, aktualisieren sich Namensplaketten, Gruppensuche und Gildenseite sofort, statt die alte Gilden-Blacklist zu zeigen.",
                 "„Wer-Suche läuft…“ bleibt nicht mehr unten im Fenster stehen, wenn die Antwort eintrifft, während du eine andere Zeile oder Seite ansiehst.",
                 "Nach dem Löschen einer Zeile bleibt deine Auswahl erhalten, und das Fenster passt nach einer Änderung der Auflösung oder der UI-Skalierung wieder.",
-                "Die unter Optionen > Allgemein gewählte Skalierung des Fensters sinkt nicht mehr dauerhaft, wenn der Bildschirm zu klein ist: WhoWho verkleinert das Fenster nur so lange wie nötig und kehrt dann zu deiner Einstellung zurück.",
+                "Die unter Optionen > Allgemein gewählte Fenstergröße wird nicht mehr dauerhaft verkleinert, wenn der Bildschirm zu klein ist: WhoWho verkleinert das Fenster nur so lange wie nötig und kehrt dann zu deiner Einstellung zurück.",
                 "Verborgene Fehler werden jetzt gemeldet, in wachsenden Abständen, statt still Prüfungen lahmzulegen. So kannst du dich in den Kommentaren darüber beschweren.",
                 "Ein sich wiederholender Fehler verzögert nach einem Ladebildschirm keine Blacklist-Alarme mehr, und eine fehlgeschlagene Prüfung der Fenstergröße beim Laden verhindert nicht mehr den Start von WhoWho.",
                 "Der Blacklist-Alarm, die Details der Treffen und die Seite Erfolge schneiden zu langen Text nicht mehr ab; der Alarm zeigt wieder jeden Grund und sein „+N“.",
@@ -404,7 +404,7 @@ M.entries={
             },
             de={
                 "WhoWho im Kampf zu öffnen löst keinen Fehler wegen einer blockierten Aktion mehr aus.",
-                "Wenn beim Laden von WhoWho ein Fehler auftritt, bleiben deine Einstellungen für Alarme, Sound und Farben und die Abklingzeit der Aktualisierung erhalten, statt zurückgesetzt zu werden.",
+                "Wenn beim Laden von WhoWho ein Fehler auftritt, bleiben deine Einstellungen für Alarme, Ton und Farben und die Abklingzeit der Aktualisierung erhalten, statt zurückgesetzt zu werden.",
                 "Nach einem Fehler lassen sich die Prüfungen per Ziel, Mouseover und Namensplakette wieder ohne /reload ein- und ausschalten.",
                 "Nach einem Fehler funktionieren die Löschen-Buttons weiter, ohne /reload.",
                 "Nach einem Fehler funktionieren die Blacklist-Alarme weiter, ohne /reload.",
@@ -412,7 +412,7 @@ M.entries={
                 "Sobald deine Einstellungen und Listen geladen sind, hindert ein fehlgeschlagener Startschritt Minimap-Button, automatische Prüfungen, Erfolge und Speichererinnerung nicht mehr am Start.",
                 "Nach einem Fehler funktionieren der Favoritenstern, das Stummschalten und der Button „Banner testen“ weiter, ohne /reload.",
                 "In Dungeons und Schlachtzügen stehen die WhoWho-Einträge im Rechtsklickmenü nicht mehr in einem Untermenü, was in späteren Menüs Fehler auslösen konnte. Sie heißen jetzt „WhoWho: Zu Freunden hinzufügen“ und „WhoWho: Auf die Blacklist setzen“.",
-                "Ein andauernder Fehler wird nicht mehr mehrmals pro Sekunde ausgelöst. Das konnte dazu führen, dass das Spiel anbot, alle Addons abzuschalten.",
+                "Ein andauernder Fehler wird nicht mehr mehrmals pro Sekunde ausgelöst. Früher konnte das dazu führen, dass das Spiel anbot, alle Addons abzuschalten.",
             }},
         {kind="misc",
             en={
