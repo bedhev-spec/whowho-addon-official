@@ -187,4 +187,45 @@ do
     eq(table.concat(W.client.sent,","),"21","the other by account")
 end
 
+-- Skip delete confirmation: a live list moves rows under a resting pointer, so All asks; the other lists delete at once.
+do
+    local W=K.world({friends={}})
+    W.save("Bob Stone"); W.save("Carl Stone")
+    W.p.db.skipDeleteConfirmation=true
+    local S=W.open("all")
+    eq(W.names(),"Bob Stone,Carl Stone","two saved Friends")
+    local x=W.row("Carl Stone").deleteButton
+    W.client.friends={K.friend("Aaron Vale")}
+    W.events("BN_FRIEND_INFO_CHANGED")
+    eq(W.rows()[2].record.fullName,"Bob Stone","Bob moved under the pointer")
+    check(W.rows()[2].deleteButton==x,"the same button")
+    x:Click()
+    check(S.deleteDialog:IsShown(),"All asks")
+    check(S.deleteHeading:GetText():find("Bob Stone",1,true),"names the clicked row's Friend: "..S.deleteHeading:GetText())
+    check(W.record("Bob Stone") and W.record("Carl Stone"),"nobody deleted yet")
+    S.deleteCancel:Click()
+    check(W.record("Bob Stone") and W.record("Carl Stone"),"Cancel deletes nobody")
+    x:Click(); S.deleteConfirm:Click()
+    check(not W.record("Bob Stone") and W.record("Carl Stone"),"Delete removes exactly the named one")
+
+    W.client.friends={}
+    W.events("BN_FRIEND_INFO_CHANGED")
+    W.row("Carl Stone").deleteButton:Click()
+    check(S.deleteDialog:IsShown() and W.record("Carl Stone"),"All asks without any login")
+    S.deleteCancel:Click()
+
+    W.view("whowho")
+    W.row("Carl Stone").deleteButton:Click()
+    check(not S.deleteDialog:IsShown() and not W.record("Carl Stone"),"WhoWho deletes at once, right after All")
+
+    W.save("Shared Stone","blacklist","n")
+    W.view("all")
+    S.SetSection("blacklist")
+    -- The same row button ignores a second quick delete within half a second.
+    local later=W.e.GetTime()+1
+    W.e.GetTime=function() return later end
+    W.row("Shared Stone").deleteButton:Click()
+    check(not S.deleteDialog:IsShown() and not W.record("Shared Stone"),"Blacklist deletes at once, Friends last on All")
+end
+
 K.done("battlenet-page-rows")

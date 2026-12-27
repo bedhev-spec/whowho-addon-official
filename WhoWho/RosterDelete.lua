@@ -125,7 +125,8 @@ local function requestGuildDelete(row,record,rosterPointerBlocked,requestGuildSy
 end
 local function deleteFriendRow(row,record,rosterPointerBlocked)
     local target={id=record.id,region=record.region,fullName=record.fullName,guid=record.guid,membership=record.membership}
-    if P.db.skipDeleteConfirmation then
+    -- A live list can move another Friend under a resting pointer, so it always asks.
+    if P.db.skipDeleteConfirmation and not P.Shell.live then
         local now=quickDeleteTime()
         if row.record==record and not rosterPointerBlocked() then
             local last=row.lastQuickDelete

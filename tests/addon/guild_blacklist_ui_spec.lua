@@ -1317,8 +1317,8 @@ for _,locale in ipairs({"enUS","frFR"}) do
     S.nav.settings:Click(); S.settingsTabs.general:Click()
     local skip=S.skipDeleteConfirmation
     -- The guild note is part of the help text, not a tooltip.
-    assert(visibleText(skip,french and "S’applique aux amis et à la liste noire personnelle. La suppression dans la liste noire de guilde est toujours confirmée."
-        or "Applies to Friends and Personal Blacklist. Guild Blacklist deletion is always confirmed."))
+    assert(visibleText(skip,french and "S’applique aux amis et à la liste noire personnelle. La liste Tous et la liste noire de guilde demandent toujours."
+        or "Applies to Friends and Personal Blacklist. The All list and Guild Blacklist always ask."))
     s:fire(skip,"OnEnter")
     assert(not e.GameTooltip:IsShown())
     s:fire(skip,"OnLeave")
