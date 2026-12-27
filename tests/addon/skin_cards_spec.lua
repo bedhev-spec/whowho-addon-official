@@ -317,7 +317,7 @@ end
 
 -- 4. Same facts at the three widths, in both languages.
 for _,width in ipairs({1284,1054,724}) do
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         local p,_,e,S=boot(width,language)
         for _,section in ipairs({"friend","blacklist"}) do recordPane(p,S,width,language,section) end
         S.SetSection("guildBlacklist"); S.Select(nil)

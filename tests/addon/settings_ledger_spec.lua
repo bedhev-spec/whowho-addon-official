@@ -581,7 +581,7 @@ do
         if pt[1]~="TOPLEFT" or type(pt[2])~="number" then return nil end
         return pt[2],-pt[3],w:GetWidth(),w:GetHeight()
     end
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         local _,s,S=setup({language=language})
         for _,tab in ipairs({"alerts","friends","general"}) do
             S.settingsTabs[tab]:Click()
@@ -640,7 +640,7 @@ do
 end
 do
     -- General order: colors, scale, World sightings, Address book, Mute chat, version; mute options are plain rows.
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         local p,s,S=setup({language=language})
         check((language=="frFR")==(p.L("Colors")=="Couleurs"),"setup applies the "..language.." locale")
         S.settingsTabs.general:Click()
@@ -679,7 +679,7 @@ end
 
 do
     -- The Alerts preview is laid out at the real banner's width; captions size to their text (French too).
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         local p,s,S,e=setup({language=language})
         check((language=="frFR")==(p.L("Colors")=="Couleurs"),"setup applies the "..language.." locale")
         S.settingsTabs.alerts:Click()
@@ -714,8 +714,9 @@ do
             end
         end
     end
-    local p,s,S=setup({language="frFR"})
-    check(p.L("Colors")=="Couleurs","setup applies the French locale")
+    for language,colors in pairs({frFR="Couleurs",deDE="Farben"}) do
+    local p,s,S=setup({language=language})
+    check(p.L("Colors")==colors,"setup applies the "..language.." locale")
     S.settingsTabs.general:Click()
     for _,size in ipairs({{472,700},{1400,700}}) do
         S.settings:SetSize(size[1],size[2]); S.settings:Arrange(size[1])
@@ -724,9 +725,9 @@ do
             if n.kind=="FontString" and n:IsVisible() and n:GetText()==p.L("Window scale") then caption=n end
         end
         check(caption,"scale caption found")
-        check(S.scaleSlider:GetWidth()>=60,"scale slider keeps a usable width in French at "..size[1])
+        check(S.scaleSlider:GetWidth()>=60,"scale slider keeps a usable width in "..language.." at "..size[1])
         check(({S.scaleSlider:GetPoint(1)})[2]==24+math.ceil(caption:GetUnboundedStringWidth())+8,
-            "scale slider starts after the French caption at "..size[1])
+            "scale slider starts after the "..language.." caption at "..size[1])
         -- A long caption pushes the slider right; no fixed caption width.
         caption.GetUnboundedStringWidth=function() return 200 end
         S.settings:Arrange(size[1])
@@ -745,14 +746,15 @@ do
         S.settings:Arrange(size[1])
         caption.GetUnboundedStringWidth=nil
     end
+    end
 end
 check(H.forbiddenCalls==0,"no forbidden native call")
 -- P.Pager: page text, enable rules and click targets, in both languages.
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     local p,_,S=setup({language=language})
     local got,blocked={},false
     local pager=p.Pager(S.settings,function(page) got[#got+1]=page end,function() return blocked end)
-    local of=language=="frFR" and "2 sur 3" or "2 of 3"
+    local of=({frFR="2 sur 3",deDE="2 von 3"})[language] or "2 of 3"
     pager:SetPage(2,3)
     check(pager.label:GetText()==of and pager.prev.enabled and pager.next.enabled,language.." middle page: text "..of..", both enabled")
     pager.prev:Click(); pager.next:Click()

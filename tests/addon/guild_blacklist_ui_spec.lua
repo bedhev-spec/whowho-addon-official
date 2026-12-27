@@ -256,9 +256,9 @@ do
     assert(s.forbiddenCalls==0)
 end
 
-do
+for _,language in ipairs({"frFR","deDE"}) do
     local p,s,e=H.fresh(root,nil,{484,744},{region=3,time=100})
-    e.GetLocale=function() return "frFR" end
+    e.GetLocale=function() return language end
     local create=e.CreateFrame
     e.CreateFrame=function(...)
         local frame=create(...)
@@ -890,12 +890,12 @@ do
     assert(s.forbiddenCalls==0)
 end
 
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     for _,viewport in ipairs({{1360,832},{484,744}}) do
         local p,s,e,S,state=fresh(nil,viewport,locale)
         state.entries={{name="Lune Pâle",reasonIds={"camping"}}}
         S.nav.guildBlacklist:Click()
-        local prefix=locale=="frFR" and "Membres de guilde WhoWho détectés : " or "WhoWho guildmates detected: "
+        local prefix=locale=="frFR" and "Membres de guilde WhoWho détectés : " or p.L("WhoWho guildmates detected: %s",""):gsub("%%s","")
         local function geometry()
             local values={}
             for _,widget in ipairs({S.guildPeers,S.searchBox,S.sortButton,S.rows[1]}) do
@@ -927,7 +927,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     end
 end
 
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,e,S,state,target=fresh({guildBlacklistDefaultWithNote=true},{484,744},locale)
     local nav=S.nav.guildBlacklist
     assert(S.layoutMode=="compact" and nav.label:GetText():find("\n",1,true))

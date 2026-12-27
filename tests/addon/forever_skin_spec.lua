@@ -235,7 +235,7 @@ end
 -- 4. Same layout: both themes, every page, three widths, two languages. The written exceptions are the only differences.
 local used={}
 for _,width in ipairs({1284,1054,724}) do
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         local tag=width.." "..language
         local pa,sa,_,Sa=K.boot(width,nil,nil,language)
         pa.Achievements.report({kind="palette",region=3}) -- the theme earns True Colors at load: both pages show it

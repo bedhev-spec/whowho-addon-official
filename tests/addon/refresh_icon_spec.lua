@@ -27,7 +27,7 @@ end
 local function tipLines(e) return e.GameTooltip:GetText() end
 
 -- Icon only: no caption, 32 x 32, the refreshAll glyph centered, secondary skin.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,e,S=fresh(nil,locale)
     local b=S.refreshButton
     check(b.label:GetText()=="" and not b.label:IsShown(),locale.." no label text")
@@ -44,6 +44,7 @@ end
 for _,case in ipairs({
     {"enUS","Refresh rosters","Ready in 30 s","Refreshing…","Refresh is unavailable right now."},
     {"frFR","Actualiser","Prêt dans 30 s",nil,"Actualisation indisponible pour l’instant."},
+    {"deDE","Aktualisieren","Bereit in 30 s",nil,"Aktualisieren ist gerade nicht verfügbar."},
 }) do
     local locale,title,cooling,busyLine,blockedLine=case[1],case[2],case[3],case[4],case[5]
     local p,s,e,S,config=fresh(nil,locale)
@@ -97,7 +98,7 @@ end
 -- Header: title, count, Refresh and Add never overlap, at minimum, compact, intermediate and wide windows.
 local function box(frame,x,width) return {x,x+width} end
 local function apart(a,b) return a[2]<=b[1] or b[2]<=a[1] end
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     for _,viewport in ipairs({{504,800},{606,800},{720,800},{984,800},{1010,800},{1292,800}}) do
         local p,s,e,S=fresh(viewport,locale)
         for _,letter in ipairs({"A","B","C","D","E","F","G"}) do addFriend(p,letter) end

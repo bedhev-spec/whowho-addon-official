@@ -17,8 +17,8 @@ local function frames(parent,match,out)
     end
     return out
 end
-local function french(c)
-    c.e.GetLocale=function() return "frFR" end
+local function french(c,locale)
+    c.e.GetLocale=function() return locale or "frFR" end
     c.p.InitLanguage()
 end
 
@@ -35,9 +35,9 @@ do
 end
 
 -- Meta line: Class · Faction · N encounters, repainted when the faction is learned; French too.
-for _,fr in ipairs({false,true}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local fr=locale=="frFR"
     local c=world({"First Person"})
-    if fr then french(c) end
+    if locale~="enUS" then french(c,locale) end
     local L=c.p.L
     c.record(c.people[1],100+86400,"Orgrimmar","MAGE","Horde")
     c.record(c.people[1],100,"Durotar","MAGE","Horde")
@@ -84,9 +84,9 @@ do
 end
 
 -- Reasons are small chips, once, between the meta line and the history.
-for _,fr in ipairs({false,true}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local fr=locale=="frFR"
     local c=world({})
-    if fr then french(c) end
+    if locale~="enUS" then french(c,locale) end
     local L=c.p.L
     local person=c.s:add("Aria Stone","gx",{"griefing","spam","fraud","camping","harassment"})
     c.record(person,100)
@@ -107,7 +107,7 @@ for _,fr in ipairs({false,true}) do
         check(innerLeft==1,"chip "..i.." border is 1 px")
     end
     check(labels[1]==L("Griefing") and labels[5]==L("Harassment / toxicity"),"chips keep the saved order"..(fr and " in French" or ""))
-    local meta=assert(detailField(c,function(t) return t:match("1 encounter$") or t:match("1 rencontre$") end))
+    local meta=assert(detailField(c,function(t) return t:match("1 encounter$") or t:match("1 rencontre$") or t:match("1 Treffen$") end))
     local caption=assert(c.field(c.p.L("Last 3 Encounters")))
     local _,_,metaY=meta:GetPoint()
     local _,_,captionY=caption:GetPoint()
@@ -134,9 +134,9 @@ do
 end
 
 -- Last 3 encounters: exact time, zone and end only; the zone follows the list's rule; French too.
-for _,fr in ipairs({false,true}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local fr=locale=="frFR"
     local c=world({"First Person"})
-    if fr then french(c) end
+    if locale~="enUS" then french(c,locale) end
     local L=c.p.L
     local person=c.people[1]
     local ids={}
@@ -182,10 +182,10 @@ end
 
 -- Client-measured at 22 px: baseline 17 px under the name top, icon art ends 4 px above the button bottom,
 -- so the button sits 3 px above the name top (name moves down 3). EN and FR. 08800a6 had it level (3 px low).
-for _,fr in ipairs({false,true}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local fr=locale=="frFR"
     for _,case in ipairs({{"single","Aria Stone"},{"wrapped","Élodiemarguerite Pâlemontdurandmarguerite"}}) do
         local c=world({case[2]},{100})
-        if fr then french(c) end
+        if locale~="enUS" then french(c,locale) end
         c.open()
         assert(c.pane:Refresh(1))
         local copy=assert(c.button(c.p.L("Copy name")))
@@ -196,23 +196,23 @@ for _,fr in ipairs({false,true}) do
         local artBottom=-copyTop+copy:GetHeight()-4
         local baseline=-nameTop+17
         check(size==22 and -copyTop-(-nameTop)==-3 and artBottom==baseline,
-            case[1]..(fr and " FR" or " EN")..": icon art bottom "..artBottom.." vs baseline "..baseline)
-        check(-copyTop>=0,case[1]..(fr and " FR" or " EN")..": the button stays inside the content")
-        local meta=assert(detailField(c,function(t) return t:match("1 encounter$") or t:match("1 rencontre$") end))
+            case[1]..(" "..locale)..": icon art bottom "..artBottom.." vs baseline "..baseline)
+        check(-copyTop>=0,case[1]..(" "..locale)..": the button stays inside the content")
+        local meta=assert(detailField(c,function(t) return t:match("1 encounter$") or t:match("1 rencontre$") or t:match("1 Treffen$") end))
         local _,_,metaTop=meta:GetPoint()
         check(-metaTop>=-nameTop+name:GetHeight() and -metaTop>=-copyTop+copy:GetHeight(),
-            case[1]..(fr and " FR" or " EN")..": the name and button stay clear of the meta line")
+            case[1]..(" "..locale)..": the name and button stay clear of the meta line")
         if case[1]=="single" then
-            check(-metaTop==38,case[1]..(fr and " FR" or " EN")..": the meta line top is 38, got "..-metaTop)
+            check(-metaTop==38,case[1]..(" "..locale)..": the meta line top is 38, got "..-metaTop)
             local _,metaSize=meta:GetFont()
             local want=c.p.colors.body
             local got=meta.textColor or {}
             check(metaSize==14 and got[1]==want[1] and got[2]==want[2] and got[3]==want[3] and got[4]==want[4],
-                case[1]..(fr and " FR" or " EN")..": the meta line is body size in the body colour")
+                case[1]..(" "..locale)..": the meta line is body size in the body colour")
             local _,captionSize=assert(c.field(c.p.L("Last 3 Encounters"))):GetFont()
-            check(captionSize==12,case[1]..(fr and " FR" or " EN")..": the history caption is the 12 px column role")
+            check(captionSize==12,case[1]..(" "..locale)..": the history caption is the 12 px column role")
             local _,left=copy:GetPoint()
-            check(left==math.ceil(name:GetUnboundedStringWidth())+6,case[1]..(fr and " FR" or " EN")..": Copy sits 6 px after the name")
+            check(left==math.ceil(name:GetUnboundedStringWidth())+6,case[1]..(" "..locale)..": Copy sits 6 px after the name")
         end
     end
 end
@@ -306,13 +306,14 @@ do
 end
 
 -- All nine Forever class names, English and French; other tokens read nothing.
-for _,fr in ipairs({false,true}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local fr=locale=="frFR"
     local c=world({"First Person"})
-    if fr then french(c) end
+    if locale~="enUS" then french(c,locale) end
     local names=fr and {WARRIOR="Guerrier",PALADIN="Paladin",HUNTER="Chasseur",ROGUE="Voleur",PRIEST="Prêtre",
         SHAMAN="Chaman",MAGE="Mage",WARLOCK="Démoniste",DRUID="Druide"}
         or {WARRIOR="Warrior",PALADIN="Paladin",HUNTER="Hunter",ROGUE="Rogue",PRIEST="Priest",SHAMAN="Shaman",
         MAGE="Mage",WARLOCK="Warlock",DRUID="Druid"}
+    if locale=="deDE" then for token,english in pairs(names) do names[token]=c.p.L(english) end end
     for token,want in pairs(names) do
         check(c.p.EncounterModel.className(token)==want,token.." reads "..want)
     end

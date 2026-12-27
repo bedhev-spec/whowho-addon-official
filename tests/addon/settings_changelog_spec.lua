@@ -64,11 +64,13 @@ local MODES={
     {"compact",{724,800},0},
     {"compact",{484,800},0},
 }
-local CAPTION={enUS="Change log",frFR="Nouveautés"}
+local CAPTION={enUS="Change log",frFR="Nouveautés",deDE="Neuerungen"}
 local HEADING={
     enUS={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"},
-    frFR={new="Nouveautés",improved="Améliorations",fixed="Corrections",misc="Divers"}}
+    frFR={new="Nouveautés",improved="Améliorations",fixed="Corrections",misc="Divers"},
+    deDE={new="Neu",improved="Verbesserungen",fixed="Korrekturen",misc="Sonstiges"}}
 local LINES={enUS={"English line 1","Second line","English fix 1"},frFR={"Ligne française 1","Deuxième ligne","Correction française 1"}}
+LINES.deDE=LINES.enUS -- the change log has no German text: English shows
 -- Expected rows of one entry, top to bottom: the same spacing the page promises (8 under the version, 16 between
 -- sections, 6 under a section heading, 8 between bullets, 14 px bullet indent).
 local function expectRows(p,content,entry,locale,first,tag)
@@ -100,7 +102,7 @@ local function expectRows(p,content,entry,locale,first,tag)
     return y
 end
 
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     for _,mode in ipairs(MODES) do
         local name,viewport,sideWidth=unpack(mode)
         -- A fixed short log: the layout must not depend on the shipped text, which grows every release.
@@ -181,7 +183,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
 end
 
 -- A long log: newest first, scroll bar and wheel, text narrowed for the bar.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,S,e=boot({1284,800},locale,many(40))
     local tag="long "..locale..": "
     local pane=S.settings
@@ -250,7 +252,7 @@ end
 
 -- Sub-items: indented under their parent, no mark, wrapped, in both languages and every layout mode, with and
 -- without the scroll bar; plain lines around them unchanged.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
   for _,mode in ipairs(MODES) do
     for _,filler in ipairs({0,60}) do
     local fr=locale=="frFR"
@@ -296,7 +298,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
 end
 
 -- The shipped log: the tab opens and lists every version.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,S=boot({484,800},locale)
     S.settingsTabs.changelog:Click()
     check(#p.Changelog.entries>=1,"shipped "..locale..": the log has entries")

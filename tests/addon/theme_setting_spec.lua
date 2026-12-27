@@ -61,7 +61,7 @@ do
     eq(state.reloads,0,"no reload without the button")
 end
 -- The two names the player reads, exactly, in both languages and with each theme running.
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     for _,saved in ipairs({{},{theme="forever"}}) do
         local _,_,S=open(1284,saved,nil,language)
         local tag=language.." "..(saved.theme or "whowho").." running"
@@ -79,7 +79,8 @@ end
 
 -- A click in combat is answered on the line; a pick and a reopened page bring the usual line back.
 local lines={enUS={"Reload to apply the theme.","Try again after combat."},
-    frFR={"Rechargez l’interface pour appliquer le thème.","Impossible en combat. Réessayez après le combat."}}
+    frFR={"Rechargez l’interface pour appliquer le thème.","Impossible en combat. Réessayez après le combat."},
+    deDE={"Zum Anwenden des Designs neu laden.","Nach dem Kampf erneut versuchen."}}
 local themes={whowho="forever",forever="whowho"}
 for running,other in pairs(themes) do
     for language,text in pairs(lines) do
@@ -217,7 +218,7 @@ local function layout(width,language,saved,mode,click,narrow,refused)
     return S
 end
 for _,width in ipairs({1284,1054,724}) do
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         layout(width,language,nil)
         layout(width,language,nil,nil,"forever")
         layout(width,language,nil,nil,"forever",nil,true)
@@ -230,5 +231,7 @@ end
 
 layout(724,"frFR",nil,nil,"forever",420)
 layout(724,"frFR",nil,nil,"forever",420,true)
+layout(724,"deDE",nil,nil,"forever",420)
+layout(724,"deDE",nil,nil,"forever",420,true)
 check(sides.under and sides.beside,"the button sits beside the line when it fits and under it when not")
 print(("RESULT theme setting %d passed"):format(count))

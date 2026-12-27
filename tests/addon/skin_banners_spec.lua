@@ -159,14 +159,14 @@ local function alertFrame(width,saved,language)
     return p,e.WhowhoBlacklistTestBanner,e,s,S
 end
 
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     local p,f,e,s=alertFrame(1284,{theme="forever"},language)
     local B=p.BlacklistBanner
     local tag="alert "..language
     check(f:IsShown() and f.content.template=="BackdropTemplate","the Test banner shows, its content made for a backdrop")
     local backdrop=f.content.backdrop
     check(backdrop and backdrop.edgeFile==p.media.."ForeverToastEdge.tga" and backdrop.edgeSize==26 and backdrop.tileEdge and backdrop.bgFile==nil,tag..": our frame edge, 26 px, no backdrop ground")
-    eq(f.skinCaption:GetText(),language=="frFR" and "Joueur sur liste noire" or "Blacklisted player",tag..": the caption")
+    eq(f.skinCaption:GetText(),language=="frFR" and "Joueur sur liste noire" or p.L("Blacklisted player"),tag..": the caption")
     check(f.skinCaption.skinOwn and colorIs(f.skinCaption.textColor,gold),tag..": the caption is gold")
     local ground=f.interior
     check(ground.texture==p.ForeverSkin.kit.rock and ground.horizTile and ground.vertTile and ground.dressed,tag..": the interior is the tiled rock")
@@ -185,18 +185,18 @@ for _,language in ipairs({"enUS","frFR"}) do
     check(f.skinCaption.parent==f.content,tag..": the caption hangs on the scaled content")
 end
 
--- Reasons on two lines in French, with and without a class, then a second alert on the same frame.
-do
-    local p,f,_,s=alertFrame(1284,{theme="forever"},"frFR")
+-- Reasons on two lines in French and German, with and without a class, then a second alert on the same frame.
+for language,long in pairs({frFR="Spam, publicité, harcèlement, comportement toxique, triche, vente de comptes, insultes répétées en groupe",
+    deDE="Spam, Werbung, Belästigung, toxisches Verhalten, Betrug, Kontoverkauf, wiederholte Beleidigungen in der Gruppe"}) do
+    local p,f,_,s=alertFrame(1284,{theme="forever"},language)
     local B=p.BlacklistBanner
     B.hideTest()
-    local long="Spam, publicité, harcèlement, comportement toxique, triche, vente de comptes, insultes répétées en groupe"
     B.showLive("Aaaaaaaaaaaaaaaa",long,nil,nil)
     local live=p.env and nil
     local frame=_G and nil
     for _,node in ipairs(f.parent.children) do if node.name=="WhowhoBlacklistLiveBanner" then frame=node end end
     check(frame and frame:IsShown(),"a live alert shows")
-    checkAlert(frame,"live long French",s)
+    checkAlert(frame,"live long "..language,s)
     check(frame.reasons.height>=2*lineHeight(frame.reasons) and frame.reasons.height==2*lineHeight(frame.reasons) or frame.reasons.height>2*lineHeight(frame.reasons),"the reasons take several lines")
     local tall=frame:GetHeight()
     check(colorIs(frame.character.textColor,gold),"no class: gold")
@@ -478,7 +478,7 @@ do
 end
 
 -- A rule of two lines makes the banner of one achievement taller; both lines stay in the body.
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     local r=login(nil,language)
     local f=showIds(r,{"whowho.true-colors"})
     eq(f.rule:GetText(),r.p.L(r.p.AchievementCatalog.byId["whowho.true-colors"].line),language..": the True Colors line")

@@ -249,7 +249,7 @@ local function titled(content,text)
         if child.caption and child.caption:GetText()==text then return child end
     end
 end
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     for _,width in ipairs({1000,484}) do
         local p,_,S=login(nil,nil,false,locale)
         S.settings:Arrange(width)

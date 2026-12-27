@@ -149,6 +149,12 @@ do
     display(r,frame)
     texts(r,frame,"fr")
     check(frame.button.width>=220 and frame.button.width>=frame.button:GetFontString():GetStringWidth()+40,"button wide enough for its text (fr)")
+    leave(frame)
+    r.e.GetLocale=function() return "deDE" end
+    r.p.InitLanguage()
+    display(r,frame)
+    check(frame.button.width>=220 and frame.button.width>=frame.button:GetFontString():GetStringWidth()+40,"button wide enough for its text (de)")
+    check(bottom(frame,frame.note)>=-250,"the German column fits a 500 px canvas")
     -- A long text widens the button past its minimum, with 20 px on each side.
     leave(frame)
     frame.button:GetFontString().GetStringWidth=function() return 300 end

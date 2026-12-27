@@ -26,10 +26,11 @@ local function seedPvp(c)
     c.bg=pvpGroup(c,{kind="battleground",place="Warsong Gulch",ago=10*60,members={m("Rook Embergale",63,"WARRIOR"),m("Sable Quickhand",64,"HUNTER"),
         m("Tamsin Oakhart",65,"DRUID")}})
 end
-local function world(french)
+local function world(language)
     local c=W.world()
-    if french then
-        c.e.GetLocale=function() return "frFR" end
+    language=language==true and "frFR" or language
+    if language and language~="enUS" then
+        c.e.GetLocale=function() return language end
         c.p.InitLanguage()
     end
     return c
@@ -110,12 +111,12 @@ do
 end
 
 -- Empty texts, EN and FR; Clear list is off with nothing to clear.
-for _,french in ipairs({false,true}) do
-    local c=world(french)
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local c=world(locale)
     W.seed(c)
     open(c,"pvp",1280)
-    local tag=french and "FR" or "EN"
-    local want=french and "Votre équipe en champ de bataille et en arène apparaît ici." or "Your team in battlegrounds and arenas appears here."
+    local tag=({enUS="EN",frFR="FR",deDE="DE"})[locale]
+    local want=french and "Votre équipe en champ de bataille et en arène apparaît ici." or c.p.L("Your team in battlegrounds and arenas appears here.")
     local empty=W.find(c.pane,function(f) return f.kind=="FontString" and f:IsVisible() and f:GetText()==want end)
     check(empty and #c.slots()==0 and not c.button(c.p.L("Clear list")):IsEnabled(),tag.." the PvP view has its own empty text and nothing to clear")
     check(c.has(c.facts(),want),tag.." the detail pane carries it")
@@ -204,12 +205,12 @@ do
 end
 
 -- Clear on the PvP view drops PvP groups only; the dialog says so; the PvE view clears PvE and keeps PvP.
-for _,french in ipairs({false,true}) do
-    local c=world(french)
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local c=world(locale)
     W.seed(c)
     seedPvp(c)
     open(c,"pvp",1280)
-    local tag=french and "FR" or "EN"
+    local tag=({enUS="EN",frFR="FR",deDE="DE"})[locale]
     local L=c.p.L
     local clear=assert(c.button(L("Clear list")))
     check(clear:IsEnabled(),tag.." Clear list is available with PvP groups listed")
@@ -387,23 +388,23 @@ do
 end
 
 -- The switch: three buttons EN and FR, each picks its pane; the footer says what each view records.
-for _,french in ipairs({false,true}) do
-    local c=world(french)
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local c=world(locale)
     local S=c.p.Shell
     c.p.Toggle()
     S.Layout()
     S.SetSection("encounters")
-    local tag=french and "FR" or "EN"
+    local tag=({enUS="EN",frFR="FR",deDE="DE"})[locale]
     local buttons={}
     for _,child in ipairs(S.viewSwitch.children) do if child.kind=="Button" then buttons[#buttons+1]=child end end
-    local names=french and {"Liste noire","Groupe JcE","Groupe JcJ"} or {"Blacklist","PvE group","PvP group"}
+    local names=french and {"Liste noire","Groupe JcE","Groupe JcJ"} or {c.p.L("Blacklist"),c.p.L("PvE group"),c.p.L("PvP group")}
     check(#buttons==3,tag.." the switch has three buttons")
     for i,name in ipairs(names) do check(buttons[i].label:GetText()==name,tag.." button "..i.." reads "..name) end
     local manual=c.p.L("Manual checks use target, group, guild and Recent Allies.")
     local pveFooter=c.p.L("Players you group with are recorded here for 30 days.")
     local pvpFooter=c.p.L("Your team in battlegrounds and arenas is recorded here for 30 days.")
     check(french==(pvpFooter=="Votre équipe en champ de bataille et en arène est enregistrée ici pendant 30 jours.")
-        and (french or pvpFooter=="Your team in battlegrounds and arenas is recorded here for 30 days."),tag.." the PvP footer is localized")
+        and (locale~="enUS" or pvpFooter=="Your team in battlegrounds and arenas is recorded here for 30 days."),tag.." the PvP footer is localized")
     buttons[3]:Click()
     check(S.encountersView=="pvp" and S.pvpGroups:IsShown() and not S.groups:IsShown() and not S.encounters:IsShown() and S.footer:GetText()==pvpFooter,
         tag.." PvP group shows the PvP pane and its footer")
@@ -460,14 +461,14 @@ do
 end
 
 -- The 472 px minimum window in French: the three-item switch fits the list and the title is hidden, not truncated.
-for _,french in ipairs({false,true}) do
-    local c=world(french)
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local c=world(locale)
     local S=c.p.Shell
     c.e.UIParent:SetSize(480,800)
     c.p.Toggle()
     S.Layout()
     S.SetSection("encounters")
-    local tag=french and "FR" or "EN"
+    local tag=({enUS="EN",frFR="FR",deDE="DE"})[locale]
     local left=S.encounters:GetWidth()-24
     local _,_,_,x=S.viewSwitch:GetPoint()
     check(S.layoutMode=="compact" and S.viewSwitch:GetWidth()<=S.encounters:GetWidth()-48 and x-S.viewSwitch:GetWidth()>=24 and x<=left,

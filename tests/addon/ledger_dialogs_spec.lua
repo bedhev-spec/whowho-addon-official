@@ -344,5 +344,5 @@ local function run(locale)
         and select(3,S.deleteConfirm:GetPoint())==24,tag.." delete dialog: heading top 19, rule 30 under it, buttons bottom 24")
     S.deleteCancel:Click()
 end
-run(); run("frFR")
+run(); run("frFR"); run("deDE")
 print("RESULT ledger-dialogs "..count.." passed; simulated, no client look established")

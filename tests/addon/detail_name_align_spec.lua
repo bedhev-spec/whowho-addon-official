@@ -9,7 +9,7 @@ local function baseline(label,boxTop,boxHeight)
     return boxTop+boxHeight/2+.3*size
 end
 
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local shared,stacked=0,0
     for _,viewport in ipairs({{1280,800},{1000,800},{700,800}}) do
         local p,s,e=H.fresh(root,nil,viewport,{region=3,time=100})

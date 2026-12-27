@@ -173,7 +173,7 @@ local pageCells,grown,stackedSeen=0,0,0
 local narrow={}
 local heights={}
 for _,width in ipairs({1284,1054,724,480}) do
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         local tag=width.." "..language
         local pa,_,_,Sa=K.boot(width,nil,nil,language)
         local pb,_,_,Sb=K.boot(width,{theme="forever"},nil,language)
@@ -228,7 +228,7 @@ end
 -- The notice that stands in the Guild cell's place keeps the cell's height: the rows under it do not move, in both themes.
 local noticeSeen=0
 for _,width in ipairs({1284,1054,724,480}) do
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         for _,themed in ipairs({false,true}) do
             local tag=width.." "..language..(themed and " skin" or " plain").." guild notice"
             local p,_,_,S=K.boot(width,themed and {theme="forever"} or nil,nil,language)
@@ -250,7 +250,7 @@ for _,width in ipairs({1284,1054,724,480}) do
         end
     end
 end
-check(noticeSeen==16,"the notice was met in every run")
+check(noticeSeen==24,"the notice was met in every run")
 -- minimum height (default 56, general 52), text decides (68, and the Groups choice 102), compact guild cell (44).
 for page,want in pairs({alerts={56,56,56,56,56},friends={56,56,56},encounters={56,102},general={52,52,68,44,68,52,52,52,52,52}}) do
     eq(#heights[page],#want,"pinned "..page..": the cells")

@@ -83,9 +83,10 @@ local function y(f) return -f.points[#f.points][3] end
 local TEXTS={
     enUS={"Show minimap button","Without it, open WhoWho with /wwpreview or from the game's Options > AddOns."},
     frFR={"Afficher le bouton de la minicarte","Sans lui, ouvrez WhoWho avec /wwpreview ou depuis Options > AddOns du jeu."},
+    deDE={"Minimap-Button anzeigen","Ohne ihn: WhoWho mit /wwpreview oder im Spiel über Optionen > AddOns öffnen."},
 }
 for _,theme in ipairs({"whowho","forever"}) do
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         local p,s,_,S=K.boot(1284,theme=="forever" and {theme="forever"} or {},nil,language)
         S.SetSection("settings"); S.settingsTabs.general:Click(); S.layoutMode="compact"
         check((theme=="forever")==(p.ForeverSkin.active()==true),theme.." is running")

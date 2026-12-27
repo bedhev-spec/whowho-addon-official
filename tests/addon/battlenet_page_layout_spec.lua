@@ -6,7 +6,7 @@ local check,eq=K.check,K.eq
 
 local function anchor(frame) local p=frame.points[#frame.points]; return p[1],p[2],p[3],p[4],p[5] end
 
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     -- Window widths; the viewport adds the 24 px margin.
     for _,window in ipairs({472,951,952,1131,1132,1260}) do
         local tag=language.." "..window..": "

@@ -365,18 +365,18 @@ do
 end
 
 -- Group detail pane: a Guild-only member shows the same Guild chip above both Add buttons; Add works and the personal chip follows.
-for _,case in ipairs({{false,false},{true,false},{true,true}}) do
-    local compact,french=case[1],case[2]
+for _,case in ipairs({{false,"enUS"},{true,"enUS"},{true,"frFR"},{true,"deDE"}}) do
+    local compact,locale=case[1],case[2]
     local c=W.world()
     W.seed(c)
-    if french then
-        c.e.GetLocale=function() return "frFR" end
+    if locale~="enUS" then
+        c.e.GetLocale=function() return locale end
         c.p.InitLanguage()
     end
     local G=c.p.GuildBlacklist
     G.bannerLookup=function() return function(name) if name=="Maelis Thornvale" then return "k:m","Spam",{"spam"} end end end
     c.show(not compact and 1280 or nil)
-    local tag=(french and "FR " or "EN ")..(compact and "compact detail" or "wide detail")
+    local tag=(locale.." ")..(compact and "compact detail" or "wide detail")
     local S=c.p.Shell
     c.press(c.slot("Maelis Thornvale"))
     local detail=c.detail()
@@ -412,11 +412,11 @@ do
 end
 
 -- The Guild chip, the buttons and the name stay apart in the narrow window, in French too.
-for _,french in ipairs({false,true}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
     local c=W.world()
     W.seed(c)
-    if french then
-        c.e.GetLocale=function() return "frFR" end
+    if locale~="enUS" then
+        c.e.GetLocale=function() return locale end
         c.p.InitLanguage()
     end
     c.p.GuildBlacklist.bannerLookup=function() return function(name) if name=="Zed Zephyr" then return "k:m","Spam",{"spam"} end end end
@@ -425,7 +425,7 @@ for _,french in ipairs({false,true}) do
     c.show()
     -- 50 px lines leave the narrow pane three slots: one line taller keeps a second member row visible.
     c.pane:SetSize(c.pane:GetWidth(),c.pane:GetHeight()+50); c.pane:Arrange(c.pane:GetWidth())
-    local tag=french and "FR narrow" or "EN narrow"
+    local tag=locale.." narrow"
     local slot=c.slot("Zed Zephyr")
     check(slot.chip:IsShown() and slot.addFriend:IsShown() and slot.addList:IsShown(),tag.." the Guild chip and both buttons show")
     local nameRight=select(2,slot.name:GetPoint())+slot.name:GetWidth()

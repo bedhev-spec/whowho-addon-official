@@ -253,10 +253,14 @@ check(labelPt=="LEFT" and labelRel==prev and labelRelPt=="RIGHT" and labelX>=0
     and select(2,nextPage:GetPoint())==select(2,prev:GetPoint())+prev:GetWidth()+pageLabel:GetWidth(),
     "page label sits between Previous and Next, got "..tostring(labelPt).." "..tostring(labelRelPt).." "..tostring(labelX))
 
--- French captions are longer: widths follow them and neighbours keep clear.
-do
+-- French and German captions are longer than English: widths follow them and neighbours keep clear.
+for _,words in ipairs({
+    {"frFR","French","Enregistrer","Ajouter","Ouvrir l’entrée existante","Supprimer","Précédent"},
+    {"deDE","German","Speichern","Hinzufügen","Vorhandenen öffnen","Löschen","Zurück"},
+}) do
+    local locale,language,saveText,addText,openText,deleteText,previousText=table.unpack(words)
     local fp,fs,fe=H.fresh(root,nil,nil,{region=3,time=100})
-    fe.GetLocale=function() return "frFR" end
+    fe.GetLocale=function() return locale end
     fs:event("ADDON_LOADED","WhoWho")
     fp.Toggle()
     local FS=fp.Shell
@@ -267,26 +271,27 @@ do
         end
     end
     local save=fc.formSave
-    check(save.label:GetText()=="Enregistrer" and save:GetWidth()==math.ceil(save.label:GetUnboundedStringWidth())+32 and save:GetWidth()>94,
-        "French Save grows past its 94 px minimum to label + 32")
+    check(save.label:GetText()==saveText and save:GetWidth()==math.ceil(save.label:GetUnboundedStringWidth())+32 and save:GetWidth()>94,
+        language.." Save grows past its 94 px minimum to label + 32")
     local _,cancelX=fc.formCancel:GetPoint()
-    check(cancelX==-(save:GetWidth()+36),"French Cancel keeps 12 px clear of the wider Save")
-    -- Minimums bind on short captions: "Ajouter" and "Modifier" are narrower than the Add and Edit minimums.
+    check(cancelX==-(save:GetWidth()+36),language.." Cancel keeps 12 px clear of the wider Save")
+    -- Minimums bind on short captions: addText and "Modifier" are narrower than the Add and Edit minimums.
     FS.nav.blacklist:Click()
-    check(FS.addButton.label:GetText()=="Ajouter" and FS.addButton:GetWidth()==112,"French Add keeps its 112 px minimum")
+    local addWidth=locale=="frFR" and 112 or math.ceil(FS.addButton.label:GetUnboundedStringWidth())+32+16+7 -- German outgrows the minimum
+    check(FS.addButton.label:GetText()==addText and FS.addButton:GetWidth()==addWidth,language.." Add width, got "..FS.addButton:GetWidth())
     -- Duplicate caption, then back to Save: Save refits its caption each time.
     FS.nav.friend:Click()
     FS.addButton:Click()
     fc.formName:SetText("Elan Amber"); fc.formSave:Click()
     FS.addButton:Click()
     fc.formName:SetText("Elan Amber"); fc.formName:ClearFocus(); fc.formSave:Click()
-    check(save.label:GetText()=="Ouvrir l’entrée existante" and save:GetWidth()==math.ceil(save.label:GetUnboundedStringWidth())+32,
-        "French Open existing is label + 32 wide")
+    check(save.label:GetText()==openText and save:GetWidth()==math.ceil(save.label:GetUnboundedStringWidth())+32,
+        language.." Open existing is label + 32 wide")
     _,cancelX=fc.formCancel:GetPoint()
     check(cancelX==-(save:GetWidth()+36),"Cancel follows the Open existing width")
     fc.formName:SetText("Elan Ambers")
-    check(save.label:GetText()=="Enregistrer" and save:GetWidth()==math.ceil(save.label:GetUnboundedStringWidth())+32,
-        "French Save refits after the duplicate clears")
+    check(save.label:GetText()==saveText and save:GetWidth()==math.ceil(save.label:GetUnboundedStringWidth())+32,
+        language.." Save refits after the duplicate clears")
     _,cancelX=fc.formCancel:GetPoint()
     check(cancelX==-(save:GetWidth()+36),"Cancel follows the Save width again")
     fc.formCancel:Click()
@@ -294,21 +299,21 @@ do
     FS.rows[1].deleteButton:Click()
     local confirm,cancel=FS.deleteConfirm,FS.deleteCancel
     local want=math.ceil(confirm.label:GetUnboundedStringWidth())+32+16+7 -- trash icon group
-    check(confirm.label:GetText()=="Supprimer",
-        "French Delete shows the localized label, got "..tostring(confirm.label:GetText()))
+    check(confirm.label:GetText()==deleteText,
+        language.." Delete shows the localized label, got "..tostring(confirm.label:GetText()))
     check(confirm:GetWidth()>=100 and confirm:GetWidth()==math.max(100,want) and confirm:GetWidth()>100,
-        "French Delete grows past its 100 px minimum to icon + label + 32, got "..confirm:GetWidth())
+        language.." Delete grows past its 100 px minimum to icon + label + 32, got "..confirm:GetWidth())
     local _,cancelOffset=cancel:GetPoint()
-    check(cancelOffset==-(confirm:GetWidth()+12)/2,"French Cancel is anchored clear of the wider Delete")
+    check(cancelOffset==-(confirm:GetWidth()+12)/2,language.." Cancel is anchored clear of the wider Delete")
     local _,confirmX=confirm:GetPoint()
     local gapBetween=(confirmX-confirm:GetWidth()/2)-(cancelOffset+cancel:GetWidth()/2)
-    check(gapBetween>=8,"French Delete and Cancel keep 8 px apart and do not overlap, got "..gapBetween)
+    check(gapBetween>=8,language.." Delete and Cancel keep 8 px apart and do not overlap, got "..gapBetween)
     FS.deleteCancel:Click()
     FS.SetSection("encounters")
     local fprev,fnext=frNamed(fp.L("Previous")),frNamed(fp.L("Next"))
-    check(fprev.label:GetText()=="Précédent" and not fprev.label:IsShown() and fprev:GetWidth()==24 and fprev:GetHeight()==24
-        and fnext:GetWidth()==24 and fnext:GetHeight()==24,"French pager buttons stay 24 px squares")
-    check(fprev.icon and fnext.icon and not fprev:IsEnabled(),"French pager buttons keep their chevrons and Previous starts disabled")
+    check(fprev.label:GetText()==previousText and not fprev.label:IsShown() and fprev:GetWidth()==24 and fprev:GetHeight()==24
+        and fnext:GetWidth()==24 and fnext:GetHeight()==24,language.." pager buttons stay 24 px squares")
+    check(fprev.icon and fnext.icon and not fprev:IsEnabled(),language.." pager buttons keep their chevrons and Previous starts disabled")
 end
 
 -- Encounters pager: the list leaves the footer gap above the 24 px Previous and Next buttons.
