@@ -342,7 +342,7 @@ function P.CreateSettings(window,S)
         guildRow.control:HookScript("OnHide",P.HideTooltip)
         ui.muteRows={muteRow,partyRaidRow,cityTradeRow,guildRow}
         ui.version=P.Label(general,L("Version %s",P.version),"meta",C.muted); ui.version:SetJustifyH("LEFT")
-        ui.deleteRow=toggleRow(general,"Skip delete confirmation","Applies to Friends and Personal Blacklist. The All list and Guild Blacklist always ask.",
+        ui.deleteRow=toggleRow(general,"Skip delete confirmation","Applies to Friends and Personal Blacklist. Guild Blacklist deletion is always confirmed.",
             "Deleting is unavailable.",function() return P.db.skipDeleteConfirmation end,
             function(value) P.db.skipDeleteConfirmation=value; return true end,storeReady)
         S.skipDeleteConfirmation=ui.deleteRow.control

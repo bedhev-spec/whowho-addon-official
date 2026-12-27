@@ -248,6 +248,7 @@ function S.Refresh(resetSelectionScroll)
     if revision~=paintRevision then return end
     -- The Battle.net views list other rows than the saved ones; live maps their row ids to the friends shown.
     local view,listRecords,live,friends,switchShown="whowho",records,nil,nil,false
+    local fellBack=false
     if S.section=="friend" then
         -- No reader after an update applied with /reload.
         local reader=P.manual.battleNet
@@ -260,10 +261,12 @@ function S.Refresh(resetSelectionScroll)
             else switchShown=false end
         end
         if revision~=paintRevision then return end
-        if not switchShown and S.friendsView~="whowho" then S.friendsView="whowho"; restartList() end
+        if not switchShown and S.friendsView~="whowho" then S.friendsView="whowho"; restartList(); fellBack=true end
     end
     local previousLive=S.live
     S.live=live
+    -- Battle.net, not the player, changed this list since it was last painted; a paint that threw counts as changed.
+    local moved=previousLive~=nil and (fellBack or friends~=nil and friendsSignature(friends)~=paintedFriends)
     -- Cleared until this paint finishes (below): a throw midway leaves the page unmarked, so the next class signal repaints it.
     paintedGuild,paintedFriends=nil,nil
     if guild and not scope and S.searchBox:HasFocus() then
@@ -352,7 +355,10 @@ function S.Refresh(resetSelectionScroll)
             available=inviteIssue==nil
         end
         if revision~=paintRevision then return end
+        local owner=row.inputOwner
         rows.Bind(row,record,S.section,S.selectedId,available,inviteIssue,muted,friend)
+        -- A quick delete asks on a row Battle.net has just given another person.
+        if row.inputOwner~=owner then row.movedAt=moved and (P.RosterDelete.Now() or true) or nil end
     end
     local total,all=#S.filtered,live and #listRecords or pageCount(records,S.section)
     -- An empty Battle.net list has nothing to add: it keeps the ordinary detail prompt.

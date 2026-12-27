@@ -187,45 +187,125 @@ do
     eq(table.concat(W.client.sent,","),"21","the other by account")
 end
 
--- Skip delete confirmation: a live list moves rows under a resting pointer, so All asks; the other lists delete at once.
-do
-    local W=K.world({friends={}})
-    W.save("Bob Stone"); W.save("Carl Stone")
+-- Skip delete confirmation: X deletes at once, unless Battle.net gave its row another person under 1 second ago.
+local function quick(friends,...)
+    local list={}
+    for i,name in ipairs(friends) do list[i]=K.friend(name) end
+    local W=K.world({friends=list})
+    for _,name in ipairs({...}) do W.save(name) end
     W.p.db.skipDeleteConfirmation=true
-    local S=W.open("all")
-    eq(W.names(),"Bob Stone,Carl Stone","two saved Friends")
-    local x=W.row("Carl Stone").deleteButton
-    W.client.friends={K.friend("Aaron Vale")}
-    W.events("BN_FRIEND_INFO_CHANGED")
-    eq(W.rows()[2].record.fullName,"Bob Stone","Bob moved under the pointer")
-    check(W.rows()[2].deleteButton==x,"the same button")
-    x:Click()
-    check(S.deleteDialog:IsShown(),"All asks")
-    check(S.deleteHeading:GetText():find("Bob Stone",1,true),"names the clicked row's Friend: "..S.deleteHeading:GetText())
-    check(W.record("Bob Stone") and W.record("Carl Stone"),"nobody deleted yet")
-    S.deleteCancel:Click()
-    check(W.record("Bob Stone") and W.record("Carl Stone"),"Cancel deletes nobody")
-    x:Click(); S.deleteConfirm:Click()
-    check(not W.record("Bob Stone") and W.record("Carl Stone"),"Delete removes exactly the named one")
+    local clock=100
+    W.e.GetTime=function() return clock end
+    function W.later() clock=clock+1 end
+    function W.login(...)
+        W.client.friends={}
+        for i,name in ipairs({...}) do W.client.friends[i]=K.friend(name) end
+        W.events("BN_FRIEND_INFO_CHANGED")
+    end
+    function W.x(name) W.row(name).deleteButton:Click() end
+    function W.atOnce(name,msg)
+        W.x(name)
+        check(not W.S.deleteDialog:IsShown() and not W.record(name),msg..": deleted at once")
+    end
+    function W.asks(name,msg)
+        W.x(name)
+        check(W.S.deleteDialog:IsShown() and W.record(name),msg..": asks")
+        check(W.S.deleteHeading:GetText():find(name,1,true),msg..": names "..W.S.deleteHeading:GetText())
+        W.S.deleteCancel:Click()
+        check(W.record(name),msg..": Cancel deletes nobody")
+    end
+    W.open("all")
+    return W
+end
 
+do
+    local W=quick({"Carl Stone"},"Bob Stone","Carl Stone")
+    W.atOnce("Bob Stone","an offline Friend in All")
+    W.later()
+    W.atOnce("Carl Stone","a live Friend in All")
+    eq(W.row("Carl Stone").record.membership,"battlenet","who stays as a Battle.net row")
+end
+
+do
+    local W=quick({},"Adam Stone","Carl Stone","Dora Stone")
+    local x=W.row("Dora Stone").deleteButton
+    W.login("Bea Vale")
+    eq(W.names(),"Adam Stone,Bea Vale,Carl Stone,Dora Stone","a login moves the rows below it")
+    check(W.row("Carl Stone").deleteButton==x,"another Friend under the resting pointer")
+    W.asks("Carl Stone","a login")
+    W.x("Carl Stone"); W.S.deleteConfirm:Click()
+    check(not W.record("Carl Stone") and W.record("Dora Stone"),"Delete removes exactly the named one")
+    W.login("Bea Vale","Cleo Vale")
+    W.atOnce("Adam Stone","a row above the newcomer")
+    W.later()
+    W.login("Abe Vale","Bea Vale","Cleo Vale")
+    W.asks("Dora Stone","another login")
+    W.later()
+    W.atOnce("Dora Stone","one second later")
+end
+
+for _,repaint in ipairs({"event","refresh"}) do
+    local W=quick({"Bea Vale"},"Adam Stone","Carl Stone")
     W.client.friends={}
-    W.events("BN_FRIEND_INFO_CHANGED")
-    W.row("Carl Stone").deleteButton:Click()
-    check(S.deleteDialog:IsShown() and W.record("Carl Stone"),"All asks without any login")
-    S.deleteCancel:Click()
+    if repaint=="event" then W.events("BN_FRIEND_INFO_CHANGED") else W.S.Refresh() end
+    eq(W.names(),"Adam Stone,Carl Stone",repaint..": a logout moves rows up")
+    W.asks("Carl Stone",repaint..": a logout")
+end
 
+do
+    local W=quick({"Bea Vale"},"Adam Stone","Carl Stone")
+    W.client.connected=false
+    W.events("BN_DISCONNECTED")
+    eq(W.S.friendsView,"whowho","Battle.net lost: back on WhoWho")
+    W.asks("Carl Stone","the fallback")
+    W.later()
+    W.atOnce("Carl Stone","one second after the fallback")
+end
+
+-- What the player does asks nothing.
+do
+    local W=quick({},"Adam Stone","Carl Stone","Dora Stone","Erik Stone","Finn Stone")
+    W.view("whowho"); W.view("all")
+    W.atOnce("Adam Stone","after switching lists")
+    W.later()
+    W.S.searchBox:SetText("Dora")
+    W.atOnce("Dora Stone","after a search")
+    W.later()
+    W.S.searchBox:SetText("")
+    W.atOnce("Carl Stone","after deleting another Friend")
+    W.later()
+    W.login("Abe Vale")
     W.view("whowho")
-    W.row("Carl Stone").deleteButton:Click()
-    check(not S.deleteDialog:IsShown() and not W.record("Carl Stone"),"WhoWho deletes at once, right after All")
-
-    W.save("Shared Stone","blacklist","n")
+    W.atOnce("Erik Stone","a switch right after a login")
+    W.later()
     W.view("all")
-    S.SetSection("blacklist")
-    -- The same row button ignores a second quick delete within half a second.
-    local later=W.e.GetTime()+1
-    W.e.GetTime=function() return later end
-    W.row("Shared Stone").deleteButton:Click()
-    check(not S.deleteDialog:IsShown() and not W.record("Shared Stone"),"Blacklist deletes at once, Friends last on All")
+    local game=W.client.friends[1].game
+    game.areaName="Feralas"
+    W.events("BN_FRIEND_INFO_CHANGED")
+    eq(W.row("Abe Vale").note:GetText(),"Hunter 47 · Feralas · Abe#1234","the zone changed")
+    W.atOnce("Finn Stone","a zone change that moves no row")
+end
+
+do
+    local W=quick({},"Adam Stone","Carl Stone")
+    local render=W.S.RenderRecord
+    W.S.RenderRecord=function() error("boom") end
+    W.client.friends={K.friend("Bea Vale")}
+    check(not pcall(W.events,"BN_FRIEND_INFO_CHANGED"),"the paint threw")
+    W.S.RenderRecord=render
+    W.events("BN_FRIEND_INFO_CHANGED")
+    eq(W.names(),"Adam Stone,Bea Vale,Carl Stone","repainted")
+    W.asks("Carl Stone","after a paint that threw")
+end
+
+do
+    local W=quick({},"Adam Stone")
+    W.p.db.skipDeleteConfirmation=false
+    W.asks("Adam Stone","setting off")
+    W.save("Shared Stone","blacklist","n")
+    W.p.db.skipDeleteConfirmation=true
+    W.S.SetSection("blacklist")
+    W.atOnce("Shared Stone","Personal Blacklist")
 end
 
 K.done("battlenet-page-rows")

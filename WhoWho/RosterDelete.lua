@@ -113,6 +113,7 @@ local function quickDeleteTime()
     local now=P.manual.nativeRead.read(GetTime)
     if type(now)=="number" and now==now and now>=0 and now<math.huge then return now end
 end
+R.Now=quickDeleteTime
 local function requestGuildDelete(row,record,rosterPointerBlocked,requestGuildSync)
     local S=P.Shell
     local owner=row.inputOwner
@@ -125,12 +126,12 @@ local function requestGuildDelete(row,record,rosterPointerBlocked,requestGuildSy
 end
 local function deleteFriendRow(row,record,rosterPointerBlocked)
     local target={id=record.id,region=record.region,fullName=record.fullName,guid=record.guid,membership=record.membership}
-    -- A live list can move another Friend under a resting pointer, so it always asks.
-    if P.db.skipDeleteConfirmation and not P.Shell.live then
+    if P.db.skipDeleteConfirmation then
         local now=quickDeleteTime()
         if row.record==record and not rosterPointerBlocked() then
             local last=row.lastQuickDelete
-            if not now then
+            local moved=row.movedAt -- Battle.net may have just put another Friend under a resting pointer
+            if not now or moved and (moved==true or now-moved<1) then
                 showDeleteDialog(record,target)
             elseif last==true or (last and now<last) then
                 row.lastQuickDelete=now
