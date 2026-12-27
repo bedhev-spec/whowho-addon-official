@@ -21,6 +21,7 @@ M.entries={
                     }},
                 "Click + to invite a Battle.net friend to your group.",
                 "Click Add to WhoWho on their card to save them as a Friend.",
+                "Thanks to Kapoho on CurseForge for the idea!",
             },
             fr={
                 {"La page Amis a maintenant trois listes :",
@@ -31,6 +32,7 @@ M.entries={
                     }},
                 "Cliquez sur + pour inviter un ami Battle.net dans votre groupe.",
                 "Cliquez sur Ajouter à WhoWho sur sa fiche pour l’enregistrer comme ami.",
+                "Merci à Kapoho sur CurseForge pour l’idée !",
             }},
         {kind="misc",
             en={
