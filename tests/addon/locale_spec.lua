@@ -13,7 +13,7 @@ end
 for _,getLocale in ipairs({
     function() return "enUS" end,
     function() return "enGB" end,
-    function() return "deDE" end,
+    function() return "esES" end,
     function() return "fr" end,
     function() return 1 end,
     function(s) return s.secret end,
@@ -32,6 +32,19 @@ do
     assert(S.refreshNow:IsEnabled())
     S.refreshNow:Click()
     assert(S.refreshStatus:IsVisible() and S.refreshStatus:GetText()=="Ajoutez un ami pour actualiser son état.")
+end
+
+do
+    local p,_,_,S=fresh(function() return "deDE" end)
+    p.Toggle()
+    assert(S.nav.settings.label:GetText()=="Optionen" and S.pageTitle:GetText()=="Freunde")
+    assert(p.L("Delete %s?","Thrall")=="Thrall löschen?",p.L("Delete %s?","Thrall"))
+    assert(p.L("Untranslated %s","key")=="Untranslated key","a missing German key falls back to English")
+    assert(p.Plural(0,"one","many")=="many" and p.Plural(1,"one","many")=="one" and p.Plural(2,"one","many")=="many")
+end
+for locale,zero in pairs({frFR="one",enUS="many"}) do
+    local p=fresh(function() return locale end)
+    assert(p.Plural(0,"one","many")==zero and p.Plural(1,"one","many")=="one" and p.Plural(2,"one","many")=="many",locale.." plural")
 end
 
 local calls=0

@@ -12,6 +12,7 @@ Signals.lua
 SavedSettings.lua
 Locale.lua
 LocaleFr.lua
+LocaleDe.lua
 LayoutMetrics.lua
 ListWidgets.lua
 ForeverSkin.lua

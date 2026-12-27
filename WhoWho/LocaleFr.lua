@@ -322,6 +322,7 @@ WhowhoPreview.localeFr = {
     ["Already in Blacklist: %s"] = "Déjà dans la liste noire : %s",
     ["Already in Friends: %s"] = "Déjà parmi les amis : %s",
     ["Class"] = "Classe",
+    ["Classes"] = "Classes",
     ["Last hour"] = "Dernière heure",
     ["Recent"] = "Récentes",
     ["Earlier"] = "Antérieures",

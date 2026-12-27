@@ -573,7 +573,7 @@ assert(not guildView.muteBlacklistGuild:IsEnabled() and guildView.muteBlacklistP
 assert(missingGuild.db.muteBlacklistGuild and not missingGuild.manual.chatMute.setGuild(false))
 visibleText(guildView.muteBlacklistGuild,"Guild chat unavailable.")
 assert(not incoming(limitedGuild,primaryName,primaryGuid,GUILD) and incoming(limitedGuild,primaryName,primaryGuid,groupEvents[1]))
-for _,option in ipairs({{missingChannelAPI=true},{locale="deDE"}}) do
+for _,option in ipairs({{missingChannelAPI=true},{locale="esES"}}) do
     local generalOnly,_,_,filterGeneral=fresh(env.WhowhoPreviewDB,env.WhowhoAddressBookDB,option)
     assert(generalOnly.Shell.muteBlacklistCityTrade:IsEnabled() and not generalOnly.manual.chatMute.tradeSupported())
     generalOnly.Shell.SetSection("settings")
