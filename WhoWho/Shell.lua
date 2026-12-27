@@ -263,7 +263,6 @@ function S.Refresh(resetSelectionScroll)
         if revision~=paintRevision then return end
         -- The switch coming or going moves the rows; stamped before anything can throw.
         if paintedSwitch~=nil and paintedSwitch~=switchShown then S.movedAt=P.RosterDelete.Now() or true end
-        paintedSwitch=switchShown
         if not switchShown and S.friendsView~="whowho" then S.friendsView="whowho"; restartList() end
     end
     local previousLive=S.live
@@ -420,6 +419,8 @@ function S.Refresh(resetSelectionScroll)
     -- A nested paint (a stale paint finishing after a newer one) leaves the newer one's mark.
     if guild and revision==paintRevision then paintedGuild=guildSignature(records) end
     if friends and revision==paintRevision then paintedFriends=friendsSignature(friends) end
+    -- Marked only once the rows have moved: after a throw, the repaint that moves them stamps again.
+    if S.section=="friend" and revision==paintRevision then paintedSwitch=switchShown end
 end
 local defaultFooter -- the footer line when no notice replaces it
 -- The Encounters page shows one of its three panes under one switch; a hidden pane keeps its state.

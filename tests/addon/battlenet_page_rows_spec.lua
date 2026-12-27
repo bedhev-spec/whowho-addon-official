@@ -354,8 +354,19 @@ do
     W.S.RenderRecord=function() error("boom") end
     check(not pcall(W.battleNet,false),"the fallback paint threw")
     W.S.RenderRecord=render
+    W.later()
     W.S.Refresh()
     W.asks("Carl Stone","after a fallback paint that threw")
+end
+
+do
+    local W=quick({},"Adam Stone","Carl Stone")
+    local read=W.e.GetTime
+    W.e.GetTime=function() return nil end
+    W.battleNet(false)
+    W.e.GetTime=read
+    W.later()
+    W.asks("Carl Stone","a switch change at an unreadable time")
 end
 
 do
