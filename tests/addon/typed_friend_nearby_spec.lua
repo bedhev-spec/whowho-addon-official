@@ -239,7 +239,7 @@ do
         end
     end}
     config.time = config.time + 100
-    local message = A.checkFriend(item, true, true)
+    local message = A.checkFriend(item, true)
     p.Achievements = engine
     assert(found(id, guid, "MAGE"), "the class is saved")
     assert(message ~= "Class found locally." and A.targetCheck.attempts[id].message == "Replaced." and #sends == before,

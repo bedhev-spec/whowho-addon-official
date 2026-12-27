@@ -38,7 +38,7 @@ P.PagerHeight=24
 -- Prev/next icon buttons around a "1 of 3" label; onPage(page) gets the requested page, unclamped.
 function P.Pager(parent,onPage,blocked)
     local height=P.PagerHeight
-    local pager={page=1,pages=1}
+    local pager={page=1}
     -- Square icon button; the caption stays as its name and tooltip but is not drawn.
     local function pagerButton(caption,glyph,step)
         local button=P.Button(parent,P.L(caption),height,height,function() onPage(pager.page+step) end)
@@ -71,7 +71,7 @@ function P.Pager(parent,onPage,blocked)
     end
     -- canPrev and canNext override the page-number rule (the roster wheel leaves offsets between pages).
     function pager:SetPage(page,pages,canPrev,canNext)
-        self.page,self.pages=page,pages
+        self.page=page
         self.prev:SetShown(pages>1)
         self.next:SetShown(pages>1)
         self.label:SetText(pages>1 and P.L("%d of %d",page,pages) or "")
