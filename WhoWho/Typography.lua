@@ -123,7 +123,6 @@ for role,spec in pairs(typeRoles) do
     label:SetPoint("TOPLEFT"); P.FontSize(label,spec[1],spec[2])
     label:SetText("Aa+?0123456789 ·/"); P.fontPreload[role]=label
 end
-P.fontPreload.semi,P.fontPreload.regular,P.fontPreload.brand=P.fontPreload.name,P.fontPreload.presence,P.fontPreload.brand
 function P.Type(label,role)
     P.FontSize(label,unpack(typeRoles[role]))
 end
@@ -150,7 +149,7 @@ function P.FirstLine(label)
     return height
 end
 function P.DisplayText(text) return (text:gsub("|","||")) end
-local glyphIndices={friends=0,blacklist=1,encounters=2,settings=3,search=4,filter=5,online=6,unknown=7,copy=14,trash=16,guildBlacklist=17,refreshAll=18,trophy=20,lock=21,chevronLeft=22,chevronUp=9,chevronDown=10,chevronRight=23}
+local glyphIndices={friends=0,blacklist=1,encounters=2,settings=3,search=4,filter=5,online=6,unknown=7,copy=14,trash=16,guildBlacklist=17,refreshAll=18,trophy=20,chevronLeft=22,chevronDown=10,chevronRight=23}
 function P.Glyph(parent, name, size, color)
     local icon=parent:CreateTexture(nil,"ARTWORK")
     icon:SetSize(size,size); icon:SetTexture(P.media .. "LedgerGlyphs.tga")
@@ -164,7 +163,7 @@ function P.SetGlyph(icon, name, color)
     P.SetPaletteTint(icon,color or C.muted)
 end
 
-local actions={plus=0,edit=1,mute=2,close=3,down=4,warning=5,back=6,caret=7}
+local actions={plus=0,edit=1,mute=2,close=3,down=4,back=6,caret=7}
 function P.ActionGlyph(parent,name,size,color)
     if not actions[name] then return P.Glyph(parent,name,size,color) end
     local icon=parent:CreateTexture(nil,"ARTWORK")

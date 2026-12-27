@@ -36,18 +36,16 @@ end
 
 local profileFields = {class=true, level=true, faction=true}
 
-function evidence.readUnit(token, region, source, owns, expectedName, expectedGuid)
+function evidence.readUnit(token, region, source, owns, expectedName)
     if not readable(token) or type(token) ~= "string" or token == "" then return end
-    if expectedName ~= nil and (not readable(expectedName) or not isComplete(expectedName))
-        or expectedGuid ~= nil and not reader.playerGuid(expectedGuid) then return end
+    if expectedName ~= nil and (not readable(expectedName) or not isComplete(expectedName)) then return end
     local store = A.store
     local function owned()
         return (not owns or owns()) and context(store, region) and (not owns or owns())
     end
     if not owned() then return end
     local name, guid = reader.playerIdentity(token, owned)
-    if not isComplete(name) or not reader.playerGuid(guid) or expectedName and not A.sameName(name, expectedName)
-        or expectedGuid and guid ~= expectedGuid then return end
+    if not isComplete(name) or not reader.playerGuid(guid) or expectedName and not A.sameName(name, expectedName) then return end
     local function current()
         return owned() and reader.samePlayer(token, name, guid, owned) and owned()
     end
