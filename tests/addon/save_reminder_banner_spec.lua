@@ -46,6 +46,12 @@ do
     local card=show(fr)
     check(card.title:GetText()=="Sauvegardez vos données","French title")
     check(card.rule:GetText()=="Sauvegardez à l’avance avec /reload. Cliquez pour recharger.","French line")
+    for _,locale in ipairs({"frFR","deDE"}) do
+        local q=due{locale=locale}
+        local shown=show(q)
+        check(shown.title:GetText()==q.p.L("Save your data") and shown.title:GetUnboundedStringWidth()<=shown.title:GetWidth(),locale.." title fits one line")
+        check(shown.rule:GetStringHeight()<=2*math.ceil(select(2,shown.rule:GetFont())*1.3),locale.." line fits two lines")
+    end
 end
 
 -- Opacity: fixed 90 % whatever the Blacklist banner slider says; plain lettering, constant 1,-1 offset.

@@ -1725,6 +1725,23 @@ do
     check(q.title()=="3 succès obtenus" and q.frame().hint:GetText()=="Voir l’onglet succès.","French summary title and hint")
 end
 
+-- German fits: the one-line texts in their slot, the rule in its two lines.
+do
+    local function oneLine(label,what) check(label:GetUnboundedStringWidth()<=label:GetWidth(),"German "..what.." fits: "..label:GetText()) end
+    local r=login{locale="deDE"}
+    r.enter()
+    local f=r.frame()
+    check(f.caption:GetText()==r.p.L("Achievement earned"),"German caption")
+    oneLine(f.caption,"caption"); oneLine(f.title,"title")
+    check(f.rule:GetStringHeight()<=2*math.ceil(select(2,f.rule:GetFont())*1.3),"German rule fits two lines: "..f.rule:GetText())
+    local q=login{locale="deDE",prefs=seen()}
+    q.report("testBanner"); q.report("testSound")
+    q.enter()
+    local g=q.frame()
+    check(q.title()==q.p.L("%d achievements earned",3),"German summary title")
+    oneLine(g.title,"summary title"); oneLine(g.hint,"summary hint")
+end
+
 -- UIParent hidden (Alt+Z, cinematic): nothing shows, is announced or plays until it is visible again.
 do
     local r=login{prefs=seen()}

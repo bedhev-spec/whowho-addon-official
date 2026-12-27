@@ -246,7 +246,7 @@ for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,S,state=fresh({1280,800},locale)
     local function expect(english,label)
         check(S.emptyLabel:IsShown() and S.emptyLabel:GetText()==p.L(english),locale.." "..label..": "..S.emptyLabel:GetText())
-        if locale=="frFR" then check(S.emptyLabel:GetText()~=english,label.." is translated") end
+        if locale~="enUS" then check(S.emptyLabel:GetText()~=english,label.." is translated") end
     end
     -- No records at all: the text offers Add; clearing search or filters would not help.
     local function onlyAdd(label,add)
@@ -312,7 +312,7 @@ for _,locale in ipairs({"enUS","frFR","deDE"}) do
         check(d.prompt.SetWordWrapArgs and d.prompt.SetWordWrapArgs[1]==true,locale.." "..nav.." prompt wraps")
         check(select(3,d.prompt:GetPoint())==-23,locale.." "..nav.." prompt sits at the header top")
         check(S.selected==nil and d.prompt:GetText()==p.L(english),locale.." "..nav.." prompt: "..d.prompt:GetText())
-        if locale=="frFR" then check(d.prompt:GetText()~=english,nav.." prompt is translated") end
+        if locale~="enUS" then check(d.prompt:GetText()~=english,nav.." prompt is translated") end
         check(d.prompt:IsShown() and d.prompt.textColor[1]==C.muted[1] and d.prompt.textColor[3]==C.muted[3],
             locale.." "..nav.." prompt is a muted wrapping label")
         check(d.prompt:GetWidth()==S.details:GetWidth()-50,locale.." "..nav.." prompt spans the pane")
@@ -422,7 +422,7 @@ for _,locale in ipairs({"enUS","frFR","deDE"}) do
         state.result=case[1]
         local c=save("guildBlacklist","Guild"..case[1].." Kin")
         check(c.form:IsShown() and c.formError:GetText()==p.L(case[2]),locale.." guild page "..case[1]..": "..c.formError:GetText())
-        if locale=="frFR" then check(c.formError:GetText()~=case[2],"guild page message is translated") end
+        if locale~="enUS" then check(c.formError:GetText()~=case[2],"guild page message is translated") end
         c.formCancel:Click()
     end
     -- Blacklist page Add: the footer shows the message after the save.
@@ -432,7 +432,7 @@ for _,locale in ipairs({"enUS","frFR","deDE"}) do
         save("blacklist","Local"..case[1].." Kin")
         check(S.footer:GetText()==p.L(case[2]),locale.." blacklist page "..case[1]..": "..S.footer:GetText())
         check(S.footer.textColor[1]==p.colors.warning[1] and S.footer.textColor[2]==p.colors.warning[2],locale.." blacklist page "..case[1].." is amber")
-        if locale=="frFR" then check(S.footer:GetText()~=case[2],"blacklist page message is translated") end
+        if locale~="enUS" then check(S.footer:GetText()~=case[2],"blacklist page message is translated") end
     end
     state.result=nil
     check(s.forbiddenCalls==0,"personal save messages perform no forbidden actions")

@@ -41,6 +41,13 @@ for _,locale in ipairs({"enUS","frFR","deDE"}) do
     check(S.sortByName==false and S.sortButton.label:GetText()~=before,locale.." Character header toggles sort")
     S.sortButton:Click()
     check(S.sortByName and S.sortButton.label:GetText()==before,locale.." sort toggles back")
+
+    -- The compact Filters button is 124 px fixed, with a 20 px icon and a 7 px gap; no page shows it today.
+    local toggle=S.filterToggle
+    for _,text in ipairs({p.L("Filters"),p.L("Filters (%d)",3)}) do
+        toggle.label:SetText(text)
+        check(toggle.label:GetUnboundedStringWidth()+toggle.icon:GetWidth()+7<=toggle:GetWidth(),locale.." fits the button: "..text)
+    end
 end
 
 -- French and German at the narrowest window, hidden labels measuring 0 (as the guild strip spec models).
