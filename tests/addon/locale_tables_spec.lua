@@ -1,4 +1,5 @@
 -- Translation tables agree: same keys, non-empty texts, same %s/%d order as the English key, no other % use.
+-- Every literal L("...") key of the addon is in both tables.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local count,failures=0,{}
@@ -40,7 +41,8 @@ end
 -- Lua keeps only the last of two equal keys, so read the sources (Fengari has no file reading: node writes them as a table).
 local dump=os.tmpname()
 local js="const f=require('fs'),d=process.argv[1];f.writeFileSync(process.argv[2],'return {'+"
-    .."['Fr','De'].map(function(n){return '[=====['+f.readFileSync(d+'/Locale'+n+'.lua','utf8')+']=====]'}).join()+'}')"
+    .."['Fr','De'].map(n=>'Locale'+n+'.lua').concat(f.readdirSync(d).filter(n=>n.endsWith('.lua')&&n!=='LocaleFr.lua'&&n!=='LocaleDe.lua'))"
+    ..".map(n=>'[=====['+f.readFileSync(d+'/'+n,'utf8')+']=====]').join()+'}')"
 check(os.execute('node -e "'..js..'" "'..assert(os.getenv("WHOWHO_ADDON_ROOT"))..'" "'..dump..'"'),"node writes the source dump")
 local loaded,sources=pcall(dofile,dump)
 os.remove(dump)
@@ -54,6 +56,44 @@ for index,language in ipairs({"French","German"}) do
     for _ in pairs(tables[language]) do size=size+1 end
     check(entries>=size,language.." source holds entries the duplicate check cannot read")
 end
+
+-- The source without its comments; strings stay, so a "--" inside one is kept.
+local function uncommented(source)
+    local out,i={},1
+    while true do
+        local at=source:find("[\"'%[%-]",i)
+        if not at then out[#out+1]=source:sub(i); return table.concat(out) end
+        out[#out+1]=source:sub(i,at-1)
+        local c=source:sub(at,at)
+        local comment=source:sub(at,at+1)=="--"
+        local level=source:match(comment and "^%-%-%[(=*)%[" or "^%[(=*)%[",at)
+        local stop
+        if level then stop=select(2,source:find("]"..level.."]",at,true)) or #source
+        elseif comment then stop=(source:find("\n",at,true) or #source+1)-1
+        elseif c=='"' or c=="'" then
+            stop=at+1
+            while stop<=#source and source:sub(stop,stop)~=c do stop=stop+(source:sub(stop,stop)=="\\" and 2 or 1) end
+        else stop=at end
+        if not comment then out[#out+1]=source:sub(at,stop) end
+        i=stop+1
+    end
+end
+local literal=0
+for index=3,#sources do
+    local code=uncommented(sources[index])
+    for at in code:gmatch('%f[%w_]L%(%s*()["\']') do
+        local quote,stop=code:sub(at,at),at+1
+        while stop<=#code and code:sub(stop,stop)~=quote do stop=stop+(code:sub(stop,stop)=="\\" and 2 or 1) end
+        local key=assert(load("return "..code:sub(at,stop)))()
+        literal=literal+1
+        -- A key with no letters, such as "%s · %s", reads the same in every language.
+        if key:gsub("%%[sd%%]",""):find("%a") then
+            check(p.localeFr[key]~=nil,"French misses the literal key: "..key)
+            check(p.localeDe[key]~=nil,"German misses the literal key: "..key)
+        end
+    end
+end
+check(literal>150,"the source scan finds the literal keys, not "..literal)
 
 if #failures>0 then
     table.sort(failures)
