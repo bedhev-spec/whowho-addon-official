@@ -14,8 +14,7 @@ do
     local selfGuid,guid="Player-1234-000000AA","Player-1234-000000AB"
     e.GetLocale=function() return "enUS" end
     e.UnitGUID=function() return selfGuid end
-    e.Enum={PermanentChatChannelType={Zone=1,Custom=3}}
-    e.C_ChatInfo={GetGeneralChannelID=function() return 59 end,GetChannelInfoFromIdentifier=function() return {} end}
+    e.C_ChatInfo={GetGeneralChannelID=function() return 59 end}
     e.ChatFrameUtil.AddMessageEventFilter=function(event,callback) callbacks[event]=callback end
     s:event("ADDON_LOADED","WhoWho")
     local reports=collect(s)

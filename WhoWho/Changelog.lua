@@ -21,6 +21,16 @@ M.entries={
             de={
                 "WhoWho spricht jetzt Deutsch! Auf einem deutschen Client ist alles übersetzt, auch diese Neuerungen. Willkommen!",
             }},
+        {kind="fixed",
+            en={
+                "Muting now also covers the local Trade channel: Settings > General > Include General and Trade.",
+            },
+            fr={
+                "Le masquage des messages couvre maintenant aussi le canal Commerce local : Paramètres > Général > Inclure Général et Commerce.",
+            },
+            de={
+                "Stummgeschaltete Spieler werden jetzt auch im lokalen Handelskanal ausgeblendet: Optionen > Allgemein > Allgemein und Handel einschließen.",
+            }},
         {kind="misc",
             en={
                 "Updated with the game open? Restart it: a /reload is not enough.",

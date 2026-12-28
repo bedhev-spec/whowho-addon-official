@@ -16,15 +16,14 @@ e.UnitClass=function() return "Mage","MAGE" end
 e.UnitLevel=function() return 22 end
 e.UnitFactionGroup=function() return "Alliance" end
 e.UnitPhaseReason=function() return nil end
-e.Enum={PhaseReason={RuleSet=5},PermanentChatChannelType={Zone=1,Custom=3}}
+e.Enum={PhaseReason={RuleSet=5}}
 e.IsInRaid=function() return false end
 e.GetNumSubgroupMembers=function() return 0 end
 e.InCombatLockdown=function() return false end
 e.date=function() return "2026-11-19 12:30" end
 e.C_PartyInfo={CanInvite=function() return true end,InviteUnit=function(name) invites[#invites+1]=name end}
 e.GetLocale=function() return "enUS" end
-e.C_ChatInfo={GetGeneralChannelID=function() return 59 end,
-    GetChannelInfoFromIdentifier=function() return {name="Trade",zoneChannelID=61,localID=7,channelType=1} end}
+e.C_ChatInfo={GetGeneralChannelID=function() return 59 end}
 e.ChatFrameUtil.AddMessageEventFilter=function() end
 s:event("ADDON_LOADED","WhoWho")
 p.Init(); p.manual.chatMute.install()

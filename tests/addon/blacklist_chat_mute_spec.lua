@@ -6,7 +6,7 @@ local SAY,YELL,CHANNEL,GUILD="CHAT_MSG_SAY","CHAT_MSG_YELL","CHAT_MSG_CHANNEL","
 local groupEvents={"CHAT_MSG_PARTY","CHAT_MSG_PARTY_LEADER","CHAT_MSG_RAID","CHAT_MSG_RAID_LEADER"}
 local events={[WHISPER]=true,[SAY]=true,[YELL]=true,[CHANNEL]=true,[GUILD]=true}
 for _,event in ipairs(groupEvents) do events[event]=true end
-local GENERAL,TRADE,TRADE_SLOT=59,61,7
+local GENERAL,TRADE,LOCAL_TRADE,TRADE_SLOT=59,2,46,7
 local primaryName, adjacentName, inheritedName="Élan North","Élan South","Orel West"
 local primaryGuid, adjacentGuid, inheritedGuid="Player-1234-000000AB","Player-1234-000000AC","Player-1234-000000AD"
 local selfGuid="Player-1234-000000AA"
@@ -23,18 +23,9 @@ local function fresh(preferences,db,options)
     local A=p.manual
     e.WhowhoEncounterDB=options.history
     local locale=options.locale or (options.french and "frFR" or "enUS")
-    local tradeName=({frFR="Commerce",deDE="Handel"})[locale] or "Trade"
     e.GetLocale=function() return locale end
     e.UnitGUID=function(token) assert(token=="player"); return selfGuid end
-    e.Enum={PermanentChatChannelType={Zone=1,Custom=3}}
-    e.C_ChatInfo={
-        GetGeneralChannelID=function() return GENERAL end,
-        GetChannelInfoFromIdentifier=function(identifier)
-            assert(identifier==tradeName)
-            return {name=tradeName,zoneChannelID=TRADE,localID=TRADE_SLOT,channelType=e.Enum.PermanentChatChannelType.Zone}
-        end,
-    }
-    if options.missingChannelAPI then e.C_ChatInfo.GetChannelInfoFromIdentifier=nil end
+    e.C_ChatInfo={GetGeneralChannelID=function() return GENERAL end}
     if options.registry~=false then
         e.ChatFrameUtil.AddMessageEventFilter=function(event,callback)
             assert(events[event] and not seen[event] and A.store and p.initialized and not A.chatMute.available())
@@ -338,37 +329,48 @@ assert(not q.db.muteBlacklistPartyRaid and q.db.muteBlacklistCityTrade)
 for _,event in ipairs(groupEvents) do assert(not incoming(filter,primaryName,primaryGuid,event,unusedBody)) end
 assert(channel(primaryName,primaryGuid,GENERAL,27,"Général - Ironforge"))
 assert(channel(primaryName,primaryGuid,TRADE,TRADE_SLOT,"Commerce"))
+assert(channel(primaryName,primaryGuid,LOCAL_TRADE,4,"Commerce local"),"the local Trade channel is muted")
 assert(not channel(adjacentName,adjacentGuid,GENERAL,3))
 assert(not channel(primaryName,primaryGuid,0,TRADE_SLOT,"Commerce"),"custom channel in the slot stays visible")
 assert(not channel(primaryName,primaryGuid,0,GENERAL,"Général"),"General slot alone does not classify")
-assert(not channel(primaryName,primaryGuid,TRADE,TRADE_SLOT+1,"Commerce"),"stale Trade slot stays visible")
-assert(not channel(primaryName,primaryGuid,TRADE,sim.secret,"Commerce"))
+for _,zoneID in ipairs({TRADE,LOCAL_TRADE}) do
+    for _,slot in ipairs({1,TRADE_SLOT+1,"7",sim.secret,false}) do
+        assert(channel(primaryName,primaryGuid,zoneID,slot or nil),"the local slot plays no part")
+    end
+    assert(not channel(adjacentName,adjacentGuid,zoneID,TRADE_SLOT),"a player who is not muted stays visible")
+end
+for _,zoneID in ipairs({TRADE,LOCAL_TRADE}) do
+    assert(not channel(primaryName,primaryGuid,tostring(zoneID),TRADE_SLOT))
+end
 assert(not channel(primaryName,primaryGuid,sim.secret,TRADE_SLOT,"Commerce"))
-assert(not channel(primaryName,primaryGuid,tostring(TRADE),TRADE_SLOT,"Commerce"))
 assert(not channel(primaryName,primaryGuid,nil,TRADE_SLOT,"Commerce"))
-for _,otherID in ipairs({22,26,42}) do
-    assert(not channel(primaryName,primaryGuid,otherID,TRADE_SLOT,"Commerce"),"another native zone channel stays visible")
-end
-local nativeTrade=env.C_ChatInfo.GetChannelInfoFromIdentifier
-env.C_ChatInfo.GetChannelInfoFromIdentifier=function(identifier)
-    local info=nativeTrade(identifier)
-    info.name,info.shortcut="Commerce - Ville","Commerce"
-    return info
-end
-assert(channel(primaryName,primaryGuid,TRADE,TRADE_SLOT,"Commerce"))
-for _,invalidInfo in ipairs({
-    sim.secret,
-    {name="Commerce",zoneChannelID=TRADE,localID=TRADE_SLOT,channelType=3},
-    {name="Services",shortcut="Services",zoneChannelID=TRADE,localID=TRADE_SLOT,channelType=1},
-    {name="Commerce",zoneChannelID=sim.secret,localID=TRADE_SLOT,channelType=1},
-}) do
-    env.C_ChatInfo.GetChannelInfoFromIdentifier=function() return invalidInfo end
-    assert(not channel(primaryName,primaryGuid,TRADE,TRADE_SLOT,"Commerce"))
-    assert(channel(primaryName,primaryGuid,GENERAL,8),"General is independent of a joined Trade channel")
+for _,otherID in ipairs({0,22,26,42}) do
+    assert(not channel(primaryName,primaryGuid,otherID,TRADE_SLOT,"Commerce"),"another channel stays visible")
 end
 env.C_ChatInfo.GetChannelInfoFromIdentifier=function() error("channel unavailable") end
-assert(not channel(primaryName,primaryGuid,TRADE,TRADE_SLOT))
-env.C_ChatInfo.GetChannelInfoFromIdentifier=nativeTrade
+assert(channel(primaryName,primaryGuid,TRADE,TRADE_SLOT) and channel(primaryName,primaryGuid,LOCAL_TRADE,4),
+    "Trade does not depend on the channel lookup")
+env.C_ChatInfo.GetChannelInfoFromIdentifier=nil
+local generalRead=env.C_ChatInfo.GetGeneralChannelID
+for _,unreadable in ipairs({
+    function() return nil end,
+    function() return sim.secret end,
+    function() error("general unavailable") end,
+}) do
+    env.C_ChatInfo.GetGeneralChannelID=unreadable
+    assert(channel(primaryName,primaryGuid,TRADE,TRADE_SLOT) and channel(primaryName,primaryGuid,LOCAL_TRADE,4),
+        "Trade does not depend on the General number")
+    assert(not channel(primaryName,primaryGuid,GENERAL,3))
+end
+env.C_ChatInfo.GetGeneralChannelID=generalRead
+local readSecret=env.issecretvalue
+env.issecretvalue=function(value) return value==TRADE or readSecret(value) end
+assert(not channel(primaryName,primaryGuid,TRADE,TRADE_SLOT),"a secret channel number is not compared")
+env.issecretvalue=readSecret
+cityTrade:Click()
+assert(not channel(primaryName,primaryGuid,TRADE,TRADE_SLOT) and not channel(primaryName,primaryGuid,LOCAL_TRADE,4),
+    "setting off keeps both Trade channels visible")
+cityTrade:Click()
 partyRaid:Click()
 assert(q.db.muteBlacklistPartyRaid and q.db.muteBlacklistCityTrade)
 assert(not incoming(filter,primaryName,primaryGuid,GUILD))
@@ -474,13 +476,14 @@ env.GetCurrentRegion=function()
 end
 assert(not incoming(filter,primaryName,primaryGuid,GUILD))
 env.GetCurrentRegion=function() return 3 end
-env.C_ChatInfo.GetChannelInfoFromIdentifier=function(identifier)
+local readGeneral=env.C_ChatInfo.GetGeneralChannelID
+env.C_ChatInfo.GetGeneralChannelID=function()
     assert(B.chatMute.setCityTrade(false) and B.chatMute.setCityTrade(true))
     assert(not incoming(filter,primaryName,primaryGuid,SAY))
-    return nativeTrade(identifier)
+    return readGeneral()
 end
 assert(not channel(primaryName,primaryGuid,TRADE,TRADE_SLOT))
-env.C_ChatInfo.GetChannelInfoFromIdentifier=nativeTrade
+env.C_ChatInfo.GetGeneralChannelID=readGeneral
 assert(channel(primaryName,primaryGuid,TRADE,TRADE_SLOT))
 assert(incoming(filter,primaryName,primaryGuid))
 env.GetCurrentRegion=function()
@@ -573,34 +576,17 @@ assert(not guildView.muteBlacklistGuild:IsEnabled() and guildView.muteBlacklistP
 assert(missingGuild.db.muteBlacklistGuild and not missingGuild.manual.chatMute.setGuild(false))
 visibleText(guildView.muteBlacklistGuild,"Guild chat unavailable.")
 assert(not incoming(limitedGuild,primaryName,primaryGuid,GUILD) and incoming(limitedGuild,primaryName,primaryGuid,groupEvents[1]))
-do
-    local german,_,germanEnv,filterGerman=fresh(env.WhowhoPreviewDB,env.WhowhoAddressBookDB,{locale="deDE"})
-    assert(german.manual.chatMute.tradeSupported())
-    german.Shell.SetSection("settings")
-    german.Shell.settingsTabs.general:Click()
+for _,locale in ipairs({"enUS","frFR","deDE","esES"}) do
+    local client,_,_,filterClient=fresh(env.WhowhoPreviewDB,env.WhowhoAddressBookDB,{locale=locale})
+    client.Shell.SetSection("settings")
+    client.Shell.settingsTabs.general:Click()
     for _,text in ipairs({"Include General and Trade","Built-in channels only, for muted players."}) do
-        assert(german.L(text)~=text)
-        visibleText(german.Shell.muteBlacklistCityTrade,german.L(text))
+        assert((client.L(text)~=text)==(locale=="frFR" or locale=="deDE"))
+        visibleText(client.Shell.muteBlacklistCityTrade,client.L(text))
     end
-    assert(incoming(filterGerman,primaryName,primaryGuid,CHANNEL,nil,GENERAL,3))
-    assert(incoming(filterGerman,primaryName,primaryGuid,CHANNEL,nil,TRADE,TRADE_SLOT))
-    local germanTrade=germanEnv.C_ChatInfo.GetChannelInfoFromIdentifier
-    germanEnv.C_ChatInfo.GetChannelInfoFromIdentifier=function(identifier)
-        local info=germanTrade(identifier)
-        info.name,info.shortcut="Services","Services"
-        return info
+    for _,zoneID in ipairs({GENERAL,TRADE,LOCAL_TRADE}) do
+        assert(incoming(filterClient,primaryName,primaryGuid,CHANNEL,nil,zoneID,3),locale.." channel "..zoneID)
     end
-    assert(not incoming(filterGerman,primaryName,primaryGuid,CHANNEL,nil,TRADE,TRADE_SLOT),"a channel not named Handel stays visible")
-    assert(incoming(filterGerman,primaryName,primaryGuid,CHANNEL,nil,GENERAL,3))
-end
-for _,option in ipairs({{missingChannelAPI=true},{locale="esES"}}) do
-    local generalOnly,_,_,filterGeneral=fresh(env.WhowhoPreviewDB,env.WhowhoAddressBookDB,option)
-    assert(generalOnly.Shell.muteBlacklistCityTrade:IsEnabled() and not generalOnly.manual.chatMute.tradeSupported())
-    generalOnly.Shell.SetSection("settings")
-    generalOnly.Shell.settingsTabs.general:Click()
-    visibleText(generalOnly.Shell.muteBlacklistCityTrade,"Built-in General only. Trade is unavailable.")
-    assert(incoming(filterGeneral,primaryName,primaryGuid,CHANNEL,nil,GENERAL,3))
-    assert(not incoming(filterGeneral,primaryName,primaryGuid,CHANNEL,nil,TRADE,TRADE_SLOT))
 end
 local migrated=fresh({muteBlacklistWhispers=true,muteBlacklistPartyRaid=1,muteBlacklistCityTrade="true",muteBlacklistGuild="true"},env.WhowhoAddressBookDB)
 assert(migrated.db.muteBlacklistWhispers and not migrated.db.muteBlacklistPartyRaid and not migrated.db.muteBlacklistCityTrade
