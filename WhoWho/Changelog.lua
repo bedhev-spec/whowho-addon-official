@@ -10,6 +10,18 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.2.8",sections={
+        {kind="improved",
+            en={
+                "Minor code optimization.",
+            },
+            fr={
+                "Optimisation mineure du code.",
+            },
+            de={
+                "Kleine Code-Optimierung.",
+            }},
+    }},
     {version="1.2.7",sections={
         {kind="new",
             en={
