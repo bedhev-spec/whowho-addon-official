@@ -207,7 +207,7 @@ do
     check(level.source=="Who" and level.value==41 and level.at==noted,"a Who level is saved the first time")
     local again,later,second=ask()
     check(#W.sends==2 and later>noted and again.at==level.at,"a repeat through Who does not save the level again")
-    check(second==message,"the status text is as before")
+    check(message=="Found through Who." and second==message,"the status text is as before")
     assert(W.s.forbiddenCalls==0)
 end
 
