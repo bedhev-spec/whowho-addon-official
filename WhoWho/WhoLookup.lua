@@ -248,6 +248,12 @@ local function keepKnown(subject, row, validate)
     end
 end
 
+-- The check lost its subject: the rows still carry the held status, so they are rebuilt too.
+local function dropped(id)
+    settled(id)
+    repaint()
+end
+
 local function finish(work, message, accept, validNoMatch)
     if pending ~= work then return end
     pending = nil
@@ -263,7 +269,7 @@ local function finish(work, message, accept, validNoMatch)
         if not ok then error(err, 0) end
         return
     end
-    if not ownsSubject(work) then settled(work.id); return end
+    if not ownsSubject(work) then dropped(work.id); return end
     local subject = work.subject
     local row
     if accept and work.row and context(subject.region) then
@@ -274,12 +280,12 @@ local function finish(work, message, accept, validNoMatch)
         end
     end
     if row and not context(subject.region) then row = nil end
-    if not ownsSubject(work) then settled(work.id); return end
+    if not ownsSubject(work) then dropped(work.id); return end
     if row then
         A.noteOnline(subject.id, subject.region, subject.fullName, subject.guid, row.at)
         keepKnown(subject, row, function() return context(subject.region) and ownsSubject(work) end)
         -- The save can reenter native readers and refresh.
-        if not ownsSubject(work) then settled(work.id); return end
+        if not ownsSubject(work) then dropped(work.id); return end
     end
     reports[subject.id] = row
     work.attempt.message = row and "Exact Who result found." or message
@@ -615,6 +621,10 @@ function lookup.hasReports()
 end
 
 function lookup.apply(item, at)
+    -- While a Who is out, its row carries the pre-check row, so "Unknown" does not show before the answer.
+    if pending and pending.subject and same(item, pending.subject) then
+        item.beforeWho = pending.subject
+    end
     local kept = known[item.id]
     if kept and item.membership == "friend" and same(item, kept.subject) then
         item.class, item.level = item.class or kept.class, item.level or kept.level
