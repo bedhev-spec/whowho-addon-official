@@ -207,9 +207,11 @@ function P.CreateSettings(window,S)
             -- mouse-up/value callbacks have finished, with its parent still stable.
             if released or not IsMouseButtonDown("LeftButton") then finishGesture() end
         end
+        -- Also the skipped hook: a wait after an error must not delay the release.
+        local watch=P.Signals.guard(afterPointerEvents,afterPointerEvents)
         local function beginGesture()
             cancelled=false
-            if not dragging then dragging=true; control:SetScript("OnUpdate",afterPointerEvents) end
+            if not dragging then dragging=true; control:SetScript("OnUpdate",watch) end
         end
         pane:SyncScale(P.EffectiveScale())
         control:SetScript("OnMouseDown",function(_,button)
