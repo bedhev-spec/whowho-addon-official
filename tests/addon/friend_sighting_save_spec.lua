@@ -161,6 +161,56 @@ do
     check(saved(target) and A.store.get(other).lastKnown.class.source=="Target","the same values from a stronger source are saved")
 end
 
+-- A Friend in the party, not targeted.
+do
+    config.time=15000
+    local db,shown=e.WhowhoAddressBookDB,unit
+    unit={name="Ari North",guid="a",class="PRIEST",level=43}
+    local exists,size=e.UnitExists,e.GetNumSubgroupMembers
+    e.UnitExists=function(token) return token=="party1" end
+    e.IsInRaid=function() return false end
+    e.GetNumSubgroupMembers=function() return 1 end
+    S.Select(item())
+    paints=0
+    S.checkStatus:Click()
+    check(e.WhowhoAddressBookDB==db,"a repeat through the group saves nothing")
+    check(item().onlineAt==15000 and item().presenceReport.source=="Party" and item().presenceReport.at==15000 and paints>=1,
+        "the group repeat updates the session online time and the page")
+    unit,e.UnitExists,e.GetNumSubgroupMembers=shown,exists,size
+end
+
+-- A record with its own guid refuses another one.
+do
+    local own=assert(A.store.add({fullName="Cia North",guid="own",region=3,identityState="resolved",membership="friend",note="kept"},100)).id
+    A.refresh()
+    local row; for _,entry in ipairs(A.records) do if entry.id==own then row=entry end end
+    assert(A.observe(row,"own","Target",15000,"MAGE",10,yes))
+    commits=0
+    check(A.observe(row,"seen","Target",15000,"MAGE",10,yes,nil,commit)==false and commits==0,"a guid other than the record's own is refused")
+end
+
+-- A repeated Who answer: the Who note is saved as before, the level it already gave is not.
+do
+    local W=dofile(root.."/tests/addon/who_click_support.lua")(root)
+    local other=assert(W.A.store.add({fullName="Dia North",region=3,identityState="resolved",membership="friend",note="kept"},100)).id
+    W.A.refresh()
+    assert(W.A.observe(W.item("Dia North"),"G-Dia","Target",100,"SHAMAN",nil,yes))
+    local function ask()
+        W.tick()
+        W.S.Select(W.item("Dia North"))
+        W.S.checkStatus:Click()
+        W.answer("Dia North")
+        local kept=W.A.store.get(other)
+        return kept.lastKnown.level,kept.whoSeen.at,W.S.detail.attempt:GetText()
+    end
+    local level,noted,message=ask()
+    check(level.source=="Who" and level.value==41 and level.at==noted,"a Who level is saved the first time")
+    local again,later,second=ask()
+    check(#W.sends==2 and later>noted and again.at==level.at,"a repeat through Who does not save the level again")
+    check(second==message,"the status text is as before")
+    assert(W.s.forbiddenCalls==0)
+end
+
 -- A source this build does not know is dropped on load, and never raises.
 local book=s.namespace.AddressBook
 local function friend(key,name,guid,extra)
