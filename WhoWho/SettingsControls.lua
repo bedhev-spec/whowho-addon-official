@@ -47,10 +47,16 @@ local function endPress(bar)
     paintThumb(bar)
 end
 
+-- True once the button is up; the press is then over.
+local function letGo(bar)
+    if IsMouseButtonDown("LeftButton") then return false end
+    endPress(bar); return true
+end
+
 -- While the thumb is held it follows the cursor, keeping the offset grabbed at the press (Blizzard OnThumbMouseDown).
-local function dragThumb(thumb)
+local dragThumb=P.Signals.guard(function(thumb)
     local bar=thumb:GetParent()
-    if not IsMouseButtonDown("LeftButton") then return endPress(bar) end
+    if letGo(bar) then return end
     local _,y=GetCursorPosition()
     if y==bar.lastY then return end
     bar.lastY=y
@@ -59,7 +65,7 @@ local function dragThumb(thumb)
     local top=math.max(0,math.min(travel,offset-bar.grab))
     -- The raw end: a fractional overflow would round short of it.
     scrollTo(bar,top>=travel and bar.range or math.min(bar.range,math.floor(bar.range*top/travel+.5)))
-end
+end,function(thumb) letGo(thumb:GetParent()) end)
 
 -- Track click: which way the cursor lies from the thumb (-1 up, 1 down, nil on the thumb).
 local function cursorSide(bar)
@@ -73,21 +79,23 @@ local function pageView(bar,direction)
     scrollTo(bar,math.floor(bar.view:GetVerticalScroll()+direction*pageStep*bar:GetHeight()+.5))
 end
 
+local holdTrack=P.Signals.guard(function(bar,dt)
+    if letGo(bar) then return end
+    bar.held=bar.held+dt
+    if bar.held>bar.delay then
+        bar.held,bar.delay=0,pageRepeat
+        if cursorSide(bar)==bar.direction then pageView(bar,bar.direction) end
+    end
+end,letGo)
+
 -- Page toward the cursor, then repeat after a delay while it stays past the thumb (Blizzard OnTrackMouseDown).
 local function pressTrack(bar,button)
     if button~="LeftButton" or bar.range<=0 then return end
     local direction=cursorSide(bar)
     if not direction then return end
     pageView(bar,direction)
-    local elapsed,delay=0,pageDelay
-    bar:SetScript("OnUpdate",function(self,dt)
-        if not IsMouseButtonDown("LeftButton") then return endPress(self) end
-        elapsed=elapsed+dt
-        if elapsed>delay then
-            elapsed,delay=0,pageRepeat
-            if cursorSide(self)==direction then pageView(self,direction) end
-        end
-    end)
+    bar.direction,bar.held,bar.delay=direction,0,pageDelay
+    bar:SetScript("OnUpdate",holdTrack)
 end
 
 local function pressThumb(thumb,button)
