@@ -71,12 +71,19 @@ do
     value=other(); press(value)
     w.break_("IsMouseButtonDown")
     w.hold(slider); w.budget("scale")
+    check(slider.scripts.OnUpdate~=nil and p.db.scale~=value,"scale: a held drag survives the wait")
     release()
     check(slider.scripts.OnUpdate==nil and p.db.scale==value,"scale: a release during the wait ends the drag at once")
     check(w.raised==0,"scale: and raises nothing")
     w.heal(); w.now=w.now+31
     value=other(); press(value); w.frame(slider); release()
     check(slider.scripts.OnUpdate==nil and p.db.scale==value and w.raised==0 and #w.heard==0,"scale: healed, a drag applies again")
+    -- Two failed frames leave a wait of at least .25 s; the release falls inside it and no OnMouseUp reports it.
+    w.now=w.now+31; value=other(); press(value)
+    w.break_("IsMouseButtonDown")
+    w.frame(slider); w.frame(slider); w.heal()
+    s.leftDown=false; w.frame(slider)
+    check(slider.scripts.OnUpdate==nil and p.db.scale==value,"scale: a release without OnMouseUp ends the drag during the wait")
 end
 
 -- A scrollbar tall enough to drag, on the General page.
@@ -114,6 +121,7 @@ do
     press(); moves("thumb: a healthy drag scrolls")
     w.break_("GetCursorPosition")
     w.hold(thumb); w.budget("thumb")
+    check(bar.dragging and thumb.scripts.OnUpdate~=nil,"thumb: a held drag survives the wait")
     s.leftDown=false; w.frame(thumb)
     check(idle() and w.raised==0,"thumb: a button let go during the wait ends the drag at once")
     w.heal(); w.now=w.now+31
@@ -150,12 +158,27 @@ do
     press()
     w.break_("GetCursorPosition")
     w.hold(bar); w.budget("track")
+    check(not idle(),"track: a held press survives the wait")
     s.leftDown=false; w.frame(bar)
     check(idle() and w.raised==0,"track: a button let go during the wait ends the repeat at once")
     w.heal(); w.now=w.now+31
     press(); repeats("track, healed")
     s.leftDown=false; w.frame(bar)
     check(idle(),"track: a repeat with the button up ends")
+    -- Each press starts its own delay and direction. The cursor is far off the track, so the thumb never reaches it.
+    local function hold(top,cursor) view:SetVerticalScroll(top); w.p.Shell.settings:Arrange(900); w.at(cursor); s.leftDown=true; sets=0; s:fire(bar,"OnMouseDown","LeftButton") end
+    local function letGo() s.leftDown=false; s:fire(bar,"OnMouseUp","LeftButton") end
+    local function after(dt,pages,label) bar.scripts.OnUpdate(bar,dt); check(sets==pages,label.." ("..sets..")") end
+    local below=bar:GetHeight()+50
+    hold(0,below); after(.45,1,"track: no repeat before half a second"); letGo()
+    hold(0,below); after(.45,1,"track: a new press starts its own delay")
+    after(.1,2,"track: the first repeat after half a second")
+    after(.11,3,"track: then one every tenth of a second")
+    after(.11,4,"track: and again")
+    letGo()
+    hold(bar.range,-50); after(.55,2,"track: a press the other way repeats that way")
+    check(view:GetVerticalScroll()<bar.range and w.raised==0 and #w.heard==0,"track: upward, and nothing raised")
+    letGo()
 end
 
 K.finish("hidden-errors-drag")
