@@ -21,7 +21,7 @@ end
 
 -- Return the evidence kind, the roster caption key, and the date for Seen (ISO text, or a saved server time).
 -- friend: the row's Battle.net friend, whose status outranks everything saved.
-function M.Presence(record, friend)
+local function evidence(record, friend)
     if friend then return "Live",liveCaptions[friend.status] end
     if record.identityState=="unresolved" then return "Unknown","Unknown" end
     if (record.presence=="Online" or record.presence=="Offline") and record.connectionEvidence then
@@ -46,6 +46,13 @@ function M.Presence(record, friend)
         if date and tonumber(month)>=1 and tonumber(month)<=12 then return "Seen",seenOnline,date end
     end
     return lastOnline(record)
+end
+
+-- While a Who runs, "Unknown" or the unchanged saved online time is no news: the pre-check row answers (no chain).
+function M.Presence(record, friend)
+    local state,caption,date=evidence(record,friend)
+    if record.beforeWho and (state=="Unknown" or date and date==record.beforeWho.onlineAt) then return evidence(record.beforeWho) end
+    return state,caption,date
 end
 
 local function matchesPresence(record, filter)
