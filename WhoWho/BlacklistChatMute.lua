@@ -13,14 +13,14 @@ local scopes = {baseline, partyRaid, cityTrade, guild}
 partyRaid.preference = "muteBlacklistPartyRaid"
 cityTrade.preference = "muteBlacklistCityTrade"
 guild.preference = "muteBlacklistGuild"
-local tradeNames = {enUS="Trade", enGB="Trade", frFR="Commerce", deDE="Handel"}
+-- City Trade (2) and local Trade (46) zone channel numbers, read in the French client.
+local tradeZones = {[2]=true, [46]=true}
 local M = {}
 A.chatMute = M
 
 local attempted, installed, filtering = false, false, false
 local eventScopes = {}
 local generalAvailable
-local tradeName
 local revision = 0
 
 function M.available()
@@ -53,9 +53,6 @@ end
 function M.cityTradeAvailable()
     return M.available() and cityTrade.installed == true and generalAvailable == true
 end
-function M.tradeSupported()
-    return tradeName ~= nil
-end
 function M.cityTradeEnabled()
     return P.db[cityTrade.preference] == true
 end
@@ -81,23 +78,10 @@ end
 local function positiveID(id)
     return type(id) == "number" and id > 0 and id % 1 == 0
 end
-local function zoneType()
-    return member(member(Enum, "PermanentChatChannelType"), "Zone")
-end
-local function publicChannel(zoneID, localID)
+local function publicChannel(zoneID)
     if not generalAvailable or not readable(zoneID) or not positiveID(zoneID) then return false end
     local general = read(member(C_ChatInfo, "GetGeneralChannelID"))
-    if not positiveID(general) then return false end
-    if zoneID == general then return true end
-    if not tradeName or not readable(localID) or not positiveID(localID) then return false end
-    local zone = zoneType()
-    if type(zone) ~= "number" then return false end
-    -- Resolve the exact native Trade name. The zone ID classifies the built-in
-    -- channel; the local ID only corroborates the joined channel instance.
-    local info = read(member(C_ChatInfo, "GetChannelInfoFromIdentifier"), tradeName)
-    return member(info, "channelType") == zone
-        and (member(info, "name") == tradeName or member(info, "shortcut") == tradeName)
-        and member(info, "zoneChannelID") == zoneID and member(info, "localID") == localID
+    return positiveID(general) and (zoneID == general or tradeZones[zoneID] == true)
 end
 function M.canMute(record)
     return record ~= nil and record.membership == "blacklist" and record.identityState == "resolved"
@@ -108,7 +92,7 @@ function M.muted(record)
     return M.defaultEnabled()
 end
 
-local function matches(event, author, zoneChannelID, channelIndex, guid)
+local function matches(event, author, zoneChannelID, guid)
     local store, region, started = A.store, A.region, revision
     if not region or not readable(event) or type(event) ~= "string" then return false end
     local scope = eventScopes[event]
@@ -121,7 +105,7 @@ local function matches(event, author, zoneChannelID, channelIndex, guid)
         local selfGuid = unit.identitySafe("player") and unit.guid("player")
         if not playerGuid(selfGuid) or selfGuid == guid then return false end
     end
-    if scope == cityTrade and not publicChannel(zoneChannelID, channelIndex) then return false end
+    if scope == cityTrade and not publicChannel(zoneChannelID) then return false end
     local now = not record.guid and not (record.lastKnown and record.lastKnown.guid) and ledger.now() or nil
     if read(GetCurrentRegion) ~= region or A.store ~= store or A.region ~= region or revision ~= started then return false end
     -- Native reads can dispatch other callbacks; use the current indexed record afterwards. The GUID's record decides, whatever name it was saved under.
@@ -133,19 +117,19 @@ end
 -- Whether the whisper filter would hide this whisper (same match as the filter).
 function M.hidesWhisper(author, guid)
     if not M.available() then return false end
-    local ok, hidden = P.Signals.try(matches, whisper, author, nil, nil, guid)
+    local ok, hidden = P.Signals.try(matches, whisper, author, nil, guid)
     return ok and hidden == true
 end
 
--- Forever's fields are sender name (2), zone ID (7), local slot (8), and GUID (12).
-local function filter(_, event, _, author, _, _, _, _, zoneChannelID, channelIndex, _, _, _, guid)
+-- Forever's fields are sender name (2), zone channel number (7), and GUID (12).
+local function filter(_, event, _, author, _, _, _, _, zoneChannelID, _, _, _, _, guid)
     if not M.available() then return false end
     if filtering then
         revision = revision + 1
         return false
     end
     filtering = true
-    local ok, discard = P.Signals.try(matches, event, author, zoneChannelID, channelIndex, guid)
+    local ok, discard = P.Signals.try(matches, event, author, zoneChannelID, guid)
     filtering = false
     return ok and discard == true
 end
@@ -156,12 +140,6 @@ function M.install()
     local add = member(ChatFrameUtil, "AddMessageEventFilter")
     if type(add) ~= "function" then return end
     generalAvailable = type(member(C_ChatInfo, "GetGeneralChannelID")) == "function"
-    local locale = read(GetLocale)
-    if type(locale) == "string"
-        and type(member(C_ChatInfo, "GetChannelInfoFromIdentifier")) == "function"
-        and type(zoneType()) == "number" then
-        tradeName = tradeNames[locale]
-    end
     for _, scope in ipairs(scopes) do
         scope.installed = true
         for _, event in ipairs(scope) do

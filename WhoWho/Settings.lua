@@ -331,10 +331,7 @@ function P.CreateSettings(window,S)
             "Includes messages from group leaders.","Party and Raid unavailable.",
             mute.partyRaidEnabled,mute.setPartyRaid,mute.partyRaidAvailable())
         S.muteBlacklistPartyRaid=partyRaidRow.control
-        local channelDescription=mute.tradeSupported()
-            and "Built-in channels only, for muted players."
-            or "Built-in General only. Trade is unavailable."
-        local cityTradeRow=toggleRow(general,"Include General and Trade",channelDescription,
+        local cityTradeRow=toggleRow(general,"Include General and Trade","Built-in channels only, for muted players.",
             "General and Trade unavailable.",
             mute.cityTradeEnabled,mute.setCityTrade,mute.cityTradeAvailable())
         S.muteBlacklistCityTrade=cityTradeRow.control

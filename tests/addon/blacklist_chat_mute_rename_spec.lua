@@ -1,7 +1,7 @@
 -- Chat mute follows the GUID's saved record: a renamed player stays muted, nobody else is.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
-local GENERAL,TRADE,TRADE_SLOT=59,61,7
+local GENERAL,TRADE,LOCAL_TRADE,TRADE_SLOT=59,2,46,7
 local selfGuid="Player-1234-000000AA"
 local oldName,newName="Orel West","Orel East"
 local guidA,guidB,guidFriend,guidOff="Player-1234-000000B1","Player-1234-000000B2","Player-1234-000000B3","Player-1234-000000B4"
@@ -13,12 +13,7 @@ local function build(preferences)
     e.GetLocale=function() return "enUS" end
     e.UnitGUID=function() return selfGuid end
     e.Enum={PermanentChatChannelType={Zone=1,Custom=3}}
-    e.C_ChatInfo={
-        GetGeneralChannelID=function() return GENERAL end,
-        GetChannelInfoFromIdentifier=function()
-            return {name="Trade",zoneChannelID=TRADE,localID=TRADE_SLOT,channelType=1}
-        end,
-    }
+    e.C_ChatInfo={GetGeneralChannelID=function() return GENERAL end}
     e.ChatFrameUtil.AddMessageEventFilter=function(_,callback) filter=callback end
     s:event("ADDON_LOADED","WhoWho")
     p.Init(); p.manual.chatMute.install()
@@ -42,6 +37,7 @@ local events={
     {"CHAT_MSG_RAID","muteBlacklistPartyRaid"},{"CHAT_MSG_RAID_LEADER","muteBlacklistPartyRaid"},
     {"CHAT_MSG_GUILD","muteBlacklistGuild"},
     {"CHAT_MSG_CHANNEL","muteBlacklistCityTrade",GENERAL,3},{"CHAT_MSG_CHANNEL","muteBlacklistCityTrade",TRADE,TRADE_SLOT},
+    {"CHAT_MSG_CHANNEL","muteBlacklistCityTrade",LOCAL_TRADE,4},
 }
 
 local p,sim,_,filter=build(prefs)

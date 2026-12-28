@@ -304,7 +304,6 @@ WhowhoPreview.localeDe = {
     ["Includes messages from group leaders."] = "Auch Nachrichten von Gruppenanführern.",
     ["Include General and Trade"] = "Allgemein und Handel einschließen",
     ["Built-in channels only, for muted players."] = "Nur eingebaute Kanäle, für stummgeschaltete Spieler.",
-    ["Built-in General only. Trade is unavailable."] = "Nur eingebauter Kanal Allgemein. Handel nicht verfügbar.",
     ["Include Guild chat"] = "Gildenchat einschließen",
     ["Applies to muted players."] = "Gilt für stummgeschaltete Spieler.",
     ["Guild chat unavailable."] = "Gildenchat nicht verfügbar.",

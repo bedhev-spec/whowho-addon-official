@@ -305,7 +305,6 @@ WhowhoPreview.localeFr = {
     ["Includes messages from group leaders."] = "Inclut les messages des chefs.",
     ["Include General and Trade"] = "Inclure Général et Commerce",
     ["Built-in channels only, for muted players."] = "Canaux intégrés, pour les joueurs masqués.",
-    ["Built-in General only. Trade is unavailable."] = "Canal Général intégré seul. Commerce indisponible.",
     ["Include Guild chat"] = "Inclure le canal Guilde",
     ["Applies to muted players."] = "Pour les joueurs masqués.",
     ["Guild chat unavailable."] = "Canal Guilde indisponible.",
