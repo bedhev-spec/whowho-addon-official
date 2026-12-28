@@ -1,6 +1,11 @@
 -- Panel wording: Friends detail labels, relative dates, plain check results, copy hint.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
+-- German expectations come from the table; the French and English literals prove wording.
+local function said(p,language,en,fr)
+    if language=="deDE" then return p.L(en) end
+    return language=="frFR" and fr or en
+end
 local checks=0
 local function check(ok,message) assert(ok,message); checks=checks+1 end
 
@@ -36,16 +41,16 @@ local function reselect(p,record)
 end
 
 -- Detail labels, "Never", and recent dates, in English then French.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local fr=locale=="frFR"
     local p,_,_,config=setup(locale)
     local S,A,d=p.Shell,p.manual,p.Shell.detail
     local ari=friend(p,"Ari North"); S.Select(ari)
-    check(d.heading:GetText()==(fr and "Statut" or "Status"),locale.." Status label: "..d.heading:GetText())
-    check(d.attemptLabel:GetText()==(fr and "Vérifié" or "Checked"),locale.." Checked label: "..d.attemptLabel:GetText())
-    check(d.observation:GetText()==(fr and "Jamais" or "Never"),locale.." Last seen without a sighting: "..d.observation:GetText())
-    check(d.attempt:GetText()==(fr and "Non vérifié" or "Not checked"),locale.." no check yet")
-    local today,yesterday,older=(fr and "Aujourd’hui " or "Today "),(fr and "Hier " or "Yesterday "),"20/11/2026 09:05"
+    check(d.heading:GetText()==said(p,locale,"Status","Statut"),locale.." Status label: "..d.heading:GetText())
+    check(d.attemptLabel:GetText()==said(p,locale,"Checked","Vérifié"),locale.." Checked label: "..d.attemptLabel:GetText())
+    check(d.observation:GetText()==said(p,locale,"Never","Jamais"),locale.." Last seen without a sighting: "..d.observation:GetText())
+    check(d.attempt:GetText()==said(p,locale,"Not checked","Non vérifié"),locale.." no check yet")
+    local today,yesterday,older=said(p,locale,"Today %s","Aujourd’hui %s"):format(""),said(p,locale,"Yesterday %s","Hier %s"):format(""),"20/11/2026 09:05"
     local function seen(name,at)
         local record=friend(p,name)
         A.noteOnline(record.id,3,name,record.guid,at)
@@ -128,7 +133,7 @@ local plainAlready={"Checking Who…","Who is cooling down. Try again shortly.",
     "Who is unavailable during combat.","Seen nearby in the last 5 minutes.","Who check ended on world exit.",
     "Who result became unavailable.","Target check already in progress.","Resolve the draft before checking status."}
 
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local fr=locale=="frFR"
     local p,s,e=setup(locale)
     local S,A,d,rows=p.Shell,p.manual,p.Shell.detail,p.RosterRows
@@ -141,7 +146,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     for _,pair in ipairs(texts) do
         local text,hint=rows.CheckResult(pair[1])
         check(text==pair[2] and hint==nil,"plain text for "..pair[1].." got "..tostring(text))
-        if fr then check(p.L(pair[2])~=pair[2],"French text for "..pair[2]) end
+        if locale~="enUS" then check(p.L(pair[2])~=pair[2],locale.." text for "..pair[2]) end
         attempt(pair[1])
         check(d.attempt:GetText()==p.L(pair[2]) and not d.attemptHover:IsShown(),locale.." detail shows "..pair[2])
         -- Real failures stay amber when the check flags a warning.
@@ -153,7 +158,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     for _,pair in ipairs(hints) do
         local text,hint=rows.CheckResult(pair[1])
         check(text=="Not checked" and hint==pair[2],"no-data result for "..pair[1].." got "..tostring(text))
-        if fr then check(p.L(pair[2])~=pair[2],"French how-to for "..pair[2]) end
+        if locale~="enUS" then check(p.L(pair[2])~=pair[2],locale.." how-to for "..pair[2]) end
         attempt(pair[1])
         check(d.attempt:GetText()==p.L("Not checked"),locale.." detail reads Not checked for "..pair[1])
         check(d.attemptHover:IsShown(),"the Checked row has a tooltip for "..pair[1])
@@ -209,8 +214,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
 end
 
 -- Settings > Alerts: the tooltip band, its toggle caption and its help, per language, with and without the tooltip API.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local fr=locale=="frFR"
+    local p=setup(locale)
     local function row(prep)
         local p=setup(locale,prep)
         local S=p.Shell
@@ -218,7 +224,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         local toggle=S.tooltipMembership
         local band
         for _,child in ipairs(toggle:GetParent().children) do
-            if child.caption and child.caption:GetText()==(fr and "Tooltip au survol" or "Mouseover tooltip") then band=child end
+            if child.caption and child.caption:GetText()==said(p,locale,"Mouseover tooltip","Tooltip au survol") then band=child end
         end
         return toggle,band
     end
@@ -227,15 +233,13 @@ for _,locale in ipairs({"enUS","frFR"}) do
         e.TooltipDataProcessor={AddTooltipPostCall=function() end}
         return function(p) p.manual.playerTooltip.install() end
     end)
-    check(band~=nil,locale.." the tooltip band reads "..(fr and "Tooltip au survol" or "Mouseover tooltip"))
-    check(toggle.label:GetText()==(fr and "Afficher ami et liste noire dans les tooltips" or "Show Friend and Blacklist on tooltips"),locale.." tooltip toggle caption: "..toggle.label:GetText())
-    check(toggle.help:GetText()==(fr and "Le tooltip d’un joueur indique ami ou sur liste noire, avec les motifs de la liste noire."
-        or "A player's tooltip shows Friend or Blacklisted, with the Blacklist reasons."),locale.." tooltip toggle help: "..toggle.help:GetText())
+    check(band~=nil,locale.." the tooltip band reads "..said(p,locale,"Mouseover tooltip","Tooltip au survol"))
+    check(toggle.label:GetText()==said(p,locale,"Show Friend and Blacklist on tooltips","Afficher ami et liste noire dans les tooltips"),locale.." tooltip toggle caption: "..toggle.label:GetText())
+    check(toggle.help:GetText()==said(p,locale,"A player's tooltip shows Friend or Blacklisted, with the Blacklist reasons.","Le tooltip d’un joueur indique ami ou sur liste noire, avec les motifs de la liste noire."),locale.." tooltip toggle help: "..toggle.help:GetText())
     local off=row()
-    check(off.help:GetText()==(fr and "Les libellés d’appartenance sont indisponibles." or "Membership labels are unavailable."),locale.." unavailable help: "..off.help:GetText())
+    check(off.help:GetText()==said(p,locale,"Membership labels are unavailable.","Les libellés d’appartenance sont indisponibles."),locale.." unavailable help: "..off.help:GetText())
     -- The Changelog achievement line and the change log entry name the tab and the labels as the UI shows them.
-    local p=setup(locale)
-    check(p.L("Open the Changelog to find out.")==(fr and "Ouvrir les nouveautés pour le découvrir." or "Open the Changelog to find out."),locale.." Changelog achievement line")
+    check(p.L("Open the Changelog to find out.")==said(p,locale,"Open the Changelog to find out.","Ouvrir les nouveautés pour le découvrir."),locale.." Changelog achievement line")
     -- By version, not position: each release adds an entry at the top.
     local entry
     for _,e in ipairs(p.Changelog.entries) do if e.version=="1.0.0" then entry=e end end
@@ -246,7 +250,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
 end
 
 -- Editor: no "(required)", a light "optional" tag, a name hint and the add-entry subtitle.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local fr=locale=="frFR"
     local p=setup(locale)
     local S=p.Shell
@@ -258,13 +262,13 @@ for _,locale in ipairs({"enUS","frFR"}) do
     end
     local c=S.editor.controls
     S.addButton:Click()
-    check(c.nameLabel:GetText()==(fr and "Nom du personnage" or "Character name"),locale.." name label: "..c.nameLabel:GetText())
-    check(shown(fr and "Nom complet tel qu’affiché en jeu" or "Full name as shown in game"),locale.." name hint")
-    check(shown(fr and "facultatif" or "optional"),locale.." optional tag on the note")
+    check(c.nameLabel:GetText()==said(p,locale,"Character name","Nom du personnage"),locale.." name label: "..c.nameLabel:GetText())
+    check(shown(said(p,locale,"Full name as shown in game","Nom complet tel qu’affiché en jeu")),locale.." name hint")
+    check(shown(said(p,locale,"optional","facultatif")),locale.." optional tag on the note")
     check(not c.nameLabel:GetText():find("required",1,true) and not c.nameLabel:GetText():find("requis",1,true),locale.." no required tag")
     check(c.formHint:GetText()=="",locale.." Friends editor has no subtitle: "..c.formHint:GetText())
     local tags=0
-    local function count(frame) for _,child in ipairs(frame.children) do if child.kind=="FontString" and child:IsVisible() and child:GetText()==(fr and "facultatif" or "optional") then tags=tags+1 end; count(child) end end
+    local function count(frame) for _,child in ipairs(frame.children) do if child.kind=="FontString" and child:IsVisible() and child:GetText()==said(p,locale,"optional","facultatif") then tags=tags+1 end; count(child) end end
     count(c.form)
     check(tags==2,locale.." Role and Note both carry the optional tag: "..tags)
     check(not shown(fr and "Facultatif. Sélectionnez à nouveau pour effacer." or "Optional. Select again to clear."),locale.." old Role help is gone")
@@ -272,10 +276,10 @@ for _,locale in ipairs({"enUS","frFR"}) do
     c.roleOptions.HEALER:Click(); check(not c.roleOptions.HEALER.selected,locale.." selecting again still clears the Role")
     c.formCancel:Click()
     S.SetSection("blacklist"); S.addButton:Click()
-    check(c.nameLabel:GetText()==(fr and "Nom du personnage" or "Character name"),locale.." Blacklist name label")
-    check(c.formHint:GetText()==(fr and "Signale ce personnage dans les tooltips et les alertes." or "Flags this character in tooltips and alerts."),
+    check(c.nameLabel:GetText()==said(p,locale,"Character name","Nom du personnage"),locale.." Blacklist name label")
+    check(c.formHint:GetText()==said(p,locale,"Flags this character in tooltips and alerts.","Signale ce personnage dans les tooltips et les alertes."),
         locale.." Add entry subtitle: "..c.formHint:GetText())
-    check(shown(fr and "Note personnelle" or "Personal note") and shown(fr and "facultatif" or "optional"),locale.." note label with its tag")
+    check(shown(said(p,locale,"Personal note","Note personnelle")) and shown(said(p,locale,"optional","facultatif")),locale.." note label with its tag")
     c.formCancel:Click()
     S.SetSection("friend"); S.addButton:Click()
     check(c.formHint:GetText()=="",locale.." no stale Blacklist subtitle after switching to the Friends editor: "..c.formHint:GetText())
@@ -283,16 +287,16 @@ for _,locale in ipairs({"enUS","frFR"}) do
 end
 
 -- Delete dialog: the name sits in a title that wraps; the body says what happens; the button names the entry.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local fr=locale=="frFR"
     local p=setup(locale)
     local S,A=p.Shell,p.manual
     local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")) end
     local ari=friend(p,"Al Bo")
     S.Select(ari); S.rows[1].deleteButton:Click()
-    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Al Bo\194\160?" or "Delete Al Bo?"),locale.." Friends title: "..S.deleteHeading:GetText())
-    check(S.deleteMessage:GetText()==(fr and "Retiré de votre liste d’amis." or "Removed from your friends list."),locale.." Friends body")
-    check(S.deleteConfirm.label:GetText()==(fr and "Supprimer" or "Delete"),locale.." Friends button")
+    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Al Bo\194\160?" or p.L("Delete %s?","Al Bo")),locale.." Friends title: "..S.deleteHeading:GetText())
+    check(S.deleteMessage:GetText()==said(p,locale,"Removed from your friends list.","Retiré de votre liste d’amis."),locale.." Friends body")
+    check(S.deleteConfirm.label:GetText()==said(p,locale,"Delete","Supprimer"),locale.." Friends button")
     check(S.deleteHeading:GetHeight()==24 and S.deleteDialog:GetHeight()==180,locale.." a short title keeps the one-line dialog")
     local oneLine=S.deleteDialog:GetHeight()
     S.deleteCancel:Click()
@@ -308,9 +312,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(A.save(nil,"blacklist","Bo Blocked","",nil,{"spam"}),"saved a Blacklist entry")
     A.refresh(); S.Refresh()
     S.rows[1].deleteButton:Click()
-    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Bo Blocked\194\160?" or "Delete Bo Blocked?"),locale.." Personal title")
-    check(S.deleteMessage:GetText()==(fr and "Ses rencontres restent 30 jours." or "Its encounters stay for 30 days."),locale.." Personal body")
-    check(S.deleteConfirm.label:GetText()==(fr and "Supprimer" or "Delete"),locale.." Personal button")
+    check(plain(S.deleteHeading:GetText())==(fr and "Supprimer Bo Blocked\194\160?" or p.L("Delete %s?","Bo Blocked")),locale.." Personal title")
+    check(S.deleteMessage:GetText()==said(p,locale,"Its encounters stay for 30 days.","Ses rencontres restent 30 jours."),locale.." Personal body")
+    check(S.deleteConfirm.label:GetText()==said(p,locale,"Delete","Supprimer"),locale.." Personal button")
     check(S.deleteConfirm:GetWidth()>=S.deleteConfirm.label:GetStringWidth()+32 and S.deleteConfirm:IsShown(),locale.." the confirm button fits its label")
     S.deleteCancel:Click()
 end

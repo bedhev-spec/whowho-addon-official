@@ -11,7 +11,8 @@ end
 
 local function start(viewport,french)
     local p,s,e=H.fresh(root,nil,viewport,{region=3,time=100})
-    if french then e.GetLocale=function() return "frFR" end end
+    if french==true then french="frFR" end
+    if french and french~="enUS" then e.GetLocale=function() return french end end
     s:event("ADDON_LOADED","WhoWho"); p.Toggle()
     return p,s,e,p.Shell,p.manual
 end
@@ -30,10 +31,10 @@ end
 local names14={}
 for i=1,14 do names14[i]=string.char(64+i).."ria North" end
 
-for _,french in ipairs({false,true}) do
-    local tag=french and "FR " or "EN "
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local tag=({enUS="EN ",frFR="FR ",deDE="DE "})[locale]
     -- Wide window: a 56 px two-line row with Role and Status columns beside it.
-    local p,_,_,S,A=start({1280,800},french)
+    local p,_,_,S,A=start({1280,800},locale)
     friends(A,{"Ari North","Zen North"})
     S.Refresh()
     local row,plain=S.rows[1],S.rows[2]
@@ -57,7 +58,7 @@ for _,french in ipairs({false,true}) do
         and not plain.leadingEdge:IsShown(),tag.."the selected row shows a copper leading edge")
     -- The detail pane keeps its own empty-note text in both languages.
     plain:Click()
-    check(S.detail.note:GetText()==(french and "Aucune note" or "No note"),tag.."an empty note reads "..S.detail.note:GetText().." in the detail")
+    check(S.detail.note:GetText()==(french and "Aucune note" or p.L("No note")),tag.."an empty note reads "..S.detail.note:GetText().." in the detail")
     -- The Status column holds the widest caption of the language.
     for _,item in ipairs(A.records) do item.onlineAt=100 end
     S.Refresh()
@@ -66,7 +67,7 @@ for _,french in ipairs({false,true}) do
         tag.."the Status column ("..columnWidth..") fits "..row.status:GetText().." ("..row.status:GetUnboundedStringWidth()..")")
 
     -- Compact window: Role and Status fold into the sub-line, the columns and the Status hover go away.
-    local q,qs,qe,V,B=start({484,800},french)
+    local q,qs,qe,V,B=start({484,800},locale)
     assert(B.save(nil,"friend","Cora North","","HEALER"))
     friends(B,{"Ari North","Zen North"})
     for _,item in ipairs(B.records) do if item.fullName=="Cora North" then item.onlineAt=100 end end
@@ -138,9 +139,9 @@ do
 end
 
 -- Blacklists: reasons only (a muted entry shows the icon, not text), actions per list.
-for _,french in ipairs({false,true}) do
-    local tag=french and "FR " or "EN "
-    local p,_,_,S,A=start({1280,800},french)
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local tag=({enUS="EN ",frFR="FR ",deDE="DE "})[locale]
+    local p,_,_,S,A=start({1280,800},locale)
     assert(A.save(nil,"blacklist","Villain Kin","note",nil,{"spam","other"}))
     S.SetSection("blacklist")
     local row=S.rows[1]
@@ -171,9 +172,9 @@ for _,french in ipairs({false,true}) do
 end
 -- Reasons in the sub-line: at most two, then "+N"; narrow rows cut the reasons, never "+N".
 local allIds={"griefing","sabotage","ninja_looting","camping","harassment","fraud","spam","other"}
-for _,french in ipairs({false,true}) do
-    local tag=french and "FR " or "EN "
-    local p,_,_,S,A=start({1280,800},french)
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local tag=({enUS="EN ",frFR="FR ",deDE="DE "})[locale]
+    local p,_,_,S,A=start({1280,800},locale)
     local R=p.RosterRows
     local function label(i) return A.reasonLabel(allIds[i]) end
     local function ids(n) local t={}; for i=1,n do t[i]=allIds[i] end; return t end
@@ -262,9 +263,9 @@ for _,french in ipairs({false,true}) do
     end
 end
 -- Real flow: the cut follows the width of this paint (Bind runs before Arrange), also across sections.
-for _,french in ipairs({false,true}) do
-    local tag=french and "FR " or "EN "
-    local p,_,_,S,A=start({1280,800},french)
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local tag=({enUS="EN ",frFR="FR ",deDE="DE "})[locale]
+    local p,_,_,S,A=start({1280,800},locale)
     assert(A.save(nil,"blacklist","Villain Kin","note",nil,allIds))
     assert(A.save(nil,"friend","Ari North","keep note"))
     p.GuildBlacklist={canShareNote=function() return false end,requestSync=function() end,list=function()
@@ -300,9 +301,9 @@ for _,french in ipairs({false,true}) do
     check(not friendLine:find("+",1,true) and not friendLine:find(A.reasonLabel(allIds[1]),1,true),tag.."Friends row shows no Blacklist reasons: "..friendLine)
 end
 -- Section bands: Favorites and Other friends with their counts.
-for _,french in ipairs({false,true}) do
-    local tag=french and "FR " or "EN "
-    local p,_,_,S,A=start({1280,800},french)
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local tag=({enUS="EN ",frFR="FR ",deDE="DE "})[locale]
+    local p,_,_,S,A=start({1280,800},locale)
     friends(A,names14,{1})
     S.Refresh()
     local first,other=S.favoriteBand,S.otherFriendsBand
@@ -310,10 +311,10 @@ for _,french in ipairs({false,true}) do
         tag.."the Favorites band counts its friends")
     check(other:IsShown() and other.caption:GetText()==p.L("Other friends") and other.count:GetText()=="13",tag.."the Other friends band counts the rest")
     check(first.caption.SetWordWrapArgs[1]==false and other.caption.SetWordWrapArgs[1]==false,tag.."band captions do not wrap beside a count")
-    check(S.pageSize==5 and S.pager.label:GetText()==(french and "1 sur 3" or "1 of 3"),
+    check(S.pageSize==5 and S.pager.label:GetText()==(french and "1 sur 3" or p.L("%d of %d",1,3)),
         tag.."with a favorites band the page holds one row fewer: "..S.pager.label:GetText())
     check(first:GetWidth()==S.rows[1]:GetWidth() and first.points[1][2]==18,tag.."a band is as wide as the rows")
-    check((p.L("Other friends")~="Other friends")==french,tag.."the Other friends caption is localized")
+    check((p.L("Other friends")~="Other friends")==(locale~="enUS"),tag.."the Other friends caption is localized")
     -- Past the only favorite the first band reads Other friends.
     S.offset=2; S.Refresh()
     check(first:IsShown() and first.caption:GetText()==p.L("Other friends") and first.count:GetText()=="13" and not other:IsShown(),
@@ -327,13 +328,13 @@ do
 end
 
 -- Pager under the roster lists: the page holding the first shown row; buttons page, the wheel keeps it in step.
-for _,french in ipairs({false,true}) do
-    local tag=french and "FR " or "EN "
-    local p,s,_,S,A=start({1280,800},french)
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local tag=({enUS="EN ",frFR="FR ",deDE="DE "})[locale]
+    local p,s,_,S,A=start({1280,800},locale)
     friends(A,names14)
     S.Refresh()
     local pager=S.pager
-    local function pg(n) return (french and "%d sur 3" or "%d of 3"):format(n) end
+    local function pg(n) return french and ("%d sur 3"):format(n) or p.L("%d of %d",n,3) end
     check(S.pageSize==6 and pager.label:GetText()==pg(1) and pager.prev:IsShown() and pager.next:IsShown(),
         tag.."14 friends at 6 rows read page 1 of 3: "..pager.label:GetText())
     check(not pager.prev:IsEnabled() and pager.next:IsEnabled(),tag.."page 1 disables Previous only")
@@ -381,10 +382,10 @@ do
     check(S.offset==0,"a blocked pager click does nothing")
 end
 -- Round trip 1 -> 2 -> 3 -> 2 -> 1, a wheel row then Next, and a 45-friend last page, both languages.
-for _,french in ipairs({false,true}) do
-    local tag=french and "FR " or "EN "
-    local function pg(n,z) return (french and "%d sur %d" or "%d of %d"):format(n,z) end
-    local _,s,_,S,A=start({1280,800},french)
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local tag=({enUS="EN ",frFR="FR ",deDE="DE "})[locale]
+    local function pg(n,z) return french and ("%d sur %d"):format(n,z) or (locale=="deDE" and "%d von %d" or "%d of %d"):format(n,z) end
+    local _,s,_,S,A=start({1280,800},locale)
     local names={}
     for i=1,15 do names[i]=string.char(64+i).."ria North" end
     friends(A,names)
@@ -396,7 +397,7 @@ for _,french in ipairs({false,true}) do
     s:fire(S.list,"OnMouseWheel",-1)
     pager.next:Click()
     check(S.offset==6 and pager.label:GetText()==pg(2,3),tag.."a wheel row then Next reads page 2")
-    local _,_,_,S2,A2=start({1280,800},french)
+    local _,_,_,S2,A2=start({1280,800},locale)
     pager=S2.pager
     local many={}
     for i=1,45 do many[i]=string.char(65+(i-1)//26)..string.char(97+(i-1)%26).." North" end
@@ -407,16 +408,16 @@ for _,french in ipairs({false,true}) do
     check(pager.label:GetText()==pg(7,8),tag.."Previous from the last page reads 7: "..pager.label:GetText())
 end
 -- The label fits two-digit pages, in both languages.
-for _,french in ipairs({false,true}) do
-    local tag=french and "FR " or "EN "
-    local _,_,_,S,A=start({1280,800},french)
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local tag=({enUS="EN ",frFR="FR ",deDE="DE "})[locale]
+    local _,_,_,S,A=start({1280,800},locale)
     local names={}
     for i=1,120 do names[i]=string.char(65+(i-1)//26)..string.char(97+(i-1)%26).." North" end
     friends(A,names)
     S.offset=100; S.Refresh()
     local pager=S.pager
     local text=pager.label:GetText()
-    check(text==(french and "17 sur 20" or "17 of 20"),tag.."page 17 of 20: "..text)
+    check(text==(french and "17 sur 20" or locale=="deDE" and "17 von 20" or "17 of 20"),tag.."page 17 of 20: "..text)
     check(pager.label:GetWidth()>=math.ceil(pager.label:GetStringWidth()),tag.."the label fits "..text.." ("..pager.label:GetWidth()..")")
     check(pager.next.points[1][2]+pager.next:GetWidth()==S.list:GetWidth()-24,tag.."the pager still ends 24 px from the right edge")
     check(pager.prev.points[1][2]+24+pager.label:GetWidth()==pager.next.points[1][2],tag.."the grown label does not overlap Next")

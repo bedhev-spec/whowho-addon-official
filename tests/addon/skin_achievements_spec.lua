@@ -31,7 +31,7 @@ end
 
 local width_of={1284,1054,724}
 for _,width in ipairs(width_of) do
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         local tag=width.." "..language
         local p,_,_,S=K.boot(width,{theme="forever"},nil,language)
         S.SetSection("achievements")

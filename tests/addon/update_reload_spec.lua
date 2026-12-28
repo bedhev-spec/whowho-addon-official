@@ -17,6 +17,7 @@ local releases={
     {"1.2.4",{"MailSuggest.lua"}},
     {"1.2.5",{"ForeverSkin.lua","ForeverSkinControls.lua","ForeverSkinBanners.lua"}},
     {"1.2.6",{"BattleNetFriends.lua"}},
+    {"1.2.7",{"LocaleDe.lua"}},
 }
 local tocBeforeThem=80 -- Lua files in the TOC of 1.2.1, which 1.2.0 shares
 do

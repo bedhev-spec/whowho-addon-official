@@ -23,7 +23,7 @@ local function fresh(preferences,db,options)
     local A=p.manual
     e.WhowhoEncounterDB=options.history
     local locale=options.locale or (options.french and "frFR" or "enUS")
-    local tradeName=locale=="frFR" and "Commerce" or "Trade"
+    local tradeName=({frFR="Commerce",deDE="Handel"})[locale] or "Trade"
     e.GetLocale=function() return locale end
     e.UnitGUID=function(token) assert(token=="player"); return selfGuid end
     e.Enum={PermanentChatChannelType={Zone=1,Custom=3}}
@@ -573,7 +573,27 @@ assert(not guildView.muteBlacklistGuild:IsEnabled() and guildView.muteBlacklistP
 assert(missingGuild.db.muteBlacklistGuild and not missingGuild.manual.chatMute.setGuild(false))
 visibleText(guildView.muteBlacklistGuild,"Guild chat unavailable.")
 assert(not incoming(limitedGuild,primaryName,primaryGuid,GUILD) and incoming(limitedGuild,primaryName,primaryGuid,groupEvents[1]))
-for _,option in ipairs({{missingChannelAPI=true},{locale="deDE"}}) do
+do
+    local german,_,germanEnv,filterGerman=fresh(env.WhowhoPreviewDB,env.WhowhoAddressBookDB,{locale="deDE"})
+    assert(german.manual.chatMute.tradeSupported())
+    german.Shell.SetSection("settings")
+    german.Shell.settingsTabs.general:Click()
+    for _,text in ipairs({"Include General and Trade","Built-in channels only, for muted players."}) do
+        assert(german.L(text)~=text)
+        visibleText(german.Shell.muteBlacklistCityTrade,german.L(text))
+    end
+    assert(incoming(filterGerman,primaryName,primaryGuid,CHANNEL,nil,GENERAL,3))
+    assert(incoming(filterGerman,primaryName,primaryGuid,CHANNEL,nil,TRADE,TRADE_SLOT))
+    local germanTrade=germanEnv.C_ChatInfo.GetChannelInfoFromIdentifier
+    germanEnv.C_ChatInfo.GetChannelInfoFromIdentifier=function(identifier)
+        local info=germanTrade(identifier)
+        info.name,info.shortcut="Services","Services"
+        return info
+    end
+    assert(not incoming(filterGerman,primaryName,primaryGuid,CHANNEL,nil,TRADE,TRADE_SLOT),"a channel not named Handel stays visible")
+    assert(incoming(filterGerman,primaryName,primaryGuid,CHANNEL,nil,GENERAL,3))
+end
+for _,option in ipairs({{missingChannelAPI=true},{locale="esES"}}) do
     local generalOnly,_,_,filterGeneral=fresh(env.WhowhoPreviewDB,env.WhowhoAddressBookDB,option)
     assert(generalOnly.Shell.muteBlacklistCityTrade:IsEnabled() and not generalOnly.manual.chatMute.tradeSupported())
     generalOnly.Shell.SetSection("settings")

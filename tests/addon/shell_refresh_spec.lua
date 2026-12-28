@@ -34,7 +34,7 @@ end
 local function search(S,text) S.searchBox:SetText(text); S.Refresh() end
 
 -- Count text: friend and entry wording, "N of M" only while narrowed, overflow range, in English then French.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,S,state=fresh({1284,800},locale)
     local function expect(format,...)
         local want=p.L(format,...)
@@ -72,7 +72,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
 end
 
 -- Compact count: a blacklist whose list is too narrow for the title keeps the total; the range lives in the pager.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,S=fresh({1000,800},locale)
     check(S.layoutMode=="intermediate" and S.navFrame:GetWidth()==p.LayoutMetrics.compactNavWidth,"intermediate layout narrows the list")
     S.nav.blacklist:Click()
@@ -107,14 +107,14 @@ for _,locale in ipairs({"enUS","frFR"}) do
 end
 
 -- Count fit: the plain text's real width decides, not a fixed reserve.
-do
-    local p,s,S=fresh({1272,800},"frFR")
+for _,language in ipairs({"frFR","deDE"}) do
+    local p,s,S=fresh({1272,800},language)
     S.nav.blacklist:Click()
     addBlacklist(p,1,12); S.Refresh()
     local room=S.list:GetWidth()-200-S.pageTitle:GetWidth()
     check(#S.filtered==12 and S.visibleRows<12,"fixture has more entries than rows")
-    check(room<144,"reserve of the old rule would not fit: "..room)
-    check(S.count:GetText()==p.L("%d entries",12),"French count stays in the header: "..S.count:GetText())
+    check(language~="frFR" or room<144,"reserve of the old rule would not fit: "..room)
+    check(S.count:GetText()==p.L("%d entries",12),language.." count stays in the header: "..S.count:GetText())
     check(S.count:GetStringWidth()+16<=room,"count fits beside the title")
     search(S,"VillainA"); check(S.count:GetText()==p.L("%d of %d entries",1,12),"narrowed French form fits: "..S.count:GetText())
     -- Real text wider than the room falls back to the range.
@@ -133,8 +133,8 @@ do
     check(s.forbiddenCalls==0,"count fit performs no forbidden actions")
 end
 -- Guild: the title keeps the total at a 3-digit offset; the pager shows the range.
-do
-    local p,s,S,state=fresh({1280,800},"frFR")
+for _,language in ipairs({"frFR","deDE"}) do
+    local p,s,S,state=fresh({1280,800},language)
     S.nav.guildBlacklist:Click()
     for i=1,400 do state.entries[i]={name="Guilty"..string.char(65+i%26,97+i%7).." Kin"..string.char(65+i%25),reasonIds={"other"}} end
     S.Refresh()
@@ -169,7 +169,7 @@ do
 end
 
 -- A favorite takes one row, so the pager range ends one row earlier.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,S=fresh({500,800},locale)
     for i=1,14 do addRecord(p,"friend","Friend"..string.char(64+i).." Kin") end
     S.nav.friend:Click(); S.Refresh()
@@ -242,11 +242,11 @@ do
 end
 
 -- Empty text for every list state, in English then French.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,S,state=fresh({1280,800},locale)
     local function expect(english,label)
         check(S.emptyLabel:IsShown() and S.emptyLabel:GetText()==p.L(english),locale.." "..label..": "..S.emptyLabel:GetText())
-        if locale=="frFR" then check(S.emptyLabel:GetText()~=english,label.." is translated") end
+        if locale~="enUS" then check(S.emptyLabel:GetText()~=english,label.." is translated") end
     end
     -- No records at all: the text offers Add; clearing search or filters would not help.
     local function onlyAdd(label,add)
@@ -300,7 +300,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
 end
 
 -- Empty detail pane: one prompt, no labels or buttons, until a record is selected.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,S,state=fresh({1280,800},locale)
     addFriends(p,1,1); addBlacklist(p,1,1); setGuild(state,1)
     local d,C=S.detail,p.colors
@@ -312,7 +312,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         check(d.prompt.SetWordWrapArgs and d.prompt.SetWordWrapArgs[1]==true,locale.." "..nav.." prompt wraps")
         check(select(3,d.prompt:GetPoint())==-23,locale.." "..nav.." prompt sits at the header top")
         check(S.selected==nil and d.prompt:GetText()==p.L(english),locale.." "..nav.." prompt: "..d.prompt:GetText())
-        if locale=="frFR" then check(d.prompt:GetText()~=english,nav.." prompt is translated") end
+        if locale~="enUS" then check(d.prompt:GetText()~=english,nav.." prompt is translated") end
         check(d.prompt:IsShown() and d.prompt.textColor[1]==C.muted[1] and d.prompt.textColor[3]==C.muted[3],
             locale.." "..nav.." prompt is a muted wrapping label")
         check(d.prompt:GetWidth()==S.details:GetWidth()-50,locale.." "..nav.." prompt spans the pane")
@@ -333,7 +333,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     if locale=="frFR" then check(S.searchLabel:GetText()=="Rechercher dans la liste noire de guilde","French guild search placeholder") end
 end
 -- An empty page has nothing to select: its pane says so, and the hint returns with the first entry.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,S,state=fresh({1280,800},locale)
     local d=S.detail
     local function prompt(nav,english,why)
@@ -408,7 +408,7 @@ for _,case in ipairs({{viewport={1280,800},wide=true},{viewport={1000,800},wide=
 end
 
 -- Personal saves that miss the guild list share one set of messages on both save paths.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,S,state=fresh({1280,800},locale)
     local function save(page,name)
         S.nav[page]:Click(); S.addButton:Click()
@@ -422,7 +422,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         state.result=case[1]
         local c=save("guildBlacklist","Guild"..case[1].." Kin")
         check(c.form:IsShown() and c.formError:GetText()==p.L(case[2]),locale.." guild page "..case[1]..": "..c.formError:GetText())
-        if locale=="frFR" then check(c.formError:GetText()~=case[2],"guild page message is translated") end
+        if locale~="enUS" then check(c.formError:GetText()~=case[2],"guild page message is translated") end
         c.formCancel:Click()
     end
     -- Blacklist page Add: the footer shows the message after the save.
@@ -432,7 +432,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         save("blacklist","Local"..case[1].." Kin")
         check(S.footer:GetText()==p.L(case[2]),locale.." blacklist page "..case[1]..": "..S.footer:GetText())
         check(S.footer.textColor[1]==p.colors.warning[1] and S.footer.textColor[2]==p.colors.warning[2],locale.." blacklist page "..case[1].." is amber")
-        if locale=="frFR" then check(S.footer:GetText()~=case[2],"blacklist page message is translated") end
+        if locale~="enUS" then check(S.footer:GetText()~=case[2],"blacklist page message is translated") end
     end
     state.result=nil
     check(s.forbiddenCalls==0,"personal save messages perform no forbidden actions")

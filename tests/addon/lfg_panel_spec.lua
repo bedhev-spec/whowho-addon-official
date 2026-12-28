@@ -432,4 +432,29 @@ do
     check(p2.L("Group browser")=="Recherche de groupe" and p2.L("Highlight Friends and blacklisted players in the group browser")=="Surligner les amis et les joueurs de la liste noire dans la recherche de groupe","the settings band and row read French")
 end
 
+-- German: our own strings, and each line stays one line inside the 380 px cap.
+do
+    local p3,s3,e3=T.H.fresh(root,nil,nil,{region=3,time=100})
+    p3.Signals.limits.text,p3.Signals.limits.total=math.huge,math.huge
+    e3.GetLocale=function() return "deDE" end
+    local w3=fakes(e3,true)
+    s3:event("ADDON_LOADED","WhoWho")
+    assert(p3.manual.save(nil,"blacklist","Veyra Ashfall","",nil,{"fraud"}))
+    for i=2,7 do assert(p3.manual.save(nil,"blacklist",names[i],"",nil,{"other"})) end
+    local function fit(id,members,last)
+        L.listing(s3,id,"Veyra Ashfall",members)
+        w3.hover(id)
+        local text=lines(s3,w3)
+        check(text:sub(-#last-1)=="\n"..last,"German last line: "..last)
+        local _,label=ours(s3,w3.panel)
+        local size=select(2,label:GetFont())
+        for line in (text.."\n"):gmatch("([^\n]*)\n") do
+            local _,chars=line:gsub("|cff%x%x%x%x%x%x",""):gsub("|r",""):gsub("[^\128-\191]","")
+            check(chars*size*.56<=380,"German tooltip line fits: "..line)
+        end
+    end
+    fit(1,{"Test Bbb","Test Ccc","Test Ddd","Test Eee","Test Fff","Test Ggg"},p3.L("+%d more",2))
+    fit(2,{"Test Bbb","Test Ccc","Test Ddd","Test Eee","Test Fff"},p3.L("+1 more"))
+end
+
 print("RESULT lfg-panel simulated "..T.count().." passed")

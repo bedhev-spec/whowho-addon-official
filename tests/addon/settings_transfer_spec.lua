@@ -38,7 +38,7 @@ end
 local function names(A) local out={}; for _,r in ipairs(A.records) do out[#out+1]=r.fullName end; table.sort(out); return table.concat(out,",") end
 
 -- Captions, texts and the five states of the page, both languages.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local tag=locale..": "
     local p,s,e,S,A,ui=boot({1284,800},locale)
     local L=p.L
@@ -51,7 +51,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(ui.importHint:GetText()==L("Paste a WhoWho text here") and ui.importHint:IsShown(),tag.."the placeholder shows while the field is empty")
     check(ui.exportField.SetMaxLettersArgs[1]==0 and ui.importField.SetMaxLettersArgs[1]==0,tag.."both fields take any length")
     check(ui.exportField:GetText()=="" and not ui.exportInfo:IsShown(),tag.."nothing is exported before the click")
-    check(ui.exportButton.label:GetText()==(locale=="frFR" and "Générer" or "Generate"),tag.."the button reads Generate")
+    check(ui.exportButton.label:GetText()==(locale=="frFR" and "Générer" or p.L("Generate")),tag.."the button reads Generate")
     check(not ui.exportField:IsEnabled() and ui.exportButton:IsEnabled(),tag.."the export field is off while empty")
     check(ui.result.fontStyle[2]==14 and ui.friends.fontStyle[2]==13,tag.."the result is body size, the Friends line small")
     check(ui.result.textColor[1]==p.colors.text[1] and ui.result.textColor[1]~=p.colors.muted[1] and ui.friends.textColor[1]==p.colors.muted[1],tag.."result in text colour, Friends muted")
@@ -157,7 +157,7 @@ do
 end
 
 -- Import: confirmation, cancel, save, refusals.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local tag=locale..": "
     local p,s,e,S,A,ui=boot({1284,800},locale)
     local L=p.L
@@ -215,7 +215,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
 end
 
 -- Three imports in a row: each answers visibly and the button stays live; typing drops the old answer, an addon SetText does not.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     for _,notes in ipairs({false,true}) do
         local tag=locale.." notes="..tostring(notes)..": "
         local p,s,e,S,A,ui=boot({1284,800},locale)
@@ -285,7 +285,7 @@ do
 end
 
 -- An import whose only change is a class: confirmation 0 added and 1 updated, the row marked, the same text again says nothing new.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,e,S,A,ui=boot({1284,800},locale)
     local L=p.L
     local entry=put(A,{fullName="Colour Only"}); A.refresh()
@@ -293,6 +293,12 @@ for _,locale in ipairs({"enUS","frFR"}) do
     local incoming=assert(p.BlacklistTransfer.encode(fake,3,false,{r1="MAGE"}))
     ui.importField:SetText(incoming); ui.importButton:Click()
     check(ui.dialog:IsShown() and ui.dialog.message:GetText()==L("Add %s and update %d?",L(p.Plural(0,"%d player","%d players"),0),1),locale..": a class-only text asks about 1 update")
+    local cancel,confirm=ui.dialog.cancel,ui.dialog.confirm
+    local left,right=cancel.points[1],confirm.points[1]
+    check(#cancel.points==1 and #confirm.points==1 and left[3]==24 and right[3]==24,locale..": both buttons 24 px above the bottom")
+    check(right[2]-confirm:GetWidth()/2-(left[2]+cancel:GetWidth()/2)==12,locale..": 12 px between Cancel and Import")
+    check(left[2]-cancel:GetWidth()/2==-(right[2]+confirm:GetWidth()/2),locale..": the pair is centred")
+    check(locale~="enUS" or left[2]==-56 and right[2]==56,locale..": English stays at -56/+56")
     ui.dialog.confirm:Click()
     check(A.store.find(3,"Colour Only").importedClass=="MAGE" and p.db.importMarks and p.db.importMarks[entry.id]==true,locale..": the class is saved and the row marked")
     check(ui.result:GetText()==L("%d added, %d updated, %d unchanged, %d skipped.",0,1,0,0),locale..": the result line")
@@ -396,7 +402,7 @@ do
 end
 
 -- Singular and plural, 0 / 1 / 2, both languages; the cursor starts at the left; an old export goes when the page is shown again.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local tag=locale..": "
     local p,s,e,S,A,ui=boot({1284,800},locale)
     local L=p.L
@@ -408,7 +414,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
         for i=1,n do put(A,{fullName="Exp"..string.char(96+i).." Test"}) end
         A.refresh()
         ui.exportButton:Click()
-        check(ui.exportInfo:GetText()==L("%s. Press Ctrl+C to copy.",players(n)) and ui.exportInfo:GetText():find(n==1 and (locale=="enUS" and "^1 player%." or "^1 joueur%.") or "^2 ")~=nil,tag..n.." exported: "..tostring(ui.exportInfo:GetText()))
+        check(ui.exportInfo:GetText()==L("%s. Press Ctrl+C to copy.",players(n)) and ui.exportInfo:GetText():find(n==1 and ({enUS="^1 player%.",frFR="^1 joueur%.",deDE="^1 Spieler%."})[locale] or "^2 ")~=nil,tag..n.." exported: "..tostring(ui.exportInfo:GetText()))
         check(ui.exportField.cursor==0 and ui.exportField.highlight[1]==0 and ui.exportField.highlight[2]==-1 and ui.exportField:HasFocus(),tag.."the cursor starts at the left and everything is selected")
     end
     -- The dialog's first count: 0, 1 and 2 added.
@@ -517,7 +523,7 @@ end
 
 -- The tab strip: six captions in both languages, no overlap, two lines when the trimmed strip does not fit, pages 40 px lower then.
 local widths={}
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     for _,viewport in ipairs({484,640,724,1064,1284}) do
         local p,s,e,S,A,ui=boot({viewport,800},locale)
         local tag=locale.." "..viewport..": "
@@ -564,7 +570,7 @@ for _,locale in ipairs({"enUS","frFR"}) do
     end
 end
 -- One width on each side of the flip: the most a tab gives up is 12 px.
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,e,S=boot({1284,800},locale)
     local strip=-6
     for _,tab in pairs(S.settingsTabs) do strip=strip+tab.fullWidth+6 end

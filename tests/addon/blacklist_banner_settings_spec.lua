@@ -443,33 +443,35 @@ do
     check(fresh({bannerOpacity=101}).db.bannerOpacity==100,"saved opacity above the range clamps to 100%")
 end
 
-do
+for _,words in ipairs({
+    {"frFR","Opacité de la bannière",{"Alertes","Amis","Rencontres","Général","Import/Export","Nouveautés"},{"Dernière heure","Récentes","Antérieures"},"Terminées"},
+    {"deDE","Deckkraft des Banners",{"Alarme","Freunde","Treffen","Allgemein","Import/Export","Neuerungen"},{"Letzte Stunde","Neulich","Früher"},"Beendet"},
+}) do
+    local locale,opacityText,settingsTabs,encounterTabs,endedText=table.unpack(words)
     local p,s,e=H.fresh(root,nil,{484,800},{region=3,time=100})
-    e.GetLocale=function() return "frFR" end
+    e.GetLocale=function() return locale end
     s:event("ADDON_LOADED","WhoWho")
     p.Toggle()
     local S=p.Shell
     S.SetSection("settings")
-    local caption=assert(visibleField(S.settings,function(t) return t=="Opacité de la bannière" end))
+    local caption=assert(visibleField(S.settings,function(t) return t==opacityText end))
     local _,captionX=caption:GetPoint()
     local _,sliderX=S.bannerOpacitySlider:GetPoint()
     check(sliderX>=captionX+caption:GetUnboundedStringWidth()+8 and S.bannerOpacitySlider:GetWidth()>=48
-        and S.bannerOpacityLabel:GetText()=="72%","compact French Alerts keeps a usable localized opacity row")
-    local settingsTabs={"Alertes","Amis","Rencontres","Général","Import/Export","Nouveautés"}
+        and S.bannerOpacityLabel:GetText()=="72%","compact "..locale.." Alerts keeps a usable localized opacity row")
     checkTabs(p,S.settings,settingsTabs,1,2,2)
     S.settingsTabs.general:Click()
     checkTabs(p,S.settings,settingsTabs,4,2,2)
     S.SetSection("encounters")
-    local encounterTabs={"Dernière heure","Récentes","Antérieures"}
     local final=visibleField(S.encounters,function(text) return text==encounterTabs[3] end):GetParent()
     final:Click()
     checkTabs(p,S.encounters,encounterTabs,3)
     local finalWidth=final:GetWidth()
     e.GetServerTime=function() return nil end
     S.encounters:Refresh()
-    encounterTabs[3]="Terminées"
+    encounterTabs[3]=endedText
     checkTabs(p,S.encounters,encounterTabs,3)
-    check(final:GetWidth()==finalWidth,"changing Antérieures to Terminées keeps the tab strip stable")
+    check(final:GetWidth()==finalWidth,"changing the last tab caption keeps the tab strip stable")
     e.UIParent:SetSize(1280,800)
     S.Layout()
     checkTabs(p,S.encounters,encounterTabs,3)

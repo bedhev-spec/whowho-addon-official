@@ -4,7 +4,7 @@ local H=dofile(root.."/tests/addon/harness.lua")
 local count=0
 local function check(value,label) count=count+1; assert(value,label) end
 
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,e=H.fresh(root,nil,{1280,800},{region=3,time=100})
     e.GetLocale=function() return locale end
     s:event("ADDON_LOADED","WhoWho")
@@ -41,13 +41,20 @@ for _,locale in ipairs({"enUS","frFR"}) do
     check(S.sortByName==false and S.sortButton.label:GetText()~=before,locale.." Character header toggles sort")
     S.sortButton:Click()
     check(S.sortByName and S.sortButton.label:GetText()==before,locale.." sort toggles back")
+
+    -- The compact Filters button is 124 px fixed, with a 20 px icon and a 7 px gap; no page shows it today.
+    local toggle=S.filterToggle
+    for _,text in ipairs({p.L("Filters"),p.L("Filters (%d)",3)}) do
+        toggle.label:SetText(text)
+        check(toggle.label:GetUnboundedStringWidth()+toggle.icon:GetWidth()+7<=toggle:GetWidth(),locale.." fits the button: "..text)
+    end
 end
 
--- French at the narrowest window, hidden labels measuring 0 (as the guild strip spec models).
-do
+-- French and German at the narrowest window, hidden labels measuring 0 (as the guild strip spec models).
+for _,language in ipairs({"frFR","deDE"}) do
     local clock={region=3,time=100}
     local p,s,e=H.fresh(root,nil,{440,740},clock)
-    e.GetLocale=function() return "frFR" end
+    e.GetLocale=function() return language end
     local create=e.CreateFrame
     e.CreateFrame=function(...)
         local frame=create(...)

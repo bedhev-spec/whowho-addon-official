@@ -34,7 +34,6 @@ local function confirmation(parent)
             P.Signals.emit("userDataChanged") -- a Clear is a user edit: it starts the save reminder
         end
     end,"Destructive")
-    confirm:SetPoint("BOTTOM",56,24)
     P.RoundButton(confirm,true); P.RoundButton(cancel)
     P.ButtonIcon(confirm,"trash",16); P.FitButton(confirm)
     dialog.confirm,dialog.cancel=confirm,cancel
@@ -62,6 +61,7 @@ function Clear.Open(parent,mode)
     box:SetHeight(132+bodyHeight)
     -- As in the delete dialog: 12 px between the buttons, the pair centred. On every open, as the caption sets the width.
     box.cancel:ClearAllPoints(); box.cancel:SetPoint("BOTTOM",-(box.confirm:GetWidth()+12)/2,24)
+    box.confirm:ClearAllPoints(); box.confirm:SetPoint("BOTTOM",(box.cancel:GetWidth()+12)/2,24)
     box.target={store=P.GroupStore.active,region=A.region,mode=mode}
     box:Show(); box:Raise()
 end

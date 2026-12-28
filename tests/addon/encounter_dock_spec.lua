@@ -97,11 +97,11 @@ do
 end
 
 -- No selection: the docked pane stays, empty but for the Friends-style prompt; a selection replaces it.
-for _,french in ipairs({false,true}) do
-    local tag=french and "FR" or "EN"
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
+    local tag=({enUS="EN",frFR="FR",deDE="DE"})[locale]
     local c=world({"Aria Stone"},{100})
-    if french then
-        c.e.GetLocale=function() return "frFR" end
+    if locale~="enUS" then
+        c.e.GetLocale=function() return locale end
         c.p.InitLanguage()
     end
     c.e.UIParent:SetSize(1280,800)
@@ -110,7 +110,7 @@ for _,french in ipairs({false,true}) do
     F.Layout()
     local card=panel(c)
     local scroll=assert(S.find(card,function(f) return f.kind=="ScrollFrame" end))
-    local text=french and "Sélectionnez une rencontre pour voir les détails" or "Select an encounter to see details"
+    local text=french and "Sélectionnez une rencontre pour voir les détails" or c.p.L("Select an encounter to see details")
     local function prompt() return T.visibleField(card,function(t) return t==text end) end
     local hint=prompt()
     check(card:IsVisible() and card:GetHeight()==c.pane:GetHeight() and leftEdge(card):IsShown(),tag.." the empty detail pane shows at full height")

@@ -608,7 +608,7 @@ do
     local facets={{"friend","roleFilter"},{"friend","classFilter"},{"friend","statusFilter"},{"blacklist","classFilter"}}
     local function visibleCount(list) local n=0 for _,t in ipairs(list) do if t:IsShown() then n=n+1 end end return n end
     for _,width in ipairs({1284,724,480}) do
-        for _,language in ipairs({"enUS","frFR"}) do
+        for _,language in ipairs({"enUS","frFR","deDE"}) do
             local tag0=width.." "..language
             local w,sx,env,Sx=K.boot(width,{theme="forever"},nil,language)
             local _,_,_,Sp=K.boot(width,nil,nil,language)
@@ -761,7 +761,7 @@ local function audit(world,sx,Sx,tag)
     end
 end
 for _,width in ipairs({1284,1054,724}) do
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         local tag=width.." "..language
         local w,sx,env,Sx=K.boot(width,{theme="forever"},nil,language)
         check(w.ForeverSkin.active(),tag..": the skin runs")

@@ -102,6 +102,16 @@ do
     check(r.title()=="Version "..r.version(),"French title")
 end
 
+-- German fits: caption and title on one line, the rule in its two.
+do
+    local r=login{prefs=copy(OLD),locale="deDE"}
+    r.enter()
+    local f=r.frame()
+    check(f.caption:GetText()==r.p.L("WhoWho updated") and f.rule:GetText()==r.p.L("Click to open the change log."),"German caption and rule line")
+    for _,label in ipairs({f.caption,f.title}) do check(label:GetUnboundedStringWidth()<=label:GetWidth(),"German one line fits: "..label:GetText()) end
+    check(f.rule:GetStringHeight()<=2*math.ceil(select(2,f.rule:GetFont())*1.3),"German rule fits two lines")
+end
+
 -- A fresh install is marked seen silently.
 do
     local r=login()

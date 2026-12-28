@@ -7,7 +7,7 @@ local function check(cond,msg)
     if not cond then print("FAIL "..msg); os.exit(1) end
 end
 
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     for _,viewport in ipairs({{1284,800},{496,800}}) do
         local p,s=H.fresh(root,{language=language},viewport,{region=3,time=100})
         s:event("ADDON_LOADED","WhoWho"); p.Toggle()

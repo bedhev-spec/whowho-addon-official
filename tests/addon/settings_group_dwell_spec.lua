@@ -87,12 +87,13 @@ do
 end
 
 -- The narrowest window: the switch goes under the text, which keeps a readable column and a sane row height.
-for _,case in ipairs({{"English",nil,"Record a player after"},{"French","frFR","Enregistrer un joueur après"}}) do
-    local p,_,S=boot(case[2] and {language="frFR"} or nil,case[2],{496,800})
+for _,case in ipairs({{"English",nil,"Record a player after"},{"French","frFR","Enregistrer un joueur après"},{"German","deDE","Spieler erfassen nach"}}) do
+    local p,_,S=boot(case[2] and {language=case[2]} or nil,case[2],{496,800})
     local row,switch=S.groupDwell:GetParent(),S.groupDwell
     local all=texts(S.settings)
     local heading=all[case[3]]
-    local help=all[case[2] and "Il doit rester ce temps dans le groupe. Évite d’enregistrer un changement de couche ou un groupe formé pour un seul monstre. Même durée pour votre équipe en champ de bataille et en arène."
+    local help=all[case[2]=="deDE" and p.L("They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster. The same stay applies to your team in battlegrounds and arenas.")
+        or case[2] and "Il doit rester ce temps dans le groupe. Évite d’enregistrer un changement de couche ou un groupe formé pour un seul monstre. Même durée pour votre équipe en champ de bataille et en arène."
         or "They must stay this long in the group. This avoids recording a layer change or a group formed for a single monster. The same stay applies to your team in battlegrounds and arenas."]
     check(heading and help and row:IsVisible(),case[1]..": the row is shown at 496")
     check(row:GetWidth()<400,case[1]..": fixture, a compact Settings pane")

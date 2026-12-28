@@ -480,18 +480,19 @@ do
 end
 
 -- The switch: one row under the title; it shows one of three panes; a banner click lands on Blacklist.
-for _,french in ipairs({false,true}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
     local c=W.world()
-    if french then
-        c.e.GetLocale=function() return "frFR" end
+    if locale~="enUS" then
+        c.e.GetLocale=function() return locale end
         c.p.InitLanguage()
     end
     local S=c.p.Shell
     c.p.Toggle()
     S.SetSection("encounters")
-    local tag=french and "FR" or "EN"
+    local tag=({enUS="EN",frFR="FR",deDE="DE"})[locale]
     local switch=S.viewSwitch
     local names={french and "Liste noire" or "Blacklist",french and "Groupe JcE" or "PvE group",french and "Groupe JcJ" or "PvP group"}
+    if locale=="deDE" then names={c.p.L("Blacklist"),c.p.L("PvE group"),c.p.L("PvP group")} end
     check(S.encountersView=="blacklist" and S.encounters:IsShown() and not S.groups:IsShown() and switch:IsShown(),
         tag.." the page opens on Blacklist")
     local buttons={}
@@ -503,8 +504,8 @@ for _,french in ipairs({false,true}) do
     check(S.footer:GetText()==manual,tag.." the Blacklist view keeps the usual footer")
     buttons[2]:Click()
     check(S.encountersView=="group" and S.groups:IsShown() and not S.encounters:IsShown() and not S.pvpGroups:IsShown(),tag.." PvE group shows its pane only")
-    check(S.footer:GetText()==recorded and (french or recorded:find("30 days",1,true))
-        and (not french or recorded:find("30 jours",1,true)),tag.." the PvE view says what it records: "..S.footer:GetText())
+    check(S.footer:GetText()==recorded and (locale~="enUS" or recorded:find("30 days",1,true))
+        and (not french or recorded:find("30 jours",1,true)) and (locale~="deDE" or recorded:find("30 Tage",1,true)),tag.." the PvE view says what it records: "..S.footer:GetText())
     buttons[1]:Click()
     check(S.encountersView=="blacklist" and S.encounters:IsShown() and not S.groups:IsShown(),tag.." Blacklist brings the encounters back")
     check(S.footer:GetText()==manual,tag.." and the usual footer")
@@ -536,10 +537,10 @@ end
 
 -- The switch lives in the title band, right-aligned with the list, centred on the title: wide, intermediate and compact.
 for _,viewport in ipairs({1500,1150,940,500}) do
-    for _,french in ipairs({false,true}) do
+    for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
         local c=W.world()
-        if french then
-            c.e.GetLocale=function() return "frFR" end
+        if locale~="enUS" then
+            c.e.GetLocale=function() return locale end
             c.p.InitLanguage()
         end
         c.e.UIParent:SetSize(viewport,800)
@@ -548,7 +549,7 @@ for _,viewport in ipairs({1500,1150,940,500}) do
         S.Layout()
         S.SetSection("encounters")
         local switch=S.viewSwitch
-        local tag=(french and "FR " or "EN ")..S.layoutMode.." "..viewport
+        local tag=(({enUS="EN ",frFR="FR ",deDE="DE "})[locale])..S.layoutMode.." "..viewport
         local point,relative,relativePoint,x,y=switch:GetPoint()
         check(point=="TOPRIGHT" and relative==S.encounters and relativePoint=="TOPLEFT" and -y==20,
             tag.." the switch hangs from its top right corner in the title band")
@@ -593,15 +594,15 @@ do
 end
 
 -- Narrow window (the 480 px minimum) and French: nothing overlaps, everything stays inside the pane.
-for _,french in ipairs({false,true}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
     local c=W.world()
     W.seed(c)
-    if french then
-        c.e.GetLocale=function() return "frFR" end
+    if locale~="enUS" then
+        c.e.GetLocale=function() return locale end
         c.p.InitLanguage()
     end
     c.show()
-    local tag=(french and "FR" or "EN").." narrow"
+    local tag=(({enUS="EN",frFR="FR",deDE="DE"})[locale]).." narrow"
     local S=c.p.Shell
     check(S.layoutMode=="compact" and c.pane:GetWidth()==380,tag.." the pane is the 380 px compact one")
     local L=c.p.L

@@ -26,7 +26,7 @@ local function dotsIn(set,from,to)
     return n,first,last
 end
 
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     for _,viewport in ipairs({{1280,800},{1000,800},{700,800}}) do
         local config={region=3,time=NOW}
         local p,s,e=H.fresh(root,nil,viewport,config)
@@ -64,8 +64,9 @@ for _,locale in ipairs({"enUS","frFR"}) do
             check(top(d.heading)<top(d.observationLabel) and top(d.observationLabel)<top(d.attemptLabel) and top(d.attemptLabel)<top(d.noteLabel),tag.." row order")
             check(textBottom(d.heading)<=top(d.observationLabel) and textBottom(d.observationLabel)<=top(d.attemptLabel) and textBottom(d.attemptLabel)<=top(d.noteLabel),tag.." rows do not overlap")
             local expected=fr and seenText:gsub("^Today","Aujourd’hui"):gsub("^Never","Jamais") or seenText
+            if locale=="deDE" then local at=seenText:match("^Today (.*)"); expected=at and p.L("Today %s",at) or p.L(seenText) end
             check(d.observation:GetText()==expected,tag.." last seen value "..d.observation:GetText())
-            if checkText then check(d.attempt:GetText()==(fr and "Non vérifié" or checkText),tag.." checked value "..d.attempt:GetText()) end
+            if checkText then check(d.attempt:GetText()==(fr and "Non vérifié" or p.L(checkText)),tag.." checked value "..d.attempt:GetText()) end
             -- Each row: muted 13 Regular label left; value right-aligned in 14 SemiBold text ink (status colours aside); one solid rule under the whole row.
             local rules={}
             local textInk={p.colors.text,p.colors.online,p.colors.warning,p.colors.listedOffline}

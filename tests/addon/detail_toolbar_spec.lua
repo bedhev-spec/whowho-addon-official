@@ -16,7 +16,7 @@ local function bordered(button,color)
     return true
 end
 
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     for _,viewport in ipairs({{1280,800},{1000,800},{700,800}}) do
         local p,s,e=H.fresh(root,nil,viewport,{region=3,time=100})
         e.GetLocale=function() return locale end

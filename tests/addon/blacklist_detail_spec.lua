@@ -55,7 +55,7 @@ end
 local stamp="2026-11-21 18:20"
 local longNote=("Camped the dungeon entrance and insulted everyone in range. "):rep(12)
 
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     for _,viewport in ipairs({{1280,800},{1000,800},{700,800}}) do
         local p,S,state=fresh(viewport,locale)
         local A,d,rows=p.manual,S.detail,p.RosterRows

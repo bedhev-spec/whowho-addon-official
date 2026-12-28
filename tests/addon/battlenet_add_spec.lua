@@ -298,7 +298,7 @@ end
 
 -- The button stays inside the card and under its content.
 local function top(frame) return -frame.points[#frame.points][3] end
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     for _,window in ipairs({472,951,952,1131,1132,1260}) do
         local tag=language.." "..window..": "
         local W=world({language=language,width=window+24})

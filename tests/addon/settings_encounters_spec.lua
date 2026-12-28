@@ -29,7 +29,8 @@ local ORDER={"alerts","friends","encounters","general","transfer","changelog"}
 
 -- Tab order and captions, both languages; the strip fits the pane at every width.
 for _,case in ipairs({{"enUS",{"Alerts","Friends","Encounters","General","Import/Export","Change log"}},
-        {"frFR",{"Alertes","Amis","Rencontres","Général","Import/Export","Nouveautés"}}}) do
+        {"frFR",{"Alertes","Amis","Rencontres","Général","Import/Export","Nouveautés"}},
+        {"deDE",{"Alarme","Freunde","Treffen","Allgemein","Import/Export","Neuerungen"}}}) do
     for _,width in ipairs({484,724,1064,1284}) do
         local p,_,S=boot({width,800},case[1])
         local pane=S.settings

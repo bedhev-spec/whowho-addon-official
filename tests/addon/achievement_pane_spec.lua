@@ -1,6 +1,11 @@
 -- Achievements page: nav item, title and earned count. Simulated widgets; client checks are pending.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
+-- German expectations come from the table; the French and English literals prove wording.
+local function said(p,language,en,fr)
+    if language=="deDE" then return p.L(en) end
+    return language=="frFR" and fr or en
+end
 local count=0
 local function check(cond,msg)
     count=count+1
@@ -50,8 +55,8 @@ local function firstRun(p,section)
     return n
 end
 -- Count text for the first-run earned rows plus extra newly earned ones.
-local function earnedText(p,extra,section,fr)
-    return ((fr and "%d sur %d obtenus" or "%d of %d earned")):format(firstRun(p,section)+extra,visibleTotal(p,section))
+local function earnedText(p,extra,section,language)
+    return (said(p,language,"%d of %d earned","%d sur %d obtenus")):format(firstRun(p,section)+extra,visibleTotal(p,section))
 end
 
 -- One pending row; every other catalog row shows unless the hidden rule skips it.
@@ -64,7 +69,7 @@ do
     check(pendingTotal(p)==1 and visibleTotal(p)==#p.AchievementCatalog.list-1-hiddenRows,"one pending row, the rest shown")
 end
 
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
         local p,s,e,S=boot({case[2],800},language)
         local tag=" "..language.." "..case[1]
@@ -74,7 +79,7 @@ for _,language in ipairs({"enUS","frFR"}) do
         -- Nav item sits between Encounters and Settings with the trophy glyph.
         check(button and button.index==S.nav.encounters.index+1 and S.nav.settings.index==button.index+1,"nav order"..tag)
         check(button.icon.texCoord[3]==(5*32+4)/256 and button.icon.texCoord[1]==4/128,"trophy glyph"..tag)
-        check(button.caption=="Achievements" and p.L(button.caption)==(fr and "Succès" or "Achievements"),"nav caption"..tag)
+        check(button.caption=="Achievements" and p.L(button.caption)==said(p,language,"Achievements","Succès"),"nav caption"..tag)
         if nav==p.LayoutMetrics.compactNavWidth then
             e.GameTooltip:Hide(); s:fire(button,"OnEnter")
             check(e.GameTooltip:IsShown() and e.GameTooltip:GetText()==p.L("Achievements"),"compact tooltip"..tag)
@@ -86,10 +91,10 @@ for _,language in ipairs({"enUS","frFR"}) do
         button:Click()
         check(pane:IsShown() and not S.settings:IsShown() and not S.encounters:IsShown() and not S.list:IsShown(),"page replaces the others"..tag)
         check(pane:GetWidth()==S.window:GetWidth()-nav-2*I and select(2,pane:GetPoint())==I+nav,"full width"..tag)
-        check(pane.title:GetText()==(fr and "Succès" or "Achievements"),"title text"..tag)
+        check(pane.title:GetText()==said(p,language,"Achievements","Succès"),"title text"..tag)
         local total,earned=visibleTotal(p),earnedTotal(p)
         check(earned==firstRun(p) and p.Achievements.state("whowho.thanks")=="earned","first run earned Thanks"..tag)
-        check(pane.count:GetText()==(fr and ("%d sur %d obtenus") or ("%d of %d earned")):format(earned,total),"count text"..tag..": "..pane.count:GetText())
+        check(pane.count:GetText()==said(p,language,"%d of %d earned","%d sur %d obtenus"):format(earned,total),"count text"..tag..": "..pane.count:GetText())
         S.nav.settings:Click()
         check(not pane:IsShown(),"hidden again"..tag)
     end
@@ -134,26 +139,26 @@ local function same(a,b)
 end
 
 -- Bands, counts and hidden rows.
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     local p,_,_,S=boot(nil,language)
     local fr=language=="frFR"
     local pane=S.achievements
     S.nav.achievements:Click()
     local bands,rows=parts(pane)
-    local names=fr and {"WhoWho","Classes","Amis","Liste noire"} or {"WhoWho","Classes","Friends","Blacklist"}
+    local names={"WhoWho",said(p,language,"Classes","Classes"),said(p,language,"Friends","Amis"),said(p,language,"Blacklist","Liste noire")}
     local sizes=sectionSizes(p)
     check(#bands==4 and #rows==visibleTotal(p),"four bands and one row per shown achievement "..language)
     for i,band in ipairs(bands) do
         check(band.caption:GetText()==names[i],"band caption "..i.." "..language)
         local earned=i==1 and firstRun(p,"whowho") or 0
-        local text=fr and ("%d sur %d obtenus") or ("%d of %d earned")
+        local text=said(p,language,"%d of %d earned","%d sur %d obtenus")
         check(band.count:GetText()==text:format(earned,sizes[i]) and band.count:IsShown(),"band count "..i.." "..language..": "..tostring(band.count:GetText()))
     end
     check(rowOf(rows,"blacklist.nothing-personal")==nil,"the pending row is not built "..language)
     check(rowOf(rows,"blacklist.fool-me-twice")~=nil,"a ruled row is built "..language)
     local thanks=rowOf(rows,"whowho.thanks")
     check(thanks.title:GetText()==p.L("Thanks for Sticking Around") and thanks.line:GetText()==p.L(p.AchievementCatalog.byId["whowho.thanks"].line),"row text "..language)
-    check(thanks.title:GetText()==(fr and "Merci d’être resté" or "Thanks for Sticking Around"),"row title language "..language)
+    check(thanks.title:GetText()==said(p,language,"Thanks for Sticking Around","Merci d’être resté"),"row title language "..language)
 end
 
 -- Art: every row shows its own medallion file, named from the catalog art.
@@ -175,7 +180,7 @@ local function glyphUnder(frame,sheet)
     return false
 end
 -- States: earned, in progress, locked.
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     local p,_,e,S=boot(nil,language)
     local fr=language=="frFR"
     local C=p.colors
@@ -188,19 +193,19 @@ for _,language in ipairs({"enUS","frFR"}) do
     local earned=rowOf(rows,"whowho.thanks")
     check(earned.medal.art.desaturated==false and same(earned.medal.art.vertexColor,{1,1,1,1}),"earned medallion is full colour "..language)
     check(earned.medal.badge==nil and not earned.track:IsShown(),"earned has no badge and no bar "..language)
-    check(earned.status:GetText()==(fr and "Obtenu · " or "Earned · ")..day,"earned status "..language..": "..earned.status:GetText())
+    check(earned.status:GetText()==said(p,language,"Earned","Obtenu").." · "..day,"earned status "..language..": "..earned.status:GetText())
     check(same(earned.title.textColor,C.text) and same(earned.status.textColor,C.favorite),"earned colours "..language)
     local progress=rowOf(rows,"friend.booked-solid")
     check(progress.medal.art.desaturated==true and same(progress.medal.art.vertexColor,{1,1,1,1}),"progress medallion is desaturated only "..language)
     check(progress.medal.badge==nil and progress.track:IsShown() and progress.fill:IsShown(),"progress shows a bar, no badge "..language)
-    check(progress.status:GetText()==(fr and "En cours · 1/25" or "In progress · 1/25"),"progress status "..language)
+    check(progress.status:GetText()==said(p,language,"In progress · %d/%d","En cours · %d/%d"):format(1,25),"progress status "..language)
     check(progress.fill:GetWidth()==math.floor(progress.track:GetWidth()/25) and progress.track:GetWidth()==progress.statusWidth,"bar is 1/25 of the status column "..language)
     check(same(progress.fill.color,C.copper) and same(progress.title.textColor,C.body),"copper bar "..language)
     local locked=rowOf(rows,"class.rogue")
     check(locked.medal.art.desaturated==true and same(locked.medal.art.vertexColor,{.62,.62,.62,1}),"locked medallion is desaturated and dimmed "..language)
     check(locked.medal.badge==nil and not locked.track:IsShown() and not locked.fill:IsShown(),"unearned has no lock badge and no bar "..language)
     for _,row in ipairs({earned,progress,locked}) do check(not glyphUnder(row,p.media.."LedgerGlyphs.tga"),"no glyph anywhere in the row "..row.entry.id.." "..language) end
-    check(locked.status:GetText()==(fr and "Pas encore obtenu" or "Not earned yet"),"unearned status "..language)
+    check(locked.status:GetText()==said(p,language,"Not earned yet","Pas encore obtenu"),"unearned status "..language)
     check(same(locked.status.textColor,C.muted),"unearned status colour "..language)
 end
 
@@ -359,16 +364,16 @@ local function checkRing(p,note,glyph,size,tag)
 end
 
 -- Placeholders: one dashed circle row per section and one Coming soon row; none of them counts.
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     local p,_,_,S=boot(nil,language)
     local fr=language=="frFR"
     S.nav.achievements:Click()
     local pane=S.achievements
     local bands,rows,notes,soon,soonRow=parts(pane)
-    local names=fr and {"WhoWho","Classes","Amis","Liste noire"} or {"WhoWho","Classes","Friends","Blacklist"}
+    local names={"WhoWho",said(p,language,"Classes","Classes"),said(p,language,"Friends","Amis"),said(p,language,"Blacklist","Liste noire")}
     check(#notes==4 and #rows==visibleTotal(p),"four placeholders beside the shown rows "..language)
     for i,note in ipairs(notes) do
-        check(note.line:GetText()==(fr and "D’autres succès « %s » à venir" or "More %s achievements to come"):format(names[i]),"placeholder text "..i.." "..language..": "..note.line:GetText())
+        check(note.line:GetText()==said(p,language,"More %s achievements to come","D’autres succès « %s » à venir"):format(names[i]),"placeholder text "..i.." "..language..": "..note.line:GetText())
         check(note.title==nil and note.entry==nil,"placeholder "..i.." is not an achievement "..language)
         local dots,mark=ringOf(note)
         check(dots==1 and mark and mark:GetText()=="+","placeholder "..i.." draws a dashed ring and a plus "..language)
@@ -378,13 +383,13 @@ for _,language in ipairs({"enUS","frFR"}) do
     local dots,mark=ringOf(soonRow)
     check(dots==1 and mark and mark:GetText()=="?","Coming soon draws a dashed ring and a question mark "..language)
     checkRing(p,soonRow,"?",16,"Coming soon "..language)
-    check(soon.caption:GetText()==(fr and "Bientôt" or "Coming soon") and not soon.count:IsShown(),"Coming soon band, no count "..language)
-    check(soonRow.title:GetText()==(fr and "Nouvelles sections" or "New sections"),"Coming soon title "..language)
-    check(soonRow.line:GetText()==(fr and "De nouvelles sections et de nouveaux succès arriveront avec les prochaines mises à jour." or "New sections and achievements arrive with future updates."),"Coming soon line "..language)
+    check(soon.caption:GetText()==said(p,language,"Coming soon","Bientôt") and not soon.count:IsShown(),"Coming soon band, no count "..language)
+    check(soonRow.title:GetText()==said(p,language,"New sections","Nouvelles sections"),"Coming soon title "..language)
+    check(soonRow.line:GetText()==said(p,language,"New sections and achievements arrive with future updates.","De nouvelles sections et de nouveaux succès arriveront avec les prochaines mises à jour."),"Coming soon line "..language)
     -- None of it counts.
-    check(pane.count:GetText()==earnedText(p,0,nil,fr),"placeholders never count "..language)
+    check(pane.count:GetText()==earnedText(p,0,nil,language),"placeholders never count "..language)
     local total=0
-    for i,band in ipairs(bands) do total=total+tonumber(band.count:GetText():match("of (%d+)") or band.count:GetText():match("sur (%d+)")) end
+    for i,band in ipairs(bands) do total=total+tonumber(band.count:GetText():match("of (%d+)") or band.count:GetText():match("sur (%d+)") or band.count:GetText():match("von (%d+)")) end
     check(total==visibleTotal(p),"band counts add up to the rows only "..language)
 end
 
@@ -407,7 +412,7 @@ local function checkRowBoxes(row,width,tag)
     end
 end
 
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     for _,case in ipairs({{"default",{1284,800}},{"intermediate",{1054,800}},{"compact",{724,800}},{"narrowest",{496,800}}}) do
         local p,_,e,S=boot(case[2],language)
         local tag=" "..language.." "..case[1]

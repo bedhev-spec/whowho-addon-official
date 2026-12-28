@@ -50,28 +50,54 @@ local function apart(box,pair,tag)
     eq(left,-right,tag..": the pair is centred")
     check(right<=box:GetWidth()/2-24,tag..": inside the dialog's margins ("..right.." of "..box:GetWidth()/2 ..")")
 end
-local function spacing(p,S,buttons,tag)
+local function spacing(p,S,buttons,tag,german)
     local clear=buttons["Clear list"]
     local box=clear[1]:GetParent()
     local function both(how)
         S.deleteDialog:Hide(); box:Hide(); S.scrim:Hide()
         S.rows[1].deleteButton:Click(); check(S.deleteDialog:IsShown(),tag..": the delete dialog opens "..how)
         apart(S.deleteDialog,buttons.Delete,tag.." Delete "..how)
-        eq(buttons.Delete[1].points[1][2],56,tag.." Delete "..how..": Delete stays at its place")
+        if not german then eq(buttons.Delete[1].points[1][2],56,tag.." Delete "..how..": Delete stays at its place") end
         for _,mode in ipairs({"pve","pvp"}) do
             p.GroupClear.Open(S.groups,mode); check(box:IsShown(),tag..": the clear dialog opens "..how)
             apart(box,clear,tag.." Clear "..mode.." "..how)
+            if not german then eq(clear[1].points[1][2],56,tag.." Clear "..mode.." "..how..": Clear list stays at its place") end
         end
     end
+    -- Only German has a Cancel wider than the asked 100 px.
+    for name,pair in pairs(buttons) do
+        local width=pair[2]:GetWidth()
+        check(german and width>100 or not german and width==100,tag.." "..name..": the Cancel width ("..width..")")
+    end
     both("as built")
+    -- A failed delete keeps both buttons; a failed quick delete leaves Close alone in the middle.
+    S.deleteDialog:Hide(); S.scrim:Hide()
+    local delete,skip=p.manual.delete,p.db.skipDeleteConfirmation
+    local cancel=buttons.Delete[2]
+    p.manual.delete=function() return false,"Deleting is unavailable." end
+    S.rows[1].deleteButton:Click(); buttons.Delete[1]:Click()
+    check(S.deleteError:GetText()==p.L("Deleting is unavailable."),tag..": the failed delete is shown")
+    apart(S.deleteDialog,buttons.Delete,tag.." Delete with its error")
+    S.deleteDialog:Hide(); S.scrim:Hide()
+    p.db.skipDeleteConfirmation=true
+    S.rows[1].deleteButton:Click()
+    p.db.skipDeleteConfirmation,p.manual.delete=skip,delete
+    check(S.deleteDialog:IsShown() and cancel.label:GetText()==p.L("Close") and not buttons.Delete[1]:IsShown(),tag..": the error dialog offers Close only")
+    check(#cancel.points==1 and cancel.points[1][2]==0,tag..": Close stands in the middle")
+    check(cancel:GetWidth()>=cancel.label:GetUnboundedStringWidth()+32,tag..": Close fits its button")
+    both("after the error state")
+    check(cancel.label:GetText()==p.L("Cancel") and buttons.Delete[1]:IsShown(),tag..": Cancel and Delete are back")
     -- A width that changes after the build counts from the next time the dialog opens.
     for _,pair in pairs(buttons) do pair[1]:SetWidth(pair[1]:GetWidth()+21) end
     both("after a wider caption")
+    for _,pair in pairs(buttons) do pair[2]:SetWidth(pair[2]:GetWidth()+13) end
+    german=true
+    both("after a wider Cancel")
 end
 
 -- The very first open already places them, from the PvE page (no mode) and from the PvP page: a new login each.
 for look,saved in pairs({["WoW Forever"]={theme="forever"},WhoWho={}}) do
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         for _,mode in ipairs({"pve","pvp"}) do
             local tag=look.." "..language.." first open "..mode
             local p,_,e,S=K.boot(1054,saved,nil,language)
@@ -85,7 +111,7 @@ for look,saved in pairs({["WoW Forever"]={theme="forever"},WhoWho={}}) do
 end
 
 for _,width in ipairs({1284,1054,724}) do
-    for _,language in ipairs({"enUS","frFR"}) do
+    for _,language in ipairs({"enUS","frFR","deDE"}) do
         local p,s,S,themed=dialogs(width,{theme="forever"},language)
         check(p.ForeverSkin.active(),"the theme runs")
         local plain,ps,PS,plainPairs=dialogs(width,nil,language)
@@ -146,8 +172,8 @@ for _,width in ipairs({1284,1054,724}) do
             ps:fire(old,"OnLeave"); flat(C.danger,"left")
             eq(home,place(old),tag..": same size and place in both looks")
         end
-        spacing(p,S,themed,width.." "..language.." WoW Forever")
-        spacing(plain,PS,plainPairs,width.." "..language.." WhoWho")
+        spacing(p,S,themed,width.." "..language.." WoW Forever",language=="deDE")
+        spacing(plain,PS,plainPairs,width.." "..language.." WhoWho",language=="deDE")
         -- Save and Add keep the red art and the gold text.
         S.deleteDialog:Hide(); S.scrim:Hide()
         S.addButton:Click()

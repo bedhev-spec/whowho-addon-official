@@ -33,7 +33,7 @@ local function checkPitch(S,gap,tag)
     end
 end
 
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     local p,_,_,S=boot({724,800},language)
     local rail=p.LayoutMetrics.compactNavWidth
     check(S.navFrame:GetWidth()==rail,language.." compact nav")
@@ -64,13 +64,15 @@ for _,language in ipairs({"enUS","frFR"}) do
     check(top(g)+g:GetHeight()<top(S.nav.encounters),language.." encounters sits below Guild Blacklist")
     if language=="enUS" then
         check(a.label:GetText()=="Achieve-\nments" and g.label:GetText()=="Guild\nBlacklist","English two-line captions")
+    elseif language=="deDE" then
+        check(a.label:GetText()=="Erfolge" and g.label:GetText()=="Gilden-\nBlacklist","German one-line Achievements, two-line Guild Blacklist")
     else
         check(a.label:GetText()=="Succès" and not a.label:GetText():find("\n"),"French Achievements is one line")
     end
 end
 
 -- Widening swaps to the normal caption, narrowing swaps back; the tooltip keeps the full name.
-for _,language in ipairs({"enUS","frFR"}) do
+for _,language in ipairs({"enUS","frFR","deDE"}) do
     local p,s,e,S=boot({724,800},language)
     local a,g=S.nav.achievements,S.nav.guildBlacklist
     local compactA,compactG=p.L("Achieve-\nments"),p.L("Guild\nBlacklist")

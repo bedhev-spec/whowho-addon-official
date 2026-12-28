@@ -69,7 +69,7 @@ local MODES={
     {"compact",{724,800},nil,0,nil},
 }
 
-for _,locale in ipairs({"enUS","frFR"}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do
     for _,mode in ipairs(MODES) do
         local name,viewport,paneWidth,sideWidth,content=unpack(mode)
         local p,s,S,state=boot(viewport,locale)
@@ -308,7 +308,7 @@ end
 
 -- Left column: no widget crosses into the pane, and no sibling overlaps a section band, in both languages.
 do
-    for _,locale in ipairs({"enUS","frFR"}) do
+    for _,locale in ipairs({"enUS","frFR","deDE"}) do
         for _,mode in ipairs(MODES) do
             local name,viewport,paneWidth,sideWidth=unpack(mode)
             local p,s,S=boot(viewport,locale)
@@ -349,7 +349,7 @@ end
 
 -- Alerts side pane: the live sample plus fixed examples, as many as fit; the stacked preview stays single.
 do
-    for _,case in ipairs({{"enUS",1284},{"frFR",1284},{"enUS",1064},{"frFR",1064}}) do
+    for _,case in ipairs({{"enUS",1284},{"frFR",1284},{"enUS",1064},{"frFR",1064},{"deDE",1284},{"deDE",1064}}) do
         local locale,viewport=case[1],case[2]
         local p,s,S,_,e=boot({viewport,800},locale)
         local L,C=p.L,p.colors
@@ -385,7 +385,7 @@ do
             tag.."the Hunter example reads its name and reason")
         check(all[2].reasons:GetText()~=all[3].reasons:GetText(),tag.."the examples give different reasons")
         local more=all[3].more
-        local want=locale=="frFR" and "+2 autres à proximité" or "+2 others nearby"
+        local want=locale=="frFR" and "+2 autres à proximité" or L("+%d others nearby",2)
         check(more:IsShown() and more:GetText()==want,tag.."the waiting line reads "..want)
         -- Names wrap differently in the narrow pane, so heights only compare at the wide size.
         if viewport==1284 then check(all[3]:GetHeight()>all[2]:GetHeight(),tag.."the waiting line adds height") end

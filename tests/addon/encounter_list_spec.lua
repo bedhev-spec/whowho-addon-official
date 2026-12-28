@@ -48,10 +48,10 @@ do
 end
 
 -- The search field is the Friends one: same helper, geometry, magnifier and placeholder; header rhythm and empty text match Friends.
-for _,french in ipairs({false,true}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
     local c=world({},{})
-    if french then
-        c.e.GetLocale=function() return "frFR" end
+    if locale~="enUS" then
+        c.e.GetLocale=function() return locale end
         c.p.InitLanguage()
     end
     c.e.UIParent:SetSize(1280,800)
@@ -59,7 +59,7 @@ for _,french in ipairs({false,true}) do
     c.p.Shell.Layout()
     local F=c.p.Shell
     local search=assert(c.find(function(f) return f.kind=="EditBox" end))
-    local tag=french and "FR" or "EN"
+    local tag=({enUS="EN",frFR="FR",deDE="DE"})[locale]
     check(search.icon and F.searchBox.icon and search.hint and F.searchBox.hint,tag.." both searches come from the shared helper")
     check(search:GetHeight()==F.searchBox:GetHeight() and search:GetHeight()==36,tag.." search height equals Friends (36)")
     check(select(2,search:GetPoint())==select(2,F.searchBox:GetPoint()) and select(3,search:GetPoint())==select(3,F.searchBox:GetPoint()),
@@ -71,7 +71,7 @@ for _,french in ipairs({false,true}) do
         and select(2,search.icon:GetPoint())==10 and select(2,F.searchIcon:GetPoint())==10,tag.." the magnifier is 20 px, 10 px in")
     local a,b=search.SetTextInsetsArgs,F.searchBox.SetTextInsetsArgs
     check(a[1]==36 and a[1]==b[1] and a[3]==b[3] and a[4]==b[4],tag.." text insets leave room for the magnifier like Friends")
-    local text="Search encounters"
+    local text=c.p.L("Search encounters")
     check(french==(search.hint:GetText()=="Chercher une rencontre") and search.hint:GetText()==(french and "Chercher une rencontre" or text) and search.hint:IsShown()
         and select(2,search.hint:GetPoint())==select(2,F.searchLabel:GetPoint()) and select(3,search.hint:GetPoint())==select(3,F.searchLabel:GetPoint()),
         tag.." the placeholder reads "..search.hint:GetText().." at the Friends offset")
@@ -89,17 +89,17 @@ for _,french in ipairs({false,true}) do
 end
 
 -- Typing and focus drive the placeholder; Encounters also filters, Escape clears it.
-for _,french in ipairs({false,true}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
     local c=world({"Aria Stone","Bram Stone"},{30,100})
-    if french then
-        c.e.GetLocale=function() return "frFR" end
+    if locale~="enUS" then
+        c.e.GetLocale=function() return locale end
         c.p.InitLanguage()
     end
     c.e.UIParent:SetSize(1280,800)
     c.open()
     c.p.Shell.Layout()
     local F=c.p.Shell
-    local tag=french and "FR" or "EN"
+    local tag=({enUS="EN",frFR="FR",deDE="DE"})[locale]
     local function shown(name)
         return c.find(function(f) return f.kind=="FontString" and f:GetText()==name and f:IsVisible() end)~=nil
     end
@@ -148,10 +148,10 @@ for _,french in ipairs({false,true}) do
 end
 
 -- Column order, relative last seen, zone, right-aligned count; English and French.
-for _,french in ipairs({false,true}) do
+for _,locale in ipairs({"enUS","frFR","deDE"}) do local french=locale=="frFR"
     local c=world({"Aria Stone","Bram Stone","Cora Stone","Dara Stone"},{30,100,3*3600+10,2*day},"Durotar")
-    if french then
-        c.e.GetLocale=function() return "frFR" end
+    if locale~="enUS" then
+        c.e.GetLocale=function() return locale end
         c.p.InitLanguage()
     end
     c.e.UIParent:SetSize(1280,800)
@@ -171,6 +171,7 @@ for _,french in ipairs({false,true}) do
     check(select(3,c.button(L("Previous")):GetPoint())==16,"the wide pager sits 16 px above the bottom")
     local expected={"Just now","1 min ago","3 h ago","2 d ago"}
     if french then expected={"À l’instant","il y a 1 min","il y a 3 h","il y a 2 j"} end
+    if locale=="deDE" then expected={L("Just now"),L("%d min ago",1),L("%d h ago",3),L("%d d ago",2)} end
     for i,tab in ipairs({"Last hour","Last hour","Recent","Earlier"}) do
         c.button(L(tab)):Click()
         local row=assert(c.rowFor(i))

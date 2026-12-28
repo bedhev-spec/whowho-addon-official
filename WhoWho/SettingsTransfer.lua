@@ -79,14 +79,15 @@ local function confirmation(ui,S)
     dialog.message:SetPoint("TOP",0,-62); dialog.message:SetWidth(336); dialog.message:SetJustifyH("CENTER"); dialog.message:SetJustifyV("MIDDLE")
     dialog.message:SetWordWrap(true); dialog.message:SetNonSpaceWrap(true)
     dialog.cancel=P.Button(dialog,L("Cancel"),100,34,function() dialog:Hide() end)
-    dialog.cancel:SetPoint("BOTTOM",-56,24)
     dialog.confirm=P.Button(dialog,L("Import"),100,34,function()
         local target=dialog.target
         dialog:Hide()
         if target then ui.finish(target) end
     end)
-    dialog.confirm:SetPoint("BOTTOM",56,24)
     P.RoundButton(dialog.confirm,true); P.RoundButton(dialog.cancel)
+    -- As in the delete dialog: 12 px between the buttons, the pair centred.
+    dialog.cancel:SetPoint("BOTTOM",-(dialog.confirm:GetWidth()+12)/2,24)
+    dialog.confirm:SetPoint("BOTTOM",(dialog.cancel:GetWidth()+12)/2,24)
     dialog:SetScript("OnShow",function() P.ClearTooltip(); S.filterMenu:Hide(); S.scrim:Show() end)
     dialog:SetScript("OnHide",function()
         dialog.target=nil
