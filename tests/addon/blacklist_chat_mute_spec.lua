@@ -351,6 +351,22 @@ env.C_ChatInfo.GetChannelInfoFromIdentifier=function() error("channel unavailabl
 assert(channel(primaryName,primaryGuid,TRADE,TRADE_SLOT) and channel(primaryName,primaryGuid,LOCAL_TRADE,4),
     "Trade does not depend on the channel lookup")
 env.C_ChatInfo.GetChannelInfoFromIdentifier=nil
+local generalRead=env.C_ChatInfo.GetGeneralChannelID
+for _,unreadable in ipairs({
+    function() return nil end,
+    function() return sim.secret end,
+    function() error("general unavailable") end,
+}) do
+    env.C_ChatInfo.GetGeneralChannelID=unreadable
+    assert(channel(primaryName,primaryGuid,TRADE,TRADE_SLOT) and channel(primaryName,primaryGuid,LOCAL_TRADE,4),
+        "Trade does not depend on the General number")
+    assert(not channel(primaryName,primaryGuid,GENERAL,3))
+end
+env.C_ChatInfo.GetGeneralChannelID=generalRead
+local readSecret=env.issecretvalue
+env.issecretvalue=function(value) return value==TRADE or readSecret(value) end
+assert(not channel(primaryName,primaryGuid,TRADE,TRADE_SLOT),"a secret channel number is not compared")
+env.issecretvalue=readSecret
 cityTrade:Click()
 assert(not channel(primaryName,primaryGuid,TRADE,TRADE_SLOT) and not channel(primaryName,primaryGuid,LOCAL_TRADE,4),
     "setting off keeps both Trade channels visible")

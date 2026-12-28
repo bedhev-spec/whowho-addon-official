@@ -81,7 +81,7 @@ end
 local function publicChannel(zoneID)
     if not generalAvailable or not readable(zoneID) or not positiveID(zoneID) then return false end
     local general = read(member(C_ChatInfo, "GetGeneralChannelID"))
-    return positiveID(general) and (zoneID == general or tradeZones[zoneID] == true)
+    return zoneID == general or tradeZones[zoneID] == true
 end
 function M.canMute(record)
     return record ~= nil and record.membership == "blacklist" and record.identityState == "resolved"

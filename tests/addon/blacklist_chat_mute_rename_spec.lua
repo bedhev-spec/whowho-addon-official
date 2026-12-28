@@ -12,7 +12,6 @@ local function build(preferences)
     local filter
     e.GetLocale=function() return "enUS" end
     e.UnitGUID=function() return selfGuid end
-    e.Enum={PermanentChatChannelType={Zone=1,Custom=3}}
     e.C_ChatInfo={GetGeneralChannelID=function() return GENERAL end}
     e.ChatFrameUtil.AddMessageEventFilter=function(_,callback) filter=callback end
     s:event("ADDON_LOADED","WhoWho")

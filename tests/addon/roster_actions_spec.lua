@@ -16,7 +16,7 @@ e.UnitClass=function() return "Mage","MAGE" end
 e.UnitLevel=function() return 22 end
 e.UnitFactionGroup=function() return "Alliance" end
 e.UnitPhaseReason=function() return nil end
-e.Enum={PhaseReason={RuleSet=5},PermanentChatChannelType={Zone=1,Custom=3}}
+e.Enum={PhaseReason={RuleSet=5}}
 e.IsInRaid=function() return false end
 e.GetNumSubgroupMembers=function() return 0 end
 e.InCombatLockdown=function() return false end
