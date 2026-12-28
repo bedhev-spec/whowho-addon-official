@@ -1,0 +1,30 @@
+name: Workflow checks
+
+on:
+  pull_request:
+    paths: ['.github/workflows/**']
+
+permissions:
+  contents: read
+
+jobs:
+  workflows:
+    name: Workflow checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Includes shellcheck on run: scripts. The only check of release.yml before a tag.
+      - uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install Lua test runner
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run one suite and the ZIP checks
+        run: python3 tests/run_tests.py --zip locale_spec

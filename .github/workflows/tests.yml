@@ -22,30 +22,31 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # Keep the required check present even when only README assets change.
+      # Keep the required check present even when no test is needed.
       - name: Check for changes that need tests
         id: changes
         if: github.event_name == 'pull_request'
         shell: bash
         run: |
           # The first parent of the PR merge commit is the base branch tip.
+          # READMEs and .github/ need no addon tests; workflow-checks.yml covers the workflows.
           changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- . \
-            ':(exclude)README.md' ':(exclude)README.fr.md' ':(exclude)README.de.md' ':(exclude).github/readme/')
+            ':(exclude,glob)README*.md' ':(exclude).github/')
           if [[ -z "$changed" ]]; then
-            echo 'readme_only=true' >> "$GITHUB_OUTPUT"
+            echo 'skip_tests=true' >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-node@v7
-        if: steps.changes.outputs.readme_only != 'true'
+        if: steps.changes.outputs.skip_tests != 'true'
         with:
           node-version: '24'
           package-manager-cache: false
       - name: Install Lua test runner
-        if: steps.changes.outputs.readme_only != 'true'
+        if: steps.changes.outputs.skip_tests != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run addon and packaging tests
-        if: steps.changes.outputs.readme_only != 'true'
+        if: steps.changes.outputs.skip_tests != 'true'
         run: python3 tests/run_tests.py --shard ${{ matrix.shard }}/4
-  # Required check: passes only when every shard passed (or the run was README-only).
+  # Required check: passes only when every shard passed (or no test was needed).
   tests:
     name: Unit tests
     needs: suites
