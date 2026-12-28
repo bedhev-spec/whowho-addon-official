@@ -183,7 +183,8 @@ local function publish(candidate, metadataOnly)
     if A.friendGroup and not metadataOnly then P.Signals.try(A.friendGroup.recheck) end
     refresh(nil, metadataOnly)
 end
--- opts: membership (default "friend") the record must still hold; metadataOnly publishes without bookChanged.
+-- opts: membership (default "friend") the record must still hold; metadataOnly publishes without bookChanged;
+-- repeats(store) true means there is nothing to save.
 local function publishObservation(record, validate, update, commitSession, opts)
     local original = A.store
     local membership = opts and opts.membership or "friend"
@@ -191,10 +192,13 @@ local function publishObservation(record, validate, update, commitSession, opts)
     local current = original.get(record.id)
     if not current or current.membership ~= membership or current.region ~= record.region
         or current.fullName ~= record.fullName or current.guid ~= record.guid then return false end
-    local candidate = namespace.AddressBook.open(original.export())
-    if not candidate then return false end
-    local saved, issue = update(candidate)
-    if not saved and issue ~= "unchanged" then return false end
+    local candidate, saved, issue
+    if not (opts and opts.repeats and opts.repeats(original)) then
+        candidate = namespace.AddressBook.open(original.export())
+        if not candidate then return false end
+        saved, issue = update(candidate)
+        if not saved and issue ~= "unchanged" then return false end
+    end
     if currentRegion() ~= A.region or not validate() or A.store ~= original then return false end
     current = original.get(record.id)
     if not current or current.membership ~= membership
@@ -258,9 +262,12 @@ local function effectiveGuid(record)
     return record.guid or (record.lastKnown and record.lastKnown.guid)
 end
 function A.observe(record, guid, source, at, class, level, validate, hint, commitSession)
+    local function repeats(store)
+        return store.repeats(record.id, record.region, record.fullName, guid, source, at, class, level)
+    end
     return publishObservation(record, validate, function(candidate)
         return candidate.observe(record.id, record.region, record.fullName, guid, source, at, class, level, hint)
-    end, commitSession)
+    end, commitSession, {repeats=hint == nil and repeats or nil})
 end
 -- Who rows carry no guid: keep their class and level on the record (Friend or Blacklist entry), under saved evidence.
 function A.observeWho(record, class, level, at, validate)

@@ -10,6 +10,28 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.2.8",sections={
+        {kind="improved",
+            en={
+                "Targeting or hovering a Friend now takes less work, most of all with long lists.",
+            },
+            fr={
+                "Cibler ou survoler un ami demande maintenant moins de travail, surtout avec de longues listes.",
+            },
+            de={
+                "Einen Freund anzuvisieren oder mit der Maus zu berühren, braucht jetzt weniger Rechenleistung, vor allem bei langen Listen.",
+            }},
+        {kind="misc",
+            en={
+                "Updated with the game open? Restart it: a /reload is not enough.",
+            },
+            fr={
+                "Mise à jour faite avec le jeu ouvert ? Redémarrez-le : un /reload ne suffit pas.",
+            },
+            de={
+                "Bei laufendem Spiel aktualisiert? Starte es neu: Ein /reload reicht nicht.",
+            }},
+    }},
     {version="1.2.7",sections={
         {kind="new",
             en={
