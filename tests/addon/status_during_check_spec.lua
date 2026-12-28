@@ -259,6 +259,17 @@ check(row(other) and row(other).beforeWho == nil, "the other Friend still builds
 noMatch()
 check(not filter, "the dropped Who ended")
 
+-- A sighting during the wait carries its own date: news, shown at once over the earlier "Unknown".
+e.C_Club = nil
+id = assert(A.store.add({fullName="Aran Val", region=3, identityState="resolved", membership="friend", note=""}, 100)).id
+A.refresh(); S.Refresh(); S.Select(row())
+start(); shows("Unknown", "never seen, waiting")
+target = {fullName="Aran Val", guid="guid-aran"}
+A.targetCheck.check(row()); S.Refresh()
+shows("Seen online", "sighted during the wait")
+target = nil
+noMatch(); ended("Seen online", "sighted, then an empty answer")
+
 -- One level only: an earlier row that was itself held is not followed.
 local unknown = {membership="friend", identityState="resolved"}
 local middle = {membership="friend", identityState="resolved", beforeWho={membership="friend", identityState="resolved", onlineAt=5}}
