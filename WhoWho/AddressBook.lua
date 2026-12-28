@@ -3,6 +3,8 @@ local AddressBook = {}
 local observationPriority = {Target=2, Mouseover=2, Party=2, Raid=2, Nameplate=2,
     ["Player menu"]=2, ["Chat menu"]=1, Chat=1, Guild=1, ["Recent Allies"]=1, ["Native Friends"]=1, Who=0}
 local factionSource = {Target=true, Mouseover=true, Party=true, Raid=true, Nameplate=true, ["Player menu"]=true}
+-- An unchanged sighting is saved again only after an hour: each save copies the whole book.
+local repeatSeconds = 3600
 local function classToken(value) return type(value) == "string" and value:match("^[A-Z]+$") end
 local function factionToken(value) return value == "Alliance" or value == "Horde" end
 AddressBook.reasons = {
@@ -504,6 +506,21 @@ function AddressBook.open(input)
         record.lastKnown = k
         byGuid[scope][guid] = record
         return clone(record)
+    end
+    -- True when observe (no hint) would keep every saved value: only its time or an equal-priority source would move.
+    function store.repeats(id, scope, name, guid, source, at, class, level)
+        if not observationPriority[source] or not timestamp(at) or not (class or level) then return false end
+        local record = lookup(scope, name)
+        if not record or record.id ~= id or record.membership ~= "friend" then return false end
+        -- A lastKnown guid is indexed to its own record only, so matching it also rules out a guid conflict.
+        local k = record.lastKnown
+        if not k or k.guid ~= guid then return false end
+        for field, value in pairs({class=class, level=level}) do
+            local old = k[field]
+            if not old or old.value ~= value or (observationPriority[old.source] or 2) < observationPriority[source]
+                or at < old.at or at - old.at >= repeatSeconds then return false end
+        end
+        return true
     end
     -- Class and level a Who row gave (it carries no guid): a fallback below lastKnown, for either list.
     -- A newer row wins and fills only what it has; an older one is refused.
