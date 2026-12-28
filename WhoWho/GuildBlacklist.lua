@@ -455,9 +455,12 @@ local function refresh(found)
     return state, status, true
 end
 
+-- A timer callback's error is reported within the session budget, never raised into the client.
+local function reported(fn) return function() P.Signals.try(fn) end end
+
 local function later(delay, fn)
     local after=member(C_Timer,"After")
-    return type(after) == "function" and pcall(after,delay,fn)
+    return type(after) == "function" and pcall(after,delay,reported(fn))
 end
 
 -- Getters run inside UI paints: they see a guild change first, so listeners hear it one frame later, once.
@@ -539,13 +542,13 @@ local function awaitScope()
     if awaitingScope == eventVersion or not wait or type(after) ~= "function" then return end
     scopeTries=scopeTries+1
     local version=eventVersion
-    awaitingScope=pcall(after,wait,function()
+    awaitingScope=pcall(after,wait,reported(function()
         if version ~= eventVersion then return end
         awaitingScope=nil
         if not inWorld or checking or settling then return end
         local _, _, changed=currentState()
         if changed or state then notify() end
-    end) and version or nil
+    end)) and version or nil
 end
 
 function currentState(allowReadOnly)
@@ -1117,7 +1120,7 @@ function schedule(current)
     if current.timer and current.timer.due <= due then return end
     local ticket={due=due}
     current.timer=ticket
-    local ok=pcall(after,math.max(0,due-at),function()
+    local ok=pcall(after,math.max(0,due-at),reported(function()
         if state ~= current or settling or current.timer ~= ticket then return end
         current.timer=nil
         if replyCheckpoint then
@@ -1126,7 +1129,7 @@ function schedule(current)
             current.recoveryAttempts=(current.recoveryAttempts or 0)+1
         end
         flush(current)
-    end)
+    end))
     if not ok and state == current and current.timer == ticket then
         current.timer=nil
         current.timerFault=true
@@ -1337,9 +1340,9 @@ local function membershipChanged()
     end
     if changed then notify() end
     local after=member(C_Timer,"After")
-    local ok=type(after) == "function" and pcall(after,MEMBERSHIP_SETTLE,function()
+    local ok=type(after) == "function" and pcall(after,MEMBERSHIP_SETTLE,reported(function()
         confirmMembership(ticket,requireNewScope)
-    end)
+    end))
     if not ok then confirmMembership(ticket,true) end
 end
 
@@ -1374,8 +1377,8 @@ function G.install()
         end
     end
     for key, rows in pairs(migrated or {}) do WhowhoGuildBlacklistDB.scopes[key]=rows end
-    frame:SetScript("OnEvent",function(_, event, ...)
-        if event == "CHAT_MSG_ADDON" then guardedReceive(...); return end
+    -- No back-off and no skipped event: these events keep state.
+    local function onEvent(event, ...)
         if event == "PLAYER_GUILD_UPDATE" then
             local unit=...
             if readable(unit) and unit == "player" then membershipChanged() end
@@ -1405,6 +1408,10 @@ function G.install()
         local _, _, changed=currentState()
         if state then schedule(state) end
         if changed then notify() end
+    end
+    frame:SetScript("OnEvent",function(_, event, ...)
+        if event == "CHAT_MSG_ADDON" then guardedReceive(...); return end
+        P.Signals.try(onEvent,event,...)
     end)
     inWorld=read(IsLoggedIn) == true
     local _, _, changed=currentState()

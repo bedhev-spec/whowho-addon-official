@@ -12,6 +12,10 @@ end
 function L.Apply()
     if L.button then L.button:SetShown(P.db.minimapButton~=false) end
 end
+local drag=P.Signals.guard(function()
+    local x,y=GetCursorPosition(); local scale=Minimap:GetEffectiveScale(); local cx,cy=Minimap:GetCenter()
+    if cx and cy and scale and scale > 0 then P.db.minimapAngle=math.deg(math.atan2(y/scale-cy,x/scale-cx)); position() end
+end)
 function L.Create()
     if L.button then return end
     local b = CreateFrame("Button", "WhowhoPreviewMinimapButton", Minimap)
@@ -26,10 +30,7 @@ function L.Create()
     b:SetScript("OnLeave",function(self) P.HideTooltip(self) end)
     b:SetScript("OnDragStart",function(self)
         P.ResetButtonFeedback(self)
-        self:SetScript("OnUpdate",function()
-            local x,y=GetCursorPosition(); local scale=Minimap:GetEffectiveScale(); local cx,cy=Minimap:GetCenter()
-            if cx and cy and scale and scale > 0 then P.db.minimapAngle=math.deg(math.atan2(y/scale-cy,x/scale-cx)); position() end
-        end)
+        self:SetScript("OnUpdate",drag)
     end)
     b:SetScript("OnDragStop",function(self) self:SetScript("OnUpdate",nil) end)
     Minimap:HookScript("OnSizeChanged",position)
