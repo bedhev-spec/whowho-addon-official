@@ -6,7 +6,7 @@ Remember the tank who pulled the whole room and somehow saved the run? How about
 
 ## Install
 
-Install WhoWho from [CurseForge](https://www.curseforge.com/wow/addons/whowho), or download `WhoWho-*.zip` from [GitHub Releases](../../releases) to install it by hand. For a manual install, close the game, then extract the `WhoWho` folder into `Interface/AddOns`. Close the game for updates too: a `/reload` does not load new files. Launch Forever and open WhoWho from the minimap button or type `/wwpreview`.
+Install WhoWho from [CurseForge](https://www.curseforge.com/wow/addons/whowho), or download `WhoWho-*.zip` from [GitHub Releases](../../releases) to install it by hand. For a manual install, close the game, then extract the `WhoWho` folder into `Interface/AddOns`. Close the game for updates too: a `/reload` does not load new files. Launch Forever and open WhoWho from the minimap button or type `/wwpreview`. WhoWho is in English, French and German and follows the language of your game client; any other client gets English.
 
 ## Friends, blacklists, and run-ins
 
@@ -18,6 +18,8 @@ If someone earns a spot on your **Personal Blacklist**, pick one or more reasons
 
 When a blacklisted player invites you to a group or whispers you, the same banner appears and names what they did. Under **Settings → Alerts**, **Warn when a blacklisted player invites or whispers you** is on by default. **Decline group invites from blacklisted players** is off by default; turn it on and WhoWho declines those invites for you.
 
+You can mute the chat of a player on your **Personal Blacklist**; being on the Guild Blacklist alone is not enough. Nobody is muted until you ask: click the mute button on the player’s row, or turn on **Mute Personal Blacklist chat by default** under **Settings → General → Mute chat**. WhoWho then hides the player’s new whispers, Say and Yell from your chat. To hide more, turn on **Include Party and Raid**, **Include General and Trade** (both city and local Trade) or **Include Guild chat**. This only changes what you see and does not use the game’s Ignore list. Muting ends when you click the button again, remove the entry or move the player to Friends. A choice made on a row takes priority over the default setting.
+
 To copy your Personal Blacklist to another account or share it with a friend, open **Settings → Import/Export**. **Generate** turns it into text you can copy: each player's name, reasons and class when WhoWho knows it, plus your notes if **Include my notes** is ticked. Anyone who has the text can read it.
 
 To import a list, paste its text and click **Import**. WhoWho shows how many players it will add or update before you confirm. A player already on your list gets the missing reasons, and the class, unless WhoWho already knows it from the game or from **Who**. WhoWho uses an imported class only until it knows the class from the game or your guild, and never shares it with your guild. Your own notes never change, and your Friends are skipped. The list must come from the same region. Tick **Import notes** to bring in the notes too: they appear under **From import**. WhoWho does not check what they say. To remove them, edit the entry, tick **Delete imported notes** and save. Added and changed rows stay highlighted until you hover them.
@@ -28,7 +30,7 @@ Any guild member with an up-to-date WhoWho can delete a Guild Blacklist entry, a
 
 When your character leaves a guild, WhoWho erases the Guild Blacklist saved for it, including its deletion history, unless another of your characters keeps it. Joining another guild while playing erases it at once. Otherwise it takes about five minutes, or happens the next time you play that character. A loading screen or logging out restarts the wait, so you must stay that long. A character that changed guilds while WhoWho was not watching also keeps its new guild's list during that wait, once WhoWho has seen it there while that list was saved. Only guilds that character was seen in with this version are covered. Another of your characters keeps the list only if you have played it in that guild with this version, long enough for WhoWho to notice it while the guild's list was saved. A character you have not played since upgrading, such as a bank alt, does not count. Guildmates are not affected. Encounters with Guild Blacklist players are kept like any other encounter (30 days), even after you leave the guild or the entry is removed; leaving erases only the list.
 
-WhoWho saves at most 64 guild lists. When a new guild needs room, it erases one list that none of your recorded characters keeps, including its deletion history, starting with the one with the fewest entries. If every list is kept, WhoWho cannot save a list for the new guild. Once more than 32 lists are saved, older versions of WhoWho cannot load the Guild Blacklist.
+WhoWho saves at most 64 guild lists. Each list holds at most 512 names. When a new guild needs room, it erases one list that none of your recorded characters keeps, including its deletion history, starting with the one with the fewest entries. If every list is kept, WhoWho cannot save a list for the new guild. Once more than 32 lists are saved, older versions of WhoWho cannot load the Guild Blacklist.
 
 In the group browser, a listing with a player from your Personal or Guild Blacklist, as leader or member, gets a red bar on each side. A listing with one of your Friends gets green corner brackets, and one with both gets both marks. Hover a listing: Blizzard's tooltip names the blacklisted players in red with their first reason, and your Friends in green.
 
@@ -68,7 +70,7 @@ The screenshots show the English interface, with made-up names.
 
 ![Encounter history with last-seen times, zones, counts, and factions, and a player's last three encounters](.github/readme/encounters.png)
 
-Switch to **PvE group** to see the players you group with. WhoWho records a player after 10 minutes in your group by default, so a layer change or a group formed for a single monster leaves no trace. Under **Settings → Encounters → Groups**, **Record a player after** lets you choose 5, 10 or 15 minutes. Switch to **PvP group** to see your team in battlegrounds and arenas: one group per match, recorded after the same stay and kept in its own list for 30 days.
+Switch to **PvE group** to see the players you group with. WhoWho records a player after 10 minutes in your group by default, so a layer change or a group formed for a single monster leaves no trace. Under **Settings → Encounters → Groups**, **Record a player after** lets you choose 5, 10 or 15 minutes. Switch to **PvP group** to see your team in battlegrounds and arenas: one group per match, recorded after the same stay and kept in its own list for 30 days. PvE groups are also kept for 30 days, but WhoWho remembers longer what it noted about your Friends in them. **Clear list** empties the PvE or PvP group list you are viewing, after you confirm.
 
 ![PvE group view with a party, its saved players marked, and the add buttons](.github/readme/pve-group.png)
 
@@ -112,7 +114,7 @@ The banner stays visible for 8 seconds before fading, and each name added to it 
 
 ### What does Count mean in Encounters?
 
-Count is the number of separate encounters with a player. A player who stays nearby counts once, and coming back within 10 minutes of that encounter's start adds to the same encounter instead of a new one.
+Count is the number of separate encounters with a player. A player who stays nearby counts once, and coming back within 10 minutes of that encounter's start adds to the same encounter instead of a new one. WhoWho keeps encounters for 30 days, at most 500 for each region, and drops the oldest first.
 
 ### What happens when a blacklisted player invites or whispers me?
 
