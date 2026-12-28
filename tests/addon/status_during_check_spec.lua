@@ -219,6 +219,38 @@ shows("Seen online", "online report during the wait")
 ally = nil
 noMatch()
 
+-- A login report "Offline" the check retires, with no absence noted (unreadable group member): the older saved
+-- online time is no news and waits too; a newer one shows at once.
+config.time = config.time + 1000
+local club, member = 5, true
+e.Enum.ClubMemberPresence = {Online=1, Offline=3, Away=4, Busy=5, OnlineMobile=2, Unknown=0}
+e.C_Club = {GetGuildClubId=function() return club end, AreMembersReady=function() return true end,
+    GetClubMembers=function() return member and {1} or {} end,
+    GetMemberInfo=function() return {name="Ornek Val", guid="guid-ornek", presence=3, classID=8, level=40} end}
+A.targetCheck.forget(id)
+A.noteOnline(id, 3, "Ornek Val", "guid-ornek", config.time - 500)
+check(A.observe(row(), "guid-ornek", "Guild", config.time - 100, nil, nil, function() return true end, club), "guild hint")
+A.relogRefresh.attempt("Guild", function() return true end)
+A.refresh(); S.Refresh()
+shows("Offline", "login report")
+member = false
+local unitExists = e.UnitExists
+e.GetNumSubgroupMembers = function() return 1 end
+e.UnitExists = function(unit) if unit == "party1" then return nil end return unitExists(unit) end
+start(); shows("Offline", "retired report waiting")
+do
+    local own = {}
+    for key, value in pairs(row()) do if key ~= "beforeWho" then own[key] = value end end
+    local _, got, when = p.RosterModel.Presence(own)
+    check(got == "Seen online" and when == row().onlineAt, "the row itself fell back to the saved time")
+end
+config.time = config.time + 1
+A.noteOnline(id, 3, "Ornek Val", "guid-ornek", config.time); A.refresh(); S.Refresh()
+shows("Seen online", "newer online time during the wait")
+noMatch(); ended("Seen online", "after the retired report")
+e.GetNumSubgroupMembers = function() return 0 end
+e.UnitExists = unitExists
+
 -- A Friend deleted while its Who is out leaves the other rows building.
 start()
 check(A.delete(row()), "delete during the wait")
@@ -233,6 +265,9 @@ local middle = {membership="friend", identityState="resolved", beforeWho={member
 unknown.beforeWho = middle
 check(select(2, p.RosterModel.Presence(unknown)) == "Unknown", "no chain")
 check(select(3, p.RosterModel.Presence(middle)) == 5, "the held date")
+local reported = {membership="friend", identityState="resolved", beforeWho=unknown,
+    presenceReport={kind="listed", online=false}}
+check(select(2, p.RosterModel.Presence(reported)) == "Offline", "an undated report is news with no saved time")
 check(select(2, p.RosterModel.Presence(middle, {status="away"})) == "Away", "a live Battle.net status is not replaced")
 
 check(s.forbiddenCalls == 0, "no forbidden calls")

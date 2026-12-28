@@ -48,10 +48,10 @@ local function evidence(record, friend)
     return lastOnline(record)
 end
 
--- "Unknown" waits for a running Who: the pre-check row answers meanwhile (one level, never a chain).
+-- While a Who runs, "Unknown" or the unchanged saved online time is no news: the pre-check row answers (no chain).
 function M.Presence(record, friend)
     local state,caption,date=evidence(record,friend)
-    if state=="Unknown" and record.beforeWho then return evidence(record.beforeWho) end
+    if record.beforeWho and (state=="Unknown" or date and date==record.beforeWho.onlineAt) then return evidence(record.beforeWho) end
     return state,caption,date
 end
 
