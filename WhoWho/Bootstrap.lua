@@ -151,6 +151,20 @@ P.Signals.on("guildPeersChanged",function(token)
     local refresh=P.Shell.RefreshGuildPeers
     if refresh then refresh(token) end
 end)
+-- The leaderboard and its page are optional: an update applied with /reload does not load new files.
+-- guildEntryAdded is rare and user driven, so it is never skipped.
+P.Signals.on("guildEntryAdded",function(scope)
+    local board=P.GuildLeaderboard
+    if board then board.added(scope) end
+end,false)
+P.Signals.on("guildChanged",function()
+    local board=P.GuildLeaderboard
+    if board then board.contextChanged() end
+end)
+P.Signals.on("leaderboardChanged",function()
+    local refresh=P.Shell.RefreshLeaderboard
+    if refresh then refresh() end
+end)
 -- A failing reminder is reported by the signal; the save that emitted it carries on.
 P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
 -- The group browser repaints its visible rows when the Blacklists change; a skipped call can leave a row stale until the next signal or Blizzard update.
@@ -214,6 +228,7 @@ function P.Init()
     step(function() P.manual.chatMute.install() end)
     step(function() P.manual.blacklistGuard.install(register) end)
     step(function() P.GuildBlacklist.install() end)
+    step(function() if P.GuildLeaderboard then P.GuildLeaderboard.install() end end)
     step(function()
         if P.manual.store then
             register("PLAYER_LOGOUT")

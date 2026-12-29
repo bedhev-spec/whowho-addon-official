@@ -74,6 +74,7 @@ local function bus()
                 return 0
             end,
         }
+        if settings.setup then settings.setup(c,e) end
         self.clients[#self.clients+1]=c
         s:event("ADDON_LOADED","WhoWho")
         s:event("PLAYER_ENTERING_WORLD",true,false)
