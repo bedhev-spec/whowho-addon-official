@@ -3,7 +3,7 @@
 local root = arg[1] or "."
 local H = dofile(root .. "/tests/addon/harness.lua")
 local config = {region=3, time=100}
-local p, s, e = H.fresh(root, nil, nil, config)
+local p, s, e = H.answered(root, nil, nil, config)
 local sends, timers, deferred = {}, {}, {}
 local firstFrame = {}
 local filter, rows = nil, {}
@@ -89,7 +89,7 @@ local function addBlacklist(name) -- the save starts the class lookup
 end
 -- A /reload: a fresh client on the saved variables.
 local function reloaded(db)
-    local p2, s2, e2 = H.fresh(root, nil, nil, {region=3, time=config.time, db=db or e.WhowhoAddressBookDB})
+    local p2, s2, e2 = H.answered(root, nil, nil, {region=3, time=config.time, db=db or e.WhowhoAddressBookDB})
     s2:event("ADDON_LOADED", "WhoWho"); p2.Toggle()
     local function find(name)
         for _, item in ipairs(p2.manual.records) do if item.fullName == name then return item end end

@@ -10,7 +10,7 @@ local function bannerTimers(old)
     end}, getmetatable(old))
 end
 local function seed(count)
-    local p,s=H.fresh(root,nil,nil,{region=3,time=100}); s:event("ADDON_LOADED","WhoWho")
+    local p,s=H.answered(root,nil,nil,{region=3,time=100}); s:event("ADDON_LOADED","WhoWho")
     local ids={}
     for i=1,count do
         local name="Person"..i.." North"
@@ -20,7 +20,7 @@ local function seed(count)
 end
 local function setup(db,clock,prefs)
     local config={region=3,time=clock or 100,db=db}
-    local p,s,e=H.fresh(root,prefs,nil,config)
+    local p,s,e=H.answered(root,prefs,nil,config)
     local t={group=0,guild=0,members=0,recent=0,order={},rows={},allies={},units={}}
     e.InCombatLockdown=function() return false end
     e.C_Timer=bannerTimers(e.C_Timer)
@@ -586,7 +586,7 @@ local G="Player-1-0000000A"
 local function sighted(opt)
     local db,sid
     do
-        local sp,ss=H.fresh(root,nil,nil,{region=3,time=100}); ss:event("ADDON_LOADED","WhoWho")
+        local sp,ss=H.answered(root,nil,nil,{region=3,time=100}); ss:event("ADDON_LOADED","WhoWho")
         local store=sp.manual.store
         if not opt.blacklist then
             sid=assert(store.add({fullName="Person1 North",region=3,identityState="resolved",membership="friend",note=""},100)).id

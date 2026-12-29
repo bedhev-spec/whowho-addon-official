@@ -400,4 +400,15 @@ function H.fresh(_, preferences, viewport, manual)
     end
     return e.WhowhoPreview,s,e
 end
+-- H.fresh for a player who has answered the one-time window, so its timer stays out of the spec.
+-- With no save of its own the change log counts as seen too: no update banner, as on a new install.
+function H.answered(root,prefs,viewport,manual)
+    prefs=prefs or {}
+    local untouched=next(prefs)==nil
+    prefs.leaderboardNoticeSeen=true
+    local p,s,e=H.fresh(root,prefs,viewport,manual)
+    if untouched then prefs.changelogSeen=p.Changelog.entries[1].version end
+    return p,s,e
+end
+
 return H

@@ -4,7 +4,7 @@
 local root = arg[1] or "."
 local H = dofile(root .. "/tests/addon/harness.lua")
 local config = {region=3, time=100}
-local p, s, e = H.fresh(root, nil, nil, config)
+local p, s, e = H.answered(root, nil, nil, config)
 local sends, timers, deferred = {}, {}, {}
 local filter, rows = nil, {}
 local units = {player={name="Current Character", guid="Player-12-012345"}}
@@ -113,7 +113,7 @@ for _, case in ipairs({
     end
     clear()
     -- The save is on disk: a reload shows the class with no Who.
-    local p2, s2 = H.fresh(root, nil, nil, {region=3, time=config.time, db=e.WhowhoAddressBookDB})
+    local p2, s2 = H.answered(root, nil, nil, {region=3, time=config.time, db=e.WhowhoAddressBookDB})
     s2:event("ADDON_LOADED", "WhoWho"); p2.Toggle()
     local item
     for _, row in ipairs(p2.manual.records) do if row.fullName == name then item = row end end
@@ -122,7 +122,7 @@ end
 
 -- The French client shows the same line in French.
 do
-    local p3, s3, e3 = H.fresh(root, nil, nil, {region=3, time=config.time})
+    local p3, s3, e3 = H.answered(root, nil, nil, {region=3, time=config.time})
     stubUnits(e3)
     e3.GetNumSubgroupMembers = function() return 0 end
     e3.GetLocale = function() return "frFR" end

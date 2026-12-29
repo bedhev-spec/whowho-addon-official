@@ -1,6 +1,6 @@
 -- Simulated manual TOC only; no native capability is established.
 local root=arg[1] or "."; local H=dofile(root.."/tests/addon/harness.lua")
-local seed,ss,se=H.fresh(root,nil,nil,{region=3,time=100})
+local seed,ss,se=H.answered(root,nil,nil,{region=3,time=100})
 ss:event("ADDON_LOADED","WhoWho")
 local store=seed.manual.store
 local function friend(name,source,hint,guid,region)
@@ -39,7 +39,7 @@ end
 local durableBefore=copy(database)
 local function setup(preferences)
     local config={region=3,time=101,db=database}
-    local p,s,e=H.fresh(root,preferences,nil,config)
+    local p,s,e=H.answered(root,preferences,nil,config)
     local state={guildReady=false,recentReady=false,guildCalls=0,memberReads=0,recentCalls=0,rows={},allies={}}
     e.InCombatLockdown=function() return false end
     e.C_Timer=bannerTimers(e.C_Timer)
@@ -223,7 +223,7 @@ end
 for id in pairs(a.manual.store.export().regions[3]) do assert(seen[id]) end
 assert(row(a,both).presenceReport.source=="Guild" and row(a,recent).presenceReport.source=="Recent Allies")
 -- The 100-Friend case takes one roster snapshot per source, not one per Friend.
-local large,ls=H.fresh(root,nil,nil,{region=3,time=100}); ls:event("ADDON_LOADED","WhoWho")
+local large,ls=H.answered(root,nil,nil,{region=3,time=100}); ls:event("ADDON_LOADED","WhoWho")
 for i=1,100 do
     local name="Person"..i.." North"; local id=assert(large.manual.store.add({fullName=name,region=3,identityState="resolved",membership="friend",note=""},100)).id
     assert(large.manual.store.observe(id,3,name,"guid"..i,"Guild",100,nil,nil,5))

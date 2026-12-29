@@ -2,7 +2,7 @@
 local root = arg[1] or "."
 local H = dofile(root .. "/tests/addon/harness.lua")
 local config = {region=3, time=100}
-local p, s, e = H.fresh(root, nil, nil, config)
+local p, s, e = H.answered(root, nil, nil, config)
 local sends, timers, deferred = {}, {}, {}
 local firstFrame, secondFrame = {}, {}
 local filter, target, rows = nil, nil, {}

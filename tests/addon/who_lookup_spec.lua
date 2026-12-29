@@ -2,7 +2,7 @@
 local root = arg[1] or "."
 local H = dofile(root .. "/tests/addon/harness.lua")
 local config = {region=3, time=100}
-local p, s, e = H.fresh(root, nil, nil, config)
+local p, s, e = H.answered(root, nil, nil, config)
 local sends, timers, deferred = {}, {}, {}
 local firstFrame, secondFrame = {}, {}
 local filter, target, rows = nil, nil, {}
@@ -334,7 +334,7 @@ attemptColor(p.colors.text) -- a check that found nothing is not amber
 inCombat=false
 
 for _,unavailableEvent in ipairs({"PLAYER_REGEN_DISABLED","PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD"}) do
-    local p2,s2,e2=H.fresh(root,nil,nil,{region=3,time=100})
+    local p2,s2,e2=H.answered(root,nil,nil,{region=3,time=100})
     local loader
     for _,node in ipairs(s2.nodes) do
         if node.events.ADDON_LOADED then loader=node; break end

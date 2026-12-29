@@ -296,7 +296,7 @@ function LB.setSharing(on)
     return true
 end
 
--- The one-time window was closed; startNow false leaves the first message to the next login.
+-- The one-time window was answered; startNow false leaves the first message to the next login.
 function LB.consent(startNow)
     P.db.leaderboardNoticeSeen=true
     if startNow==true then

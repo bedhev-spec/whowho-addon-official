@@ -16,7 +16,7 @@ local addEvent,removeEvent="NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED"
 local function fresh(options)
     options=options or {}
     local config={region=3,time=100,db=options.db}
-    local p,s,e=H.fresh(root,options.preferences,{484,800},config)
+    local p,s,e=H.answered(root,options.preferences,{484,800},config)
     if options.errors then s.errorHandler=options.errors end
     local A,B=p.manual,p.BlacklistBanner
     local units,frames={},{}
