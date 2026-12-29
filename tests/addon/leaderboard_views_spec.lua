@@ -40,6 +40,8 @@ for _,language in ipairs({"enUS","frFR","deDE"}) do
         check(switch:IsVisible() and S.section=="guildBlacklist" and not S.leaderboard:IsShown(),tag.."the button opens Blacklist")
         eq(b.asks,0,tag.."nothing asked on Blacklist")
         local blacklist=place(switch)
+        local level=switch:GetFrameLevel()
+        check(level>S.list:GetFrameLevel() and level<S.scrim:GetFrameLevel(),tag.."over the list, under the scrim")
         local _,y=T.at(S.searchBox)
         local listWidth=S.list:GetWidth()
         if listWidth>=680 then
@@ -159,6 +161,9 @@ do
     b.boards[1]=T.rows(4)
     p.Signals.emit("leaderboardChanged")
     check(b.reads==reads+1 and #T.shown(pane)==4,"a visible page repaints")
+    reads=b.reads
+    S.RefreshAchievements()
+    eq(b.reads,reads+1,"an unlock repaints it too")
     S.nav.friend:Click()
     reads=b.reads
     p.Signals.emit("leaderboardChanged")

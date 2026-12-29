@@ -15,19 +15,22 @@ local words={
             {"Guild watch","Most players added to the Guild Blacklist."},{"Achievers","Most WhoWho achievements."}},
         order="Only the order is shown, never the totals.",off="Sharing is off: you are not in the leaderboard.",
         no_guild="You’re not in a guild. Guild sync is unavailable.",unavailable="The leaderboard is unavailable.",
-        empty="Nobody here yet. Guildmates need this version of WhoWho."},
+        empty="Nobody here yet. Guildmates need this version of WhoWho.",
+        first="Nobody here yet. Add a player to the Guild Blacklist to be the first."},
     frFR={"Guilde","Liste noire","Classement","Paramètres",you="vous",
         tabs={{"Sympas","Le plus d’amis enregistrés dans WhoWho."},{"Sévères","Le plus de joueurs sur une liste noire personnelle."},
             {"Vigies","Le plus d’ajouts à la liste noire de guilde."},{"Chasseurs","Le plus de succès WhoWho."}},
         order="Seul l’ordre est affiché, jamais les totaux.",off="Partage désactivé : vous n’êtes pas dans le classement.",
         no_guild="Vous n’êtes pas dans une guilde. La synchronisation est indisponible.",unavailable="Le classement est indisponible.",
-        empty="Personne pour l’instant. Les membres de la guilde ont besoin de cette version de WhoWho."},
+        empty="Personne pour l’instant. Les membres de la guilde ont besoin de cette version de WhoWho.",
+        first="Personne pour l’instant. Ajoutez un joueur à la liste noire de guilde pour être le premier."},
     deDE={"Gilde","Blacklist","Rangliste","Optionen",you="eigener Platz",
         tabs={{"Gesellige","Die meisten Freunde in WhoWho."},{"Strenge","Die meisten Spieler auf einer eigenen Blacklist."},
             {"Wächter","Die meisten neuen Einträge auf der Gilden-Blacklist."},{"Jäger","Die meisten WhoWho-Erfolge."}},
         order="Nur die Reihenfolge ist sichtbar, nie die Zahlen.",off="Teilen ist aus: kein eigener Platz in der Rangliste.",
         no_guild="Keine Gilde. Gildenabgleich nicht verfügbar.",unavailable="Die Rangliste ist nicht verfügbar.",
-        empty="Noch niemand hier. Gildenmitglieder brauchen diese Version von WhoWho."},
+        empty="Noch niemand hier. Gildenmitglieder brauchen diese Version von WhoWho.",
+        first="Noch niemand hier. Wer zuerst einen Spieler auf die Gilden-Blacklist setzt, steht oben."},
 }
 
 local function friends()
@@ -102,6 +105,8 @@ for language,w in pairs(words) do
                 eq(pane.about.info:GetText(),w.order,tag.."order only")
                 eq(pane.about.medal.texture,p.media.."Achievement-friend-fellowship.tga",tag.."ranking medallion")
                 eq(pane.about.medal:GetWidth(),128,tag.."large medallion")
+                local wrap=pane.about.line:GetWidth()
+                check(wrap>0 and wrap<pane.about:GetWidth(),tag.."the line wraps inside the right pane")
                 check(not pane.about.settings:IsShown(),tag.."no Settings button while sharing")
             else
                 eq(pane.info:GetText(),w.tabs[1][2],tag.."what is counted")
@@ -132,6 +137,14 @@ for language,w in pairs(words) do
                 eq(pane.empty:GetText(),state=="ready" and w.empty or w[state],tag..state)
                 check(not pane.pager.next:IsShown() and pane.pager.label:GetText()=="",tag..state..": no pager")
                 noDigits(pane,tag..state..": ")
+            end
+            b.boards={{},{},{},{}}
+            for i=4,1,-1 do
+                pane.tabs[i]:Click()
+                eq(pane.empty:GetText(),i==3 and w.first or w.empty,tag.."nobody on tab "..i)
+                local _,textY=T.at(pane.empty)
+                local _,tabY=T.at(pane.tabs[i])
+                check(-textY>=-tabY+28,tag.."the text is under the tabs")
             end
             b.boards[1]=friends()
             b.on=false
@@ -169,8 +182,17 @@ do
         local _,y=T.at(line)
         check(-y+46<=pane:GetHeight()-40,"rows end above the pager")
     end
+    local listWidth=S.list:GetWidth()
+    check(pane.about:IsVisible() and listWidth<pane:GetWidth(),"docked")
+    local headerRight=T.at(pane.header)
+    local pagerLeft=T.at(pane.pager.prev)
+    check(headerRight<=listWidth,"the header stays inside the list")
+    check(pagerLeft+pane.pager.prev:GetWidth()+pane.pager.label:GetWidth()+pane.pager.next:GetWidth()<=listWidth,
+        "the pager stays inside the list")
     pane.pager.next:Click()
     check(page()==p.L("%d of %d",2,pages) and first()==row(size+1),"next page")
+    pane.tabs[1]:Click()
+    eq(page(),p.L("%d of %d",2,pages),"the selected tab keeps the page")
     s:fire(pane,"OnMouseWheel",-1)
     eq(page(),p.L("%d of %d",3,pages),"wheel down")
     s:fire(pane,"OnMouseWheel",1)

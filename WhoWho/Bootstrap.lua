@@ -161,10 +161,13 @@ P.Signals.on("guildChanged",function()
     local board=P.GuildLeaderboard
     if board then board.contextChanged() end
 end)
-P.Signals.on("leaderboardChanged",function()
+local function repaintLeaderboard()
     local refresh=P.Shell.RefreshLeaderboard
     if refresh then refresh() end
-end)
+end
+P.Signals.on("leaderboardChanged",repaintLeaderboard)
+-- Your Friend and Blacklist totals come from the address book.
+P.Signals.on("bookChanged",repaintLeaderboard)
 -- A failing reminder is reported by the signal; the save that emitted it carries on.
 P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
 -- The group browser repaints its visible rows when the Blacklists change; a skipped call can leave a row stale until the next signal or Blizzard update.

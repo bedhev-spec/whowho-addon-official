@@ -950,6 +950,7 @@ end
 -- Hook for the unlock banner: repaints the Achievements page only while it is on screen.
 function S.RefreshAchievements()
     if S.achievements and S.achievements:IsVisible() then S.achievements:Refresh() end
+    S.RefreshLeaderboard() -- an unlock changes your Achievers total
 end
 -- role (Friends only) pre-selects the Role of the new Friend.
 function S.OpenPlayerAdd(section, name, evidence, owns, role)

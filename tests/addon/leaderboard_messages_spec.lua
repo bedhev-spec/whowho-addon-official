@@ -196,6 +196,7 @@ do
     receive(a,"Some Peer",a.s.secret)
     receive(a,"Strict Reader",valid)
     receive(a,"Some Peer-SomeRealm",valid)
+    receive(a,"Some Peer|x",valid)
     check(board(a)=="","wrong channel, prefix, sender or your own name is refused: "..board(a))
     local scopes=a.e.WhowhoLeaderboardDB.scopes
     check(scopes["3:999"]==nil,"another guild's list is never written")

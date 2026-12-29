@@ -47,6 +47,9 @@ z.lb.setSharing(true)
 b:advance(200)
 check(names(pane)=="Zora Second, Alma First","and comes back: "..names(pane))
 
+friends(a,2)
+check(names(pane)=="Alma First, Zora Second","your new Friends count on the open page: "..names(pane))
+
 a.lb.setSharing(false)
 check(names(pane)=="Zora Second","sharing off takes your own line off the open page: "..names(pane))
 check(says(pane)==OFF,"and says why: "..tostring(says(pane)))

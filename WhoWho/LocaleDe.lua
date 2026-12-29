@@ -604,5 +604,6 @@ WhowhoPreview.localeDe = {
     ["Only the order is shown, never the totals."] = "Nur die Reihenfolge ist sichtbar, nie die Zahlen.",
     ["Sharing is off: you are not in the leaderboard."] = "Teilen ist aus: kein eigener Platz in der Rangliste.",
     ["Nobody here yet. Guildmates need this version of WhoWho."] = "Noch niemand hier. Gildenmitglieder brauchen diese Version von WhoWho.",
+    ["Nobody here yet. Add a player to the Guild Blacklist to be the first."] = "Noch niemand hier. Wer zuerst einen Spieler auf die Gilden-Blacklist setzt, steht oben.",
     ["The leaderboard is unavailable."] = "Die Rangliste ist nicht verfügbar.",
 }
