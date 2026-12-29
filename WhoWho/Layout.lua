@@ -86,6 +86,8 @@ function S.RosterRowCount()
                 searchTop=bandHeight+14
             end
         end
+        -- The Guild view switch (placed by Shell) takes its own line when the list is too narrow for it beside Add entry.
+        if guild and S.guildSwitch and width<D.guildSwitchMin then searchTop=searchTop+D.switchHeight+10 end
         if guild and S.guildPeers:IsShown() then
             at(S.guildPeers,24,searchTop)
             searchTop=searchTop+math.max(16,math.ceil(S.guildPeers:GetStringHeight()))+10
@@ -274,7 +276,7 @@ function S.Layout()
     at(S.details,inset+(compact and navWidth or navWidth+listWidth),D.headerHeight)
     S.details:SetSize(compact and available or detailWidth,D.paneHeight); S.ArrangeRecordText()
     at(S.backButton,24,24)
-    for _,pane in ipairs({S.settings,S.encounters,S.achievements}) do
+    for _,pane in ipairs({S.settings,S.encounters,S.achievements,S.leaderboard}) do
         at(pane,inset+navWidth,D.headerHeight); pane:SetSize(available,D.paneHeight); pane:Arrange(available)
     end
     if S.filtered then S.Refresh() end

@@ -92,6 +92,7 @@ GroupDetail.lua
 GroupClear.lua
 GroupPane.lua
 AchievementPane.lua
+LeaderboardPane.lua
 BlacklistSightingRead.lua
 BlacklistParty.lua
 BlacklistPlates.lua
