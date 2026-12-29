@@ -70,6 +70,8 @@ The screenshots show the English interface, with made-up names.
 
 ![Guild page with the shared blacklist, its reasons and a shared note](.github/readme/guild-blacklist.png)
 
+![Guild leaderboard with guildmates in order, their class medallions and cups for the first three places](.github/readme/guild-leaderboard.png)
+
 ### Encounters
 
 ![Encounter history with last-seen times, zones, counts, and factions, and a player's last three encounters](.github/readme/encounters.png)
@@ -142,7 +144,7 @@ If you share a Personal Blacklist entry with your guild, its note goes with it. 
 
 ### What does the guild leaderboard share?
 
-A window first tells you about the leaderboard. After that, WhoWho sends this by itself on your guild's hidden addon channel: your character name and class, a random id, and four totals (Friends, Personal Blacklist players, Guild Blacklist additions and achievements). It does not send the names on your lists, your notes, your reasons or which achievements you have. WhoWho shows only the order, but the totals are in the message, so a curious guildmate could read them.
+A window first tells you about the leaderboard, and nothing is sent before you click one of its two buttons. After that, WhoWho sends this by itself on your guild's hidden addon channel: your character name and class, a random id, and four totals (Friends, Personal Blacklist players, Guild Blacklist additions and achievements). It does not send the names on your lists, your notes, your reasons or which achievements you have. WhoWho shows only the order, but the totals are in the message, so a curious guildmate could read them.
 
 To stop, turn off **Share my place in the guild leaderboard** under **Settings → General**. Your line then goes away for guildmates who are online. For the others it goes away when you log in while they are online, or after 30 days at the latest. You can still look at the leaderboard.
 

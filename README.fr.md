@@ -70,6 +70,8 @@ Les captures montrent l’interface en anglais, avec des noms fictifs.
 
 ![Page Guilde avec la liste noire partagée, ses motifs et une note partagée](.github/readme/guild-blacklist.png)
 
+![Classement de guilde : les membres dans l’ordre, leur médaillon de classe et une coupe pour les trois premières places](.github/readme/guild-leaderboard.png)
+
 ### Rencontres
 
 ![Historique des rencontres avec les heures, les zones, les compteurs et les factions, et les trois dernières rencontres d’un joueur](.github/readme/encounters.png)
@@ -142,7 +144,7 @@ Si vous partagez une entrée de votre liste noire personnelle avec votre guilde,
 
 ### Que partage le classement de guilde ?
 
-Une fenêtre vous présente d’abord le classement. Ensuite, WhoWho envoie de lui-même, sur le canal addon caché de votre guilde : le nom et la classe de votre personnage, un identifiant aléatoire et quatre totaux (amis, joueurs de la liste noire personnelle, ajouts à la liste noire de guilde et succès). Il n’envoie ni les noms de vos listes, ni vos notes, ni vos motifs, ni le détail de vos succès. WhoWho n’affiche que l’ordre, mais les totaux sont dans le message : un membre curieux de la guilde pourrait les lire.
+Une fenêtre vous présente d’abord le classement, et rien n’est envoyé avant que vous cliquiez sur l’un de ses deux boutons. Ensuite, WhoWho envoie de lui-même, sur le canal addon caché de votre guilde : le nom et la classe de votre personnage, un identifiant aléatoire et quatre totaux (amis, joueurs de la liste noire personnelle, ajouts à la liste noire de guilde et succès). Il n’envoie ni les noms de vos listes, ni vos notes, ni vos motifs, ni le détail de vos succès. WhoWho n’affiche que l’ordre, mais les totaux sont dans le message : un membre curieux de la guilde pourrait les lire.
 
 Pour arrêter, désactivez **Partager ma place dans le classement de guilde** dans **Paramètres → Général**. Votre ligne disparaît alors chez les membres de la guilde connectés. Chez les autres, elle disparaît quand vous vous connectez pendant qu’ils sont en ligne, ou au plus tard après 30 jours. Vous pouvez toujours consulter le classement.
 
