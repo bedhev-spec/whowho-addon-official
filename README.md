@@ -26,11 +26,15 @@ To import a list, paste its text and click **Import**. WhoWho shows how many pla
 
 Use the **Guild Blacklist** to share selected entries with guildmates who use WhoWho.
 
-Any guild member with an up-to-date WhoWho can delete a Guild Blacklist entry, and the deletion applies to the whole guild. WhoWho always asks you to confirm it. Guildmates catch up when they sync with a member who has the deletion, while older versions of WhoWho keep the entry. Only adding the player again on the **Guild Blacklist** page brings it back; sharing a Personal Blacklist entry does not.
+Any guild member with an up-to-date WhoWho can delete a Guild Blacklist entry, and the deletion applies to the whole guild. WhoWho always asks you to confirm it. Guildmates catch up when they sync with a member who has the deletion, while older versions of WhoWho keep the entry. Only adding the player again on the **Guild** page brings it back; sharing a Personal Blacklist entry does not.
 
 When your character leaves a guild, WhoWho erases the Guild Blacklist saved for it, including its deletion history, unless another of your characters keeps it. Joining another guild while playing erases it at once. Otherwise it takes about five minutes, or happens the next time you play that character. A loading screen or logging out restarts the wait, so you must stay that long. A character that changed guilds while WhoWho was not watching also keeps its new guild's list during that wait, once WhoWho has seen it there while that list was saved. Only guilds that character was seen in with this version are covered. Another of your characters keeps the list only if you have played it in that guild with this version, long enough for WhoWho to notice it while the guild's list was saved. A character you have not played since upgrading, such as a bank alt, does not count. Guildmates are not affected. Encounters with Guild Blacklist players are kept like any other encounter (30 days), even after you leave the guild or the entry is removed; leaving erases only the list.
 
 WhoWho saves at most 64 guild lists. Each list holds at most 512 names. When a new guild needs room, it erases one list that none of your recorded characters keeps, including its deletion history, starting with the one with the fewest entries. If every list is kept, WhoWho cannot save a list for the new guild. Once more than 32 lists are saved, older versions of WhoWho cannot load the Guild Blacklist.
+
+The **Guild** page has a second view beside **Blacklist**: **Leaderboard**. It puts guildmates in order in four rankings: **Friendliest** (most Friends saved in WhoWho), **Strictest** (most players on a Personal Blacklist), **Guild watch** (most players added to the Guild Blacklist) and **Achievers** (most WhoWho achievements). Only the order is shown, never the totals. Each line has the class medallion and the character's name, with a gold, silver or bronze cup for the first three places.
+
+The list shows you and the guildmates with WhoWho 1.3.0 or newer heard from in the last 30 days. Each account has one line, under the character that logged in last. A player with nothing to count in a ranking is not listed in it. **Guild watch** counts from version 1.3.0 on: earlier additions do not count.
 
 In the group browser, a listing with a player from your Personal or Guild Blacklist, as leader or member, gets a red bar on each side. A listing with one of your Friends gets green corner brackets, and one with both gets both marks. Hover a listing: Blizzard's tooltip names the blacklisted players in red with their first reason, and your Friends in green.
 
@@ -40,11 +44,11 @@ In the Send Mail tab, the To box suggests your Friends first, in teal, when thei
 
 Right-click a character's name in supported chat messages, or right-click their target, focus, party, or raid frame. Choose **WhoWho: Add to Friends** or **WhoWho: Add to Blacklist**. The menu appears when Forever gives WhoWho enough information to identify the character.
 
-You can also target a player and click **Add entry** in **Personal Blacklist** to fill in their name. To enter a name yourself, use **Add friend** in Friends or **Add entry** in either Blacklist. Type the name as it appears, including both parts when shown.
+You can also target a player and click **Add entry** in **Personal Blacklist** to fill in their name. To enter a name yourself, use **Add friend** in Friends or **Add entry** in **Personal Blacklist** or **Guild**. Type the name as it appears, including both parts when shown.
 
 ## Make it yours
 
-Under **Settings → General**, **Theme** switches between WhoWho's own look and **Forever**, a look made of the game's own textures. Click **Reload now** to apply it. With the WhoWho theme, choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber there too. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too. Turn off **Show Friend and Blacklist on tooltips** under **Alerts** to keep player tooltips unchanged, or **Highlight Friends and blacklisted players in the group browser** under **Encounters** to keep the group browser unchanged. **Settings → Change log** lists what each version changed. WhoWho also has a page in the game's **Options → AddOns**, with a button that opens its settings. To hide the minimap button, turn off **Show minimap button** under **General**: the `/wwpreview` command and that AddOns page still open WhoWho.
+Under **Settings → General**, **Theme** switches between WhoWho's own look and **Forever**, a look made of the game's own textures. Click **Reload now** to apply it. With the WhoWho theme, choose Default, Cyan Slate, Harbor Blue, Moss Green, Beige, Graphite, or Umber there too. Under **Alerts**, you can adjust banner opacity and sound volume. Click **Test banner**, then drag the preview where you want alerts to appear. A live alert banner can be dragged too. Turn off **Show Friend and Blacklist on tooltips** under **Alerts** to keep player tooltips unchanged, or **Highlight Friends and blacklisted players in the group browser** under **Encounters** to keep the group browser unchanged. To leave the guild leaderboard, turn off **Share my place in the guild leaderboard** under **General**. **Settings → Change log** lists what each version changed. WhoWho also has a page in the game's **Options → AddOns**, with a button that opens its settings. To hide the minimap button, turn off **Show minimap button** under **General**: the `/wwpreview` command and that AddOns page still open WhoWho.
 
 ![Friends page in the WhoWho theme and in the Forever theme, side by side](.github/readme/themes.png)
 
@@ -64,7 +68,7 @@ The screenshots show the English interface, with made-up names.
 
 ![Add Blacklist entry dialog with reasons, an optional note, and guild sharing](.github/readme/add-blacklist-entry.png)
 
-![Guild Blacklist with shared reasons and a shared note](.github/readme/guild-blacklist.png)
+![Guild page with the shared blacklist, its reasons and a shared note](.github/readme/guild-blacklist.png)
 
 ### Encounters
 
@@ -100,7 +104,7 @@ For a saved Friend, **Check status** can also look for them in your current part
 
 The **Guild Blacklist** shows a player's class once you have seen them yourself, by target, mouseover, group or nameplate. Guild Blacklist rows, alerts and encounters show one class, chosen in this order: your saved entry, your own reads, the guild's shared class, **Who**, then the class from an imported list. On your Personal Blacklist the same order applies, except that a **Who** answer you got yourself comes before the guild's shared class, on its rows, alerts, encounters and group lists. **Friends** list rows show what you learned about the Friend yourself; in **All**, Battle.net fills in a class or level you have not learned. WhoWho keeps the classes it has read for up to 1,024 players, dropping the oldest first, with no time limit; they stay after you leave a guild. At load, WhoWho also takes the classes saved with your Guild Blacklist encounters for players it has none for, up to the limit. For a Personal or Guild Blacklist entry with no class, **Check class** uses what WhoWho can already read about the player, then tries **Who**.
 
-A guild entry carries a class only when your Personal Blacklist entry for that player has one that WhoWho confirmed from the player itself. This holds whether you share from the Personal Blacklist or add from the Guild Blacklist, with **Also add to personal Blacklist** ticked or not. A class found through **Who** is never sent. If the guild entry already has a different class, yours replaces it only if you saved or changed it after the guild's class was last set or shared. When you add from the Guild Blacklist, only the class comes from your Personal entry, never its note or reasons, and ticking the box never changes an existing Personal entry's note or reasons; it only fills in a class that entry lacks, read from the player.
+A guild entry carries a class only when your Personal Blacklist entry for that player has one that WhoWho confirmed from the player itself. This holds whether you share from the Personal Blacklist or add on the **Guild** page, with **Also add to personal Blacklist** ticked or not. A class found through **Who** is never sent. If the guild entry already has a different class, yours replaces it only if you saved or changed it after the guild's class was last set or shared. When you add on the **Guild** page, only the class comes from your Personal entry, never its note or reasons, and ticking the box never changes an existing Personal entry's note or reasons; it only fills in a class that entry lacks, read from the player.
 
 A Friend shows **Seen online** when WhoWho has proof they were online: you saw them as a connected target, mouseover or nameplate, opened their Player menu while they were connected, or they sent you a chat message; or a group, guild, Recent Allies, **Refresh rosters** or **Who** result listed them online. WhoWho keeps the last time it saw them online and shows that date again after a reload. An Offline result is not kept after a reload. A Who result is kept only for Friends WhoWho has already identified, for example by seeing them in the world, group, guild or Recent Allies, or in chat. In **Battle.net** and **All**, a Battle.net friend who is in Forever right now shows the live **Online**, **Away** or **Busy** instead.
 
@@ -135,6 +139,12 @@ Yes. Your Friends and Personal Blacklist entries are shared across characters on
 ### Will my guild see my personal note?
 
 If you share a Personal Blacklist entry with your guild, its note goes with it. You can leave the note blank when adding an entry directly to the Guild Blacklist.
+
+### What does the guild leaderboard share?
+
+A window first tells you about the leaderboard. After that, WhoWho sends this by itself on your guild's hidden addon channel: your character name and class, a random id, and four totals (Friends, Personal Blacklist players, Guild Blacklist additions and achievements). It does not send the names on your lists, your notes, your reasons or which achievements you have. WhoWho shows only the order, but the totals are in the message, so a curious guildmate could read them.
+
+To stop, turn off **Share my place in the guild leaderboard** under **Settings → General**. Your line then goes away for guildmates who are online. For the others it goes away when you log in while they are online, or after 30 days at the latest. You can still look at the leaderboard.
 
 ## Feedback
 
