@@ -19,14 +19,14 @@ local words={
         first="Nobody here yet. Add a player to the Guild Blacklist to be the first."},
     frFR={"Guilde","Liste noire","Classement","Paramètres",you="vous",none="Personne pour l’instant.",
         tabs={{"Sympas","Le plus d’amis enregistrés dans WhoWho."},{"Sévères","Le plus de joueurs sur une liste noire personnelle."},
-            {"Vigies","Le plus d’ajouts à la liste noire de guilde."},{"Chasseurs","Le plus de succès WhoWho."}},
+            {"Vigies","Le plus d’ajouts à la liste noire de guilde."},{"Collectionneurs","Le plus de succès WhoWho."}},
         order="Seul l’ordre est affiché, jamais les totaux.",off="Partage désactivé : vous n’êtes pas dans le classement.",
         no_guild="Vous n’êtes pas dans une guilde. La synchronisation est indisponible.",unavailable="Le classement est indisponible.",
         empty="Personne pour l’instant. Les membres de la guilde ont besoin de cette version de WhoWho.",
         first="Personne pour l’instant. Ajoutez un joueur à la liste noire de guilde pour être le premier."},
     deDE={"Gilde","Blacklist","Rangliste","Optionen",you="ich",none="Noch niemand hier.",
         tabs={{"Gesellige","Die meisten Freunde in WhoWho."},{"Strenge","Die meisten Spieler auf einer eigenen Blacklist."},
-            {"Wächter","Die meisten neuen Einträge auf der Gilden-Blacklist."},{"Jäger","Die meisten WhoWho-Erfolge."}},
+            {"Wächter","Die meisten neuen Einträge auf der Gilden-Blacklist."},{"Sammler","Die meisten WhoWho-Erfolge."}},
         order="Nur die Reihenfolge ist sichtbar, nie die Zahlen.",off="Teilen ist aus: kein eigener Platz in der Rangliste.",
         no_guild="Keine Gilde. Gildenabgleich nicht verfügbar.",unavailable="Die Rangliste ist nicht verfügbar.",
         empty="Noch niemand hier. Gildenmitglieder brauchen diese Version von WhoWho.",
@@ -73,6 +73,7 @@ for language,w in pairs(words) do
                 check(x>=right and y==(top or y),tag.."tabs in one line, no overlap")
                 right,top=x+tab:GetWidth(),y
                 eq(tab.selected==true,i==1,tag.."first tab selected")
+                check(tab.label:GetUnboundedStringWidth()<=tab:GetWidth(),tag.."tab "..i.." holds its caption")
             end
             check(right<=listWidth-24,tag.."tabs fit the list ("..right.." of "..listWidth..")")
             check(S.guildSwitch:GetWidth()+48<=listWidth,tag.."the switch fits")
