@@ -10,6 +10,58 @@ P.Changelog=M
 M.titles={new="New features",improved="Improvements",fixed="Fixes",misc="Miscellaneous"}
 
 M.entries={
+    {version="1.3.0",sections={
+        {kind="new",
+            en={
+                "The Guild Blacklist page is now called Guild and has a second view, Leaderboard.",
+                {"Four rankings:",
+                    sub={
+                        "Friendliest: most Friends saved in WhoWho.",
+                        "Strictest: most players on a Personal Blacklist.",
+                        "Guild watch: most players added to the Guild Blacklist, counted from this version on.",
+                        "Achievers: most WhoWho achievements.",
+                    }},
+                "Only the order is shown, never the totals.",
+                "Shared with guildmates who use WhoWho 1.3.0 or newer.",
+                "Turn it off in Settings > General > Share my place in the guild leaderboard.",
+            },
+            fr={
+                "La page Liste noire de guilde s’appelle maintenant Guilde et a une deuxième vue, Classement.",
+                {"Quatre classements :",
+                    sub={
+                        "Sympas : le plus d’amis enregistrés dans WhoWho.",
+                        "Sévères : le plus de joueurs sur une liste noire personnelle.",
+                        "Vigies : le plus d’ajouts à la liste noire de guilde, comptés à partir de cette version.",
+                        "Chasseurs : le plus de succès WhoWho.",
+                    }},
+                "Seul l’ordre est affiché, jamais les totaux.",
+                "Partagé avec les membres de la guilde qui ont WhoWho 1.3.0 ou plus récent.",
+                "Désactivez le partage dans Paramètres > Général > Partager ma place dans le classement de guilde.",
+            },
+            de={
+                "Die Seite Gilden-Blacklist heißt jetzt Gilde und hat eine zweite Ansicht, die Rangliste.",
+                {"Vier Ranglisten:",
+                    sub={
+                        "Gesellige: die meisten Freunde in WhoWho.",
+                        "Strenge: die meisten Spieler auf einer eigenen Blacklist.",
+                        "Wächter: die meisten neuen Einträge auf der Gilden-Blacklist, gezählt ab dieser Version.",
+                        "Jäger: die meisten WhoWho-Erfolge.",
+                    }},
+                "Sichtbar ist nur die Reihenfolge, nie die Zahlen.",
+                "Geteilt mit Gildenmitgliedern, die WhoWho 1.3.0 oder neuer nutzen.",
+                "Abschalten: Optionen > Allgemein > Eigenen Platz in der Gilden-Rangliste teilen.",
+            }},
+        {kind="misc",
+            en={
+                "Updated with the game open? Restart it: a /reload is not enough.",
+            },
+            fr={
+                "Mise à jour faite avec le jeu ouvert ? Redémarrez-le : un /reload ne suffit pas.",
+            },
+            de={
+                "Bei laufendem Spiel aktualisiert? Starte es neu: Ein /reload reicht nicht.",
+            }},
+    }},
     {version="1.2.8",sections={
         {kind="improved",
             en={
