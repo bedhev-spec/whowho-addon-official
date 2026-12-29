@@ -349,6 +349,12 @@ function H.fresh(_, preferences, viewport, manual)
         local limit=#self.nodes
         for i=1,limit do local f=self.nodes[i]; if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f,event,...) end end
     end
+    -- What the client's CloseSpecialWindows does (Escape, full-screen panel, world entry): every shown special frame is hidden.
+    function s:closeSpecialWindows()
+        for _,name in ipairs(e.UISpecialFrames or {}) do
+            if e[name] and e[name]:IsShown() then e[name]:Hide() end
+        end
+    end
     function s:fire(f,event,...) assert(f and f.scripts[event],"missing widget handler "..event); return f.scripts[event](f,...) end
     -- Tests supply the rectangles hit by one synthetic pointer. This models
     -- input ownership only; native frame hit testing is a client check.

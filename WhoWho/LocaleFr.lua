@@ -606,6 +606,7 @@ WhowhoPreview.localeFr = {
     ["you"] = "vous",
     ["Only the order is shown, never the totals."] = "Seul l’ordre est affiché, jamais les totaux.",
     ["Sharing is off: you are not in the leaderboard."] = "Partage désactivé : vous n’êtes pas dans le classement.",
+    ["Nobody here yet."] = "Personne pour l’instant.",
     ["Nobody here yet. Guildmates need this version of WhoWho."] = "Personne pour l’instant. Les membres de la guilde ont besoin de cette version de WhoWho.",
     ["Nobody here yet. Add a player to the Guild Blacklist to be the first."] = "Personne pour l’instant. Ajoutez un joueur à la liste noire de guilde pour être le premier.",
     ["The leaderboard is unavailable."] = "Le classement est indisponible.",

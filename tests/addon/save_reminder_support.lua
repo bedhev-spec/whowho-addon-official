@@ -30,7 +30,7 @@ function T.login(o)
             function t:Cancel() self.cancelled=true end
             timers[#timers+1]=t
             return t
-        end}
+        end,After=function(delay,cb) timers[#timers+1]={due=now+delay,cb=cb} end}
         local earned={["whowho.new-chapter"]={at=1,announced=true}}
         if o.settled then earned["whowho.thanks"]={at=1,announced=true} end
         e.WhowhoAchievementDB={version=1,veteran=true,regions={[3]={earned=earned,keys={}}}}

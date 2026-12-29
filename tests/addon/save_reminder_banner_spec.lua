@@ -250,6 +250,7 @@ do
     -- A marked change, not a real save: a real Friend add would earn an achievement that waits behind the notice too.
     local r=login{timers=true,prefs={scale=1,leaderboardNoticeSeen=false},settled=true}
     r.enter()
+    r.s:closeSpecialWindows()
     r.p.SaveReminder.mark()
     r.advance(45*MIN)
     check(r.e.WhowhoPreviewNewLookNotice:IsShown() and not r.shown(),"held behind the new-look notice")

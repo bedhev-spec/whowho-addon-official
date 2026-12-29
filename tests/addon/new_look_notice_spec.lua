@@ -16,13 +16,31 @@ local function copy(value)
     return out
 end
 
--- One login. o: prefs (saved settings), combat (InCombatLockdown result), db (address book), without (no leaderboard file).
--- answers lists the consent calls.
+-- C_Timer.After: the returned function runs what was queued, as the next frame does.
+local function timers(env)
+    local queue={}
+    env.C_Timer={After=function(_,fn) queue[#queue+1]=fn end}
+    return function()
+        local due=queue; queue={}
+        for _,fn in ipairs(due) do fn() end
+    end
+end
+-- World entry: the client's handler closes every special window, before or after ours; then the next frame.
+local function enterWorld(s,run,clientFirst)
+    if clientFirst then s:closeSpecialWindows() end
+    s:event("PLAYER_ENTERING_WORLD",true,false)
+    if not clientFirst then s:closeSpecialWindows() end
+    run()
+end
+-- One login. o: prefs (saved settings), combat (InCombatLockdown result), db (address book), without (no leaderboard file),
+-- env (hook before the addon loads), stay (the world is not entered), clientFirst. answers lists the consent calls.
 local function login(o)
     o=o or {}
     local p,s,e=H.fresh(root,o.prefs,nil,{region=3,time=1000,db=o.db})
     local state={combat=o.combat==true,answers={}}
     e.InCombatLockdown=function() return state.combat end
+    state.run=timers(e)
+    if o.env then o.env(e,s,p) end
     if o.without then p.GuildLeaderboard=nil
     else
         local consent=p.GuildLeaderboard.consent
@@ -32,6 +50,7 @@ local function login(o)
         end
     end
     s:event("ADDON_LOADED","WhoWho")
+    if not o.stay then enterWorld(s,state.run,o.clientFirst) end
     return p,s,e,state
 end
 local function answers(state) return table.concat(state.answers,",") end
@@ -100,22 +119,15 @@ local saved=copy(p.db)
 local _,s2,e2=login{prefs=saved}
 check(notice(e2)==nil and not waiting(s2),"a second login shows nothing and waits for nothing")
 check(e2.WhowhoPreviewDB.leaderboardNoticeSeen==true,"the flag survives a login")
+check(login{prefs=copy(p.db),stay=true}.NewLookNotice.waiting()==false,"an answered window holds no banner before world entry")
 
 -- An older save gets it, also one that only holds the address book, and one that had the old notice.
 check(shown(select(3,login{db={version=1}})),"address book data alone")
 check(shown(select(3,login{prefs={scale=1,newLookNoticeSeen=true}})),"the old notice's key means nothing now")
 
--- What Escape and the client do (CloseSpecialWindows): every shown special frame is hidden.
-local function closeSpecialWindows(env)
-    for _,name in ipairs(env.UISpecialFrames) do
-        local special=env[name]
-        if special and special:IsShown() then special:Hide() end
-    end
-end
-
 -- That is no answer: not marked, banners released, gone for this session, back at the next login.
-local p3,_,e3,state3=login{prefs={scale=1}}
-closeSpecialWindows(e3)
+local p3,s3,e3,state3=login{prefs={scale=1}}
+s3:closeSpecialWindows()
 check(not shown(e3),"Escape closes it")
 check(p3.db.leaderboardNoticeSeen==nil and answers(state3)=="","Escape answers nothing: "..answers(state3))
 check(p3.NewLookNotice.waiting()==false,"banners no longer wait")
@@ -124,12 +136,10 @@ check(not shown(e3) and p3.NewLookNotice.waiting()==false,"it stays closed for t
 local _,_,again3=login{prefs=copy(p3.db)}
 check(shown(again3),"and shows again after a reload")
 
--- A parent hide (Alt+Z) closes nothing: the window is there when the interface returns.
-local p4,_,e4,state4=login{prefs={scale=1}}
-e4.UIParent:Hide()
-check(notice(e4):IsShown() and p4.db.leaderboardNoticeSeen==nil and answers(state4)=="","a parent hide answers nothing")
-e4.UIParent:Show()
-check(notice(e4):IsVisible() and p4.NewLookNotice.waiting()==true,"the window is back with the interface")
+-- A parent hide (Alt+Z) is no answer; the client also closes every window when the interface returns.
+local p4,s4,e4,state4=login{prefs={scale=1}}
+e4.UIParent:Hide(); e4.UIParent:Show(); s4:closeSpecialWindows()
+check(p4.db.leaderboardNoticeSeen==nil and answers(state4)=="","a parent hide answers nothing")
 
 -- Settings: one consent without sending, the window closes, WhoWho opens on the switch.
 local p5,_,e5,state5=login{prefs={scale=1}}
@@ -165,10 +175,91 @@ local frames=0
 for _,n in ipairs(s8.nodes) do if n.name=="WhowhoPreviewNewLookNotice" then frames=frames+1 end end
 check(frames==1,"one frame only")
 
+-- The client closes the window at world entry: it comes one frame later, whichever handler runs first.
+for _,clientFirst in ipairs({true,false}) do
+    local tag=clientFirst and "client first: " or "client last: "
+    local q,qs,qe,qst=login{prefs={scale=1},stay=true}
+    check(notice(qe)==nil and q.NewLookNotice.waiting()==true,tag.."nothing at ADDON_LOADED, banners wait")
+    enterWorld(qs,function() end,clientFirst)
+    check(notice(qe)==nil and q.NewLookNotice.waiting()==true,tag.."nothing before the next frame")
+    qst.run()
+    check(shown(qe) and q.NewLookNotice.waiting()==true,tag.."shown after world entry")
+    -- A loading screen closes it with no answer; nothing more this session.
+    enterWorld(qs,function() end,clientFirst)
+    check(not shown(qe) and q.NewLookNotice.waiting()==false and q.db.leaderboardNoticeSeen==nil,tag.."a loading screen is no answer and holds nothing")
+    qst.run()
+    check(not shown(qe) and answers(qst)=="",tag.."and shows nothing again")
+end
+
+-- The combat rule applies when the window would come, not when the addon loads.
+do
+    local q,qs,qe,qst=login{prefs={scale=1},stay=true}
+    qst.combat=true
+    enterWorld(qs,qst.run)
+    check(notice(qe)==nil and q.NewLookNotice.waiting()==true,"combat at world entry: no window, waiting")
+    local _,rs,re,rst=login{prefs={scale=1},stay=true,combat=true}
+    rst.combat=false
+    enterWorld(rs,rst.run)
+    check(shown(re),"combat over at world entry: shown")
+end
+
+-- A refused registration: no window, and the banners are not held.
+local function refusing(event,mode)
+    return function(e,_,p)
+        local start=p.NewLookNotice.start
+        p.NewLookNotice.start=function()
+            local create=e.CreateFrame
+            e.CreateFrame=function(...)
+                local f=create(...)
+                local register=f.RegisterEvent
+                f.RegisterEvent=function(self,asked)
+                    if asked~=event then return register(self,asked) end
+                    if mode=="throws" then error("cannot register") end
+                    return false
+                end
+                return f
+            end
+            start()
+            e.CreateFrame=create
+        end
+    end
+end
+for _,event in ipairs({"PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED"}) do
+    for _,mode in ipairs({"throws","false"}) do
+        local tag=event.." "..mode..": "
+        local q,_,qe=login{prefs={scale=1},combat=true,env=refusing(event,mode)}
+        check(notice(qe)==nil and q.NewLookNotice.waiting()==false,tag.."no window, nothing waits")
+        check(q.db.leaderboardNoticeSeen==nil,tag.."not marked")
+    end
+end
+
+-- A missing timer, or one that fails: the same, and only the failure is reported.
+for _,failing in ipairs({false,true}) do
+    local reports={}
+    local q,_,qe=login{prefs={scale=1},env=function(e,s)
+        e.C_Timer=failing and {After=function() error("no timer") end} or {}
+        s.errorHandler=function(err) reports[#reports+1]=tostring(err) end
+    end}
+    check(notice(qe)==nil and q.NewLookNotice.waiting()==false,"no timer: no window, nothing waits")
+    check(q.db.leaderboardNoticeSeen==nil,"no timer: not marked")
+    if failing then check(#reports==1 and reports[1]:find("no timer",1,true),"a failing timer is reported once")
+    else check(#reports==0,"a missing timer is not reported: "..table.concat(reports," / ")) end
+end
+
+-- Started after the world was entered (P.Init from the slash command): no event is coming.
+do
+    local q,_,qe,qst=login{prefs={scale=1},stay=true,env=function(e) e.IsLoggedIn=function() return true end end}
+    check(notice(qe)==nil and q.NewLookNotice.waiting()==true,"late start: waits one frame")
+    qst.run()
+    check(shown(qe),"late start: shown without an event")
+end
+
 -- Unreadable combat state keeps waiting.
 local _,s13,e13=H.fresh(root,{scale=1},nil,{region=3,time=1000})
 e13.InCombatLockdown=function() return nil end
+local run13=timers(e13)
 s13:event("ADDON_LOADED","WhoWho")
+enterWorld(s13,run13)
 check(notice(e13)==nil and waiting(s13),"unreadable combat state keeps waiting")
 
 -- Without the leaderboard file (update applied with /reload): no window, nothing marked, nothing waits.
@@ -181,15 +272,10 @@ end
 -- A build that throws midway (rim frame) leaves nothing visible, even when started again.
 local p14,s14,e14=H.fresh(root,{scale=1},nil,{region=3,time=1000})
 e14.InCombatLockdown=function() return false end
+local run14=timers(e14)
 local realCreate=e14.CreateFrame
 -- Only the window's own build throws: other boot steps create anonymous frames too.
-local building,realStart=false,p14.NewLookNotice.start
-p14.NewLookNotice.start=function()
-    building=true
-    local fine,err=pcall(realStart)
-    building=false
-    if not fine then error(err,0) end
-end
+local building=false
 e14.CreateFrame=function(kind,name,...)
     if building and name==nil and kind=="Frame" and e14.WhowhoPreviewNewLookNotice then error("boom") end
     return realCreate(kind,name,...)
@@ -197,10 +283,15 @@ end
 local reports14={}
 s14.errorHandler=function(err) reports14[#reports14+1]=tostring(err) end
 s14:event("ADDON_LOADED","WhoWho")
+building=true
+enterWorld(s14,run14)
+building=false
+check(p14.NewLookNotice.waiting()==false,"a failed build holds no banner")
 check(p14.initialized==true and p14.db.leaderboardNoticeSeen==nil,"a throwing window does not break the boot or mark it seen")
 check(#reports14==1 and reports14[1]:find("boom",1,true),"it is reported once")
 check(e14.WhowhoPreviewNewLookNotice~=nil and not notice(e14):IsVisible(),"nothing of the half-built frame is visible")
-pcall(p14.NewLookNotice.start)
+p14.NewLookNotice.start()
+enterWorld(s14,run14)
 check(not notice(e14):IsVisible() and p14.NewLookNotice.waiting()==false,"a second start does not show it")
 check(p14.db.leaderboardNoticeSeen==nil and #e14.UISpecialFrames==0,"no flag and no Escape entry after a failed build")
 
@@ -209,7 +300,9 @@ local p15,s15,e15=H.fresh(root,{scale=1},nil,{region=3,time=1000})
 e15.InCombatLockdown=function() return false end
 e15.IsInRaid=function() return false end
 e15.GetNumSubgroupMembers=function() return 0 end
+local run15=timers(e15)
 s15:event("ADDON_LOADED","WhoWho")
+enterWorld(s15,run15)
 p15.Toggle()
 local strata={BACKGROUND=1,LOW=2,MEDIUM=3,HIGH=4,DIALOG=5,FULLSCREEN=6,FULLSCREEN_DIALOG=7,TOOLTIP=8}
 check(shown(e15) and p15.Shell.window:IsShown(),"window and notice both shown")
@@ -221,9 +314,8 @@ for _,language in ipairs({"enUS","frFR","deDE"}) do
     for _,theme in ipairs({"whowho","forever"}) do
         local tag=language.." "..theme..": "
         local q,qs,qe=K.boot(1284,{leaderboardNoticeSeen=false,theme=theme=="forever" and "forever" or nil},nil,language)
-        -- K.boot gives no combat answer: the window comes up once combat is over.
         qe.InCombatLockdown=function() return false end
-        qs:event("PLAYER_REGEN_ENABLED")
+        enterWorld(qs,timers(qe))
         local g=notice(qe)
         check(g and g:IsShown(),tag.."shown")
         local title,body=strings(g)[1],strings(g)[2]
@@ -247,7 +339,6 @@ local function world(roll)
     local b=T.bus()
     local c=b:member("New Player",{seen=false,roll=roll})
     c.e.InCombatLockdown=function() return false end
-    c.s:event("PLAYER_REGEN_ENABLED")
     b:advance(100)
     return b,c
 end
@@ -264,13 +355,15 @@ end
 -- Closed without an answer: nothing is sent now or after a reload, until a button is pressed.
 do
     local b,c=world()
-    closeSpecialWindows(c.e)
+    c.s:closeSpecialWindows()
     b:advance(400)
     check(#T.sent(b,c)==0 and c.p.db.leaderboardNoticeSeen==nil,"Escape sends nothing")
+    c.lb.setSharing(false); c.lb.setSharing(true)
+    b:advance(400)
+    check(#T.sent(b,c)==0,"switching off and on before an answer is no consent")
     c.online=false
     local again=b:member("New Player",{seen=false,prefs=c.e.WhowhoPreviewDB,board=c.e.WhowhoLeaderboardDB})
     again.e.InCombatLockdown=function() return false end
-    again.s:event("PLAYER_REGEN_ENABLED")
     b:advance(400)
     check(shown(again.e) and #T.sent(b,again)==0,"the next login asks again and still sends nothing")
     button(notice(again.e),"OK"):Click()

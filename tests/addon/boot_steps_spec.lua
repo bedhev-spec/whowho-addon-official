@@ -257,6 +257,8 @@ do
     check(rig.ok and #rig.reports==1 and rig.reports[1]=="boom whoLookup.install","the install error is reported once")
     check(not loader.events.PLAYER_LEAVING_WORLD and not loader.events.PLAYER_REGEN_DISABLED,"the Who world events are released")
     check(loader.events.PLAYER_ENTERING_WORLD,"fixture: the relog cycle holds PLAYER_ENTERING_WORLD itself")
+    -- The one-time window takes a frame at world entry.
+    rig.e.C_Timer={After=function() end}
     check(pcall(s.event,s,"PLAYER_ENTERING_WORLD",true,false) and loader.events.INITIAL_CLUBS_LOADED
         and not loader.events.PLAYER_ENTERING_WORLD,"PLAYER_ENTERING_WORLD raises nothing and starts the relog cycle, which releases it")
     check(#rig.reports==1,"no new report")

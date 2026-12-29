@@ -13,10 +13,14 @@ local function eq(a,b,msg) check(a==b,msg.." (got "..tostring(a)..", want "..tos
 local CAPTION="Share my place in the guild leaderboard"
 local HELP="Sends four totals to guildmates with WhoWho, which shows only the order. Names on your lists, notes and reasons are never sent."
 
--- The one-time window comes up once the client says it is not in combat.
+-- The one-time window comes one frame after world entry, past the client's close-all.
 local function window(s,e)
     e.InCombatLockdown=function() return false end
-    s:event("PLAYER_REGEN_ENABLED")
+    local queue={}
+    e.C_Timer={After=function(_,fn) queue[#queue+1]=fn end}
+    s:event("PLAYER_ENTERING_WORLD",true,false)
+    s:closeSpecialWindows()
+    for _,fn in ipairs(queue) do fn() end
     return e.WhowhoPreviewNewLookNotice
 end
 local function general(S) S.nav.settings:Click(); S.settingsTabs.general:Click() end

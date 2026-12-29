@@ -10,21 +10,21 @@ end
 local function eq(a,b,msg) check(a==b,msg.." (got "..tostring(a)..", want "..tostring(b)..")") end
 
 local words={
-    enUS={"Guild","Blacklist","Leaderboard","Settings",you="you",
+    enUS={"Guild","Blacklist","Leaderboard","Settings",you="you",none="Nobody here yet.",
         tabs={{"Friendliest","Most Friends saved in WhoWho."},{"Strictest","Most players on a Personal Blacklist."},
             {"Guild watch","Most players added to the Guild Blacklist."},{"Achievers","Most WhoWho achievements."}},
         order="Only the order is shown, never the totals.",off="Sharing is off: you are not in the leaderboard.",
         no_guild="You’re not in a guild. Guild sync is unavailable.",unavailable="The leaderboard is unavailable.",
         empty="Nobody here yet. Guildmates need this version of WhoWho.",
         first="Nobody here yet. Add a player to the Guild Blacklist to be the first."},
-    frFR={"Guilde","Liste noire","Classement","Paramètres",you="vous",
+    frFR={"Guilde","Liste noire","Classement","Paramètres",you="vous",none="Personne pour l’instant.",
         tabs={{"Sympas","Le plus d’amis enregistrés dans WhoWho."},{"Sévères","Le plus de joueurs sur une liste noire personnelle."},
             {"Vigies","Le plus d’ajouts à la liste noire de guilde."},{"Chasseurs","Le plus de succès WhoWho."}},
         order="Seul l’ordre est affiché, jamais les totaux.",off="Partage désactivé : vous n’êtes pas dans le classement.",
         no_guild="Vous n’êtes pas dans une guilde. La synchronisation est indisponible.",unavailable="Le classement est indisponible.",
         empty="Personne pour l’instant. Les membres de la guilde ont besoin de cette version de WhoWho.",
         first="Personne pour l’instant. Ajoutez un joueur à la liste noire de guilde pour être le premier."},
-    deDE={"Gilde","Blacklist","Rangliste","Optionen",you="eigener Platz",
+    deDE={"Gilde","Blacklist","Rangliste","Optionen",you="ich",none="Noch niemand hier.",
         tabs={{"Gesellige","Die meisten Freunde in WhoWho."},{"Strenge","Die meisten Spieler auf einer eigenen Blacklist."},
             {"Wächter","Die meisten neuen Einträge auf der Gilden-Blacklist."},{"Jäger","Die meisten WhoWho-Erfolge."}},
         order="Nur die Reihenfolge ist sichtbar, nie die Zahlen.",off="Teilen ist aus: kein eigener Platz in der Rangliste.",
@@ -146,6 +146,12 @@ for language,w in pairs(words) do
                 local _,tabY=T.at(pane.tabs[i])
                 check(-textY>=-tabY+28,tag.."the text is under the tabs")
             end
+            -- Guild watch with sharing off: adding a player would not put you there.
+            b.on=false
+            pane.tabs[3]:Click()
+            eq(pane.empty:GetText(),w.none,tag.."Guild watch, sharing off")
+            b.on=true
+            pane.tabs[1]:Click()
             b.boards[1]=friends()
             b.on=false
             p.Signals.emit("leaderboardChanged")

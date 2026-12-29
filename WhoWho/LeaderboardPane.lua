@@ -188,7 +188,8 @@ function P.CreateLeaderboardPane(parent)
         empty:SetText(status=="no_guild" and L("You’re not in a guild. Guild sync is unavailable.")
             or status~="ready" and L("The leaderboard is unavailable.")
             -- Guild watch starts empty for everybody, whatever version guildmates run.
-            or current==3 and L("Nobody here yet. Add a player to the Guild Blacklist to be the first.")
+            -- With sharing off, adding a player puts you nowhere.
+            or current==3 and (off and L("Nobody here yet.") or L("Nobody here yet. Add a player to the Guild Blacklist to be the first."))
             or L("Nobody here yet. Guildmates need this version of WhoWho."))
         empty:SetWidth(inner-32); empty:ClearAllPoints(); empty:SetPoint("TOPLEFT",inset+16,-(top+25))
         pager:Place(listWidth-24-2*P.PagerHeight-pager.label:GetWidth(),8)

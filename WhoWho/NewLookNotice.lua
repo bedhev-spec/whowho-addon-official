@@ -1,5 +1,5 @@
--- The one-time guild leaderboard window, for everybody, never in combat. Only its buttons answer it: the client
--- closes it like Escape does (full-screen panel, loss of control), so an unanswered one returns at the next login.
+-- The one-time guild leaderboard window, for everybody, after the world is entered and never in combat. Only its buttons
+-- answer it: the client closes it like Escape does (full-screen panel, loss of control), so an unanswered one returns at the next login.
 -- File, frame and module keep the old new-look notice's names: a renamed file would not load after a /reload update.
 local P = WhowhoPreview
 local C = P.colors
@@ -8,7 +8,7 @@ local N = {}
 P.NewLookNotice = N
 local NAME = "WhowhoPreviewNewLookNotice"
 local bodyTop, belowBody = 92, 72 -- belowBody: gap, button and bottom margin
-local frame, body, waiter, waiterOn
+local frame, body, waiter, pending
 local function build(parent)
     local f = P.CreateDialog(parent, NAME)
     f:SetSize(430, 224); f:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -34,16 +34,18 @@ end
 local function inCombat()
     return P.manual.nativeRead.read(InCombatLockdown) ~= false
 end
-local function stopWaiting()
-    waiterOn = false
-    if waiter then pcall(waiter.UnregisterEvent, waiter, "PLAYER_REGEN_ENABLED") end
+local function unregister(event) pcall(waiter.UnregisterEvent, waiter, event) end
+local function register(event)
+    local ok, registered = pcall(waiter.RegisterEvent, waiter, event)
+    return ok and registered ~= false
 end
--- True while the window is up or will come up after combat; false once it is closed or failed to start.
+-- True while the window is up or may still come; false once it is closed or cannot come.
 function N.waiting()
-    return (frame ~= nil and frame:IsShown()) or waiterOn == true
+    return (frame ~= nil and frame:IsShown()) or pending == true
 end
 local function show()
-    stopWaiting()
+    pending = false
+    unregister("PLAYER_REGEN_ENABLED")
     -- A built window was shown already: closed without an answer, it stays closed for the session.
     if frame or P.db.leaderboardNoticeSeen then return end
     -- CreateDialog hides only near its end: the holder lets a build that throws midway leave nothing visible.
@@ -53,13 +55,30 @@ local function show()
     -- The text height is read once shown: every language fits without a gap.
     frame:SetHeight(bodyTop + math.ceil(body:GetStringHeight()) + belowBody)
 end
+-- One tick after the world is entered; in combat the window waits for its end.
+local function arrive()
+    if not inCombat() then return show() end
+    pending = register("PLAYER_REGEN_ENABLED")
+end
+-- At world entry the client closes every open window: showing one tick later comes after that, whichever handler runs first.
+local function nextTick()
+    local after = P.manual.nativeRead.member(C_Timer, "After")
+    pending = true
+    if type(after) ~= "function" or not P.Signals.try(after, 0, arrive) then pending = false end
+end
 function N.start()
     -- No leaderboard after an update applied with /reload: nothing to tell, nothing marked.
     if not P.GuildLeaderboard or P.db.leaderboardNoticeSeen then return end
-    if not inCombat() then return show() end
-    -- shortcut: the event is registered only while a window waits; if it cannot register the window returns next login.
-    waiter = waiter or CreateFrame("Frame")
-    waiter:SetScript("OnEvent", function() if not inCombat() then show() end end)
-    local ok, registered = pcall(waiter.RegisterEvent, waiter, "PLAYER_REGEN_ENABLED")
-    waiterOn = ok and registered ~= false
+    -- Once a session, also after a failed build or an answerless close.
+    if waiter then return end
+    -- shortcut: without its events or its timer the window does not come; it returns next login.
+    waiter = CreateFrame("Frame")
+    waiter:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_ENTERING_WORLD" then
+            unregister(event); nextTick()
+        elseif not inCombat() then show() end
+    end)
+    -- Started after the world was entered (late Init): the event does not come again.
+    if P.manual.nativeRead.read(IsLoggedIn) == true then return nextTick() end
+    pending = register("PLAYER_ENTERING_WORLD")
 end
