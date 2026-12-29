@@ -299,7 +299,7 @@ function S.Refresh(resetSelectionScroll)
         favoritesFirst=S.section=="friend" and not live, personalBlacklist=personal, live=live,
     })
     local anyBlacklist=S.section=="blacklist" or guild
-    S.pageTitle:SetText(L(guild and "Guild Blacklist" or personal and "Personal Blacklist" or anyBlacklist and "Blacklist" or "Friends"))
+    S.pageTitle:SetText(L(guild and "Guild" or personal and "Personal Blacklist" or anyBlacklist and "Blacklist" or "Friends"))
     S.addButton.label:SetText(L(anyBlacklist and "Add entry" or "Add friend"))
     P.FitButton(S.addButton,112)
     if S.guildPeers then
@@ -692,7 +692,7 @@ function S.Create()
     P.SetPaletteFill(railTint,C.railTint)
     P.PaneEdge(nav,"RIGHT")
     local sections={{"friend","Friends","friends"},{"blacklist","Blacklist","blacklist"},{"encounters","Encounters","encounters"},{"settings","Settings","settings"}}
-    table.insert(sections,3,{"guildBlacklist","Guild Blacklist","guildBlacklist","Guild\nBlacklist"})
+    table.insert(sections,3,{"guildBlacklist","Guild","guildBlacklist"})
     table.insert(sections,5,{"achievements","Achievements","trophy","Achieve-\nments"})
     for i,item in ipairs(sections) do
         local button=P.Button(nav,L(item[2]),140,38,function() S.SetSection(item[1]) end,"nav")

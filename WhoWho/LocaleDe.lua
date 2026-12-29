@@ -109,7 +109,6 @@ WhowhoPreview.localeDe = {
     ["Blacklist"] = "Blacklist",
     ["Personal Blacklist"] = "Eigene Blacklist",
     ["Guild Blacklist"] = "Gilden-Blacklist",
-    ["Guild\nBlacklist"] = "Gilden-\nBlacklist",
     ["Achieve-\nments"] = "Erfolge",
     ["Add to Guild Blacklist by default"] = "Standardmäßig mit der Gilde teilen",
     ["Also add to Guild Blacklist"] = "Auch auf die Gilden-Blacklist setzen",

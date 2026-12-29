@@ -34,7 +34,7 @@ for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
             check(same(button.background.color,on and C.selected or button.baseColor),"fill "..tag)
         end
     end
-    local g=S.nav.guildBlacklist
+    local g=S.nav.achievements
     if not compactNav then
         -- Layout ends in a Refresh that repaints the nav, so read the role Layout itself applies.
         local function layoutRole()
@@ -44,14 +44,14 @@ for _,case in ipairs({{"wide",1284},{"intermediate",1054},{"compact",724}}) do
             S.Layout(); p.Type=realType
             return role
         end
-        S.SetSection("guildBlacklist")
-        check(layoutRole()=="action","Layout gives the selected Guild Blacklist label the action role")
+        S.SetSection("achievements")
+        check(layoutRole()=="action","Layout gives the selected Achievements label the action role")
         local selectedHeight=g:GetHeight()
-        check(g.label.fontStyle[2]==14 and g.label.fontStyle[1]:find("SemiBold",1,true),"wide Guild Blacklist label is 14 px semibold when selected")
+        check(g.label.fontStyle[2]==14 and g.label.fontStyle[1]:find("SemiBold",1,true),"wide Achievements label is 14 px semibold when selected")
         S.SetSection("friend")
-        check(layoutRole()=="nav","Layout gives the unselected Guild Blacklist label the nav role")
-        check(g.label.fontStyle[2]==14 and not g.label.fontStyle[1]:find("SemiBold",1,true),"wide Guild Blacklist label is 14 px regular when not selected")
-        check(g:GetHeight()==selectedHeight,"Guild Blacklist nav height does not change with selection")
+        check(layoutRole()=="nav","Layout gives the unselected Achievements label the nav role")
+        check(g.label.fontStyle[2]==14 and not g.label.fontStyle[1]:find("SemiBold",1,true),"wide Achievements label is 14 px regular when not selected")
+        check(g:GetHeight()==selectedHeight,"Achievements nav height does not change with selection")
     end
     check(S.nav.guildBlacklist.icon.texCoord[3]==132/256,"Guild Blacklist keeps its own glyph")
 
