@@ -146,7 +146,7 @@ Wenn du einen Eintrag deiner eigenen Blacklist mit deiner Gilde teilst, wird auc
 
 Zuerst erklärt dir ein Fenster die Rangliste, und nichts wird gesendet, bevor du auf einen seiner beiden Buttons klickst. Danach sendet WhoWho von selbst über den versteckten Addon-Kanal deiner Gilde: Name und Klasse deines Charakters, eine zufällige ID und vier Zahlen (Freunde, Spieler auf der eigenen Blacklist, neue Einträge auf der Gilden-Blacklist und Erfolge). Nicht gesendet werden die Namen auf deinen Listen, deine Notizen, deine Gründe und welche Erfolge du hast. WhoWho zeigt nur die Reihenfolge, aber die Zahlen stehen in der Nachricht: Ein neugieriges Gildenmitglied könnte sie lesen.
 
-Um das Teilen zu beenden, schalte **Eigenen Platz in der Gilden-Rangliste teilen** unter **Optionen → Allgemein** aus. Deine Zeile verschwindet dann bei den Gildenmitgliedern, die online sind. Bei den anderen verschwindet sie, wenn du dich einloggst, während sie online sind, spätestens aber nach 30 Tagen. Die Rangliste kannst du weiterhin ansehen.
+Um das Teilen zu beenden, schalte **Eigenen Platz in der Gilden-Rangliste teilen** unter **Optionen → Allgemein** aus. Deine Zeile verschwindet dann bei den Gildenmitgliedern, die online sind. Bei den anderen verschwindet sie, wenn du dich einloggst, während sie online sind, spätestens aber nach 30 Tagen. Die Rangliste kannst du weiterhin ansehen. Beim Öffnen geht eine Anfrage an die Gildenmitglieder, mit deinem Namen, deiner Klasse und der zufälligen ID, aber ohne Zahlen.
 
 ## Feedback
 
