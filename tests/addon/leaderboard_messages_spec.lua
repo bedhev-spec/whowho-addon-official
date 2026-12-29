@@ -55,6 +55,36 @@ for _,case in ipairs({{0,1},{T.LONGEST,15}}) do
     check(answer and answer.ask=="0" and math.abs(answer.time-start-wait)<0.001,"the answer at "..wait.." seconds")
 end
 
+-- The page asks first, then a guildmate does: the one message keeps the question.
+do
+    local b=T.bus()
+    local a=b:member("Asking Player")
+    b:advance(30)
+    a.lb.ask()
+    receive(a,"Some Peer",line("0123456789ab","1,0,0,0","1"))
+    b:advance(200)
+    local messages=sent(b,a)
+    check(#messages==2 and messages[2].ask=="1","one message, still asking: "..#messages)
+end
+
+-- Sharing off: a question asked while the first ready scope is locked down goes when the lockdown ends.
+do
+    local b=T.bus()
+    local a=b:member("Locked Asker",{prefs={guildLeaderboard=false}})
+    a.locked=true
+    a.s:event("ADDON_RESTRICTION_STATE_CHANGED",5,2)
+    T.guildEvent(a,202)
+    b:advance(30)
+    a.lb.ask()
+    b:advance(30)
+    check(#sent(b,a)==0,"nothing during the lockdown")
+    a.locked=false
+    a.s:event("ADDON_RESTRICTION_STATE_CHANGED",5,0)
+    b:advance(1)
+    local messages=sent(b,a)
+    check(#messages==1 and messages[1].ask=="1" and messages[1].totals=="" and messages[1].scope=="3:202","the question goes: "..#messages)
+end
+
 -- Forty clients logging in and opening the page: one message per 120 s each.
 do
     local b=T.bus()
@@ -165,7 +195,11 @@ do
     receive(a,a.s.secret,valid)
     receive(a,"Some Peer",a.s.secret)
     receive(a,"Strict Reader",valid)
+    receive(a,"Some Peer-SomeRealm",valid)
     check(board(a)=="","wrong channel, prefix, sender or your own name is refused: "..board(a))
+    local scopes=a.e.WhowhoLeaderboardDB.scopes
+    check(scopes["3:999"]==nil,"another guild's list is never written")
+    check(scopes["3:101"]==nil,"a refused line is never saved, not even under your own name")
     receive(a,"Some Peer",line(good,"1,2,3,4,5"))
     check(board(a)=="Some Peer:1" and board(a,4):find("Some Peer:1",1,true),"a fifth number is ignored: "..board(a,4))
     receive(a,"Other Peer",line("0123456789abcdef","1,0,0,0"))

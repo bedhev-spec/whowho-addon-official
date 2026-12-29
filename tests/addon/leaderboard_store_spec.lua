@@ -66,6 +66,15 @@ for _,junk in ipairs({"junk",{version=2,scopes={}},{version=1,scopes="junk"},{sc
     check(#b.reports==0,"no report: "..table.concat(b.reports," / "))
 end
 
+-- Without a started Guild Blacklist the leaderboard does not start either.
+do
+    local b=T.bus()
+    local saved={version=1,scopes={}}
+    local a=b:member("Rejected Guild",{shared={version=99},board=saved})
+    check(a.e.WhowhoLeaderboardDB==saved and a.lb.status()=="unavailable","the save is not opened")
+    check(#b.reports==1 and b.reports[1]:find("Guild Blacklist did not start",1,true),"only the Guild Blacklist reports")
+end
+
 -- A bad scope or row is skipped; future and expired rows go at load.
 do
     local b=T.bus()

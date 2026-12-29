@@ -56,6 +56,16 @@ for _,stillOn in ipairs({true,false}) do
     check(#sent(b,again)==(stillOn and 1 or 0),"the next login follows the switch: "..#sent(b,again))
 end
 
+-- Off before the first message went out: the question it carried goes too.
+do
+    local b=T.bus()
+    local c=b:member("Quick Switcher")
+    b:advance(2)
+    c.lb.setSharing(false)
+    b:advance(400)
+    check(#sent(b,c)==0,"nothing is sent, not even your class")
+end
+
 -- The switch on after the window was seen is consent for this session.
 do
     local b=T.bus()
@@ -85,6 +95,9 @@ do
     check(board(peer)=="","the peer drops the line")
     b:advance(400)
     check(#sent(b,c,mark)==1,"and only once in the session")
+    T.receive(c,"Some Peer",T.line("0123456789ab","1,0,0,0","1"))
+    b:advance(400)
+    check(#sent(b,c,mark)==1,"a question is not answered while off")
 
     -- A later login repeats it for those who were offline.
     local board1=c.e.WhowhoLeaderboardDB

@@ -30,8 +30,9 @@ local function whole(value,max)
     return type(value)=="number" and value>=0 and value<=max and value%1==0
 end
 
+-- Names are letters only: a "-" left after chatName is a spelling this cannot read.
 local function validName(name)
-    return type(name)=="string" and #name<=P.CharacterName.MAX_BYTES and not name:find("|",1,true)
+    return type(name)=="string" and #name<=P.CharacterName.MAX_BYTES and not name:find("[|%-]")
         and P.CharacterName.IsComplete(name)
 end
 
@@ -222,9 +223,9 @@ function LB.contextChanged()
     if allowed and not announced[key] then
         announced[key]=true
         if LB.sharing() or removalDue(db[key]) then queue(key,true,between(FIRST_MIN,FIRST_MAX)) end
-    else
-        arm()
     end
+    -- Also with nothing new to queue: a question may wait for this scope.
+    arm()
 end
 
 -- A new Guild Blacklist name of yours.
