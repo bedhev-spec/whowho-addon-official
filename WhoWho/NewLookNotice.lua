@@ -1,26 +1,34 @@
--- One-time notice shown to players who had the addon before the new look. Standalone frame, never in combat.
+-- The one-time guild leaderboard window, for everybody, never in combat. Only its buttons answer it: the client
+-- closes it like Escape does (full-screen panel, loss of control), so an unanswered one returns at the next login.
+-- File, frame and module keep the old new-look notice's names: a renamed file would not load after a /reload update.
 local P = WhowhoPreview
 local C = P.colors
+local L = P.L
 local N = {}
 P.NewLookNotice = N
-local frame, waiter, waiterOn
-local function build()
-    local f = CreateFrame("Frame", "WhowhoPreviewNewLookNotice", UIParent)
-    f:Hide() -- a build that throws midway must leave nothing visible
-    f:SetSize(380, 190); f:SetPoint("CENTER"); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true); f:EnableMouse(true)
-    P.TintCaseMaterial(P.Material(f, "Case", {16, 72, 16, 40}))
-    local rim = CreateFrame("Frame", nil, f); rim:SetAllPoints(f); rim:SetFrameLevel(f:GetFrameLevel() + 3)
-    P.Material(rim, "RimThin", {20, 20, 20, 20})
-    local title = P.Label(f, P.L("WhoWho has gained some personality"), "section", C.text)
-    title:SetPoint("TOPLEFT", 28, -26); title:SetPoint("TOPRIGHT", -28, -26); title:SetJustifyH("LEFT"); title:SetWordWrap(true)
-    local body = P.Label(f, P.L("Have a look around the new design."), "body", C.text)
-    body:SetPoint("TOPLEFT", 28, -84); body:SetPoint("TOPRIGHT", -28, -84); body:SetJustifyH("LEFT"); body:SetWordWrap(true)
-    local ok = P.Button(f, P.L("Got it"), 100, 34, function() f:Hide() end)
-    ok:SetPoint("BOTTOMRIGHT", -28, 28); P.RoundButton(ok, true)
-    -- Any way of closing the frame, Escape included, counts as seen.
-    -- OnHide also fires when a parent hides (Alt+Z); only the frame's own hide counts.
-    f:SetScript("OnHide", function() if not f:IsShown() then P.db.newLookNoticeSeen = true end end)
-    table.insert(UISpecialFrames, "WhowhoPreviewNewLookNotice")
+local NAME = "WhowhoPreviewNewLookNotice"
+local bodyTop, belowBody = 92, 72 -- belowBody: gap, button and bottom margin
+local frame, body, waiter, waiterOn
+local function build(parent)
+    local f = P.CreateDialog(parent, NAME)
+    f:SetSize(430, 224); f:SetFrameStrata("FULLSCREEN_DIALOG")
+    local medal = f:CreateTexture(nil, "ARTWORK"); medal:SetSize(56, 56); medal:SetPoint("TOPLEFT", 24, -22)
+    medal:SetTexture(P.media .. "Achievement-friend-fellowship.tga")
+    local title = P.Label(f, L("New: the guild leaderboard"), "section", C.text)
+    title:SetPoint("LEFT", medal, "RIGHT", 14, 0); title:SetWidth(310); title:SetJustifyH("LEFT"); title:SetWordWrap(true)
+    body = P.Label(f, L("Who has the most Friends? Who fills the Blacklist? WhoWho now shares your totals with guildmates who use it, and shows only the order. Names on your lists are never sent."), "body", C.body)
+    body:SetPoint("TOPLEFT", 24, -bodyTop); body:SetWidth(382); body:SetJustifyH("LEFT"); body:SetWordWrap(true)
+    local ok = P.Button(f, L("OK"), 100, 32, function()
+        P.GuildLeaderboard.consent(true)
+        f:Hide()
+    end)
+    ok:SetPoint("BOTTOMRIGHT", -24, 22); P.RoundButton(ok, true)
+    local settings = P.Button(f, L("Settings"), 116, 32, function()
+        P.GuildLeaderboard.consent(false)
+        f:Hide()
+        P.Signals.try(function() P.Shell.OpenSharingSetting() end)
+    end)
+    settings:SetPoint("RIGHT", ok, "LEFT", -10, 0); P.RoundButton(settings)
     frame = f
 end
 local function inCombat()
@@ -30,22 +38,26 @@ local function stopWaiting()
     waiterOn = false
     if waiter then pcall(waiter.UnregisterEvent, waiter, "PLAYER_REGEN_ENABLED") end
 end
--- True while the notice is up or will come up after combat; false once it is closed or failed to start.
+-- True while the window is up or will come up after combat; false once it is closed or failed to start.
 function N.waiting()
     return (frame ~= nil and frame:IsShown()) or waiterOn == true
 end
 local function show()
     stopWaiting()
-    if P.db.newLookNoticeSeen or (frame and frame:IsShown()) then return end
-    if not frame then build() end
+    -- A built window was shown already: closed without an answer, it stays closed for the session.
+    if frame or P.db.leaderboardNoticeSeen then return end
+    -- CreateDialog hides only near its end: the holder lets a build that throws midway leave nothing visible.
+    local holder = CreateFrame("Frame", nil, UIParent); holder:SetAllPoints(UIParent)
+    if not P.Signals.try(build, holder) then holder:Hide(); return end
     frame:Show()
+    -- The text height is read once shown: every language fits without a gap.
+    frame:SetHeight(bodyTop + math.ceil(body:GetStringHeight()) + belowBody)
 end
--- existing: the save held data before this login. Fresh installs are marked seen.
-function N.start(existing)
-    if P.db.newLookNoticeSeen then return end
-    if not existing then P.db.newLookNoticeSeen = true; return end
+function N.start()
+    -- No leaderboard after an update applied with /reload: nothing to tell, nothing marked.
+    if not P.GuildLeaderboard or P.db.leaderboardNoticeSeen then return end
     if not inCombat() then return show() end
-    -- shortcut: the event is registered only while a notice waits; if it cannot register the notice returns next login.
+    -- shortcut: the event is registered only while a window waits; if it cannot register the window returns next login.
     waiter = waiter or CreateFrame("Frame")
     waiter:SetScript("OnEvent", function() if not inCombat() then show() end end)
     local ok, registered = pcall(waiter.RegisterEvent, waiter, "PLAYER_REGEN_ENABLED")

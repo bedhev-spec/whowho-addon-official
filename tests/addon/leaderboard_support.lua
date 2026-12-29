@@ -25,7 +25,7 @@ local function bus()
     -- opts: seen=false (window not seen), prefs, guild, board (saved leaderboard), personal (saved address book), class, roll.
     function b:member(character,opts)
         opts=opts or {}
-        local prefs={newLookNoticeSeen=true}
+        local prefs={}
         for key,value in pairs(opts.prefs or {}) do prefs[key]=value end
         if opts.seen~=false then prefs.leaderboardNoticeSeen=true end
         local c=self:client(character,{character=character,prefs=prefs,guild=opts.guild,personal=opts.personal,shared=opts.shared,

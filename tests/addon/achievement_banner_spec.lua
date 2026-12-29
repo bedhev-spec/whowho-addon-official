@@ -13,6 +13,8 @@ local HOLD=8
 -- loggedIn (already in the world), env (hook run on the environment before the addon loads).
 local function login(o)
     o=o or {}
+    -- Without prefs of its own a login has already answered the one-time window, which holds banners.
+    o.prefs=o.prefs or {leaderboardNoticeSeen=true}
     local p,s,e=H.fresh(root,o.prefs,{484,800},{region=3,time=1000})
     -- An older save has already seen the newest change log: no update banner.
     if type(o.prefs)=="table" and next(o.prefs) and o.prefs.changelogSeen==nil then o.prefs.changelogSeen=p.Changelog.entries[1].version end
@@ -77,7 +79,7 @@ local function login(o)
     end
     return rig
 end
-local function seen(prefs) prefs=prefs or {}; prefs.newLookNoticeSeen=true; return prefs end
+local function seen(prefs) prefs=prefs or {}; prefs.leaderboardNoticeSeen=true; return prefs end
 local function copy(value)
     if type(value)~="table" then return value end
     local out={}
@@ -751,7 +753,7 @@ do
     r.s:event("PLAYER_REGEN_ENABLED")
     check(r.title()==nil and r.live()==1,"an event during the poll leaves one poll timer")
     notice:Hide()
-    check(r.p.NewLookNotice.waiting()==false,"closed notice is not waiting")
+    check(r.p.NewLookNotice.waiting()==false and r.p.db.leaderboardNoticeSeen==nil,"closed notice is not waiting, though unanswered")
     r.advance(.5)
     check(r.title()=="Thanks for Sticking Around","the banner follows once the notice closes")
 end
@@ -775,7 +777,7 @@ do
         e.UISpecialFrames=nil
     end}
     r.s.errorHandler=default
-    check(#reports==1 and reports[1]:find("NewLookNotice",1,true),"the notice failure is reported once")
+    check(#reports==1 and reports[1]:find("Fields",1,true),"the notice failure (its dialog build) is reported once")
     local notice=r.e.WhowhoPreviewNewLookNotice
     check(not (notice and notice:IsShown()) and r.p.NewLookNotice.waiting()==false,"the notice failed and is not waiting")
     r.enter()

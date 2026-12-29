@@ -4,7 +4,8 @@
 return function(root)
 local H = dofile(root .. "/tests/addon/harness.lua")
 local config = {region=3, time=100}
-local p, s, e = H.fresh(root, nil, nil, config)
+-- The one-time window is answered: the banners it holds would poll these virtual timers without end.
+local p, s, e = H.fresh(root, {leaderboardNoticeSeen=true}, nil, config)
 local W = {config=config, p=p, s=s, e=e, sends={}, timers={}, deferred={}, blocked=0, refuseSend=false, refused=0,
     rows={}, playerFaction="Alliance"}
 local sends, timers = W.sends, W.timers

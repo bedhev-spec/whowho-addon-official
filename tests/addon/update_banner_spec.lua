@@ -59,7 +59,7 @@ local function login(o)
     function rig.version() return p.Changelog.entries[1].version end
     return rig
 end
-local OLD={newLookNoticeSeen=true}
+local OLD={leaderboardNoticeSeen=true}
 
 -- An upgrade save shows the banner after the login grace, and is marked seen only when it shows.
 do
@@ -123,11 +123,11 @@ end
 
 -- The saved value survives a reload; a value that is not a string is dropped (and the banner comes).
 do
-    local r=login{prefs={newLookNoticeSeen=true,changelogSeen="0.0.1"}}
+    local r=login{prefs={leaderboardNoticeSeen=true,changelogSeen="0.0.1"}}
     check(r.seen()=="0.0.1","the saved version is kept through boot")
     r.enter()
     check(r.title()=="Version "..r.version() and r.seen()==r.version(),"an older saved version shows the newest one")
-    local w=login{prefs={newLookNoticeSeen=true,changelogSeen=7}}
+    local w=login{prefs={leaderboardNoticeSeen=true,changelogSeen=7}}
     check(w.seen()==nil,"a non-string value is dropped")
     w.enter()
     check(w.title()=="Version "..w.version(),"a dropped value counts as not seen")
@@ -255,7 +255,7 @@ do
     r.advance(30)
     check(not AB.active(),"free again once the gap has run")
     -- Nothing pending: the grace alone does not hold the reminder.
-    local idle=login{prefs={newLookNoticeSeen=true,changelogSeen=idleVersion}}
+    local idle=login{prefs={leaderboardNoticeSeen=true,changelogSeen=idleVersion}}
     idle.enterRaw()
     check(not idle.p.AchievementBanner.active(),"a grace with nothing pending is not active")
     -- Not held for good when nothing can show it.
@@ -285,13 +285,13 @@ end
 do
     local CUR=login().version()
     for _,bad in ipairs({"",7,true,{}}) do
-        local r=login{prefs={newLookNoticeSeen=true,changelogSeen=CUR}}
+        local r=login{prefs={leaderboardNoticeSeen=true,changelogSeen=CUR}}
         check(pcall(r.p.AchievementBanner.enqueueUpdate,bad),"enqueueUpdate takes any value")
         r.enter()
         r.advance(100)
         check(r.frame()==nil and r.seen()==CUR,"no banner for a non-version: the frame is never even built")
     end
-    local r=login{prefs={newLookNoticeSeen=true,changelogSeen=CUR}}
+    local r=login{prefs={leaderboardNoticeSeen=true,changelogSeen=CUR}}
     check(pcall(r.p.AchievementBanner.enqueueUpdate),"enqueueUpdate takes nothing")
     -- A version queued once the world is entered and the grace is over shows at once.
     r.enter()

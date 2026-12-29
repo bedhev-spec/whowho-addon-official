@@ -246,6 +246,7 @@ end
 -- The leaderboard changed: only a page on screen repaints; showing it paints the rest.
 function S.RefreshLeaderboard()
     if S.leaderboard and S.leaderboard:IsVisible() then S.leaderboard:Refresh() end
+    if S.settings then S.settings:RefreshSharing() end
 end
 function S.SetFriendsView(view)
     S.friendsView=(view=="battlenet" or view=="all") and view or "whowho"
@@ -994,6 +995,13 @@ end
 function S.OpenBlacklistEntry(saved,ownsBanner) openFromBanner(saved,ownsBanner) end
 -- A banner that counts other players opens Encounters, with the shown player's row selected when it was recorded, else none.
 function S.OpenEncounters(saved,ownsBanner) openFromBanner(saved,ownsBanner,true) end
+-- Opens the window on Settings > General with the leaderboard's sharing switch in view.
+function S.OpenSharingSetting()
+    S.Open()
+    if S.scrim:IsShown() then return end
+    S.SetSection("settings")
+    if S.section=="settings" then S.settings:ShowSharing() end
+end
 function S.Toggle() S.Create(); if S.window:IsShown() then S.window:Hide() else S.Open() end end
 function S.Copy(record)
     if not record or record.membership=="guildBlacklist" or record.identityState=="unresolved" or S.scrim:IsShown() then return end

@@ -248,13 +248,13 @@ end
 -- Priority: the new-look notice.
 do
     -- A marked change, not a real save: a real Friend add would earn an achievement that waits behind the notice too.
-    local r=login{timers=true,prefs={scale=1,newLookNoticeSeen=false},settled=true}
+    local r=login{timers=true,prefs={scale=1,leaderboardNoticeSeen=false},settled=true}
     r.enter()
     r.p.SaveReminder.mark()
     r.advance(45*MIN)
     check(r.e.WhowhoPreviewNewLookNotice:IsShown() and not r.shown(),"held behind the new-look notice")
     for _,n in ipairs(r.e.WhowhoPreviewNewLookNotice.children) do
-        if n.kind=="Button" and n.label and n.label:GetText()=="Got it" then n:Click() end
+        if n.kind=="Button" and n.label and n.label:GetText()=="OK" then n:Click() end
     end
     r.advance(2)
     check(r.shown(),"shown after the notice is closed")

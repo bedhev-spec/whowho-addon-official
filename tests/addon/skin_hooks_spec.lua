@@ -15,7 +15,8 @@ local parts={"material","paint","paneEdge","rowChrome","font","label","button","
 
 local cur -- the booted namespace, for hooks that need today's state
 local function boot(vw,skin,prepare)
-    local p,s,e=H.fresh(root,nil,{vw,800},{region=3,time=100})
+    -- The one-time window is answered: it would hold the banners this spec builds.
+    local p,s,e=H.fresh(root,{leaderboardNoticeSeen=true},{vw,800},{region=3,time=100})
     cur=p; p.skin=skin
     if prepare then prepare(e,s) end
     s:event("ADDON_LOADED","WhoWho")
@@ -206,7 +207,6 @@ for _,vw in ipairs({1284,1054,724}) do
         clock=target
     end
     p.db.changelogSeen=p.Changelog.entries[1].version
-    p.db.newLookNoticeSeen=true
     s:event("PLAYER_ENTERING_WORLD"); s:event("LOADING_SCREEN_DISABLED")
     advance(15)
     local ids={}

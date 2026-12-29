@@ -12,7 +12,7 @@ end
 function T.login(o)
     o=o or {}
     local prefs=o.prefs or {}
-    if prefs.newLookNoticeSeen==nil then prefs.newLookNoticeSeen=true end
+    if prefs.leaderboardNoticeSeen==nil then prefs.leaderboardNoticeSeen=true end
     -- config.time is the session clock (GetTime); specs move it to pass the back-off of a failing callback.
     local config={region=3,time=1000,db=o.db}
     local p,s,e=H.fresh(root,prefs,{484,800},config)

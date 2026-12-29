@@ -185,7 +185,7 @@ function P.Init()
     if not P.addonLoaded then return end
     if type(WhowhoPreviewDB) ~= "table" then WhowhoPreviewDB={} end
     local old=WhowhoPreviewDB
-    -- An older save, with settings or address book data, gets the new-look notice once.
+    -- An older save, with settings or address book data, gets the update banner.
     local existing=next(old)~=nil or type(WhowhoAddressBookDB)=="table" and next(WhowhoAddressBookDB)~=nil
     -- Older WhoWho data before the achievement save exists: the player is a veteran (recorded once).
     local function used(saved) return type(saved)=="table" and next(saved)~=nil end
@@ -304,7 +304,7 @@ function P.Init()
     -- Apart from the sweep: a failing sweep step must not disable The Fellowship.
     step(function() P.manual.friendGroup.install() end)
     step(function() P.manual.groupRecorder.install() end)
-    step(function() P.NewLookNotice.start(existing) end)
+    step(function() P.NewLookNotice.start() end)
     -- Apart: a failing install must not skip listen, nor the reverse.
     step(function() P.AchievementBanner.install() end)
     step(function() P.SaveReminder.install() end)

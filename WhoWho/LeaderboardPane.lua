@@ -68,10 +68,7 @@ local function createAbout(pane)
     about.info=P.Label(about,"","small",C.muted); about.info:SetJustifyH("CENTER"); about.info:SetWordWrap(true)
     about.info:SetPoint("TOP",about.rule,"BOTTOM",0,-14)
     about.settings=P.Button(about,L("Settings"),120,30,function(button)
-        if not button:IsVisible() then return end
-        local S=P.Shell
-        S.SetSection("settings")
-        if S.section=="settings" then S.settings:SelectTab("general") end
+        if button:IsVisible() then P.Shell.OpenSharingSetting() end
     end)
     P.RoundButton(about.settings)
     about.settings:SetPoint("TOP",about.info,"BOTTOM",0,-14)

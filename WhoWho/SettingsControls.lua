@@ -298,7 +298,7 @@ local function toggleRow(arrange,parent,caption,description,unavailable,get,set,
     end)
     control:SetEnabled(available)
     sync(available)
-    return {control=control,heading=heading,help=help}
+    return {control=control,heading=heading,help=help,sync=sync}
 end
 
 -- A row like toggleRow with a segmented switch (P.CreateViewSwitch) in place of the box.
