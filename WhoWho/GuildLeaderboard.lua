@@ -296,13 +296,12 @@ function LB.setSharing(on)
     return true
 end
 
--- The one-time window was answered; startNow false leaves the first message to the next login.
-function LB.consent(startNow)
+-- The one-time window was answered; share false turns sharing off first, so no total ever leaves.
+function LB.consent(share)
+    if share~=true then LB.setSharing(false) end
     P.db.leaderboardNoticeSeen=true
-    if startNow==true then
-        allowed=true
-        LB.contextChanged()
-    end
+    allowed=true
+    LB.contextChanged()
 end
 
 -- The page opened.

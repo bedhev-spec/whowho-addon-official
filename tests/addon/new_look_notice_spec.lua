@@ -1,5 +1,5 @@
 -- The one-time guild leaderboard window: everybody gets it once after login, never in combat.
--- Only OK and Settings answer it. Escape and the client's own closing do not; nothing is sent before an answer.
+-- Only Disable and Keep it answer it. Escape and the client's own closing do not; nothing is sent before an answer.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local K=dofile(root.."/tests/addon/skin_support.lua")(root,H)
@@ -61,10 +61,27 @@ local function button(f,text)
         if n.kind=="Button" and n.label and n.label:GetText()==text then return n end
     end
 end
-local function strings(f)
-    local out={}
-    for _,n in ipairs(f.children) do if n.kind=="FontString" then out[#out+1]=n end end
+-- Every node of a kind under a frame, in creation order.
+local function nodes(f,kind,out)
+    out=out or {}
+    for _,n in ipairs(f.children) do
+        if n.kind==kind then out[#out+1]=n end
+        if n.kind=="Frame" then nodes(n,kind,out) end
+    end
     return out
+end
+-- The title sits in the header frame, the two rows on the window.
+local function strings(f)
+    local title,rows
+    rows={}
+    for _,n in ipairs(f.children) do if n.kind=="FontString" then rows[#rows+1]=n end end
+    for _,child in ipairs(f.children) do
+        if child.kind=="Frame" and child.SetClipsChildrenArgs then title=nodes(child,"FontString")[1] end
+    end
+    return title,rows
+end
+local function header(f)
+    for _,child in ipairs(f.children) do if child.kind=="Frame" and child.SetClipsChildrenArgs then return child end end
 end
 -- Other modules (Fellowship, invites) also listen on unnamed frames: a waiter is one more than a login with the window seen.
 local baseline
@@ -81,38 +98,48 @@ local function waiting(s)
     return regenFrames(s)>baseline
 end
 
-local TITLE="New: the guild leaderboard"
-local BODY="Who has the most Friends? Who fills the Blacklist? WhoWho now shares your totals with guildmates who use it, and shows only the order. Names on your lists are never sent."
+local TITLE="Guild leaderboard"
+local ROWS={"Who leads your guild in Friends, Blacklist and achievements?","Shares your totals, never the names on your lists."}
 
--- A new install gets it too, with the plan's texts and OK as the primary button.
+-- A new install gets it too, with the plan's texts and Keep it as the primary button.
 local p,s,e,state=login()
 check(shown(e),"a new install gets the window")
 check(p.NewLookNotice.waiting()==true,"banners wait while it is up")
 check(p.db.leaderboardNoticeSeen==nil and answers(state)=="","nothing answered yet")
 local f=notice(e)
-local text=strings(f)
-check(#text==2 and text[1]:GetText()==TITLE and text[2]:GetText()==BODY,"title and body")
-local ok,settings=button(f,"OK"),button(f,"Settings")
-check(ok and ok.rounded=="primary","OK is the primary button")
-check(settings and settings.rounded=="quiet","Settings is the other one")
-local buttons=0
-for _,n in ipairs(f.children) do if n.kind=="Button" then buttons=buttons+1 end end
-check(buttons==2,"OK and Settings only")
-check(f:GetWidth()==430 and f:GetPoint()=="CENTER","430 wide, centred")
+local title,rows=strings(f)
+check(title:GetText()==TITLE and #rows==2 and rows[1]:GetText()==ROWS[1] and rows[2]:GetText()==ROWS[2],"title and two rows")
+local keep,no=button(f,"Keep it"),button(f,"Disable")
+check(keep and keep.rounded=="primary","Keep it is the primary button")
+check(no and no.rounded=="quiet","Disable is the other one")
+check(#nodes(f,"Button")==2,"Disable and Keep it only")
+check(f:GetWidth()==390 and f:GetPoint()=="CENTER","390 wide, centred")
 check(f:GetFrameStrata()=="FULLSCREEN_DIALOG","above the WhoWho window")
 check(f.EnableMouseArgs and f.EnableMouseArgs[1]==true,"takes mouse clicks")
 local medal
-for _,n in ipairs(f.children) do
-    if n.kind=="Texture" and n.texture==p.media.."Achievement-friend-fellowship.tga" then medal=n end
+for _,n in ipairs(nodes(f,"Texture")) do
+    if n.texture==p.media.."Achievement-friend-fellowship.tga" then medal=n end
 end
-check(medal and medal:GetWidth()==56 and medal:GetHeight()==56,"the medallion")
+check(medal and medal:GetWidth()==44 and medal:GetHeight()==44,"the medallion")
 local entries=0
 for _,name in ipairs(e.UISpecialFrames) do if name=="WhowhoPreviewNewLookNotice" then entries=entries+1 end end
 check(entries==1,"one Escape entry")
 check(not waiting(s),"no combat wait out of combat")
-ok:Click()
-check(not shown(e) and p.db.leaderboardNoticeSeen==true and p.NewLookNotice.waiting()==false,"OK closes it and marks it seen")
-check(answers(state)=="true","OK is one consent with sending: "..answers(state))
+
+-- Dragged by the left button, held on screen, the place not kept; a window hidden mid-drag stops moving.
+check(f.SetMovableArgs[1]==true and f.SetClampedToScreenArgs[1]==true and f.RegisterForDragArgs[1]=="LeftButton","draggable and clamped")
+f.scripts.OnDragStart(f)
+check(f.moving==true,"a drag moves the window")
+f.scripts.OnDragStop(f)
+check(f.moving==false and f.SetUserPlacedArgs[1]==false,"released: stopped, the place is not saved")
+f.scripts.OnDragStart(f); f:Hide()
+check(f.moving==false,"hidden mid-drag: stopped")
+f.scripts.OnDragStop(f)
+check(f.moving==false and p.db.leaderboardNoticeSeen==nil and answers(state)=="","the later release is harmless and answers nothing")
+f:Show()
+keep:Click()
+check(not shown(e) and p.db.leaderboardNoticeSeen==true and p.NewLookNotice.waiting()==false,"Keep it closes it and marks it seen")
+check(answers(state)=="true" and p.db.guildLeaderboard==true,"Keep it is one consent, sharing on: "..answers(state))
 
 -- Second login: none, and the flag survives.
 local saved=copy(p.db)
@@ -141,25 +168,14 @@ local p4,s4,e4,state4=login{prefs={scale=1}}
 e4.UIParent:Hide(); e4.UIParent:Show(); s4:closeSpecialWindows()
 check(p4.db.leaderboardNoticeSeen==nil and answers(state4)=="","a parent hide answers nothing")
 
--- Settings: one consent without sending, the window closes, WhoWho opens on the switch.
+-- Disable: one answer, sharing off, seen for good, and WhoWho stays closed.
 local p5,_,e5,state5=login{prefs={scale=1}}
-e5.IsInRaid=function() return false end
-e5.GetNumSubgroupMembers=function() return 0 end
-button(notice(e5),"Settings"):Click()
-local S5=p5.Shell
-check(not shown(e5) and p5.db.leaderboardNoticeSeen==true,"Settings closes it and marks it seen")
-check(answers(state5)=="false","one consent, without sending: "..answers(state5))
-check(S5.window:IsShown() and S5.section=="settings" and S5.settingsTabs.general.selected,"Settings > General opens")
-check(S5.guildLeaderboardShare:IsVisible(),"with the switch on screen")
-
--- A failing open is reported and the answer stands.
-local p6,s6,e6,state6=login{prefs={scale=1}}
-local reports6={}
-s6.errorHandler=function(err) reports6[#reports6+1]=tostring(err) end
-p6.Shell.OpenSharingSetting=function() error("no page") end
-button(notice(e6),"Settings"):Click()
-check(#reports6==1 and reports6[1]:find("no page",1,true),"the failure is reported once")
-check(not shown(e6) and p6.db.leaderboardNoticeSeen==true and answers(state6)=="false","the answer stands")
+button(notice(e5),"Disable"):Click()
+check(not shown(e5) and p5.db.leaderboardNoticeSeen==true and p5.NewLookNotice.waiting()==false,"Disable closes it and marks it seen")
+check(answers(state5)=="false" and p5.db.guildLeaderboard==false,"one answer, sharing off: "..answers(state5))
+check(not (p5.Shell.window and p5.Shell.window:IsShown()),"WhoWho does not open")
+local _,_,e6=login{prefs=copy(p5.db)}
+check(notice(e6)==nil,"it never comes back")
 
 -- Combat defers the window until PLAYER_REGEN_ENABLED, then stops listening.
 local p8,s8,e8,st=login{prefs={scale=1},combat=true}
@@ -308,31 +324,85 @@ local strata={BACKGROUND=1,LOW=2,MEDIUM=3,HIGH=4,DIALOG=5,FULLSCREEN=6,FULLSCREE
 check(shown(e15) and p15.Shell.window:IsShown(),"window and notice both shown")
 check(strata[notice(e15):GetFrameStrata()]>strata[p15.Shell.window:GetFrameStrata()],"the notice is above the window")
 
--- Three languages in both themes: the body ends above the buttons with no empty gap, both themes dress the window.
+-- Three languages in both themes: header, separator, rows and buttons inside the window, nothing over anything else.
 local heights={}
 for _,language in ipairs({"enUS","frFR","deDE"}) do
     for _,theme in ipairs({"whowho","forever"}) do
         local tag=language.." "..theme..": "
-        local q,qs,qe=K.boot(1284,{leaderboardNoticeSeen=false,theme=theme=="forever" and "forever" or nil},nil,language)
+        local forever=theme=="forever"
+        local q,qs,qe=K.boot(1284,{leaderboardNoticeSeen=false,theme=forever and "forever" or nil},nil,language)
         qe.InCombatLockdown=function() return false end
         enterWorld(qs,timers(qe))
         local g=notice(qe)
         check(g and g:IsShown(),tag.."shown")
-        local title,body=strings(g)[1],strings(g)[2]
-        check(title:GetText()==q.L(TITLE) and body:GetText()==q.L(BODY),tag.."texts")
-        if language~="enUS" then check(body:GetText()~=BODY and title:GetText()~=TITLE,tag.."translated") end
-        check(button(g,q.L("OK")) and button(g,q.L("Settings")),tag.."buttons")
-        local _,x,y=body:GetPoint()
-        check(x==24 and body:GetWidth()==g:GetWidth()-48,tag.."the body keeps the side margins")
-        local ko=button(g,q.L("OK"))
-        local _,_,up=ko:GetPoint()
-        local gap=g:GetHeight()-up-ko:GetHeight()-(-y+math.ceil(body:GetStringHeight()))
-        check(gap>=12 and gap<=24,tag.."gap under the body: "..gap)
-        check((g.skinSurface~=nil)==(theme=="forever"),tag.."dressed by the theme")
-        heights[language]=g:GetHeight()
+        check((g.skinSurface~=nil)==forever,tag.."dressed by the theme")
+        local heading,lines=strings(g)
+        check(heading:GetText()==q.L(TITLE) and lines[1]:GetText()==q.L(ROWS[1]) and lines[2]:GetText()==q.L(ROWS[2]),tag.."texts")
+        if language~="enUS" then check(lines[1]:GetText()~=ROWS[1] and heading:GetText()~=TITLE,tag.."translated") end
+        local W,H_=g:GetWidth(),g:GetHeight()
+        -- The header: inside the outline (1 px, or 8 in the Forever art), 56 high plus the separator, the copper line across it.
+        local head=header(g)
+        local inset=forever and 8 or 1
+        local point,x,y=head:GetPoint(1)
+        check(point=="TOPLEFT" and x==inset and y==-inset,tag.."header corner")
+        point,x,y=head:GetPoint(2)
+        check(point=="TOPRIGHT" and x==-inset and y==-inset and head:GetHeight()==57,tag.."header spans the inside")
+        check(head.SetClipsChildrenArgs[1]==true,tag.."the header clips its fill")
+        local band,line,medallion
+        for _,n in ipairs(head.children) do
+            if n.kind=="Texture" and n.layer=="BORDER" and n.height==1 then line=n
+            elseif n.texture==q.media.."Achievement-friend-fellowship.tga" then medallion=n
+            elseif n.kind=="Texture" and n.layer=="BACKGROUND" then band=n end
+        end
+        check(band and (forever or band.allPoints==g and band.texture==q.media.."LedgerDialogFill.tga"),tag.."the band fill")
+        check(line and line:GetPoint(1)=="BOTTOMLEFT" and line:GetPoint(2)=="BOTTOMRIGHT",tag.."the separator closes the header")
+        local drawn,want=line.color,forever and q.colors.teal or q.colors.copper
+        check(drawn[1]==want[1] and drawn[2]==want[2] and drawn[3]==want[3],tag.."the theme's bronze")
+        if forever then check(math.floor(drawn[1]*255+.5)==0xB0 and math.floor(drawn[2]*255+.5)==0x88 and math.floor(drawn[3]*255+.5)==0x50,tag.."not the bright gold") end
+        -- Title beside the medallion, both inside.
+        local _,mx=medallion:GetPoint()
+        local _,anchor,_,gap=heading:GetPoint()
+        check(anchor==medallion and gap>0 and mx+inset==18,tag.."title right of the medallion")
+        check(mx+inset+medallion:GetWidth()+gap+heading:GetWidth()<=W-18,tag.."title inside")
+        check(heading:GetStringHeight()<=56 and medallion:GetHeight()<=56,tag.."title and medallion fit the band")
+        -- Rows under the separator, each with its sign, the second 10 under the first.
+        local _,rx,ry=lines[1]:GetPoint()
+        local top=-ry
+        check(top>inset+57 and rx==46 and rx+lines[1]:GetWidth()<=W-18,tag.."first row under the header, inside")
+        local _,above,_,_,down=lines[2]:GetPoint()
+        check(above==lines[1] and down==-10 and lines[2]:GetWidth()==lines[1]:GetWidth(),tag.."second row under the first")
+        local signs=0
+        for _,n in ipairs(g.children) do
+            if n.kind=="Texture" and n.width==16 then
+                local _,owner,_,sx=n:GetPoint()
+                if owner==lines[1] or owner==lines[2] then signs=signs+1; check(rx+sx==18,tag.."sign at the margin") end
+            end
+        end
+        check(signs==2,tag.."one sign a row")
+        -- Buttons on one line, filling the inside width, under the rows.
+        local n,k=button(g,q.L("Disable")),button(g,q.L("Keep it"))
+        local np,nx,ny=n:GetPoint()
+        local kp,kx,ky=k:GetPoint()
+        check(np=="BOTTOMLEFT" and kp=="BOTTOMRIGHT" and nx==18 and kx==-18 and ny==16 and ky==16,tag.."button anchors")
+        check(n:GetWidth()+8+k:GetWidth()==W-36 and n:GetWidth()>=112,tag.."the buttons fill the row")
+        for _,b in ipairs({n,k}) do
+            check(b.label:GetUnboundedStringWidth()+(b.icon and b.icon:GetWidth()+7 or 0)<=b:GetWidth(),tag.."caption fits")
+        end
+        local under=top+math.ceil(lines[1]:GetStringHeight())+10+math.ceil(lines[2]:GetStringHeight())
+        local space=H_-ny-n:GetHeight()-under
+        check(space>=12 and space<=24,tag.."gap under the rows: "..space)
+        -- The tick takes the caption's colour, also under the pointer.
+        local function same()
+            local a,b=k.icon.vertexColor,k.label.textColor
+            return a[1]==b[1] and a[2]==b[2] and a[3]==b[3]
+        end
+        check(k.icon and not n.icon and same(),tag.."the tick is coloured as the caption")
+        k.scripts.OnEnter(k)
+        check(same(),tag.."also hovered")
+        heights[language..theme]=H_
     end
 end
-check(heights.frFR>heights.enUS,"the longer text makes a taller window")
+check(heights.frFRwhowho>=heights.enUSwhowho,"the longer text makes a window at least as tall")
 
 -- Sending, with the real module and a guildmate.
 local function world(roll)
@@ -345,12 +415,12 @@ end
 for _,case in ipairs({{0,10},{T.LONGEST,20}}) do
     local b,c=world(case[1])
     check(shown(c.e) and #T.sent(b,c)==0,"nothing is sent while the window is up")
-    button(notice(c.e),"OK"):Click()
+    button(notice(c.e),"Keep it"):Click()
     b:advance(case[2]-0.01)
     check(#T.sent(b,c)==0,"not before "..case[2].." seconds")
     b:advance(0.02)
     local messages=T.sent(b,c)
-    check(#messages==1 and messages[1].totals~="","OK sends after "..case[2].." seconds")
+    check(#messages==1 and messages[1].totals~="","Keep it sends after "..case[2].." seconds")
 end
 -- Closed without an answer: nothing is sent now or after a reload, until a button is pressed.
 do
@@ -366,39 +436,76 @@ do
     again.e.InCombatLockdown=function() return false end
     b:advance(400)
     check(shown(again.e) and #T.sent(b,again)==0,"the next login asks again and still sends nothing")
-    button(notice(again.e),"OK"):Click()
+    button(notice(again.e),"Keep it"):Click()
     b:advance(400)
-    check(#T.sent(b,again)==1,"OK then sends")
+    check(#T.sent(b,again)==1,"Keep it then sends")
     check(#b.reports==0,"no report: "..table.concat(b.reports," / "))
 end
-for _,stillOn in ipairs({true,false}) do
+-- Disable: nothing now, at the next login, or ever; the switch turns it on again in the same session.
+do
     local b,c=world()
     c.e.IsInRaid=function() return false end
     c.e.GetNumSubgroupMembers=function() return 0 end
-    button(notice(c.e),"Settings"):Click()
+    button(notice(c.e),"Disable"):Click()
     b:advance(400)
-    check(#T.sent(b,c)==0,"Settings sends nothing in this session")
-    if not stillOn then c.p.Shell.guildLeaderboardShare:Click() end
-    b:advance(400)
-    check(#T.sent(b,c)==0,"switching off sends nothing when nothing was shared")
+    check(#T.sent(b,c)==0 and not c.lb.sharing(),"Disable sends nothing")
     c.online=false
     local again=b:member("New Player",{seen=false,prefs=c.e.WhowhoPreviewDB,board=c.e.WhowhoLeaderboardDB})
     b:advance(400)
-    check(notice(again.e)==nil,"the answered window does not come back")
-    check(#T.sent(b,again)==(stillOn and 1 or 0),"the next login follows the switch: "..#T.sent(b,again))
+    check(notice(again.e)==nil and #T.sent(b,again)==0,"the next login neither asks nor sends")
     check(#b.reports==0,"no report: "..table.concat(b.reports," / "))
 end
 do
     local b,c=world()
     c.e.IsInRaid=function() return false end
     c.e.GetNumSubgroupMembers=function() return 0 end
-    button(notice(c.e),"Settings"):Click()
+    button(notice(c.e),"Disable"):Click()
+    c.p.Shell.OpenSharingSetting()
     local share=c.p.Shell.guildLeaderboardShare
-    share:Click(); share:Click()
+    check(share:IsVisible() and not share:GetChecked(),"the switch is off")
+    share:Click()
     b:advance(1)
     local messages=T.sent(b,c)
-    check(c.lb.sharing() and #messages==1 and messages[1].totals~="","off and on in Settings is consent: "..#messages)
+    check(c.lb.sharing() and #messages==1 and messages[1].totals~="","on again in Settings sends at once: "..#messages)
     check(#b.reports==0,"no report: "..table.concat(b.reports," / "))
+end
+-- An earlier line of yours still out: Disable takes it back with one empty line.
+do
+    local b=T.bus()
+    local c=b:member("Old Sharer")
+    b:advance(100)
+    check(#T.sent(b,c)==1,"setup: a line is out")
+    c.online=false
+    local prefs=copy(c.e.WhowhoPreviewDB); prefs.leaderboardNoticeSeen=nil
+    local mark=#b.lb
+    local again=b:member("Old Sharer",{seen=false,prefs=prefs,board=c.e.WhowhoLeaderboardDB})
+    again.e.InCombatLockdown=function() return false end
+    b:advance(1)
+    check(shown(again.e),"setup: asked again")
+    button(notice(again.e),"Disable"):Click()
+    b:advance(400)
+    local messages=T.sent(b,again,mark)
+    check(#messages==1 and messages[1].totals=="","only the removal goes out: "..#messages)
+end
+-- Settings or the leaderboard page open behind the window show the off state at once.
+for _,page in ipairs({"settings","leaderboard"}) do
+    local q,qs,qe=K.boot(1284,{leaderboardNoticeSeen=false},nil,"enUS")
+    qe.InCombatLockdown=function() return false end
+    enterWorld(qs,timers(qe))
+    local S=q.Shell
+    if not S.window:IsShown() then q.Toggle() end
+    if page=="settings" then
+        S.nav.settings:Click(); S.settingsTabs.general:Click()
+        check(S.guildLeaderboardShare:IsVisible() and S.guildLeaderboardShare:GetChecked(),"setup: the switch is on")
+        button(notice(qe),"Disable"):Click()
+        check(not S.guildLeaderboardShare:GetChecked(),"the switch shows off at once")
+    else
+        S.nav.guildBlacklist:Click(); S.guildSwitch.buttons.guildLeaderboard:Click()
+        local about=S.leaderboard.about
+        check(about:IsVisible() and not about.settings:IsVisible(),"setup: the page shows sharing on")
+        button(notice(qe),"Disable"):Click()
+        check(about.settings:IsVisible(),"the page shows the off state at once")
+    end
 end
 
 check(H.forbiddenCalls==0 and T.H.forbiddenCalls==0,"no forbidden native call")

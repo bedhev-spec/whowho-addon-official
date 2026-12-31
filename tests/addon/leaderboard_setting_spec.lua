@@ -1,4 +1,4 @@
--- Settings > General: the leaderboard's sharing switch, and the way to it from the window and the leaderboard page.
+-- Settings > General: the leaderboard's sharing switch, and the way to it from the leaderboard page.
 local root=arg[1] or "."
 local H=dofile(root.."/tests/addon/harness.lua")
 local T=dofile(root.."/tests/addon/leaderboard_page_support.lua")(root,H)
@@ -13,16 +13,6 @@ local function eq(a,b,msg) check(a==b,msg.." (got "..tostring(a)..", want "..tos
 local CAPTION="Share my place in the guild leaderboard"
 local HELP="Sends four totals to guildmates with WhoWho, which shows only the order. Names on your lists, notes and reasons are never sent."
 
--- The one-time window comes one frame after world entry, past the client's close-all.
-local function window(s,e)
-    e.InCombatLockdown=function() return false end
-    local queue={}
-    e.C_Timer={After=function(_,fn) queue[#queue+1]=fn end}
-    s:event("PLAYER_ENTERING_WORLD",true,false)
-    s:closeSpecialWindows()
-    for _,fn in ipairs(queue) do fn() end
-    return e.WhowhoPreviewNewLookNotice
-end
 local function general(S) S.nav.settings:Click(); S.settingsTabs.general:Click() end
 local function top(f) local _,y=T.at(f); return -y end
 -- The page's scroll view and whether the row is inside it.
@@ -88,21 +78,19 @@ for _,language in ipairs({"enUS","frFR"}) do
     check(p.db.guildLeaderboard==true and not row:GetChecked(),"nothing changes")
 end
 
--- Scrolled into view from the leaderboard page and from the window, wide, middle and narrow.
+-- Scrolled into view from a closed window and from the leaderboard page, wide, middle and narrow.
 local modes={[1284]="wide",[1054]="intermediate",[724]="compact"}
 local hidden=0
 for width,mode in pairs(modes) do
     for _,language in ipairs({"enUS","frFR","deDE"}) do
         local tag=language.." "..mode..": "
-        -- From the window, with WhoWho closed.
-        local p,s,e,S=K.boot(width,{leaderboardNoticeSeen=false,guildLeaderboard=false},nil,language)
+        -- With WhoWho closed.
+        local p,_,_,S=K.boot(width,{guildLeaderboard=false},nil,language)
         eq(S.layoutMode,mode,tag.."layout")
         S.window:Hide()
-        for _,n in ipairs(window(s,e).children) do
-            if n.kind=="Button" and n.label:GetText()==p.L("Settings") then n:Click() end
-        end
-        check(S.window:IsShown() and S.section=="settings" and S.settingsTabs.general.selected,tag.."the window opens it")
-        check(inView(S),tag.."the row is in view from the window")
+        S.OpenSharingSetting()
+        check(S.window:IsShown() and S.section=="settings" and S.settingsTabs.general.selected,tag.."it opens")
+        check(inView(S),tag.."the row is in view from closed")
         local v=view(S)
         local bar=v.scrollbar
         check(v:GetVerticalScroll()>0 and bar.thumbTop>0,tag.."scrolled, the thumb with it")

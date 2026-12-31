@@ -22,7 +22,7 @@ do
     check(quiet.p.db.leaderboardNoticeSeen==nil,"nothing marks the window as seen")
 end
 
--- OK: the first message 10 to 20 seconds later, both edges.
+-- Keep it: the first message 10 to 20 seconds later, both edges.
 for _,case in ipairs({{0,10},{T.LONGEST,20}}) do
     local roll,wait=case[1],case[2]
     local b=T.bus()
@@ -41,19 +41,17 @@ for _,case in ipairs({{0,10},{T.LONGEST,20}}) do
     check(#sent(b,c)==1,"a scope is announced once")
 end
 
--- Settings: nothing this session; the next login sends if the switch is still on.
-for _,stillOn in ipairs({true,false}) do
+-- Disable: sharing off, nothing in this session or the next login.
+do
     local b=T.bus()
     local c=b:member("Later Player",{seen=false})
     c.lb.consent(false)
-    b:advance(400); c.lb.ask(); b:advance(400)
-    check(#sent(b,c)==0 and c.p.db.leaderboardNoticeSeen==true,"nothing in this session")
-    if not stillOn then c.lb.setSharing(false) end
-    check(#sent(b,c)==0,"switching off sends nothing when nothing was shared")
+    b:advance(400)
+    check(#sent(b,c)==0 and c.p.db.leaderboardNoticeSeen==true and c.p.db.guildLeaderboard==false,"off and nothing sent")
     c.online=false
     local again=b:member("Later Player",{prefs=c.e.WhowhoPreviewDB,board=c.e.WhowhoLeaderboardDB})
     b:advance(400)
-    check(#sent(b,again)==(stillOn and 1 or 0),"the next login follows the switch: "..#sent(b,again))
+    check(#sent(b,again)==0,"the next login stays silent")
 end
 
 -- Off before the first message went out: the question it carried goes too.

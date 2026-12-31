@@ -284,7 +284,7 @@ function H.fresh(_, preferences, viewport, manual)
     function methods:GetVerticalScroll() return self.verticalScroll or 0 end
     function methods:GetVerticalScrollRange() return math.max(0,self.scrollChild:GetHeight()-self:GetHeight()) end
     -- Known input configuration methods: retained for contract inspection.
-    for _,k in ipairs({"SetMovable","SetClampedToScreen","EnableMouse","EnableMouseWheel","SetMouseClickEnabled","SetMouseMotionEnabled","SetPropagateMouseClicks","SetPropagateMouseMotion","RegisterForDrag","RegisterForClicks","SetAutoFocus","SetMultiLine","SetMaxLetters","SetTextInsets","SetNumeric","SetObeyStepOnDrag","SetMinMaxValues","SetValueStep","SetHitRectInsets","SetAlpha","SetWordWrap","SetNonSpaceWrap","SetClipsChildren","SetMaxLines"}) do
+    for _,k in ipairs({"SetMovable","SetClampedToScreen","SetUserPlaced","EnableMouse","EnableMouseWheel","SetMouseClickEnabled","SetMouseMotionEnabled","SetPropagateMouseClicks","SetPropagateMouseMotion","RegisterForDrag","RegisterForClicks","SetAutoFocus","SetMultiLine","SetMaxLetters","SetTextInsets","SetNumeric","SetObeyStepOnDrag","SetMinMaxValues","SetValueStep","SetHitRectInsets","SetAlpha","SetWordWrap","SetNonSpaceWrap","SetClipsChildren","SetMaxLines"}) do
         methods[k]=function(self,...) self[k.."Args"]={...} end
     end
     -- HasRestrictions setters: the client blocks addon calls in combat lockdown (ADDON_ACTION_BLOCKED).

@@ -255,7 +255,7 @@ do
     r.advance(45*MIN)
     check(r.e.WhowhoPreviewNewLookNotice:IsShown() and not r.shown(),"held behind the new-look notice")
     for _,n in ipairs(r.e.WhowhoPreviewNewLookNotice.children) do
-        if n.kind=="Button" and n.label and n.label:GetText()=="OK" then n:Click() end
+        if n.kind=="Button" and n.label and n.label:GetText()=="Keep it" then n:Click() end
     end
     r.advance(2)
     check(r.shown(),"shown after the notice is closed")
