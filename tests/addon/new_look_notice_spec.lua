@@ -99,7 +99,7 @@ local function waiting(s)
 end
 
 local TITLE="Guild leaderboard"
-local ROWS={"Who leads your guild in Friends, Blacklist and achievements?","Shares your totals, never the names on your lists."}
+local ROWS={"New tab Guild > Leaderboard: who leads in Friends, Blacklist and achievements?","Shares your totals, never the names on your lists.","Time to share the addon with your guild!"}
 
 -- A new install gets it too, with the plan's texts and Keep it as the primary button.
 local p,s,e,state=login()
@@ -108,7 +108,7 @@ check(p.NewLookNotice.waiting()==true,"banners wait while it is up")
 check(p.db.leaderboardNoticeSeen==nil and answers(state)=="","nothing answered yet")
 local f=notice(e)
 local title,rows=strings(f)
-check(title:GetText()==TITLE and #rows==2 and rows[1]:GetText()==ROWS[1] and rows[2]:GetText()==ROWS[2],"title and two rows")
+check(title:GetText()==TITLE and #rows==3 and rows[1]:GetText()==ROWS[1] and rows[2]:GetText()==ROWS[2] and rows[3]:GetText()==ROWS[3],"title and three rows")
 local keep,no=button(f,"Keep it"),button(f,"Disable")
 check(keep and keep.rounded=="primary","Keep it is the primary button")
 check(no and no.rounded=="quiet","Disable is the other one")
@@ -337,8 +337,9 @@ for _,language in ipairs({"enUS","frFR","deDE"}) do
         check(g and g:IsShown(),tag.."shown")
         check((g.skinSurface~=nil)==forever,tag.."dressed by the theme")
         local heading,lines=strings(g)
-        check(heading:GetText()==q.L(TITLE) and lines[1]:GetText()==q.L(ROWS[1]) and lines[2]:GetText()==q.L(ROWS[2]),tag.."texts")
-        if language~="enUS" then check(lines[1]:GetText()~=ROWS[1] and heading:GetText()~=TITLE,tag.."translated") end
+        check(heading:GetText()==q.L(TITLE) and lines[1]:GetText()==q.L(ROWS[1]) and lines[2]:GetText()==q.L(ROWS[2]) and #lines==3 and lines[3]:GetText()==q.L(ROWS[3]),tag.."texts")
+        check(lines[1]:GetText():find(q.L("Guild").." > "..q.L("Leaderboard"),1,true),tag.."names the tab and the page as they are called")
+        if language~="enUS" then check(lines[1]:GetText()~=ROWS[1] and lines[3]:GetText()~=ROWS[3] and heading:GetText()~=TITLE,tag.."translated") end
         local W,H_=g:GetWidth(),g:GetHeight()
         -- The header: inside the outline (1 px, or 8 in the Forever art), 56 high plus the separator, the copper line across it.
         local head=header(g)
@@ -369,16 +370,28 @@ for _,language in ipairs({"enUS","frFR","deDE"}) do
         local _,rx,ry=lines[1]:GetPoint()
         local top=-ry
         check(top>inset+57 and rx==46 and rx+lines[1]:GetWidth()<=W-18,tag.."first row under the header, inside")
-        local _,above,_,_,down=lines[2]:GetPoint()
-        check(above==lines[1] and down==-10 and lines[2]:GetWidth()==lines[1]:GetWidth(),tag.."second row under the first")
-        local signs=0
+        -- Each row 10 under the one before, so none overlaps.
+        for index=2,3 do
+            local point,above,edge,dx,down=lines[index]:GetPoint()
+            check(point=="TOPLEFT" and above==lines[index-1] and edge=="BOTTOMLEFT" and dx==0 and down==-10
+                and lines[index]:GetWidth()==lines[1]:GetWidth(),tag.."row "..index.." under the one before")
+        end
+        -- One sign a row, centred in one column, left of the text: two glyphs, then the mascot.
+        local signs={}
         for _,n in ipairs(g.children) do
-            if n.kind=="Texture" and n.width==16 then
-                local _,owner,_,sx=n:GetPoint()
-                if owner==lines[1] or owner==lines[2] then signs=signs+1; check(rx+sx==18,tag.."sign at the margin") end
+            if n.kind=="Texture" then
+                local point,owner,_,sx,sy=n:GetPoint()
+                for index=1,3 do
+                    if point=="CENTER" and owner==lines[index] then
+                        check(not signs[index] and rx+sx==26 and sy==-8 and sx+n:GetWidth()/2<0,tag.."sign "..index.." in the column")
+                        signs[index]=n
+                    end
+                end
             end
         end
-        check(signs==2,tag.."one sign a row")
+        check(signs[1] and signs[2] and signs[3],tag.."three signs")
+        check(signs[1].texture==q.media.."LedgerGlyphs.tga" and signs[2].texture==signs[1].texture
+            and signs[3].texture==q.media.."MascotBadge.tga" and signs[3]:GetWidth()==18 and signs[3]:GetHeight()==18,tag.."the mascot closes")
         -- Buttons on one line, filling the inside width, under the rows.
         local n,k=button(g,q.L("Disable")),button(g,q.L("Keep it"))
         local np,nx,ny=n:GetPoint()
@@ -388,7 +401,7 @@ for _,language in ipairs({"enUS","frFR","deDE"}) do
         for _,b in ipairs({n,k}) do
             check(b.label:GetUnboundedStringWidth()+(b.icon and b.icon:GetWidth()+7 or 0)<=b:GetWidth(),tag.."caption fits")
         end
-        local under=top+math.ceil(lines[1]:GetStringHeight())+10+math.ceil(lines[2]:GetStringHeight())
+        local under=top+math.ceil(lines[1]:GetStringHeight())+10+math.ceil(lines[2]:GetStringHeight())+10+math.ceil(lines[3]:GetStringHeight())
         local space=H_-ny-n:GetHeight()-under
         check(space>=12 and space<=24,tag.."gap under the rows: "..space)
         -- The tick takes the caption's colour, also under the pointer.

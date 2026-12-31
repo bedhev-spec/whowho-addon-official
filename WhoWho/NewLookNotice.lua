@@ -33,12 +33,12 @@ local function header(f)
     title:SetJustifyH("LEFT"); title:SetWordWrap(true)
     return inset + BAND + 1
 end
-local function row(f, sign, color, text, above)
+local function row(f, sign, text, above)
     local line = P.Label(f, L(text), "body", C.body)
     line:SetWidth(WIDTH - 2 * MARGIN - SIGN); line:SetJustifyH("LEFT"); line:SetWordWrap(true)
     if above then line:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -ROW_GAP)
     else line:SetPoint("TOPLEFT", MARGIN + SIGN, -rowsTop) end
-    P.Glyph(f, sign, 16, color):SetPoint("TOPLEFT", line, "TOPLEFT", -SIGN, 0)
+    sign:SetPoint("CENTER", line, "TOPLEFT", 8 - SIGN, -8)
     return line
 end
 local function build(parent)
@@ -49,8 +49,10 @@ local function build(parent)
     f:SetScript("OnDragStop", stopMoving)
     f:HookScript("OnHide", stopMoving)
     rowsTop = header(f) + 14
-    local first = row(f, "trophy", C.reward, "Who leads your guild in Friends, Blacklist and achievements?")
-    rows = {first, row(f, "friends", C.muted, "Shares your totals, never the names on your lists.", first)}
+    local first = row(f, P.Glyph(f, "trophy", 16, C.reward), "New tab Guild > Leaderboard: who leads in Friends, Blacklist and achievements?")
+    local second = row(f, P.Glyph(f, "friends", 16, C.muted), "Shares your totals, never the names on your lists.", first)
+    local mascot = f:CreateTexture(nil, "ARTWORK"); mascot:SetSize(18, 18); mascot:SetTexture(P.media .. "MascotBadge.tga")
+    rows = {first, second, row(f, mascot, "Time to share the addon with your guild!", second)}
     local function answer(share)
         return function()
             P.GuildLeaderboard.consent(share)
@@ -87,7 +89,7 @@ local function show()
     if not P.Signals.try(build, holder) then holder:Hide(); return end
     frame:Show()
     -- The text height is read once shown: every language fits without a gap.
-    local height = rowsTop + ROW_GAP + BELOW_ROWS
+    local height = rowsTop + ROW_GAP * (#rows - 1) + BELOW_ROWS
     for _, line in ipairs(rows) do height = height + math.ceil(line:GetStringHeight()) end
     frame:SetHeight(height)
 end
