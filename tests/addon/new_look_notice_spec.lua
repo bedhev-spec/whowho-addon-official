@@ -356,6 +356,8 @@ for _,language in ipairs({"enUS","frFR","deDE"}) do
             elseif n.kind=="Texture" and n.layer=="BACKGROUND" then band=n end
         end
         check(band and (forever or band.allPoints==g and band.texture==q.media.."LedgerDialogFill.tga"),tag.."the band fill")
+        local fill,header_=forever and band.color or band.vertexColor,q.colors.header
+        check(fill[1]==header_[1] and fill[2]==header_[2] and fill[3]==header_[3],tag.."the band in the header colour")
         check(line and line:GetPoint(1)=="BOTTOMLEFT" and line:GetPoint(2)=="BOTTOMRIGHT",tag.."the separator closes the header")
         local drawn,want=line.color,forever and q.colors.teal or q.colors.copper
         check(drawn[1]==want[1] and drawn[2]==want[2] and drawn[3]==want[3],tag.."the theme's bronze")
@@ -416,6 +418,31 @@ for _,language in ipairs({"enUS","frFR","deDE"}) do
     end
 end
 check(heights.frFRwhowho>=heights.enUSwhowho,"the longer text makes a window at least as tall")
+
+-- The height follows the measured text: a longer row grows the window by exactly what it gained, the buttons stay under.
+local function measured(longer)
+    local q,qs,qe=K.boot(1284,{leaderboardNoticeSeen=false},nil,"frFR",function(p)
+        if longer then p.localeFr[ROWS[longer]]=string.rep(p.localeFr[ROWS[longer]].." ",4) end
+    end)
+    qe.InCombatLockdown=function() return false end
+    enterWorld(qs,timers(qe))
+    local g=notice(qe)
+    local _,lines=strings(g)
+    local heights,sum={},0
+    for index,line in ipairs(lines) do heights[index]=math.ceil(line:GetStringHeight()); sum=sum+heights[index] end
+    local _,_,top=lines[1]:GetPoint()
+    local keep=button(g,q.L("Keep it"))
+    local _,_,up=keep:GetPoint()
+    -- Under the rows and their two 10 px gaps, down to the top of the buttons.
+    return g:GetHeight(),heights,g:GetHeight()-up-keep:GetHeight()-(-top+sum+20)
+end
+local height0,before,space=measured()
+for index=1,3 do
+    local height,after,gap=measured(index)
+    local gained=after[index]-before[index]
+    check(gained>0 and height-height0==gained,"row "..index.." longer: the window grows by "..gained..", got "..(height-height0))
+    check(gap==space and gap>0,"row "..index.." longer: the buttons stay under the rows")
+end
 
 -- Sending, with the real module and a guildmate.
 local function world(roll)
