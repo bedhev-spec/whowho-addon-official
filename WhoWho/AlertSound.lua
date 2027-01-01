@@ -69,13 +69,41 @@ local function channel(kit,volumeKey,enabledKey,gain)
     function S.preview()
         return play()
     end
-    return S,play
+    return S,play,bannerReady
 end
 
-local alert,alertPlay=channel(murlocAggro,"alertSoundVolume","alertSoundEnabled",1.2)
+local alert,alertPlay,alertReady=channel(murlocAggro,"alertSoundVolume","alertSoundEnabled",1.2)
 A.alertSound=alert
-function alert.playBanner(ownsBanner)
+-- Speaks the banner with the game's text to speech settings.
+-- Not Blizzard's TextToSpeech_Speak: its queue lives in locals that addon code would taint.
+local function speak(ownsBanner,name,reasons)
+    local N=A.nativeRead
+    if N.read(GetCVarBool,"textToSpeech")~=true then return end
+    local voices=N.read(N.member(C_VoiceChat,"GetTtsVoices"))
+    local chosen=N.read(N.member(C_TTSSettings,"GetVoiceOptionID"),N.member(N.member(Enum,"TtsVoiceType"),"Standard"))
+    local voice,id
+    local i=1
+    repeat
+        id=N.member(N.member(voices,i),"voiceID")
+        if type(id)=="number" and (not voice or id==chosen) then voice=id end
+        i=i+1
+    until id==nil
+    if not voice then return end
+    local rate=N.read(N.member(C_TTSSettings,"GetSpeechRate"))
+    local volume=N.read(N.member(C_TTSSettings,"GetSpeechVolume"))
+    local say=N.member(C_VoiceChat,"SpeakText")
+    local text=name..", "..P.L("Blacklisted")
+    if reasons~="" then text=text..", "..reasons:gsub(" · ",", ") end
+    -- SpeakText reads XML tags on Windows, and names come from other players.
+    text=text:gsub("[<>&]"," ")
+    if not alertReady(ownsBanner) then return end
+    -- Overlap on: an alert must not wait behind chat being read aloud.
+    N.read(say,voice,text,type(rate)=="number" and rate or 0,type(volume)=="number" and volume or 100,true)
+end
+
+function alert.playBanner(ownsBanner,name,reasons)
     alertPlay(ownsBanner)
+    speak(ownsBanner,name,reasons)
 end
 
 local achievement,achievementPlay=channel(levelUp,"achievementSoundVolume","achievementSoundEnabled",1)

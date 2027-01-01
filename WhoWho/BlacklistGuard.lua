@@ -58,10 +58,11 @@ local function warn(spec,saved)
     local B=P.BlacklistBanner
     if not P.BlacklistSightingRead.allowsLiveBanner() then return false end
     local text=P.L(spec.text)
-    local ownsBanner=B.showLive(saved.name,saved.shown~="" and text.." · "..saved.shown or text,saved,saved.class or saved.hint)
+    local reasons=saved.shown~="" and text.." · "..saved.shown or text
+    local ownsBanner=B.showLive(saved.name,reasons,saved,saved.class or saved.hint)
     if not ownsBanner then return false end
     startTimer(B.liveOwner())
-    A.alertSound.playBanner(ownsBanner)
+    A.alertSound.playBanner(ownsBanner,saved.name,reasons)
     return true
 end
 

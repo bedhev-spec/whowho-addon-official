@@ -18,6 +18,8 @@ If someone earns a spot on your **Personal Blacklist**, pick one or more reasons
 
 When a blacklisted player invites you to a group or whispers you, the same banner appears and names what they did. Under **Settings → Alerts**, **Warn when a blacklisted player invites or whispers you** is on by default. **Decline group invites from blacklisted players** is off by default; turn it on and WhoWho declines those invites for you.
 
+If the game's text to speech is on, WhoWho also speaks the alert: the player's name, that they are blacklisted, and the reasons. It uses the voice, speed, and volume you chose in the game. Turn off **Play sound with alerts** to silence both the sound and the voice.
+
 You can mute the chat of a player on your **Personal Blacklist**; being on the Guild Blacklist alone is not enough. Nobody is muted until you ask: click the **Mute** button on the player's row, or turn on **Mute Personal Blacklist chat by default** under **Settings → General → Mute chat**. WhoWho then hides the player's new whispers, Say and Yell from your chat. To hide more, turn on **Include Party and Raid**, **Include General and Trade** (both city and local Trade) or **Include Guild chat**. This only changes what you see and does not use the game's Ignore list. Muting ends when you click the button again, remove the entry or move the player to Friends. A choice made on a row takes priority over the default setting.
 
 To copy your Personal Blacklist to another account or share it with a friend, open **Settings → Import/Export**. **Generate** turns it into text you can copy: each player's name, reasons and class when WhoWho knows it, plus your notes if **Include my notes** is ticked. Anyone who has the text can read it.
@@ -130,7 +132,7 @@ The banner names the action and plays the alert sound. A whisper that chat mute 
 
 ### Do blacklist alerts work in dungeons or raids?
 
-Live blacklist alerts, including the banner and its sound, are disabled inside dungeons and raid instances. **Test banner** is still available in Settings.
+Live blacklist alerts, including the banner, its sound and its voice, are disabled inside dungeons and raid instances. **Test banner** is still available in Settings.
 
 ### Why does WhoWho ask me to reload?
 

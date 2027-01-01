@@ -468,7 +468,7 @@ local function openTest()
     paint(test,name,P.L(sampleReasons))
     local ownsAppearance=startTestTimer(test)
     test:Show()
-    return ownsAppearance
+    return ownsAppearance,name
 end
 
 function B.toggleTest()
@@ -477,12 +477,12 @@ function B.toggleTest()
     openingTest=true
     local A=P.manual
     -- A throw must not leave the Test button dead until reload: release the guard, then re-raise.
-    local ok,ownsAppearance=pcall(openTest)
+    local ok,ownsAppearance,name=pcall(openTest)
     openingTest=false
     if not ok then error(ownsAppearance,0) end
     testChanged()
     stageTaken()
-    A.alertSound.playBanner(ownsAppearance)
+    A.alertSound.playBanner(ownsAppearance,name,P.L(sampleReasons))
 end
 
 function B.showLive(name,reasons,entry,class)
