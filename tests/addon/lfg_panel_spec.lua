@@ -46,7 +46,7 @@ local function lines(s,w)
     return label:GetText()
 end
 local function red(text) return "|cffe03c31"..text.."|r" end
-local function green(text) return "|cff2ab647"..text.."|r" end
+local function green(text) return "|cff2ab647"..text.." - Friend|r" end
 local function count(text)
     local n=0
     for _ in (text.."\n"):gmatch("[^\n]*\n") do n=n+1 end
@@ -67,11 +67,11 @@ T.add(c,"Doran Vale",nil,"note",{"spam"})
 assert(p.manual.save(nil,"friend","Mira Stone","",nil))
 local before=keys(w.panel)
 
--- Lines and order: Blacklist first in listing order, both sources, "Name - first reason +N" in red; then the Friend, name only, in green.
+-- Lines and order: Blacklist first in listing order, both sources, "Name - first reason +N" in red; then the Friend, "Name - Friend", in green.
 L.listing(s,1,"Guild Person",{"Veyra Ashfall","Mira Stone","Ari North","Doran Vale"})
 w.hover(1)
 check(lines(s,w)==red("Guild Person - Scam / trade fraud +1").."\n"..red("Veyra Ashfall - Scam / trade fraud").."\n"..red("Doran Vale - Spam / advertising").."\n"..green("Mira Stone"),
-    "Blacklist first in listing order, Guild and Personal, first reason then +N, red; the Friend after them, green; an unknown name gets no line")
+    "Blacklist first in listing order, Guild and Personal, first reason then +N, red; the Friend after them, green with the word; an unknown name gets no line")
 local frame,label=ours(s,w.panel)
 check(frame.parent==w.panel and frame.allPoints==w.panel,"our frame is a child of Blizzard's tooltip and covers it")
 check(frame.mouseEnabled~=true and not frame.scripts.OnEnter,"our frame takes no mouse: Blizzard's tooltip keeps its hover")
@@ -199,7 +199,7 @@ check(lines(s,w)==red("Test Aaa - Other").."\n"..red("Test Bbb - Other").."\n"..
     "six matches of both kinds: five lines, Blacklist first, then \"+1 more\"")
 L.listing(s,14,"Mira Stone",{"Ari North","Nina Fox"})
 w.hover(14)
-check(lines(s,w)==green("Mira Stone").."\n"..green("Nina Fox"),"Friends only: green names, no reason, in listing order")
+check(lines(s,w)==green("Mira Stone").."\n"..green("Nina Fox"),"Friends only: green \"Name - Friend\" lines, no reason, in listing order")
 check(w.panel.height==HEIGHT+select(2,ours(s,w.panel)):GetStringHeight()+6,"the tooltip grows for Friend lines too")
 L.listing(s,15,"Test Aaa",{"Test Bbb","Test Ccc","Test Ddd","Test Eee","Test Fff","Mira Stone"})
 w.hover(15)
@@ -429,6 +429,10 @@ do
     L.listing(s2,2,"Veyra Ashfall",{"Test Bbb","Test Ccc","Test Ddd","Test Eee","Test Fff"})
     w2.hover(2)
     check(lines(s2,w2):match("\n%+1 autre$"),"one more match reads \"+1 autre\" in French")
+    assert(p2.manual.save(nil,"friend","Mira Stone","",nil))
+    L.listing(s2,3,"Mira Stone",{})
+    w2.hover(3)
+    check(lines(s2,w2)=="|cff2ab647Mira Stone - Ami|r","the Friend line ends in the French word")
     check(p2.L("Group browser")=="Recherche de groupe" and p2.L("Highlight Friends and blacklisted players in the group browser")=="Surligner les amis et les joueurs de la liste noire dans la recherche de groupe","the settings band and row read French")
 end
 

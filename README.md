@@ -36,7 +36,7 @@ The **Guild** page has a second view beside **Blacklist**: **Leaderboard**. It p
 
 The list shows you and the guildmates with WhoWho 1.3.0 or newer heard from in the last 30 days. Each account has one line, under the character that logged in last. A player with nothing to count in a ranking is not listed in it. **Guild watch** counts from version 1.3.0 on: earlier additions do not count.
 
-In the group browser, a listing with a player from your Personal or Guild Blacklist, as leader or member, gets a red bar on each side. A listing with one of your Friends gets green corner brackets, and one with both gets both marks. Hover a listing: Blizzard's tooltip names the blacklisted players in red with their first reason, and your Friends in green.
+In the group browser, a listing with a player from your Personal or Guild Blacklist, as leader or member, gets a red bar on each side. A listing with one of your Friends gets green corner brackets, and one with both gets both marks. Hover a listing: Blizzard's tooltip names the blacklisted players in red with their first reason, and your Friends in green with the word Friend.
 
 In the Send Mail tab, the To box suggests your Friends first, in teal, when their name starts with what you type. Turn it off with **Suggest Friends in mail recipients** under **General**.
 

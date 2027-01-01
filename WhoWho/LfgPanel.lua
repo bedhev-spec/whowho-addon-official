@@ -23,9 +23,9 @@ local function colored(text, c)
     return string.format("|cff%02x%02x%02x%s|r", math.floor(c[1] * 255 + .5), math.floor(c[2] * 255 + .5), math.floor(c[3] * 255 + .5), text)
 end
 
--- Friend: the name in green. Blacklist: "Name - first reason +N" in red, the name alone when the record has no reason.
+-- Friend: "Name - Friend" in green, so color is not the only cue. Blacklist: "Name - first reason +N" in red, the name alone when the record has no reason.
 local function lineFor(match)
-    if match.kind == "friend" then return colored(match.name, C.lfgFriend) end
+    if match.kind == "friend" then return colored(match.name .. " - " .. P.L("Friend"), C.lfgFriend) end
     local reasons = A.reasonText(match.reasonIds, " ", 1)
     return colored(reasons ~= "" and match.name .. " - " .. reasons or match.name, C.lfgBlacklistText)
 end

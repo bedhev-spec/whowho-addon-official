@@ -36,7 +36,7 @@ La page **Guilde** a une deuxième vue à côté de **Liste noire** : **Classeme
 
 La liste réunit votre personnage et les membres de la guilde qui ont WhoWho 1.3.0 ou plus récent, si WhoWho a reçu de leurs nouvelles dans les 30 derniers jours. Chaque compte a une seule ligne, au nom du personnage connecté en dernier. Un joueur qui n’a rien à compter dans un classement n’y figure pas. **Vigies** compte à partir de la version 1.3.0 : les ajouts plus anciens ne comptent pas.
 
-Dans la recherche de groupe, un groupe avec un joueur de votre liste noire personnelle ou de guilde, chef ou membre, reçoit une barre rouge de chaque côté. Un groupe avec un de vos amis reçoit des coins verts, et un groupe avec les deux reçoit les deux marques. Survolez un groupe : le tooltip de Blizzard nomme en rouge les joueurs de la liste noire avec leur premier motif, et en vert vos amis.
+Dans la recherche de groupe, un groupe avec un joueur de votre liste noire personnelle ou de guilde, chef ou membre, reçoit une barre rouge de chaque côté. Un groupe avec un de vos amis reçoit des coins verts, et un groupe avec les deux reçoit les deux marques. Survolez un groupe : le tooltip de Blizzard nomme en rouge les joueurs de la liste noire avec leur premier motif, et en vert vos amis, avec le mot « Ami ».
 
 Dans l’onglet Envoyer du courrier, le champ Destinataire propose d’abord vos amis, en bleu canard, quand leur nom commence par ce que vous tapez. Désactivez-le avec **Suggérer les amis comme destinataires du courrier** dans **Général**.
 
