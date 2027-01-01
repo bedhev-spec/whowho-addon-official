@@ -16,6 +16,7 @@ local steps={
     {"playerTooltip.install",function(q) return q.manual.playerTooltip end,"install"},
     {"chatMute.install",function(q) return q.manual.chatMute end,"install"},
     {"GuildBlacklist.install",function(q) return q.GuildBlacklist end,"install"},
+    {"GuildLeaderboard.install",function(q) return q.GuildLeaderboard end,"install"},
     {"whoLookup.install",function(q) return q.manual.whoLookup end,"install"},
     {"invite.install",function(q) return q.manual.invite end,"install"},
     {"setAutomaticTarget",function(q) return q.manual end,"setAutomaticTarget"},
@@ -46,6 +47,7 @@ local holders={
     ["playerTooltip.install"]={function(q) return q.manual end,"playerTooltip"},
     ["chatMute.install"]={function(q) return q.manual end,"chatMute"},
     ["GuildBlacklist.install"]={function(q) return q end,"GuildBlacklist"},
+    ["GuildLeaderboard.install"]={function(q) return q end,"GuildLeaderboard"},
     ["Launcher.Create"]={function(q) return q end,"Launcher"},
     ["friendGroup.install"]={function(q) return q.manual end,"friendGroup"},
     ["groupRecorder.install"]={function(q) return q.manual end,"groupRecorder"},
@@ -164,10 +166,11 @@ for _,step in ipairs(steps) do
 end
 
 -- A module that failed to load: reported once, every later step still runs.
+-- The leaderboard alone is silent: an update applied with /reload leaves it out.
 local function absent(missing,label)
     local rig=boot(nil,missing)
     local n=0
-    for _ in pairs(missing) do n=n+1 end
+    for name in pairs(missing) do if name~="GuildLeaderboard.install" then n=n+1 end end
     check(rig.ok,label..": a missing module does not fail the boot event")
     -- Without the banner module the achievement listen hookup fails too; the engine reports that failure as well.
     if missing["AchievementBanner.install"] then n=n+1 end
@@ -254,6 +257,8 @@ do
     check(rig.ok and #rig.reports==1 and rig.reports[1]=="boom whoLookup.install","the install error is reported once")
     check(not loader.events.PLAYER_LEAVING_WORLD and not loader.events.PLAYER_REGEN_DISABLED,"the Who world events are released")
     check(loader.events.PLAYER_ENTERING_WORLD,"fixture: the relog cycle holds PLAYER_ENTERING_WORLD itself")
+    -- The one-time window takes a frame at world entry.
+    rig.e.C_Timer={After=function() end}
     check(pcall(s.event,s,"PLAYER_ENTERING_WORLD",true,false) and loader.events.INITIAL_CLUBS_LOADED
         and not loader.events.PLAYER_ENTERING_WORLD,"PLAYER_ENTERING_WORLD raises nothing and starts the relog cycle, which releases it")
     check(#rig.reports==1,"no new report")

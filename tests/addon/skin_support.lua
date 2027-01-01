@@ -106,7 +106,7 @@ local version
 -- Saved settings of a returning player, with the notices already seen, plus the given ones.
 function K.prefs(saved)
     version=version or H.fresh(root).Changelog.entries[1].version
-    local prefs={newLookNoticeSeen=true,changelogSeen=version}
+    local prefs={leaderboardNoticeSeen=true,changelogSeen=version}
     for key,value in pairs(saved or {}) do prefs[key]=value end
     return prefs
 end

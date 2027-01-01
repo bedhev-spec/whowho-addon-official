@@ -8,7 +8,7 @@ local check=N.check
 -- A client booted with one start fault; a guild or none. Returns the Guild Blacklist, the reports and the saved table.
 local function boot(fault,inGuild,notInWorld,save)
     local reports={}
-    local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
+    local p,s,e=H.answered(root,nil,nil,{region=3,time=100})
     s.errorHandler=function(err) reports[#reports+1]=err end
     local saved=save or fault=="rejected" and {version=2,scopes={}} or nil
     e.WhowhoGuildBlacklistDB=saved
@@ -53,7 +53,7 @@ end
 -- With no error handler a failed start raises nothing and the later boot steps still run.
 for _,fault in ipairs({"api","rejected","event"}) do
     local ran=0
-    local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
+    local p,s,e=H.answered(root,nil,nil,{region=3,time=100})
     e.geterrorhandler=nil
     e.WhowhoGuildBlacklistDB=fault=="rejected" and {version=2,scopes={}} or nil
     e.IsInGuild=function() return true end
@@ -76,7 +76,7 @@ end
 -- A client without IsInGuild answers not listed and has nothing to report.
 do
     local reports={}
-    local p,s,e=H.fresh(root,nil,nil,{region=3,time=100})
+    local p,s,e=H.answered(root,nil,nil,{region=3,time=100})
     s.errorHandler=function(err) reports[#reports+1]=err end
     e.IsInGuild=nil
     s:event("ADDON_LOADED","WhoWho")

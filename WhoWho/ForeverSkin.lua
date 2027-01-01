@@ -367,6 +367,20 @@ function painters.achievementRow(row,width)
     p.frame:ClearAllPoints(); p.frame:SetPoint("TOPLEFT",p.ground,"TOPLEFT",-8,7); p.frame:SetPoint("BOTTOMRIGHT",p.ground,"BOTTOMRIGHT",8,-10)
 end
 
+-- Leaderboard rows: the list plate of the other pages, the gold one on your own line.
+function painters.leaderRow(row,mine)
+    hide(row.fill); hide(row.edge); hide(row.rule)
+    local plate=row.skinPlate or ownTexture(row,"BACKGROUND",1)
+    row.skinPlate=plate
+    plate:SetAllPoints(row)
+    setAtlas(plate,mine and rowGlow or rowPlate,rowMargins)
+    plate:Show()
+end
+function undo.leaderRow(row)
+    show(row.fill); show(row.edge); show(row.rule)
+    if row.skinPlate then row.skinPlate:Hide() end
+end
+
 -- A folding band lights under the pointer: its own fill is hidden here, so one glow of ours shows while lit.
 function painters.bandHover(band,lit)
     local glow=band.skinGlow

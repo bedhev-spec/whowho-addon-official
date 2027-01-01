@@ -408,7 +408,7 @@ do
     end
     local startTops,startRibbons=tops(),ribbons()
     eq(stones(),startTops,"one stone per card")
-    eq(startTops,5,"one card per pane: Friends, Encounters, PvE, PvP, Settings")
+    eq(startTops,6,"one card per pane: Friends, Encounters, PvE, PvP, Settings, Leaderboard")
     eq(ribbons(),2*heads(),"two ribbon halves for every band")
     local width=1284
     for round=1,3 do

@@ -31,7 +31,8 @@ local function bus()
             character=settings.character or "Current Character", inGuild=settings.inGuild}
         if settings.guild ~= nil then c.guild=settings.guild end
         local config={region=3,time=100,db=settings.personal}
-        local p,s,e=H.fresh(root,settings.prefs,nil,config)
+        -- Without prefs of its own a client has answered the one-time window.
+        local p,s,e=(settings.prefs and H.fresh or H.answered)(root,settings.prefs,nil,config)
         c.p,c.s,c.e,c.g,c.a=p,s,e,p.GuildBlacklist,p.manual
         if settings.reports then s.errorHandler=function(err) settings.reports[#settings.reports+1]=err end end
         e.WhowhoGuildBlacklistDB=settings.shared
@@ -74,6 +75,7 @@ local function bus()
                 return 0
             end,
         }
+        if settings.setup then settings.setup(c,e) end
         self.clients[#self.clients+1]=c
         s:event("ADDON_LOADED","WhoWho")
         s:event("PLAYER_ENTERING_WORLD",true,false)

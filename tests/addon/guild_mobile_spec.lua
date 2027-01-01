@@ -5,7 +5,7 @@ local function check(value,label) count=count+1; assert(value,label) end
 local ENUM={Unknown=0,Online=1,Away=2,Busy=3,Offline=4,OnlineMobile=5}
 
 local function fresh(enum,config)
-    local p,s,e=H.fresh(root,nil,nil,config or {region=3,time=100})
+    local p,s,e=H.answered(root,nil,nil,config or {region=3,time=100})
     e.Enum={ClubMemberPresence=enum}
     e.InCombatLockdown=function() return false end
     return p,s,e
@@ -53,14 +53,14 @@ end
 
 -- The Refresh button and the login refresh.
 local function seeded()
-    local seed,ss=H.fresh(root,nil,nil,{region=3,time=100}); ss:event("ADDON_LOADED","WhoWho")
+    local seed,ss=H.answered(root,nil,nil,{region=3,time=100}); ss:event("ADDON_LOADED","WhoWho")
     local store=seed.manual.store
     local r=assert(store.add({fullName="Ari North",region=3,identityState="resolved",membership="friend",note=""},100))
     assert(store.observe(r.id,3,"Ari North","g1","Guild",100,nil,nil,5))
     return store.export(),r.id
 end
 local function rosterClient(db)
-    local p,s,e=H.fresh(root,nil,nil,{region=3,time=101,db=db})
+    local p,s,e=H.answered(root,nil,nil,{region=3,time=101,db=db})
     local t={ready=false,rows={{name="Ari North",guid="g1",presence=ENUM.OnlineMobile,classID=8,level=50}}}
     e.InCombatLockdown=function() return false end
     e.Enum={ClubMemberPresence=ENUM}

@@ -151,6 +151,23 @@ P.Signals.on("guildPeersChanged",function(token)
     local refresh=P.Shell.RefreshGuildPeers
     if refresh then refresh(token) end
 end)
+-- The leaderboard and its page are optional: an update applied with /reload does not load new files.
+-- guildEntryAdded is rare and user driven, so it is never skipped.
+P.Signals.on("guildEntryAdded",function(scope)
+    local board=P.GuildLeaderboard
+    if board then board.added(scope) end
+end,false)
+P.Signals.on("guildChanged",function()
+    local board=P.GuildLeaderboard
+    if board then board.contextChanged() end
+end)
+local function repaintLeaderboard()
+    local refresh=P.Shell.RefreshLeaderboard
+    if refresh then refresh() end
+end
+P.Signals.on("leaderboardChanged",repaintLeaderboard)
+-- Your Friend and Blacklist totals come from the address book.
+P.Signals.on("bookChanged",repaintLeaderboard)
 -- A failing reminder is reported by the signal; the save that emitted it carries on.
 P.Signals.on("userDataChanged",function() P.SaveReminder.mark() end)
 -- The group browser repaints its visible rows when the Blacklists change; a skipped call can leave a row stale until the next signal or Blizzard update.
@@ -168,7 +185,7 @@ function P.Init()
     if not P.addonLoaded then return end
     if type(WhowhoPreviewDB) ~= "table" then WhowhoPreviewDB={} end
     local old=WhowhoPreviewDB
-    -- An older save, with settings or address book data, gets the new-look notice once.
+    -- An older save, with settings or address book data, gets the update banner.
     local existing=next(old)~=nil or type(WhowhoAddressBookDB)=="table" and next(WhowhoAddressBookDB)~=nil
     -- Older WhoWho data before the achievement save exists: the player is a veteran (recorded once).
     local function used(saved) return type(saved)=="table" and next(saved)~=nil end
@@ -214,6 +231,7 @@ function P.Init()
     step(function() P.manual.chatMute.install() end)
     step(function() P.manual.blacklistGuard.install(register) end)
     step(function() P.GuildBlacklist.install() end)
+    step(function() if P.GuildLeaderboard then P.GuildLeaderboard.install() end end)
     step(function()
         if P.manual.store then
             register("PLAYER_LOGOUT")
@@ -286,7 +304,7 @@ function P.Init()
     -- Apart from the sweep: a failing sweep step must not disable The Fellowship.
     step(function() P.manual.friendGroup.install() end)
     step(function() P.manual.groupRecorder.install() end)
-    step(function() P.NewLookNotice.start(existing) end)
+    step(function() P.NewLookNotice.start() end)
     -- Apart: a failing install must not skip listen, nor the reverse.
     step(function() P.AchievementBanner.install() end)
     step(function() P.SaveReminder.install() end)

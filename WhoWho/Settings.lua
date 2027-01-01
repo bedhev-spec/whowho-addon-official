@@ -304,6 +304,22 @@ function P.CreateSettings(window,S)
             function(value) P.db.guildBlacklistDefaultWithNote=value; return true end,true)
         ui.guildBlacklistRow=guildBlacklistRow
         S.guildBlacklistDefault=guildBlacklistRow.control
+        -- Also shown without a guild: sharing must be switchable before joining one.
+        ui.shareRow=toggleRow(general,"Share my place in the guild leaderboard",
+            "Sends four totals to guildmates with WhoWho, which shows only the order. Names on your lists, notes and reasons are never sent.",
+            RESTART,function() return P.GuildLeaderboard.sharing() end,
+            function(value) return P.GuildLeaderboard.setSharing(value) end,P.GuildLeaderboard~=nil)
+        S.guildLeaderboardShare=ui.shareRow.control
+        -- The setting can change elsewhere.
+        function pane:RefreshSharing()
+            if P.GuildLeaderboard then ui.shareRow.sync(true) end
+        end
+        -- Selects General and scrolls to the Address book section, which holds the sharing switch.
+        function pane:ShowSharing()
+            self:SelectTab("general")
+            local offset=math.min(ui.bookTop,view.scrollbar.range)
+            view:SetVerticalScroll(offset); K.syncBar(view,offset)
+        end
         local guildStatusNotice=label("You’re not in a guild. Guild sync is unavailable.","small",C.muted,general)
         ui.guildStatusNotice=guildStatusNotice
         guildStatusNotice:SetWordWrap(true)
@@ -589,6 +605,7 @@ function P.CreateSettings(window,S)
         placeBand(ui.worldSightingsTitle,x,worldY,content)
         local bookY=arrangeToggle(x,content,ui.nameplateRow,worldY+layout.titleGap,layout)+layout.sectionGap
         placeBand(ui.bookTitle,x,bookY,content)
+        ui.bookTop=bookY
         local guildY=arrangeToggle(x,content,ui.deleteRow,bookY+layout.titleGap,layout)+layout.rowGap
         local guildBottom
         if ui.guildStatusNotice:IsShown() then
@@ -599,6 +616,7 @@ function P.CreateSettings(window,S)
         else
             guildBottom=arrangeToggle(x,content,ui.guildBlacklistRow,guildY,compactGeneralRow)
         end
+        guildBottom=arrangeToggle(x,content,ui.shareRow,guildBottom+layout.rowGap,layout)
         guildBottom=arrangeToggle(x,content,ui.saveRow,guildBottom+layout.rowGap,layout)
         guildBottom=arrangeToggle(x,content,ui.mailRow,guildBottom+layout.rowGap,layout)
         local muteY=guildBottom+layout.sectionGap

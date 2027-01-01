@@ -249,7 +249,7 @@ local function login(prefs,ach)
     function rig.version() return p.Changelog.entries[1].version end
     return rig
 end
-local OLD={newLookNoticeSeen=true}
+local OLD={leaderboardNoticeSeen=true}
 
 -- A failed or refused switch to the change log is reported (failures only) and leaves the update unread; it returns next login.
 for _,case in ipairs({"Open","SetSection","SelectTab","scrim"}) do
@@ -286,7 +286,7 @@ do
     local current=login().version()
     local quiet=copy(SETTLED)
     quiet.regions[3].earned["whowho.thanks"]={at=1,announced=true}
-    local r=login({newLookNoticeSeen=true,changelogSeen=current},quiet)
+    local r=login({leaderboardNoticeSeen=true,changelogSeen=current},quiet)
     r.enter()
     r.p.AchievementBanner.enqueueUpdate(current)
     check(r.title()=="Version "..current,"fixture: the update shows for the version already read: "..tostring(r.title()))
@@ -340,7 +340,7 @@ end
 -- Achievements banner: a throwing section switch is reported once.
 do
     local current=login().version()
-    local r=login({newLookNoticeSeen=true,changelogSeen=current})
+    local r=login({leaderboardNoticeSeen=true,changelogSeen=current})
     r.p.Achievements.report({kind="testBanner",region=3})
     r.enter()
     r.p.Shell.SetSection=function() error("section down",0) end

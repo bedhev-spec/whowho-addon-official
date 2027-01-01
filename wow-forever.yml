@@ -127,6 +127,8 @@ globals:
     property: full-write
   WhowhoGroupDB:
     property: full-write
+  WhowhoLeaderboardDB:
+    property: full-write
   WhowhoPreview:
     property: full-write
   geterrorhandler:

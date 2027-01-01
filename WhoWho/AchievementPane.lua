@@ -14,6 +14,7 @@ local dim=.62
 local sections={{"whowho","WhoWho"},{"classes","Classes"},{"friends","Friends"},{"blacklist","Blacklist"}}
 
 local function artPath(art) return P.media.."Achievement-"..(art:gsub("/","-"))..".tga" end
+P.AchievementArt=artPath -- the leaderboard page shows the same medallions
 
 local function earnedText(at)
     local date=type(at)=="number" and P.FormatDate(at)

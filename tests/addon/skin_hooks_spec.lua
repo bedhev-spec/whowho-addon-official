@@ -15,7 +15,8 @@ local parts={"material","paint","paneEdge","rowChrome","font","label","button","
 
 local cur -- the booted namespace, for hooks that need today's state
 local function boot(vw,skin,prepare)
-    local p,s,e=H.fresh(root,nil,{vw,800},{region=3,time=100})
+    -- The one-time window is answered: it would hold the banners this spec builds.
+    local p,s,e=H.fresh(root,{leaderboardNoticeSeen=true},{vw,800},{region=3,time=100})
     cur=p; p.skin=skin
     if prepare then prepare(e,s) end
     s:event("ADDON_LOADED","WhoWho")
@@ -206,7 +207,6 @@ for _,vw in ipairs({1284,1054,724}) do
         clock=target
     end
     p.db.changelogSeen=p.Changelog.entries[1].version
-    p.db.newLookNoticeSeen=true
     s:event("PLAYER_ENTERING_WORLD"); s:event("LOADING_SCREEN_DISABLED")
     advance(15)
     local ids={}
@@ -245,8 +245,8 @@ check(rowKinds.CheckButton and rowKinds.Frame,"settingRow fires for both toggleR
 -- One call per choice of the filter menu (5 Role, 11 Class, 1 + the Presence captions), not for headings or links, in each boot.
 eq(asked.filterChoice,3*(5+11+1+#cur.RosterModel.presenceChoices),"filterChoice fires once for each choice of the menu")
 eq(filterChoices,asked.filterChoice,"and each of them passed the facts")
--- Friends, Encounters, both group views and the Settings side pane: one card each, in each of the three boots.
-eq(asked.detailPane,15,"detailPane fires once for each card pane")
+-- Friends, Encounters, both group views, the Settings side pane and the Leaderboard: one card each, in each of the three boots.
+eq(asked.detailPane,18,"detailPane fires once for each card pane")
 local expected={}
 for _,part in ipairs(parts) do expected[part]=true end
 for part in pairs(asked) do check(expected[part],"no stray hook: "..part) end

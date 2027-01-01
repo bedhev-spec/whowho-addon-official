@@ -190,7 +190,7 @@ end
 local function paintNav()
     local compact=S.navFrame:GetWidth()==D.compactNavWidth
     for key,button in pairs(S.nav) do
-        button.selected=key==S.section; P.UpdateButton(button)
+        button.selected=key==S.section or key=="guildBlacklist" and S.section=="guildLeaderboard"; P.UpdateButton(button)
         P.Type(button.label,compact and (button.selected and "compactSelected" or "compactNav") or (button.selected and "action" or "nav"))
         button.label:SetTextColor(unpack(button.selected and C.text or C.body))
         P.SetPaletteTint(button.icon,button.selected and C.copper or C.muted)
@@ -229,6 +229,24 @@ end
 -- Another list from the top: a saved entry shown outside the old one is dismissed.
 local function restartList()
     S.offset=0; S.revealSaved=false; S.savedOutside=false
+end
+-- One switch for both Guild views, held to the list's corner so it never moves: left of Add entry, else under the title.
+local function paintGuildViews()
+    local switch=S.guildSwitch
+    if not switch then return end
+    local board=S.section=="guildLeaderboard"
+    S.leaderboard:SetShown(board)
+    switch:SetShown(board or guildPage() and not (S.layoutMode=="compact" and S.compactDetail))
+    switch:Paint(S.section)
+    switch:ClearAllPoints()
+    local width=S.list:GetWidth()
+    if width>=D.guildSwitchMin then switch:SetPoint("TOPRIGHT",S.list,"TOPLEFT",width-24-S.addButton:GetWidth()-12,-D.switchTop)
+    else switch:SetPoint("TOPLEFT",S.list,"TOPLEFT",24,-D.underTitle) end
+end
+-- The leaderboard changed: only a page on screen repaints; showing it paints the rest.
+function S.RefreshLeaderboard()
+    if S.leaderboard and S.leaderboard:IsVisible() then S.leaderboard:Refresh() end
+    if S.settings then S.settings:RefreshSharing() end
 end
 function S.SetFriendsView(view)
     S.friendsView=(view=="battlenet" or view=="all") and view or "whowho"
@@ -299,8 +317,9 @@ function S.Refresh(resetSelectionScroll)
         favoritesFirst=S.section=="friend" and not live, personalBlacklist=personal, live=live,
     })
     local anyBlacklist=S.section=="blacklist" or guild
-    S.pageTitle:SetText(L(guild and "Guild Blacklist" or personal and "Personal Blacklist" or anyBlacklist and "Blacklist" or "Friends"))
-    S.addButton.label:SetText(L(anyBlacklist and "Add entry" or "Add friend"))
+    S.pageTitle:SetText(L(guild and "Guild" or personal and "Personal Blacklist" or anyBlacklist and "Blacklist" or "Friends"))
+    -- The leaderboard hides this button, but the view switch stands beside its place: same caption, same width.
+    S.addButton.label:SetText(L((anyBlacklist or S.section=="guildLeaderboard") and "Add entry" or "Add friend"))
     P.FitButton(S.addButton,112)
     if S.guildPeers then
         local showPeers=guild and scope~=nil
@@ -406,6 +425,7 @@ function S.Refresh(resetSelectionScroll)
     S.details:SetShown(rosterPage and (not compact or S.compactDetail))
     S.settings:SetShown(S.section=="settings"); S.PaintEncounters()
     S.achievements:SetShown(S.section=="achievements")
+    paintGuildViews()
     S.backButton:SetShown(rosterPage and compact and S.compactDetail)
     S.addButton:SetShown(rosterPage)
     if S.UpdateBatchRefresh then S.UpdateBatchRefresh() end
@@ -472,6 +492,7 @@ function S.SetSection(section)
     S.offset=filters.offset or 0
     S.Select(filters.selected)
     if section=="guildBlacklist" then requestGuildSync() end
+    if section=="guildLeaderboard" then P.GuildLeaderboard.ask() end
 end
 local function guildRecord(key)
     for _,record in ipairs((P.GuildBlacklistActions.records())) do
@@ -692,7 +713,7 @@ function S.Create()
     P.SetPaletteFill(railTint,C.railTint)
     P.PaneEdge(nav,"RIGHT")
     local sections={{"friend","Friends","friends"},{"blacklist","Blacklist","blacklist"},{"encounters","Encounters","encounters"},{"settings","Settings","settings"}}
-    table.insert(sections,3,{"guildBlacklist","Guild Blacklist","guildBlacklist","Guild\nBlacklist"})
+    table.insert(sections,3,{"guildBlacklist","Guild","guildBlacklist"})
     table.insert(sections,5,{"achievements","Achievements","trophy","Achieve-\nments"})
     for i,item in ipairs(sections) do
         local button=P.Button(nav,L(item[2]),140,38,function() S.SetSection(item[1]) end,"nav")
@@ -842,6 +863,15 @@ function S.Create()
         S.viewSwitch:Hide()
     end
     S.achievements=P.CreateAchievementPane(w)
+    -- After an update applied with /reload the new files are missing: the Guild page stays as it was.
+    if P.GuildLeaderboard and P.CreateLeaderboardPane then
+        S.leaderboard=P.CreateLeaderboardPane(w)
+        S.guildSwitch=P.CreateViewSwitch(w,function(view)
+            if not rosterPointerBlocked() then S.SetSection(view) end
+        end,{{"guildBlacklist","Blacklist"},{"guildLeaderboard","Leaderboard"}},24)
+        S.guildSwitch:SetFrameLevel(w:GetFrameLevel()+2) -- above both pages' header bands
+        S.guildSwitch:Hide()
+    end
     S.scrim=CreateFrame("Frame",nil,w)
     S.scrim:SetAllPoints(w)
     -- Keep the scrim above the filter menu's child choices as well as its triggers.
@@ -913,10 +943,15 @@ function S.Open()
     if S.section=="achievements" then S.achievements:Refresh() end
     S.RefreshGuildBlacklist()
     if reopening then requestGuildSync() end
+    if S.section=="guildLeaderboard" then
+        S.leaderboard:Refresh()
+        if reopening then P.GuildLeaderboard.ask() end
+    end
 end
 -- Hook for the unlock banner: repaints the Achievements page only while it is on screen.
 function S.RefreshAchievements()
     if S.achievements and S.achievements:IsVisible() then S.achievements:Refresh() end
+    S.RefreshLeaderboard() -- an unlock changes your Achievers total
 end
 -- role (Friends only) pre-selects the Role of the new Friend.
 function S.OpenPlayerAdd(section, name, evidence, owns, role)
@@ -960,6 +995,13 @@ end
 function S.OpenBlacklistEntry(saved,ownsBanner) openFromBanner(saved,ownsBanner) end
 -- A banner that counts other players opens Encounters, with the shown player's row selected when it was recorded, else none.
 function S.OpenEncounters(saved,ownsBanner) openFromBanner(saved,ownsBanner,true) end
+-- Opens the window on Settings > General with the leaderboard's sharing switch in view.
+function S.OpenSharingSetting()
+    S.Open()
+    if S.scrim:IsShown() then return end
+    S.SetSection("settings")
+    if S.section=="settings" then S.settings:ShowSharing() end
+end
 function S.Toggle() S.Create(); if S.window:IsShown() then S.window:Hide() else S.Open() end end
 function S.Copy(record)
     if not record or record.membership=="guildBlacklist" or record.identityState=="unresolved" or S.scrim:IsShown() then return end

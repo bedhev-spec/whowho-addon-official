@@ -409,7 +409,7 @@ do
     assert(S.refreshButton.flatFill and #S.refreshButton.flatEdge==1)
     assert(pane:IsVisible() and S.details:IsVisible() and not S.searchBox:HasFocus() and not S.selected)
     assert(not S.filterToggle:IsVisible() and not S.editButton:IsVisible() and not S.moveButton:IsVisible())
-    assert(visibleText(pane,"Guild Blacklist") and visibleText(pane,"No shared entries from your guild yet."))
+    assert(visibleText(pane,"Guild") and visibleText(pane,"No shared entries from your guild yet."))
     assert(state.pulls==1)
     S.nav.guildBlacklist:Click()
     S.RefreshGuildBlacklist()
@@ -855,7 +855,7 @@ end
 
 local function checkGuildHeader(p,pane)
     local add=assert(button(pane,p.L("Add entry")))
-    local title=assert(visibleText(pane,p.L("Guild Blacklist")))
+    local title=assert(visibleText(pane,p.L("Guild")))
     local peers=assert(visibleText(pane,p.L("WhoWho guildmates detected: %s",12)))
     local search
     for _,child in ipairs(pane.children) do if child.kind=="EditBox" then search=child end end
@@ -930,12 +930,12 @@ end
 for _,locale in ipairs({"enUS","frFR","deDE"}) do
     local p,s,e,S,state,target=fresh({guildBlacklistDefaultWithNote=true},{484,744},locale)
     local nav=S.nav.guildBlacklist
-    assert(S.layoutMode=="compact" and nav.label:GetText():find("\n",1,true))
+    assert(S.layoutMode=="compact" and nav.label:GetText()==p.L("Guild") and not nav.label:GetText():find("\n",1,true))
     assert(nav.icon:GetHeight()+nav.label:GetStringHeight()+5<=nav:GetHeight())
     assert(top(nav)+nav:GetHeight()<top(S.nav.encounters))
     S.nav.guildBlacklist:Click()
     local pane=S.list
-    assert(visibleText(pane,p.L("Guild Blacklist")))
+    assert(visibleText(pane,p.L("Guild")))
     state.entries={{name="Lune Pâle",reasonIds={"camping"},note=("Ligne longue\n"):rep(15)}}
     state.peers=12
     S.RefreshGuildBlacklist()
@@ -1007,7 +1007,7 @@ for _,locale in ipairs({"enUS","frFR","deDE"}) do
 
     s.env.UIParent:SetSize(1360,832)
     p.SetScale(1)
-    assert(S.layoutMode=="wide" and nav.label:GetText()==p.L("Guild Blacklist"))
+    assert(S.layoutMode=="wide" and nav.label:GetText()==p.L("Guild"))
     assert(nav.label:GetStringHeight()<=nav:GetHeight())
     assert(top(nav)+nav:GetHeight()<top(S.nav.encounters))
     S.nav.guildBlacklist:Click()

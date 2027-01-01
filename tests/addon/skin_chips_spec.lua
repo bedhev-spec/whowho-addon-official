@@ -146,7 +146,7 @@ p.ApplyInterfaceColor(p.interfaceColors[2].id)
 chipLook(chipsIn(S.details)[1],"after a palette switch")
 
 do
-    local c=E.world({},{},nil,nil,{theme="forever",newLookNoticeSeen=true},function(env) K.install(env) end)
+    local c=E.world({},{},nil,nil,{theme="forever",leaderboardNoticeSeen=true},function(env) K.install(env) end)
     local person=c.s:add("Aria Stone","gx",{"griefing","spam","fraud"})
     c.record(person,100)
     c.open(); assert(c.pane:Refresh(1))

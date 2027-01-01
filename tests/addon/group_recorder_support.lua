@@ -29,7 +29,7 @@ function R.boot(opts)
     opts=opts or {}
     -- One stay early: a first settle lands on 1000 with its members just recorded.
     local config={region=3,time=1000-R.STAY}
-    local p,s,e=H.fresh(root,nil,nil,config)
+    local p,s,e=H.answered(root,nil,nil,config)
     local w={raid=false,members=0,units={},combat=false,home=true,instGroup=false,
         itype="none",iname="Eastern Kingdoms",iid=0,zone="Westfall",day="2026-12-05"}
     local timers={}

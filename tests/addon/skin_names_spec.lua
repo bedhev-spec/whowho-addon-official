@@ -101,7 +101,7 @@ local E=dofile(root.."/tests/addon/encounter_support.lua")(root)
 local function encounters(locale)
     seen={noto=0,accent=0,box=0}
     for _,name in ipairs(names) do
-        local c=E.world({name},{100},nil,nil,{theme="forever",newLookNoticeSeen=true},function(env)
+        local c=E.world({name},{100},nil,nil,{theme="forever",leaderboardNoticeSeen=true},function(env)
             K.install(env); env.GetLocale=function() return locale end
         end)
         c.open(); c.pane:Refresh()
@@ -118,7 +118,7 @@ encounters("ruRU"); encounters("koKR")
 local G=dofile(root.."/tests/addon/group_pane_support.lua")(root)
 local function groups(locale)
     seen={noto=0,accent=0,box=0}
-    local c=G.world(nil,{theme="forever",newLookNoticeSeen=true},function(env)
+    local c=G.world(nil,{theme="forever",leaderboardNoticeSeen=true},function(env)
         K.install(env); env.GetLocale=function() return locale end
     end)
     local m=G.member

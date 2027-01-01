@@ -117,7 +117,7 @@ local function login(prefs)
     end
     return rig
 end
-local OLD={newLookNoticeSeen=true}
+local OLD={leaderboardNoticeSeen=true}
 
 -- Update banner: a throwing window open, section switch or tab select is not raised and the banner still ends.
 for _,case in ipairs({"Open","SetSection","SelectTab"}) do
@@ -135,7 +135,7 @@ end
 do
     local current=login().p.Changelog.entries[1].version
     local function banner()
-        local r=login({newLookNoticeSeen=true,changelogSeen=current})
+        local r=login({leaderboardNoticeSeen=true,changelogSeen=current})
         r.p.Achievements.report({kind="testBanner",region=3})
         r.enter()
         check(r.title()=="2 achievements earned","fixture: the achievements banner shows")

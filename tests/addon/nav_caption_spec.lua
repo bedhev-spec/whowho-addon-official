@@ -45,29 +45,26 @@ for _,language in ipairs({"enUS","frFR","deDE"}) do
             check(lineWidths(button.label)<=rail,language.." "..key.." fits the rail ("..(semi and "SemiBold" or "Regular").."): "..button.label:GetText())
         end
     end
-    -- Each nav button with a compact caption lays out like Guild Blacklist: same height, label at the bottom.
+    -- Guild is one line; Achievements, the compact-caption button, anchors its label the same way.
     local g,a=S.nav.guildBlacklist,S.nav.achievements
     if language=="enUS" then check(a:GetHeight()>48,"two-line compact Achievements button is tall enough for the icon and label")
     else check(a:GetHeight()==S.nav.encounters:GetHeight(),"one-line compact Achievements button keeps the standard height") end
     checkPitch(S,4,language.." compact")
+    check(g:GetHeight()==S.nav.encounters:GetHeight(),language.." one-line Guild button keeps the standard height")
     -- Two-line compact captions never drop below the 60 px minimum.
-    check(g:GetHeight()>=60,language.." two-line Guild Blacklist button is at least 60 px high")
     if language=="enUS" then check(a:GetHeight()>=60,"two-line Achievements button is at least 60 px high") end
-    for _,key in ipairs({"guildBlacklist","achievements"}) do
-        check(S.nav[key].label:GetWidth()==72,language.." compact "..key.." label is 72 wide")
-    end
-    -- The French Guild caption wraps to more lines in the synthetic metrics, so only English compares heights.
-    if language=="enUS" then check(a:GetHeight()==g:GetHeight(),"two-line captions share a height") end
+    check(a.label:GetWidth()==72,language.." compact achievements label is 72 wide")
+    check(g.label:GetWidth()==S.nav.encounters.label:GetWidth(),language.." compact Guild label is as wide as the other one-line ones")
     check(a.icon:GetHeight()+a.label:GetStringHeight()+5<=a:GetHeight()==(g.icon:GetHeight()+g.label:GetStringHeight()+5<=g:GetHeight()),language.." icon and label fit alike")
     check(select(1,a.label:GetPoint())=="BOTTOM" and select(1,g.label:GetPoint())=="BOTTOM" and select(3,a.label:GetPoint())==select(3,g.label:GetPoint()),language.." same label anchor")
     check(top(a)+a:GetHeight()<top(S.nav.settings),language.." settings sits below Achievements")
-    check(top(g)+g:GetHeight()<top(S.nav.encounters),language.." encounters sits below Guild Blacklist")
+    check(top(g)+g:GetHeight()<top(S.nav.encounters),language.." encounters sits below Guild")
     if language=="enUS" then
-        check(a.label:GetText()=="Achieve-\nments" and g.label:GetText()=="Guild\nBlacklist","English two-line captions")
+        check(a.label:GetText()=="Achieve-\nments" and g.label:GetText()=="Guild","English two-line Achievements, one-line Guild")
     elseif language=="deDE" then
-        check(a.label:GetText()=="Erfolge" and g.label:GetText()=="Gilden-\nBlacklist","German one-line Achievements, two-line Guild Blacklist")
+        check(a.label:GetText()=="Erfolge" and g.label:GetText()=="Gilde","German one-line Achievements and Guild")
     else
-        check(a.label:GetText()=="Succès" and not a.label:GetText():find("\n"),"French Achievements is one line")
+        check(a.label:GetText()=="Succès" and g.label:GetText()=="Guilde","French one-line Achievements and Guild")
     end
 end
 
@@ -75,11 +72,11 @@ end
 for _,language in ipairs({"enUS","frFR","deDE"}) do
     local p,s,e,S=boot({724,800},language)
     local a,g=S.nav.achievements,S.nav.guildBlacklist
-    local compactA,compactG=p.L("Achieve-\nments"),p.L("Guild\nBlacklist")
+    local compactA,compactG=p.L("Achieve-\nments"),p.L("Guild")
     local function texts() return a.label:GetText(),g.label:GetText() end
     local x,y=texts(); check(x==compactA and y==compactG,language.." compact captions")
     e.UIParent:SetSize(1284,800); S.Layout()
-    x,y=texts(); check(x==p.L("Achievements") and y==p.L("Guild Blacklist"),language.." wide captions")
+    x,y=texts(); check(x==p.L("Achievements") and y==p.L("Guild"),language.." wide captions")
     check(a:GetHeight()==40,language.." wide Achievements button keeps the standard height")
     checkPitch(S,10,language.." wide")
     for _,key in ipairs({"guildBlacklist","achievements"}) do
@@ -89,6 +86,8 @@ for _,language in ipairs({"enUS","frFR","deDE"}) do
     x,y=texts(); check(x==compactA and y==compactG,language.." compact captions come back")
     e.GameTooltip:Hide(); s:fire(a,"OnEnter")
     check(e.GameTooltip:GetText()==p.L("Achievements"),language.." compact tooltip names the full title")
+    e.GameTooltip:Hide(); s:fire(g,"OnEnter")
+    check(e.GameTooltip:GetText()==p.L("Guild"),language.." compact tooltip names the Guild page")
 end
 
 print(("RESULT nav-caption %d passed"):format(count))

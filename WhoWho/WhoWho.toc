@@ -5,7 +5,7 @@
 ## Notes-frFR: Carnet d’adresses local, alertes de liste noire et mentions dans les tooltips.
 ## Notes-deDE: Lokales Adressbuch, Blacklist-Alarme und Hinweise in Tooltips.
 ## IconTexture: Interface\AddOns\WhoWho\Media\MascotMain
-## SavedVariables: WhowhoPreviewDB, WhowhoAddressBookDB, WhowhoEncounterDB, WhowhoGuildBlacklistDB, WhowhoAchievementDB, WhowhoGroupDB
+## SavedVariables: WhowhoPreviewDB, WhowhoAddressBookDB, WhowhoEncounterDB, WhowhoGuildBlacklistDB, WhowhoAchievementDB, WhowhoGroupDB, WhowhoLeaderboardDB
 Theme.lua
 Typography.lua
 Buttons.lua
@@ -57,6 +57,7 @@ BlacklistTransfer.lua
 GuildBlacklistDetails.lua
 GuildBlacklist.lua
 GuildBlacklistActions.lua
+GuildLeaderboard.lua
 AlertSound.lua
 GuildRosterRead.lua
 UnitReader.lua
@@ -91,6 +92,7 @@ GroupDetail.lua
 GroupClear.lua
 GroupPane.lua
 AchievementPane.lua
+LeaderboardPane.lua
 BlacklistSightingRead.lua
 BlacklistParty.lua
 BlacklistPlates.lua

@@ -284,7 +284,7 @@ function H.fresh(_, preferences, viewport, manual)
     function methods:GetVerticalScroll() return self.verticalScroll or 0 end
     function methods:GetVerticalScrollRange() return math.max(0,self.scrollChild:GetHeight()-self:GetHeight()) end
     -- Known input configuration methods: retained for contract inspection.
-    for _,k in ipairs({"SetMovable","SetClampedToScreen","EnableMouse","EnableMouseWheel","SetMouseClickEnabled","SetMouseMotionEnabled","SetPropagateMouseClicks","SetPropagateMouseMotion","RegisterForDrag","RegisterForClicks","SetAutoFocus","SetMultiLine","SetMaxLetters","SetTextInsets","SetNumeric","SetObeyStepOnDrag","SetMinMaxValues","SetValueStep","SetHitRectInsets","SetAlpha","SetWordWrap","SetNonSpaceWrap","SetClipsChildren","SetMaxLines"}) do
+    for _,k in ipairs({"SetMovable","SetClampedToScreen","SetUserPlaced","EnableMouse","EnableMouseWheel","SetMouseClickEnabled","SetMouseMotionEnabled","SetPropagateMouseClicks","SetPropagateMouseMotion","RegisterForDrag","RegisterForClicks","SetAutoFocus","SetMultiLine","SetMaxLetters","SetTextInsets","SetNumeric","SetObeyStepOnDrag","SetMinMaxValues","SetValueStep","SetHitRectInsets","SetAlpha","SetWordWrap","SetNonSpaceWrap","SetClipsChildren","SetMaxLines"}) do
         methods[k]=function(self,...) self[k.."Args"]={...} end
     end
     -- HasRestrictions setters: the client blocks addon calls in combat lockdown (ADDON_ACTION_BLOCKED).
@@ -349,6 +349,12 @@ function H.fresh(_, preferences, viewport, manual)
         local limit=#self.nodes
         for i=1,limit do local f=self.nodes[i]; if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f,event,...) end end
     end
+    -- What the client's CloseSpecialWindows does (Escape, full-screen panel, world entry): every shown special frame is hidden.
+    function s:closeSpecialWindows()
+        for _,name in ipairs(e.UISpecialFrames or {}) do
+            if e[name] and e[name]:IsShown() then e[name]:Hide() end
+        end
+    end
     function s:fire(f,event,...) assert(f and f.scripts[event],"missing widget handler "..event); return f.scripts[event](f,...) end
     -- Tests supply the rectangles hit by one synthetic pointer. This models
     -- input ownership only; native frame hit testing is a client check.
@@ -394,4 +400,15 @@ function H.fresh(_, preferences, viewport, manual)
     end
     return e.WhowhoPreview,s,e
 end
+-- H.fresh for a player who has answered the one-time window, so its timer stays out of the spec.
+-- With no save of its own the change log counts as seen too: no update banner, as on a new install.
+function H.answered(root,prefs,viewport,manual)
+    prefs=prefs or {}
+    local untouched=next(prefs)==nil
+    prefs.leaderboardNoticeSeen=true
+    local p,s,e=H.fresh(root,prefs,viewport,manual)
+    if untouched then prefs.changelogSeen=p.Changelog.entries[1].version end
+    return p,s,e
+end
+
 return H

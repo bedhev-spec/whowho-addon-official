@@ -587,6 +587,18 @@ function G.peerCount(expectedScope)
         and not sample.overflow and at < sample.expires then return sample.count end
 end
 
+-- The settled guild for other features, as last read: its scope key, whether it can send, and the status.
+-- fresh reads the client first: never from a guildChanged handler, where that can notify a second time.
+function G.scope(fresh)
+    if fresh then observe(true) end
+    local current=not settling and state
+    if current and current.readToken then return current.key, status == "ready", status end
+    return nil, false, status
+end
+
+-- False when the start stopped early: no scope will ever come.
+function G.started() return storageReady == true and not startFailed end
+
 function G.list()
     local current=observe(true)
     local rows={}
@@ -756,6 +768,8 @@ local function publishShare(current, name, class, classAt, reasons, approvedNote
         P.Signals.emit("userDataChanged")
         schedule(current)
         notify()
+        -- Last: the save and the send are complete. A restored name was counted when first added, so never again.
+        if not old and not restored then P.Signals.emit("guildEntryAdded",current.key) end
     end
     return result
 end

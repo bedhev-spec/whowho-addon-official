@@ -148,7 +148,7 @@ do
 end
 -- Player tooltips look the same in both themes: the skin's online and delete colours stay out of them.
 local function tooltipColors(saved)
-    local prefs={newLookNoticeSeen=true}
+    local prefs={leaderboardNoticeSeen=true}
     for key,value in pairs(saved or {}) do prefs[key]=value end
     local p,s,e=H.fresh(root,prefs,nil,{region=3,time=100})
     K.install(e)

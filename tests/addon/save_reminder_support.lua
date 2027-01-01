@@ -12,7 +12,7 @@ end
 function T.login(o)
     o=o or {}
     local prefs=o.prefs or {}
-    if prefs.newLookNoticeSeen==nil then prefs.newLookNoticeSeen=true end
+    if prefs.leaderboardNoticeSeen==nil then prefs.leaderboardNoticeSeen=true end
     -- config.time is the session clock (GetTime); specs move it to pass the back-off of a failing callback.
     local config={region=3,time=1000,db=o.db}
     local p,s,e=H.fresh(root,prefs,{484,800},config)
@@ -30,7 +30,7 @@ function T.login(o)
             function t:Cancel() self.cancelled=true end
             timers[#timers+1]=t
             return t
-        end}
+        end,After=function(delay,cb) timers[#timers+1]={due=now+delay,cb=cb} end}
         local earned={["whowho.new-chapter"]={at=1,announced=true}}
         if o.settled then earned["whowho.thanks"]={at=1,announced=true} end
         e.WhowhoAchievementDB={version=1,veteran=true,regions={[3]={earned=earned,keys={}}}}

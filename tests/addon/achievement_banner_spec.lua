@@ -13,6 +13,8 @@ local HOLD=8
 -- loggedIn (already in the world), env (hook run on the environment before the addon loads).
 local function login(o)
     o=o or {}
+    -- Without prefs of its own a login has already answered the one-time window, which holds banners.
+    o.prefs=o.prefs or {leaderboardNoticeSeen=true}
     local p,s,e=H.fresh(root,o.prefs,{484,800},{region=3,time=1000})
     -- An older save has already seen the newest change log: no update banner.
     if type(o.prefs)=="table" and next(o.prefs) and o.prefs.changelogSeen==nil then o.prefs.changelogSeen=p.Changelog.entries[1].version end
@@ -24,8 +26,9 @@ local function login(o)
         function t:Cancel() self.cancelled=true end
         rig.timers[#rig.timers+1]=t
         return t
-    end}
-    e.C_Timer=o.noTimer and {} or rig.timerApi
+    end,After=function(delay,cb) rig.timers[#rig.timers+1]={due=rig.now+delay,cb=cb,delay=delay} end}
+    -- noTimer: no NewTimer for the banners; the one-time window still has its next frame.
+    e.C_Timer=o.noTimer and {After=rig.timerApi.After} or rig.timerApi
     if not o.noSound then
         e.C_Sound={PlaySoundWithOptions=function(options)
             rig.sounds[#rig.sounds+1]=options
@@ -62,7 +65,8 @@ local function login(o)
         return f and f:IsShown() and f.title:GetText() or nil
     end
     -- The first entry is followed by the 15 s login grace, so a spec about anything else starts after it.
-    function rig.pew() s:event("PLAYER_ENTERING_WORLD") end
+    -- World entry closes every special window; the one-time window comes on the next frame (rig.advance).
+    function rig.pew() s:event("PLAYER_ENTERING_WORLD"); s:closeSpecialWindows() end
     function rig.enterRaw() rig.pew(); s:event("LOADING_SCREEN_DISABLED") end
     function rig.enter()
         local first=not rig.entered
@@ -77,7 +81,7 @@ local function login(o)
     end
     return rig
 end
-local function seen(prefs) prefs=prefs or {}; prefs.newLookNoticeSeen=true; return prefs end
+local function seen(prefs) prefs=prefs or {}; prefs.leaderboardNoticeSeen=true; return prefs end
 local function copy(value)
     if type(value)~="table" then return value end
     local out={}
@@ -741,9 +745,9 @@ end
 -- The new-look notice goes first; banners wait until it closes.
 do
     local r=login{prefs={scale=1,minimapAngle=100}}
+    r.enter()
     local notice=r.e.WhowhoPreviewNewLookNotice
     check(notice and notice:IsShown(),"the notice shows at login")
-    r.enter()
     check(r.title()==nil and r.announced(THANKS)==false,"no banner behind the notice")
     r.advance(5)
     check(r.title()==nil and r.live()==1,"one poll timer while the notice is up")
@@ -751,7 +755,7 @@ do
     r.s:event("PLAYER_REGEN_ENABLED")
     check(r.title()==nil and r.live()==1,"an event during the poll leaves one poll timer")
     notice:Hide()
-    check(r.p.NewLookNotice.waiting()==false,"closed notice is not waiting")
+    check(r.p.NewLookNotice.waiting()==false and r.p.db.leaderboardNoticeSeen==nil,"closed notice is not waiting, though unanswered")
     r.advance(.5)
     check(r.title()=="Thanks for Sticking Around","the banner follows once the notice closes")
 end
@@ -774,11 +778,11 @@ do
         s.errorHandler=function(err) reports[#reports+1]=tostring(err) end
         e.UISpecialFrames=nil
     end}
+    r.enter()
     r.s.errorHandler=default
-    check(#reports==1 and reports[1]:find("NewLookNotice",1,true),"the notice failure is reported once")
+    check(#reports==1 and reports[1]:find("Fields",1,true),"the notice failure (its dialog build) is reported once")
     local notice=r.e.WhowhoPreviewNewLookNotice
     check(not (notice and notice:IsShown()) and r.p.NewLookNotice.waiting()==false,"the notice failed and is not waiting")
-    r.enter()
     check(r.title()=="Thanks for Sticking Around" and r.live()==1,"the banner shows anyway")
 end
 
@@ -836,8 +840,8 @@ for _,mode in ipairs({"throws","false"}) do
             return f
         end
     end}
-    check(r.p.NewLookNotice.waiting()==false,"no registered waiter ("..mode.."): the notice is not waiting")
     r.enter()
+    check(r.p.NewLookNotice.waiting()==false,"no registered waiter ("..mode.."): the notice is not waiting")
     check(r.title()==nil and r.live()==1,"no registered waiter ("..mode.."): banner held behind one poll timer")
     r.advance(10)
     check(r.title()==nil and r.live()==1,"still one poll timer ("..mode..")")
