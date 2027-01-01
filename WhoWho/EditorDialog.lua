@@ -252,7 +252,7 @@ function P.EditorDialog.Create(parent, options)
         local visible=direct or scope~=nil
         local selected=direct and draft.alsoPersonal==true or draft.shareGuild
         guildChoice.label:SetText(L(direct and "Also add to personal Blacklist" or "Also add to Guild Blacklist"))
-        guildHelp:SetText(L(direct and "Saves name, reasons and note to Guild Blacklist." or "Shares name, class, reasons and note with your guild."))
+        guildHelp:SetText(L(direct and "Saves name, class, reasons and note to Guild Blacklist." or "Shares name, class, reasons and note with your guild."))
         guildChoice:SetEnabled(not direct or P.manual.store~=nil)
         guildChoice:SetShown(visible)
         guildHelp:SetShown(visible)

@@ -624,6 +624,7 @@ do
         add:Click()
         assert(c.form:IsVisible() and c.formTitle:GetText()=="Add Guild Blacklist entry")
         assert(c.guildShare.label:GetText()=="Also add to personal Blacklist" and not c.guildShare:GetChecked())
+        assert(c.guildHelp:IsVisible() and c.guildHelp:GetText()=="Saves name, class, reasons and note to Guild Blacklist.")
         c.formName:SetText(name)
         c.formNote:SetText(note)
         c.reasonOptions.other:Click()
