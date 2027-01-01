@@ -98,7 +98,7 @@ local function speak(ownsBanner,name,reasons)
     text=text:gsub("[<>&]"," ")
     if not alertReady(ownsBanner) then return end
     -- Overlap on: an alert must not wait behind chat being read aloud.
-    pcall(say,voice,text,type(rate)=="number" and rate or 0,type(volume)=="number" and volume or 100,true)
+    N.read(say,voice,text,type(rate)=="number" and rate or 0,type(volume)=="number" and volume or 100,true)
 end
 
 function alert.playBanner(ownsBanner,name,reasons)
