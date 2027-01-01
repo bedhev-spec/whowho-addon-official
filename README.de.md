@@ -36,7 +36,7 @@ Die Seite **Gilde** hat neben **Blacklist** eine zweite Ansicht: **Rangliste**. 
 
 Die Liste zeigt dich und die Gildenmitglieder mit WhoWho 1.3.0 oder neuer, von denen WhoWho in den letzten 30 Tagen etwas empfangen hat. Jeder Account hat eine Zeile, unter dem Charakter, der zuletzt eingeloggt war. Wer in einer Rangliste nichts zu zählen hat, steht nicht darin. **Wächter** zählt ab Version 1.3.0: Frühere Einträge zählen nicht.
 
-In der Gruppensuche bekommt ein Eintrag mit einem Spieler von deiner eigenen oder der Gilden-Blacklist, ob Anführer oder Mitglied, auf jeder Seite einen roten Balken. Ein Eintrag mit einem deiner Freunde bekommt grüne Eckklammern, und einer mit beiden bekommt beide Markierungen. Fahre mit der Maus über einen Eintrag: Der Tooltip von Blizzard nennt die Spieler der Blacklist in Rot mit ihrem ersten Grund und deine Freunde in Grün.
+In der Gruppensuche bekommt ein Eintrag mit einem Spieler von deiner eigenen oder der Gilden-Blacklist, ob Anführer oder Mitglied, auf jeder Seite einen roten Balken. Ein Eintrag mit einem deiner Freunde bekommt grüne Eckklammern, und einer mit beiden bekommt beide Markierungen. Fahre mit der Maus über einen Eintrag: Der Tooltip von Blizzard nennt die Spieler der Blacklist in Rot mit ihrem ersten Grund und deine Freunde in Grün mit dem Wort „Freund“.
 
 Beim Verschicken von Post schlägt das Empfängerfeld zuerst deine Freunde vor, in Blaugrün, wenn ihr Name mit deiner Eingabe beginnt. Ausschalten kannst du das mit **Freunde als Briefempfänger vorschlagen** unter **Allgemein**.
 
