@@ -58,7 +58,7 @@ Obtenez des succès en utilisant WhoWho, par exemple en vous faisant un ami de c
 
 ## Captures d’écran
 
-Les captures montrent l’interface en anglais, avec des noms fictifs.
+Les captures montrent l’interface en anglais, avec des noms d’exemple.
 
 ![Liste d’amis avec les favoris, les rôles, le statut et les détails d’un ami](.github/readme/friends.png)
 
@@ -69,6 +69,8 @@ Les captures montrent l’interface en anglais, avec des noms fictifs.
 ![Fenêtre d’ajout à la liste noire avec les motifs, la note facultative et le partage en guilde](.github/readme/add-blacklist-entry.png)
 
 ![Page Guilde avec la liste noire partagée, ses motifs et une note partagée](.github/readme/guild-blacklist.png)
+
+![Deux bannières d’alerte de la liste noire, avec le nom du joueur, les motifs et le nombre d’autres joueurs à proximité](.github/readme/blacklist-alert.png)
 
 ![Classement de guilde : les membres dans l’ordre, leur médaillon de classe et une coupe pour les trois premières places](.github/readme/guild-leaderboard.png)
 
@@ -98,7 +100,7 @@ Passez sur **Groupe JcE** pour voir les joueurs avec qui vous groupez. Par défa
 
 ### Quand WhoWho peut-il repérer un joueur ?
 
-WhoWho peut repérer les joueurs que vous ciblez ou survolez avec la souris. Il vérifie aussi automatiquement si des joueurs sur liste noire figurent dans votre groupe ou votre raid quand sa composition change. Pour qu’il lise aussi les barres de nom que Forever rend accessibles, activez **Utiliser les barres de nom visibles des joueurs** dans **Paramètres → Général → Rencontres dans le monde**.
+WhoWho peut repérer les joueurs que vous ciblez ou survolez avec la souris. Il vérifie aussi automatiquement si des joueurs sur liste noire figurent dans votre groupe ou votre raid quand sa composition change. Par défaut, il lit aussi les barres de nom que Forever rend accessibles ; pour arrêter, désactivez **Utiliser les barres de nom visibles des joueurs** dans **Paramètres → Général → Rencontres dans le monde**.
 
 Pour chaque bannière, WhoWho consulte d’abord votre **liste noire personnelle**. S’il n’y trouve pas le joueur, il consulte la **liste noire** de votre guilde actuelle. Un joueur trouvé dans l’une ou l’autre liste est enregistré dans **Rencontres**. Un joueur présent sur les deux listes garde une seule ligne, avec vos motifs personnels.
 

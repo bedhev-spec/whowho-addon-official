@@ -58,7 +58,7 @@ Beim Benutzen von WhoWho erringst du Erfolge, zum Beispiel, wenn du einen Freund
 
 ## Screenshots
 
-Die Screenshots zeigen die englische Oberfläche mit erfundenen Namen.
+Die Screenshots zeigen die englische Oberfläche mit Beispielnamen.
 
 ![Freundesliste mit Favoriten, Rollen, Status und den Details eines ausgewählten Freundes](.github/readme/friends.png)
 
@@ -69,6 +69,8 @@ Die Screenshots zeigen die englische Oberfläche mit erfundenen Namen.
 ![Fenster zum Hinzufügen eines Blacklist-Eintrags mit Gründen, optionaler Notiz und Teilen mit der Gilde](.github/readme/add-blacklist-entry.png)
 
 ![Seite „Gilde“ mit der geteilten Blacklist, ihren Gründen und einer geteilten Notiz](.github/readme/guild-blacklist.png)
+
+![Zwei Alarmbanner der Blacklist mit dem Namen des Spielers, den Gründen und der Zahl weiterer Spieler in der Nähe](.github/readme/blacklist-alert.png)
 
 ![Gilden-Rangliste: Gildenmitglieder in ihrer Reihenfolge, mit Klassenmedaillon und Pokalen für die ersten drei Plätze](.github/readme/guild-leaderboard.png)
 
@@ -98,7 +100,7 @@ Wechsle zu **PvE-Gruppe**, um die Spieler aus deinen Gruppen zu sehen. WhoWho er
 
 ### Wann kann WhoWho einen Spieler entdecken?
 
-WhoWho entdeckt Spieler, die du anvisierst oder mit der Maus berührst. Es prüft auch automatisch auf Treffer in der Blacklist, wenn sich deine Gruppe oder dein Schlachtzug ändert. Schalte **Sichtbare Namensplaketten von Spielern nutzen** unter **Optionen → Allgemein → Treffen in der Welt** ein, um auch die Namensplaketten zu nutzen, die Forever lesbar macht.
+WhoWho entdeckt Spieler, die du anvisierst oder mit der Maus berührst. Es prüft auch automatisch auf Treffer in der Blacklist, wenn sich deine Gruppe oder dein Schlachtzug ändert. Standardmäßig nutzt es auch die Namensplaketten, die Forever lesbar macht. Wenn du das nicht willst, schalte **Sichtbare Namensplaketten von Spielern nutzen** unter **Optionen → Allgemein → Treffen in der Welt** aus.
 
 Für jedes Banner prüft WhoWho zuerst deine **eigene Blacklist**. Gibt es dort keinen Treffer, prüft es die **Gilden-Blacklist** deiner aktuellen Gilde. Ein Treffer aus einer der beiden Listen wird unter **Treffen** erfasst. Ein Spieler auf beiden Listen behält eine einzige Zeile, mit deinen eigenen Gründen.
 

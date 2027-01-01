@@ -58,7 +58,7 @@ Earn achievements as you use WhoWho, for example by making a friend of each clas
 
 ## Screenshots
 
-The screenshots show the English interface, with made-up names.
+The screenshots show the English interface, with sample names.
 
 ![Friends roster with favorites, roles, status, and a selected friend's details](.github/readme/friends.png)
 
@@ -69,6 +69,8 @@ The screenshots show the English interface, with made-up names.
 ![Add Blacklist entry dialog with reasons, an optional note, and guild sharing](.github/readme/add-blacklist-entry.png)
 
 ![Guild page with the shared blacklist, its reasons and a shared note](.github/readme/guild-blacklist.png)
+
+![Two blacklist alert banners with the player's name, the reasons and the number of others nearby](.github/readme/blacklist-alert.png)
 
 ![Guild leaderboard with guildmates in order, their class medallions and cups for the first three places](.github/readme/guild-leaderboard.png)
 
@@ -98,7 +100,7 @@ Switch to **PvE group** to see the players you group with. WhoWho records a play
 
 ### When can WhoWho spot a player?
 
-WhoWho can spot players you target or mouse over. It also checks for blacklist matches automatically when your party or raid roster changes. Turn on **Use visible player nameplates** under **Settings → General → World sightings** to also use the nameplates that Forever makes readable.
+WhoWho can spot players you target or mouse over. It also checks for blacklist matches automatically when your party or raid roster changes. By default, it also uses the nameplates that Forever makes readable; to stop that, turn off **Use visible player nameplates** under **Settings → General → World sightings**.
 
 For each banner, WhoWho checks your **Personal Blacklist** first. If there is no personal match, it checks the **Guild Blacklist** for your current guild. A match from either list is recorded in **Encounters**. A player on both lists keeps a single row, with your personal reasons.
 
