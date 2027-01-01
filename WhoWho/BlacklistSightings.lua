@@ -524,7 +524,7 @@ function B.installSightings()
                         or B.testShown() or not ownsAppearance()
                         or entry.needsCurrent and not ownsCurrentSighting(entry.sighting,true) then return false end
                     return ownsScan() and visible==saved
-                end)
+                end,saved.name,saved.shown)
                 return
             else
                 break
