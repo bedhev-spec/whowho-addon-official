@@ -214,4 +214,12 @@ do
     said(w,"Guild Person, Blacklisted, Guild Blacklist, Griefing",nil,nil,nil,"guild-listed")
 end
 
+-- Past two reasons the banner shortens its text, and that is what is spoken.
+do
+    local _,_,_,_,w=world()
+    w.sight("Sylvanas Windrunner","s1",{"griefing","ninja_looting","spam"})
+    check(w.live().reasons:GetText()=="Griefing · Ninja looting · +1","the banner shows the shortened reasons")
+    said(w,"Sylvanas Windrunner, Blacklisted, Griefing, Ninja looting, +1",nil,nil,nil,"shortened reasons")
+end
+
 print("RESULT alert-speech "..T.count().." passed 0 failed")
