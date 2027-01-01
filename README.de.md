@@ -132,7 +132,7 @@ Das Banner nennt die Aktion und spielt den Alarmton ab. Eine Flüsternachricht, 
 
 ### Funktionieren Blacklist-Alarme in Dungeons oder Schlachtzügen?
 
-Blacklist-Alarme in Echtzeit, mit Banner und Ton, sind in Dungeons und Schlachtzugsinstanzen abgeschaltet. **Banner testen** ist in den Optionen weiterhin verfügbar.
+Blacklist-Alarme in Echtzeit, mit Banner, Ton und Stimme, sind in Dungeons und Schlachtzugsinstanzen abgeschaltet. **Banner testen** ist in den Optionen weiterhin verfügbar.
 
 ### Warum bittet mich WhoWho, neu zu laden?
 

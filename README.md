@@ -132,7 +132,7 @@ The banner names the action and plays the alert sound. A whisper that chat mute 
 
 ### Do blacklist alerts work in dungeons or raids?
 
-Live blacklist alerts, including the banner and its sound, are disabled inside dungeons and raid instances. **Test banner** is still available in Settings.
+Live blacklist alerts, including the banner, its sound and its voice, are disabled inside dungeons and raid instances. **Test banner** is still available in Settings.
 
 ### Why does WhoWho ask me to reload?
 

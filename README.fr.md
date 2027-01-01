@@ -132,7 +132,7 @@ La bannière indique s’il s’agit d’une invitation ou d’un chuchotement, 
 
 ### Les alertes fonctionnent-elles en donjon ou en raid ?
 
-Les alertes de liste noire sont désactivées dans les donjons et les raids instanciés, y compris la bannière et le son. Vous pouvez toujours tester la bannière dans les paramètres.
+Les alertes de liste noire sont désactivées dans les donjons et les raids instanciés, y compris la bannière, le son et la voix. Vous pouvez toujours tester la bannière dans les paramètres.
 
 ### Pourquoi WhoWho me demande-t-il de recharger ?
 
